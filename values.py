@@ -1,0 +1,139 @@
+# my_compiler/values.py
+
+from llvmlite import ir
+
+def get_llvm_type(vtype):
+    if vtype == "int":
+        return ir.IntType(32)
+    elif vtype == "float":
+        return ir.DoubleType()
+    elif vtype == "bool":
+        return ir.IntType(1)
+    elif vtype == "char":
+        return ir.IntType(32)
+    elif vtype == "str":
+        return ir.IntType(8).as_pointer()
+    elif isinstance(vtype, tuple):
+        kind = vtype[0]
+        if kind == "struct":
+            return vtype[4]
+        elif kind == "array":
+            elem_llvm_ty = get_llvm_type(vtype[1])
+            return ir.ArrayType(elem_llvm_ty, vtype[2])
+        elif kind == "list":
+            elem_llvm_ty = get_llvm_type(vtype[1])
+            return ir.LiteralStructType([elem_llvm_ty.as_pointer(), ir.IntType(32), ir.IntType(32)])
+    raise TypeError(f"نوع بيانات غير مدعوم: {vtype}")
+
+def get_type_size(vtype):
+    if vtype in ("int", "char"):
+        return 4
+    elif vtype == "float":
+        return 8
+    elif vtype == "bool":
+        return 1
+    elif vtype == "str":
+        return 8
+    elif isinstance(vtype, tuple):
+        kind = vtype[0]
+        if kind == "struct":
+            return 64
+        elif kind == "array":
+            return vtype[2] * get_type_size(vtype[1])
+        elif kind == "list":
+            return 16
+    return 8
+
+class StringPool:
+    def __init__(self, module):
+        self.module = module
+        self.cache = {}
+        self.counter = 0
+
+    def get_global_string_ptr(self, builder, text):
+        if text in self.cache:
+            gvar = self.cache[text]
+        else:
+            self.counter += 1
+            name = f"str_pool_{self.counter}"
+            encoded = (text + "\0").encode("utf-8")
+            char_ty = ir.IntType(8)
+            arr_ty = ir.ArrayType(char_ty, len(encoded))
+            c_str = ir.Constant(arr_ty, [char_ty(b) for b in encoded])
+
+            gvar = ir.GlobalVariable(self.module, arr_ty, name=name)
+            gvar.linkage = "internal"
+            gvar.global_constant = True
+            gvar.initializer = c_str
+            self.cache[text] = gvar
+
+        return builder.gep(gvar, [ir.IntType(32)(0), ir.IntType(32)(0)])
+
+def create_utf8_encode_func(module):
+    i32 = ir.IntType(32)
+    i8 = ir.IntType(8)
+    fn_ty = ir.FunctionType(ir.VoidType(), [i32, i8.as_pointer()])
+    fn = ir.Function(module, fn_ty, name="_utf8_encode")
+
+    entry = fn.append_basic_block("entry")
+    builder = ir.IRBuilder(entry)
+    cp, buf = fn.args
+
+    b_ascii = fn.append_basic_block("ascii")
+    b_2byte_chk = fn.append_basic_block("chk_2byte")
+    b_2byte = fn.append_basic_block("two_byte")
+    b_3byte_chk = fn.append_basic_block("chk_3byte")
+    b_3byte = fn.append_basic_block("three_byte")
+    b_4byte = fn.append_basic_block("four_byte")
+    b_end = fn.append_basic_block("end")
+
+    is_ascii = builder.icmp_unsigned("<=", cp, i32(127))
+    builder.cbranch(is_ascii, b_ascii, b_2byte_chk)
+
+    builder.position_at_end(b_ascii)
+    b0 = builder.trunc(cp, i8)
+    builder.store(b0, builder.gep(buf, [i32(0)]))
+    builder.store(i8(0), builder.gep(buf, [i32(1)]))
+    builder.branch(b_end)
+
+    builder.position_at_end(b_2byte_chk)
+    is_2b = builder.icmp_unsigned("<=", cp, i32(2047))
+    builder.cbranch(is_2b, b_2byte, b_3byte_chk)
+
+    builder.position_at_end(b_2byte)
+    b0 = builder.trunc(builder.or_(i32(0xC0), builder.lshr(cp, i32(6))), i8)
+    b1 = builder.trunc(builder.or_(i32(0x80), builder.and_(cp, i32(0x3F))), i8)
+    builder.store(b0, builder.gep(buf, [i32(0)]))
+    builder.store(b1, builder.gep(buf, [i32(1)]))
+    builder.store(i8(0), builder.gep(buf, [i32(2)]))
+    builder.branch(b_end)
+
+    builder.position_at_end(b_3byte_chk)
+    is_3b = builder.icmp_unsigned("<=", cp, i32(65535))
+    builder.cbranch(is_3b, b_3byte, b_4byte)
+
+    builder.position_at_end(b_3byte)
+    b0 = builder.trunc(builder.or_(i32(0xE0), builder.lshr(cp, i32(12))), i8)
+    b1 = builder.trunc(builder.or_(i32(0x80), builder.and_(builder.lshr(cp, i32(6)), i32(0x3F))), i8)
+    b2 = builder.trunc(builder.or_(i32(0x80), builder.and_(cp, i32(0x3F))), i8)
+    builder.store(b0, builder.gep(buf, [i32(0)]))
+    builder.store(b1, builder.gep(buf, [i32(1)]))
+    builder.store(b2, builder.gep(buf, [i32(2)]))
+    builder.store(i8(0), builder.gep(buf, [i32(3)]))
+    builder.branch(b_end)
+
+    builder.position_at_end(b_4byte)
+    b0 = builder.trunc(builder.or_(i32(0xF0), builder.lshr(cp, i32(18))), i8)
+    b1 = builder.trunc(builder.or_(i32(0x80), builder.and_(builder.lshr(cp, i32(12)), i32(0x3F))), i8)
+    b2 = builder.trunc(builder.or_(i32(0x80), builder.and_(builder.lshr(cp, i32(6)), i32(0x3F))), i8)
+    b3 = builder.trunc(builder.or_(i32(0x80), builder.and_(cp, i32(0x3F))), i8)
+    builder.store(b0, builder.gep(buf, [i32(0)]))
+    builder.store(b1, builder.gep(buf, [i32(1)]))
+    builder.store(b2, builder.gep(buf, [i32(2)]))
+    builder.store(b3, builder.gep(buf, [i32(3)]))
+    builder.store(i8(0), builder.gep(buf, [i32(4)]))
+    builder.branch(b_end)
+
+    builder.position_at_end(b_end)
+    builder.ret_void()
+    return fn

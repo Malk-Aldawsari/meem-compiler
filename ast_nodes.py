@@ -1,0 +1,212 @@
+# my_compiler/ast_nodes.py
+
+class ASTNode:
+    def __init__(self, line=0, column=0):
+        self.line = line
+        self.column = column
+
+class NumberNode(ASTNode):
+    def __init__(self, value, line=0, column=0):
+        super().__init__(line, column)
+        self.value = value
+        self.inferred_type = None
+
+class FloatNode(ASTNode):
+    def __init__(self, value, line=0, column=0):
+        super().__init__(line, column)
+        self.value = value
+        self.inferred_type = None
+
+class StringNode(ASTNode):
+    def __init__(self, value, line=0, column=0):
+        super().__init__(line, column)
+        self.value = value
+        self.inferred_type = None
+
+class CharNode(ASTNode):
+    def __init__(self, value, line=0, column=0):
+        super().__init__(line, column)
+        self.value = value
+        self.inferred_type = None
+
+class BoolNode(ASTNode):
+    def __init__(self, value, line=0, column=0):
+        super().__init__(line, column)
+        self.value = value
+        self.inferred_type = None
+
+class NoneNode(ASTNode):
+    def __init__(self, line=0, column=0):
+        super().__init__(line, column)
+        self.value = None
+        self.inferred_type = None
+
+class VarNode(ASTNode):
+    def __init__(self, name, line=0, column=0):
+        super().__init__(line, column)
+        self.name = name
+        self.inferred_type = None
+
+class IndexNode(ASTNode):
+    def __init__(self, var_name, index_expr, line=0, column=0):
+        super().__init__(line, column)
+        self.var_name = var_name
+        self.index_expr = index_expr
+        self.inferred_type = None
+
+class BinaryOpNode(ASTNode):
+    def __init__(self, left, op, right, line=0, column=0):
+        super().__init__(line, column)
+        self.left = left
+        self.op = op
+        self.right = right
+        self.inferred_type = None
+
+class UnaryOpNode(ASTNode):
+    def __init__(self, op, expr, line=0, column=0):
+        super().__init__(line, column)
+        self.op = op
+        self.expr = expr
+        self.inferred_type = None
+
+class ConcatNode(ASTNode):
+    def __init__(self, parts, line=0, column=0):
+        super().__init__(line, column)
+        self.parts = parts
+        self.inferred_type = None
+
+class ArrayNode(ASTNode):
+    def __init__(self, elements, capacity=None, line=0, column=0):
+        super().__init__(line, column)
+        self.elements = elements
+        self.capacity = capacity
+        self.inferred_type = None
+
+class ListNode(ASTNode):
+    def __init__(self, elements, line=0, column=0):
+        super().__init__(line, column)
+        self.elements = elements
+        self.inferred_type = None
+
+class LengthNode(ASTNode):
+    def __init__(self, expr, line=0, column=0):
+        super().__init__(line, column)
+        self.expr = expr
+        self.inferred_type = None
+
+class PrintNode(ASTNode):
+    def __init__(self, expr, line=0, column=0):
+        super().__init__(line, column)
+        self.expr = expr
+
+class AssignNode(ASTNode):
+    def __init__(self, var_name, value_expr, expected_type=None, line=0, column=0):
+        super().__init__(line, column)
+        self.var_name = var_name
+        self.value_expr = value_expr
+        self.expected_type = expected_type
+
+class ConstAssignNode(ASTNode):
+    def __init__(self, var_name, value_expr, expected_type=None, line=0, column=0):
+        super().__init__(line, column)
+        self.var_name = var_name
+        self.value_expr = value_expr
+        self.expected_type = expected_type
+
+class IndexAssignNode(ASTNode):
+    def __init__(self, var_name, index_expr, value_expr, line=0, column=0):
+        super().__init__(line, column)
+        self.var_name = var_name
+        self.index_expr = index_expr
+        self.value_expr = value_expr
+
+class ListAppendNode(ASTNode):
+    def __init__(self, list_name, value_expr, line=0, column=0):
+        super().__init__(line, column)
+        self.list_name = list_name
+        self.value_expr = value_expr
+
+class BreakNode(ASTNode):
+    def __init__(self, line=0, column=0):
+        super().__init__(line, column)
+
+class ContinueNode(ASTNode):
+    def __init__(self, line=0, column=0):
+        super().__init__(line, column)
+
+class ForInNode(ASTNode):
+    def __init__(self, item_name, iterable_expr, body, line=0, column=0):
+        super().__init__(line, column)
+        self.item_name = item_name
+        self.iterable_expr = iterable_expr
+        self.body = body
+
+class WhileNode(ASTNode):
+    def __init__(self, condition, body, line=0, column=0):
+        super().__init__(line, column)
+        self.condition = condition
+        self.body = body
+
+class IfNode(ASTNode):
+    def __init__(self, condition, body, else_body=None, line=0, column=0):
+        super().__init__(line, column)
+        self.condition = condition
+        self.body = body
+        self.else_body = else_body if else_body is not None else []
+
+class CaseNode(ASTNode):
+    def __init__(self, patterns, body, is_default=False, line=0, column=0):
+        super().__init__(line, column)
+        self.patterns = patterns
+        self.body = body
+        self.is_default = is_default
+
+class SwitchNode(ASTNode):
+    def __init__(self, expr, cases, line=0, column=0):
+        super().__init__(line, column)
+        self.expr = expr
+        self.cases = cases
+
+class StructDefNode(ASTNode):
+    def __init__(self, struct_name, fields, line=0, column=0):
+        super().__init__(line, column)
+        self.struct_name = struct_name
+        self.fields = fields
+
+class StructInitNode(ASTNode):
+    def __init__(self, struct_name, args, line=0, column=0):
+        super().__init__(line, column)
+        self.struct_name = struct_name
+        self.args = args
+
+class GetFieldNode(ASTNode):
+    def __init__(self, obj_expr, field_name, line=0, column=0):
+        super().__init__(line, column)
+        self.obj_expr = obj_expr
+        self.field_name = field_name
+
+class SetFieldNode(ASTNode):
+    def __init__(self, obj_expr, field_name, value_expr, line=0, column=0):
+        super().__init__(line, column)
+        self.obj_expr = obj_expr
+        self.field_name = field_name
+        self.value_expr = value_expr
+
+class FuncDefNode(ASTNode):
+    def __init__(self, name, params, return_type, body, line=0, column=0):
+        super().__init__(line, column)
+        self.name = name
+        self.params = params
+        self.return_type = return_type
+        self.body = body
+
+class ReturnNode(ASTNode):
+    def __init__(self, value_expr=None, line=0, column=0):
+        super().__init__(line, column)
+        self.value_expr = value_expr
+
+class FuncCallNode(ASTNode):
+    def __init__(self, name, args, line=0, column=0):
+        super().__init__(line, column)
+        self.name = name
+        self.args = args
