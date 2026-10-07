@@ -1,9 +1,10 @@
 # my_compiler/symbol_table.py
 
 class Symbol:
-    def __init__(self, name: str, type_, is_const: bool = False):
+    def __init__(self, name, type_info, ptr=None, is_const=False):
         self.name = name
-        self.type = type_
+        self.type = type_info
+        self.ptr = ptr
         self.is_const = is_const
 
 class SymbolTable:
@@ -13,37 +14,32 @@ class SymbolTable:
         self.structs = {} if parent is None else parent.structs
         self.functions = {} if parent is None else parent.functions
 
-    # --- طرق المفسر الدلالي (Semantic Analyzer) ---
-    def define(self, name, symbol):
-        self.symbols[name] = symbol
+    def define(self, name, symbol_or_type, ptr=None, is_const=False):
+        if isinstance(symbol_or_type, Symbol):
+            self.symbols[name] = {
+                "ptr": symbol_or_type.ptr,
+                "type": symbol_or_type.type,
+                "is_const": symbol_or_type.is_const,
+                "symbol": symbol_or_type
+            }
+        else:
+            self.symbols[name] = {
+                "ptr": ptr,
+                "type": symbol_or_type,
+                "is_const": is_const,
+                "symbol": Symbol(name, symbol_or_type, ptr, is_const)
+            }
+
+    def set(self, name, ptr, var_type, is_const=False):
+        self.define(name, var_type, ptr, is_const)
 
     def lookup(self, name):
         if name in self.symbols:
-            return self.symbols[name]
+            s = self.symbols[name]
+            return s.get("symbol") or Symbol(name, s["type"], s.get("ptr"), s.get("is_const", False))
         if self.parent:
             return self.parent.lookup(name)
         return None
-
-    def lookup_struct(self, name):
-        if name in self.structs:
-            return self.structs[name]
-        if self.parent:
-            return self.parent.lookup_struct(name)
-        return None
-
-    def define_func(self, name, func_info):
-        self.functions[name] = func_info
-
-    def lookup_func(self, name):
-        if name in self.functions:
-            return self.functions[name]
-        if self.parent:
-            return self.parent.lookup_func(name)
-        return None
-
-    # --- طرق التنفيذ وLLVM IR (Evaluator) ---
-    def set(self, name, ptr, var_type, is_const=False):
-        self.symbols[name] = {"ptr": ptr, "type": var_type, "is_const": is_const}
 
     def get(self, name):
         if name in self.symbols:
@@ -59,6 +55,9 @@ class SymbolTable:
             return self.parent.contains(name)
         return False
 
+    def contains_locally(self, name):
+        return name in self.symbols
+
     def define_struct(self, name, fields):
         self.structs[name] = fields
 
@@ -68,6 +67,13 @@ class SymbolTable:
         if self.parent:
             return self.parent.get_struct(name)
         raise SyntaxError(f"الهيكل '{name}' غير معرف!")
+
+    def lookup_struct(self, name):
+        if name in self.structs:
+            return self.structs[name]
+        if self.parent:
+            return self.parent.lookup_struct(name)
+        return None
 
     def contains_struct(self, name):
         if name in self.structs:
@@ -86,9 +92,22 @@ class SymbolTable:
             return self.parent.get_function(name)
         raise SyntaxError(f"الدالة '{name}' غير معرفة!")
 
+    def lookup_function(self, name):
+        if name in self.functions:
+            return self.functions[name]
+        if self.parent:
+            return self.parent.lookup_function(name)
+        return None
+
     def contains_function(self, name):
         if name in self.functions:
             return True
         if self.parent:
             return self.parent.contains_function(name)
         return False
+
+    # مرادفات للتوافق مع استدعاءات lookup_func و contains_func و define_func و get_func
+    define_func = define_function
+    get_func = get_function
+    lookup_func = lookup_function
+    contains_func = contains_function

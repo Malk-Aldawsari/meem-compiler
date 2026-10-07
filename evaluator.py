@@ -3,7 +3,7 @@
 import ctypes
 from llvmlite import ir, binding
 from .ast_nodes import (
-    NumberNode, FloatNode, StringNode, CharNode, BoolNode,
+    NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ConcatNode, ArrayNode,
     ListNode, LengthNode, PrintNode, AssignNode, ConstAssignNode, IndexAssignNode,
     ListAppendNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
@@ -13,7 +13,12 @@ from .ast_nodes import (
 from .values import get_llvm_type, get_type_size, StringPool, create_utf8_encode_func
 from .symbol_table import SymbolTable
 
-ARABIC_TYPES = {"نص": "str", "رمز": "char", "عدد": "int", "كسر": "float", "منطقي": "bool", "فراغ": "void"}
+ARABIC_TYPES = {"نص": "str", "رمز": "char", "عدد": "int", "كسر": "float", "منطقي": "bool", "فراغ": "void", "لاشيء": "none"}
+
+def get_llvm_type_safe(t):
+    if t == "none":
+        return ir.IntType(8).as_pointer()
+    return get_llvm_type(t)
 
 class Evaluator:
     def __init__(self):
@@ -55,6 +60,14 @@ class Evaluator:
         if op in ("و", "او"):
             if op == "و": return self.builder.and_(left_val, right_val, name="and_tmp"), "bool"
             elif op == "او": return self.builder.or_(left_val, right_val, name="or_tmp"), "bool"
+
+        if left_type == "none" or right_type == "none":
+            if op == "==":
+                is_eq = self.builder.icmp_unsigned("==", left_val, right_val, name="none_eq_tmp")
+                return is_eq, "bool"
+            elif op == "!=":
+                is_neq = self.builder.icmp_unsigned("!=", left_val, right_val, name="none_neq_tmp")
+                return is_neq, "bool"
 
         if left_type == "str" and right_type == "str":
             if op == "==":
@@ -103,18 +116,18 @@ class Evaluator:
             llvm_param_types = []
             for t in arg_types:
                 if isinstance(t, tuple):
-                    llvm_param_types.append(get_llvm_type(t).as_pointer())
+                    llvm_param_types.append(get_llvm_type_safe(t).as_pointer())
                 else:
-                    llvm_param_types.append(get_llvm_type(t))
+                    llvm_param_types.append(get_llvm_type_safe(t))
 
             ret_type_info = ARABIC_TYPES.get(func_def_node.return_type, func_def_node.return_type)
 
             if ret_type_info == "void" or ret_type_info is None:
                 llvm_ret_type = ir.VoidType()
             elif isinstance(ret_type_info, tuple):
-                llvm_ret_type = get_llvm_type(ret_type_info).as_pointer()
+                llvm_ret_type = get_llvm_type_safe(ret_type_info).as_pointer()
             else:
-                llvm_ret_type = get_llvm_type(ret_type_info)
+                llvm_ret_type = get_llvm_type_safe(ret_type_info)
 
             func_type = ir.FunctionType(llvm_ret_type, llvm_param_types)
             self.str_counter += 1
@@ -144,12 +157,12 @@ class Evaluator:
                 p_type = arg_types[idx]
 
                 if isinstance(p_type, tuple):
-                    alloc_ptr = self.builder.alloca(get_llvm_type(p_type), name=param_name)
+                    alloc_ptr = self.builder.alloca(get_llvm_type_safe(p_type), name=param_name)
                     loaded_val = self.builder.load(p_val)
                     self.builder.store(loaded_val, alloc_ptr)
                     self.symbol_table.set(param_name, alloc_ptr, p_type)
                 else:
-                    alloc_ptr = self.builder.alloca(get_llvm_type(p_type), name=param_name)
+                    alloc_ptr = self.builder.alloca(get_llvm_type_safe(p_type), name=param_name)
                     self.builder.store(p_val, alloc_ptr)
                     self.symbol_table.set(param_name, alloc_ptr, p_type)
 
@@ -187,6 +200,8 @@ class Evaluator:
             return ir.IntType(32)(ord(node.value)), "char"
         elif isinstance(node, BoolNode):
             return ir.IntType(1)(1 if node.value else 0), "bool"
+        elif isinstance(node, NoneNode):
+            return ir.Constant(ir.IntType(8).as_pointer(), None), "none"
         elif isinstance(node, VarNode):
             info = self.symbol_table.get(node.name)
             if isinstance(info["type"], tuple):
@@ -216,7 +231,7 @@ class Evaluator:
 
                     vals.append((v_val, v_type))
                     field_types_dict[f_name] = v_type
-                    llvm_types.append(get_llvm_type(v_type))
+                    llvm_types.append(get_llvm_type_safe(v_type))
 
                 struct_llvm_type = ir.LiteralStructType(llvm_types)
                 struct_ptr = self.builder.alloca(struct_llvm_type, name=f"struct_{name}")
@@ -298,6 +313,7 @@ class Evaluator:
                 elif vtype == "float": fmt_str += "%.6g"; args.append(val)
                 elif vtype == "bool": fmt_str += "%s"; args.append(self.get_bool_str_ptr(val))
                 elif vtype == "char": fmt_str += "%s"; args.append(self.get_char_str_ptr(val))
+                elif vtype == "none": fmt_str += "%s"; args.append(self.string_pool.get_global_string_ptr(self.builder, "لاشيء"))
 
             fmt_ptr = self.string_pool.get_global_string_ptr(self.builder, fmt_str)
             self.str_counter += 1
@@ -311,7 +327,7 @@ class Evaluator:
             elements = [self.eval_expr(e) for e in node.elements]
             base_type = elements[0][1]
             count = len(elements)
-            elem_llvm_ty = get_llvm_type(base_type)
+            elem_llvm_ty = get_llvm_type_safe(base_type)
             arr_llvm_ty = ir.ArrayType(elem_llvm_ty, count)
             arr_ptr = self.builder.alloca(arr_llvm_ty, name="static_arr")
             for idx, (e_val, e_type) in enumerate(elements):
@@ -328,7 +344,7 @@ class Evaluator:
             base_type = elements[0][1] if elements else "int"
             count = len(elements)
             cap = max(4, count)
-            elem_llvm_ty = get_llvm_type(base_type)
+            elem_llvm_ty = get_llvm_type_safe(base_type)
             elem_size = get_type_size(base_type)
 
             struct_ty = ir.LiteralStructType([elem_llvm_ty.as_pointer(), ir.IntType(32), ir.IntType(32)])
@@ -373,6 +389,8 @@ class Evaluator:
             self.builder.call(self.printf, [self.string_pool.get_global_string_ptr(self.builder, "%s"), self.get_char_str_ptr(val)])
         elif vtype == "str":
             self.builder.call(self.printf, [self.string_pool.get_global_string_ptr(self.builder, "%s"), val])
+        elif vtype == "none":
+            self.builder.call(self.printf, [self.string_pool.get_global_string_ptr(self.builder, "لاشيء")])
         elif isinstance(vtype, tuple):
             self.emit_print_value(val, vtype, newline=False)
 
@@ -388,6 +406,8 @@ class Evaluator:
             self.builder.call(self.printf, [self.string_pool.get_global_string_ptr(self.builder, f"%s{nl}"), self.get_bool_str_ptr(val)])
         elif val_type == "char":
             self.builder.call(self.printf, [self.string_pool.get_global_string_ptr(self.builder, f"%s{nl}"), self.get_char_str_ptr(val)])
+        elif val_type == "none":
+            self.builder.call(self.printf, [self.string_pool.get_global_string_ptr(self.builder, f"لاشيء{nl}")])
         elif isinstance(val_type, tuple):
             if val_type[0] == "struct":
                 _, struct_name, field_names, field_types_dict, _ = val_type
@@ -636,7 +656,7 @@ class Evaluator:
                 else:
                     raise SyntaxError(f"المتغير '{node.var_name}' معرف بالفعل ولا يمكن إعادة تعريفه كـ ثابت!")
 
-            llvm_ty = get_llvm_type(val_type)
+            llvm_ty = get_llvm_type_safe(val_type)
             alloc_ptr = self.builder.alloca(llvm_ty, name=node.var_name)
             if isinstance(val_type, tuple):
                 loaded_val = self.builder.load(val)
@@ -652,13 +672,15 @@ class Evaluator:
                 info = self.symbol_table.get(node.var_name)
                 if info.get("is_const", False):
                     raise SyntaxError(f"خطأ: لا يمكن تعديل قيمة الثابت '{node.var_name}'!")
+                if info["type"] == "none" and val_type != "none":
+                    info["type"] = val_type
                 if isinstance(val_type, tuple):
                     loaded_val = self.builder.load(val)
                     self.builder.store(loaded_val, info["ptr"])
                 else:
                     self.builder.store(val, info["ptr"])
             else:
-                llvm_ty = get_llvm_type(val_type)
+                llvm_ty = get_llvm_type_safe(val_type)
                 alloc_ptr = self.builder.alloca(llvm_ty, name=node.var_name)
                 if isinstance(val_type, tuple):
                     loaded_val = self.builder.load(val)
@@ -719,7 +741,7 @@ class Evaluator:
 
             raw_data = self.builder.bitcast(data_ptr, ir.IntType(8).as_pointer())
             new_raw_mem = self.builder.call(self.realloc_fn, [raw_data, mem_bytes])
-            typed_new_mem = self.builder.bitcast(new_raw_mem, get_llvm_type(elem_type).as_pointer())
+            typed_new_mem = self.builder.bitcast(new_raw_mem, get_llvm_type_safe(elem_type).as_pointer())
 
             self.builder.store(typed_new_mem, p_data)
             self.builder.store(new_cap, p_cap)
@@ -768,7 +790,7 @@ class Evaluator:
         elif isinstance(node, ForInNode):
             iter_val, iter_type = self.eval_expr(node.iterable_expr)
             kind, elem_type = iter_type[0], iter_type[1]
-            elem_llvm_ty = get_llvm_type(elem_type)
+            elem_llvm_ty = get_llvm_type_safe(elem_type)
 
             if kind == "array":
                 count_val = ir.Constant(ir.IntType(32), iter_type[2])
