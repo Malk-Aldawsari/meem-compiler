@@ -1,0 +1,1723 @@
+# my_compiler/codegen.py
+"""
+مولّد كود LLVM IR والمنفّذ (JIT).
+
+ملاحظات التصميم:
+  * "عدد" = i64، "كسر" = double، "منطقي" = i1، "رمز" = i32 (نقطة ترميز Unicode)،
+    "نص" = i8*.
+  * المصفوفة والهيكل قيم "بالعنوان": تُمثَّل أثناء التوليد بمؤشر إلى
+    الكتلة المركّبة، وتُنسخ عند الإسناد.
+  * القائمة والقاموس قيم "مرجعية": الرأس على الكومة والمتغير يحمل مؤشراً إليه؛
+    لذلك الإسناد والتمرير للدوال يشاركان نفس البيانات كما في بايثون، و نسخ() تعطي
+    نسخة مستقلة.
+  * كل الـ alloca تُجمع في كتلة ابتدائية خاصة بكل دالة، فلا ينمو المكدس داخل الحلقات.
+  * أخطاء وقت التشغيل (قسمة على صفر، فهرس خارج الحدود، مفتاح غير موجود) تُطبع
+    برسالة عربية مع رقم السطر ثم ينتهي البرنامج بالرمز 1.
+  * أي استثناء غير متوقع أثناء التوليد يُحوَّل إلى CompilerError يحمل موضع الجملة.
+"""
+
+import ctypes
+import os
+from llvmlite import ir, binding
+from .ast_nodes import (
+    NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
+    VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ConcatNode, ArrayNode,
+    ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode,
+    GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
+    CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
+    FuncDefNode, ReturnNode, FuncCallNode
+)
+from .diagnostics import (
+    CompilerError, PHASE_CODEGEN, PHASE_INTERNAL, did_you_mean
+)
+from .values import get_llvm_type, StringPool, create_utf8_encode_func, dict_header_type
+from .symbol_table import SymbolTable
+from .lang_types import SCALAR_ARABIC_TYPES, DICT_KEY_TYPES, type_to_arabic
+from .builtin_funcs import resolve_builtin, is_range_call
+from .runtime_lib import RUNTIME_BUILDERS, build_copy_fn, emit_new_list
+
+# رمز خروج البرنامج عند خطأ تشغيل (قسمة على صفر، فهرس خارج الحدود، ...)؛ يطابق main.EXIT_RUNTIME_ERROR
+RUNTIME_ERROR_EXIT_CODE = 3
+
+I1 = ir.IntType(1)
+I8 = ir.IntType(8)
+I32 = ir.IntType(32)
+I64 = ir.IntType(64)
+I8P = I8.as_pointer()
+DOUBLE = ir.DoubleType()
+VOID = ir.VoidType()
+
+
+def line_buffer_c_stdout():
+    """يجعل stdout الخاص بمكتبة C يُفرَّغ عند كل سطر حين لا يكون طرفية.
+
+    مخرجات البرنامج تُطبع بـ printf من الكود المولَّد؛ وعند التوجيه إلى أنبوب (محرر، برنامج آخر)
+    تحجزها مكتبة C حتى يمتلئ المخزن أو ينتهي البرنامج، فلا يرى المستخدم شيئاً أثناء التشغيل.
+    يرجع False إن تعذّر الوصول إلى stdout (منصة لا تصدّره كرمز)؛ عندها يبقى السلوك الافتراضي.
+    """
+    try:
+        libc = ctypes.CDLL(None)
+        c_stdout = ctypes.c_void_p.in_dll(libc, "stdout")
+        libc.setvbuf.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int, ctypes.c_size_t]
+        _IOLBF = 1
+        return libc.setvbuf(c_stdout, None, _IOLBF, 0) == 0
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def get_llvm_type_safe(t):
+    return get_llvm_type(t)
+
+
+class CodeGenerator:
+    def __init__(self, source_code: str = ""):
+        self.source_code = source_code
+        self.source_lines = source_code.splitlines() if source_code else []
+
+        self.module = ir.Module(name="arabic_language_module")
+        self.module.triple = binding.get_default_triple()
+        self.string_pool = StringPool(self.module)
+
+        # الجذر يحمل سجلات الدوال والهياكل فقط (للمتغيرات نطاقات منفصلة لكل دالة)
+        self.root_table = SymbolTable()
+        self.symbol_table = SymbolTable(parent=self.root_table)
+        self.main_table = self.symbol_table     # النطاق العام: تراه كل الدوال
+
+        self.str_counter = 0
+        self.loop_stack = []
+        self.current_ret_type = None
+        self.current_node = None
+        self.dict_helpers = {}
+        self._utf8_len_fn = None
+        self._read_line_fn = None
+        self._externs = {}
+        self._runtime_fns = {}
+        self._copy_fns = {}
+
+        # ---- دوال C الخارجية
+        self.printf = ir.Function(self.module, ir.FunctionType(I32, [I8P], var_arg=True), name="printf")
+        self.snprintf = ir.Function(self.module, ir.FunctionType(I32, [I8P, I64, I8P], var_arg=True), name="snprintf")
+        self.dprintf_fn = ir.Function(self.module, ir.FunctionType(I32, [I32, I8P], var_arg=True), name="dprintf")
+        self.fflush_fn = ir.Function(self.module, ir.FunctionType(I32, [I8P]), name="fflush")
+        self.exit_fn = ir.Function(self.module, ir.FunctionType(VOID, [I32]), name="exit")
+        self.strcmp = ir.Function(self.module, ir.FunctionType(I32, [I8P, I8P]), name="strcmp")
+        self.strdup_fn = ir.Function(self.module, ir.FunctionType(I8P, [I8P]), name="strdup")
+        self.malloc_fn = ir.Function(self.module, ir.FunctionType(I8P, [I64]), name="malloc")
+        self.realloc_fn = ir.Function(self.module, ir.FunctionType(I8P, [I8P, I64]), name="realloc")
+
+        self.utf8_encode_fn = create_utf8_encode_func(self.module)
+
+        main_ty = ir.FunctionType(I32, [])
+        self.main_func = ir.Function(self.module, main_ty, name="main")
+        self.main_alloca_bb = self.main_func.append_basic_block(name="allocas")
+        self.main_body_bb = self.main_func.append_basic_block(name="entry")
+        self.alloca_builder = ir.IRBuilder(self.main_alloca_bb)
+        self.builder = ir.IRBuilder(self.main_body_bb)
+        self.current_func = self.main_func
+
+    # ===================================================================
+    #  أدوات الأخطاء
+    # ===================================================================
+
+    def error(self, message, node=None, hint=None, kind=PHASE_CODEGEN, length=1):
+        node = node if node is not None else self.current_node
+        return CompilerError(
+            message,
+            getattr(node, "line", 0), getattr(node, "column", 0),
+            self.source_code, kind=kind, hint=hint, length=length,
+        )
+
+    def wrap_internal_error(self, exc, node):
+        """يحوّل استثناء بايثون غير متوقع إلى خطأ مفهوم يحمل موضع الجملة."""
+        detail = str(exc).strip() or type(exc).__name__
+        if isinstance(exc, SyntaxError):
+            return self.error(detail, node)
+        return self.error(
+            f"تعذّر توليد الكود لهذه الجملة ({type(exc).__name__}): {detail}",
+            node,
+            hint="إن كان الكود صحيحاً فالمشكلة في ميزة غير مدعومة بعد أو في المجمّع نفسه؛ "
+                 "شغّل الأمر مع --debug لعرض التفاصيل الكاملة.",
+            kind=PHASE_INTERNAL,
+        )
+
+    def emit_runtime_error_if(self, cond, node, message, args=()):
+        """
+        يولّد فحصاً وقت التشغيل: إذا تحقق الشرط تُطبع رسالة خطأ عربية
+        (مع رقم السطر ونص السطر) على stderr وينتهي البرنامج بالرمز 1.
+        """
+        node = node if node is not None else self.current_node
+        line = getattr(node, "line", 0)
+        col = getattr(node, "column", 0)
+
+        fail_bb = self.current_func.append_basic_block("rt_fail")
+        ok_bb = self.current_func.append_basic_block("rt_ok")
+        self.builder.cbranch(cond, fail_bb, ok_bb)
+
+        self.builder.position_at_end(fail_bb)
+        text = f"[خطأ تشغيل] سطر {line}:{col} - {message}\n"
+        if 1 <= line <= len(self.source_lines):
+            text += "  " + self.source_lines[line - 1].replace("%", "%%") + "\n"
+        fmt_ptr = self.string_pool.get_global_string_ptr(self.builder, text)
+        self.builder.call(self.fflush_fn, [ir.Constant(I8P, None)])
+        self.builder.call(self.dprintf_fn, [I32(2), fmt_ptr] + list(args))
+        self.builder.call(self.exit_fn, [I32(RUNTIME_ERROR_EXIT_CODE)])
+        self.builder.unreachable()
+
+        self.builder.position_at_end(ok_bb)
+
+    # ===================================================================
+    #  أدوات الأنواع والتخزين
+    # ===================================================================
+
+    @staticmethod
+    def is_aggregate(t):
+        return isinstance(t, tuple) and t[0] in ("array", "struct")
+
+    def type_key(self, t):
+        """مفتاح قابل للتجزئة والمقارنة لنوع (يتجاهل نوع LLVM المخزّن داخل الهياكل)."""
+        if isinstance(t, tuple):
+            if t and t[0] == "struct":
+                return ("struct", t[1], tuple(t[2]), tuple(self.type_key(x) for x in t[3]))
+            return tuple(self.type_key(x) for x in t)
+        return t
+
+    def coerce(self, val, from_t, to_t, node=None):
+        if self.type_key(from_t) == self.type_key(to_t):
+            return val
+        if from_t == "int" and to_t == "float":
+            return self.builder.sitofp(val, DOUBLE)
+        if from_t == "none" and to_t == "str":
+            return val
+        if from_t == "str" and to_t == "none":
+            return val
+        raise self.error(
+            f"لا يمكن تحويل النوع '{type_to_arabic(from_t)}' إلى '{type_to_arabic(to_t)}'", node,
+        )
+
+    def alloca(self, ty, name=""):
+        return self.alloca_builder.alloca(ty, name=name)
+
+    def sizeof(self, b, ty):
+        ptr = b.gep(ir.Constant(ty.as_pointer(), None), [I32(1)])
+        return b.ptrtoint(ptr, I64)
+
+    def store_typed(self, val, vtype, ptr):
+        if self.is_aggregate(vtype):
+            val = self.builder.load(val)
+        self.builder.store(val, ptr)
+
+    def value_from_slot(self, ptr, vtype, name=""):
+        if self.is_aggregate(vtype):
+            return ptr
+        if name:
+            return self.builder.load(ptr, name=name)
+        return self.builder.load(ptr)
+
+    def load_for_call(self, val, vtype):
+        """قيمة جاهزة للتمرير بالقيمة إلى دالة مساعدة."""
+        if self.is_aggregate(vtype):
+            return self.builder.load(val)
+        return val
+
+    @property
+    def in_function(self):
+        return self.current_func is not self.main_func
+
+    def new_var_slot(self, llvm_ty, name):
+        """موضع تخزين لمتغير مسمّى: متغير LLVM عام في البرنامج الرئيسي (كي تراه الدوال)،
+        و alloca محلية داخل الدوال."""
+        if self.in_function:
+            return self.alloca(llvm_ty, name=name)
+        gvar = ir.GlobalVariable(self.module, llvm_ty, name=self.module.get_unique_name(f"g_{name}"))
+        gvar.linkage = "internal"
+        gvar.initializer = ir.Constant(llvm_ty, None)
+        return gvar
+
+    def has_assign_target(self, name):
+        """هل الإسناد إلى هذا الاسم يعدّل متغيراً موجوداً؟ (داخل الدوال: المحلي أو المصرّح بـ 'عام' فقط)"""
+        if self.in_function:
+            return self.symbol_table.contains_locally(name)
+        return self.symbol_table.contains(name)
+
+    def materialize_type(self, t):
+        """يحوّل نوعاً من المحلل الدلالي إلى نوع المولّد (الهياكل تحمل نوع LLVM كعنصر خامس)."""
+        if isinstance(t, tuple):
+            if t[0] == "struct":
+                field_types = tuple(self.materialize_type(x) for x in t[3])
+                llvm_ty = ir.LiteralStructType([get_llvm_type(x) for x in field_types])
+                return ("struct", t[1], tuple(t[2]), field_types, llvm_ty)
+            if t[0] == "array":
+                return ("array", self.materialize_type(t[1]), t[2])
+            if t[0] in ("list", "dict"):
+                return (t[0],) + tuple(self.materialize_type(x) for x in t[1:])
+        return t
+
+    def function_return_type(self, func_name, fnode, version_key):
+        scalar = SCALAR_ARABIC_TYPES.get(fnode.return_type)
+        if scalar is not None:
+            return scalar
+        inferred = fnode.return_types.get(version_key)
+        if inferred is None:
+            raise self.error(
+                f"تعذّر تحديد نوع ما تُرجعه الدالة '{func_name}'", fnode,
+                hint="تأكد أن الدالة تُرجع قيمة من نوعها المعلن في كل المسارات.",
+            )
+        return self.materialize_type(inferred)
+
+    def declare_var(self, name, val, vtype, is_const=False):
+        slot = self.new_var_slot(get_llvm_type(vtype), name)
+        self.store_typed(val, vtype, slot)
+        self.symbol_table.set(name, slot, vtype, is_const=is_const)
+        return slot
+
+    def lookup_var(self, name, node):
+        if not self.symbol_table.contains(name):
+            names = []
+            scope = self.symbol_table
+            while scope is not None:
+                names.extend(scope.symbols.keys())
+                scope = scope.parent
+            raise self.error(
+                f"المتغير '{name}' غير معرف", node,
+                hint=did_you_mean(name, names), length=len(name),
+            )
+        return self.symbol_table.get(name)
+
+    def resolve_declared_type(self, type_name, actual):
+        """أنواع الدوال والمتغيرات المعلنة: الأولية تُفرض، والمركّبة تأخذ النوع الفعلي."""
+        internal = SCALAR_ARABIC_TYPES.get(type_name)
+        if internal is None:
+            return actual
+        return internal
+
+    def apply_declared_type(self, val, val_type, expected_name, node):
+        if not expected_name:
+            return val, val_type
+        declared = SCALAR_ARABIC_TYPES.get(expected_name)
+        if declared is None or declared in ("void", "none"):
+            return val, val_type
+        return self.coerce(val, val_type, declared, node), declared
+
+    def param_llvm_type(self, t):
+        if self.is_aggregate(t):
+            return get_llvm_type(t).as_pointer()
+        return get_llvm_type(t)
+
+    # ===================================================================
+    #  نصوص مساعدة (منطقي / رمز / طول)
+    # ===================================================================
+
+    def get_bool_str_ptr(self, bool_val):
+        t_ptr = self.string_pool.get_global_string_ptr(self.builder, "صواب")
+        f_ptr = self.string_pool.get_global_string_ptr(self.builder, "خطاء")
+        return self.builder.select(bool_val, t_ptr, f_ptr)
+
+    def get_char_str_ptr(self, char_code_point):
+        self.str_counter += 1
+        buf_type = ir.ArrayType(I8, 8)
+        buf_var = self.alloca(buf_type, name=f"char_buf_{self.str_counter}")
+        buf_ptr = self.builder.gep(buf_var, [I32(0), I32(0)])
+        self.builder.call(self.utf8_encode_fn, [char_code_point, buf_ptr])
+        return buf_ptr
+
+    def get_utf8_len_fn(self):
+        """طول النص بعدد الأحرف (وليس البايتات) — مهم للنصوص العربية."""
+        if self._utf8_len_fn is not None:
+            return self._utf8_len_fn
+        fn = ir.Function(self.module, ir.FunctionType(I64, [I8P]), name="_utf8_len")
+        b = ir.IRBuilder(fn.append_basic_block("entry"))
+        s = fn.args[0]
+        i_slot = b.alloca(I64)
+        n_slot = b.alloca(I64)
+        b.store(I64(0), i_slot)
+        b.store(I64(0), n_slot)
+        cond_bb = fn.append_basic_block("cond")
+        body_bb = fn.append_basic_block("body")
+        cont_bb = fn.append_basic_block("cont")
+        end_bb = fn.append_basic_block("end")
+        b.branch(cond_bb)
+
+        b.position_at_end(cond_bb)
+        iv = b.load(i_slot)
+        ch = b.load(b.gep(s, [iv]))
+        b.cbranch(b.icmp_unsigned("==", ch, I8(0)), end_bb, body_bb)
+
+        b.position_at_end(body_bb)
+        is_cont = b.icmp_unsigned("==", b.and_(ch, I8(0xC0)), I8(0x80))
+        inc = b.select(is_cont, I64(0), I64(1))
+        b.store(b.add(b.load(n_slot), inc), n_slot)
+        b.branch(cont_bb)
+
+        b.position_at_end(cont_bb)
+        b.store(b.add(iv, I64(1)), i_slot)
+        b.branch(cond_bb)
+
+        b.position_at_end(end_bb)
+        b.ret(b.load(n_slot))
+        self._utf8_len_fn = fn
+        return fn
+
+    def emit_to_string(self, parts, node):
+        """يدمج قيماً مفردة (قيمة، نوع) في نص جديد على الكومة."""
+        b = self.builder
+        fmt_str = ""
+        args = []
+        for val, vtype in parts:
+            if vtype == "str": fmt_str += "%s"; args.append(val)
+            elif vtype == "int": fmt_str += "%lld"; args.append(val)
+            elif vtype == "float": fmt_str += "%.6g"; args.append(val)
+            elif vtype == "bool": fmt_str += "%s"; args.append(self.get_bool_str_ptr(val))
+            elif vtype == "char": fmt_str += "%s"; args.append(self.get_char_str_ptr(val))
+            elif vtype == "none": fmt_str += "%s"; args.append(self.string_pool.get_global_string_ptr(b, "لاشيء"))
+            else:
+                raise self.error(f"لا يمكن دمج النوع '{type_to_arabic(vtype)}' مع النصوص", node)
+
+        fmt_ptr = self.string_pool.get_global_string_ptr(b, fmt_str)
+        # نحسب الطول المطلوب أولاً ثم نخصص نصاً جديداً على الكومة (بلا حد ولا تداخل بين النتائج)
+        needed = b.call(self.snprintf, [ir.Constant(I8P, None), I64(0), fmt_ptr] + args)
+        size = b.add(b.sext(needed, I64), I64(1))
+        buf_ptr = b.call(self.malloc_fn, [size])
+        b.call(self.snprintf, [buf_ptr, size, fmt_ptr] + args)
+        return buf_ptr
+
+    # ===================================================================
+    #  الإدخال وتحويل النصوص إلى أعداد
+    # ===================================================================
+
+    def extern(self, name, fn_type):
+        """يصرّح عن دالة C خارجية عند أول حاجة إليها."""
+        if name not in self._externs:
+            self._externs[name] = ir.Function(self.module, fn_type, name=name)
+        return self._externs[name]
+
+    def runtime(self, name):
+        """دالة مساعدة من runtime_lib تُولَّد عند أول طلب."""
+        if name not in self._runtime_fns:
+            self._runtime_fns[name] = RUNTIME_BUILDERS[name](self)
+        return self._runtime_fns[name]
+
+    def copy_fn(self, t):
+        """دالة النسخ المستقل لنوع قائمة أو قاموس."""
+        key = self.type_key(t)
+        if key not in self._copy_fns:
+            self._copy_fns[key] = None      # يُحجز الاسم أولاً؛ الأنواع لا تكون دائرية
+            self._copy_fns[key] = build_copy_fn(self, t, f"_copy_{len(self._copy_fns)}")
+        return self._copy_fns[key]
+
+    def non_null_str(self, val):
+        """نص آمن للتمرير لدوال C: المؤشر الفارغ (لاشيء) يُعامل كنص فارغ."""
+        b = self.builder
+        empty = self.string_pool.get_global_string_ptr(b, "")
+        return b.select(b.icmp_unsigned("==", val, ir.Constant(I8P, None)), empty, val)
+
+    def get_read_line_fn(self):
+        """يقرأ سطراً من الإدخال القياسي (دون محرف نهاية السطر) في نص جديد على الكومة."""
+        if self._read_line_fn is not None:
+            return self._read_line_fn
+        getchar = self.extern("getchar", ir.FunctionType(I32, []))
+        fn = ir.Function(self.module, ir.FunctionType(I8P, []), name="_read_line")
+        b = ir.IRBuilder(fn.append_basic_block("entry"))
+        buf_slot = b.alloca(I8P)
+        cap_slot = b.alloca(I64)
+        len_slot = b.alloca(I64)
+        b.store(b.call(self.malloc_fn, [I64(64)]), buf_slot)
+        b.store(I64(64), cap_slot)
+        b.store(I64(0), len_slot)
+        loop_bb = fn.append_basic_block("loop")
+        keep_bb = fn.append_basic_block("keep")
+        grow_bb = fn.append_basic_block("grow")
+        put_bb = fn.append_basic_block("put")
+        done_bb = fn.append_basic_block("done")
+        b.branch(loop_bb)
+
+        b.position_at_end(loop_bb)
+        ch = b.call(getchar, [])
+        at_end = b.or_(b.icmp_signed("==", ch, I32(-1)), b.icmp_signed("==", ch, I32(10)))
+        b.cbranch(at_end, done_bb, keep_bb)
+
+        # نتجاهل \r كي تعمل ملفات الإدخال بنهايات أسطر ويندوز
+        b.position_at_end(keep_bb)
+        length = b.load(len_slot)
+        need_grow = b.icmp_signed(">=", b.add(length, I64(1)), b.load(cap_slot))
+        after_cr_bb = fn.append_basic_block("not_cr")
+        b.cbranch(b.icmp_signed("==", ch, I32(13)), loop_bb, after_cr_bb)
+        b.position_at_end(after_cr_bb)
+        b.cbranch(need_grow, grow_bb, put_bb)
+
+        b.position_at_end(grow_bb)
+        new_cap = b.mul(b.load(cap_slot), I64(2))
+        b.store(b.call(self.realloc_fn, [b.load(buf_slot), new_cap]), buf_slot)
+        b.store(new_cap, cap_slot)
+        b.branch(put_bb)
+
+        b.position_at_end(put_bb)
+        b.store(b.trunc(ch, I8), b.gep(b.load(buf_slot), [length]))
+        b.store(b.add(length, I64(1)), len_slot)
+        b.branch(loop_bb)
+
+        b.position_at_end(done_bb)
+        buf = b.load(buf_slot)
+        b.store(I8(0), b.gep(buf, [b.load(len_slot)]))
+        b.ret(buf)
+        self._read_line_fn = fn
+        return fn
+
+    def emit_parse_number(self, str_val, target, node):
+        """يحوّل نصاً إلى عدد/كسر وقت التشغيل، مع خطأ تشغيل عربي إن لم يكن النص رقماً."""
+        b = self.builder
+        is_int = target == "int"
+        out_ty = I64 if is_int else DOUBLE
+        sscanf = self.extern("sscanf", ir.FunctionType(I32, [I8P, I8P], var_arg=True))
+        out_slot = self.alloca(out_ty, name="parsed_num")
+        junk_slot = self.alloca(I8, name="parse_junk")
+        empty = self.string_pool.get_global_string_ptr(b, "")
+        text = b.select(b.icmp_unsigned("==", str_val, ir.Constant(I8P, None)), empty, str_val)
+        # "%c" بعد الرقم يلتقط أي حرف زائد: النص صالح فقط إذا طابق الرقم وحده (مع فراغات حوله)
+        fmt = self.string_pool.get_global_string_ptr(b, "%lld %c" if is_int else "%lf %c")
+        matched = b.call(sscanf, [text, fmt, out_slot, junk_slot])
+        what = "عدد" if is_int else "كسر"
+        self.emit_runtime_error_if(
+            b.icmp_signed("!=", matched, I32(1)), node,
+            f"لا يمكن تحويل النص '%s' إلى {what}", [text],
+        )
+        return self.builder.load(out_slot)
+
+    # ===================================================================
+    #  القواميس: دوال وقت التشغيل المولَّدة لكل زوج (نوع_المفتاح، نوع_القيمة)
+    # ===================================================================
+
+    def dict_runtime(self, key_t, val_t, node=None):
+        if key_t not in DICT_KEY_TYPES:
+            raise self.error(
+                f"نوع المفتاح '{type_to_arabic(key_t)}' غير مدعوم في القواميس", node,
+                hint="المفاتيح المدعومة: نص، عدد، رمز، منطقي.",
+            )
+        if val_t == "void":
+            raise self.error("لا يمكن تخزين قيمة من النوع 'فراغ' في قاموس", node)
+
+        cache_key = (self.type_key(key_t), self.type_key(val_t))
+        if cache_key in self.dict_helpers:
+            return self.dict_helpers[cache_key]
+
+        kty = get_llvm_type(key_t)
+        vty = get_llvm_type(val_t)
+        hdr = dict_header_type(key_t, val_t)
+        hp = hdr.as_pointer()
+        kp = kty.as_pointer()
+        vp = vty.as_pointer()
+        tag = len(self.dict_helpers)
+
+        def dup(b, x, t):
+            return b.call(self.strdup_fn, [x]) if t == "str" else x
+
+        # ---------------- البحث عن مفتاح: يرجع الفهرس أو -1
+        find_fn = ir.Function(self.module, ir.FunctionType(I64, [hp, kty]), name=f"_dict_find_{tag}")
+        b = ir.IRBuilder(find_fn.append_basic_block("entry"))
+        h, key = find_fn.args
+        keys = b.load(b.gep(h, [I32(0), I32(0)]))
+        cnt = b.zext(b.load(b.gep(h, [I32(0), I32(2)])), I64)
+        idx_slot = b.alloca(I64)
+        b.store(I64(0), idx_slot)
+        cond_bb = find_fn.append_basic_block("cond")
+        body_bb = find_fn.append_basic_block("body")
+        next_bb = find_fn.append_basic_block("next")
+        found_bb = find_fn.append_basic_block("found")
+        nf_bb = find_fn.append_basic_block("notfound")
+        b.branch(cond_bb)
+
+        b.position_at_end(cond_bb)
+        i = b.load(idx_slot)
+        b.cbranch(b.icmp_signed(">=", i, cnt), nf_bb, body_bb)
+
+        b.position_at_end(body_bb)
+        cur = b.load(b.gep(keys, [i]))
+        if key_t == "str":
+            c = b.call(self.strcmp, [cur, key])
+            eq = b.icmp_signed("==", c, I32(0))
+        else:
+            eq = b.icmp_unsigned("==", cur, key)
+        b.cbranch(eq, found_bb, next_bb)
+
+        b.position_at_end(next_bb)
+        b.store(b.add(i, I64(1)), idx_slot)
+        b.branch(cond_bb)
+
+        b.position_at_end(found_bb)
+        b.ret(i)
+        b.position_at_end(nf_bb)
+        b.ret(I64(-1))
+
+        # ---------------- إنشاء قاموس فارغ
+        new_fn = ir.Function(self.module, ir.FunctionType(hp, []), name=f"_dict_new_{tag}")
+        b = ir.IRBuilder(new_fn.append_basic_block("entry"))
+        h = b.bitcast(b.call(self.malloc_fn, [self.sizeof(b, hdr)]), hp)
+        kraw = b.call(self.malloc_fn, [b.mul(self.sizeof(b, kty), I64(8))])
+        vraw = b.call(self.malloc_fn, [b.mul(self.sizeof(b, vty), I64(8))])
+        b.store(b.bitcast(kraw, kp), b.gep(h, [I32(0), I32(0)]))
+        b.store(b.bitcast(vraw, vp), b.gep(h, [I32(0), I32(1)]))
+        b.store(I32(0), b.gep(h, [I32(0), I32(2)]))
+        b.store(I32(8), b.gep(h, [I32(0), I32(3)]))
+        b.ret(h)
+
+        # ---------------- إضافة/تعديل عنصر
+        set_fn = ir.Function(self.module, ir.FunctionType(VOID, [hp, kty, vty]), name=f"_dict_set_{tag}")
+        b = ir.IRBuilder(set_fn.append_basic_block("entry"))
+        h, key, val = set_fn.args
+        upd_bb = set_fn.append_basic_block("update")
+        ins_bb = set_fn.append_basic_block("insert")
+        grow_bb = set_fn.append_basic_block("grow")
+        add_bb = set_fn.append_basic_block("add")
+
+        idx = b.call(find_fn, [h, key])
+        b.cbranch(b.icmp_signed(">=", idx, I64(0)), upd_bb, ins_bb)
+
+        b.position_at_end(upd_bb)
+        vals = b.load(b.gep(h, [I32(0), I32(1)]))
+        b.store(dup(b, val, val_t), b.gep(vals, [idx]))
+        b.ret_void()
+
+        b.position_at_end(ins_bb)
+        count = b.load(b.gep(h, [I32(0), I32(2)]))
+        cap = b.load(b.gep(h, [I32(0), I32(3)]))
+        b.cbranch(b.icmp_unsigned(">=", count, cap), grow_bb, add_bb)
+
+        b.position_at_end(grow_bb)
+        new_cap = b.mul(cap, I32(2))
+        new_cap64 = b.zext(new_cap, I64)
+        old_keys = b.load(b.gep(h, [I32(0), I32(0)]))
+        old_vals = b.load(b.gep(h, [I32(0), I32(1)]))
+        nk = b.call(self.realloc_fn, [b.bitcast(old_keys, I8P), b.mul(new_cap64, self.sizeof(b, kty))])
+        nv = b.call(self.realloc_fn, [b.bitcast(old_vals, I8P), b.mul(new_cap64, self.sizeof(b, vty))])
+        b.store(b.bitcast(nk, kp), b.gep(h, [I32(0), I32(0)]))
+        b.store(b.bitcast(nv, vp), b.gep(h, [I32(0), I32(1)]))
+        b.store(new_cap, b.gep(h, [I32(0), I32(3)]))
+        b.branch(add_bb)
+
+        b.position_at_end(add_bb)
+        keys2 = b.load(b.gep(h, [I32(0), I32(0)]))
+        vals2 = b.load(b.gep(h, [I32(0), I32(1)]))
+        cnt2 = b.load(b.gep(h, [I32(0), I32(2)]))
+        pos = b.zext(cnt2, I64)
+        b.store(dup(b, key, key_t), b.gep(keys2, [pos]))
+        b.store(dup(b, val, val_t), b.gep(vals2, [pos]))
+        b.store(b.add(cnt2, I32(1)), b.gep(h, [I32(0), I32(2)]))
+        b.ret_void()
+
+        # ---------------- مؤشر إلى قيمة مفتاح (أو null)
+        lookup_fn = ir.Function(self.module, ir.FunctionType(vp, [hp, kty]), name=f"_dict_lookup_{tag}")
+        b = ir.IRBuilder(lookup_fn.append_basic_block("entry"))
+        h, key = lookup_fn.args
+        yes_bb = lookup_fn.append_basic_block("yes")
+        no_bb = lookup_fn.append_basic_block("no")
+        idx = b.call(find_fn, [h, key])
+        b.cbranch(b.icmp_signed(">=", idx, I64(0)), yes_bb, no_bb)
+        b.position_at_end(yes_bb)
+        vals = b.load(b.gep(h, [I32(0), I32(1)]))
+        b.ret(b.gep(vals, [idx]))
+        b.position_at_end(no_bb)
+        b.ret(ir.Constant(vp, None))
+
+        # ---------------- حذف مفتاح (مع الحفاظ على ترتيب البقية): يرجع هل كان موجوداً
+        memmove = self.extern("memmove", ir.FunctionType(I8P, [I8P, I8P, I64]))
+        del_fn = ir.Function(self.module, ir.FunctionType(I1, [hp, kty]), name=f"_dict_del_{tag}")
+        b = ir.IRBuilder(del_fn.append_basic_block("entry"))
+        h, key = del_fn.args
+        yes_bb = del_fn.append_basic_block("yes")
+        no_bb = del_fn.append_basic_block("no")
+        idx = b.call(find_fn, [h, key])
+        b.cbranch(b.icmp_signed(">=", idx, I64(0)), yes_bb, no_bb)
+        b.position_at_end(yes_bb)
+        keys = b.load(b.gep(h, [I32(0), I32(0)]))
+        vals = b.load(b.gep(h, [I32(0), I32(1)]))
+        p_cnt = b.gep(h, [I32(0), I32(2)])
+        cnt = b.load(p_cnt)
+        nxt = b.add(idx, I64(1))
+        tail = b.sub(b.zext(cnt, I64), nxt)
+        b.call(memmove, [b.bitcast(b.gep(keys, [idx]), I8P), b.bitcast(b.gep(keys, [nxt]), I8P),
+                         b.mul(tail, self.sizeof(b, kty))])
+        b.call(memmove, [b.bitcast(b.gep(vals, [idx]), I8P), b.bitcast(b.gep(vals, [nxt]), I8P),
+                         b.mul(tail, self.sizeof(b, vty))])
+        b.store(b.sub(cnt, I32(1)), p_cnt)
+        b.ret(I1(1))
+        b.position_at_end(no_bb)
+        b.ret(I1(0))
+
+        helpers = {"new": new_fn, "find": find_fn, "set": set_fn, "lookup": lookup_fn, "delete": del_fn}
+        self.dict_helpers[cache_key] = helpers
+        return helpers
+
+    def dict_set(self, hdr, dict_type, key, key_type, val, val_type, node):
+        _, key_t, val_t = dict_type
+        rt = self.dict_runtime(key_t, val_t, node)
+        key = self.coerce(key, key_type, key_t, node)
+        val = self.coerce(val, val_type, val_t, node)
+        self.builder.call(rt["set"], [hdr, key, self.load_for_call(val, val_t)])
+
+    def dict_lookup_slot(self, hdr, dict_type, key, key_type, node):
+        """يرجع (مؤشر إلى القيمة، نوعها) مع فحص وجود المفتاح وقت التشغيل."""
+        _, key_t, val_t = dict_type
+        rt = self.dict_runtime(key_t, val_t, node)
+        key = self.coerce(key, key_type, key_t, node)
+        slot = self.builder.call(rt["lookup"], [hdr, key])
+        missing = self.builder.icmp_unsigned("==", slot, ir.Constant(slot.type, None))
+        self.emit_missing_key_error(missing, key, key_t, node)
+        return slot, val_t
+
+    def emit_missing_key_error(self, missing, key, key_t, node):
+        if key_t == "str":
+            self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", [key])
+        elif key_t == "int":
+            self.emit_runtime_error_if(missing, node, "المفتاح %lld غير موجود في القاموس", [key])
+        elif key_t == "char":
+            self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", [self.get_char_str_ptr(key)])
+        else:
+            self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", [self.get_bool_str_ptr(key)])
+
+    # ===================================================================
+    #  العمليات الثنائية
+    # ===================================================================
+
+    def none_compare(self, lv, lt, rv, rt, op):
+        def as_i8p(v, t):
+            if t in ("str", "none"):
+                return v
+            if isinstance(t, tuple) and t[0] == "dict":
+                return self.builder.bitcast(v, I8P)
+            return None
+
+        lp, rp = as_i8p(lv, lt), as_i8p(rv, rt)
+        if lp is not None and rp is not None:
+            return self.builder.icmp_unsigned(op, lp, rp, name="none_cmp_tmp"), "bool"
+        # قيمة غير مؤشرية لا تساوي لاشيء أبداً
+        return I1(1 if op == "!=" else 0), "bool"
+
+    def apply_bin_op(self, left_val, left_type, right_val, right_type, op, node=None):
+        b = self.builder
+        if (left_type == "none" or right_type == "none") and op in ("==", "!="):
+            return self.none_compare(left_val, left_type, right_val, right_type, op)
+
+        if left_type == "str" and right_type == "str" and op in ("==", "!="):
+            cmp_res = b.call(self.strcmp, [left_val, right_val])
+            return b.icmp_signed(op, cmp_res, I32(0), name="strcmp_tmp"), "bool"
+
+        if left_type == right_type and left_type in ("char", "bool") and op in (">", "<", ">=", "<=", "==", "!="):
+            return b.icmp_unsigned(op, left_val, right_val, name="cmp_tmp"), "bool"
+
+        if left_type == "int" and right_type == "int":
+            if op == "+": return b.add(left_val, right_val, name="add_tmp"), "int"
+            elif op == "-": return b.sub(left_val, right_val, name="sub_tmp"), "int"
+            elif op == "*": return b.mul(left_val, right_val, name="mul_tmp"), "int"
+            elif op == "/":
+                is_zero = b.icmp_signed("==", right_val, I64(0))
+                self.emit_runtime_error_if(is_zero, node, "القسمة على صفر")
+                return self.builder.sdiv(left_val, right_val, name="div_tmp"), "int"
+            elif op == "%":
+                is_zero = b.icmp_signed("==", right_val, I64(0))
+                self.emit_runtime_error_if(is_zero, node, "باقي القسمة على صفر")
+                return self.builder.srem(left_val, right_val, name="rem_tmp"), "int"
+            elif op in (">", "<", ">=", "<=", "==", "!="):
+                return b.icmp_signed(op, left_val, right_val, name="cmp_tmp"), "bool"
+
+        if left_type in ("int", "float") and right_type in ("int", "float"):
+            if left_type == "int":
+                left_val = b.sitofp(left_val, DOUBLE)
+            if right_type == "int":
+                right_val = b.sitofp(right_val, DOUBLE)
+
+            if op == "+": return b.fadd(left_val, right_val, name="fadd_tmp"), "float"
+            elif op == "-": return b.fsub(left_val, right_val, name="fsub_tmp"), "float"
+            elif op == "*": return b.fmul(left_val, right_val, name="fmul_tmp"), "float"
+            elif op == "/": return b.fdiv(left_val, right_val, name="fdiv_tmp"), "float"
+            elif op == "%": return b.frem(left_val, right_val, name="frem_tmp"), "float"
+            elif op in (">", "<", ">=", "<=", "==", "!="):
+                return b.fcmp_ordered(op, left_val, right_val, name="fcmp_tmp"), "bool"
+
+        raise self.error(
+            f"العملية '{op}' غير مدعومة للأنواع '{type_to_arabic(left_type)}' و '{type_to_arabic(right_type)}'",
+            node,
+        )
+
+    # ===================================================================
+    #  الدوال
+    # ===================================================================
+
+    def call_function(self, node):
+        name = node.name
+        func_data = self.symbol_table.get_function(name)
+        fnode = func_data["node"]
+        if len(node.args) != len(fnode.params):
+            raise self.error(
+                f"الدالة '{name}' تتطلب {len(fnode.params)} وسيطاً لكن مُرّر {len(node.args)}",
+                node, length=len(name),
+            )
+        evaluated = [self.eval_expr(a) for a in node.args]
+        arg_vals = []
+        arg_types = []
+        for (pname, ptype), (v, t) in zip(fnode.params, evaluated):
+            target = self.resolve_declared_type(ptype, t)
+            v = self.coerce(v, t, target, node)
+            arg_vals.append(v)
+            arg_types.append(target)
+        return self.compile_and_call_function(name, arg_vals, tuple(arg_types), node)
+
+    def compile_and_call_function(self, func_name, arg_vals, arg_types, node=None):
+        func_data = self.symbol_table.get_function(func_name)
+        func_def_node = func_data["node"]
+        version_key = tuple(self.type_key(t) for t in arg_types)
+
+        if version_key not in func_data["compiled_versions"]:
+            llvm_param_types = [self.param_llvm_type(t) for t in arg_types]
+
+            ret_type_info = self.function_return_type(func_name, func_def_node, version_key)
+            # الحاويات والهياكل تُرجَع بالقيمة (لا بمؤشر إلى مكدس الدالة المنتهية)
+            llvm_ret_type = get_llvm_type(ret_type_info)
+
+            func_type = ir.FunctionType(llvm_ret_type, llvm_param_types)
+            self.str_counter += 1
+            unique_func_name = f"fn_{func_name}_{self.str_counter}"
+
+            llvm_func = ir.Function(self.module, func_type, name=unique_func_name)
+
+            func_data["compiled_versions"][version_key] = {
+                "llvm_func": llvm_func,
+                "ret_type": ret_type_info
+            }
+
+            saved = (self.builder, self.alloca_builder, self.current_func,
+                     self.symbol_table, self.loop_stack, self.current_ret_type)
+
+            alloca_bb = llvm_func.append_basic_block("allocas")
+            body_bb = llvm_func.append_basic_block("entry")
+            self.alloca_builder = ir.IRBuilder(alloca_bb)
+            self.builder = ir.IRBuilder(body_bb)
+            self.current_func = llvm_func
+            self.symbol_table = SymbolTable(parent=self.main_table)
+            self.loop_stack = []
+            self.current_ret_type = ret_type_info
+
+            for idx, (param_name, _) in enumerate(func_def_node.params):
+                self.declare_var(param_name, llvm_func.args[idx], arg_types[idx])
+
+            for stmt in func_def_node.body:
+                r = self.execute_statement(stmt)
+                if r == "RETURN":
+                    break
+
+            if not self.builder.block.is_terminated:
+                if isinstance(llvm_ret_type, ir.VoidType):
+                    self.builder.ret_void()
+                else:
+                    self.builder.ret(ir.Constant(llvm_ret_type, None))
+
+            self.alloca_builder.branch(body_bb)
+
+            (self.builder, self.alloca_builder, self.current_func,
+             self.symbol_table, self.loop_stack, self.current_ret_type) = saved
+
+        compiled_info = func_data["compiled_versions"][version_key]
+        llvm_func = compiled_info["llvm_func"]
+        ret_type = compiled_info["ret_type"]
+
+        call_res = self.builder.call(llvm_func, arg_vals)
+        if self.is_aggregate(ret_type):
+            tmp = self.alloca(get_llvm_type(ret_type), name="ret_tmp")
+            self.builder.store(call_res, tmp)
+            return tmp, ret_type
+        return call_res, ret_type
+
+    # ===================================================================
+    #  التعابير
+    # ===================================================================
+
+    def eval_container(self, var_name, node):
+        if isinstance(var_name, str):
+            return self.eval_expr(VarNode(var_name, line=node.line, column=node.column))
+        return self.eval_expr(var_name)
+
+    def emit_bounds_check(self, idx_val, count_i64, node):
+        b = self.builder
+        bad = b.or_(b.icmp_signed("<", idx_val, I64(0)), b.icmp_signed(">=", idx_val, count_i64))
+        self.emit_runtime_error_if(bad, node, "الفهرس %lld خارج الحدود (الحجم %lld)", [idx_val, count_i64])
+
+    def eval_slot(self, node):
+        """يرجع (مؤشر موضع التخزين، النوع) لمتغير أو حقل هيكل أو عنصر بالفهرس."""
+        b = self.builder
+
+        if isinstance(node, VarNode):
+            info = self.lookup_var(node.name, node)
+            return info["ptr"], info["type"]
+
+        if isinstance(node, GetFieldNode):
+            obj_ptr, obj_type = self.eval_expr(node.obj_expr)
+            if not (isinstance(obj_type, tuple) and obj_type[0] == "struct"):
+                raise self.error(f"النوع '{type_to_arabic(obj_type)}' لا يملك حقولاً", node)
+            _, struct_name, field_names, field_types, _ = obj_type
+            if node.field_name not in field_names:
+                raise self.error(
+                    f"الهيكل '{struct_name}' لا يملك حقلاً باسم '{node.field_name}'", node,
+                    hint=did_you_mean(node.field_name, field_names),
+                )
+            field_idx = field_names.index(node.field_name)
+            return b.gep(obj_ptr, [I32(0), I32(field_idx)]), field_types[field_idx]
+
+        if isinstance(node, IndexNode):
+            container_val, container_type = self.eval_container(node.var_name, node)
+            idx_val, idx_type = self.eval_expr(node.index_expr)
+
+            if container_type == "str":
+                return self.eval_string_index(container_val, idx_val, idx_type, node)
+
+            if not isinstance(container_type, tuple):
+                raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم الفهرسة", node)
+            kind = container_type[0]
+
+            if kind == "dict":
+                return self.dict_lookup_slot(container_val, container_type, idx_val, idx_type, node)
+
+            if idx_type != "int":
+                raise self.error(f"فهرس القائمة أو المصفوفة يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
+            elem_type = container_type[1]
+            if kind == "array":
+                self.emit_bounds_check(idx_val, I64(container_type[2]), node)
+                elem_ptr = self.builder.gep(container_val, [I32(0), idx_val])
+            elif kind == "list":
+                p_data = self.builder.gep(container_val, [I32(0), I32(0)])
+                p_count = self.builder.gep(container_val, [I32(0), I32(1)])
+                count = self.builder.zext(self.builder.load(p_count), I64)
+                self.emit_bounds_check(idx_val, count, node)
+                data_ptr = self.builder.load(p_data)
+                elem_ptr = self.builder.gep(data_ptr, [idx_val])
+            else:
+                raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم الفهرسة", node)
+            return elem_ptr, elem_type
+
+        raise self.error("هذا التعبير ليس موضعاً يمكن التعديل عليه", node)
+
+    def eval_string_index(self, str_val, idx_val, idx_type, node):
+        """نص[ف]: الحرف رقم ف (بعدد الأحرف لا البايتات) كقيمة 'رمز' في موضع مؤقت."""
+        if idx_type != "int":
+            raise self.error(f"فهرس النص يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
+        b = self.builder
+        text = self.non_null_str(str_val)
+        length = b.call(self.get_utf8_len_fn(), [text])
+        bad = b.or_(b.icmp_signed("<", idx_val, I64(0)), b.icmp_signed(">=", idx_val, length))
+        self.emit_runtime_error_if(bad, node, "الفهرس %lld خارج حدود النص (الطول %lld)", [idx_val, length])
+        slot = self.alloca(I32, name="str_char")
+        self.builder.store(self.builder.call(self.runtime("str_char_at"), [text, idx_val]), slot)
+        return slot, "char"
+
+    def eval_logical(self, node):
+        """'و' / 'او' بتقييم مختصر: الطرف الأيمن لا يُقيَّم إن حسم الأيسر النتيجة."""
+        is_and = node.op == "و"
+
+        def operand(expr):
+            val, vtype = self.eval_expr(expr)
+            if vtype != "bool":
+                raise self.error(
+                    f"المعامل المنطقي '{node.op}' يتطلب قيماً منطقية لكن وُجد النوع '{type_to_arabic(vtype)}'",
+                    node,
+                )
+            return val
+
+        left = operand(node.left)
+        left_bb = self.builder.block
+        rhs_bb = self.current_func.append_basic_block("logic_rhs")
+        end_bb = self.current_func.append_basic_block("logic_end")
+        if is_and:
+            self.builder.cbranch(left, rhs_bb, end_bb)
+        else:
+            self.builder.cbranch(left, end_bb, rhs_bb)
+
+        self.builder.position_at_end(rhs_bb)
+        right = operand(node.right)
+        right_bb = self.builder.block     # قد يكون الطرف الأيمن أنشأ كتلاً جديدة
+        self.builder.branch(end_bb)
+
+        self.builder.position_at_end(end_bb)
+        result = self.builder.phi(I1, name="and_tmp" if is_and else "or_tmp")
+        result.add_incoming(I1(0 if is_and else 1), left_bb)
+        result.add_incoming(right, right_bb)
+        return result, "bool"
+
+    def eval_expr(self, node):
+        prev = self.current_node
+        self.current_node = node
+        try:
+            res = self._eval_expr(node)
+        except CompilerError:
+            raise
+        except Exception as e:
+            raise self.wrap_internal_error(e, node) from e
+        finally:
+            self.current_node = prev
+        return res
+
+    def _eval_expr(self, node):
+        b = self.builder
+
+        if isinstance(node, NumberNode):
+            return I64(node.value), "int"
+        elif isinstance(node, FloatNode):
+            return DOUBLE(node.value), "float"
+        elif isinstance(node, StringNode):
+            return self.string_pool.get_global_string_ptr(b, node.value), "str"
+        elif isinstance(node, CharNode):
+            return I32(ord(node.value)), "char"
+        elif isinstance(node, BoolNode):
+            return I1(1 if node.value else 0), "bool"
+        elif isinstance(node, NoneNode):
+            return ir.Constant(I8P, None), "none"
+
+        elif isinstance(node, VarNode):
+            info = self.lookup_var(node.name, node)
+            if self.is_aggregate(info["type"]):
+                return info["ptr"], info["type"]
+            return b.load(info["ptr"], name=f"load_{node.name}"), info["type"]
+
+        elif isinstance(node, (FuncCallNode, StructInitNode)):
+            name = node.name if isinstance(node, FuncCallNode) else node.struct_name
+
+            builtin = resolve_builtin(name, self.symbol_table) if isinstance(node, FuncCallNode) else None
+            if builtin is not None:
+                return builtin.emit(self, node)
+
+            if self.symbol_table.contains_struct(name):
+                struct_fields = self.symbol_table.get_struct(name)
+                evaluated_args = [self.eval_expr(a) for a in node.args]
+                if len(evaluated_args) > len(struct_fields):
+                    raise self.error(
+                        f"الهيكل '{name}' يملك {len(struct_fields)} حقول فقط لكن مُرّر {len(evaluated_args)} قيمة",
+                        node, length=len(name),
+                    )
+
+                field_names = []
+                field_types = []
+                llvm_types = []
+                vals = []
+
+                for i, (f_name, _unused, default_expr) in enumerate(struct_fields):
+                    field_names.append(f_name)
+                    if i < len(evaluated_args):
+                        v_val, v_type = evaluated_args[i]
+                    elif default_expr is not None:
+                        v_val, v_type = self.eval_expr(default_expr)
+                    else:
+                        v_val, v_type = I64(0), "int"
+
+                    vals.append((v_val, v_type))
+                    field_types.append(v_type)
+                    llvm_types.append(get_llvm_type(v_type))
+
+                struct_llvm_type = ir.LiteralStructType(llvm_types)
+                struct_ptr = self.alloca(struct_llvm_type, name=f"struct_{name}")
+
+                for idx, (f_val, f_type) in enumerate(vals):
+                    f_ptr = b.gep(struct_ptr, [I32(0), I32(idx)])
+                    self.store_typed(f_val, f_type, f_ptr)
+
+                struct_type_info = ("struct", name, tuple(field_names), tuple(field_types), struct_llvm_type)
+                return struct_ptr, struct_type_info
+
+            elif self.symbol_table.contains_function(name):
+                return self.call_function(node)
+
+            candidates = list(self.symbol_table.functions.keys()) + list(self.symbol_table.structs.keys())
+            raise self.error(
+                f"الدالة أو الهيكل '{name}' غير معرّف", node,
+                hint=did_you_mean(name, candidates), length=len(name),
+            )
+
+        elif isinstance(node, (GetFieldNode, IndexNode)):
+            slot, slot_type = self.eval_slot(node)
+            return self.value_from_slot(slot, slot_type), slot_type
+
+        elif isinstance(node, UnaryOpNode):
+            val, vtype = self.eval_expr(node.expr)
+            if node.op == "!" and vtype == "bool":
+                return b.not_(val, name="not_tmp"), "bool"
+            elif node.op == "-":
+                if vtype == "int":
+                    return b.neg(val, name="neg_tmp"), "int"
+                elif vtype == "float":
+                    return b.fsub(DOUBLE(0.0), val, name="fneg_tmp"), "float"
+            raise self.error(
+                f"العملية '{node.op}' غير مدعومة للنوع '{type_to_arabic(vtype)}'", node,
+            )
+
+        elif isinstance(node, BinaryOpNode):
+            if node.op in ("و", "او"):
+                return self.eval_logical(node)
+            l_val, l_type = self.eval_expr(node.left)
+            r_val, r_type = self.eval_expr(node.right)
+            return self.apply_bin_op(l_val, l_type, r_val, r_type, node.op, node)
+
+        elif isinstance(node, ConcatNode):
+            parts = [self.eval_expr(p) for p in node.parts]
+            return self.emit_to_string(parts, node), "str"
+
+        elif isinstance(node, ArrayNode):
+            elements = [self.eval_expr(e) for e in node.elements]
+            base_type = elements[0][1]
+            count = len(elements)
+            arr_llvm_ty = ir.ArrayType(get_llvm_type(base_type), count)
+            arr_ptr = self.alloca(arr_llvm_ty, name="static_arr")
+            for idx, (e_val, e_type) in enumerate(elements):
+                e_val = self.coerce(e_val, e_type, base_type, node)
+                e_ptr = b.gep(arr_ptr, [I32(0), I32(idx)])
+                self.store_typed(e_val, base_type, e_ptr)
+            return arr_ptr, ("array", base_type, count)
+
+        elif isinstance(node, ListNode):
+            elements = [self.eval_expr(e) for e in node.elements]
+            base_type = elements[0][1] if elements else "int"
+            count = len(elements)
+            elem_llvm_ty = get_llvm_type(base_type)
+
+            # الرأس على الكومة: القائمة قيمة مرجعية تبقى صالحة بعد انتهاء الدالة التي أنشأتها
+            list_ptr, typed_mem = emit_new_list(self, b, elem_llvm_ty, I32(max(4, count)))
+            for idx, (e_val, e_type) in enumerate(elements):
+                e_val = self.coerce(e_val, e_type, base_type, node)
+                e_ptr = b.gep(typed_mem, [I32(idx)])
+                self.store_typed(e_val, base_type, e_ptr)
+            b.store(I32(count), b.gep(list_ptr, [I32(0), I32(1)]))
+            return list_ptr, ("list", base_type)
+
+        elif isinstance(node, DictNode):
+            pairs = [(self.eval_expr(k), self.eval_expr(v)) for k, v in zip(node.keys, node.values)]
+            if pairs:
+                key_t = pairs[0][0][1]
+                val_t = pairs[0][1][1]
+            else:
+                key_t, val_t = "str", "int"
+            dict_type = ("dict", key_t, val_t)
+            rt = self.dict_runtime(key_t, val_t, node)
+            hdr = b.call(rt["new"], [])
+            for (k_val, k_type), (v_val, v_type) in pairs:
+                self.dict_set(hdr, dict_type, k_val, k_type, v_val, v_type, node)
+            return hdr, dict_type
+
+        raise self.error(
+            f"نوع التعبير '{type(node).__name__}' غير مدعوم في توليد الكود", node,
+            kind=PHASE_INTERNAL,
+        )
+
+    # ===================================================================
+    #  الطباعة
+    # ===================================================================
+
+    def emit_print_single_inline(self, val, vtype):
+        self.emit_print_value(val, vtype, newline=False)
+
+    def emit_print_value(self, val, val_type, newline=True):
+        nl = "\n" if newline else ""
+        pool = self.string_pool
+        b = self.builder
+
+        def pfmt(fmt, *args):
+            b.call(self.printf, [pool.get_global_string_ptr(b, fmt)] + list(args))
+
+        if val_type == "str":
+            pfmt(f"%s{nl}", val)
+        elif val_type == "int":
+            pfmt(f"%lld{nl}", val)
+        elif val_type == "float":
+            pfmt(f"%.6g{nl}", val)
+        elif val_type == "bool":
+            pfmt(f"%s{nl}", self.get_bool_str_ptr(val))
+        elif val_type == "char":
+            pfmt(f"%s{nl}", self.get_char_str_ptr(val))
+        elif val_type == "none":
+            pfmt(f"لاشيء{nl}")
+        elif val_type == "void":
+            raise self.error("لا يمكن طباعة قيمة من النوع 'فراغ'", hint="الدالة المستدعاة لا تُرجع قيمة.")
+        elif isinstance(val_type, tuple):
+            kind = val_type[0]
+
+            if kind == "struct":
+                _, struct_name, field_names, field_types, _ = val_type
+                pfmt(f"{struct_name} {{ ")
+                for idx, f_name in enumerate(field_names):
+                    f_type = field_types[idx]
+                    pfmt(f"{f_name}: ")
+                    f_ptr = b.gep(val, [I32(0), I32(idx)])
+                    self.emit_print_single_inline(self.value_from_slot(f_ptr, f_type), f_type)
+                    if idx < len(field_names) - 1:
+                        pfmt(", ")
+                pfmt(f" }}{nl}")
+                return
+
+            if kind == "dict":
+                _, key_t, val_t = val_type
+                keys = b.load(b.gep(val, [I32(0), I32(0)]))
+                vals = b.load(b.gep(val, [I32(0), I32(1)]))
+                count_val = b.load(b.gep(val, [I32(0), I32(2)]))
+
+                pfmt("{")
+                i_var = self.alloca(I32, name="d_idx")
+                b.store(I32(0), i_var)
+                loop_bb = self.current_func.append_basic_block("dict_print_loop")
+                body_bb = self.current_func.append_basic_block("dict_print_body")
+                sep_bb = self.current_func.append_basic_block("dict_print_sep")
+                item_bb = self.current_func.append_basic_block("dict_print_item")
+                after_bb = self.current_func.append_basic_block("dict_print_after")
+                b.branch(loop_bb)
+
+                b.position_at_end(loop_bb)
+                curr_i = b.load(i_var)
+                b.cbranch(b.icmp_unsigned(">=", curr_i, count_val), after_bb, body_bb)
+
+                b.position_at_end(body_bb)
+                b.cbranch(b.icmp_unsigned("==", curr_i, I32(0)), item_bb, sep_bb)
+
+                b.position_at_end(sep_bb)
+                pfmt(", ")
+                b.branch(item_bb)
+
+                b.position_at_end(item_bb)
+                k_ptr = b.gep(keys, [curr_i])
+                v_ptr = b.gep(vals, [curr_i])
+                self.emit_print_single_inline(self.value_from_slot(k_ptr, key_t), key_t)
+                pfmt(": ")
+                self.emit_print_single_inline(self.value_from_slot(v_ptr, val_t), val_t)
+                b.store(b.add(curr_i, I32(1)), i_var)
+                b.branch(loop_bb)
+
+                b.position_at_end(after_bb)
+                pfmt(f"}}{nl}")
+                return
+
+            elem_type = val_type[1]
+            pfmt("[")
+
+            if kind == "array":
+                count = val_type[2]
+                for i in range(count):
+                    elem_ptr = b.gep(val, [I32(0), I32(i)])
+                    self.emit_print_single_inline(self.value_from_slot(elem_ptr, elem_type), elem_type)
+                    if i < count - 1:
+                        pfmt(", ")
+
+            elif kind == "list":
+                p_data = b.gep(val, [I32(0), I32(0)])
+                p_count = b.gep(val, [I32(0), I32(1)])
+                data_ptr = b.load(p_data)
+                count_val = b.load(p_count)
+
+                i_var = self.alloca(I32, name="p_idx")
+                b.store(I32(0), i_var)
+                loop_bb = self.current_func.append_basic_block("list_print_loop")
+                body_bb = self.current_func.append_basic_block("list_print_body")
+                sep_bb = self.current_func.append_basic_block("list_print_sep")
+                item_bb = self.current_func.append_basic_block("list_print_item")
+                after_bb = self.current_func.append_basic_block("list_print_after")
+                b.branch(loop_bb)
+
+                b.position_at_end(loop_bb)
+                curr_i = b.load(i_var)
+                b.cbranch(b.icmp_unsigned(">=", curr_i, count_val), after_bb, body_bb)
+
+                b.position_at_end(body_bb)
+                b.cbranch(b.icmp_unsigned("==", curr_i, I32(0)), item_bb, sep_bb)
+
+                b.position_at_end(sep_bb)
+                pfmt(", ")
+                b.branch(item_bb)
+
+                b.position_at_end(item_bb)
+                elem_ptr = b.gep(data_ptr, [curr_i])
+                self.emit_print_single_inline(self.value_from_slot(elem_ptr, elem_type), elem_type)
+                b.store(b.add(curr_i, I32(1)), i_var)
+                b.branch(loop_bb)
+
+                b.position_at_end(after_bb)
+
+            pfmt(f"]{nl}")
+
+    # ===================================================================
+    #  الجمل
+    # ===================================================================
+
+    def execute_statement(self, node):
+        prev = self.current_node
+        self.current_node = node
+        try:
+            return self._execute_statement(node)
+        except CompilerError:
+            raise
+        except Exception as e:
+            raise self.wrap_internal_error(e, node) from e
+        finally:
+            self.current_node = prev
+
+    def eval_condition(self, expr, what):
+        cond_val, cond_type = self.eval_expr(expr)
+        if cond_type != "bool":
+            raise self.error(
+                f"{what} يجب أن يكون قيمة منطقية لكنه من النوع '{type_to_arabic(cond_type)}'", expr,
+                hint="استخدم مقارنة مثل: س != 0",
+            )
+        return cond_val
+
+    def _execute_statement(self, node):
+        if isinstance(node, BreakNode):
+            if not self.loop_stack:
+                raise self.error("'توقف' خارج حلقة", node)
+            continue_bb, break_bb = self.loop_stack[-1]
+            self.builder.branch(break_bb)
+            return "BREAK"
+
+        elif isinstance(node, ContinueNode):
+            if not self.loop_stack:
+                raise self.error("'تجاوز' خارج حلقة", node)
+            continue_bb, break_bb = self.loop_stack[-1]
+            self.builder.branch(continue_bb)
+            return "CONTINUE"
+
+        elif isinstance(node, GlobalDeclNode):
+            for name, _column in node.names:
+                entry = self.main_table.symbols.get(name)
+                if entry is None or not self.in_function:
+                    raise self.error(f"لا يوجد متغير عام باسم '{name}' يمكن التصريح به هنا", node)
+                self.symbol_table.symbols[name] = entry    # الاسم المحلي يشير إلى المتغير العام نفسه
+
+        elif isinstance(node, FuncDefNode):
+            self.symbol_table.define_function(node.name, {
+                "node": node,
+                "compiled_versions": {}
+            })
+
+        elif isinstance(node, ReturnNode):
+            if self.current_ret_type is None:
+                raise self.error("'ارجع' خارج دالة", node)
+            if node.value_expr is not None:
+                if self.current_ret_type == "void":
+                    raise self.error("الدالة من نوع 'فراغ' ولا يمكنها إرجاع قيمة", node)
+                val, vtype = self.eval_expr(node.value_expr)
+                val = self.coerce(val, vtype, self.current_ret_type, node)
+                if self.is_aggregate(self.current_ret_type):
+                    val = self.builder.load(val)
+                self.builder.ret(val)
+            else:
+                if self.current_ret_type != "void":
+                    raise self.error(
+                        f"يجب أن تُرجع الدالة قيمة من النوع '{type_to_arabic(self.current_ret_type)}'", node,
+                    )
+                self.builder.ret_void()
+            return "RETURN"
+
+        elif isinstance(node, (FuncCallNode, StructInitNode)):
+            self.eval_expr(node)
+
+        elif isinstance(node, StructDefNode):
+            field_info = [(f_name, None, f_expr) for f_name, f_expr in node.fields]
+            self.symbol_table.define_struct(node.struct_name, field_info)
+
+        elif isinstance(node, SetFieldNode):
+            obj_ptr, obj_type = self.eval_expr(node.obj_expr)
+            if not (isinstance(obj_type, tuple) and obj_type[0] == "struct"):
+                raise self.error(f"النوع '{type_to_arabic(obj_type)}' لا يملك حقولاً", node)
+            _, struct_name, field_names, field_types, _ = obj_type
+            if node.field_name not in field_names:
+                raise self.error(
+                    f"الهيكل '{struct_name}' لا يملك حقلاً باسم '{node.field_name}'", node,
+                    hint=did_you_mean(node.field_name, field_names),
+                )
+            field_idx = field_names.index(node.field_name)
+            field_type = field_types[field_idx]
+            val, val_type = self.eval_expr(node.value_expr)
+            val = self.coerce(val, val_type, field_type, node)
+
+            f_ptr = self.builder.gep(obj_ptr, [I32(0), I32(field_idx)])
+            self.store_typed(val, field_type, f_ptr)
+
+        elif isinstance(node, IfNode):
+            cond_val = self.eval_condition(node.condition, "شرط 'اذا'")
+
+            then_bb = self.current_func.append_basic_block("if_then")
+            else_bb = self.current_func.append_basic_block("if_else") if node.else_body else None
+            merge_bb = self.current_func.append_basic_block("if_after")
+
+            if else_bb:
+                self.builder.cbranch(cond_val, then_bb, else_bb)
+            else:
+                self.builder.cbranch(cond_val, then_bb, merge_bb)
+
+            self.builder.position_at_end(then_bb)
+            then_ret = False
+            for stmt in node.body:
+                r = self.execute_statement(stmt)
+                if r in ("RETURN", "BREAK", "CONTINUE"):
+                    if r == "RETURN":
+                        then_ret = True
+                    break
+            if not self.builder.block.is_terminated:
+                self.builder.branch(merge_bb)
+
+            else_ret = False
+            if else_bb:
+                self.builder.position_at_end(else_bb)
+                for stmt in node.else_body:
+                    r = self.execute_statement(stmt)
+                    if r in ("RETURN", "BREAK", "CONTINUE"):
+                        if r == "RETURN":
+                            else_ret = True
+                        break
+                if not self.builder.block.is_terminated:
+                    self.builder.branch(merge_bb)
+
+            self.builder.position_at_end(merge_bb)
+            # الجملة تُنهي الدالة فقط إذا أرجع الفرعان معاً (يلزم وجود 'غير ذلك')
+            if node.else_body and then_ret and else_ret:
+                return "RETURN"
+
+        elif isinstance(node, SwitchNode):
+            target_val, target_type = self.eval_expr(node.expr)
+
+            end_bb = self.current_func.append_basic_block("switch_end")
+
+            case_bodies = []
+            test_bbs = []
+            default_body_bb = None
+
+            for idx, case in enumerate(node.cases):
+                body_bb = self.current_func.append_basic_block(f"switch_body_{idx}")
+                case_bodies.append(body_bb)
+                if case.is_default:
+                    default_body_bb = body_bb
+                    test_bbs.append(None)
+                else:
+                    test_bb = self.current_func.append_basic_block(f"switch_test_{idx}")
+                    test_bbs.append(test_bb)
+
+            if default_body_bb is None:
+                default_body_bb = end_bb
+
+            first_test = next((tb for tb in test_bbs if tb is not None), default_body_bb)
+            self.builder.branch(first_test)
+
+            non_default_indices = [i for i, c in enumerate(node.cases) if not c.is_default]
+
+            for k, idx in enumerate(non_default_indices):
+                case = node.cases[idx]
+                curr_test_bb = test_bbs[idx]
+                body_bb = case_bodies[idx]
+
+                if k + 1 < len(non_default_indices):
+                    next_failure_bb = test_bbs[non_default_indices[k + 1]]
+                else:
+                    next_failure_bb = default_body_bb
+
+                self.builder.position_at_end(curr_test_bb)
+
+                for p_idx, pattern in enumerate(case.patterns):
+                    pat_val, pat_type = self.eval_expr(pattern)
+                    match_cond, _ = self.apply_bin_op(target_val, target_type, pat_val, pat_type, "==", pattern)
+
+                    if p_idx == len(case.patterns) - 1:
+                        self.builder.cbranch(match_cond, body_bb, next_failure_bb)
+                    else:
+                        next_pat_bb = self.current_func.append_basic_block(f"switch_test_{idx}_pat_{p_idx+1}")
+                        self.builder.cbranch(match_cond, body_bb, next_pat_bb)
+                        self.builder.position_at_end(next_pat_bb)
+
+            for idx, case in enumerate(node.cases):
+                body_bb = case_bodies[idx]
+                self.builder.position_at_end(body_bb)
+
+                for stmt in case.body:
+                    r = self.execute_statement(stmt)
+                    if r in ("RETURN", "BREAK", "CONTINUE"):
+                        break
+
+                if not self.builder.block.is_terminated:
+                    self.builder.branch(end_bb)
+
+            self.builder.position_at_end(end_bb)
+
+        elif isinstance(node, ConstAssignNode):
+            val, val_type = self.eval_expr(node.value_expr)
+            if self.has_assign_target(node.var_name):
+                info = self.symbol_table.get(node.var_name)
+                if info.get("is_const", False):
+                    raise self.error(f"لا يمكن إعادة تعريف الثابت '{node.var_name}'", node)
+                raise self.error(f"المتغير '{node.var_name}' معرف بالفعل ولا يمكن إعادة تعريفه كـ ثابت", node)
+
+            val, val_type = self.apply_declared_type(val, val_type, node.expected_type, node)
+            self.declare_var(node.var_name, val, val_type, is_const=True)
+
+        elif isinstance(node, AssignNode):
+            val, val_type = self.eval_expr(node.value_expr)
+
+            if self.has_assign_target(node.var_name):
+                info = self.symbol_table.get(node.var_name)
+                if info.get("is_const", False):
+                    raise self.error(f"لا يمكن تعديل قيمة الثابت '{node.var_name}'", node, length=len(node.var_name))
+                target_type = info["type"]
+                if target_type == "none":
+                    if val_type == "str":
+                        info["type"] = "str"
+                        target_type = "str"
+                    elif val_type != "none":
+                        raise self.error(
+                            f"المتغير '{node.var_name}' من النوع 'لاشيء' ولا يقبل قيمة من النوع '{type_to_arabic(val_type)}'",
+                            node,
+                        )
+                val = self.coerce(val, val_type, target_type, node)
+                self.store_typed(val, target_type, info["ptr"])
+            else:
+                val, val_type = self.apply_declared_type(val, val_type, node.expected_type, node)
+                self.declare_var(node.var_name, val, val_type)
+
+        elif isinstance(node, IndexAssignNode):
+            container_val, container_type = self.eval_container(node.var_name, node)
+            idx_val, idx_type = self.eval_expr(node.index_expr)
+            val, val_type = self.eval_expr(node.value_expr)
+
+            if not isinstance(container_type, tuple):
+                raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم تعيين الفهرس", node)
+            kind = container_type[0]
+
+            if kind == "dict":
+                self.dict_set(container_val, container_type, idx_val, idx_type, val, val_type, node)
+            else:
+                if idx_type != "int":
+                    raise self.error(f"فهرس القائمة أو المصفوفة يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
+                elem_type = container_type[1]
+                val = self.coerce(val, val_type, elem_type, node)
+                if kind == "array":
+                    self.emit_bounds_check(idx_val, I64(container_type[2]), node)
+                    elem_ptr = self.builder.gep(container_val, [I32(0), idx_val])
+                elif kind == "list":
+                    p_data_ptr = self.builder.gep(container_val, [I32(0), I32(0)])
+                    p_count = self.builder.gep(container_val, [I32(0), I32(1)])
+                    count = self.builder.zext(self.builder.load(p_count), I64)
+                    self.emit_bounds_check(idx_val, count, node)
+                    data_ptr = self.builder.load(p_data_ptr)
+                    elem_ptr = self.builder.gep(data_ptr, [idx_val])
+                else:
+                    raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم تعيين الفهرس", node)
+                self.store_typed(val, elem_type, elem_ptr)
+
+        elif isinstance(node, AugAssignNode):
+            # القيمة أولاً ثم الموضع: كي لا يبطل مؤشر الموضع إن غيّر تقييمها حجم الحاوية
+            val, val_type = self.eval_expr(node.value_expr)
+            if isinstance(node.target, VarNode) and self.lookup_var(node.target.name, node.target).get("is_const", False):
+                raise self.error(
+                    f"لا يمكن تعديل قيمة الثابت '{node.target.name}'", node.target,
+                    length=len(node.target.name),
+                )
+            slot, slot_type = self.eval_slot(node.target)
+            current = self.builder.load(slot)
+            res, res_type = self.apply_bin_op(current, slot_type, val, val_type, node.op, node)
+            self.builder.store(self.coerce(res, res_type, slot_type, node), slot)
+
+        elif isinstance(node, WhileNode):
+            loop_cond_bb = self.current_func.append_basic_block("while_cond")
+            loop_body_bb = self.current_func.append_basic_block("while_body")
+            loop_after_bb = self.current_func.append_basic_block("while_after")
+
+            self.builder.branch(loop_cond_bb)
+
+            self.builder.position_at_end(loop_cond_bb)
+            cond_val = self.eval_condition(node.condition, "شرط 'طالما'")
+            self.builder.cbranch(cond_val, loop_body_bb, loop_after_bb)
+
+            self.builder.position_at_end(loop_body_bb)
+            self.loop_stack.append((loop_cond_bb, loop_after_bb))
+
+            for stmt in node.body:
+                r = self.execute_statement(stmt)
+                if r in ("RETURN", "BREAK", "CONTINUE"):
+                    break
+
+            self.loop_stack.pop()
+
+            if not self.builder.block.is_terminated:
+                self.builder.branch(loop_cond_bb)
+
+            self.builder.position_at_end(loop_after_bb)
+
+        elif isinstance(node, ForInNode):
+            if is_range_call(node.iterable_expr, self.symbol_table):
+                return self.execute_range_loop(node)
+
+            iter_val, iter_type = self.eval_expr(node.iterable_expr)
+            if not (isinstance(iter_type, tuple) and iter_type[0] in ("array", "list", "dict")):
+                raise self.error(
+                    f"لا يمكن التكرار على النوع '{type_to_arabic(iter_type)}'", node.iterable_expr,
+                    hint="التكرار متاح للمصفوفات والقوائم والقواميس.",
+                )
+            kind, elem_type = iter_type[0], iter_type[1]   # للقاموس: العنصر هو المفتاح
+            elem_llvm_ty = get_llvm_type(elem_type)
+
+            if kind == "array":
+                count_val = I32(iter_type[2])
+            elif kind == "list":
+                count_val = self.builder.load(self.builder.gep(iter_val, [I32(0), I32(1)]))
+            else:
+                count_val = self.builder.load(self.builder.gep(iter_val, [I32(0), I32(2)]))
+
+            idx_var = self.alloca(I32, name="for_idx")
+            self.builder.store(I32(0), idx_var)
+
+            item_alloc = self.new_var_slot(elem_llvm_ty, node.item_name)
+            self.symbol_table.set(node.item_name, item_alloc, elem_type)
+
+            loop_cond_bb = self.current_func.append_basic_block("for_cond")
+            loop_body_bb = self.current_func.append_basic_block("for_body")
+            loop_step_bb = self.current_func.append_basic_block("for_step")
+            loop_after_bb = self.current_func.append_basic_block("for_after")
+
+            self.builder.branch(loop_cond_bb)
+
+            self.builder.position_at_end(loop_cond_bb)
+            curr_idx = self.builder.load(idx_var)
+            cond = self.builder.icmp_unsigned("<", curr_idx, count_val)
+            if kind == "dict":
+                # قد يُحذف من القاموس داخل الحلقة: لا نتجاوز عدد عناصره الحالي
+                live_count = self.builder.load(self.builder.gep(iter_val, [I32(0), I32(2)]))
+                cond = self.builder.and_(cond, self.builder.icmp_unsigned("<", curr_idx, live_count))
+            self.builder.cbranch(cond, loop_body_bb, loop_after_bb)
+
+            self.builder.position_at_end(loop_body_bb)
+            curr_idx = self.builder.load(idx_var)
+
+            # مؤشر العنصر يُحسب داخل الجسم من الرأس مباشرة كي يبقى صالحاً حتى لو أُعيد تخصيص الذاكرة
+            if kind == "array":
+                elem_ptr = self.builder.gep(iter_val, [I32(0), curr_idx])
+            else:
+                data_ptr = self.builder.load(self.builder.gep(iter_val, [I32(0), I32(0)]))
+                elem_ptr = self.builder.gep(data_ptr, [curr_idx])
+
+            self.store_typed(self.value_from_slot(elem_ptr, elem_type), elem_type, item_alloc)
+
+            self.loop_stack.append((loop_step_bb, loop_after_bb))
+
+            for stmt in node.body:
+                r = self.execute_statement(stmt)
+                if r in ("RETURN", "BREAK", "CONTINUE"):
+                    break
+
+            self.loop_stack.pop()
+
+            if not self.builder.block.is_terminated:
+                self.builder.branch(loop_step_bb)
+
+            self.builder.position_at_end(loop_step_bb)
+            curr_idx_step = self.builder.load(idx_var)
+            next_idx = self.builder.add(curr_idx_step, I32(1))
+            self.builder.store(next_idx, idx_var)
+            self.builder.branch(loop_cond_bb)
+
+            self.builder.position_at_end(loop_after_bb)
+
+    def execute_range_loop(self, node):
+        """لكل ع في مدى(البداية, النهاية[, الخطوة]): عدّاد صحيح من البداية إلى ما قبل النهاية."""
+        call = node.iterable_expr
+        bounds = []
+        for arg in call.args:
+            val, vtype = self.eval_expr(arg)
+            if vtype != "int":
+                raise self.error(
+                    f"حدود 'مدى' يجب أن تكون أعداداً صحيحة لكن وُجد النوع '{type_to_arabic(vtype)}'", arg,
+                )
+            bounds.append(val)
+        step_val = None
+        if len(bounds) == 1:
+            start_val, end_val = I64(0), bounds[0]
+        elif len(bounds) == 2:
+            start_val, end_val = bounds
+        elif len(bounds) == 3:
+            start_val, end_val, step_val = bounds
+            self.emit_runtime_error_if(
+                self.builder.icmp_signed("==", step_val, I64(0)), call.args[2],
+                "خطوة 'مدى' لا يمكن أن تكون صفراً",
+            )
+        else:
+            raise self.error("'مدى' تتطلب من وسيط واحد إلى ثلاثة وسطاء", call, length=len(call.name))
+
+        # العدّاد الداخلي مستقل عن متغير الحلقة: تعديل المتغير داخل الجسم لا يغيّر عدد الدورات
+        counter = self.alloca(I64, name="range_idx")
+        self.builder.store(start_val, counter)
+        item_alloc = self.new_var_slot(I64, node.item_name)
+        self.symbol_table.set(node.item_name, item_alloc, "int")
+
+        loop_cond_bb = self.current_func.append_basic_block("range_cond")
+        loop_body_bb = self.current_func.append_basic_block("range_body")
+        loop_step_bb = self.current_func.append_basic_block("range_step")
+        loop_after_bb = self.current_func.append_basic_block("range_after")
+        self.builder.branch(loop_cond_bb)
+
+        self.builder.position_at_end(loop_cond_bb)
+        current = self.builder.load(counter)
+        keep_going = self.builder.icmp_signed("<", current, end_val)
+        if step_val is not None:
+            # خطوة سالبة: العدّ تنازلي ويستمر ما دام العدّاد أكبر من النهاية
+            keep_going = self.builder.select(
+                self.builder.icmp_signed(">", step_val, I64(0)),
+                keep_going, self.builder.icmp_signed(">", current, end_val),
+            )
+        self.builder.cbranch(keep_going, loop_body_bb, loop_after_bb)
+
+        self.builder.position_at_end(loop_body_bb)
+        self.builder.store(current, item_alloc)
+        self.loop_stack.append((loop_step_bb, loop_after_bb))
+        for stmt in node.body:
+            r = self.execute_statement(stmt)
+            if r in ("RETURN", "BREAK", "CONTINUE"):
+                break
+        self.loop_stack.pop()
+        if not self.builder.block.is_terminated:
+            self.builder.branch(loop_step_bb)
+
+        self.builder.position_at_end(loop_step_bb)
+        step = step_val if step_val is not None else I64(1)
+        self.builder.store(self.builder.add(self.builder.load(counter), step), counter)
+        self.builder.branch(loop_cond_bb)
+
+        self.builder.position_at_end(loop_after_bb)
+
+    # ===================================================================
+    #  التجميع والتنفيذ
+    # ===================================================================
+
+    def compile_and_run(self, ast_nodes, emit_ir_path=None, line_buffered=True):
+        for node in ast_nodes:
+            self.execute_statement(node)
+
+        if not self.builder.block.is_terminated:
+            self.builder.ret(I32(0))
+        self.alloca_builder.branch(self.main_body_bb)
+
+        ir_text = str(self.module)
+        if emit_ir_path:
+            with open(emit_ir_path, "w", encoding="utf-8") as f:
+                f.write(ir_text)
+
+        binding.initialize_native_target()
+        binding.initialize_native_asmprinter()
+
+        target = binding.Target.from_default_triple()
+        target_machine = target.create_target_machine()
+        try:
+            backing_mod = binding.parse_assembly(ir_text)
+            backing_mod.verify()
+        except RuntimeError as e:
+            first = str(e).strip().splitlines()
+            summary = " | ".join(line.strip() for line in first[:3] if line.strip())
+            raise CompilerError(
+                f"فشل التحقق من كود LLVM الناتج: {summary}",
+                kind=PHASE_INTERNAL,
+                hint="هذه مشكلة داخلية في المجمّع. شغّل الأمر مع --emit-ir لحفظ الكود الوسيط وفحصه.",
+            ) from e
+
+        engine = binding.create_mcjit_compiler(backing_mod, target_machine)
+        engine.finalize_object()
+        engine.run_static_constructors()
+
+        if line_buffered and not os.isatty(1):
+            line_buffer_c_stdout()
+
+        func_ptr = engine.get_function_address("main")
+        cfunc = ctypes.CFUNCTYPE(ctypes.c_int32)(func_ptr)
+        return cfunc()

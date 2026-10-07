@@ -88,16 +88,12 @@ class ListNode(ASTNode):
         self.elements = elements
         self.inferred_type = None
 
-class LengthNode(ASTNode):
-    def __init__(self, expr, line=0, column=0):
+class DictNode(ASTNode):
+    def __init__(self, keys, values, line=0, column=0):
         super().__init__(line, column)
-        self.expr = expr
+        self.keys = keys
+        self.values = values
         self.inferred_type = None
-
-class PrintNode(ASTNode):
-    def __init__(self, expr, line=0, column=0):
-        super().__init__(line, column)
-        self.expr = expr
 
 class AssignNode(ASTNode):
     def __init__(self, var_name, value_expr, expected_type=None, line=0, column=0):
@@ -120,11 +116,19 @@ class IndexAssignNode(ASTNode):
         self.index_expr = index_expr
         self.value_expr = value_expr
 
-class ListAppendNode(ASTNode):
-    def __init__(self, list_name, value_expr, line=0, column=0):
+class AugAssignNode(ASTNode):
+    """إسناد مركّب (+= / -=): target متغير أو حقل أو عنصر بالفهرس، و op هو '+' أو '-'."""
+    def __init__(self, target, op, value_expr, line=0, column=0):
         super().__init__(line, column)
-        self.list_name = list_name
+        self.target = target
+        self.op = op
         self.value_expr = value_expr
+
+class GlobalDeclNode(ASTNode):
+    """عام س, ص — يجعل الإسناد داخل الدالة يعدّل المتغير العام. names: [(الاسم، العمود)]."""
+    def __init__(self, names, line=0, column=0):
+        super().__init__(line, column)
+        self.names = names
 
 class BreakNode(ASTNode):
     def __init__(self, line=0, column=0):
@@ -199,6 +203,9 @@ class FuncDefNode(ASTNode):
         self.params = params
         self.return_type = return_type
         self.body = body
+        # يملؤه المحلل الدلالي للدوال التي ترجع حاوية أو هيكلاً:
+        # (أنواع الوسائط) -> النوع الدقيق المُرجَع، ويقرؤه مولّد الكود
+        self.return_types = {}
 
 class ReturnNode(ASTNode):
     def __init__(self, value_expr=None, line=0, column=0):

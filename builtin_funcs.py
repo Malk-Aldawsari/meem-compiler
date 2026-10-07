@@ -1,0 +1,638 @@
+# my_compiler/builtin_funcs.py
+"""
+الجدول الموحّد للدوال المدمجة.
+
+كل دالة مدمجة صنف واحد يرث Builtin ويُسجَّل بـ @register، ويحمل كل ما يلزمها:
+  * names     : الاسم (الأول هو الأساسي، والبقية مرادفات إملائية).
+  * usage     : الصيغة التي تظهر في تلميحات الأخطاء.
+  * summary   : وصف من سطر واحد (يُعرض في المحرر مع الصيغة عبر --list-keywords).
+  * min_args / max_args : عدد الوسائط المقبول (يُفحص آلياً)؛ max_args = None بلا حد أعلى.
+  * returns   : نوع القيمة المرجعة ("void" للأوامر).
+  * check()   : الفحص الدلالي لأنواع الوسائط (يُستدعى فقط إن كانت كلها معروفة).
+  * emit()    : توليد كود LLVM، ويرجع (القيمة، النوع).
+
+لإضافة دالة مدمجة جديدة يكفي إضافة صنف هنا؛ المحلل النحوي يعاملها كاستدعاء
+عادي، والمحلل الدلالي ومولّد الكود يجدانها عبر resolve_builtin().
+
+الأعلام:
+  * pure      : بلا أثر جانبي، فاستخدامها كجملة مستقلة يستحق تحذيراً.
+  * keyword   : اسم محجوز لا يصلح اسماً لمتغير ويجب أن يتبعه '(' (الأوامر القديمة).
+                غير المحجوزة يمكن أن تحجبها دالة أو هيكل يعرّفه المستخدم بالاسم نفسه.
+  * loop_only : لا تُستخدم إلا في رأس حلقة 'لكل' (مثل مدى).
+  * joins_args: تأخذ نصاً يُبنى عادةً بالدمج، فتقبل أي عدد من الوسائط مفصولة بفاصلة
+                وتدمجها بالترتيب بلا فاصل:  اطبع("يا", " هلا")  ≡  اطبع("يا" .. " هلا").
+                (عامل الدمج '..' يبقى صالحاً في كل مكان، وداخل هذه الوسائط أيضاً.)
+                يكفي ضبط هذا العلم و max_args = None؛ الفحص الدلالي المشترك (ومنه ذكر رقم
+                الوسيط في رسائل الأخطاء) يجري في المحلل الدلالي لكل الدوال التي تحمله.
+"""
+
+from llvmlite import ir
+
+from .ast_nodes import VarNode, FuncCallNode
+from .lang_types import UNKNOWN, CONTAINER_KINDS, type_to_arabic, is_aggregate_like
+from .values import get_llvm_type
+
+I8 = ir.IntType(8)
+I32 = ir.IntType(32)
+I64 = ir.IntType(64)
+I8P = I8.as_pointer()
+DOUBLE = ir.DoubleType()
+
+BUILTINS = {}
+
+
+class Builtin:
+    names = ()
+    usage = ""
+    summary = ""          # وصف من سطر واحد يظهر في تلميحات المحرر
+    returns_label = None  # وصف نوع الإرجاع حين لا يكون نوعاً ثابتاً (مثل نسخ)
+    min_args = 1
+    max_args = 1
+    returns = "void"
+    pure = False
+    keyword = False
+    loop_only = False
+    joins_args = False
+
+    @property
+    def name(self):
+        return self.names[0]
+
+    def check(self, an, node, arg_types):
+        """يفحص أنواع الوسائط ويرفع الخطأ عبر an.raise_error عند المخالفة."""
+
+    def result_type(self, arg_types):
+        """نوع القيمة المرجعة (للدوال التي يتبع نوعها أنواع وسائطها)."""
+        return self.returns
+
+    def emit(self, cg, node):
+        raise NotImplementedError
+
+
+def register(cls):
+    instance = cls()
+    for name in cls.names:
+        BUILTINS[name] = instance
+    return cls
+
+
+def is_keyword_builtin(name):
+    builtin = BUILTINS.get(name)
+    return builtin is not None and builtin.keyword
+
+
+def resolve_builtin(name, scope):
+    """الدالة المدمجة التي يشير إليها الاسم في هذا النطاق، أو None إن حجبها تعريف للمستخدم."""
+    builtin = BUILTINS.get(name)
+    if builtin is None or builtin.keyword:
+        return builtin
+    if scope.contains_function(name) or scope.contains_struct(name):
+        return None
+    return builtin
+
+
+def is_range_call(node, scope):
+    if not isinstance(node, FuncCallNode):
+        return False
+    builtin = resolve_builtin(node.name, scope)
+    return builtin is not None and builtin.loop_only
+
+
+# ===================================================================
+#  الأوامر الأساسية
+# ===================================================================
+
+@register
+class Print(Builtin):
+    names = ("اطبع",)
+    usage = "اطبع(قيمة, قيمة, ...)"
+    summary = "يطبع القيم متتالية بلا فاصل ثم سطراً جديداً"
+    min_args = 0
+    max_args = None
+    keyword = True
+    joins_args = True
+
+    def emit(self, cg, node):
+        # كل الوسائط تُقيَّم أولاً ثم تُطبع متتالية بلا فاصل، وسطر جديد واحد في النهاية
+        values = [cg.eval_expr(arg) for arg in node.args]
+        if len(values) == 1:
+            cg.emit_print_value(*values[0])
+            return None, "void"
+        for val, vtype in values:
+            cg.emit_print_value(val, vtype, newline=False)
+        b = cg.builder
+        b.call(cg.printf, [cg.string_pool.get_global_string_ptr(b, "\n")])
+        return None, "void"
+
+
+@register
+class Length(Builtin):
+    names = ("طول",)
+    usage = "طول(المجموعة)"
+    summary = "عدد عناصر قائمة أو مصفوفة أو قاموس، أو عدد أحرف نص"
+    returns = "int"
+    pure = True
+    keyword = True
+
+    def check(self, an, node, arg_types):
+        t = arg_types[0]
+        if not ((isinstance(t, tuple) and t[0] in CONTAINER_KINDS) or t == "str"):
+            an.raise_error(
+                f"دالة 'طول' تعمل فقط مع القوائم والمصفوفات والقواميس والنصوص لكن وُجد النوع '{type_to_arabic(t)}'",
+                node,
+            )
+
+    def emit(self, cg, node):
+        b = cg.builder
+        arg_val, arg_type = cg.eval_expr(node.args[0])
+        if arg_type == "str":
+            return b.call(cg.get_utf8_len_fn(), [arg_val]), "int"
+        if isinstance(arg_type, tuple):
+            kind = arg_type[0]
+            if kind == "array":
+                return I64(arg_type[2]), "int"
+            if kind == "list":
+                p_count = b.gep(arg_val, [I32(0), I32(1)])
+                return b.zext(b.load(p_count), I64, name="list_len"), "int"
+            if kind == "dict":
+                p_count = b.gep(arg_val, [I32(0), I32(2)])
+                return b.zext(b.load(p_count), I64, name="dict_len"), "int"
+        raise cg.error(f"دالة 'طول' لا تعمل مع النوع '{type_to_arabic(arg_type)}'", node)
+
+
+@register
+class Append(Builtin):
+    names = ("اضف",)
+    usage = "اضف(القائمة, القيمة)"
+    summary = "يضيف قيمة إلى نهاية القائمة"
+    min_args = 2
+    max_args = 2
+    keyword = True
+
+    def check(self, an, node, arg_types):
+        t, val_type = arg_types
+        target = node.args[0]
+        named = isinstance(target, VarNode)
+        desc = f"'{target.name}'" if named else "الوسيط الأول"
+        if not isinstance(t, tuple) or t[0] not in CONTAINER_KINDS:
+            an.raise_error(
+                f"'اضف' تعمل مع القوائم فقط لكن {desc} من النوع '{type_to_arabic(t)}'", node,
+            )
+        if t[0] == "array":
+            an.raise_error(
+                f"لا يمكن إضافة عنصر إلى المصفوفة {desc} لأن حجمها ثابت", node,
+                hint="استخدم قائمة (مثل [1, 2, 3]) إذا أردت إضافة عناصر لاحقاً.",
+            )
+        if t[0] == "dict":
+            dict_name = target.name if named else "القاموس"
+            an.raise_error(
+                f"لا يمكن استخدام 'اضف' مع القاموس {desc}", node,
+                hint=f"لإضافة عنصر اكتب: {dict_name}[مفتاح] = قيمة",
+            )
+        an.check_assignable(
+            t[1], val_type, node.args[1],
+            f"نوع القيمة '{type_to_arabic(val_type)}' لا يطابق نوع عناصر القائمة '{type_to_arabic(t[1])}'",
+        )
+
+    def emit(self, cg, node):
+        # القائمة قيمة مرجعية: تقييمها يعطي مؤشراً إلى رأسها المشترك على الكومة
+        list_ptr, list_type = cg.eval_expr(node.args[0])
+        if not (isinstance(list_type, tuple) and list_type[0] == "list"):
+            raise cg.error(
+                f"'اضف' تعمل مع القوائم فقط لكن وُجد النوع '{type_to_arabic(list_type)}'", node,
+            )
+        elem_type = list_type[1]
+        v_val, v_type = cg.eval_expr(node.args[1])
+        v_val = cg.coerce(v_val, v_type, elem_type, node)
+        elem_llvm_ty = get_llvm_type(elem_type)
+        b = cg.builder
+
+        p_data = b.gep(list_ptr, [I32(0), I32(0)])
+        p_count = b.gep(list_ptr, [I32(0), I32(1)])
+        p_cap = b.gep(list_ptr, [I32(0), I32(2)])
+
+        data_ptr = b.load(p_data)
+        count_val = b.load(p_count)
+        cap_val = b.load(p_cap)
+
+        is_full = b.icmp_unsigned(">=", count_val, cap_val)
+        realloc_bb = cg.current_func.append_basic_block("realloc_block")
+        append_bb = cg.current_func.append_basic_block("append_block")
+        b.cbranch(is_full, realloc_bb, append_bb)
+
+        b.position_at_end(realloc_bb)
+        new_cap = b.mul(cap_val, I32(2))
+        mem_bytes = b.mul(b.zext(new_cap, I64), cg.sizeof(b, elem_llvm_ty))
+        new_raw_mem = b.call(cg.realloc_fn, [b.bitcast(data_ptr, I8P), mem_bytes])
+        b.store(b.bitcast(new_raw_mem, elem_llvm_ty.as_pointer()), p_data)
+        b.store(new_cap, p_cap)
+        b.branch(append_bb)
+
+        b.position_at_end(append_bb)
+        curr_data_ptr = b.load(p_data)
+        curr_count = b.load(p_count)
+        cg.store_typed(v_val, elem_type, b.gep(curr_data_ptr, [curr_count]))
+        b.store(b.add(curr_count, I32(1)), p_count)
+        return None, "void"
+
+
+# ===================================================================
+#  الإدخال والتحويلات
+# ===================================================================
+
+@register
+class Read(Builtin):
+    names = ("اقرأ", "اقرا")
+    usage = 'اقرأ()   أو   اقرأ("رسالة", قيمة, ...)'
+    summary = "يقرأ سطراً من إدخال المستخدم (بعد عرض رسالة اختيارية)"
+    min_args = 0
+    max_args = None
+    returns = "str"
+    joins_args = True
+
+    def check(self, an, node, arg_types):
+        # الرسالة تُبنى كما يبنيها '..': من القيم المفردة فقط
+        for position, (arg, t) in enumerate(zip(node.args, arg_types), 1):
+            if is_aggregate_like(t):
+                an.raise_error(
+                    f"الوسيط رقم {position} لـ '{node.name}' من النوع '{type_to_arabic(t)}' "
+                    "ولا يمكن وضعه في رسالة",
+                    arg,
+                    hint="الرسالة تُبنى من نصوص وأعداد وقيم مفردة؛ استخرج عنصراً بالفهرس أو الحقل أولاً.",
+                )
+
+    def emit(self, cg, node):
+        b = cg.builder
+        if node.args:
+            parts = [cg.eval_expr(arg) for arg in node.args]
+            if len(parts) == 1 and parts[0][1] == "str":
+                prompt = parts[0][0]
+            else:
+                prompt = cg.emit_to_string(parts, node)
+            b.call(cg.printf, [cg.string_pool.get_global_string_ptr(b, "%s"), prompt])
+        # نُفرغ المخرجات أولاً كي تظهر الرسالة (وكل ما طُبع قبلها) قبل انتظار الإدخال
+        b.call(cg.fflush_fn, [ir.Constant(I8P, None)])
+        return b.call(cg.get_read_line_fn(), []), "str"
+
+
+@register
+class ToInt(Builtin):
+    names = ("عدد",)
+    usage = "عدد(القيمة)"
+    summary = "يحوّل نصاً أو كسراً أو قيمة منطقية إلى عدد صحيح"
+    returns = "int"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        t = arg_types[0]
+        if t not in ("int", "float", "str", "bool"):
+            hint = "حوّل الرمز إلى نص أولاً: عدد(نص(...))" if t == "char" else \
+                   "يمكن تحويل: كسر (يُحذف الجزء العشري)، نص، منطقي."
+            an.raise_error(
+                f"لا يمكن تحويل النوع '{type_to_arabic(t)}' إلى عدد", node.args[0], hint=hint,
+            )
+
+    def emit(self, cg, node):
+        b = cg.builder
+        val, t = cg.eval_expr(node.args[0])
+        if t == "int":
+            return val, "int"
+        if t == "float":
+            return b.fptosi(val, I64, name="to_int"), "int"
+        if t == "bool":
+            return b.zext(val, I64, name="to_int"), "int"
+        if t == "str":
+            return cg.emit_parse_number(val, "int", node), "int"
+        raise cg.error(f"لا يمكن تحويل النوع '{type_to_arabic(t)}' إلى عدد", node)
+
+
+@register
+class ToFloat(Builtin):
+    names = ("كسر",)
+    usage = "كسر(القيمة)"
+    summary = "يحوّل نصاً أو عدداً إلى كسر"
+    returns = "float"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        t = arg_types[0]
+        if t not in ("int", "float", "str"):
+            an.raise_error(
+                f"لا يمكن تحويل النوع '{type_to_arabic(t)}' إلى كسر", node.args[0],
+                hint="يمكن تحويل: عدد، نص.",
+            )
+
+    def emit(self, cg, node):
+        val, t = cg.eval_expr(node.args[0])
+        if t == "float":
+            return val, "float"
+        if t == "int":
+            return cg.builder.sitofp(val, DOUBLE, name="to_float"), "float"
+        if t == "str":
+            return cg.emit_parse_number(val, "float", node), "float"
+        raise cg.error(f"لا يمكن تحويل النوع '{type_to_arabic(t)}' إلى كسر", node)
+
+
+@register
+class ToStr(Builtin):
+    names = ("نص",)
+    usage = "نص(القيمة)"
+    summary = "يحوّل قيمة مفردة إلى نص"
+    returns = "str"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        t = arg_types[0]
+        if is_aggregate_like(t):
+            an.raise_error(
+                f"لا يمكن تحويل {type_to_arabic(t)} إلى نص", node.args[0],
+                hint="حوّل العناصر واحداً واحداً، أو اطبعها بـ اطبع(...) مباشرة.",
+            )
+
+    def emit(self, cg, node):
+        val, t = cg.eval_expr(node.args[0])
+        if t == "str":
+            return val, "str"
+        return cg.emit_to_string([(val, t)], node), "str"
+
+
+# ===================================================================
+#  القواميس
+# ===================================================================
+
+def _check_dict_and_key(an, node, arg_types):
+    dict_type, key_type = arg_types
+    name = node.name
+    if not (isinstance(dict_type, tuple) and dict_type[0] == "dict"):
+        hint = None
+        if isinstance(dict_type, tuple) and dict_type[0] in ("list", "array"):
+            hint = f"'{name}' لا تعمل مع القوائم والمصفوفات حالياً؛ مرّ على العناصر بحلقة 'لكل'."
+        an.raise_error(
+            f"'{name}' تعمل مع القواميس فقط لكن وُجد النوع '{type_to_arabic(dict_type)}'",
+            node.args[0], hint=hint,
+        )
+    if key_type != dict_type[1]:
+        an.raise_error(
+            f"مفتاح القاموس ينبغي أن يكون من النوع '{type_to_arabic(dict_type[1])}' "
+            f"وليس '{type_to_arabic(key_type)}'",
+            node.args[1],
+        )
+
+
+def _eval_dict_and_key(cg, node):
+    hdr, dict_type = cg.eval_expr(node.args[0])
+    key, key_type = cg.eval_expr(node.args[1])
+    if not (isinstance(dict_type, tuple) and dict_type[0] == "dict"):
+        raise cg.error(
+            f"'{node.name}' تعمل مع القواميس فقط لكن وُجد النوع '{type_to_arabic(dict_type)}'", node,
+        )
+    _, key_t, val_t = dict_type
+    rt = cg.dict_runtime(key_t, val_t, node)
+    return rt, hdr, cg.coerce(key, key_type, key_t, node), key_t
+
+
+@register
+class DictHas(Builtin):
+    names = ("يوجد",)
+    usage = "يوجد(القاموس, المفتاح)"
+    summary = "هل المفتاح موجود في القاموس؟"
+    min_args = 2
+    max_args = 2
+    returns = "bool"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        _check_dict_and_key(an, node, arg_types)
+
+    def emit(self, cg, node):
+        rt, hdr, key, _ = _eval_dict_and_key(cg, node)
+        idx = cg.builder.call(rt["find"], [hdr, key])
+        return cg.builder.icmp_signed(">=", idx, I64(0), name="has_key"), "bool"
+
+
+@register
+class DictDelete(Builtin):
+    names = ("احذف",)
+    usage = "احذف(القاموس, المفتاح)"
+    summary = "يحذف مفتاحاً من القاموس (خطأ تشغيل إن لم يكن موجوداً)"
+    min_args = 2
+    max_args = 2
+
+    def check(self, an, node, arg_types):
+        _check_dict_and_key(an, node, arg_types)
+
+    def emit(self, cg, node):
+        rt, hdr, key, key_t = _eval_dict_and_key(cg, node)
+        removed = cg.builder.call(rt["delete"], [hdr, key])
+        cg.emit_missing_key_error(cg.builder.not_(removed), key, key_t, node)
+        return None, "void"
+
+
+@register
+class Copy(Builtin):
+    names = ("نسخ",)
+    usage = "نسخ(القائمة)   أو   نسخ(القاموس)"
+    summary = "نسخة مستقلة من قائمة أو قاموس"
+    returns_label = "نوع الوسيط نفسه"
+    returns = UNKNOWN
+    pure = True
+
+    def check(self, an, node, arg_types):
+        t = arg_types[0]
+        if not (isinstance(t, tuple) and t[0] in ("list", "dict")):
+            hint = "الهياكل والمصفوفات والقيم المفردة تُنسخ تلقائياً عند الإسناد." \
+                if (is_aggregate_like(t) or isinstance(t, str)) else None
+            an.raise_error(
+                f"'نسخ' تعمل مع القوائم والقواميس فقط لكن وُجد النوع '{type_to_arabic(t)}'",
+                node.args[0], hint=hint,
+            )
+
+    def result_type(self, arg_types):
+        return arg_types[0]
+
+    def emit(self, cg, node):
+        val, t = cg.eval_expr(node.args[0])
+        if not (isinstance(t, tuple) and t[0] in ("list", "dict")):
+            raise cg.error(f"'نسخ' لا تعمل مع النوع '{type_to_arabic(t)}'", node)
+        return cg.builder.call(cg.copy_fn(t), [val]), t
+
+
+# ===================================================================
+#  النصوص (الفهارس والأطوال بعدد الأحرف)
+# ===================================================================
+
+def _require(an, node, position, actual, expected, expected_desc):
+    """يفحص أن الوسيط رقم position من النوع المتوقع، ويذكر رقمه في رسالة الخطأ."""
+    if actual != expected:
+        an.raise_error(
+            f"الوسيط رقم {position} لـ '{node.name}' يجب أن يكون {expected_desc} "
+            f"لكن وُجد النوع '{type_to_arabic(actual)}'",
+            node.args[position - 1],
+        )
+
+
+def _eval_strings(cg, node, count):
+    """يقيّم أول count وسائط كنصوص آمنة (لاشيء يُعامل كنص فارغ)."""
+    return [cg.non_null_str(cg.eval_expr(arg)[0]) for arg in node.args[:count]]
+
+
+def _emit_not_empty(cg, text, node, message):
+    b = cg.builder
+    is_empty = b.icmp_unsigned("==", b.load(text), I8(0))
+    cg.emit_runtime_error_if(is_empty, node, message)
+
+
+@register
+class Slice(Builtin):
+    names = ("قص",)
+    usage = "قص(النص, البداية, النهاية)   أو   قص(النص, البداية)"
+    summary = "جزء من النص من البداية إلى ما قبل النهاية (بعدد الأحرف)"
+    min_args = 2
+    max_args = 3
+    returns = "str"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        _require(an, node, 1, arg_types[0], "str", "نصاً")
+        for position, t in enumerate(arg_types[1:], 2):
+            _require(an, node, position, t, "int", "عدداً صحيحاً")
+
+    def emit(self, cg, node):
+        text = _eval_strings(cg, node, 1)[0]
+        start, _ = cg.eval_expr(node.args[1])
+        if len(node.args) == 3:
+            end, _ = cg.eval_expr(node.args[2])
+        else:
+            end = I64(2**63 - 1)        # حتى نهاية النص
+        return cg.builder.call(cg.runtime("str_slice"), [text, start, end]), "str"
+
+
+@register
+class Split(Builtin):
+    names = ("تقسيم",)
+    usage = "تقسيم(النص, الفاصل)"
+    summary = "يقسّم النص عند كل ظهور للفاصل إلى قائمة نصوص"
+    min_args = 2
+    max_args = 2
+    returns = ("list", "str")
+    pure = True
+
+    def check(self, an, node, arg_types):
+        _require(an, node, 1, arg_types[0], "str", "نصاً")
+        _require(an, node, 2, arg_types[1], "str", "نصاً")
+
+    def emit(self, cg, node):
+        text, sep = _eval_strings(cg, node, 2)
+        _emit_not_empty(cg, sep, node.args[1], "فاصل 'تقسيم' لا يمكن أن يكون نصاً فارغاً")
+        return cg.builder.call(cg.runtime("str_split"), [text, sep]), ("list", "str")
+
+
+@register
+class Join(Builtin):
+    names = ("دمج",)
+    usage = "دمج(قائمة_النصوص, الفاصل)"
+    summary = "يدمج قائمة نصوص في نص واحد يفصل بينها الفاصل"
+    min_args = 2
+    max_args = 2
+    returns = "str"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        t = arg_types[0]
+        if t != ("list", "str"):
+            hint = None
+            if isinstance(t, tuple) and t[0] == "list":
+                hint = "حوّل العناصر إلى نصوص أولاً بـ نص() وأضفها إلى قائمة نصوص."
+            an.raise_error(
+                f"الوسيط رقم 1 لـ 'دمج' يجب أن يكون قائمة نصوص لكن وُجد النوع '{type_to_arabic(t)}'",
+                node.args[0], hint=hint,
+            )
+        _require(an, node, 2, arg_types[1], "str", "نصاً")
+
+    def emit(self, cg, node):
+        items, _ = cg.eval_expr(node.args[0])
+        sep = cg.non_null_str(cg.eval_expr(node.args[1])[0])
+        return cg.builder.call(cg.runtime("str_join"), [items, sep]), "str"
+
+
+@register
+class Replace(Builtin):
+    names = ("استبدال",)
+    usage = "استبدال(النص, القديم, الجديد)"
+    summary = "يستبدل كل ظهور للنص القديم بالجديد"
+    min_args = 3
+    max_args = 3
+    returns = "str"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        for position, t in enumerate(arg_types, 1):
+            _require(an, node, position, t, "str", "نصاً")
+
+    def emit(self, cg, node):
+        text, old, new = _eval_strings(cg, node, 3)
+        _emit_not_empty(cg, old, node.args[1], "النص المطلوب استبداله في 'استبدال' لا يمكن أن يكون فارغاً")
+        return cg.builder.call(cg.runtime("str_replace"), [text, old, new]), "str"
+
+
+class _CaseConversion(Builtin):
+    returns = "str"
+    pure = True
+    runtime_name = ""
+
+    def check(self, an, node, arg_types):
+        _require(an, node, 1, arg_types[0], "str", "نصاً")
+
+    def emit(self, cg, node):
+        text = _eval_strings(cg, node, 1)[0]
+        return cg.builder.call(cg.runtime(self.runtime_name), [text]), "str"
+
+
+@register
+class Upper(_CaseConversion):
+    names = ("حروف_كبيرة",)
+    usage = "حروف_كبيرة(النص)"
+    summary = "يحوّل الحروف اللاتينية إلى كبيرة"
+    runtime_name = "str_upper"
+
+
+@register
+class Lower(_CaseConversion):
+    names = ("حروف_صغيرة",)
+    usage = "حروف_صغيرة(النص)"
+    summary = "يحوّل الحروف اللاتينية إلى صغيرة"
+    runtime_name = "str_lower"
+
+
+# ===================================================================
+#  مدى: تُعالَج في حلقة 'لكل' مباشرة (المحلل الدلالي ومولّد الكود)
+# ===================================================================
+
+@register
+class Range(Builtin):
+    names = ("مدى",)
+    usage = "لكل ع في مدى(النهاية):   أو   مدى(البداية, النهاية)   أو   مدى(البداية, النهاية, الخطوة)"
+    summary = "أعداد متتالية لحلقة لكل، من البداية إلى ما قبل النهاية"
+    min_args = 1
+    max_args = 3
+    loop_only = True
+
+    def check(self, an, node, arg_types):
+        for arg, t in zip(node.args, arg_types):
+            if t != "int":
+                hint = "حوّل الكسر إلى عدد: عدد(...)" if t == "float" else None
+                an.raise_error(
+                    f"حدود 'مدى' يجب أن تكون أعداداً صحيحة لكن وُجد النوع '{type_to_arabic(t)}'",
+                    arg, hint=hint,
+                )
+        if len(node.args) == 3 and an._const_int_value(node.args[2]) == 0:
+            an.raise_error(
+                "خطوة 'مدى' لا يمكن أن تكون صفراً", node.args[2],
+                hint="استخدم خطوة موجبة للعدّ تصاعدياً أو سالبة للعدّ تنازلياً.",
+            )
+
+    def emit(self, cg, node):
+        raise cg.error(
+            "'مدى' تُستخدم فقط في رأس حلقة 'لكل'", node,
+            hint=f"الصيغة: {self.usage}", length=len(node.name),
+        )

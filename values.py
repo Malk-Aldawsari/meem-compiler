@@ -1,48 +1,87 @@
 # my_compiler/values.py
 
-from llvmlite import ir
+import llvmlite.ir as ir
+
+I32 = ir.IntType(32)
+
+
+def dict_header_type(key_type, val_type):
+    """
+    رأس القاموس في الذاكرة (يُنشأ على الكومة بواسطة malloc):
+        { مؤشر_المفاتيح, مؤشر_القيم, العدد (i32), السعة (i32) }
+    """
+    return ir.LiteralStructType([
+        get_llvm_type(key_type).as_pointer(),
+        get_llvm_type(val_type).as_pointer(),
+        ir.IntType(32),
+        ir.IntType(32),
+    ])
+
 
 def get_llvm_type(vtype):
-    if vtype == "int":
-        return ir.IntType(32)
-    elif vtype == "float":
-        return ir.DoubleType()
-    elif vtype == "bool":
-        return ir.IntType(1)
-    elif vtype == "char":
-        return ir.IntType(32)
-    elif vtype == "str":
-        return ir.IntType(8).as_pointer()
-    elif isinstance(vtype, tuple):
+    """
+    تحويل أنواع البيانات في المجمع إلى أنواع LLVM IR الموازية لها.
+
+    هذا هو نوع "خانة التخزين" للقيمة:
+      - الأنواع المفردة: النوع نفسه (عدد = i64، كسر = double، ...).
+      - المصفوفة / الهيكل: النوع المركّب نفسه (يُخزَّن بالنسخ).
+      - القائمة: مؤشر إلى رأسها { مؤشر_البيانات, العدد (i32), السعة (i32) } على الكومة (دلالة مرجعية).
+      - القاموس: مؤشر إلى رأس القاموس المخزَّن على الكومة (دلالة مرجعية).
+    """
+    if isinstance(vtype, tuple):
         kind = vtype[0]
-        if kind == "struct":
+        if kind == 'array':
+            return ir.ArrayType(get_llvm_type(vtype[1]), vtype[2])
+        if kind == 'list':
+            return ir.LiteralStructType([
+                get_llvm_type(vtype[1]).as_pointer(),
+                ir.IntType(32),
+                ir.IntType(32),
+            ]).as_pointer()
+        if kind == 'dict':
+            return dict_header_type(vtype[1], vtype[2]).as_pointer()
+        if kind == 'struct':
             return vtype[4]
-        elif kind == "array":
-            elem_llvm_ty = get_llvm_type(vtype[1])
-            return ir.ArrayType(elem_llvm_ty, vtype[2])
-        elif kind == "list":
-            elem_llvm_ty = get_llvm_type(vtype[1])
-            return ir.LiteralStructType([elem_llvm_ty.as_pointer(), ir.IntType(32), ir.IntType(32)])
+        raise TypeError(f"نوع بيانات مركّب غير مدعوم: {kind}")
+
+    if vtype == 'int':
+        return ir.IntType(64)
+    elif vtype == 'float':
+        return ir.DoubleType()
+    elif vtype == 'str':
+        return ir.PointerType(ir.IntType(8))
+    elif vtype == 'bool':
+        return ir.IntType(1)
+    elif vtype == 'char':
+        return ir.IntType(32)
+    elif vtype == 'none':
+        return ir.PointerType(ir.IntType(8))
+    elif vtype == 'void':
+        return ir.VoidType()
+
     raise TypeError(f"نوع بيانات غير مدعوم: {vtype}")
 
+
 def get_type_size(vtype):
-    if vtype in ("int", "char"):
-        return 4
-    elif vtype == "float":
+    """حجم تقريبي بالبايت (للاستخدامات القديمة؛ المولّد يستخدم sizeof الحقيقي)."""
+    if vtype in ("int", "float", "str", "none"):
         return 8
+    elif vtype == "char":
+        return 4
     elif vtype == "bool":
         return 1
-    elif vtype == "str":
-        return 8
     elif isinstance(vtype, tuple):
         kind = vtype[0]
-        if kind == "struct":
-            return 64
-        elif kind == "array":
+        if kind == "array":
             return vtype[2] * get_type_size(vtype[1])
         elif kind == "list":
             return 16
+        elif kind == "dict":
+            return 8
+        elif kind == "struct":
+            return 64
     return 8
+
 
 class StringPool:
     def __init__(self, module):
@@ -68,6 +107,7 @@ class StringPool:
             self.cache[text] = gvar
 
         return builder.gep(gvar, [ir.IntType(32)(0), ir.IntType(32)(0)])
+
 
 def create_utf8_encode_func(module):
     i32 = ir.IntType(32)

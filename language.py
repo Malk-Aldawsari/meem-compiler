@@ -1,0 +1,190 @@
+# my_compiler/language.py
+"""
+وصف اللغة كبيانات: الكلمات المفتاحية والأنواع والقيم الثابتة والدوال المدمجة والمعاملات.
+
+يطبعه الخيار --list-keywords (نصاً أو JSON) ليبني المحرر منه التلوين والإكمال والتلميحات
+دون قوائم مكتوبة يدوياً عنده. مصادره:
+  * الأنواع        ← lang_types.ARABIC_TYPES
+  * الدوال المدمجة ← builtin_funcs.BUILTINS (الصيغة والوصف وعدد الوسائط)
+  * المعاملات والرموز وأحرف نهاية الاسم ← جداول lexer نفسها التي يعمل بها المحلل اللفظي
+  * الكلمات المفتاحية والقيم الثابتة ← الجدولان KEYWORDS و CONSTANTS هنا؛ والاختبار
+    tests/test_language.py يفحص مطابقتهما لكل كلمة يتعرف عليها parser.py و lexer.py،
+    فيفشل إن أضيفت كلمة إلى المحلل ولم تُضف هنا (أو العكس).
+"""
+
+from .builtin_funcs import BUILTINS
+from .lang_types import ARABIC_TYPES, type_to_arabic
+from . import lexer
+
+LANGUAGE_INFO_VERSION = 1
+
+# ما يدعمه سطر الأوامر مما يعتمد عليه المحرر (يتحقق منه قبل استعمال الخيار)
+FEATURES = ("check", "json", "stdin", "list-keywords")
+
+
+class Keyword:
+    def __init__(self, word, kind, description, aliases=(), opens_block=False, contextual=False):
+        self.word = word
+        self.kind = kind                  # control | loop | definition | declaration | jump | logic
+        self.description = description
+        self.aliases = tuple(aliases)     # صيغ إملائية يقبلها المحلل اللفظي
+        self.opens_block = opens_block    # سطرها ينتهي بـ ':' ويتبعه جسم بمسافة بادئة
+        self.contextual = contextual      # تبقى اسماً عادياً خارج صيغتها (مثل: عام = 2024)
+
+
+KEYWORDS = [
+    Keyword("اذا", "control", "شرط:  اذا الشرط:", aliases=("إذا",), opens_block=True),
+    Keyword("حالات", "control", "مطابقة قيمة:  حالات التعبير:", opens_block=True),
+    Keyword("حاله", "control", "فرع داخل حالات:  حاله قيمة:   أو   حاله قيمة او قيمة:   أو   حاله _:", opens_block=True),
+    Keyword("_", "control", "الفرع الافتراضي في حالات:  حاله _:"),
+    Keyword("طالما", "loop", "حلقة شرطية:  طالما الشرط:", opens_block=True),
+    Keyword("لكل", "loop", "حلقة على عناصر:  لكل عنصر في المجموعة:", opens_block=True),
+    Keyword("في", "loop", "تفصل متغير الحلقة عن المجموعة:  لكل عنصر في المجموعة:"),
+    Keyword("توقف", "jump", "الخروج من الحلقة الحالية"),
+    Keyword("تجاوز", "jump", "الانتقال إلى الدورة التالية من الحلقة"),
+    Keyword("ارجع", "jump", "إرجاع قيمة من الدالة:  ارجع القيمة"),
+    Keyword("داله", "definition", "تعريف دالة:  داله الاسم(المعامل النوع, ...) نوع_الإرجاع:", opens_block=True),
+    Keyword("هيكل", "definition", "تعريف هيكل:  هيكل الاسم:  ثم حقل في كل سطر", opens_block=True),
+    Keyword("ثابت", "declaration", "تعريف ثابت لا يتغير:  ثابت الاسم = القيمة"),
+    Keyword("عام", "declaration", "داخل دالة: الإسناد إلى الاسم يعدّل المتغير العام:  عام الاسم, الاسم",
+            contextual=True),
+    Keyword("و", "logic", "صواب إن تحقق الطرفان (لا يُقيَّم الأيمن إن كان الأيسر خطاء)"),
+    Keyword("او", "logic", "صواب إن تحقق أحد الطرفين (لا يُقيَّم الأيمن إن كان الأيسر صواب)"),
+]
+
+# كلمات مركبة يعاملها المحلل اللفظي كرمز واحد أو كتتابع ثابت
+COMPOUND_KEYWORDS = [
+    {"words": "غير ذلك", "kind": "control", "opens_block": True, "dedent": True,
+     "description": "فرع الشرط إن لم يتحقق:  غير ذلك:"},
+    {"words": "غير ذلك اذا", "kind": "control", "opens_block": True, "dedent": True,
+     "description": "شرط بديل:  غير ذلك اذا الشرط:"},
+]
+
+CONSTANTS = [
+    {"word": "صواب", "type": "منطقي", "description": "القيمة المنطقية الصحيحة"},
+    {"word": "خطاء", "type": "منطقي", "description": "القيمة المنطقية الخاطئة"},
+    {"word": "لاشيء", "type": "لاشيء", "description": "غياب القيمة"},
+]
+
+TYPE_DESCRIPTIONS = {
+    "نص": "نص بين علامتي تنصيص مزدوجتين",
+    "رمز": "حرف واحد بين علامتي تنصيص مفردتين",
+    "عدد": "عدد صحيح (64 بت)",
+    "كسر": "عدد كسري",
+    "منطقي": "صواب أو خطاء",
+    "فراغ": "نوع إرجاع الدالة التي لا تُرجع قيمة",
+    "لاشيء": "نوع القيمة لاشيء",
+    "قاموس": "قاموس {مفتاح: قيمة}",
+    "قائمة": "قائمة [عناصر] قابلة للزيادة",
+    "مصفوفة": "مصفوفة ثابتة الحجم:  الاسم[الحجم] = [عناصر]",
+}
+
+OPERATOR_INFO = {
+    "+": ("arithmetic", "جمع"), "-": ("arithmetic", "طرح أو سالب"), "*": ("arithmetic", "ضرب"),
+    "/": ("arithmetic", "قسمة"), "%": ("arithmetic", "باقي القسمة"),
+    "==": ("comparison", "يساوي"), "!=": ("comparison", "لا يساوي"), "<": ("comparison", "أصغر من"),
+    ">": ("comparison", "أكبر من"), "<=": ("comparison", "أصغر من أو يساوي"),
+    ">=": ("comparison", "أكبر من أو يساوي"),
+    "!": ("logical", "نفي"),
+    "=": ("assignment", "إسناد"), "+=": ("assignment", "زيادة"), "-=": ("assignment", "إنقاص"),
+    "*=": ("assignment", "ضرب وإسناد"), "/=": ("assignment", "قسمة وإسناد"),
+    "%=": ("assignment", "باقٍ وإسناد"),
+    "..": ("concat", "دمج القيم في نص"),
+}
+
+
+def _operators():
+    symbols = list(lexer.ASSIGN_OPERATORS) + list(lexer.COMPARE_OPERATORS) + [lexer.CONCAT_OPERATOR] + \
+              [s for s in lexer.SINGLE_OPERATORS if s not in ("(", ")")] + ["="]
+    out = []
+    for symbol in symbols:
+        kind, description = OPERATOR_INFO.get(symbol, ("other", ""))
+        out.append({"symbol": symbol, "kind": kind, "description": description})
+    for kw in KEYWORDS:
+        if kw.kind == "logic":
+            out.append({"symbol": kw.word, "kind": "logical", "description": kw.description})
+    return out
+
+
+def _builtins():
+    out = []
+    seen = set()
+    for builtin in BUILTINS.values():
+        if id(builtin) in seen:
+            continue
+        seen.add(id(builtin))
+        returns = builtin.returns
+        out.append({
+            "name": builtin.name,
+            "aliases": list(builtin.names[1:]),
+            "usage": builtin.usage,
+            "summary": builtin.summary,
+            "min_args": builtin.min_args,
+            "max_args": builtin.max_args,            # None = بلا حد أعلى
+            "returns": None if returns == "void" else builtin.returns_label or type_to_arabic(returns),
+            "reserved": builtin.keyword,              # اسم محجوز لا يصلح اسماً لمتغير
+            "loop_only": builtin.loop_only,
+        })
+    return out
+
+
+def describe_language():
+    """وصف اللغة كاملاً كقاموس جاهز للتحويل إلى JSON."""
+    return {
+        "version": LANGUAGE_INFO_VERSION,
+        "features": list(FEATURES),
+        "file_extension": ".م",
+        "comment": "#",
+        "indent": {"unit": 4, "tab_width": lexer.TAB_WIDTH},
+        "string": {"quote": '"', "char_quote": "'", "escapes": sorted(lexer._ESCAPES)},
+        # الاسم يمتد حتى فراغ أو أحد هذه الأحرف
+        "identifier_stop_chars": "".join(sorted(set(lexer.IDENT_STOP))),
+        "keywords": [
+            {"word": kw.word, "aliases": list(kw.aliases), "kind": kw.kind, "description": kw.description,
+             "opens_block": kw.opens_block, "contextual": kw.contextual}
+            for kw in KEYWORDS
+        ],
+        "compound_keywords": [dict(item) for item in COMPOUND_KEYWORDS],
+        "types": [
+            {"word": word, "description": TYPE_DESCRIPTIONS.get(word, "")} for word in ARABIC_TYPES
+        ],
+        "constants": [dict(item) for item in CONSTANTS],
+        "builtins": _builtins(),
+        "operators": _operators(),
+        "punctuation": [s for s in lexer.PUNCTUATION if s != "="] + ["(", ")"],
+    }
+
+
+def format_language_text(info):
+    """عرض نصي مقروء لوصف اللغة (الخيار --list-keywords بلا --json)."""
+    lines = []
+
+    def section(title):
+        lines.append("")
+        lines.append(f"== {title} ==")
+
+    section("الكلمات المفتاحية")
+    for kw in info["keywords"]:
+        names = " / ".join([kw["word"]] + kw["aliases"])
+        lines.append(f"  {names:<12} {kw['description']}")
+    for kw in info["compound_keywords"]:
+        lines.append(f"  {kw['words']:<12} {kw['description']}")
+    section("الأنواع")
+    for t in info["types"]:
+        lines.append(f"  {t['word']:<12} {t['description']}")
+    section("القيم الثابتة")
+    for c in info["constants"]:
+        lines.append(f"  {c['word']:<12} {c['description']}")
+    section("الدوال المدمجة")
+    for b in info["builtins"]:
+        names = " / ".join([b["name"]] + b["aliases"])
+        returns = f" ← {b['returns']}" if b["returns"] else ""
+        lines.append(f"  {names:<14} {b['summary']}{returns}")
+        lines.append(f"  {'':<14} الصيغة: {b['usage']}")
+    section("المعاملات")
+    for op in info["operators"]:
+        lines.append(f"  {op['symbol']:<4} {op['description']}")
+    section("أخرى")
+    lines.append(f"  التعليق يبدأ بـ {info['comment']} إلى نهاية السطر")
+    lines.append(f"  المسافة البادئة: {info['indent']['unit']} مسافات للمستوى")
+    return "\n".join(lines).lstrip("\n")

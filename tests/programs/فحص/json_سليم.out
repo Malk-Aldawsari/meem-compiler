@@ -1,0 +1,2 @@
+{"version": 1, "ok": true, "file": "json_سليم.م", "summary": {"errors": 0, "warnings": 1}, "diagnostics": [{"severity": "warning", "phase": "semantic", "phase_label": "دلالي", "message": "هذا التعبير لا يؤدي أي عمل كجملة مستقلة", "line": 3, "column": 3, "length": 1, "hint": "استخدم اطبع(...) لعرض القيمة، أو أسندها إلى متغير.", "notes": [], "source_line": "س + 1"}]}
+--- exit: 0 ---

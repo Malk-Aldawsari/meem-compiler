@@ -1,0 +1,11 @@
+# my_compiler/tests/__main__.py
+import sys
+import unittest
+
+from . import test_golden, test_language
+
+if __name__ == "__main__":
+    loader = unittest.defaultTestLoader
+    suite = unittest.TestSuite([loader.loadTestsFromModule(m) for m in (test_golden, test_language)])
+    result = unittest.TextTestRunner().run(suite)
+    sys.exit(0 if result.wasSuccessful() else 1)

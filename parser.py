@@ -1,6 +1,6 @@
 # my_compiler/parser.py
 
-from .lexer import tokenize
+from .lexer import tokenize, ASSIGN_OPERATORS
 from .tokens import (
     TOKEN_STRING, TOKEN_CHAR, TOKEN_NUMBER, TOKEN_FLOAT,
     TOKEN_BOOL, TOKEN_NONE, TOKEN_IDENT, TOKEN_OP, TOKEN_PUNCT, TOKEN_CONCAT,
@@ -9,30 +9,131 @@ from .tokens import (
 from .ast_nodes import (
     NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ConcatNode, ArrayNode,
-    ListNode, LengthNode, PrintNode, AssignNode, ConstAssignNode, IndexAssignNode,
-    ListAppendNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
+    ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode,
+    GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode
 )
+from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
+from .builtin_funcs import BUILTINS, is_keyword_builtin
+
+# وصف عربي لأنواع الرموز، يُستخدم في رسائل الأخطاء
+TOKEN_TYPE_DESC = {
+    TOKEN_STRING: "نص",
+    TOKEN_CHAR: "رمز مفرد",
+    TOKEN_NUMBER: "عدد",
+    TOKEN_FLOAT: "عدد كسري",
+    TOKEN_BOOL: "قيمة منطقية",
+    TOKEN_NONE: "لاشيء",
+    TOKEN_IDENT: "اسم",
+    TOKEN_OP: "عامل أو قوس",
+    TOKEN_PUNCT: "رمز",
+    TOKEN_CONCAT: "'..'",
+}
+
+# الجمل المركبة (تنتهي بكتلة) — لا يُفحص ما بعدها على نفس السطر
+COMPOUND_STATEMENTS = (FuncDefNode, StructDefNode, IfNode, SwitchNode, WhileNode, ForInNode)
+
+MAX_SYNTAX_ERRORS = 20
+
 
 class Parser:
-    def __init__(self, tokens):
+    def __init__(self, tokens, source_code=""):
         self.tokens = tokens
         self.pos = 0
+        self.source_code = source_code
+        self.errors = []
+
+    # ---------------------------------------------------------------- أدوات
 
     def peek(self):
         return self.tokens[self.pos] if self.pos < len(self.tokens) else None
 
-    def consume(self, expected_type=None, expected_val=None):
+    def describe(self, tok):
+        if tok is None:
+            return "نهاية الملف"
+        if tok.type == TOKEN_NEWLINE:
+            return "نهاية السطر"
+        if tok.type == TOKEN_INDENT:
+            return "مسافة بادئة غير متوقعة"
+        if tok.type == TOKEN_DEDENT:
+            return "نهاية الكتلة"
+        if tok.type == TOKEN_STRING:
+            return f'النص "{tok.value}"'
+        if tok.type == TOKEN_CHAR:
+            return f"الرمز '{tok.value}'"
+        if tok.type == TOKEN_NONE:
+            return "'لاشيء'"
+        if tok.type == TOKEN_BOOL:
+            return "'صواب'" if tok.value else "'خطاء'"
+        return f"'{tok.value}'"
+
+    def _tok_length(self, tok):
+        if tok is None:
+            return 1
+        if tok.type in (TOKEN_NEWLINE, TOKEN_INDENT, TOKEN_DEDENT):
+            return 1
+        if tok.type == TOKEN_STRING:
+            return len(str(tok.value)) + 2
+        if tok.type == TOKEN_NONE:
+            return len("لاشيء")
+        if tok.type == TOKEN_BOOL:
+            return len("صواب") if tok.value else len("خطاء")
+        return max(1, len(str(tok.value)))
+
+    def error(self, message, tok=None, hint=None):
+        """يبني خطأً نحوياً مع موضع الرمز (استخدمه مع raise)."""
+        if tok is None:
+            tok = self.peek()
+        if tok is None and self.tokens:
+            tok = self.tokens[-1]
+        line = tok.line if tok else 0
+        column = tok.column if tok else 0
+        return CompilerError(
+            message, line, column, self.source_code,
+            kind=PHASE_SYNTAX, hint=hint, length=self._tok_length(tok),
+        )
+
+    def consume(self, expected_type=None, expected_val=None, hint=None, what=None):
         tok = self.peek()
+        if expected_val is not None:
+            expected_desc = what or f"'{expected_val}'"
+        elif expected_type:
+            expected_desc = what or TOKEN_TYPE_DESC.get(expected_type, str(expected_type))
+        else:
+            expected_desc = what or "رمز"
+
         if not tok:
-            raise SyntaxError("تعبير غير مكتمل")
-        if expected_type and tok.type != expected_type:
-            raise SyntaxError(f"خطأ صيغة في السطر {tok.line}:{tok.column}: متوقع {expected_type} ووجد {tok.type}")
-        if expected_val and tok.value != expected_val:
-            raise SyntaxError(f"خطأ صيغة في السطر {tok.line}:{tok.column}: متوقع '{expected_val}' ووجد '{tok.value}'")
+            raise self.error(f"انتهى الملف قبل اكتمال الجملة: متوقع {expected_desc}", hint=hint)
+        if (expected_type and tok.type != expected_type) or \
+           (expected_val is not None and tok.value != expected_val):
+            if tok.type == TOKEN_NEWLINE:
+                raise self.error(f"انتهى السطر بشكل مفاجئ: متوقع {expected_desc}", tok, hint)
+            raise self.error(f"متوقع {expected_desc} لكن وُجد {self.describe(tok)}", tok, hint)
         self.pos += 1
         return tok
+
+    def extra_comma_error(self, comma_tok, call_name):
+        return self.error(
+            f"فاصلة زائدة في وسائط '{call_name}': لا توجد قيمة بعدها" if comma_tok is not self.peek()
+            else f"فاصلة زائدة في وسائط '{call_name}': لا توجد قيمة قبلها",
+            comma_tok,
+            hint=f"احذف الفاصلة الزائدة، أو أضف القيمة الناقصة. مثال: {call_name}(قيمة, قيمة)",
+        )
+
+    def is_punct(self, value):
+        tok = self.peek()
+        return bool(tok and tok.type == TOKEN_PUNCT and tok.value == value)
+
+    def is_op(self, value):
+        tok = self.peek()
+        return bool(tok and tok.type == TOKEN_OP and tok.value == value)
+
+    def skip_newlines(self):
+        while self.peek() and self.peek().type == TOKEN_NEWLINE:
+            self.pos += 1
+
+    # ------------------------------------------------------------- البرنامج
 
     def parse_program(self):
         statements = []
@@ -40,12 +141,80 @@ class Parser:
             if self.peek().type in (TOKEN_NEWLINE, TOKEN_INDENT, TOKEN_DEDENT):
                 self.pos += 1
                 continue
-            stmt = self.parse_statement()
-            if stmt:
-                statements.append(stmt)
+            start = self.pos
+            try:
+                stmt = self.parse_statement()
+                if stmt:
+                    statements.append(stmt)
+            except CompilerError as e:
+                self.errors.append(e)
+                if len(self.errors) >= MAX_SYNTAX_ERRORS:
+                    break
+                self.synchronize(start)
+        if self.errors:
+            raise CompilationFailed(self.errors)
         return statements
 
+    def synchronize(self, start):
+        """بعد خطأ نحوي: نتجاوز بقية السطر ونكمل لنجد أخطاء أخرى."""
+        if self.pos <= start:
+            self.pos = start + 1
+        while self.peek() and self.peek().type != TOKEN_NEWLINE:
+            self.pos += 1
+
+    # --------------------------------------------------------------- الجمل
+
+    def parse_block(self, owner_desc):
+        """يقرأ جسم كتلة: إما سطراً مضمّناً أو كتلة بمسافة بادئة."""
+        self.skip_newlines()
+        body = []
+        if self.peek() and self.peek().type == TOKEN_INDENT:
+            self.consume(TOKEN_INDENT)
+            while self.peek() and self.peek().type != TOKEN_DEDENT:
+                if self.peek().type == TOKEN_NEWLINE:
+                    self.pos += 1
+                    continue
+                stmt = self.parse_statement()
+                if stmt:
+                    body.append(stmt)
+            if self.peek() and self.peek().type == TOKEN_DEDENT:
+                self.consume(TOKEN_DEDENT)
+        else:
+            nxt = self.peek()
+            if nxt is None or nxt.type == TOKEN_DEDENT:
+                raise self.error(
+                    f"{owner_desc} بحاجة إلى جسم (كتلة) بعد النقطتين",
+                    nxt or self.tokens[-1],
+                    hint="اكتب الجسم في السطر التالي بمسافة بادئة، أو على نفس السطر بعد ':'.",
+                )
+            stmt = self.parse_statement()
+            if stmt:
+                body.append(stmt)
+        return body
+
     def parse_statement(self):
+        tok = self.peek()
+        if not tok:
+            return None
+        node = self._parse_statement()
+        if node is not None and not isinstance(node, COMPOUND_STATEMENTS):
+            nxt = self.peek()
+            if nxt is not None and nxt.type not in (TOKEN_NEWLINE, TOKEN_DEDENT):
+                raise self.error(
+                    f"رمز غير متوقع {self.describe(nxt)} بعد نهاية الجملة",
+                    nxt,
+                    hint="اكتب كل جملة في سطر مستقل، وتأكد من الفواصل ',' بين العناصر ومن توازن الأقواس.",
+                )
+        return node
+
+    def _starts_global_decl(self):
+        nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+        after = self.tokens[self.pos + 2] if self.pos + 2 < len(self.tokens) else None
+        if nxt is None or nxt.type != TOKEN_IDENT:
+            return False
+        return not (after is not None and after.type == TOKEN_PUNCT and after.value == "=")
+
+    def _parse_statement(self):
         tok = self.peek()
         if not tok:
             return None
@@ -53,14 +222,34 @@ class Parser:
         # تعريف ثابت
         if tok.type == TOKEN_IDENT and tok.value == "ثابت":
             t_const = self.consume(TOKEN_IDENT, "ثابت")
-            var_name_tok = self.consume(TOKEN_IDENT)
+            var_name_tok = self.consume(
+                TOKEN_IDENT, what="اسم الثابت بعد 'ثابت'",
+                hint="الصيغة: ثابت الاسم = القيمة   أو   ثابت الاسم النوع = القيمة",
+            )
             expected_type = None
-            if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value != "=":
+            if self.peek() and self.peek().type == TOKEN_IDENT:
                 type_tok = self.consume(TOKEN_IDENT)
                 expected_type = type_tok.value
-            self.consume(TOKEN_PUNCT, "=")
+            self.consume(
+                TOKEN_PUNCT, "=",
+                hint="الصيغة: ثابت الاسم = القيمة",
+            )
             val_expr = self.parse_expression()
             return ConstAssignNode(var_name_tok.value, val_expr, expected_type=expected_type, line=t_const.line, column=t_const.column)
+
+        # التصريح بمتغيرات عامة داخل دالة: عام س, ص
+        # ('عام' يبقى اسماً عادياً في غير هذه الصيغة، مثل: عام = 2024 أو عام عدد = 2024)
+        if tok.type == TOKEN_IDENT and tok.value == "عام" and self._starts_global_decl():
+            t_global = self.consume(TOKEN_IDENT, "عام")
+            names = []
+            while True:
+                name_tok = self.consume(TOKEN_IDENT, what="اسم متغير عام", hint="الصيغة: عام الاسم   أو   عام الاسم, الاسم")
+                names.append((name_tok.value, name_tok.column))
+                if self.is_punct(","):
+                    self.consume(TOKEN_PUNCT, ",")
+                else:
+                    break
+            return GlobalDeclNode(names, line=t_global.line, column=t_global.column)
 
         # أمر توقف
         if tok.type == TOKEN_IDENT and tok.value == "توقف":
@@ -74,44 +263,32 @@ class Parser:
 
         # تعريف دالة
         if tok.type == TOKEN_IDENT and tok.value == "داله":
+            sig_hint = "الصيغة: داله الاسم(المعامل النوع, ...) نوع_الإرجاع:"
             t_func = self.consume(TOKEN_IDENT, "داله")
-            func_name_tok = self.consume(TOKEN_IDENT)
-            self.consume(TOKEN_OP, "(")
+            func_name_tok = self.consume(TOKEN_IDENT, what="اسم الدالة بعد 'داله'", hint=sig_hint)
+            self.consume(TOKEN_OP, "(", hint=sig_hint)
             params = []
-            if not (self.peek() and self.peek().type == TOKEN_OP and self.peek().value == ")"):
+            if not self.is_op(")"):
                 while True:
-                    param_name_tok = self.consume(TOKEN_IDENT)
-                    param_type_tok = self.consume(TOKEN_IDENT)
+                    param_name_tok = self.consume(TOKEN_IDENT, what="اسم المعامل", hint=sig_hint)
+                    param_type_tok = self.consume(
+                        TOKEN_IDENT, what=f"نوع المعامل '{param_name_tok.value}'",
+                        hint="كل معامل يُكتب هكذا: الاسم النوع — مثال: داله جمع(أ عدد, ب عدد) عدد:",
+                    )
                     params.append((param_name_tok.value, param_type_tok.value))
-                    if self.peek() and self.peek().type == TOKEN_PUNCT and self.peek().value == ",":
+                    if self.is_punct(","):
                         self.consume(TOKEN_PUNCT, ",")
                     else:
                         break
-            self.consume(TOKEN_OP, ")")
-            
-            ret_type_tok = self.consume(TOKEN_IDENT)
-            self.consume(TOKEN_PUNCT, ":")
+            self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق قوس المعاملات؟")
 
-            while self.peek() and self.peek().type == TOKEN_NEWLINE:
-                self.pos += 1
+            ret_type_tok = self.consume(
+                TOKEN_IDENT, what="نوع الإرجاع بعد ')'",
+                hint="اكتب نوع الإرجاع (مثل: عدد، نص، فراغ) ثم ':'.",
+            )
+            self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الدالة؟")
 
-            body = []
-            if self.peek() and self.peek().type == TOKEN_INDENT:
-                self.consume(TOKEN_INDENT)
-                while self.peek() and self.peek().type != TOKEN_DEDENT:
-                    if self.peek().type == TOKEN_NEWLINE:
-                        self.pos += 1
-                        continue
-                    stmt = self.parse_statement()
-                    if stmt:
-                        body.append(stmt)
-                if self.peek() and self.peek().type == TOKEN_DEDENT:
-                    self.consume(TOKEN_DEDENT)
-            else:
-                stmt = self.parse_statement()
-                if stmt:
-                    body.append(stmt)
-
+            body = self.parse_block(f"الدالة '{func_name_tok.value}'")
             return FuncDefNode(func_name_tok.value, params, ret_type_tok.value, body, line=t_func.line, column=t_func.column)
 
         # أمر الإرجاع
@@ -126,11 +303,13 @@ class Parser:
         # تعريف هيكل
         if tok.type == TOKEN_IDENT and tok.value == "هيكل":
             t_struct = self.consume(TOKEN_IDENT, "هيكل")
-            struct_name_tok = self.consume(TOKEN_IDENT)
-            self.consume(TOKEN_PUNCT, ":")
+            struct_name_tok = self.consume(
+                TOKEN_IDENT, what="اسم الهيكل بعد 'هيكل'",
+                hint="الصيغة: هيكل الاسم:",
+            )
+            self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الهيكل؟")
 
-            while self.peek() and self.peek().type == TOKEN_NEWLINE:
-                self.pos += 1
+            self.skip_newlines()
 
             fields = []
             if self.peek() and self.peek().type == TOKEN_INDENT:
@@ -139,11 +318,18 @@ class Parser:
                     if self.peek().type == TOKEN_NEWLINE:
                         self.pos += 1
                         continue
+                    field_tok = self.peek()
                     f_stmt = self.parse_statement()
                     if isinstance(f_stmt, AssignNode):
                         fields.append((f_stmt.var_name, f_stmt.value_expr))
                     elif isinstance(f_stmt, VarNode):
                         fields.append((f_stmt.name, None))
+                    else:
+                        raise self.error(
+                            "تعريف حقل غير صالح داخل الهيكل",
+                            field_tok,
+                            hint="الحقل يُكتب: الاسم   أو   الاسم = قيمة_افتراضية",
+                        )
                 if self.peek() and self.peek().type == TOKEN_DEDENT:
                     self.consume(TOKEN_DEDENT)
 
@@ -153,55 +339,24 @@ class Parser:
         if tok.type == TOKEN_IDENT and tok.value in ("اذا", "إذا"):
             t_if = self.consume(TOKEN_IDENT)
             condition = self.parse_expression()
-            self.consume(TOKEN_PUNCT, ":")
+            self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر الشرط؟")
 
-            while self.peek() and self.peek().type == TOKEN_NEWLINE:
-                self.pos += 1
-
-            body = []
-            if self.peek() and self.peek().type == TOKEN_INDENT:
-                self.consume(TOKEN_INDENT)
-                while self.peek() and self.peek().type != TOKEN_DEDENT:
-                    if self.peek().type == TOKEN_NEWLINE:
-                        self.pos += 1
-                        continue
-                    stmt = self.parse_statement()
-                    if stmt:
-                        body.append(stmt)
-                if self.peek() and self.peek().type == TOKEN_DEDENT:
-                    self.consume(TOKEN_DEDENT)
-            else:
-                stmt = self.parse_statement()
-                if stmt:
-                    body.append(stmt)
+            body = self.parse_block("الشرط 'اذا'")
 
             save_pos = self.pos
-            while self.peek() and self.peek().type == TOKEN_NEWLINE:
-                self.pos += 1
+            self.skip_newlines()
 
             else_body = []
             tok_next = self.peek()
             if tok_next and tok_next.type == TOKEN_IDENT and tok_next.value == "غير ذلك":
                 self.consume(TOKEN_IDENT)
-                self.consume(TOKEN_PUNCT, ":")
-                while self.peek() and self.peek().type == TOKEN_NEWLINE:
-                    self.pos += 1
-
-                if self.peek() and self.peek().type == TOKEN_INDENT:
-                    self.consume(TOKEN_INDENT)
-                    while self.peek() and self.peek().type != TOKEN_DEDENT:
-                        if self.peek().type == TOKEN_NEWLINE:
-                            self.pos += 1
-                            continue
-                        stmt = self.parse_statement()
-                        if stmt:
-                            else_body.append(stmt)
-                    if self.peek() and self.peek().type == TOKEN_DEDENT:
-                        self.consume(TOKEN_DEDENT)
+                after_else = self.peek()
+                if after_else and after_else.type == TOKEN_IDENT and after_else.value == "اذا":
+                    # غير ذلك اذا شرط:  ≡  شرط 'اذا' متداخل هو كل جسم 'غير ذلك'
+                    else_body = [self._parse_statement()]
                 else:
-                    stmt = self.parse_statement()
-                    if stmt:
-                        else_body.append(stmt)
+                    self.consume(TOKEN_PUNCT, ":", hint="الصيغة: غير ذلك:   أو   غير ذلك اذا الشرط:")
+                    else_body = self.parse_block("'غير ذلك'")
             else:
                 self.pos = save_pos
 
@@ -211,10 +366,9 @@ class Parser:
         if tok.type == TOKEN_IDENT and tok.value == "حالات":
             t_switch = self.consume(TOKEN_IDENT, "حالات")
             expr = self.parse_expression()
-            self.consume(TOKEN_PUNCT, ":")
+            self.consume(TOKEN_PUNCT, ":", hint="الصيغة: حالات التعبير:")
 
-            while self.peek() and self.peek().type == TOKEN_NEWLINE:
-                self.pos += 1
+            self.skip_newlines()
 
             cases = []
             if self.peek() and self.peek().type == TOKEN_INDENT:
@@ -241,31 +395,17 @@ class Parser:
                                 else:
                                     break
 
-                        self.consume(TOKEN_PUNCT, ":")
+                        self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر الحالة؟")
 
-                        while self.peek() and self.peek().type == TOKEN_NEWLINE:
-                            self.pos += 1
-
-                        case_body = []
-                        if self.peek() and self.peek().type == TOKEN_INDENT:
-                            self.consume(TOKEN_INDENT)
-                            while self.peek() and self.peek().type != TOKEN_DEDENT:
-                                if self.peek().type == TOKEN_NEWLINE:
-                                    self.pos += 1
-                                    continue
-                                stmt = self.parse_statement()
-                                if stmt:
-                                    case_body.append(stmt)
-                            if self.peek() and self.peek().type == TOKEN_DEDENT:
-                                self.consume(TOKEN_DEDENT)
-                        else:
-                            stmt = self.parse_statement()
-                            if stmt:
-                                case_body.append(stmt)
+                        case_body = self.parse_block("الحالة")
 
                         cases.append(CaseNode(patterns, case_body, is_default=is_default, line=t_case.line, column=t_case.column))
                     else:
-                        raise SyntaxError(f"متوقع 'حاله' داخل كتلة 'حالات' في السطر {self.peek().line}:{self.peek().column}")
+                        raise self.error(
+                            f"متوقع 'حاله' داخل كتلة 'حالات' لكن وُجد {self.describe(self.peek())}",
+                            self.peek(),
+                            hint="كل فرع داخل 'حالات' يبدأ بـ: حاله القيمة:   والفرع الافتراضي: حاله _:",
+                        )
 
                 if self.peek() and self.peek().type == TOKEN_DEDENT:
                     self.consume(TOKEN_DEDENT)
@@ -276,77 +416,22 @@ class Parser:
         if tok.type == TOKEN_IDENT and tok.value == "طالما":
             t_while = self.consume(TOKEN_IDENT, "طالما")
             condition = self.parse_expression()
-            self.consume(TOKEN_PUNCT, ":")
+            self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر الحلقة؟")
 
-            while self.peek() and self.peek().type == TOKEN_NEWLINE:
-                self.pos += 1
-
-            body = []
-            if self.peek() and self.peek().type == TOKEN_INDENT:
-                self.consume(TOKEN_INDENT)
-                while self.peek() and self.peek().type != TOKEN_DEDENT:
-                    if self.peek().type == TOKEN_NEWLINE:
-                        self.pos += 1
-                        continue
-                    stmt = self.parse_statement()
-                    if stmt:
-                        body.append(stmt)
-                if self.peek() and self.peek().type == TOKEN_DEDENT:
-                    self.consume(TOKEN_DEDENT)
-            else:
-                stmt = self.parse_statement()
-                if stmt:
-                    body.append(stmt)
-
+            body = self.parse_block("الحلقة 'طالما'")
             return WhileNode(condition, body, line=t_while.line, column=t_while.column)
 
         # حلقة لكل
         if tok.type == TOKEN_IDENT and tok.value == "لكل":
+            for_hint = "الصيغة: لكل عنصر في المجموعة:"
             t_for = self.consume(TOKEN_IDENT, "لكل")
-            item_tok = self.consume(TOKEN_IDENT)
-            self.consume(TOKEN_IDENT, "في")
+            item_tok = self.consume(TOKEN_IDENT, what="اسم المتغير بعد 'لكل'", hint=for_hint)
+            self.consume(TOKEN_IDENT, "في", hint=for_hint)
             iterable_expr = self.parse_expression()
-            self.consume(TOKEN_PUNCT, ":")
+            self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر الحلقة؟")
 
-            while self.peek() and self.peek().type == TOKEN_NEWLINE:
-                self.pos += 1
-
-            body = []
-            if self.peek() and self.peek().type == TOKEN_INDENT:
-                self.consume(TOKEN_INDENT)
-                while self.peek() and self.peek().type != TOKEN_DEDENT:
-                    if self.peek().type == TOKEN_NEWLINE:
-                        self.pos += 1
-                        continue
-                    stmt = self.parse_statement()
-                    if stmt:
-                        body.append(stmt)
-                if self.peek() and self.peek().type == TOKEN_DEDENT:
-                    self.consume(TOKEN_DEDENT)
-            else:
-                stmt = self.parse_statement()
-                if stmt:
-                    body.append(stmt)
-
+            body = self.parse_block("الحلقة 'لكل'")
             return ForInNode(item_tok.value, iterable_expr, body, line=t_for.line, column=t_for.column)
-
-        # أمر الطباعة
-        if tok.type == TOKEN_IDENT and tok.value == "اطبع":
-            t_print = self.consume(TOKEN_IDENT, "اطبع")
-            self.consume(TOKEN_OP, "(")
-            expr = self.parse_expression()
-            self.consume(TOKEN_OP, ")")
-            return PrintNode(expr, line=t_print.line, column=t_print.column)
-
-        # أمر الإضافة
-        if tok.type == TOKEN_IDENT and tok.value == "اضف":
-            t_add = self.consume(TOKEN_IDENT)
-            self.consume(TOKEN_OP, "(")
-            list_tok = self.consume(TOKEN_IDENT)
-            self.consume(TOKEN_PUNCT, ",")
-            val_expr = self.parse_expression()
-            self.consume(TOKEN_OP, ")")
-            return ListAppendNode(list_tok.value, val_expr, line=t_add.line, column=t_add.column)
 
         # التعيينات والتعبير المباشر
         expr = self.parse_expression()
@@ -358,8 +443,19 @@ class Parser:
                 val_expr = self.parse_expression()
                 return AssignNode(expr.name, val_expr, expected_type=type_tok.value, line=expr.line, column=expr.column)
 
+        if self.peek() and self.peek().type == TOKEN_PUNCT and self.peek().value in ASSIGN_OPERATORS:
+            op_tok = self.consume(TOKEN_PUNCT)
+            val_expr = self.parse_expression()
+            if isinstance(expr, (VarNode, GetFieldNode, IndexNode)):
+                return AugAssignNode(expr, op_tok.value[0], val_expr, line=op_tok.line, column=op_tok.column)
+            raise self.error(
+                f"الطرف الأيسر من '{op_tok.value}' لا يمكن التعديل عليه",
+                op_tok,
+                hint="يمكن التعديل على متغير، أو عنصر بالفهرس م[ف]، أو حقل هيكل كائن.حقل.",
+            )
+
         if self.peek() and self.peek().type == TOKEN_PUNCT and self.peek().value == "=":
-            self.consume(TOKEN_PUNCT, "=")
+            eq_tok = self.consume(TOKEN_PUNCT, "=")
             val_expr = self.parse_expression()
 
             if isinstance(expr, VarNode):
@@ -371,7 +467,15 @@ class Parser:
                     return AssignNode(expr.var_name, ArrayNode(val_expr.elements, capacity=expr.index_expr, line=val_expr.line, column=val_expr.column), line=expr.line, column=expr.column)
                 return IndexAssignNode(expr.var_name, expr.index_expr, val_expr, line=expr.line, column=expr.column)
 
+            raise self.error(
+                "الطرف الأيسر من '=' لا يمكن الإسناد إليه",
+                eq_tok,
+                hint="يمكن الإسناد إلى متغير، أو عنصر بالفهرس م[ف]، أو حقل هيكل كائن.حقل.",
+            )
+
         return expr
+
+    # ------------------------------------------------------------- التعابير
 
     def parse_expression(self):
         return self.parse_logical_or()
@@ -422,7 +526,7 @@ class Parser:
 
     def parse_mul_div(self):
         left = self.parse_unary()
-        while self.peek() and self.peek().type == TOKEN_OP and self.peek().value in ("*", "/"):
+        while self.peek() and self.peek().type == TOKEN_OP and self.peek().value in ("*", "/", "%"):
             op_tok = self.consume(TOKEN_OP)
             right = self.parse_unary()
             left = BinaryOpNode(left, op_tok.value, right, line=op_tok.line, column=op_tok.column)
@@ -439,29 +543,40 @@ class Parser:
     def parse_primary(self):
         tok = self.peek()
         if not tok:
-            raise SyntaxError("متوقع قيمة أو تعبير")
+            raise self.error("انتهى الملف قبل اكتمال التعبير: متوقع قيمة أو تعبير")
 
         base_node = None
 
         if tok.type == TOKEN_PUNCT and tok.value == "[":
             start_tok = self.consume(TOKEN_PUNCT, "[")
             elements = []
-            if not (self.peek() and self.peek().type == TOKEN_PUNCT and self.peek().value == "]"):
+            if not self.is_punct("]"):
                 while True:
                     elements.append(self.parse_expression())
-                    if self.peek() and self.peek().type == TOKEN_PUNCT and self.peek().value == ",":
+                    if self.is_punct(","):
                         self.consume(TOKEN_PUNCT, ",")
                     else:
                         break
-            self.consume(TOKEN_PUNCT, "]")
+            self.consume(TOKEN_PUNCT, "]", hint="هل نسيت إغلاق القائمة بـ ']' أو الفاصلة ',' بين العناصر؟")
             base_node = ListNode(elements, line=start_tok.line, column=start_tok.column)
 
-        elif tok.type == TOKEN_IDENT and tok.value == "طول":
-            len_tok = self.consume(TOKEN_IDENT, "طول")
-            self.consume(TOKEN_OP, "(")
-            arg_expr = self.parse_expression()
-            self.consume(TOKEN_OP, ")")
-            base_node = LengthNode(arg_expr, line=len_tok.line, column=len_tok.column)
+        elif tok.type == TOKEN_PUNCT and tok.value == "{":
+            start_tok = self.consume(TOKEN_PUNCT, "{")
+            keys = []
+            values = []
+            if not self.is_punct("}"):
+                while True:
+                    k_expr = self.parse_expression()
+                    self.consume(TOKEN_PUNCT, ":", hint="الصيغة: {مفتاح: قيمة, مفتاح: قيمة}")
+                    v_expr = self.parse_expression()
+                    keys.append(k_expr)
+                    values.append(v_expr)
+                    if self.is_punct(","):
+                        self.consume(TOKEN_PUNCT, ",")
+                    else:
+                        break
+            self.consume(TOKEN_PUNCT, "}", hint="هل نسيت إغلاق القاموس بـ '}' أو الفاصلة ',' بين العناصر؟")
+            base_node = DictNode(keys, values, line=start_tok.line, column=start_tok.column)
 
         elif tok.type == TOKEN_STRING:
             str_tok = self.consume(TOKEN_STRING)
@@ -490,17 +605,23 @@ class Parser:
         elif tok.type == TOKEN_IDENT:
             id_tok = self.consume(TOKEN_IDENT)
             ident_name = id_tok.value
-            if self.peek() and self.peek().type == TOKEN_OP and self.peek().value == "(":
+            if is_keyword_builtin(ident_name) and not self.is_op("("):
+                self.consume(TOKEN_OP, "(", hint=f"الصيغة: {BUILTINS[ident_name].usage}")
+            if self.is_op("("):
                 self.consume(TOKEN_OP, "(")
                 args = []
-                if not (self.peek() and self.peek().type == TOKEN_OP and self.peek().value == ")"):
+                if self.is_punct(","):
+                    raise self.extra_comma_error(self.peek(), ident_name)
+                if not self.is_op(")"):
                     while True:
                         args.append(self.parse_expression())
-                        if self.peek() and self.peek().type == TOKEN_PUNCT and self.peek().value == ",":
-                            self.consume(TOKEN_PUNCT, ",")
+                        if self.is_punct(","):
+                            comma_tok = self.consume(TOKEN_PUNCT, ",")
+                            if self.is_op(")") or self.is_punct(","):
+                                raise self.extra_comma_error(comma_tok, ident_name)
                         else:
                             break
-                self.consume(TOKEN_OP, ")")
+                self.consume(TOKEN_OP, ")", hint=f"هل نسيت إغلاق قوس استدعاء '{ident_name}' أو الفاصلة ',' بين الوسائط؟")
                 base_node = FuncCallNode(ident_name, args, line=id_tok.line, column=id_tok.column)
             else:
                 base_node = VarNode(ident_name, line=id_tok.line, column=id_tok.column)
@@ -508,21 +629,32 @@ class Parser:
         elif tok.type == TOKEN_OP and tok.value == "(":
             self.consume(TOKEN_OP, "(")
             expr = self.parse_expression()
-            self.consume(TOKEN_OP, ")")
+            self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق القوس؟")
             base_node = expr
+
+        elif tok.type in (TOKEN_NEWLINE, TOKEN_DEDENT, TOKEN_INDENT):
+            raise self.error(
+                f"تعبير غير مكتمل: متوقع قيمة لكن وُجد {self.describe(tok)}",
+                tok,
+                hint="أكمل التعبير بقيمة أو متغير (مثلاً بعد '=' أو '+' أو '..').",
+            )
         else:
-            raise SyntaxError(f"تعبير غير صالح عند '{tok.value}' في السطر {tok.line}:{tok.column}")
+            raise self.error(
+                f"رمز غير صالح في هذا الموضع: {self.describe(tok)}",
+                tok,
+                hint="تحقق من ترتيب العمليات ومن توازن الأقواس.",
+            )
 
         node = base_node
         while self.peek():
             if self.peek().type == TOKEN_PUNCT and self.peek().value == ".":
                 dot_tok = self.consume(TOKEN_PUNCT, ".")
-                field_tok = self.consume(TOKEN_IDENT)
+                field_tok = self.consume(TOKEN_IDENT, what="اسم الحقل بعد '.'")
                 node = GetFieldNode(node, field_tok.value, line=dot_tok.line, column=dot_tok.column)
             elif self.peek().type == TOKEN_PUNCT and self.peek().value == "[":
                 bracket_tok = self.consume(TOKEN_PUNCT, "[")
                 idx_expr = self.parse_expression()
-                self.consume(TOKEN_PUNCT, "]")
+                self.consume(TOKEN_PUNCT, "]", hint="هل نسيت إغلاق الفهرس بـ ']'؟")
                 if isinstance(node, VarNode):
                     node = IndexNode(node.name, idx_expr, line=bracket_tok.line, column=bracket_tok.column)
                 else:
@@ -532,6 +664,7 @@ class Parser:
         return node
 
 def parse_code(code: str):
+    code = code.lstrip("﻿")
     tokens = tokenize(code)
-    parser = Parser(tokens)
+    parser = Parser(tokens, code)
     return parser.parse_program()
