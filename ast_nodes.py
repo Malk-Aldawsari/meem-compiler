@@ -231,9 +231,11 @@ class ReturnNode(ASTNode):
         self.value_expr = value_expr
 
 class FuncCallNode(ASTNode):
-    def __init__(self, name, args, line=0, column=0, arg_names=None):
+    def __init__(self, name, args, line=0, column=0, arg_names=None, arg_name_positions=None):
         super().__init__(line, column)
         self.name = name
         self.args = args
-        # لكل وسيط: اسم الحقل إن كُتب  اسم = قيمة  (إنشاء هيكل بالأسماء)، وإلا None
+        # لكل وسيط: اسم الحقل إن كُتب  اسم = قيمة  (إنشاء هيكل بالأسماء)، وإلا None؛ ومعه موضع الاسم
         self.arg_names = arg_names if arg_names is not None else [None] * len(args)
+        self.arg_name_positions = (arg_name_positions if arg_name_positions is not None
+                                   else [None] * len(args))

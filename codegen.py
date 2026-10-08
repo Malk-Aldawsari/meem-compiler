@@ -1350,7 +1350,10 @@ class CodeGenerator:
                     if field_args[idx] is not None:
                         f_val, f_type = evaluated_args[field_args[idx]]
                     elif field.default is not None:
-                        here, self.symbol_table = self.symbol_table, defining_table
+                        # (هيكل معرّف داخل دالة: نطاق تعريفه هو نطاق نسخة الدالة الجارية)
+                        here = self.symbol_table
+                        if defining_table is self.main_table:
+                            self.symbol_table = defining_table
                         try:
                             f_val, f_type = self.eval_expr(field.default)
                         finally:

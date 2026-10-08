@@ -80,6 +80,7 @@ class SemanticAnalyzer:
         # مواضع الصيغ القديمة مع النوع الذي استُنتج لها؛ يقرؤها fixer.py (الخيار --fix)
         self.fixes = []
         self.struct_defs = []           # (الاسم، تعريفه) لكل هيكل، للفحص الختامي
+        self.struct_sites = {}          # اسم الهيكل -> (سطر، عمود) تعريفه الوحيد
 
     # ------------------------------------------------------------ الأخطاء
 
@@ -1274,11 +1275,25 @@ class SemanticAnalyzer:
     def visit_StructDefNode(self, node):
         scope = self.current_scope
         name = node.struct_name
-        if scope.contains_struct(name):
+        # اسم الهيكل فريد في البرنامج كله (النوع يُعرف باسمه) ولو عُرّف داخل دالة
+        site = (node.line, node.column)
+        first = self.struct_sites.setdefault(name, site)
+        if first != site:
             self.raise_error(
-                f"الهيكل '{name}' معرّف بالفعل", node,
-                hint="اختر اسماً آخر للهيكل.",
+                f"الهيكل '{name}' معرّف بالفعل (السطر {first[0]})", node,
+                hint="أسماء الهياكل فريدة في البرنامج كله ولو عُرّفت داخل دوال مختلفة؛ اختر اسماً آخر.",
             )
+        if scope.contains_struct(name):
+            # التعريف نفسه في نسخة أخرى من دالته (تُحلَّل مرة لكل أنواع وسائطها): النوع هو هو، وتُعلَّق
+            # الأنواع على القيم الافتراضية في هذه النسخة من الشجرة
+            known = {f["name"]: f["type"] for f in scope.get_struct(name)["fields"]}
+            for field in node.fields:
+                if field.default is not None:
+                    fixes_before = len(self.fixes)
+                    expected = known.get(field.name)
+                    self.analyze_expected(field.default, expected if expected not in (None, UNKNOWN) else None)
+                    del self.fixes[fixes_before:]
+            return None
         self.warn_builtin_name(name, node, "الهيكل")
         field_names = [f.name for f in node.fields]
         for i, fname in enumerate(field_names):
@@ -1397,10 +1412,16 @@ class SemanticAnalyzer:
                     f"أنشئ القيمة بـ {a[0]}(...).")
         return f"'{a[0]}' و '{b[0]}' هيكلان مختلفان ولا يحل أحدهما محل الآخر."
 
+    @staticmethod
+    def arg_name_node(call, position):
+        """موضع اسم الحقل في  اسم = قيمة  (لسهم رسالة الخطأ)."""
+        line, column = call.arg_name_positions[position]
+        return VarNode(call.arg_names[position], line=line, column=column)
+
     def analyze_struct_init(self, node, name, args):
         sdef = self.current_scope.get_struct(name)
         fields = sdef["fields"]
-        arg_names = list(getattr(node, "arg_names", None) or [None] * len(args))
+        arg_names = node.arg_names
         field_names = [f["name"] for f in fields]
 
         def fail(message, at, hint=None, length=None):
@@ -1435,14 +1456,19 @@ class SemanticAnalyzer:
                 index = pos
             else:
                 seen_named = True
+                name_at = self.arg_name_node(node, pos)
                 if arg_name not in field_names:
                     fail(
-                        f"الهيكل '{name}' لا يملك حقلاً باسم '{arg_name}'", arg,
+                        f"الهيكل '{name}' لا يملك حقلاً باسم '{arg_name}'", name_at,
                         did_you_mean(arg_name, field_names, extra="الحقول: " + "، ".join(field_names)),
+                        len(arg_name),
                     )
                 index = field_names.index(arg_name)
                 if field_arg[index] is not None:
-                    fail(f"الحقل '{arg_name}' أُعطي قيمة أكثر من مرة في إنشاء الهيكل '{name}'", arg)
+                    fail(
+                        f"الحقل '{arg_name}' أُعطي قيمة أكثر من مرة في إنشاء الهيكل '{name}'", name_at,
+                        "احذف إحدى القيمتين: الحقل يأخذ قيمة واحدة، بالترتيب أو بالاسم.", len(arg_name),
+                    )
             field_arg[index] = pos
 
         was_pending = sdef["type"] is None
@@ -1703,13 +1729,15 @@ class SemanticAnalyzer:
         name = node.name
         scope = self.current_scope
         is_builtin = resolve_builtin(name, scope) is not None
-        named = next((a for a, n in zip(node.args, getattr(node, "arg_names", ())) if n is not None), None)
+        named = next((i for i, n in enumerate(node.arg_names) if n is not None), None)
         if named is not None and (is_builtin or not scope.contains_struct(name)):
             for a in node.args:
                 self.analyze_value(a)
             self.raise_error(
-                f"القيم المسمّاة (اسم = قيمة) لإنشاء الهياكل فقط، و '{name}' ليس هيكلاً", named,
+                f"القيم المسمّاة (اسم = قيمة) لإنشاء الهياكل فقط، و '{name}' ليس هيكلاً",
+                self.arg_name_node(node, named),
                 hint="مرّر الوسائط بالترتيب، أو استخدم '==' إن قصدت المقارنة.",
+                length=len(node.arg_names[named]),
             )
         if is_builtin:
             return self.analyze_builtin(node)

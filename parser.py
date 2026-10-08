@@ -697,6 +697,7 @@ class Parser:
                 self.consume(TOKEN_OP, "(")
                 args = []
                 arg_names = []
+                arg_name_positions = []
                 if self.is_punct(","):
                     raise self.extra_comma_error(self.peek(), ident_name)
                 if not self.is_op(")"):
@@ -705,10 +706,13 @@ class Parser:
                         after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
                         if (self.peek().type == TOKEN_IDENT and after is not None
                                 and after.type == TOKEN_PUNCT and after.value == "="):
-                            arg_names.append(self.consume(TOKEN_IDENT).value)
+                            name_tok = self.consume(TOKEN_IDENT)
+                            arg_names.append(name_tok.value)
+                            arg_name_positions.append((name_tok.line, name_tok.column))
                             self.consume(TOKEN_PUNCT, "=")
                         else:
                             arg_names.append(None)
+                            arg_name_positions.append(None)
                         args.append(self.parse_expression())
                         if self.is_punct(","):
                             comma_tok = self.consume(TOKEN_PUNCT, ",")
@@ -718,7 +722,7 @@ class Parser:
                             break
                 self.consume(TOKEN_OP, ")", hint=f"هل نسيت إغلاق قوس استدعاء '{ident_name}' أو الفاصلة ',' بين الوسائط؟")
                 base_node = FuncCallNode(ident_name, args, line=id_tok.line, column=id_tok.column,
-                                         arg_names=arg_names)
+                                         arg_names=arg_names, arg_name_positions=arg_name_positions)
             else:
                 base_node = VarNode(ident_name, line=id_tok.line, column=id_tok.column)
 
