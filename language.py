@@ -16,10 +16,10 @@ from .builtin_funcs import BUILTINS
 from .lang_types import ARABIC_TYPES, type_to_arabic
 from . import lexer
 
-LANGUAGE_INFO_VERSION = 1
+LANGUAGE_INFO_VERSION = 2      # 2: الوحدات (استورد، باسم، خاص) والميزتان modules و list-module
 
 # ما يدعمه سطر الأوامر مما يعتمد عليه المحرر (يتحقق منه قبل استعمال الخيار)
-FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-mem")
+FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-mem", "modules", "list-module")
 
 
 class Keyword:
@@ -47,6 +47,12 @@ KEYWORDS = [
     Keyword("هيكل", "definition", "تعريف هيكل:  هيكل الاسم:  ثم حقل في كل سطر:  اسم_الحقل النوع [= قيمة افتراضية]", opens_block=True),
     Keyword("ثابت", "declaration", "تعريف ثابت لا يتغير:  ثابت الاسم = القيمة"),
     Keyword("عام", "declaration", "داخل دالة: الإسناد إلى الاسم يعدّل المتغير العام:  عام الاسم, الاسم",
+            contextual=True),
+    Keyword("استورد", "declaration",
+            "استيراد وحدة أو ملف:  استورد رياضيات   أو   استورد \"ادوات/نصوص\"   (في أول الملف)"),
+    Keyword("باسم", "declaration", "اسم مؤهَّل للوحدة المستوردة:  استورد مكتبه باسم م   ثم   م.دالة(...)",
+            contextual=True),
+    Keyword("خاص", "declaration", "قبل تعريف دالة أو هيكل أو ثابت: لا يراه من يستورد الملف:  خاص داله مساعدة(...)",
             contextual=True),
     Keyword("و", "logic", "صواب إن تحقق الطرفان (لا يُقيَّم الأيمن إن كان الأيسر خطاء)"),
     Keyword("او", "logic", "صواب إن تحقق أحد الطرفين (لا يُقيَّم الأيمن إن كان الأيسر صواب)"),
@@ -173,7 +179,8 @@ def format_language_text(info):
     section("الكلمات المفتاحية")
     for kw in info["keywords"]:
         names = " / ".join([kw["word"]] + kw["aliases"])
-        lines.append(f"  {names:<12} {kw['description']}")
+        mark = "  [سياقية: تبقى اسماً عادياً في غير موضعها]" if kw["contextual"] else ""
+        lines.append(f"  {names:<12} {kw['description']}{mark}")
     for kw in info["compound_keywords"]:
         lines.append(f"  {kw['words']:<12} {kw['description']}")
     section("الأنواع")

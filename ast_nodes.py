@@ -14,10 +14,11 @@ class TypeExpr(str):
       base : الاسم قبل الأقواس (قائمة)
       args : وسائط النوع، كل منها TypeExpr أو عدد صحيح (حجم المصفوفة)
     """
-    def __new__(cls, base, args=(), line=0, column=0):
+    def __new__(cls, base, args=(), line=0, column=0, qualifier=None):
         text = base if not args else f"{base}[{', '.join(str(a) for a in args)}]"
         self = super().__new__(cls, text)
         self.base = base
+        self.qualifier = qualifier      # الوحدة في نوع مؤهَّل (مكتبه.نقطة)؛ يحلّه محمِّل الوحدات
         self.args = tuple(args)
         self.line = line
         self.column = column
@@ -138,6 +139,20 @@ class AugAssignNode(ASTNode):
         self.op = op
         self.value_expr = value_expr
 
+class ImportNode(ASTNode):
+    """
+    استورد مكتبه   /   استورد "ادوات/نصوص"   /   استورد مكتبه باسم م
+    target: اسم الوحدة أو المسار المقتبس. quoted: هل كُتب بين علامتي اقتباس. alias: ما بعد «باسم» أو None.
+    """
+    def __init__(self, target, quoted=False, alias=None, line=0, column=0):
+        super().__init__(line, column)
+        self.target = target
+        self.quoted = quoted
+        self.alias = alias
+
+    def shown_target(self):
+        return f'"{self.target}"' if self.quoted else self.target
+
 class GlobalDeclNode(ASTNode):
     """عام س, ص — يجعل الإسناد داخل الدالة يعدّل المتغير العام. names: [(الاسم، العمود)]."""
     def __init__(self, names, line=0, column=0):
@@ -242,6 +257,9 @@ class FuncCallNode(ASTNode):
         super().__init__(line, column)
         self.name = name
         self.args = args
+        # استدعاء مؤهَّل  وحدة.دالة(...): اسم الوحدة كما كُتب (يحلّه محمِّل الوحدات ثم يصير None)
+        self.qualifier = None
+        self.qualifier_column = column
         # لكل وسيط: اسم الحقل إن كُتب  اسم = قيمة  (إنشاء هيكل بالأسماء)، وإلا None؛ ومعه موضع الاسم
         self.arg_names = arg_names if arg_names is not None else [None] * len(args)
         self.arg_name_positions = (arg_name_positions if arg_name_positions is not None

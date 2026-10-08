@@ -10,7 +10,7 @@ from .ast_nodes import (
     TypeExpr, NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ConcatNode, ArrayNode,
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode, DerefAssignNode,
-    GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
+    GlobalDeclNode, ImportNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode
 )
@@ -132,6 +132,14 @@ class Parser:
             قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]   قائمة[قائمة[كسر]]
         """
         name_tok = self.consume(TOKEN_IDENT, what=what, hint=hint)
+        qualifier = None
+        after_dot = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+        if self.is_punct(".") and after_dot is not None and after_dot.type == TOKEN_IDENT:
+            # نوع مؤهَّل: وحدة.هيكل
+            self.consume(TOKEN_PUNCT, ".")
+            qualifier, start_tok = name_tok.value, name_tok
+            name_tok = self.consume(TOKEN_IDENT)
+            return TypeExpr(name_tok.value, (), line=start_tok.line, column=name_tok.column, qualifier=qualifier)
         args = []
         if self.is_punct("["):
             self.consume(TOKEN_PUNCT, "[")
@@ -277,6 +285,34 @@ class Parser:
         tok = self.peek()
         if not tok:
             return None
+
+        # استورد مكتبه   /   استورد "ادوات/نصوص"   /   استورد مكتبه باسم م
+        if tok.type == TOKEN_IDENT and tok.value == "استورد":
+            import_hint = 'الصيغة: استورد اسم_الوحدة   أو   استورد "مسار/الملف"   وبعدها اختيارياً: باسم الاسم'
+            t_import = self.consume(TOKEN_IDENT, "استورد")
+            target = self.peek()
+            if target is not None and target.type == TOKEN_STRING:
+                self.consume(TOKEN_STRING)
+                quoted = True
+            elif target is not None and target.type == TOKEN_IDENT:
+                self.consume(TOKEN_IDENT)
+                quoted = False
+            else:
+                raise self.error("متوقع اسم وحدة أو مسار ملف بعد 'استورد'", target or t_import, hint=import_hint)
+            alias = None
+            if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "باسم":
+                self.consume(TOKEN_IDENT, "باسم")
+                alias = self.consume(TOKEN_IDENT, what="الاسم بعد 'باسم'", hint=import_hint).value
+            return ImportNode(target.value, quoted=quoted, alias=alias, line=t_import.line, column=t_import.column)
+
+        # خاص داله ... / خاص هيكل ... / خاص ثابت ...  (كلمة سياقية: تبقى اسماً عادياً في غير هذا الموضع)
+        if tok.type == TOKEN_IDENT and tok.value == "خاص":
+            nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+            if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value in ("داله", "هيكل", "ثابت"):
+                self.consume(TOKEN_IDENT, "خاص")
+                node = self._parse_statement()
+                node.private = True
+                return node
 
         # تعريف ثابت
         if tok.type == TOKEN_IDENT and tok.value == "ثابت":
@@ -486,7 +522,7 @@ class Parser:
         # تعريف بنوع صريح:  الاسم النوع = القيمة   (النوع قد يكون قائمة[عدد] ونحوه)
         if isinstance(expr, VarNode) and self.peek() and self.peek().type == TOKEN_IDENT:
             after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
-            if after is not None and after.type == TOKEN_PUNCT and after.value in ("=", "["):
+            if after is not None and after.type == TOKEN_PUNCT and after.value in ("=", "[", "."):
                 declared = self.parse_type(f"نوع المتغير '{expr.name}'")
                 self.consume(TOKEN_PUNCT, "=", hint=f"الصيغة: {expr.name} {declared} = القيمة")
                 val_expr = self.parse_expression()
@@ -630,6 +666,39 @@ class Parser:
             return node
         return self.parse_primary()
 
+    def parse_call(self, name_tok):
+        """وسائط استدعاء بعد اسمه: ( تعبير, تعبير, حقل = تعبير ... )"""
+        call_name = name_tok.value
+        self.consume(TOKEN_OP, "(")
+        args = []
+        arg_names = []
+        arg_name_positions = []
+        if self.is_punct(","):
+            raise self.extra_comma_error(self.peek(), call_name)
+        if not self.is_op(")"):
+            while True:
+                # اسم = قيمة: إنشاء هيكل بأسماء حقوله
+                after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+                if (self.peek().type == TOKEN_IDENT and after is not None
+                        and after.type == TOKEN_PUNCT and after.value == "="):
+                    arg_tok = self.consume(TOKEN_IDENT)
+                    arg_names.append(arg_tok.value)
+                    arg_name_positions.append((arg_tok.line, arg_tok.column))
+                    self.consume(TOKEN_PUNCT, "=")
+                else:
+                    arg_names.append(None)
+                    arg_name_positions.append(None)
+                args.append(self.parse_expression())
+                if self.is_punct(","):
+                    comma_tok = self.consume(TOKEN_PUNCT, ",")
+                    if self.is_op(")") or self.is_punct(","):
+                        raise self.extra_comma_error(comma_tok, call_name)
+                else:
+                    break
+        self.consume(TOKEN_OP, ")", hint=f"هل نسيت إغلاق قوس استدعاء '{call_name}' أو الفاصلة ',' بين الوسائط؟")
+        return FuncCallNode(call_name, args, line=name_tok.line, column=name_tok.column,
+                                 arg_names=arg_names, arg_name_positions=arg_name_positions)
+
     def parse_primary(self):
         tok = self.peek()
         if not tok:
@@ -698,35 +767,7 @@ class Parser:
             if is_keyword_builtin(ident_name) and not self.is_op("("):
                 self.consume(TOKEN_OP, "(", hint=f"الصيغة: {BUILTINS[ident_name].usage}")
             if self.is_op("("):
-                self.consume(TOKEN_OP, "(")
-                args = []
-                arg_names = []
-                arg_name_positions = []
-                if self.is_punct(","):
-                    raise self.extra_comma_error(self.peek(), ident_name)
-                if not self.is_op(")"):
-                    while True:
-                        # اسم = قيمة: إنشاء هيكل بأسماء حقوله
-                        after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
-                        if (self.peek().type == TOKEN_IDENT and after is not None
-                                and after.type == TOKEN_PUNCT and after.value == "="):
-                            name_tok = self.consume(TOKEN_IDENT)
-                            arg_names.append(name_tok.value)
-                            arg_name_positions.append((name_tok.line, name_tok.column))
-                            self.consume(TOKEN_PUNCT, "=")
-                        else:
-                            arg_names.append(None)
-                            arg_name_positions.append(None)
-                        args.append(self.parse_expression())
-                        if self.is_punct(","):
-                            comma_tok = self.consume(TOKEN_PUNCT, ",")
-                            if self.is_op(")") or self.is_punct(","):
-                                raise self.extra_comma_error(comma_tok, ident_name)
-                        else:
-                            break
-                self.consume(TOKEN_OP, ")", hint=f"هل نسيت إغلاق قوس استدعاء '{ident_name}' أو الفاصلة ',' بين الوسائط؟")
-                base_node = FuncCallNode(ident_name, args, line=id_tok.line, column=id_tok.column,
-                                         arg_names=arg_names, arg_name_positions=arg_name_positions)
+                base_node = self.parse_call(id_tok)
             else:
                 base_node = VarNode(ident_name, line=id_tok.line, column=id_tok.column)
 
@@ -754,6 +795,12 @@ class Parser:
             if self.peek().type == TOKEN_PUNCT and self.peek().value == ".":
                 dot_tok = self.consume(TOKEN_PUNCT, ".")
                 field_tok = self.consume(TOKEN_IDENT, what="اسم الحقل بعد '.'")
+                if isinstance(node, VarNode) and self.is_op("("):
+                    # وحدة.دالة(...): استدعاء مؤهَّل (محمِّل الوحدات يتحقق أن الاسم وحدة مستوردة)
+                    call = self.parse_call(field_tok)
+                    call.qualifier, call.qualifier_column = node.name, node.column
+                    node = call
+                    continue
                 node = GetFieldNode(node, field_tok.value, line=dot_tok.line, column=dot_tok.column)
             elif self.peek().type == TOKEN_PUNCT and self.peek().value == "[":
                 bracket_tok = self.consume(TOKEN_PUNCT, "[")
