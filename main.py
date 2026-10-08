@@ -8,7 +8,8 @@ from .parser import parse_code
 from .semantic_analyzer import SemanticAnalyzer
 from .codegen import CodeGenerator
 from .diagnostics import (
-    CompilerError, CompilationFailed, format_warnings, dedupe_diagnostics, PHASE_INTERNAL
+    CompilerError, CompilationFailed, format_warnings, dedupe_diagnostics, PHASE_INTERNAL,
+    SEVERITY_ERROR,
 )
 from .language import describe_language, format_language_text
 
@@ -36,6 +37,8 @@ USAGE = """خطأ: يرجى تحديد الملف المصدر. مثال:
   --emit-ir    حفظ كود LLVM IR الوسيط في ملف بجانب المصدر (امتداده .ll)
   --full-buffered  عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب (أسرع قليلاً للمخرجات الضخمة)
   --wrap-overflow   التفاف ناتج + و - و * عند تجاوز حدود 64 بت، بدل إيقاف البرنامج بخطأ تشغيل (الافتراضي)
+  --strict     معاملة كل تحذير كخطأ يمنع التنفيذ
+  --fix        كتابة نسخة من الملف بالصيغ الجديدة بدل القديمة في ملف مجاور (اسم_مصحح.م)؛ الأصل لا يُمسّ
   --check      فحص الملف (لفظياً ونحوياً ودلالياً) دون تنفيذه؛ رمز الخروج 0 إن خلا من الأخطاء و2 إن وُجدت
   --stdin      مع --check: قراءة الكود من الإدخال القياسي (اسم الملف يُستخدم للعرض فقط)
   --json       مع --check أو --list-keywords: خرج منظّم JSON بدل النص
@@ -43,6 +46,54 @@ USAGE = """خطأ: يرجى تحديد الملف المصدر. مثال:
 أو بلا ملف:
   python -m my_compiler --list-keywords [--json]
                عرض كلمات اللغة وأنواعها وقيمها الثابتة ودوالها المدمجة ومعاملاتها"""
+
+
+def as_errors(warnings):
+    """--strict: كل تحذير يصير خطأً يمنع التنفيذ (بالرسالة والموضع نفسيهما)."""
+    return [
+        CompilerError(
+            w.message, w.line, w.column, w.source_code, kind=w.kind, hint=w.hint, length=w.length,
+            severity=SEVERITY_ERROR, notes=list(w.notes) + ["تحذير يُعامل كخطأ بسبب الخيار --strict"],
+        )
+        for w in warnings
+    ]
+
+
+def fix_file(source_file, code_text):
+    """--fix: يكتب نسخة بالصيغ الجديدة في ملف مجاور (اسم_مصحح.م) ولا يمسّ الأصل."""
+    from .fixer import fix_source, remaining_warnings
+    try:
+        fixed, applied, skipped = fix_source(code_text)
+    except CompilationFailed as e:
+        print(e)
+        print("\nلم يُكتب شيء: --fix يعمل على برنامج بلا أخطاء؛ أصلح الأخطاء أعلاه أولاً.")
+        return EXIT_COMPILE_ERROR
+    except CompilerError as e:
+        print(e.attach_source(code_text))
+        print("\nلم يُكتب شيء: --fix يعمل على برنامج بلا أخطاء؛ أصلح الخطأ أعلاه أولاً.")
+        return EXIT_COMPILE_ERROR
+
+    name = os.path.basename(source_file)
+    if not applied and not skipped:
+        print(f"{name}: لا صيغ قديمة فيه، لا حاجة لإصلاح.")
+        return EXIT_OK
+    for item in applied:
+        print(f"  أُصلح  {item}")
+    for item in skipped:
+        print(f"  تُرك   {item}")
+    if not applied:
+        print(f"{name}: لم يُكتب ملف (لا إصلاح آلي ممكن).")
+        return EXIT_OK
+
+    stem, ext = os.path.splitext(source_file)
+    target = f"{stem}_مصحح{ext}"
+    with open(target, "w", encoding="utf-8") as f:
+        f.write(fixed)
+    left = remaining_warnings(fixed)
+    status = "تعذّر فحص الملف الناتج" if left is None else (
+        "بلا تحذيرات" if not left else f"بقي فيه {len(left)} تحذير(ات)")
+    print(f"{name}: {len(applied)} إصلاح(ات) كُتبت في {os.path.basename(target)} ({status}). الأصل لم يُمسّ.")
+    return EXIT_OK
 
 
 def too_deep_error(code_text):
@@ -69,7 +120,7 @@ def read_source(source_file):
         sys.exit(EXIT_COMPILE_ERROR)
 
 
-def check_source(code_text, file_name, as_json):
+def check_source(code_text, file_name, as_json, strict=False):
     """--check: يحلل الكود دون توليد كود أو تنفيذ، ويرجع رمز الخروج."""
     errors, warnings = [], []
     try:
@@ -88,6 +139,8 @@ def check_source(code_text, file_name, as_json):
         )]
     errors = dedupe_diagnostics(errors)
     warnings = dedupe_diagnostics(warnings)
+    if strict:
+        errors, warnings = dedupe_diagnostics(errors + as_errors(warnings)), []
 
     if as_json:
         diagnostics = sorted(errors + warnings, key=lambda d: (d.line, d.column))
@@ -118,6 +171,7 @@ def run():
     # كشف تجاوز الأعداد مفعّل افتراضياً (--check-overflow مقبول للتوافق ولا أثر له)
     check_overflow = "--wrap-overflow" not in args
     as_json = "--json" in args
+    strict = "--strict" in args
     positional = [a for a in args if not a.startswith("--")]
 
     if "--list-keywords" in args:
@@ -127,7 +181,7 @@ def run():
 
     if "--check" in args and "--stdin" in args:
         name = positional[0] if positional else "<stdin>"
-        sys.exit(check_source(sys.stdin.read(), name, as_json))
+        sys.exit(check_source(sys.stdin.read(), name, as_json, strict))
 
     if not positional:
         print(USAGE)
@@ -141,8 +195,11 @@ def run():
 
     code_text = read_source(source_file)
 
+    if "--fix" in args:
+        sys.exit(fix_file(source_file, code_text))
+
     if "--check" in args:
-        sys.exit(check_source(code_text, source_file, as_json))
+        sys.exit(check_source(code_text, source_file, as_json, strict))
 
     try:
         # 1 + 2. التحليل اللفظي والنحوي (يجمع عدة أخطاء نحوية إن وُجدت)
@@ -152,6 +209,8 @@ def run():
         analyzer = SemanticAnalyzer(code_text)
         errors, warnings = analyzer.analyze_program(ast_nodes)
         warnings = dedupe_diagnostics(warnings)
+        if strict:
+            errors, warnings = errors + as_errors(warnings), []
         if errors:
             raise CompilationFailed(errors, warnings)
         if warnings:

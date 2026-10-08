@@ -46,6 +46,15 @@ MAX_CALL_DEPTH = 100000
 # حجم مكدس الخيط الذي يُنفَّذ فيه البرنامج: يتسع لـ MAX_CALL_DEPTH إطاراً بهامش واسع
 PROGRAM_STACK_BYTES = 1 << 30
 INT64_MIN = -(2 ** 63)
+# فوق هذا العدد من الكتل الأساسية في البرنامج يُترجم بمستوى التحسين 0 (انظر compile_and_run)
+FAST_COMPILE_BLOCK_THRESHOLD = 5000
+
+
+# وضع الظل (الخطوة أ من إعادة هيكلة «الشجرة المنوَّعة»): إن ضُبط هذا المتغير بمسار ملف، يقارن
+# المولّد النوع الذي يستنتجه لكل تعبير بالنوع الذي علّقه المحلل الدلالي على العقدة (sem_type)
+# ويكتب الاختلافات في الملف، دون أي تغيير في الكود المولَّد. تضبطه الاختبارات.
+SHADOW_REPORT_ENV = "MY_COMPILER_SHADOW"
+_MISSING = object()
 
 
 def contains_call(node):
@@ -146,6 +155,10 @@ class CodeGenerator:
         self._externs = {}
         self._runtime_fns = {}
         self._copy_fns = {}
+        self._runtime_fail_fn = None
+        self.shadow_path = os.environ.get(SHADOW_REPORT_ENV)
+        self.shadow_findings = {}       # (السطر، العمود، نوع العقدة، الصنف) -> وصف
+        self.shadow_checked = 0
         # عدّاد الاستدعاءات المتداخلة الجارية (حارس عمق العودية)
         self.call_depth = ir.GlobalVariable(self.module, I64, name="_call_depth")
         self.call_depth.linkage = "internal"
@@ -213,21 +226,66 @@ class CodeGenerator:
         self.builder.cbranch(cond, fail_bb, ok_bb)
 
         self.builder.position_at_end(fail_bb)
-        text = f"[خطأ تشغيل] سطر {line}:{col} - {message}\n"
+        pool = self.string_pool
+        source_line = None
         if 1 <= line <= len(self.source_lines):
             source_line = self.source_lines[line - 1]
             if len(source_line) > MAX_SNIPPET_WIDTH:
                 source_line = source_line[:MAX_SNIPPET_WIDTH] + "…"
-            text += "  " + source_line.replace("%", "%%") + "\n"
-        fmt_ptr = self.string_pool.get_global_string_ptr(self.builder, text)
         if callable(args):
             args = args()
-        self.builder.call(self.fflush_fn, [ir.Constant(I8P, None)])
-        self.builder.call(self.dprintf_fn, [I32(2), fmt_ptr] + list(args))
+        if args:
+            # الرسالة نفسها صيغة printf لوسائطها (قيمة الفهرس، المفتاح...)
+            self.builder.call(self.fflush_fn, [ir.Constant(I8P, None)])
+            text = f"[خطأ تشغيل] سطر {line}:{col} - {message}\n"
+            if source_line is not None:
+                text += "  " + source_line.replace("%", "%%") + "\n"
+            self.builder.call(self.dprintf_fn, [I32(2), pool.get_global_string_ptr(self.builder, text)] + list(args))
+        else:
+            # رسالة بلا وسائط (أغلب الفحوص، ومنها كشف التجاوز عند كل عملية حسابية): صيغة واحدة
+            # مشتركة، ونص الرسالة وسطر الكود ثوابت مشتركة بين كل المواضع التي تستعملها، فلا
+            # يتضخم الكود المولَّد بنص كامل لكل موضع
+            source_ptr = (pool.get_global_string_ptr(self.builder, source_line)
+                          if source_line is not None else ir.Constant(I8P, None))
+            self.builder.call(self.get_runtime_fail_fn(), [
+                I32(line), I32(col), pool.get_global_string_ptr(self.builder, message), source_ptr,
+            ])
+            self.builder.unreachable()
+            self.builder.position_at_end(ok_bb)
+            return
         self.builder.call(self.exit_fn, [I32(RUNTIME_ERROR_EXIT_CODE)])
         self.builder.unreachable()
 
         self.builder.position_at_end(ok_bb)
+
+    def get_runtime_fail_fn(self):
+        """
+        دالة مشتركة تطبع خطأ التشغيل (سطر:عمود - الرسالة، ثم سطر الكود) وتنهي البرنامج بالرمز 3.
+        كل فحص يستدعيها باستدعاء واحد، فلا يتكرر كود الطباعة والخروج عند كل عملية مفحوصة.
+        """
+        if self._runtime_fail_fn is not None:
+            return self._runtime_fail_fn
+        fn = ir.Function(self.module, ir.FunctionType(VOID, [I32, I32, I8P, I8P]), name="_rt_fail")
+        fn.linkage = "internal"
+        fn.attributes.add("noreturn")
+        fn.attributes.add("noinline")
+        b = ir.IRBuilder(fn.append_basic_block("entry"))
+        line, col, message, source = fn.args
+        text = lambda t: self.string_pool.get_global_string_ptr(b, t)
+        b.call(self.fflush_fn, [ir.Constant(I8P, None)])
+        with_source = fn.append_basic_block("with_source")
+        without = fn.append_basic_block("without_source")
+        b.cbranch(b.icmp_unsigned("!=", source, ir.Constant(I8P, None)), with_source, without)
+        for block, shape, extra in (
+            (with_source, "[خطأ تشغيل] سطر %d:%d - %s\n  %s\n", [source]),
+            (without, "[خطأ تشغيل] سطر %d:%d - %s\n", []),
+        ):
+            b.position_at_end(block)
+            b.call(self.dprintf_fn, [I32(2), text(shape), line, col, message] + extra)
+            b.call(self.exit_fn, [I32(RUNTIME_ERROR_EXIT_CODE)])
+            b.unreachable()
+        self._runtime_fail_fn = fn
+        return fn
 
     def emit_runtime_error(self, node, message, args=()):
         """خطأ تشغيل غير مشروط (ما بعده في الكتلة لا يُنفَّذ)."""
@@ -417,12 +475,17 @@ class CodeGenerator:
         ([] و {} بلا عناصر، أعداد حيث يُنتظر كسر، قائمة حرفية حيث تُنتظر مصفوفة).
         """
         if isinstance(expected, tuple) and expected:
+            res = None
             if isinstance(node, ListNode) and expected[0] == "list":
-                return self.build_list(node, expected[1])
-            if isinstance(node, ListNode) and expected[0] == "array":
-                return self.build_array(node, expected[1])
-            if isinstance(node, DictNode) and expected[0] == "dict":
-                return self.build_dict(node, expected[1], expected[2])
+                res = self.build_list(node, expected[1])
+            elif isinstance(node, ListNode) and expected[0] == "array":
+                res = self.build_array(node, expected[1])
+            elif isinstance(node, DictNode) and expected[0] == "dict":
+                res = self.build_dict(node, expected[1], expected[2])
+            if res is not None:
+                if self.shadow_path:
+                    self.shadow_check(node, res[1])
+                return res
         return self.eval_expr(node)
 
     @staticmethod
@@ -1062,7 +1125,17 @@ class CodeGenerator:
             for idx, (param_name, _) in enumerate(func_def_node.params):
                 self.declare_var(param_name, llvm_func.args[idx], arg_types[idx])
 
-            for stmt in func_def_node.body:
+            # الجسم المولَّد هو النسخة التي حلّلها المحلل الدلالي لهذه الأنواع بالذات
+            body = func_def_node.instances.get(version_key)
+            if body is None:
+                body = func_def_node.body
+                if self.shadow_path:
+                    self.shadow_findings.setdefault(
+                        (func_def_node.line, func_def_node.column, "FuncDefNode", "no_instance"),
+                        f"لا نسخة محلَّلة للدالة '{func_name}' بالأنواع "
+                        f"({'، '.join(type_to_arabic(t) for t in arg_types)})",
+                    )
+            for stmt in body:
                 r = self.execute_statement(stmt)
                 if r == "RETURN":
                     break
@@ -1112,6 +1185,7 @@ class CodeGenerator:
     def eval_container(self, var_name, node):
         if isinstance(var_name, str):
             var = VarNode(var_name, line=node.line, column=node.column)
+            var.synthetic = True
             var.maybe_unassigned = getattr(node, "maybe_unassigned", False)
             return self.eval_expr(var)
         return self.eval_expr(var_name)
@@ -1240,11 +1314,50 @@ class CodeGenerator:
         result.add_incoming(right, right_bb)
         return result, "bool"
 
+    def shadow_check(self, node, gen_type):
+        """وضع الظل: هل النوع الذي استنتجه المولّد هو ما علّقه المحلل الدلالي على العقدة؟"""
+        if getattr(node, "synthetic", False):
+            return                      # عقدة أنشأها المولّد نفسه، لم يرها المحلل
+        self.shadow_checked += 1
+        sem_type = getattr(node, "sem_type", _MISSING)
+        where = (getattr(node, "line", 0), getattr(node, "column", 0), type(node).__name__)
+        if sem_type is _MISSING:
+            self.shadow_findings.setdefault(where + ("unannotated",), f"المولّد: {type_to_arabic(gen_type)}")
+        elif self.type_key(sem_type) != self.type_key(gen_type):
+            self.shadow_findings.setdefault(
+                where + ("mismatch",),
+                f"المحلل: {type_to_arabic(sem_type)} | المولّد: {type_to_arabic(gen_type)}",
+            )
+
+    def shadow_compare(self, node, attr, gen_type, kind):
+        """وضع الظل لأنواع المتغيرات: نوع علّقه المحلل على الجملة (attr) مقابل ما سجّله المولّد."""
+        sem_type = getattr(node, attr, _MISSING)
+        where = (getattr(node, "line", 0), getattr(node, "column", 0), type(node).__name__)
+        self.shadow_checked += 1
+        if sem_type is _MISSING:
+            self.shadow_findings.setdefault(where + ("unannotated",), f"({kind}) المولّد: {type_to_arabic(gen_type)}")
+        elif self.type_key(sem_type) != self.type_key(gen_type):
+            self.shadow_findings.setdefault(
+                where + (kind,),
+                f"المحلل: {type_to_arabic(sem_type)} | المولّد: {type_to_arabic(gen_type)}",
+            )
+
+    def shadow_write(self):
+        import json
+        with open(self.shadow_path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"checked": self.shadow_checked}, ensure_ascii=False) + "\n")
+            for (line, column, node, kind), detail in sorted(self.shadow_findings.items()):
+                f.write(json.dumps(
+                    {"kind": kind, "line": line, "column": column, "node": node, "detail": detail},
+                    ensure_ascii=False) + "\n")
+
     def eval_expr(self, node):
         prev = self.current_node
         self.current_node = node
         try:
             res = self._eval_expr(node)
+            if self.shadow_path:
+                self.shadow_check(node, res[1])
         except CompilerError:
             raise
         except Exception as e:
@@ -1519,7 +1632,11 @@ class CodeGenerator:
         prev = self.current_node
         self.current_node = node
         try:
-            return self._execute_statement(node)
+            result = self._execute_statement(node)
+            if self.shadow_path and isinstance(node, (AssignNode, ConstAssignNode)) \
+                    and self.symbol_table.contains(node.var_name):
+                self.shadow_compare(node, "sem_var_type", self.symbol_table.get(node.var_name)["type"], "var_mismatch")
+            return result
         except CompilerError:
             raise
         except Exception as e:
@@ -1864,6 +1981,8 @@ class CodeGenerator:
             idx_var = self.alloca(I32, name="for_idx")
             self.builder.store(I32(0), idx_var)
 
+            if self.shadow_path:
+                self.shadow_compare(node, "sem_item_type", elem_type, "var_mismatch")
             item_alloc = self.new_var_slot(elem_llvm_ty, node.item_name)
             self.symbol_table.set(node.item_name, item_alloc, elem_type)
 
@@ -1943,6 +2062,8 @@ class CodeGenerator:
         # العدّاد الداخلي مستقل عن متغير الحلقة: تعديل المتغير داخل الجسم لا يغيّر عدد الدورات
         counter = self.alloca(I64, name="range_idx")
         self.builder.store(start_val, counter)
+        if self.shadow_path:
+            self.shadow_compare(node, "sem_item_type", "int", "var_mismatch")
         item_alloc = self.new_var_slot(I64, node.item_name)
         self.symbol_table.set(node.item_name, item_alloc, "int")
 
@@ -1986,8 +2107,12 @@ class CodeGenerator:
     # ===================================================================
 
     def compile_and_run(self, ast_nodes, emit_ir_path=None, line_buffered=True):
-        for node in ast_nodes:
-            self.execute_statement(node)
+        try:
+            for node in ast_nodes:
+                self.execute_statement(node)
+        finally:
+            if self.shadow_path:
+                self.shadow_write()     # يُكتب التقرير ولو أوقف خطأٌ التوليد (الاختلاف قد يكون سببه)
 
         if not self.builder.block.is_terminated:
             self.builder.ret(I32(0))
@@ -2002,7 +2127,12 @@ class CodeGenerator:
         binding.initialize_native_asmprinter()
 
         target = binding.Target.from_default_triple()
-        target_machine = target.create_target_machine()
+        # زمن ترجمة LLVM يتزايد بأسرع من الخطي مع عدد الكتل في الدالة الواحدة (وكل عملية حسابية
+        # مفحوصة تضيف كتلتين). البرنامج الضخم جداً يُترجم بالمستوى 0 (أسرع ترجمةً بمراتب، وأبطأ
+        # تنفيذاً بنحو النصف)، فلا ينتظر صاحبه ثواني طويلة قبل أن يبدأ برنامجه.
+        block_count = sum(len(fn.blocks) for fn in self.module.functions)
+        opt_level = 0 if block_count > FAST_COMPILE_BLOCK_THRESHOLD else 2
+        target_machine = target.create_target_machine(opt=opt_level)
         try:
             backing_mod = binding.parse_assembly(ir_text)
             backing_mod.verify()

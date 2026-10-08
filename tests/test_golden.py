@@ -9,6 +9,13 @@
 تحديث الملفات المتوقعة بعد تغيير مقصود في السلوك (راجع الفرق قبل اعتماده):
     UPDATE_GOLDEN=1 python -m my_compiler.tests
 
+كل تشغيل يجري أيضاً في «وضع الظل» (انظر tests/shadow.py): أي اختلاف بين نوع استنتجه مولّد الكود
+ونوع علّقه المحلل الدلالي على التعبير نفسه يُفشل الاختبار.
+
+برامج الميزات تُشغَّل مع --strict كي تبقى بلا تحذيرات (صيغ قديمة مثلاً)؛ يُستثنى من ذلك ما يختبر
+الأخطاء والتحذيرات نفسها: مجلدات WARNINGS_EXPECTED_DIRS، والبرامج في WARNINGS_EXPECTED، وكل برنامج
+له ملف خيارات «اسم.args».
+
 إن وُجد ملف «اسم.in» بجانب البرنامج فمحتواه يُمرَّر كمدخل (stdin).
 وإن وُجد ملف «اسم.args» فكل سطر فيه خيار إضافي لسطر الأوامر (مثل --check و --json).
 """
@@ -18,11 +25,28 @@ import subprocess
 import sys
 import unittest
 
+from . import shadow
+
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 PROGRAMS_DIR = os.path.join(TESTS_DIR, "programs")
 PROJECT_ROOT = os.path.dirname(os.path.dirname(TESTS_DIR))
 UPDATE = os.environ.get("UPDATE_GOLDEN") == "1"
 TIMEOUT_SECONDS = 60
+
+# مجلدات برامجها تختبر رسائل الأخطاء والتحذيرات، فلا تُشغَّل مع --strict
+WARNINGS_EXPECTED_DIRS = ("اخطاء", "امان", "دقة", "فحص")
+# برامج ميزات تحذيراتها مقصودة (المسار نسبةً إلى programs/ بلا امتداد)
+WARNINGS_EXPECTED = {
+    "ميزات/مدمجة_متنوعة",       # دالة مستخدم تحجب دالة مدمجة
+    "انواع/غموض_الفهرس",         # الصيغة القديمة لتعريف المصفوفة ما زالت تعمل
+}
+
+
+def default_options(path):
+    rel = os.path.splitext(os.path.relpath(path, PROGRAMS_DIR))[0].replace(os.sep, "/")
+    if rel.split("/")[0] in WARNINGS_EXPECTED_DIRS or rel in WARNINGS_EXPECTED:
+        return []
+    return ["--strict"]
 
 
 def run_program(path):
@@ -33,18 +57,23 @@ def run_program(path):
         with open(stdin_path, "rb") as f:
             stdin_data = f.read()
 
-    extra_args = []
+    extra_args = default_options(path)
     args_path = os.path.splitext(path)[0] + ".args"
     if os.path.exists(args_path):
         with open(args_path, "r", encoding="utf-8") as f:
             extra_args = [line.strip() for line in f if line.strip()]
 
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
-    proc = subprocess.run(
-        [sys.executable, "-m", "my_compiler.main", path] + extra_args,
-        input=stdin_data, capture_output=True, cwd=PROJECT_ROOT, env=env,
-        timeout=TIMEOUT_SECONDS,
-    )
+    with shadow.report_file() as report:
+        env[shadow.ENV] = report.path
+        proc = subprocess.run(
+            [sys.executable, "-m", "my_compiler.main", path] + extra_args,
+            input=stdin_data, capture_output=True, cwd=PROJECT_ROOT, env=env,
+            timeout=TIMEOUT_SECONDS,
+        )
+        findings = report.findings()
+    if findings:
+        raise AssertionError(shadow.describe(findings))
     out = proc.stdout.decode("utf-8", errors="replace")
     err = proc.stderr.decode("utf-8", errors="replace")
     snapshot = out

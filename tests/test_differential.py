@@ -9,12 +9,43 @@
 """
 
 import os
+import signal
 import subprocess
 import sys
 import tempfile
 import unittest
 
-from . import fuzz_gen
+from . import fuzz_gen, shadow
+
+# بعض البذور تولّد برامج يضخّم مرجعها النصوص فيطول؛ تُتخطّى (بحسب زمن المرجع وحده)
+REFERENCE_TIME_LIMIT = 1.0
+REFERENCE_OUTPUT_LIMIT = 30000
+
+
+class ReferenceTooSlow(Exception):
+    pass
+
+
+def run_reference_limited(reference):
+    """ينفّذ المرجع بمهلة زمنية حيث يتوفر ذلك (غير ويندوز)."""
+    if not hasattr(signal, "setitimer"):
+        return fuzz_gen.run_reference(reference)
+
+    def too_slow(*_):
+        raise ReferenceTooSlow()
+
+    previous = signal.signal(signal.SIGALRM, too_slow)
+    signal.setitimer(signal.ITIMER_REAL, REFERENCE_TIME_LIMIT)
+    try:
+        result = fuzz_gen.run_reference(reference)
+    except MemoryError:
+        raise ReferenceTooSlow()
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+    if len(result[0]) > REFERENCE_OUTPUT_LIMIT:
+        raise ReferenceTooSlow()
+    return result
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -38,11 +69,17 @@ def run_compiler(source, *options):
         with open(path, "w", encoding="utf-8") as f:
             f.write(source)
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
-        proc = subprocess.run(
-            [sys.executable, "-m", "my_compiler.main", path, *options],
-            stdin=subprocess.DEVNULL, capture_output=True, cwd=PROJECT_ROOT, env=env, timeout=60,
-        )
-    return proc.stdout.decode("utf-8", "replace"), proc.returncode, proc.stderr.decode("utf-8", "replace")
+        with shadow.report_file() as report:
+            env[shadow.ENV] = report.path
+            proc = subprocess.run(
+                [sys.executable, "-m", "my_compiler.main", path, *options],
+                stdin=subprocess.DEVNULL, capture_output=True, cwd=PROJECT_ROOT, env=env, timeout=60,
+            )
+            findings = report.findings()
+    err = proc.stderr.decode("utf-8", "replace")
+    if findings:
+        err += "\n" + shadow.describe(findings)
+    return proc.stdout.decode("utf-8", "replace"), proc.returncode, err, findings
 
 
 # بذور فيها تجاوز لحدود 64 بت: تُشغَّل أيضاً بوضع الالتفاف (--wrap-overflow)
@@ -61,16 +98,20 @@ class DifferentialTests(unittest.TestCase):
         for seed in seeds:
             with self.subTest(seed=seed, wrap=wrap):
                 source, reference = fuzz_gen.generate(seed, wrap=wrap)
-                expected_out, expected_code = fuzz_gen.run_reference(reference)
-                out, code, err = run_compiler(source, *options)
-                if (out, code) != (expected_out, expected_code):
+                try:
+                    expected_out, expected_code = run_reference_limited(reference)
+                except ReferenceTooSlow:
+                    self.skipTest("المرجع بطيء لهذه البذرة")
+                out, code, err, findings = run_compiler(source, *options)
+                if (out, code) != (expected_out, expected_code) or findings:
                     keep = tempfile.mkdtemp(prefix=f"fuzz_seed{seed}_")
                     for name, text in (("برنامج.م", source), ("مرجع.py", reference),
                                        ("متوقع.txt", expected_out), ("فعلي.txt", out + "\n--- stderr ---\n" + err)):
                         with open(os.path.join(keep, name), "w", encoding="utf-8") as f:
                             f.write(text)
+                    what = "اختلاف أنواع بين المحلل والمولّد (وضع الظل)" if findings else "الناتج يخالف المرجع"
                     self.fail(
-                        f"البذرة {seed}: الناتج يخالف المرجع (رمز الخروج {code}، المتوقع {expected_code}). "
+                        f"البذرة {seed}: {what} (رمز الخروج {code}، المتوقع {expected_code}). "
                         f"الملفات في {keep}"
                     )
 

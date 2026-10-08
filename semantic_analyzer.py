@@ -13,6 +13,7 @@
     وتتحول أخطاؤها إلى تحذيرات لأنها لن تؤثر على تشغيل البرنامج.
 """
 
+import copy
 import re
 
 from .diagnostics import (
@@ -22,7 +23,7 @@ from .symbol_table import SymbolTable, Symbol
 from .lang_types import (
     ARABIC_TYPES, UNKNOWN, DICT_KEY_TYPES, CONTAINER_KINDS,
     TYPE_SYNONYMS, type_to_arabic, is_numeric, is_aggregate_like, is_assignable,
-    is_kind_spec, is_concrete, spec_matches, index_assign_is_array_form,
+    is_kind_spec, is_concrete, spec_matches, index_assign_is_array_form, type_to_source,
 )
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
 from .ast_nodes import (
@@ -76,6 +77,8 @@ class SemanticAnalyzer:
         # تميّز «معرّف» عن «أُسند له فعلاً في كل المسارات المؤدية إلى هنا».
         self.assigned_stack = [set()]
         self.unassigned_reported = set()
+        # مواضع الصيغ القديمة مع النوع الذي استُنتج لها؛ يقرؤها fixer.py (الخيار --fix)
+        self.fixes = []
 
     # ------------------------------------------------------------ الأخطاء
 
@@ -118,7 +121,11 @@ class SemanticAnalyzer:
             return self.analyze_block(node)
         method_name = f"visit_{type(node).__name__}"
         visitor = getattr(self, method_name, self.generic_visit)
-        return visitor(node)
+        result = visitor(node)
+        if result is not None:
+            # الشجرة المنوَّعة: النوع النهائي للتعبير يُعلَّق على عقدته (الجمل ترجع None)
+            node.sem_type = result
+        return result
 
     def generic_visit(self, node):
         return None
@@ -214,6 +221,10 @@ class SemanticAnalyzer:
             result = self.analyze(node)
             if isinstance(node, (AssignNode, ConstAssignNode)):
                 self.assigned.add(node.var_name)
+                # الشجرة المنوَّعة: نوع المتغير بعد هذا الإسناد
+                symbol = self.current_scope.lookup(node.var_name)
+                if symbol is not None:
+                    node.sem_var_type = symbol.type
             return result
         except CompilerError as e:
             self.errors.append(e)
@@ -497,9 +508,11 @@ class SemanticAnalyzer:
         """
         if isinstance(expected, tuple) and expected and not is_kind_spec(expected):
             if isinstance(expr, ListNode) and expected[0] in ("list", "array"):
-                return self.list_literal(expr, expected)
+                expr.sem_type = self.list_literal(expr, expected)
+                return expr.sem_type
             if isinstance(expr, DictNode) and expected[0] == "dict":
-                return self.dict_literal(expr, expected)
+                expr.sem_type = self.dict_literal(expr, expected)
+                return expr.sem_type
         return self.analyze_value(expr)
 
     @staticmethod
@@ -521,6 +534,7 @@ class SemanticAnalyzer:
         else:
             message, example = f"{what} بلا نوع عناصر: اعتُبر '{type_to_arabic(default)}'", "الاسم قاموس[نص, كسر] = {}"
         self.warn(message, node, hint=f"حدّد النوع عند التعريف، مثل: {example}")
+        self.fixes.append({"line": node.line, "kind": "empty", "name": None, "type": type_to_source(default)})
         return default
 
     def widen(self, types, spec):
@@ -1012,6 +1026,12 @@ class SemanticAnalyzer:
                 )
                 result = self.analyze(array_form)
                 self.assigned.add(node.var_name)
+                defined = self.current_scope.lookup(node.var_name)
+                self.fixes.append({
+                    "line": node.line, "name": node.var_name,
+                    "kind": "array_reassign" if existing else "array_decl",
+                    "type": type_to_source(defined.type) if defined else None,
+                })
                 return result
 
         container_type = self.container_type_of(node.var_name, node)
@@ -1171,6 +1191,7 @@ class SemanticAnalyzer:
         self.in_loop = True
         self.loop_depth += 1
         self.current_scope.define(node.item_name, Symbol(node.item_name, elem_type))
+        node.sem_item_type = elem_type          # الشجرة المنوَّعة: نوع متغير الحلقة
         before = set(self.assigned)
         self.assigned.add(node.item_name)
         try:
@@ -1702,10 +1723,14 @@ class SemanticAnalyzer:
             # نوع إرجاع مصرّح به كاملاً (قائمة[عدد]): معروف قبل تحليل الجسم، فتعمل العودية بلا قيود
             fnode.return_types[tuple(param_types)] = info["ret_type"]
         self.assigned_stack.append({pname for pname, _ in fnode.params})
+        # لكل نسخة من الدالة (تركيبة أنواع وسائط) نسخة من جسمها تحمل أنواعها هي؛ الجسم الأصلي
+        # مشترك بين النسخ فلا يصلح لحمل نوع واحد لكل تعبير.
+        body = copy.deepcopy(fnode.body)
+        fnode.instances[tuple(param_types)] = body
         try:
             for (pname, _), t in zip(fnode.params, param_types):
                 self.current_scope.define(pname, Symbol(pname, t))
-            self.analyze_block(fnode.body)
+            self.analyze_block(body)
         finally:
             self.assigned_stack.pop()
             self.current_scope, self.current_func, self.loop_depth, self.in_loop = saved

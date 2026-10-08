@@ -1,0 +1,98 @@
+# my_compiler/tests/test_tools.py
+"""اختبارات خياري سطر الأوامر --strict و --fix (على نسخ في مجلد مؤقت)."""
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+OLD_STYLE = '''م[3] = [1, 2, 3]    # مصفوفة قديمة
+م[3] = [4, 5, 6]
+ق = []
+اسماء قائمة = []
+ثابت د = {}
+اضف(ق, 1)
+اطبع(م, ق, اسماء, د)
+'''
+
+NEW_STYLE = '''م مصفوفة[عدد, 3] = [1, 2, 3]    # مصفوفة قديمة
+م = [4, 5, 6]
+ق قائمة[عدد] = []
+اسماء قائمة[عدد] = []
+ثابت د قاموس[نص, عدد] = {}
+اضف(ق, 1)
+اطبع(م, ق, اسماء, د)
+'''
+
+
+def run(*args, cwd=PROJECT_ROOT):
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
+    proc = subprocess.run(
+        [sys.executable, "-m", "my_compiler.main", *args],
+        stdin=subprocess.DEVNULL, capture_output=True, cwd=cwd, env=env, timeout=60,
+    )
+    return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+
+
+class ToolTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "قديم.م")
+        with open(self.path, "w", encoding="utf-8") as f:
+            f.write(OLD_STYLE)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_strict_turns_warnings_into_errors(self):
+        code, out, err = run(self.path)
+        self.assertEqual(code, 0)
+        self.assertIn("[تحذير دلالي]", err)
+        self.assertIn("[4, 5, 6][1][]{}", out)
+
+        code, out, err = run(self.path, "--strict")
+        self.assertEqual(code, 2)                       # لم يُنفَّذ شيء
+        self.assertNotIn("[4, 5, 6][1]", out)       # ناتج البرنامج نفسه لا يظهر
+        self.assertIn("[خطأ دلالي]", out)
+        self.assertIn("--strict", out)
+        self.assertNotIn("[تحذير", out + err)
+
+        code, out, _ = run(self.path, "--check", "--json", "--strict")
+        self.assertEqual(code, 2)
+        self.assertIn('"warnings": 0', out)
+
+    def test_fix_writes_new_syntax_beside_the_original(self):
+        code, out, _ = run(self.path, "--fix")
+        self.assertEqual(code, 0)
+        fixed_path = os.path.join(self.tmp.name, "قديم_مصحح.م")
+        with open(fixed_path, "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), NEW_STYLE)
+        with open(self.path, "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), OLD_STYLE)       # الأصل لم يُمسّ
+        self.assertIn("بلا تحذيرات", out)
+
+        # الملف المصحَّح يعمل مع --strict ويعطي ناتج الأصل نفسه
+        code_fixed, out_fixed, _ = run(fixed_path, "--strict")
+        _, out_original, _ = run(self.path)
+        self.assertEqual((code_fixed, out_fixed), (0, out_original))
+
+        # لا شيء يُصلح فيه بعدها، ولا يُكتب ملف جديد
+        code, out, _ = run(fixed_path, "--fix")
+        self.assertEqual(code, 0)
+        self.assertIn("لا حاجة لإصلاح", out)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "قديم_مصحح_مصحح.م")))
+
+    def test_fix_refuses_programs_with_errors(self):
+        with open(self.path, "w", encoding="utf-8") as f:
+            f.write("م[2] = [1, 2]\nاطبع(غير_معرف)\n")
+        code, out, _ = run(self.path, "--fix")
+        self.assertEqual(code, 2)
+        self.assertIn("لم يُكتب شيء", out)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "قديم_مصحح.م")))
+
+
+if __name__ == "__main__":
+    unittest.main()

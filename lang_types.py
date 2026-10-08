@@ -94,6 +94,21 @@ def is_assignable(target, value):
     return False
 
 
+def type_to_source(t):
+    """النوع كما يُكتب في الكود (قائمة[عدد]، مصفوفة[كسر, 3]، اسم الهيكل)؛ None إن لم يكن له صيغة."""
+    if isinstance(t, str):
+        return INTERNAL_TO_ARABIC.get(t) if t != UNKNOWN else None
+    if isinstance(t, tuple) and t:
+        if t[0] == "struct":
+            return t[1]
+        if t[0] == "kind":
+            return t[2] if t[1] == "struct" else INTERNAL_TO_ARABIC.get(t[1])
+        parts = [str(x) if isinstance(x, int) else type_to_source(x) for x in t[1:]]
+        if t[0] in ("list", "dict", "array") and all(parts):
+            return f"{INTERNAL_TO_ARABIC[t[0]]}[{', '.join(parts)}]"
+    return None
+
+
 def is_kind_spec(t):
     """مواصفة «أي حاوية من هذا الصنف» (قائمة بلا نوع عناصر، أو اسم هيكل)."""
     return isinstance(t, tuple) and bool(t) and t[0] == "kind"

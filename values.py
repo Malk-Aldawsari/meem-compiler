@@ -98,7 +98,8 @@ class StringPool:
             encoded = (text + "\0").encode("utf-8")
             char_ty = ir.IntType(8)
             arr_ty = ir.ArrayType(char_ty, len(encoded))
-            c_str = ir.Constant(arr_ty, [char_ty(b) for b in encoded])
+            # bytearray يُكتب في IR كنص واحد c"..." (بناء ثابت لكل بايت أبطأ بمراتب ويضخّم IR)
+            c_str = ir.Constant(arr_ty, bytearray(encoded))
 
             gvar = ir.GlobalVariable(self.module, arr_ty, name=name)
             gvar.linkage = "internal"
@@ -106,7 +107,8 @@ class StringPool:
             gvar.initializer = c_str
             self.cache[text] = gvar
 
-        return builder.gep(gvar, [ir.IntType(32)(0), ir.IntType(32)(0)])
+        # تعبير ثابت (لا تعليمة في الكتلة الحالية): استعمال النص لا يضيف شيئاً إلى الكود المولَّد
+        return gvar.gep([ir.IntType(32)(0), ir.IntType(32)(0)])
 
 
 def create_utf8_encode_func(module):

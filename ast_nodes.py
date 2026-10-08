@@ -23,6 +23,9 @@ class TypeExpr(str):
         self.column = column
         return self
 
+    def __deepcopy__(self, memo):
+        return self         # ثابت لا يتغير: نسخ جسم الدالة لكل نسخة منوَّعة يشترك فيه
+
 class NumberNode(ASTNode):
     def __init__(self, value, line=0, column=0):
         super().__init__(line, column)
@@ -224,6 +227,9 @@ class FuncDefNode(ASTNode):
         # يملؤه المحلل الدلالي للدوال التي ترجع حاوية أو هيكلاً:
         # (أنواع الوسائط) -> النوع الدقيق المُرجَع، ويقرؤه مولّد الكود
         self.return_types = {}
+        # الشجرة المنوَّعة: (أنواع الوسائط) -> نسخة من جسم الدالة حلّلها المحلل الدلالي لتلك
+        # الأنواع، وعلى كل تعبير فيها نوعه النهائي (sem_type). مولّد الكود يولّد من هذه النسخة.
+        self.instances = {}
 
 class ReturnNode(ASTNode):
     def __init__(self, value_expr=None, line=0, column=0):
