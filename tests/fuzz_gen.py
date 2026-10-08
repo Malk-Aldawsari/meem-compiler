@@ -66,7 +66,24 @@ def deep(x):
     if isinstance(x, dict): return {k: deep(v) for k, v in x.items()}
     if isinstance(x, St): return St(x._name, **{k: deep(v) for k, v in x._f.items()})
     return x
+class Cell:
+    # خانة أنشأتها جديد(). المؤشر في النموذج مرجع إلى الخانة أو None (لاشيء)، و == بين مؤشرين هي is
+    def __init__(self, v):
+        self.v = v; self.dead = False; _cells.append(self)
+_cells = []
+def new(v): return Cell(v.copy() if isinstance(v, St) else v)      # الهيكل يُنسخ بالقيمة إلى الخانة
+def cell(p):
+    # فك المؤشر: الفارغ خطأ تشغيل. خانة محرَّرة هنا خلل في المولّد نفسه (البرامج السليمة لا تفكها)
+    if p is None: raise RuntimeErrorExit()
+    if p.dead: raise AssertionError("المرجع فكّ خانة محرَّرة")
+    return p
+def free(p):
+    if p is None: raise RuntimeErrorExit()
+    if p.dead: raise AssertionError("المرجع حرّر خانة مرتين")
+    p.dead = True
 def fmt(x):
+    if x is None: return "لاشيء"
+    if isinstance(x, Cell): return "<مؤشر>"
     if isinstance(x, bool): return "صواب" if x else "خطاء"
     if isinstance(x, float): return ffmt(x)
     if isinstance(x, St): return x._name + " { " + ", ".join(k + ": " + fmt(v) for k, v in x._f.items()) + " }"
@@ -666,6 +683,172 @@ class Gen:
         finally:
             self.r = main_r
 
+    def pointers(self):
+        """
+        قسم المؤشرات: خانات أعداد بأسماء متعددة، قائمة مرتبطة، مؤشرات في قائمة، مؤشر إلى قائمة، دوال
+        تأخذ مؤشراً وترجعه، نسخ() عند المؤشر، و حرر. المولّد يتتبع حالة كل اسم (حي، فارغ، معلّق بعد تحرير
+        خانته باسم آخر) فلا يفك ولا يحرر اسماً معلّقاً: البرنامج معرَّف السلوك في الوضع العادي. وفي بعض
+        البذور خطأ واحد معرَّف في آخر القسم (فك فارغ، حرر فارغ، استعمال الاسم بعد تحريره).
+        القسم يُلحق بآخر البرنامج وله مولّد عشوائي خاص، فلا يغيّر ما تولّده البذور قبله.
+        """
+        main_r, self.r = self.r, random.Random(self.seed * 104729 + 71)
+        r = self.r
+        try:
+            node, inc, box = (self.name(x) for x in ("عقده", "زد", "صندوق"))
+            for line in (f"هيكل {node}:", "    قيمه عدد", f"    التالي مؤشر[{node}] = لاشيء", "    وسوم قائمة[عدد] = []"):
+                self.lang.append(line)
+                self.py.append("")
+            self.emit(0, f"داله {inc}(م مؤشر[عدد], ك عدد) عدد:", f"def {inc}(م, ك):")
+            self.emit(1, "محتوى(م) = محتوى(م) + ك", "cell(م).v = add(cell(م).v, ك)")
+            self.emit(1, "ارجع محتوى(م)", "return cell(م).v")
+            self.emit(0, f"داله {box}(ق عدد) مؤشر[عدد]:", f"def {box}(ق):")
+            self.emit(1, "ارجع جديد(ق * 2)", "return new(mul(ق, 2))")
+
+            state = {}              # اسم مؤشر العدد -> ("حي", رقم الخانة) | ("فارغ",) | ("معلّق", رقم الخانة)
+            cells = [0]
+
+            def alive(v): return state[v][0] == "حي"
+            def names(pred): return [v for v in state if pred(v)]
+
+            def fresh(value_lang, value_py, typed):
+                v = self.name("مؤ")
+                decl = f"{v} مؤشر[عدد]" if typed else v
+                self.emit(0, f"{decl} = {value_lang}", f"{v} = {value_py}")
+                return v
+
+            def new_cell():
+                e, pe = self.int_e(1)
+                if r.random() < 0.3:
+                    v = fresh(f"{box}({e})", f"{box}({pe})", r.random() < 0.5)
+                else:
+                    v = fresh(f"جديد({e})", f"new({pe})", r.random() < 0.5)
+                cells[0] += 1
+                state[v] = ("حي", cells[0])
+                return v
+
+            head, cur, old, total = (self.name(x) for x in ("راس", "حالي", "قديم", "مجموع"))
+            self.emit(0, f"{head} مؤشر[{node}] = لاشيء", f"{head} = None")
+            self.emit(0, f"{old} مؤشر[{node}] = لاشيء", f"{old} = None")
+            length = 0
+            plist = self.name("قم")
+            self.emit(0, f"{plist} قائمة[مؤشر[عدد]] = []", f"{plist} = []")
+            in_list = []            # أرقام خانات عناصر القائمة (None للفارغ)
+            lcell = self.name("مق")
+            items = [self.lit_int() for _ in range(2)]
+            self.emit(0, f"{lcell} مؤشر[قائمة[عدد]] = جديد([{', '.join(a for a, _ in items)}])",
+                      f"{lcell} = new([{', '.join(b for _, b in items)}])")
+            new_cell()
+
+            for _ in range(r.randint(10, 22)):
+                c = r.random()
+                live = names(alive)
+                if c < 0.10 or not live:
+                    new_cell()
+                elif c < 0.18:                                  # اسم آخر للخانة نفسها (أو نسخ اسم معلّق/فارغ)
+                    src = r.choice(list(state))
+                    v = fresh(src, src, state[src][0] == "فارغ" or r.random() < 0.3)
+                    state[v] = state[src]
+                elif c < 0.34:                                  # كتابة عبر محتوى
+                    v = r.choice(live)
+                    e, pe = self.int_e(1)
+                    if r.random() < 0.5:
+                        self.emit(0, f"محتوى({v}) = {e}", f"cell({v}).v = {pe}")
+                    else:
+                        op, f = r.choice([("+=", "add"), ("-=", "sub"), ("*=", "mul")])
+                        self.emit(0, f"محتوى({v}) {op} {e}", f"cell({v}).v = {f}(cell({v}).v, {pe})")
+                elif c < 0.44:                                  # قراءة ومقارنة بالهوية وطباعة المؤشر نفسه
+                    # المقارنة مع اسم غير معلّق فقط: عنوان خانة محرَّرة قد يُعاد لخانة جديدة، فمقارنته بلا معنى
+                    v, other = r.choice(live), r.choice(names(lambda x: state[x][0] != "معلّق"))
+                    self.emit(0, f'اطبع(محتوى({v}), " ", {v} == {other}, " ", {other} != لاشيء, " ", {other})',
+                              f'out(cell({v}).v, " ", {v} is {other}, " ", {other} is not None, " ", {other})')
+                elif c < 0.50:                                  # دالة تعدّل الخانة
+                    v = r.choice(live)
+                    e, pe = self.int_e(1)
+                    self.emit(0, f"اطبع({inc}({v}, {e}))", f"out({inc}({v}, {pe}))")
+                elif c < 0.56:                                  # فحص الفراغ قبل الفك (اسم حي أو فارغ)
+                    v = r.choice(names(lambda x: state[x][0] != "معلّق"))
+                    self.emit(0, f"اذا {v} != لاشيء:", f"if {v} is not None:")
+                    self.emit(1, f"اطبع(محتوى({v}))", f"out(cell({v}).v)")
+                elif c < 0.62:                                  # حرر: الاسم يصير فارغاً، وبقية أسماء الخانة معلّقة
+                    v = r.choice(live)
+                    cid = state[v][1]
+                    self.emit(0, f"حرر({v})", f"free({v}); {v} = None")
+                    for other in state:
+                        if state[other] == ("حي", cid):
+                            state[other] = ("معلّق", cid)
+                    state[v] = ("فارغ",)
+                elif c < 0.66:
+                    v = r.choice(list(state))
+                    self.emit(0, f"{v} = لاشيء", f"{v} = None")
+                    state[v] = ("فارغ",)
+                elif c < 0.74:                                  # مؤشرات في قائمة
+                    v = r.choice(list(state))
+                    self.emit(0, f"اضف({plist}, {v})", f"{plist}.append({v})")
+                    in_list.append(state[v])
+                elif c < 0.80:
+                    if in_list and all(st[0] != "معلّق" and (st[0] == "فارغ" or ("حي", st[1]) in state.values())
+                                       for st in in_list):
+                        self.emit(0, f"لكل ع في {plist}:", f"for ع in {plist}:")
+                        self.emit(1, "اذا ع != لاشيء:", "if ع is not None:")
+                        self.emit(2, "محتوى(ع) += 1", "cell(ع).v = add(cell(ع).v, 1)")
+                    self.emit(0, f"اطبع({plist}, طول({plist}))", f"out({plist}, len({plist}))")
+                elif c < 0.88:                                  # القائمة المرتبطة: إضافة في الرأس
+                    e, pe = self.int_e(1)
+                    self.emit(0, f"{head} = جديد({node}({e}, {head}))",
+                              f'{head} = new(St("{node}", قيمه={pe}, التالي={head}, وسوم=[]))')
+                    length += 1
+                elif c < 0.94:                                  # مرور: جمع، تعديل عبر الفك التلقائي، قائمة داخل العقدة
+                    k = r.choice([1, 2, 5])
+                    self.emit(0, f"{cur} = {head}", f"{cur} = {head}")
+                    self.emit(0, f"{total} = 0", f"{total} = 0")
+                    self.emit(0, f"طالما {cur} != لاشيء:", f"while {cur} is not None:")
+                    self.emit(1, f"{total} += {cur}.قيمه", f"{total} = add({total}, cell({cur}).v.قيمه)")
+                    self.emit(1, f"{cur}.قيمه -= {k}", f"cell({cur}).v.قيمه = sub(cell({cur}).v.قيمه, {k})")
+                    self.emit(1, f"اضف({cur}.وسوم, {k})", f"cell({cur}).v.وسوم.append({k})")
+                    self.emit(1, f"{cur} = {cur}.التالي", f"{cur} = cell({cur}).v.التالي")
+                    self.emit(0, f'اطبع({total}, " ", {head} == لاشيء)', f'out({total}, " ", {head} is None)')
+                else:                                           # حذف الرأس وتحريره، ثم نسخ الرأس الجديد
+                    self.emit(0, f"اذا {head} != لاشيء:", f"if {head} is not None:")
+                    self.emit(1, f"{old} = {head}", f"{old} = {head}")
+                    self.emit(1, f"{head} = {head}.التالي", f"{head} = cell({head}).v.التالي")
+                    self.emit(1, f"حرر({old})", f"free({old}); {old} = None")
+                    self.emit(0, f"اذا {head} != لاشيء:", f"if {head} is not None:")
+                    copy_v, deep_v = self.name("نس"), self.name("نع")
+                    self.emit(1, f"{copy_v} = محتوى({head})", f"{copy_v} = cell({head}).v.copy()")
+                    self.emit(1, f"{deep_v} = نسخ({copy_v})", f"{deep_v} = deep({copy_v})")
+                    self.emit(1, f"اضف({deep_v}.وسوم, 9)", f"{deep_v}.وسوم.append(9)")
+                    self.emit(1, f"اضف({copy_v}.وسوم, 8)", f"{copy_v}.وسوم.append(8)")
+                    self.emit(1, f"{copy_v}.قيمه = 0", f"{copy_v}.قيمه = 0")
+                    self.emit(1, f'اطبع(محتوى({head}), " ", {copy_v}, " ", {deep_v}, " ", {deep_v}.التالي == {head}.التالي)',
+                              f'out(cell({head}).v, " ", {copy_v}, " ", {deep_v}, " ", {deep_v}.التالي is cell({head}).v.التالي)')
+                    length = max(0, length - 1)
+                if r.random() < 0.2:                            # مؤشر إلى قائمة: الخانة تحمل مرجع القائمة
+                    e, pe = self.int_e(1)
+                    if r.random() < 0.6:
+                        self.emit(0, f"اضف(محتوى({lcell}), {e})", f"cell({lcell}).v.append({pe})")
+                    else:
+                        self.emit(0, f"محتوى({lcell}) = [{e}]", f"cell({lcell}).v = [{pe}]")
+                    self.emit(0, f"اطبع(محتوى({lcell}))", f"out(cell({lcell}).v)")
+
+            for v in state:
+                self.emit(0, f"اطبع({v})", f"out({v})")
+            self.emit(0, f"اطبع({plist}, {head})", f"out({plist}, {head})")
+            # خطأ واحد معرَّف السلوك في الوضع العادي (رمز 3): يُقارن ما طُبع قبله ورمز الخروج
+            if r.random() < 0.15:
+                empty = names(lambda x: state[x][0] == "فارغ")
+                live = names(alive)
+                kind = r.choice(["فك", "حرر", "بعد_حرر"])
+                if kind == "بعد_حرر" and live:
+                    v = live[0]
+                    self.emit(0, f"حرر({v})", f"free({v}); {v} = None")
+                    self.emit(0, f"اطبع(محتوى({v}))", f"out(cell({v}).v)")
+                elif kind == "حرر" and empty:
+                    self.emit(0, f"حرر({empty[0]})", f"free({empty[0]})")
+                elif empty:
+                    self.emit(0, f"محتوى({empty[0]}) += 1", f"cell({empty[0]}).v = add(cell({empty[0]}).v, 1)")
+        finally:
+            self.r = main_r
+
     def program(self):
         # الهيكل يُعرَّف في لغتنا فقط؛ المرجع يستعمل الصنف St من المقدمة
         for line in ("هيكل سجل:", "    عدده عدد = 0", '    اسمه نص = "بلا"'):
@@ -686,6 +869,7 @@ class Gen:
         for _ in range(self.r.randint(8, 16)):
             self.stmt(0, 2)
         self.aug_targets()
+        self.pointers()
         for kind in self.vars:
             for v in self.vars[kind]:
                 self.emit(0, f"اطبع({v})", f"out({v})")
