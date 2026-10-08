@@ -33,7 +33,7 @@ from .diagnostics import (
 )
 from .values import get_llvm_type, StringPool, create_utf8_encode_func, dict_header_type, STRUCT_LLVM_TYPES
 from .symbol_table import SymbolTable
-from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer
+from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer, struct_display
 from .builtin_funcs import resolve_builtin, is_range_call
 from .runtime_lib import (
     RUNTIME_BUILDERS, FLOAT_TEXT_SIZE, PARSE_INVALID, PARSE_OVERFLOW, build_copy_fn, emit_new_list,
@@ -150,7 +150,12 @@ class CodeGenerator:
         # الجذر يحمل سجلات الدوال والهياكل فقط (للمتغيرات نطاقات منفصلة لكل دالة)
         self.root_table = SymbolTable()
         self.symbol_table = SymbolTable(parent=self.root_table)
-        self.main_table = self.symbol_table     # النطاق العام: تراه كل الدوال
+        self.main_table = self.symbol_table     # النطاق العام للملف الجاري: تراه دوال ذلك الملف
+        # برنامج متعدد الملفات (modules.Program): لكل وحدة نطاقها الأعلى ونصها واسم ملفها
+        self.program = None
+        self.module_key = None
+        self.module_tables = {}
+        self.file_label = None
 
         self.str_counter = 0
         self.loop_stack = []
@@ -252,7 +257,8 @@ class CodeGenerator:
         if args:
             # الرسالة نفسها صيغة printf لوسائطها (قيمة الفهرس، المفتاح...)
             self.builder.call(self.fflush_fn, [ir.Constant(I8P, None)])
-            text = f"[خطأ تشغيل] سطر {line}:{col} - {message}\n"
+            where = f"{self.file_label.replace('%', '%%')}:{line}:{col}" if self.file_label else f"سطر {line}:{col}"
+            text = f"[خطأ تشغيل] {where} - {message}\n"
             if source_line is not None:
                 text += "  " + source_line.replace("%", "%%") + "\n"
             self.builder.call(self.dprintf_fn, [I32(2), pool.get_global_string_ptr(self.builder, text)] + list(args))
@@ -264,6 +270,7 @@ class CodeGenerator:
                           if source_line is not None else ir.Constant(I8P, None))
             self.builder.call(self.get_runtime_fail_fn(), [
                 I32(line), I32(col), pool.get_global_string_ptr(self.builder, message), source_ptr,
+                self.file_ptr(),
             ])
             self.builder.unreachable()
             self.builder.position_at_end(ok_bb)
@@ -275,32 +282,59 @@ class CodeGenerator:
 
     def get_runtime_fail_fn(self):
         """
-        دالة مشتركة تطبع خطأ التشغيل (سطر:عمود - الرسالة، ثم سطر الكود) وتنهي البرنامج بالرمز 3.
+        دالة مشتركة تطبع خطأ التشغيل (الموضع - الرسالة، ثم سطر الكود) وتنهي البرنامج بالرمز 3.
         كل فحص يستدعيها باستدعاء واحد، فلا يتكرر كود الطباعة والخروج عند كل عملية مفحوصة.
+        الموضع «سطر س:ع»، ومع اسم الملف «ملف:س:ع» في برنامج متعدد الملفات (وسيط الملف غير فارغ).
         """
         if self._runtime_fail_fn is not None:
             return self._runtime_fail_fn
-        fn = ir.Function(self.module, ir.FunctionType(VOID, [I32, I32, I8P, I8P]), name="_rt_fail")
+        fn = ir.Function(self.module, ir.FunctionType(VOID, [I32, I32, I8P, I8P, I8P]), name="_rt_fail")
         fn.linkage = "internal"
         fn.attributes.add("noreturn")
         fn.attributes.add("noinline")
         b = ir.IRBuilder(fn.append_basic_block("entry"))
-        line, col, message, source = fn.args
+        line, col, message, source, file_name = fn.args
         text = lambda t: self.string_pool.get_global_string_ptr(b, t)
-        b.call(self.fflush_fn, [ir.Constant(I8P, None)])
-        with_source = fn.append_basic_block("with_source")
-        without = fn.append_basic_block("without_source")
-        b.cbranch(b.icmp_unsigned("!=", source, ir.Constant(I8P, None)), with_source, without)
-        for block, shape, extra in (
-            (with_source, "[خطأ تشغيل] سطر %d:%d - %s\n  %s\n", [source]),
-            (without, "[خطأ تشغيل] سطر %d:%d - %s\n", []),
-        ):
-            b.position_at_end(block)
-            b.call(self.dprintf_fn, [I32(2), text(shape), line, col, message] + extra)
-            b.call(self.exit_fn, [I32(RUNTIME_ERROR_EXIT_CODE)])
-            b.unreachable()
+        null = ir.Constant(I8P, None)
+        b.call(self.fflush_fn, [null])
+        with_file, without_file, after_head = (fn.append_basic_block(n) for n in ("with_file", "no_file", "head_done"))
+        b.cbranch(b.icmp_unsigned("!=", file_name, null), with_file, without_file)
+        b.position_at_end(with_file)
+        b.call(self.dprintf_fn, [I32(2), text("[خطأ تشغيل] %s:%d:%d - %s\n"), file_name, line, col, message])
+        b.branch(after_head)
+        b.position_at_end(without_file)
+        b.call(self.dprintf_fn, [I32(2), text("[خطأ تشغيل] سطر %d:%d - %s\n"), line, col, message])
+        b.branch(after_head)
+        b.position_at_end(after_head)
+        with_source, done = fn.append_basic_block("with_source"), fn.append_basic_block("done")
+        b.cbranch(b.icmp_unsigned("!=", source, null), with_source, done)
+        b.position_at_end(with_source)
+        b.call(self.dprintf_fn, [I32(2), text("  %s\n"), source])
+        b.branch(done)
+        b.position_at_end(done)
+        b.call(self.exit_fn, [I32(RUNTIME_ERROR_EXIT_CODE)])
+        b.unreachable()
         self._runtime_fail_fn = fn
         return fn
+
+    def file_ptr(self, builder=None):
+        """اسم الملف الجاري لرسائل التشغيل (فارغ في برنامج من ملف واحد)."""
+        if self.file_label is None:
+            return ir.Constant(I8P, None)
+        return self.string_pool.get_global_string_ptr(builder or self.builder, self.file_label)
+
+    def enter_module(self, key):
+        """ينتقل إلى سياق وحدة (نصها ونطاقها الأعلى واسم ملفها) ويرجع مفتاح السياق السابق."""
+        previous = self.module_key
+        if key is None or key == previous or key not in self.module_tables:
+            return previous
+        module = self.program.by_key[key]
+        self.module_key = key
+        self.main_table = self.module_tables[key]
+        self.source_code = module.code
+        self.source_lines = module.code.splitlines()
+        self.file_label = module.display if self.program.multi_file else None
+        return previous
 
     def emit_runtime_error(self, node, message, args=()):
         """خطأ تشغيل غير مشروط (ما بعده في الكتلة لا يُنفَّذ)."""
@@ -490,6 +524,9 @@ class CodeGenerator:
         return slot
 
     def lookup_var(self, name, node):
+        home = getattr(node, "sem_module", None)
+        if home is not None:            # ثابت من وحدة مستوردة: يعيش في نطاقها الأعلى (علّقه المحلل)
+            return self.module_tables[home].get(name)
         if not self.symbol_table.contains(name):
             names = []
             scope = self.symbol_table
@@ -596,7 +633,7 @@ class CodeGenerator:
                 return g
             self._copy_globals = {
                 "depth": gvar("_copy_depth", I64), "line": gvar("_copy_line", I32),
-                "col": gvar("_copy_col", I32), "src": gvar("_copy_src", I8P),
+                "col": gvar("_copy_col", I32), "src": gvar("_copy_src", I8P), "file": gvar("_copy_file", I8P),
             }
         return self._copy_globals["depth"]
 
@@ -604,7 +641,8 @@ class CodeGenerator:
         g = self._copy_globals
         message = self.string_pool.get_global_string_ptr(
             b, f"بنية دائرية لا تُنسخ (حاوية تحوي نفسها، أو تداخل أعمق من {self.max_copy_depth} مستوى)")
-        b.call(self.get_runtime_fail_fn(), [b.load(g["line"]), b.load(g["col"]), message, b.load(g["src"])])
+        b.call(self.get_runtime_fail_fn(),
+               [b.load(g["line"]), b.load(g["col"]), message, b.load(g["src"]), b.load(g["file"])])
         b.unreachable()
 
     def emit_deep_copy(self, val, t, node):
@@ -614,6 +652,7 @@ class CodeGenerator:
         g = self._copy_globals
         line = getattr(node, "line", 0)
         b.store(I32(line), g["line"])
+        b.store(self.file_ptr(b), g["file"])
         b.store(I32(getattr(node, "column", 0)), g["col"])
         source = None
         if 1 <= line <= len(self.source_lines):
@@ -1062,6 +1101,8 @@ class CodeGenerator:
             self.alloca_builder = ir.IRBuilder(alloca_bb)
             self.builder = ir.IRBuilder(body_bb)
             self.current_func = llvm_func
+            # جسم الدالة يُولَّد في سياق ملفها: نطاقه الأعلى، ونصه واسمه لرسائل التشغيل
+            caller_module = self.enter_module(func_data.get("module"))
             self.symbol_table = SymbolTable(parent=self.main_table)
             self.loop_stack = []
             self.current_ret_type = ret_type_info
@@ -1097,6 +1138,7 @@ class CodeGenerator:
 
             (self.builder, self.alloca_builder, self.current_func,
              self.symbol_table, self.loop_stack, self.current_ret_type) = saved
+            self.enter_module(caller_module)
 
         compiled_info = func_data["compiled_versions"][version_key]
         llvm_func = compiled_info["llvm_func"]
@@ -1127,6 +1169,8 @@ class CodeGenerator:
         if isinstance(var_name, str):
             var = VarNode(var_name, line=node.line, column=node.column)
             var.synthetic = True
+            if getattr(node, "sem_module", None) is not None:
+                var.sem_module = node.sem_module       # حاوية هي ثابت من وحدة مستوردة
             var.maybe_unassigned = getattr(node, "maybe_unassigned", False)
             return self.eval_expr(var)
         return self.eval_expr(var_name)
@@ -1562,7 +1606,7 @@ class CodeGenerator:
                     elif field.default is not None:
                         # (هيكل معرّف داخل دالة: نطاق تعريفه هو نطاق نسخة الدالة الجارية)
                         here = self.symbol_table
-                        if defining_table is self.main_table:
+                        if defining_table.parent is self.root_table:
                             self.symbol_table = defining_table
                         try:
                             f_val, f_type = self.eval_expr(field.default)
@@ -1649,7 +1693,7 @@ class CodeGenerator:
                 self.builder.call(self.printf, [pool.get_global_string_ptr(self.builder, text)])
 
             field_names, field_types = self.struct_layout(struct_type)
-            pfmt(f"{name} {{ ")
+            pfmt(f"{struct_display(name)} {{ ")
             for idx, f_name in enumerate(field_names):
                 f_type = field_types[idx]
                 pfmt(f"{f_name}: ")
@@ -1940,6 +1984,7 @@ class CodeGenerator:
         elif isinstance(node, FuncDefNode):
             self.symbol_table.define_function(node.name, {
                 "node": node,
+                "module": self.module_key,
                 "compiled_versions": {}
             })
 
@@ -2427,10 +2472,25 @@ class CodeGenerator:
     #  التجميع والتنفيذ
     # ===================================================================
 
-    def compile_and_run(self, ast_nodes, emit_ir_path=None, line_buffered=True):
-        try:
-            for node in ast_nodes:
+    def execute_program(self, program):
+        """يولّد جمل المستوى الأعلى لكل وحدة بترتيب التبعيات (تهيئة المكتبات ثم البرنامج الرئيسي)."""
+        self.program = program
+        for module in program.modules:
+            self.module_tables[module.key] = SymbolTable(parent=self.root_table)
+        for module in program.modules:
+            self.enter_module(module.key)
+            self.symbol_table = self.main_table
+            for node in module.nodes:
                 self.execute_statement(node)
+
+    def compile_and_run(self, ast_nodes, emit_ir_path=None, line_buffered=True):
+        """ast_nodes: جمل برنامج من ملف واحد، أو modules.Program."""
+        try:
+            if hasattr(ast_nodes, "modules"):
+                self.execute_program(ast_nodes)
+            else:
+                for node in ast_nodes:
+                    self.execute_statement(node)
         finally:
             if self.shadow_path:
                 self.shadow_write()     # يُكتب التقرير ولو أوقف خطأٌ التوليد (الاختلاف قد يكون سببه)

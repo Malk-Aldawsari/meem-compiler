@@ -4,12 +4,12 @@ import json
 import os
 import sys
 import traceback
-from .parser import parse_code
+from .modules import load_program, describe_module
 from .semantic_analyzer import SemanticAnalyzer
 from .codegen import CodeGenerator
 from .diagnostics import (
     CompilerError, CompilationFailed, format_warnings, dedupe_diagnostics, PHASE_INTERNAL,
-    SEVERITY_ERROR,
+    SEVERITY_ERROR, diagnostic_order,
 )
 from .language import describe_language, format_language_text
 
@@ -46,7 +46,9 @@ USAGE = """خطأ: يرجى تحديد الملف المصدر. مثال:
 
 أو بلا ملف:
   python -m my_compiler --list-keywords [--json]
-               عرض كلمات اللغة وأنواعها وقيمها الثابتة ودوالها المدمجة ومعاملاتها"""
+               عرض كلمات اللغة وأنواعها وقيمها الثابتة ودوالها المدمجة ومعاملاتها
+  python -m my_compiler --list-module اسم_الوحدة [--json]
+               عرض دوال وحدة وهياكلها وثوابتها العلنية بتواقيعها وتوثيقها"""
 
 
 def as_errors(warnings):
@@ -55,6 +57,7 @@ def as_errors(warnings):
         CompilerError(
             w.message, w.line, w.column, w.source_code, kind=w.kind, hint=w.hint, length=w.length,
             severity=SEVERITY_ERROR, notes=list(w.notes) + ["تحذير يُعامل كخطأ بسبب الخيار --strict"],
+            file=w.file,
         )
         for w in warnings
     ]
@@ -64,7 +67,7 @@ def fix_file(source_file, code_text):
     """--fix: يكتب نسخة بالصيغ الجديدة في ملف مجاور (اسم_مصحح.م) ولا يمسّ الأصل."""
     from .fixer import fix_source, remaining_warnings
     try:
-        fixed, applied, skipped = fix_source(code_text)
+        fixed, applied, skipped = fix_source(code_text, source_file)
     except CompilationFailed as e:
         print(e)
         print("\nلم يُكتب شيء: --fix يعمل على برنامج بلا أخطاء؛ أصلح الأخطاء أعلاه أولاً.")
@@ -90,7 +93,7 @@ def fix_file(source_file, code_text):
     target = f"{stem}_مصحح{ext}"
     with open(target, "w", encoding="utf-8") as f:
         f.write(fixed)
-    left = remaining_warnings(fixed)
+    left = remaining_warnings(fixed, source_file)
     status = "تعذّر فحص الملف الناتج" if left is None else (
         "بلا تحذيرات" if not left else f"بقي فيه {len(left)} تحذير(ات)")
     print(f"{name}: {len(applied)} إصلاح(ات) كُتبت في {os.path.basename(target)} ({status}). الأصل لم يُمسّ.")
@@ -125,8 +128,8 @@ def check_source(code_text, file_name, as_json, strict=False):
     """--check: يحلل الكود دون توليد كود أو تنفيذ، ويرجع رمز الخروج."""
     errors, warnings = [], []
     try:
-        ast_nodes = parse_code(code_text)
-        errors, warnings = SemanticAnalyzer(code_text).analyze_program(ast_nodes)
+        program = load_program(file_name, code_text)
+        errors, warnings = SemanticAnalyzer(code_text).analyze_program(program)
     except CompilationFailed as e:
         errors, warnings = e.errors, e.warnings
     except CompilerError as e:
@@ -144,13 +147,18 @@ def check_source(code_text, file_name, as_json, strict=False):
         errors, warnings = dedupe_diagnostics(errors + as_errors(warnings)), []
 
     if as_json:
-        diagnostics = sorted(errors + warnings, key=lambda d: (d.line, d.column))
+        main_name = os.path.basename(file_name)
+        diagnostics = []
+        for d in sorted(errors + warnings, key=diagnostic_order):
+            item = d.to_dict()
+            item["file"] = item["file"] or main_name       # النسخة 2: لكل تشخيص ملفه (الرئيسي أو مستورَد)
+            diagnostics.append(item)
         print(json.dumps({
-            "version": 1,
+            "version": 2,
             "ok": not errors,
-            "file": os.path.basename(file_name),
+            "file": main_name,
             "summary": {"errors": len(errors), "warnings": len(warnings)},
-            "diagnostics": [d.to_dict() for d in diagnostics],
+            "diagnostics": diagnostics,
         }, ensure_ascii=False))
     elif errors:
         print(CompilationFailed(errors, warnings))
@@ -181,6 +189,27 @@ def run():
         print(json.dumps(info, ensure_ascii=False, indent=2) if as_json else format_language_text(info))
         sys.exit(EXIT_OK)
 
+    if "--list-module" in args:
+        if not positional:
+            print("خطأ: يرجى تحديد اسم الوحدة أو مسار ملفها. مثال:  --list-module رياضيات --json")
+            sys.exit(1)
+        try:
+            info = describe_module(positional[0], os.getcwd())
+        except CompilationFailed as e:
+            print(e)
+            sys.exit(EXIT_COMPILE_ERROR)
+        if as_json:
+            print(json.dumps(info, ensure_ascii=False, indent=2))
+        else:
+            print(f"الوحدة {info['module']} ({info['file']})")
+            for c in info["constants"]:
+                print(f"  ثابت {c['name']} {c['type'] or ''}  {c['summary']}")
+            for st in info["structs"]:
+                print(f"  هيكل {st['name']}  {st['summary']}")
+            for fn in info["functions"]:
+                print(f"  داله {fn['usage']} {fn['returns']}  {fn['summary']}")
+        sys.exit(EXIT_OK)
+
     if "--check" in args and "--stdin" in args:
         name = positional[0] if positional else "<stdin>"
         sys.exit(check_source(sys.stdin.read(), name, as_json, strict))
@@ -204,12 +233,12 @@ def run():
         sys.exit(check_source(code_text, source_file, as_json, strict))
 
     try:
-        # 1 + 2. التحليل اللفظي والنحوي (يجمع عدة أخطاء نحوية إن وُجدت)
-        ast_nodes = parse_code(code_text)
+        # 1 + 2. التحليل اللفظي والنحوي للملف وكل ما يستورده، وحلّ الأسماء بين الوحدات
+        program = load_program(source_file, code_text)
 
         # 3. التحليل الدلالي وفحص الأنواع (يجمع كل الأخطاء ثم يعرضها معاً)
         analyzer = SemanticAnalyzer(code_text)
-        errors, warnings = analyzer.analyze_program(ast_nodes)
+        errors, warnings = analyzer.analyze_program(program)
         warnings = dedupe_diagnostics(warnings)
         if strict:
             errors, warnings = errors + as_errors(warnings), []
@@ -222,7 +251,7 @@ def run():
         # 4. توليد كود LLVM IR وتنفيذه
         codegen = CodeGenerator(code_text, check_overflow=check_overflow, debug_mem=debug_mem)
         ir_path = os.path.splitext(source_file)[0] + ".ll" if emit_ir else None
-        result_code = codegen.compile_and_run(ast_nodes, emit_ir_path=ir_path, line_buffered=line_buffered)
+        result_code = codegen.compile_and_run(program, emit_ir_path=ir_path, line_buffered=line_buffered)
         sys.exit(result_code)
 
     except CompilationFailed as e:

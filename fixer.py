@@ -16,6 +16,7 @@ import re
 
 from . import lexer
 from .diagnostics import CompilationFailed, CompilerError
+from .modules import load_program
 from .parser import parse_code
 from .semantic_analyzer import SemanticAnalyzer
 
@@ -33,20 +34,31 @@ def _field_line(name):
     return re.compile(rf"^(\s*){re.escape(name)}(\s*(?:=.*|#.*)?)$")
 
 
-def fix_source(code_text):
+def _analyze(code_text, path):
+    """يحلل الملف (مع ما يستورده إن عُرف مساره) ويرجع (المحلل، مفتاح وحدته أو None)."""
+    analyzer = SemanticAnalyzer(code_text)
+    if path is None:
+        errors, warnings = analyzer.analyze_program(parse_code(code_text))
+        return analyzer, None, errors, warnings
+    program = load_program(path, code_text)
+    errors, warnings = analyzer.analyze_program(program)
+    return analyzer, program.main.key, errors, warnings
+
+
+def fix_source(code_text, path=None):
     """
     يرجع (النص المصحَّح، ما أُصلح، ما تُرك). كل عنصر في القائمتين نص وصفي يبدأ برقم السطر.
     يرفع CompilationFailed إن كان في البرنامج أخطاء (يُصلح البرنامج السليم فقط).
     """
-    ast_nodes = parse_code(code_text)
-    analyzer = SemanticAnalyzer(code_text)
-    errors, warnings = analyzer.analyze_program(ast_nodes)
+    analyzer, main_key, errors, warnings = _analyze(code_text, path)
     if errors:
         raise CompilationFailed(errors, warnings)
 
     # الدالة تُحلَّل مرة لكل أنواع وسائطها: السطر الذي يختلف إصلاحه بين مرة وأخرى لا يُصلح آلياً
     by_line = {}
     for fix in analyzer.fixes:
+        if fix.get("module") not in (None, main_key):
+            continue                    # صيغة قديمة في ملف مستورد: يُصلح ذلك الملف على حدة
         by_line.setdefault(fix["line"], set()).add((fix["kind"], fix["name"], fix["type"]))
 
     lines = code_text.split("\n")
@@ -79,10 +91,10 @@ def fix_source(code_text):
     return "\n".join(lines), applied, skipped
 
 
-def remaining_warnings(code_text):
+def remaining_warnings(code_text, path=None):
     """تحذيرات النص بعد الإصلاح (للتقرير)، أو None إن لم يعد يُحلَّل."""
     try:
-        errors, warnings = SemanticAnalyzer(code_text).analyze_program(parse_code(code_text))
+        _analyzer, _key, errors, warnings = _analyze(code_text, path)
     except (CompilerError, CompilationFailed):
         return None
     return None if errors else warnings
