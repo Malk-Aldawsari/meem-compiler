@@ -34,7 +34,7 @@ UPDATE = os.environ.get("UPDATE_GOLDEN") == "1"
 TIMEOUT_SECONDS = 60
 
 # مجلدات برامجها تختبر رسائل الأخطاء والتحذيرات، فلا تُشغَّل مع --strict
-WARNINGS_EXPECTED_DIRS = ("اخطاء", "امان", "دقة", "فحص")
+WARNINGS_EXPECTED_DIRS = ("اخطاء", "امان", "دقة", "فحص", "متعدد")
 # برامج ميزات تحذيراتها مقصودة (المسار نسبةً إلى programs/ بلا امتداد)
 WARNINGS_EXPECTED = {
     "انواع/هياكل_صيغة_قديمة",
@@ -88,11 +88,26 @@ def run_program(path):
     return snapshot + f"--- exit: {proc.returncode} ---\n"
 
 
+# مجلدات ملفاتها وحدات تُستورد ولا تُشغَّل منفردة
+LIBRARY_DIRS = ("وحدات", "مكتبات", "ادوات")
+# مجلد البرامج متعددة الملفات: يُشغَّل منه ما يبدأ اسمه برقم، والباقي وحدات يستوردها
+MULTI_FILE_DIR = "متعدد"
+
+
+def is_program(path):
+    parts = os.path.relpath(path, PROGRAMS_DIR).split(os.sep)
+    if any(part in LIBRARY_DIRS for part in parts[:-1]):
+        return False
+    if parts[0] == MULTI_FILE_DIR:
+        return parts[-1][:1].isascii() and parts[-1][:1].isdigit()
+    return True
+
+
 def discover_programs():
     found = []
     for root, _dirs, files in os.walk(PROGRAMS_DIR):
         for name in files:
-            if name.endswith(".م"):
+            if name.endswith(".م") and is_program(os.path.join(root, name)):
                 found.append(os.path.join(root, name))
     return sorted(found)
 
