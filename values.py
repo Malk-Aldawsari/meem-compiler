@@ -41,6 +41,7 @@ def get_llvm_type(vtype):
       - المصفوفة / الهيكل: النوع المركّب نفسه (يُخزَّن بالنسخ).
       - القائمة: مؤشر إلى رأسها { مؤشر_البيانات, العدد (i32), السعة (i32) } على الكومة (دلالة مرجعية).
       - القاموس: مؤشر إلى رأس القاموس المخزَّن على الكومة (دلالة مرجعية).
+      - مؤشر[ن]: مؤشر إلى خانة من نوع تخزين ن أنشأتها جديد().
     """
     if isinstance(vtype, tuple):
         kind = vtype[0]
@@ -56,6 +57,9 @@ def get_llvm_type(vtype):
             return dict_header_type(vtype[1], vtype[2]).as_pointer()
         if kind == 'struct':
             return STRUCT_LLVM_TYPES[vtype[1]]
+        if kind == 'ptr':
+            # مؤشر إلى خانة على الكومة فيها قيمة من النوع المشار إليه (بنوع تخزينه)
+            return get_llvm_type(vtype[1]).as_pointer()
         raise TypeError(f"نوع بيانات مركّب غير مدعوم: {kind}")
 
     if vtype == 'int':

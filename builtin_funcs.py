@@ -499,6 +499,9 @@ class New(Builtin):
     returns = UNKNOWN
     special = "new"         # نوع النتيجة يقرره المحلل (semantic_analyzer.analyze_new)
 
+    def emit(self, cg, node):
+        return cg.emit_new(node)
+
 
 @register
 class Deref(Builtin):
@@ -514,6 +517,10 @@ class Deref(Builtin):
 
     def result_type(self, arg_types):
         return arg_types[0][1]
+
+    def emit(self, cg, node):
+        slot, pointee = cg.deref_slot(node)
+        return cg.value_from_slot(slot, pointee), pointee
 
 
 @register
@@ -538,6 +545,10 @@ class Free(Builtin):
                     hint="عرّف المؤشر متغيراً عادياً، أو حرّر الخانة عبر اسم آخر يحمل العنوان.",
                     length=len(target.name),
                 )
+
+    def emit(self, cg, node):
+        cg.emit_free(node)
+        return None, "void"
 
 
 # ===================================================================

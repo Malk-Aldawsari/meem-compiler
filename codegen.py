@@ -23,7 +23,7 @@ from llvmlite import ir, binding
 from .ast_nodes import (
     ASTNode, NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ConcatNode, ArrayNode,
-    ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode,
+    ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode, DerefAssignNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode
@@ -33,7 +33,7 @@ from .diagnostics import (
 )
 from .values import get_llvm_type, StringPool, create_utf8_encode_func, dict_header_type, STRUCT_LLVM_TYPES
 from .symbol_table import SymbolTable
-from .lang_types import DICT_KEY_TYPES, type_to_arabic
+from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer
 from .builtin_funcs import resolve_builtin, is_range_call
 from .runtime_lib import (
     RUNTIME_BUILDERS, FLOAT_TEXT_SIZE, PARSE_INVALID, PARSE_OVERFLOW, build_copy_fn, emit_new_list,
@@ -325,6 +325,8 @@ class CodeGenerator:
             return self.builder.sitofp(val, DOUBLE)
         if from_t == "none" and to_t == "str":
             return val
+        if from_t == "none" and is_pointer(to_t):
+            return ir.Constant(get_llvm_type(to_t), None)      # لاشيء: المؤشر الفارغ بنوع المؤشر
         if from_t == "str" and to_t == "none":
             return val
         raise self.error(
@@ -950,7 +952,7 @@ class CodeGenerator:
         def as_i8p(v, t):
             if t in ("str", "none"):
                 return v
-            if isinstance(t, tuple) and t[0] == "dict":
+            if isinstance(t, tuple) and t[0] in ("dict", "ptr"):
                 return self.builder.bitcast(v, I8P)
             return None
 
@@ -979,6 +981,10 @@ class CodeGenerator:
         b = self.builder
         if (left_type == "none" or right_type == "none") and op in ("==", "!="):
             return self.none_compare(left_val, left_type, right_val, right_type, op)
+
+        if is_pointer(left_type) and left_type == right_type and op in ("==", "!="):
+            # مقارنة بالهوية: هل هما الخانة نفسها؟
+            return b.icmp_unsigned(op, left_val, right_val, name="ptr_cmp_tmp"), "bool"
 
         if left_type == "str" and right_type == "str" and op in ("==", "!="):
             self.require_str(left_val, node)
@@ -1181,8 +1187,15 @@ class CodeGenerator:
             self._crossing = None
             return info["ptr"], info["type"]
 
+        if isinstance(node, FuncCallNode):
+            builtin = resolve_builtin(node.name, self.symbol_table)
+            if builtin is None or builtin.special != "deref":
+                raise self.error("نتيجة هذا الاستدعاء ليست موضعاً يمكن التعديل عليه", node)
+            return self.deref_slot(node)
+
         if isinstance(node, GetFieldNode):
             obj_ptr, obj_type = self.eval_expr(node.obj_expr)
+            obj_ptr, obj_type = self.struct_base(obj_ptr, obj_type, node)
             if not (isinstance(obj_type, tuple) and obj_type[0] == "struct"):
                 raise self.error(f"النوع '{type_to_arabic(obj_type)}' لا يملك حقولاً", node)
             struct_name = obj_type[1]
@@ -1199,6 +1212,73 @@ class CodeGenerator:
             return self.index_slot(*self.eval_container_and_index(node), node)
 
         raise self.error("هذا التعبير ليس موضعاً يمكن التعديل عليه", node)
+
+    def struct_base(self, obj_val, obj_type, node):
+        """
+        الهيكل الذي يُقرأ حقله: الكائن نفسه، أو (الفك التلقائي الذي علّقه المحلل على العقدة) الخانة
+        التي يشير إليها مؤشر إلى هيكل، بعد فحص أنه ليس فارغاً. الخانة لا تتحرك.
+        """
+        if getattr(node, "sem_deref", False):
+            self.require_pointer(obj_val, node)
+            self._crossing = None
+            return obj_val, obj_type[1]
+        return obj_val, obj_type
+
+    def require_pointer(self, ptr, node):
+        """فك مؤشر فارغ خطأ تشغيل (بدل الانهيار)."""
+        is_null = self.builder.icmp_unsigned("==", ptr, ir.Constant(ptr.type, None))
+        self.emit_runtime_error_if(
+            is_null, node, "فك مؤشر قيمته لاشيء (تحقق منه أولاً: المؤشر != لاشيء)",
+        )
+        return ptr
+
+    def deref_slot(self, call):
+        """محتوى(مؤشر) كموضع: (عنوان الخانة، نوع ما فيها)، بعد فحص الفراغ."""
+        ptr, ptr_type = self.eval_expr(call.args[0])
+        if not is_pointer(ptr_type):
+            raise self.error(f"'محتوى' تتطلب مؤشراً لكن وُجد النوع '{type_to_arabic(ptr_type)}'", call)
+        self.require_pointer(ptr, call)
+        self._crossing = None
+        return ptr, ptr_type[1]
+
+    def emit_new(self, node):
+        """جديد(قيمة): خانة على الكومة تُنسخ إليها القيمة بقاعدة الإسناد العادية."""
+        pointer_type = self.sem(node)
+        pointee = pointer_type[1]
+        val, val_type = self.eval_expr(node.args[0])
+        val = self.coerce(val, val_type, pointee, node)
+        b = self.builder
+        cell_ty = get_llvm_type(pointee)
+        cell = b.bitcast(b.call(self.malloc_fn, [self.sizeof(b, cell_ty)]), cell_ty.as_pointer(), name="cell")
+        self.store_typed(val, pointee, cell)        # دالة التخزين الواحدة (انظر docs/pointers.md، القسم 9)
+        return cell, pointer_type
+
+    def emit_drop(self, cell, pointee):
+        """
+        التخلي عن القيم المُدارة داخل خانة تنتهي حياتها (قوائم وقواميس ونصوص، ومنها ما في حقول
+        هيكلها). لا شيء يُحرَّر منها اليوم؛ عدّ المراجع (المرحلة 4) يملأ هذا الموضع وحده.
+        """
+
+    def emit_free(self, node):
+        """حرر(مؤشر): ينهي حياة الخانة ويعيد ذاكرتها، ويجعل الوسيط لاشيء إن كان موضعاً."""
+        target = node.args[0]
+        b = self.builder
+        slot = None
+        if getattr(node, "sem_free_nulls", False):
+            slot, ptr_type = self.eval_slot(target)
+            ptr = self.builder.load(slot)
+        else:
+            ptr, ptr_type = self.eval_expr(target)
+        if not is_pointer(ptr_type):
+            raise self.error(f"'حرر' تتطلب مؤشراً لكن وُجد النوع '{type_to_arabic(ptr_type)}'", node)
+        b = self.builder
+        is_null = b.icmp_unsigned("==", ptr, ir.Constant(ptr.type, None))
+        self.emit_runtime_error_if(is_null, node, "تحرير مؤشر قيمته لاشيء (هل حُرّر من قبل؟)")
+        b = self.builder
+        self.emit_drop(ptr, ptr_type[1])
+        b.call(self.extern("free", ir.FunctionType(VOID, [I8P])), [b.bitcast(ptr, I8P)])
+        if slot is not None:
+            b.store(ir.Constant(ptr.type, None), slot)
 
     def index_slot(self, container_val, container_type, idx_val, idx_type, node):
         """موضع حاوية[فهرس] بعد تقييم الطرفين، مع فحص الحدود أو وجود المفتاح وقت التشغيل."""
@@ -1623,6 +1703,12 @@ class CodeGenerator:
             pfmt(f"لاشيء{nl}")
         elif val_type == "void":
             raise self.error("لا يمكن طباعة قيمة من النوع 'فراغ'", hint="الدالة المستدعاة لا تُرجع قيمة.")
+        elif is_pointer(val_type):
+            # العنوان لا يُطبع (غير حتمي) والطباعة لا تتبع المؤشر: نص ثابت
+            is_null = b.icmp_unsigned("==", val, ir.Constant(val.type, None))
+            text = b.select(is_null, pool.get_global_string_ptr(b, "لاشيء"),
+                            pool.get_global_string_ptr(b, "<مؤشر>"))
+            pfmt(f"%s{nl}", text)
         elif isinstance(val_type, tuple):
             kind = val_type[0]
 
@@ -1808,6 +1894,7 @@ class CodeGenerator:
             val, val_type = self.eval_expr(node.value_expr)
             val = self.materialize(val, val_type) if contains_call(node.obj_expr) else val
             obj_ptr, obj_type = self.eval_expr(node.obj_expr)
+            obj_ptr, obj_type = self.struct_base(obj_ptr, obj_type, node)
             if not (isinstance(obj_type, tuple) and obj_type[0] == "struct"):
                 raise self.error(f"النوع '{type_to_arabic(obj_type)}' لا يملك حقولاً", node)
             struct_name = obj_type[1]
@@ -1953,6 +2040,14 @@ class CodeGenerator:
                 self.store_typed(val, var_type, info["ptr"])
             else:
                 self.declare_var(node.var_name, val, var_type)
+
+        elif isinstance(node, DerefAssignNode):
+            # القيمة أولاً ثم الخانة، كسائر صور الإسناد
+            val, val_type = self.eval_expr(node.value_expr)
+            if contains_call(node.target):
+                val = self.materialize(val, val_type)
+            slot, slot_type = self.deref_slot(node.target)
+            self.store_typed(self.coerce(val, val_type, slot_type, node), slot_type, slot)
 
         elif isinstance(node, IndexAssignNode):
             # اسم[حجم] = [عناصر]: الصيغة القديمة لتعريف مصفوفة إن لم يكن الاسم حاوية يُسند إلى عنصرها
