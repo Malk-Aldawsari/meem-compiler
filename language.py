@@ -19,7 +19,7 @@ from . import lexer
 LANGUAGE_INFO_VERSION = 1
 
 # ما يدعمه سطر الأوامر مما يعتمد عليه المحرر (يتحقق منه قبل استعمال الخيار)
-FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix")
+FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-mem")
 
 
 class Keyword:

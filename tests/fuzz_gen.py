@@ -72,14 +72,20 @@ class Cell:
         self.v = v; self.dead = False; _cells.append(self)
 _cells = []
 def new(v): return Cell(v.copy() if isinstance(v, St) else v)      # الهيكل يُنسخ بالقيمة إلى الخانة
+MEM_BUG = None      # في برامج --debug-mem ذات الخطأ المزروع: فك أو تحرير خانة محرَّرة خطأ تشغيل متوقَّع
+_mem_error = []     # صنف خطأ الذاكرة الذي أنهى المرجع ("استعمال" أو "مزدوج")
 def cell(p):
-    # فك المؤشر: الفارغ خطأ تشغيل. خانة محرَّرة هنا خلل في المولّد نفسه (البرامج السليمة لا تفكها)
+    # فك المؤشر: الفارغ خطأ تشغيل. خانة محرَّرة خلل في المولّد نفسه، إلا في البرامج ذات الخطأ المزروع
     if p is None: raise RuntimeErrorExit()
-    if p.dead: raise AssertionError("المرجع فكّ خانة محرَّرة")
+    if p.dead:
+        if not MEM_BUG: raise AssertionError("المرجع فكّ خانة محرَّرة")
+        _mem_error.append("استعمال"); raise RuntimeErrorExit()
     return p
 def free(p):
     if p is None: raise RuntimeErrorExit()
-    if p.dead: raise AssertionError("المرجع حرّر خانة مرتين")
+    if p.dead:
+        if not MEM_BUG: raise AssertionError("المرجع حرّر خانة مرتين")
+        _mem_error.append("مزدوج"); raise RuntimeErrorExit()
     p.dead = True
 def fmt(x):
     if x is None: return "لاشيء"
@@ -110,6 +116,7 @@ class Gen:
     def __init__(self, seed):
         self.r = random.Random(seed)
         self.seed = seed
+        self.mem_bug = None         # "مزدوج" / "قراءة" / "كتابة": خطأ ذاكرة مزروع في آخر قسم المؤشرات
         self.vars = {"int": [], "float": [], "bool": [], "str": [], "list": [], "dict": [], "sdict": [],
                      "struct": [], "flist": [], "array": []}
         self.array_size = {}
@@ -833,8 +840,24 @@ class Gen:
             for v in state:
                 self.emit(0, f"اطبع({v})", f"out({v})")
             self.emit(0, f"اطبع({plist}, {head})", f"out({plist}, {head})")
+            if self.mem_bug:
+                # خطأ ذاكرة عبر اسم آخر: غير معرَّف في الوضع العادي، ويكشفه --debug-mem دائماً
+                a, b2 = self.name("خا"), self.name("خب")
+                e, pe = self.int_e(1)
+                self.emit(0, f"{a} = جديد({e})", f"{a} = new({pe})")
+                self.emit(0, f"{b2} = {a}", f"{b2} = {a}")
+                self.emit(0, f"اطبع(محتوى({b2}))", f"out(cell({b2}).v)")
+                self.emit(0, f"حرر({a})", f"free({a}); {a} = None")
+                self.emit(0, 'اطبع("قبل خطأ الذاكرة")', 'out("قبل خطأ الذاكرة")')
+                if self.mem_bug == "مزدوج":
+                    self.emit(0, f"حرر({b2})", f"free({b2})")
+                elif self.mem_bug == "قراءة":
+                    self.emit(0, f"اطبع(محتوى({b2}))", f"out(cell({b2}).v)")
+                else:
+                    self.emit(0, f"محتوى({b2}) += 1", f"cell({b2}).v = add(cell({b2}).v, 1)")
+                self.emit(0, 'اطبع("لا يُطبع")', 'out("لا يُطبع")')
             # خطأ واحد معرَّف السلوك في الوضع العادي (رمز 3): يُقارن ما طُبع قبله ورمز الخروج
-            if r.random() < 0.15:
+            elif r.random() < 0.15:
                 empty = names(lambda x: state[x][0] == "فارغ")
                 live = names(alive)
                 kind = r.choice(["فك", "حرر", "بعد_حرر"])
@@ -876,16 +899,23 @@ class Gen:
         return "\n".join(self.lang) + "\n", PRELUDE + "\n".join(self.py) + "\n"
 
 
-def generate(seed, wrap=False):
-    """يرجع (برنامج لغتنا، البرنامج المرجعي ببايثون) للبذرة. wrap: المرجع يلتف عند تجاوز الأعداد."""
-    source, reference = Gen(seed).program()
+def generate(seed, wrap=False, mem_bug=None):
+    """
+    يرجع (برنامج لغتنا، البرنامج المرجعي ببايثون) للبذرة. wrap: المرجع يلتف عند تجاوز الأعداد.
+    mem_bug ("مزدوج" / "قراءة" / "كتابة"): يزرع في آخر البرنامج خطأ ذاكرة عبر اسم آخر، للتشغيل بـ --debug-mem فقط.
+    """
+    gen = Gen(seed)
+    gen.mem_bug = mem_bug
+    source, reference = gen.program()
     if wrap:
         reference = reference.replace("WRAP = False", "WRAP = True", 1)
+    if mem_bug:
+        reference = reference.replace("MEM_BUG = None", "MEM_BUG = True", 1)
     return source, reference
 
 
-def run_reference(py_source):
-    """ينفّذ البرنامج المرجعي ويرجع (الناتج، رمز الخروج المتوقع من مجمّعنا)."""
+def run_reference_full(py_source):
+    """ينفّذ البرنامج المرجعي ويرجع (الناتج، رمز الخروج المتوقع، معلومات الذاكرة)."""
     env = {}
     code = 0
     try:
@@ -894,7 +924,17 @@ def run_reference(py_source):
         if type(e).__name__ != "RuntimeErrorExit":
             raise
         code = 3
-    return "".join(env["_out"]), code
+    cells = env.get("_cells", [])
+    memory = {
+        "total": len(cells), "live": sum(not c.dead for c in cells),
+        "error": (env.get("_mem_error") or [None])[0],
+    }
+    return "".join(env["_out"]), code, memory
+
+
+def run_reference(py_source):
+    """ينفّذ البرنامج المرجعي ويرجع (الناتج، رمز الخروج المتوقع من مجمّعنا)."""
+    return run_reference_full(py_source)[:2]
 
 
 if __name__ == "__main__":

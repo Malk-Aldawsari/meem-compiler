@@ -99,6 +99,24 @@ class ToolTests(unittest.TestCase):
         self.assertIn("لا حاجة لإصلاح", out)
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "قديم_مصحح_مصحح.م")))
 
+    def test_debug_mem_does_not_change_sound_programs(self):
+        """برامج المؤشرات المرجعية تعطي الناتج ورمز الخروج نفسيهما مع --debug-mem (والتقرير على stderr)."""
+        folder = os.path.join(PROJECT_ROOT, "my_compiler", "tests", "programs", "مؤشرات")
+        checked = 0
+        for name in sorted(os.listdir(folder)):
+            if not name.endswith(".م") or os.path.exists(os.path.join(folder, name[:-2] + ".args")):
+                continue
+            path = os.path.join(folder, name)
+            plain_code, plain_out, _ = run(path)
+            code, out, err = run(path, "--debug-mem")
+            self.assertEqual((code, out), (plain_code, plain_out), name)
+            if code == 0:
+                self.assertIn("[ذاكرة]", err, name)
+            else:
+                self.assertNotIn("[ذاكرة]", err, name)      # لا تقرير عند خطأ تشغيل
+            checked += 1
+        self.assertGreaterEqual(checked, 10)
+
     def test_fix_refuses_programs_with_errors(self):
         with open(self.path, "w", encoding="utf-8") as f:
             f.write("م[2] = [1, 2]\nاطبع(غير_معرف)\n")

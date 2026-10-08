@@ -37,6 +37,7 @@ USAGE = """خطأ: يرجى تحديد الملف المصدر. مثال:
   --emit-ir    حفظ كود LLVM IR الوسيط في ملف بجانب المصدر (امتداده .ll)
   --full-buffered  عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب (أسرع قليلاً للمخرجات الضخمة)
   --wrap-overflow   التفاف ناتج + و - و * عند تجاوز حدود 64 بت، بدل إيقاف البرنامج بخطأ تشغيل (الافتراضي)
+  --debug-mem       كشف أخطاء المؤشرات وقت التشغيل: التحرير المزدوج، الاستعمال بعد التحرير، وتقرير بما لم يُحرَّر
   --strict     معاملة كل تحذير كخطأ يمنع التنفيذ
   --fix        كتابة نسخة من الملف بالصيغ الجديدة بدل القديمة في ملف مجاور (اسم_مصحح.م)؛ الأصل لا يُمسّ
   --check      فحص الملف (لفظياً ونحوياً ودلالياً) دون تنفيذه؛ رمز الخروج 0 إن خلا من الأخطاء و2 إن وُجدت
@@ -170,6 +171,7 @@ def run():
     line_buffered = "--full-buffered" not in args
     # كشف تجاوز الأعداد مفعّل افتراضياً (--check-overflow مقبول للتوافق ولا أثر له)
     check_overflow = "--wrap-overflow" not in args
+    debug_mem = "--debug-mem" in args
     as_json = "--json" in args
     strict = "--strict" in args
     positional = [a for a in args if not a.startswith("--")]
@@ -218,7 +220,7 @@ def run():
             sys.stderr.flush()
 
         # 4. توليد كود LLVM IR وتنفيذه
-        codegen = CodeGenerator(code_text, check_overflow=check_overflow)
+        codegen = CodeGenerator(code_text, check_overflow=check_overflow, debug_mem=debug_mem)
         ir_path = os.path.splitext(source_file)[0] + ".ll" if emit_ir else None
         result_code = codegen.compile_and_run(ast_nodes, emit_ir_path=ir_path, line_buffered=line_buffered)
         sys.exit(result_code)

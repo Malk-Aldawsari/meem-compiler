@@ -9,6 +9,7 @@
 """
 
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -26,10 +27,11 @@ class ReferenceTooSlow(Exception):
     pass
 
 
-def run_reference_limited(reference):
-    """ينفّذ المرجع بمهلة زمنية حيث يتوفر ذلك (غير ويندوز)."""
+def run_reference_limited(reference, full=False):
+    """ينفّذ المرجع بمهلة زمنية حيث يتوفر ذلك (غير ويندوز). full: مع معلومات الذاكرة (للوضع --debug-mem)."""
+    run = fuzz_gen.run_reference_full if full else fuzz_gen.run_reference
     if not hasattr(signal, "setitimer"):
-        return fuzz_gen.run_reference(reference)
+        return run(reference)
 
     def too_slow(*_):
         raise ReferenceTooSlow()
@@ -37,7 +39,7 @@ def run_reference_limited(reference):
     previous = signal.signal(signal.SIGALRM, too_slow)
     signal.setitimer(signal.ITIMER_REAL, REFERENCE_TIME_LIMIT)
     try:
-        result = fuzz_gen.run_reference(reference)
+        result = run(reference)
     except MemoryError:
         raise ReferenceTooSlow()
     finally:
@@ -85,6 +87,45 @@ def run_compiler(source, *options):
 # بذور فيها تجاوز لحدود 64 بت: تُشغَّل أيضاً بوضع الالتفاف (--wrap-overflow)
 WRAP_SEEDS = (1, 15, 21, 35, 42, 49)
 
+MEM_REPORT = re.compile(r"\[ذاكرة\] (?:خانات لم تُحرَّر: (\d+) من (\d+)|كل الخانات حُرّرت \(عددها (\d+)\)|(لم تُنشأ أي خانة))")
+MEM_ERRORS = {"استعمال": "استعمال مؤشر بعد تحريره", "مزدوج": "تحرير مزدوج"}
+
+
+def memory_mismatch(seed, mem_bug=None):
+    """
+    يشغّل البذرة بـ --debug-mem ويقارنها بالنموذج المرجعي: الناتج ورمز الخروج، ثم عدد الخانات المنشأة وغير
+    المحرَّرة في تقرير الذاكرة (برنامج انتهى طبيعياً) أو صنف رسالة خطأ الذاكرة (خطأ مزروع).
+    يرجع وصف الاختلاف، أو None إن طابق، أو "skip" إن كان المرجع بطيئاً.
+    """
+    source, reference = fuzz_gen.generate(seed, mem_bug=mem_bug)
+    try:
+        expected_out, expected_code, memory = run_reference_limited(reference, full=True)
+    except ReferenceTooSlow:
+        return "skip"
+    out, code, err, findings = run_compiler(source, "--debug-mem")
+    if findings:
+        return "اختلاف أنواع بين المحلل والمولّد (وضع الظل)"
+    if (out, code) != (expected_out, expected_code):
+        return f"الناتج أو رمز الخروج يخالف المرجع ({code} والمتوقع {expected_code})"
+    if code == 0:
+        m = MEM_REPORT.search(err)
+        if m is None:
+            return "لا تقرير ذاكرة في stderr"
+        if m.group(4):
+            live, total = 0, 0
+        elif m.group(3):
+            live, total = 0, int(m.group(3))
+        else:
+            live, total = int(m.group(1)), int(m.group(2))
+        if (live, total) != (memory["live"], memory["total"]):
+            return (f"تقرير الذاكرة: {live} غير محرَّرة من {total}، "
+                    f"والنموذج: {memory['live']} من {memory['total']}")
+    elif memory["error"] and MEM_ERRORS[memory["error"]] not in err:
+        return f"المتوقع خطأ «{MEM_ERRORS[memory['error']]}» ولم يظهر"
+    elif not memory["error"] and any(text in err for text in MEM_ERRORS.values()):
+        return "خطأ ذاكرة لم يتوقعه النموذج"
+    return None
+
 
 class DifferentialTests(unittest.TestCase):
     def test_random_programs_match_python_reference(self):
@@ -92,6 +133,25 @@ class DifferentialTests(unittest.TestCase):
 
     def test_wrapping_overflow_matches_reference(self):
         self.compare(WRAP_SEEDS, wrap=True)
+
+    def test_debug_mem_matches_reference(self):
+        """--debug-mem لا يغيّر ناتج البرامج السليمة، وتقريره يطابق عدد خانات النموذج."""
+        for seed in selected_seeds():
+            with self.subTest(seed=seed):
+                problem = memory_mismatch(seed)
+                if problem == "skip":
+                    self.skipTest("المرجع بطيء لهذه البذرة")
+                self.assertIsNone(problem, f"البذرة {seed} مع --debug-mem: {problem}")
+
+    def test_debug_mem_catches_planted_bugs(self):
+        """خطأ ذاكرة مزروع عبر اسم آخر (تحرير مزدوج، قراءة أو كتابة بعد التحرير) يُكشف دائماً."""
+        for seed in selected_seeds():
+            mem_bug = ("مزدوج", "قراءة", "كتابة")[seed % 3]
+            with self.subTest(seed=seed, mem_bug=mem_bug):
+                problem = memory_mismatch(seed, mem_bug)
+                if problem == "skip":
+                    self.skipTest("المرجع بطيء لهذه البذرة")
+                self.assertIsNone(problem, f"البذرة {seed} بخطأ مزروع «{mem_bug}»: {problem}")
 
     def compare(self, seeds, wrap):
         options = ("--wrap-overflow",) if wrap else ()
