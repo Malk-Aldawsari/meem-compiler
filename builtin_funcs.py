@@ -477,6 +477,21 @@ class Copy(Builtin):
         return cg.emit_deep_copy(val, t, node), t
 
 
+@register
+class Fatal(Builtin):
+    names = ("خطا_قاتل",)
+    usage = "خطا_قاتل(الرسالة)"
+    summary = "ينهي البرنامج بخطأ تشغيل (رمز الخروج 3) برسالته: لخطأ المبرمج الذي لا يُكمَل بعده"
+
+    def check(self, an, node, arg_types):
+        _require(an, node, 1, arg_types[0], "str", "نصاً (رسالة الخطأ)")
+
+    def emit(self, cg, node):
+        message, _ = cg.eval_expr(node.args[0])
+        cg.emit_runtime_error(node, "%s", [cg.printable_str(message)])
+        return None, "void"
+
+
 # ===================================================================
 #  المؤشرات: خانات على الكومة تُنشأ بـ جديد وتُحرَّر بـ حرر (انظر docs/pointers.md)
 # ===================================================================

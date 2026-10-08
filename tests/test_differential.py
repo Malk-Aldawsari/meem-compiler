@@ -110,8 +110,8 @@ def memory_mismatch(seed, mem_bug=None):
     if code == 0:
         m = MEM_REPORT.search(err)
         if m is None:
-            return "لا تقرير ذاكرة في stderr"
-        if m.group(4):
+            live, total = 0, 0          # برنامج لم يحجز أي خانة: لا تقرير
+        elif m.group(4):
             live, total = 0, 0
         elif m.group(3):
             live, total = 0, int(m.group(3))

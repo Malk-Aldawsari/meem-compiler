@@ -18,6 +18,7 @@
 
 import ctypes
 import os
+import sys
 import threading
 from llvmlite import ir, binding
 from .ast_nodes import (
@@ -57,6 +58,38 @@ FAST_COMPILE_BLOCK_THRESHOLD = 5000
 # عقدتها ويكتب الاختلافات في الملف، دون أي تغيير في الكود المولَّد. تضبطه الاختبارات.
 SHADOW_REPORT_ENV = "MY_COMPILER_SHADOW"
 _MISSING = object()
+
+
+# أسماء مكتبة C ومكتبة الرياضيات: محمّلتان مع العملية على كل المنصات، فلا يُعدّ تعذّر تحميلهما بالاسم خطأ
+C_RUNTIME_NAMES = ("c", "m")
+
+
+def c_library_candidates(name, platform, find_library):
+    """
+    ما يُجرَّب تحميله لاسم مكتبة في تصريح «خارجي»، بالترتيب. الاسم يُكتب بلا بادئة ولا امتداد ("m"، "sqlite3")
+    فيصلح على كل المنصات؛ أو مساراً أو اسم ملف كاملاً فيُستعمل كما هو.
+      * ما يجده النظام بهذا الاسم (ctypes.util.find_library) أولاً.
+      * ثم أسماء الملفات المعتادة على المنصة: lib<اسم>.so (لينكس)، lib<اسم>.dylib (ماك)، <اسم>.dll (ويندوز).
+      * "m" و "c": على ويندوز لا مكتبة رياضيات مستقلة (الدوال في ucrtbase.dll ثم msvcrt.dll)، وعلى ماك
+        كلتاهما في libSystem.
+    """
+    if "/" in name or "\\" in name or name.endswith((".so", ".dll", ".dylib")) or ".so." in name:
+        return [name]
+    candidates = []
+    found = find_library(name)
+    if found:
+        candidates.append(found)
+    if platform.startswith("win"):
+        if name in C_RUNTIME_NAMES:
+            candidates += ["ucrtbase.dll", "msvcrt.dll"]
+        candidates += [f"{name}.dll", f"lib{name}.dll"]
+    elif platform == "darwin":
+        if name in C_RUNTIME_NAMES:
+            candidates.append("/usr/lib/libSystem.B.dylib")
+        candidates.append(f"lib{name}.dylib")
+    else:
+        candidates.append(f"lib{name}.so")
+    return list(dict.fromkeys(candidates))
 
 
 def contains_call(node):
@@ -1050,7 +1083,9 @@ class CodeGenerator:
             elif op == "/": return b.fdiv(left_val, right_val, name="fdiv_tmp"), "float"
             elif op == "%": return b.frem(left_val, right_val, name="frem_tmp"), "float"
             elif op in (">", "<", ">=", "<=", "==", "!="):
-                return b.fcmp_ordered(op, left_val, right_val, name="fcmp_tmp"), "bool"
+                # «ليس عدداً» (NaN) لا يساوي شيئاً ولا نفسه: != صواب معه، وبقية المقارنات خطاء (IEEE 754)
+                compare = b.fcmp_unordered if op == "!=" else b.fcmp_ordered
+                return compare(op, left_val, right_val, name="fcmp_tmp"), "bool"
 
         raise self.error(
             f"العملية '{op}' غير مدعومة للأنواع '{type_to_arabic(left_type)}' و '{type_to_arabic(right_type)}'",
@@ -1187,13 +1222,19 @@ class CodeGenerator:
                     length=len("خارجي"), file=file_label,
                 )
             if library and library not in loaded:
-                looks_like_path = "/" in library or "\\" in library or ".so" in library or library.endswith(".dll")
-                path = library if looks_like_path else ctypes.util.find_library(library)
+                last_error = "لم يجدها النظام بهذا الاسم"
+                for candidate in c_library_candidates(library, sys.platform, ctypes.util.find_library):
+                    try:
+                        binding.load_library_permanently(candidate)
+                        loaded[library] = candidate
+                        break
+                    except RuntimeError as e:
+                        last_error = str(e).strip()
+                if library not in loaded and library in C_RUNTIME_NAMES:
+                    loaded[library] = None      # مكتبة C والرياضيات محمّلتان مع العملية؛ فحص الرمز يحسم
                 try:
-                    if path is None:
-                        raise RuntimeError("لم يجدها النظام بهذا الاسم")
-                    binding.load_library_permanently(path)
-                    loaded[library] = path
+                    if library not in loaded:
+                        raise RuntimeError(last_error)
                 except RuntimeError as e:
                     raise fail(
                         f"المكتبة '{library}' المذكورة في تصريح الدالة الخارجية '{fnode.name}' غير موجودة "

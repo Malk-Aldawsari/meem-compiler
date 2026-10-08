@@ -187,6 +187,9 @@ class Loader:
         key = os.path.realpath(path)
         module = Module(key, path, code, is_main=is_main, is_std=is_std)
         module.display = os.path.basename(path) if is_main else self.shown(path)
+        if is_std:
+            # وحدة قياسية: تُذكر بعلامة ثابتة لا بمكان تثبيت المجمّع (المسار الكامل في path)
+            module.display = f"<stdlib>/{os.path.basename(path)}"
         self.modules[key] = module
         self.loading.append(module)
         try:
