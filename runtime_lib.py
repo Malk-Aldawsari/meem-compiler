@@ -247,6 +247,53 @@ def build_copy_fn(cg, t, name):
 #  النصوص
 # ===================================================================
 
+def _build_utf8_char_len(cg):
+    """
+    عدد بايتات الحرف الذي يبدأ عند المؤشر (والمؤشر ليس عند الصفر المنهي). تسلسل UTF-8 غير صالح أو ناقص
+    (بايت تتمة يتيم، بايت بدء لا تتبعه تتماته) طوله 1: يُعامل بايته حرفاً بديلاً. بايتات التتمة تُفحص واحداً
+    واحداً، والصفر المنهي ليس تتمة، فلا يُقرأ ما بعد نهاية النص.
+    """
+    f = FnBuilder(cg, "_utf8_char_len", I64, [I8P])
+    b = f.b
+    p = f.args[0]
+
+    def is_cont(k):
+        return b.icmp_unsigned("==", b.and_(b.load(b.gep(p, [I64(k)])), I8(0xC0)), I8(0x80))
+
+    def need(count):
+        # كل بايت يُقرأ فقط إن كان ما قبله تتمة صالحة (التقييم المختصر بالتفريع)
+        for k in range(1, count):
+            f.if_(b.not_(is_cont(k)), lambda: b.ret(I64(1)))
+        b.ret(I64(count))
+
+    b0 = b.load(p)
+    f.if_(b.icmp_unsigned("<", b0, I8(0x80)), lambda: b.ret(I64(1)))
+    f.if_(b.icmp_unsigned("<", b0, I8(0xC2)), lambda: b.ret(I64(1)))        # تتمة يتيمة، أو C0/C1
+    f.if_(b.icmp_unsigned("<", b0, I8(0xE0)), lambda: need(2))
+    f.if_(b.icmp_unsigned("<", b0, I8(0xF0)), lambda: need(3))
+    f.if_(b.icmp_unsigned("<", b0, I8(0xF5)), lambda: need(4))
+    b.ret(I64(1))
+    return f.fn
+
+
+def _build_utf8_len(cg):
+    """طول النص بعدد الأحرف (نقاط الترميز) لا البايتات."""
+    f = FnBuilder(cg, "_utf8_len", I64, [I8P])
+    b = f.b
+    s = f.args[0]
+    i_slot = f.var(I64, I64(0))
+    n_slot = f.var(I64, I64(0))
+
+    def body():
+        i = b.load(i_slot)
+        b.store(b.add(i, b.call(cg.runtime("utf8_char_len"), [b.gep(s, [i])])), i_slot)
+        b.store(b.add(b.load(n_slot), I64(1)), n_slot)
+
+    f.while_(lambda: b.icmp_unsigned("!=", b.load(b.gep(s, [b.load(i_slot)])), I8(0)), body)
+    b.ret(b.load(n_slot))
+    return f.fn
+
+
 def _build_utf8_offset(cg):
     """إزاحة البايت لبداية الحرف رقم n (أو طول النص بالبايتات إن كان n خارج النص)."""
     f = FnBuilder(cg, "_utf8_offset", I64, [I8P, I64])
@@ -255,26 +302,19 @@ def _build_utf8_offset(cg):
     i_slot = f.var(I64, I64(0))
     c_slot = f.var(I64, I64(0))
 
-    def byte_at_i():
-        return b.load(b.gep(s, [b.load(i_slot)]))
-
     def body():
-        is_start = b.icmp_unsigned("!=", b.and_(byte_at_i(), I8(0xC0)), I8(0x80))
+        i = b.load(i_slot)
+        f.if_(b.icmp_signed("==", b.load(c_slot), n), lambda: b.ret(i))
+        b.store(b.add(b.load(c_slot), I64(1)), c_slot)
+        b.store(b.add(i, b.call(cg.runtime("utf8_char_len"), [b.gep(s, [i])])), i_slot)
 
-        def on_char_start():
-            f.if_(b.icmp_signed("==", b.load(c_slot), n), lambda: b.ret(b.load(i_slot)))
-            b.store(b.add(b.load(c_slot), I64(1)), c_slot)
-
-        f.if_(is_start, on_char_start)
-        b.store(b.add(b.load(i_slot), I64(1)), i_slot)
-
-    f.while_(lambda: b.icmp_unsigned("!=", byte_at_i(), I8(0)), body)
+    f.while_(lambda: b.icmp_unsigned("!=", b.load(b.gep(s, [b.load(i_slot)])), I8(0)), body)
     b.ret(b.load(i_slot))
     return f.fn
 
 
 def _build_utf8_decode(cg):
-    """نقطة الترميز (Unicode) للحرف الذي يبدأ عند المؤشر."""
+    """نقطة الترميز للحرف الذي يبدأ عند المؤشر؛ بايت غير صالح يعطي الحرف البديل U+FFFD."""
     f = FnBuilder(cg, "_utf8_decode", I32, [I8P])
     b = f.b
     p = f.args[0]
@@ -286,10 +326,12 @@ def _build_utf8_decode(cg):
         return b.shl(b.and_(byte(k), I32(0x3F)), I32(shift))
 
     b0 = byte(0)
+    length = b.call(cg.runtime("utf8_char_len"), [p])
     f.if_(b.icmp_unsigned("<", b0, I32(0x80)), lambda: b.ret(b0))
-    f.if_(b.icmp_unsigned("<", b0, I32(0xE0)), lambda: b.ret(
+    f.if_(b.icmp_signed("==", length, I64(1)), lambda: b.ret(I32(0xFFFD)))
+    f.if_(b.icmp_signed("==", length, I64(2)), lambda: b.ret(
         b.or_(b.shl(b.and_(b0, I32(0x1F)), I32(6)), cont(1, 0))))
-    f.if_(b.icmp_unsigned("<", b0, I32(0xF0)), lambda: b.ret(
+    f.if_(b.icmp_signed("==", length, I64(3)), lambda: b.ret(
         b.or_(b.or_(b.shl(b.and_(b0, I32(0x0F)), I32(12)), cont(1, 6)), cont(2, 0))))
     b.ret(b.or_(b.or_(b.or_(b.shl(b.and_(b0, I32(0x07)), I32(18)), cont(1, 12)), cont(2, 6)), cont(3, 0)))
     return f.fn
@@ -604,8 +646,8 @@ def _build_parse_int(cg):
 
 def _build_latin_digits(cg):
     """
-    نسخة من النص وقد صارت أرقامه الهندية (٠–٩، بايتا UTF-8: D9 A0..A9) أرقاماً غربية، للتحويل إلى عدد أو
-    كسر. النص بلا أرقام هندية يُرجَع كما هو دون نسخ.
+    نسخة من النص وقد صارت أرقامه الهندية (٠–٩، بايتا UTF-8: D9 A0..A9) أرقاماً غربية والفاصلة العشرية
+    العربية (٫) نقطة، للتحويل إلى عدد أو كسر. النص بلا أرقام هندية يُرجَع كما هو دون نسخ.
     """
     f = FnBuilder(cg, "_latin_digits", I8P, [I8P])
     b = f.b
@@ -614,11 +656,12 @@ def _build_latin_digits(cg):
     found = f.var(ir.IntType(1), ir.IntType(1)(0))
 
     def is_digit_at(i):
+        """رقم هندي (D9 A0..A9) أو الفاصلة العشرية العربية ٫ (D9 AB)."""
         lead = b.icmp_unsigned("==", b.load(b.gep(s, [i])), I8(0xD9))
         # البايت التالي مقروء دائماً: s[i] ليس الصفر المنهي
         second = b.load(b.gep(s, [b.add(i, I64(1))]))
-        in_range = b.and_(b.icmp_unsigned(">=", second, I8(0xA0)), b.icmp_unsigned("<=", second, I8(0xA9)))
-        return b.and_(lead, in_range)
+        in_range = b.and_(b.icmp_unsigned(">=", second, I8(0xA0)), b.icmp_unsigned("<=", second, I8(0xAB)))
+        return b.and_(lead, b.and_(in_range, b.icmp_unsigned("!=", second, I8(0xAA))))
 
     def scan():
         i = b.load(i_slot)
@@ -640,7 +683,8 @@ def _build_latin_digits(cg):
         b.cbranch(is_digit_at(i), digit_bb, plain_bb)
         b.position_at_end(digit_bb)
         second = b.load(b.gep(s, [b.add(i, I64(1))]))
-        b.store(b.add(b.sub(second, I8(0xA0)), I8(ord("0"))), b.gep(out, [j]))
+        as_digit = b.add(b.sub(second, I8(0xA0)), I8(ord("0")))
+        b.store(b.select(b.icmp_unsigned("==", second, I8(0xAB)), I8(ord(".")), as_digit), b.gep(out, [j]))
         b.store(b.add(i, I64(2)), i_slot)
         b.branch(next_bb)
         b.position_at_end(plain_bb)
@@ -661,6 +705,8 @@ RUNTIME_BUILDERS = {
     "str_dup": _build_str_dup,
     "fmt_double": _build_fmt_double,
     "parse_int": _build_parse_int,
+    "utf8_char_len": _build_utf8_char_len,
+    "utf8_len": _build_utf8_len,
     "utf8_offset": _build_utf8_offset,
     "utf8_decode": _build_utf8_decode,
     "str_char_at": _build_str_char_at,

@@ -157,7 +157,6 @@ class CodeGenerator:
         self.current_ret_type = None
         self.current_node = None
         self.dict_helpers = {}
-        self._utf8_len_fn = None
         self._read_line_fn = None
         self._externs = {}
         self._runtime_fns = {}
@@ -527,40 +526,7 @@ class CodeGenerator:
 
     def get_utf8_len_fn(self):
         """طول النص بعدد الأحرف (وليس البايتات) — مهم للنصوص العربية."""
-        if self._utf8_len_fn is not None:
-            return self._utf8_len_fn
-        fn = ir.Function(self.module, ir.FunctionType(I64, [I8P]), name="_utf8_len")
-        b = ir.IRBuilder(fn.append_basic_block("entry"))
-        s = fn.args[0]
-        i_slot = b.alloca(I64)
-        n_slot = b.alloca(I64)
-        b.store(I64(0), i_slot)
-        b.store(I64(0), n_slot)
-        cond_bb = fn.append_basic_block("cond")
-        body_bb = fn.append_basic_block("body")
-        cont_bb = fn.append_basic_block("cont")
-        end_bb = fn.append_basic_block("end")
-        b.branch(cond_bb)
-
-        b.position_at_end(cond_bb)
-        iv = b.load(i_slot)
-        ch = b.load(b.gep(s, [iv]))
-        b.cbranch(b.icmp_unsigned("==", ch, I8(0)), end_bb, body_bb)
-
-        b.position_at_end(body_bb)
-        is_cont = b.icmp_unsigned("==", b.and_(ch, I8(0xC0)), I8(0x80))
-        inc = b.select(is_cont, I64(0), I64(1))
-        b.store(b.add(b.load(n_slot), inc), n_slot)
-        b.branch(cont_bb)
-
-        b.position_at_end(cont_bb)
-        b.store(b.add(iv, I64(1)), i_slot)
-        b.branch(cond_bb)
-
-        b.position_at_end(end_bb)
-        b.ret(b.load(n_slot))
-        self._utf8_len_fn = fn
-        return fn
+        return self.runtime("utf8_len")
 
     def float_text(self, val):
         """نص الكسر بأقصر تمثيل يعود للقيمة نفسها (انظر runtime_lib._fmt_double)."""
@@ -2362,7 +2328,6 @@ class CodeGenerator:
         cond_bb = self.current_func.append_basic_block("str_cond")
         body_bb = self.current_func.append_basic_block("str_body")
         step_bb = self.current_func.append_basic_block("str_step")
-        skip_bb = self.current_func.append_basic_block("str_skip")
         after_bb = self.current_func.append_basic_block("str_after")
         b.branch(cond_bb)
 
@@ -2381,18 +2346,12 @@ class CodeGenerator:
         if not self.builder.block.is_terminated:
             self.builder.branch(step_bb)
 
-        # الحرف التالي: بايت واحد على الأقل، ثم بايتات التتمة (10xxxxxx) إن وُجدت
+        # الحرف التالي: طول الحرف الحالي بالبايتات (1 لبايت غير صالح، فلا يُتجاوز الصفر المنهي)
         b = self.builder
         b.position_at_end(step_bb)
-        b.store(b.add(b.load(pos), I64(1)), pos)
-        b.branch(skip_bb)
-        b.position_at_end(skip_bb)
-        more_bb = self.current_func.append_basic_block("str_more")
-        nxt = b.load(b.gep(text, [b.load(pos)]))
-        b.cbranch(b.icmp_unsigned("==", b.and_(nxt, I8(0xC0)), I8(0x80)), more_bb, cond_bb)
-        b.position_at_end(more_bb)
-        b.store(b.add(b.load(pos), I64(1)), pos)
-        b.branch(skip_bb)
+        here = b.load(pos)
+        b.store(b.add(here, b.call(self.runtime("utf8_char_len"), [b.gep(text, [here])])), pos)
+        b.branch(cond_bb)
 
         b.position_at_end(after_bb)
 
