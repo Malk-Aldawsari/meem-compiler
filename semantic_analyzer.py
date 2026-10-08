@@ -221,10 +221,7 @@ class SemanticAnalyzer:
             result = self.analyze(node)
             if isinstance(node, (AssignNode, ConstAssignNode)):
                 self.assigned.add(node.var_name)
-                # الشجرة المنوَّعة: نوع المتغير بعد هذا الإسناد
-                symbol = self.current_scope.lookup(node.var_name)
-                if symbol is not None:
-                    node.sem_var_type = symbol.type
+                self.annotate_variable(node)
             return result
         except CompilerError as e:
             self.errors.append(e)
@@ -232,6 +229,12 @@ class SemanticAnalyzer:
             if isinstance(node, (AssignNode, ConstAssignNode)):
                 self.assigned.add(node.var_name)
             return None
+
+    def annotate_variable(self, node):
+        """الشجرة المنوَّعة: نوع المتغير بعد جملة الإسناد (يقرؤه المولّد لتعريف المتغير وتحويل القيمة)."""
+        symbol = self.current_scope.lookup(node.var_name)
+        if symbol is not None:
+            node.sem_var_type = symbol.type
 
     def is_pure_builtin_call(self, node):
         if not isinstance(node, FuncCallNode):
@@ -1015,7 +1018,9 @@ class SemanticAnalyzer:
         array_form = getattr(node, "array_form", None)
         if array_form is not None:
             existing = self.current_scope.lookup(node.var_name)
-            if index_assign_is_array_form(existing.type if existing else None):
+            # الشجرة المنوَّعة: قرار الصيغة (تعريف مصفوفة أم إسناد إلى عنصر) يُعلَّق للمولّد
+            node.sem_array_form = index_assign_is_array_form(existing.type if existing else None)
+            if node.sem_array_form:
                 count = len(array_form.value_expr.elements)
                 name_at = VarNode(node.var_name, line=node.line,
                                   column=max(1, node.column - len(node.var_name)))
@@ -1026,6 +1031,7 @@ class SemanticAnalyzer:
                 )
                 result = self.analyze(array_form)
                 self.assigned.add(node.var_name)
+                self.annotate_variable(array_form)
                 defined = self.current_scope.lookup(node.var_name)
                 self.fixes.append({
                     "line": node.line, "name": node.var_name,
@@ -1486,6 +1492,7 @@ class SemanticAnalyzer:
                     f"الدالة '{func['name']}' يجب أن تُرجع قيمة من النوع '{type_to_arabic(ret)}'", node,
                     hint="اكتب: ارجع القيمة", length=len("ارجع"),
                 )
+            node.sem_ret_type = ret
             return None
         # النوع المتوقع للقيمة المرجعة: المصرّح به كاملاً، أو ما استُنتج من 'ارجع' سابقة في هذه النسخة
         expected = func["node"].return_types.get(func["key"]) if isinstance(ret, tuple) else None
@@ -1501,12 +1508,15 @@ class SemanticAnalyzer:
             return None
         if isinstance(ret, tuple):
             self.check_container_return(func, ret, vt, node)
+            # الشجرة المنوَّعة: نوع إرجاع هذه النسخة من الدالة كما تحدّد عند هذه الجملة
+            node.sem_ret_type = func["node"].return_types[func["key"]]
             return None
         self.check_assignable(
             ret, vt, node.value_expr,
             f"نوع القيمة المرجعة '{type_to_arabic(vt)}' لا يطابق نوع الإرجاع المعلن '{type_to_arabic(ret)}' "
             f"للدالة '{func['name']}'",
         )
+        node.sem_ret_type = ret
         return None
 
     def check_container_return(self, func, spec, vt, node):
@@ -1682,6 +1692,8 @@ class SemanticAnalyzer:
             return UNKNOWN if isinstance(ret_spec, tuple) else ret_spec
 
         key = tuple(resolved)
+        # الشجرة المنوَّعة: نسخة الدالة التي يستدعيها هذا الموضع (أنواع معاملاتها بعد التحويل)
+        node.sem_instance = key
         if key not in info["instances"]:
             info["instances"][key] = "analyzing"
             errors_before = len(self.errors)

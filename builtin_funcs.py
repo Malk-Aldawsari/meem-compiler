@@ -214,7 +214,7 @@ class Append(Builtin):
                 f"'اضف' تعمل مع القوائم فقط لكن وُجد النوع '{type_to_arabic(list_type)}'", node,
             )
         elem_type = list_type[1]
-        v_val, v_type = cg.eval_expected(node.args[1], elem_type)
+        v_val, v_type = cg.eval_expr(node.args[1])
         v_val = cg.coerce(v_val, v_type, elem_type, node)
         elem_llvm_ty = get_llvm_type(elem_type)
         b = cg.builder

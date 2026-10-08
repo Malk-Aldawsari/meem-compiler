@@ -33,9 +33,7 @@ from .diagnostics import (
 )
 from .values import get_llvm_type, StringPool, create_utf8_encode_func, dict_header_type
 from .symbol_table import SymbolTable
-from .lang_types import (
-    ARABIC_TYPES, SCALAR_ARABIC_TYPES, DICT_KEY_TYPES, type_to_arabic, index_assign_is_array_form,
-)
+from .lang_types import DICT_KEY_TYPES, type_to_arabic
 from .builtin_funcs import resolve_builtin, is_range_call
 from .runtime_lib import (
     RUNTIME_BUILDERS, FLOAT_TEXT_SIZE, PARSE_INVALID, PARSE_OVERFLOW, build_copy_fn, emit_new_list,
@@ -50,9 +48,12 @@ INT64_MIN = -(2 ** 63)
 FAST_COMPILE_BLOCK_THRESHOLD = 5000
 
 
-# وضع الظل (الخطوة أ من إعادة هيكلة «الشجرة المنوَّعة»): إن ضُبط هذا المتغير بمسار ملف، يقارن
-# المولّد النوع الذي يستنتجه لكل تعبير بالنوع الذي علّقه المحلل الدلالي على العقدة (sem_type)
-# ويكتب الاختلافات في الملف، دون أي تغيير في الكود المولَّد. تضبطه الاختبارات.
+# الشجرة المنوَّعة: المحلل الدلالي يعلّق على الشجرة كل نوع يُقرَّر (sem_type للتعبير، sem_var_type
+# للمتغير بعد الإسناد، sem_item_type لمتغير الحلقة، sem_instance لنسخة الدالة المستدعاة،
+# sem_ret_type عند 'ارجع')، والمولّد يقرؤها ولا يقرر نوعاً بنفسه. ما يرجعه المولّد مع كل قيمة
+# هو نوع المعاملات الذي اختار به التعليمة.
+# وضع الظل: إن ضُبط هذا المتغير بمسار ملف، يقارن المولّد نوع كل قيمة ولّدها بتعليق المحلل على
+# عقدتها ويكتب الاختلافات في الملف، دون أي تغيير في الكود المولَّد. تضبطه الاختبارات.
 SHADOW_REPORT_ENV = "MY_COMPILER_SHADOW"
 _MISSING = object()
 
@@ -124,10 +125,6 @@ def run_with_big_stack(cfunc):
     return result[0] if result else 1
 
 
-def get_llvm_type_safe(t):
-    return get_llvm_type(t)
-
-
 class CodeGenerator:
     def __init__(self, source_code: str = "", check_overflow: bool = True):
         # + و - و * والسالب تُفحص وتُنهي البرنامج بخطأ تشغيل عند تجاوز 64 بت؛
@@ -156,6 +153,7 @@ class CodeGenerator:
         self._runtime_fns = {}
         self._copy_fns = {}
         self._runtime_fail_fn = None
+        self._materialized = {}
         self.shadow_path = os.environ.get(SHADOW_REPORT_ENV)
         self.shadow_findings = {}       # (السطر، العمود، نوع العقدة، الصنف) -> وصف
         self.shadow_checked = 0
@@ -378,28 +376,31 @@ class CodeGenerator:
 
     def materialize_type(self, t):
         """يحوّل نوعاً من المحلل الدلالي إلى نوع المولّد (الهياكل تحمل نوع LLVM كعنصر خامس)."""
-        if isinstance(t, tuple):
+        if not isinstance(t, tuple):
+            return t
+        cached = self._materialized.get(t)
+        if cached is None:
             if t[0] == "struct":
                 field_types = tuple(self.materialize_type(x) for x in t[3])
                 llvm_ty = ir.LiteralStructType([get_llvm_type(x) for x in field_types])
-                return ("struct", t[1], tuple(t[2]), field_types, llvm_ty)
-            if t[0] == "array":
-                return ("array", self.materialize_type(t[1]), t[2])
-            if t[0] in ("list", "dict"):
-                return (t[0],) + tuple(self.materialize_type(x) for x in t[1:])
-        return t
+                cached = ("struct", t[1], tuple(t[2]), field_types, llvm_ty)
+            elif t[0] == "array":
+                cached = ("array", self.materialize_type(t[1]), t[2])
+            elif t[0] in ("list", "dict"):
+                cached = (t[0],) + tuple(self.materialize_type(x) for x in t[1:])
+            else:
+                cached = t
+            self._materialized[t] = cached
+        return cached
 
-    def function_return_type(self, func_name, fnode, version_key):
-        scalar = SCALAR_ARABIC_TYPES.get(fnode.return_type)
-        if scalar is not None:
-            return scalar
-        inferred = fnode.return_types.get(version_key)
-        if inferred is None:
+    def sem(self, node, attr="sem_type"):
+        """نوع علّقه المحلل الدلالي على العقدة، بصيغة المولّد."""
+        t = getattr(node, attr, _MISSING)
+        if t is _MISSING:
             raise self.error(
-                f"تعذّر تحديد نوع ما تُرجعه الدالة '{func_name}'", fnode,
-                hint="تأكد أن الدالة تُرجع قيمة من نوعها المعلن في كل المسارات.",
+                f"عقدة '{type(node).__name__}' بلا نوع من المحلل الدلالي ({attr})", node, kind=PHASE_INTERNAL,
             )
-        return self.materialize_type(inferred)
+        return self.materialize_type(t)
 
     def materialize(self, val, vtype):
         """ينسخ قيمة مركّبة (هيكل/مصفوفة) إلى موضع مؤقت مستقل عن الحاوية التي أُخذت منها."""
@@ -409,110 +410,47 @@ class CodeGenerator:
         self.builder.store(self.builder.load(val), tmp)
         return tmp
 
-    def eval_all(self, nodes, expected=None):
+    def eval_all(self, nodes):
         """
         يقيّم عدة تعابير بالترتيب (وسائط، عناصر قائمة...). القيمة المركّبة تُمثَّل بمؤشر إلى موضعها،
         وقد يكون داخل مخزن قائمة أو قاموس؛ فإن كان في التعابير التالية استدعاء (قد يكبّر الحاوية
         فيتحرك مخزنها) ننسخها الآن، كي لا نقرأ لاحقاً من ذاكرة محرَّرة.
-        expected: النوع المتوقع لكل تعبير (أو None)، انظر eval_expected.
         """
         results = []
         for i, node in enumerate(nodes):
-            val, vtype = self.eval_expected(node, expected[i] if expected else None)
+            val, vtype = self.eval_expr(node)
             if self.is_aggregate(vtype) and contains_call(nodes[i + 1:]):
                 val = self.materialize(val, vtype)
             results.append((val, vtype))
         return results
 
     # ===================================================================
-    #  الأنواع المصرّح بها والنوع المتوقع للقوائم والقواميس الحرفية
-    #  (يطابق منطق semantic_analyzer.analyze_expected: نفس المواضع ونفس القواعد)
+    #  القوائم والقواميس والمصفوفات الحرفية: نوعها (ومنه نوع عناصرها) هو ما علّقه المحلل الدلالي
+    #  ([] و {} بلا عناصر، أعداد حيث يُنتظر كسر، قائمة حرفية حيث تُنتظر مصفوفة)
     # ===================================================================
 
-    def annotation_type(self, texpr):
-        """نوع المولّد لتصريح مكتوب (عدد، قائمة[عدد]...) إن كان محدداً بالكامل، وإلا None."""
-        if texpr is None:
-            return None
-        args = getattr(texpr, "args", ())
-        if not args:
-            scalar = SCALAR_ARABIC_TYPES.get(texpr)
-            return scalar if scalar not in ("void", "none") else None
-        inner = [a if isinstance(a, int) else self.annotation_type(a) for a in args]
-        if any(t is None for t in inner):
-            return None
-        kind = ARABIC_TYPES.get(texpr.base)
-        if kind in ("list", "dict", "array"):
-            return (kind,) + tuple(inner)
-        return None
+    def build_literal(self, node):
+        literal_type = self.sem(node)
+        if literal_type[0] == "array":
+            return self.build_array(node, literal_type)
+        if literal_type[0] == "list":
+            return self.build_list(node, literal_type)
+        return self.build_dict(node, literal_type)
 
-    def static_type_of(self, expr):
-        """نوع متغير أو حقل أو عنصر بالفهرس دون توليد كود (None إن لم يُعرف بهذه الطريقة)."""
-        if isinstance(expr, VarNode):
-            expr = expr.name
-        if isinstance(expr, str):
-            return self.symbol_table.get(expr)["type"] if self.symbol_table.contains(expr) else None
-        if isinstance(expr, GetFieldNode):
-            t = self.static_type_of(expr.obj_expr)
-            if isinstance(t, tuple) and t and t[0] == "struct" and expr.field_name in t[2]:
-                return t[3][t[2].index(expr.field_name)]
-        elif isinstance(expr, IndexNode):
-            return self.element_type(self.static_type_of(expr.var_name))
-        return None
-
-    @staticmethod
-    def element_type(container_type):
-        """نوع ما يُسند إلى حاوية[فهرس]: عنصر القائمة/المصفوفة أو قيمة القاموس."""
-        if isinstance(container_type, tuple) and container_type:
-            if container_type[0] in ("list", "array"):
-                return container_type[1]
-            if container_type[0] == "dict":
-                return container_type[2]
-        return None
-
-    def eval_expected(self, node, expected):
-        """
-        يقيّم تعبيراً يُنتظر منه نوع معيّن: القائمة أو القاموس الحرفي يأخذ نوعه من المتوقع
-        ([] و {} بلا عناصر، أعداد حيث يُنتظر كسر، قائمة حرفية حيث تُنتظر مصفوفة).
-        """
-        if isinstance(expected, tuple) and expected:
-            res = None
-            if isinstance(node, ListNode) and expected[0] == "list":
-                res = self.build_list(node, expected[1])
-            elif isinstance(node, ListNode) and expected[0] == "array":
-                res = self.build_array(node, expected[1])
-            elif isinstance(node, DictNode) and expected[0] == "dict":
-                res = self.build_dict(node, expected[1], expected[2])
-            if res is not None:
-                if self.shadow_path:
-                    self.shadow_check(node, res[1])
-                return res
-        return self.eval_expr(node)
-
-    @staticmethod
-    def literal_base_type(elements, expected, default):
-        """نوع عناصر حاوية حرفية: من عناصرها، إلا الفارغة (من المتوقع) والأعداد حيث يُنتظر كسر."""
-        if not elements:
-            return expected if expected is not None else default
-        if expected == "float" and all(t in ("int", "float") for _, t in elements):
-            return "float"
-        return elements[0][1]
-
-    def build_array(self, node, expected_elem=None):
-        b = self.builder
-        elements = self.eval_all(node.elements, [expected_elem] * len(node.elements))
-        base_type = self.literal_base_type(elements, expected_elem, None)
-        count = len(elements)
-        arr_llvm_ty = ir.ArrayType(get_llvm_type(base_type), count)
+    def build_array(self, node, array_type):
+        base_type = array_type[1]
+        elements = self.eval_all(node.elements)
+        arr_llvm_ty = ir.ArrayType(get_llvm_type(base_type), len(elements))
         arr_ptr = self.alloca(arr_llvm_ty, name="static_arr")
         for idx, (e_val, e_type) in enumerate(elements):
             e_val = self.coerce(e_val, e_type, base_type, node)
             e_ptr = self.builder.gep(arr_ptr, [I32(0), I32(idx)])
             self.store_typed(e_val, base_type, e_ptr)
-        return arr_ptr, ("array", base_type, count)
+        return arr_ptr, array_type
 
-    def build_list(self, node, expected_elem=None):
-        elements = self.eval_all(node.elements, [expected_elem] * len(node.elements))
-        base_type = self.literal_base_type(elements, expected_elem, "int")
+    def build_list(self, node, list_type):
+        base_type = list_type[1]
+        elements = self.eval_all(node.elements)
         count = len(elements)
         elem_llvm_ty = get_llvm_type(base_type)
         b = self.builder
@@ -524,18 +462,14 @@ class CodeGenerator:
             e_ptr = self.builder.gep(typed_mem, [I32(idx)])
             self.store_typed(e_val, base_type, e_ptr)
         self.builder.store(I32(count), self.builder.gep(list_ptr, [I32(0), I32(1)]))
-        return list_ptr, ("list", base_type)
+        return list_ptr, list_type
 
-    def build_dict(self, node, expected_key=None, expected_val=None):
+    def build_dict(self, node, dict_type):
         flat_nodes = [e for pair in zip(node.keys, node.values) for e in pair]
-        flat = self.eval_all(flat_nodes, [expected_key, expected_val] * len(node.keys))
-        pairs = list(zip(flat[0::2], flat[1::2]))
-        key_t = self.literal_base_type([k for k, _ in pairs], expected_key, "str")
-        val_t = self.literal_base_type([v for _, v in pairs], expected_val, "int")
-        dict_type = ("dict", key_t, val_t)
-        rt = self.dict_runtime(key_t, val_t, node)
+        flat = self.eval_all(flat_nodes)
+        rt = self.dict_runtime(dict_type[1], dict_type[2], node)
         hdr = self.builder.call(rt["new"], [])
-        for (k_val, k_type), (v_val, v_type) in pairs:
+        for (k_val, k_type), (v_val, v_type) in zip(flat[0::2], flat[1::2]):
             self.dict_set(hdr, dict_type, k_val, k_type, v_val, v_type, node)
         return hdr, dict_type
 
@@ -557,21 +491,6 @@ class CodeGenerator:
                 hint=did_you_mean(name, names), length=len(name),
             )
         return self.symbol_table.get(name)
-
-    def resolve_declared_type(self, type_name, actual):
-        """أنواع الدوال والمتغيرات المعلنة: الأولية تُفرض، والمركّبة تأخذ النوع الفعلي."""
-        internal = SCALAR_ARABIC_TYPES.get(type_name)
-        if internal is None:
-            return actual
-        return internal
-
-    def apply_declared_type(self, val, val_type, expected_name, node):
-        if not expected_name:
-            return val, val_type
-        declared = SCALAR_ARABIC_TYPES.get(expected_name)
-        if declared is None or declared in ("void", "none"):
-            return val, val_type
-        return self.coerce(val, val_type, declared, node), declared
 
     def param_llvm_type(self, t):
         if self.is_aggregate(t):
@@ -1077,17 +996,15 @@ class CodeGenerator:
                 f"الدالة '{name}' تتطلب {len(fnode.params)} وسيطاً لكن مُرّر {len(node.args)}",
                 node, length=len(name),
             )
-        evaluated = self.eval_all(node.args, [self.annotation_type(ptype) for _, ptype in fnode.params])
-        arg_vals = []
-        arg_types = []
-        for (pname, ptype), (v, t) in zip(fnode.params, evaluated):
-            target = self.resolve_declared_type(ptype, t)
-            v = self.coerce(v, t, target, node)
-            arg_vals.append(v)
-            arg_types.append(target)
-        return self.compile_and_call_function(name, arg_vals, tuple(arg_types), node)
+        # نسخة الدالة (أنواع معاملاتها) ونوع ما تُرجعه: من تعليق المحلل على موضع الاستدعاء
+        if not hasattr(node, "sem_instance"):
+            raise self.error(f"استدعاء '{name}' بلا نسخة دالة من المحلل الدلالي", node, kind=PHASE_INTERNAL)
+        arg_types = tuple(self.materialize_type(t) for t in node.sem_instance)
+        arg_vals = [self.coerce(v, t, target, node)
+                    for (v, t), target in zip(self.eval_all(node.args), arg_types)]
+        return self.compile_and_call_function(name, arg_vals, arg_types, self.sem(node), node)
 
-    def compile_and_call_function(self, func_name, arg_vals, arg_types, node=None):
+    def compile_and_call_function(self, func_name, arg_vals, arg_types, ret_type_info, node=None):
         func_data = self.symbol_table.get_function(func_name)
         func_def_node = func_data["node"]
         version_key = tuple(self.type_key(t) for t in arg_types)
@@ -1095,7 +1012,6 @@ class CodeGenerator:
         if version_key not in func_data["compiled_versions"]:
             llvm_param_types = [self.param_llvm_type(t) for t in arg_types]
 
-            ret_type_info = self.function_return_type(func_name, func_def_node, version_key)
             # الحاويات والهياكل تُرجَع بالقيمة (لا بمؤشر إلى مكدس الدالة المنتهية)
             llvm_ret_type = get_llvm_type(ret_type_info)
 
@@ -1128,13 +1044,10 @@ class CodeGenerator:
             # الجسم المولَّد هو النسخة التي حلّلها المحلل الدلالي لهذه الأنواع بالذات
             body = func_def_node.instances.get(version_key)
             if body is None:
-                body = func_def_node.body
-                if self.shadow_path:
-                    self.shadow_findings.setdefault(
-                        (func_def_node.line, func_def_node.column, "FuncDefNode", "no_instance"),
-                        f"لا نسخة محلَّلة للدالة '{func_name}' بالأنواع "
-                        f"({'، '.join(type_to_arabic(t) for t in arg_types)})",
-                    )
+                raise self.error(
+                    f"لا نسخة محلَّلة للدالة '{func_name}' بالأنواع "
+                    f"({'، '.join(type_to_arabic(t) for t in arg_types)})", node, kind=PHASE_INTERNAL,
+                )
             for stmt in body:
                 r = self.execute_statement(stmt)
                 if r == "RETURN":
@@ -1413,32 +1326,19 @@ class CodeGenerator:
                         node, length=len(name),
                     )
 
-                field_names = []
-                field_types = []
-                llvm_types = []
-                vals = []
-
-                for i, (f_name, _unused, default_expr) in enumerate(struct_fields):
-                    field_names.append(f_name)
-                    if i < len(evaluated_args):
-                        v_val, v_type = evaluated_args[i]
+                # نوع الهيكل (ومنه أنواع حقوله) هو ما علّقه المحلل على موضع الإنشاء
+                struct_type_info = self.sem(node)
+                field_types = struct_type_info[3]
+                struct_ptr = self.alloca(struct_type_info[4], name=f"struct_{name}")
+                for idx, (f_name, _unused, default_expr) in enumerate(struct_fields):
+                    if idx < len(evaluated_args):
+                        f_val, f_type = evaluated_args[idx]
                     elif default_expr is not None:
-                        v_val, v_type = self.eval_expr(default_expr)
+                        f_val, f_type = self.eval_expr(default_expr)
                     else:
-                        v_val, v_type = I64(0), "int"
-
-                    vals.append((v_val, v_type))
-                    field_types.append(v_type)
-                    llvm_types.append(get_llvm_type(v_type))
-
-                struct_llvm_type = ir.LiteralStructType(llvm_types)
-                struct_ptr = self.alloca(struct_llvm_type, name=f"struct_{name}")
-
-                for idx, (f_val, f_type) in enumerate(vals):
-                    f_ptr = b.gep(struct_ptr, [I32(0), I32(idx)])
-                    self.store_typed(f_val, f_type, f_ptr)
-
-                struct_type_info = ("struct", name, tuple(field_names), tuple(field_types), struct_llvm_type)
+                        f_val, f_type = I64(0), "int"
+                    f_val = self.coerce(f_val, f_type, field_types[idx], node)
+                    self.store_typed(f_val, field_types[idx], b.gep(struct_ptr, [I32(0), I32(idx)]))
                 return struct_ptr, struct_type_info
 
             elif self.symbol_table.contains_function(name):
@@ -1478,14 +1378,8 @@ class CodeGenerator:
             parts = [self.eval_expr(p) for p in node.parts]
             return self.emit_to_string(parts, node), "str"
 
-        elif isinstance(node, ArrayNode):
-            return self.build_array(node)
-
-        elif isinstance(node, ListNode):
-            return self.build_list(node)
-
-        elif isinstance(node, DictNode):
-            return self.build_dict(node)
+        elif isinstance(node, (ArrayNode, ListNode, DictNode)):
+            return self.build_literal(node)
 
         raise self.error(
             f"نوع التعبير '{type(node).__name__}' غير مدعوم في توليد الكود", node,
@@ -1632,11 +1526,7 @@ class CodeGenerator:
         prev = self.current_node
         self.current_node = node
         try:
-            result = self._execute_statement(node)
-            if self.shadow_path and isinstance(node, (AssignNode, ConstAssignNode)) \
-                    and self.symbol_table.contains(node.var_name):
-                self.shadow_compare(node, "sem_var_type", self.symbol_table.get(node.var_name)["type"], "var_mismatch")
-            return result
+            return self._execute_statement(node)
         except CompilerError:
             raise
         except Exception as e:
@@ -1684,10 +1574,13 @@ class CodeGenerator:
         elif isinstance(node, ReturnNode):
             if self.current_ret_type is None:
                 raise self.error("'ارجع' خارج دالة", node)
+            if self.shadow_path:
+                # نوع إرجاع النسخة كما رآه المحلل عند هذه الجملة مقابل ما أخذه المولّد من موضع الاستدعاء
+                self.shadow_compare(node, "sem_ret_type", self.current_ret_type, "ret_mismatch")
             if node.value_expr is not None:
                 if self.current_ret_type == "void":
                     raise self.error("الدالة من نوع 'فراغ' ولا يمكنها إرجاع قيمة", node)
-                val, vtype = self.eval_expected(node.value_expr, self.current_ret_type)
+                val, vtype = self.eval_expr(node.value_expr)
                 val = self.coerce(val, vtype, self.current_ret_type, node)
                 if self.is_aggregate(self.current_ret_type):
                     val = self.builder.load(val)
@@ -1709,8 +1602,7 @@ class CodeGenerator:
 
         elif isinstance(node, SetFieldNode):
             # القيمة أولاً ثم موضع الحقل: تقييمها قد يكبّر الحاوية التي فيها الهيكل فيتحرك موضعه
-            field_hint = self.static_type_of(GetFieldNode(node.obj_expr, node.field_name))
-            val, val_type = self.eval_expected(node.value_expr, field_hint)
+            val, val_type = self.eval_expr(node.value_expr)
             val = self.materialize(val, val_type) if contains_call(node.obj_expr) else val
             obj_ptr, obj_type = self.eval_expr(node.obj_expr)
             if not (isinstance(obj_type, tuple) and obj_type[0] == "struct"):
@@ -1833,56 +1725,39 @@ class CodeGenerator:
             self.builder.position_at_end(end_bb)
 
         elif isinstance(node, ConstAssignNode):
-            val, val_type = self.eval_expected(node.value_expr, self.annotation_type(node.expected_type))
+            val, val_type = self.eval_expr(node.value_expr)
             if self.has_assign_target(node.var_name):
                 info = self.symbol_table.get(node.var_name)
                 if info.get("is_const", False):
                     raise self.error(f"لا يمكن إعادة تعريف الثابت '{node.var_name}'", node)
                 raise self.error(f"المتغير '{node.var_name}' معرف بالفعل ولا يمكن إعادة تعريفه كـ ثابت", node)
 
-            val, val_type = self.apply_declared_type(val, val_type, node.expected_type, node)
-            self.declare_var(node.var_name, val, val_type, is_const=True)
+            var_type = self.sem(node, "sem_var_type")
+            self.declare_var(node.var_name, self.coerce(val, val_type, var_type, node), var_type, is_const=True)
 
         elif isinstance(node, AssignNode):
-            # النوع المتوقع للقيمة: نوع المتغير إن كان معرّفاً، وإلا النوع المصرّح به
-            if self.has_assign_target(node.var_name):
-                expected = self.symbol_table.get(node.var_name)["type"]
-            else:
-                expected = self.annotation_type(node.expected_type)
-            val, val_type = self.eval_expected(node.value_expr, expected)
-
+            # نوع المتغير بعد الإسناد من تعليق المحلل: النوع المصرّح به عند التعريف، ونوع المتغير
+            # القائم عند إعادة الإسناد (ومتغير بدأ بـ لاشيء يصير نصاً عند أول نص يُسند إليه)
+            val, val_type = self.eval_expr(node.value_expr)
+            var_type = self.sem(node, "sem_var_type")
+            val = self.coerce(val, val_type, var_type, node)
             if self.has_assign_target(node.var_name):
                 info = self.symbol_table.get(node.var_name)
                 if info.get("is_const", False):
                     raise self.error(f"لا يمكن تعديل قيمة الثابت '{node.var_name}'", node, length=len(node.var_name))
-                target_type = info["type"]
-                if target_type == "none":
-                    if val_type == "str":
-                        info["type"] = "str"
-                        target_type = "str"
-                    elif val_type != "none":
-                        raise self.error(
-                            f"المتغير '{node.var_name}' من النوع 'لاشيء' ولا يقبل قيمة من النوع '{type_to_arabic(val_type)}'",
-                            node,
-                        )
-                val = self.coerce(val, val_type, target_type, node)
-                self.store_typed(val, target_type, info["ptr"])
+                info["type"] = var_type
+                self.store_typed(val, var_type, info["ptr"])
             else:
-                val, val_type = self.apply_declared_type(val, val_type, node.expected_type, node)
-                self.declare_var(node.var_name, val, val_type)
+                self.declare_var(node.var_name, val, var_type)
 
         elif isinstance(node, IndexAssignNode):
             # اسم[حجم] = [عناصر]: الصيغة القديمة لتعريف مصفوفة إن لم يكن الاسم حاوية يُسند إلى عنصرها
-            array_form = getattr(node, "array_form", None)
-            if array_form is not None:
-                name = node.var_name
-                existing = self.symbol_table.get(name)["type"] if self.symbol_table.contains(name) else None
-                if index_assign_is_array_form(existing):
-                    return self._execute_statement(array_form)
+            # (القرار علّقه المحلل الدلالي على الجملة)
+            if getattr(node, "sem_array_form", False):
+                return self.execute_statement(node.array_form)
 
             # القيمة أولاً (كما في الإسناد المركّب وإسناد الحقل) ثم الحاوية والفهرس
-            slot_hint = self.element_type(self.static_type_of(node.var_name))
-            val, val_type = self.eval_expected(node.value_expr, slot_hint)
+            val, val_type = self.eval_expr(node.value_expr)
             if contains_call(node.index_expr) or contains_call(node.var_name):
                 val = self.materialize(val, val_type)
             container_val, container_type, idx_val, idx_type = self.eval_container_and_index(node)
@@ -1989,6 +1864,7 @@ class CodeGenerator:
 
             if self.shadow_path:
                 self.shadow_compare(node, "sem_item_type", elem_type, "var_mismatch")
+            elem_type = self.sem(node, "sem_item_type")
             item_alloc = self.new_var_slot(elem_llvm_ty, node.item_name)
             self.symbol_table.set(node.item_name, item_alloc, elem_type)
 
