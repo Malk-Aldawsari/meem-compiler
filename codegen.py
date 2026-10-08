@@ -156,6 +156,7 @@ class CodeGenerator:
         self._runtime_fns = {}
         self._copy_fns = {}
         self._runtime_fail_fn = None
+        self._struct_print_fns = {}
         # آخر عبور إلى مخزن قائمة/قاموس في مسار الموضع الذي حسبته eval_slot: (رأس الحاوية، نوعها)،
         # أو None إن كان الموضع في متغير أو قيمة مؤقتة (انظر الإسناد المركّب)
         self._crossing = None
@@ -1407,6 +1408,47 @@ class CodeGenerator:
     #  الطباعة
     # ===================================================================
 
+    def struct_print_fn(self, struct_type):
+        """دالة تطبع هيكلاً من هذا النوع (بلا سطر جديد): الاسم { حقل: قيمة, ... }"""
+        name = struct_type[1]
+        fn = self._struct_print_fns.get(name)
+        if fn is not None:
+            return fn
+        llvm_ty = get_llvm_type(struct_type)
+        fn = ir.Function(self.module, ir.FunctionType(VOID, [llvm_ty.as_pointer()]),
+                         name=self.module.get_unique_name(f"_print_struct_{name}"))
+        fn.linkage = "internal"
+        self._struct_print_fns[name] = fn       # يُحجز قبل بناء جسمه: حقل قد يطبع الهيكل نفسه
+
+        saved = (self.builder, self.alloca_builder, self.current_func)
+        alloca_bb = fn.append_basic_block("allocas")
+        body_bb = fn.append_basic_block("entry")
+        self.alloca_builder = ir.IRBuilder(alloca_bb)
+        self.builder = ir.IRBuilder(body_bb)
+        self.current_func = fn
+        try:
+            pool = self.string_pool
+            val = fn.args[0]
+
+            def pfmt(text):
+                self.builder.call(self.printf, [pool.get_global_string_ptr(self.builder, text)])
+
+            field_names, field_types = self.struct_layout(struct_type)
+            pfmt(f"{name} {{ ")
+            for idx, f_name in enumerate(field_names):
+                f_type = field_types[idx]
+                pfmt(f"{f_name}: ")
+                f_ptr = self.builder.gep(val, [I32(0), I32(idx)])
+                self.emit_print_single_inline(self.value_from_slot(f_ptr, f_type), f_type)
+                if idx < len(field_names) - 1:
+                    pfmt(", ")
+            pfmt(" }")
+            self.builder.ret_void()
+            self.alloca_builder.branch(body_bb)
+        finally:
+            self.builder, self.alloca_builder, self.current_func = saved
+        return fn
+
     def emit_print_single_inline(self, val, vtype):
         self.emit_print_value(val, vtype, newline=False)
 
@@ -1436,17 +1478,10 @@ class CodeGenerator:
             kind = val_type[0]
 
             if kind == "struct":
-                struct_name = val_type[1]
-                field_names, field_types = self.struct_layout(val_type)
-                pfmt(f"{struct_name} {{ ")
-                for idx, f_name in enumerate(field_names):
-                    f_type = field_types[idx]
-                    pfmt(f"{f_name}: ")
-                    f_ptr = b.gep(val, [I32(0), I32(idx)])
-                    self.emit_print_single_inline(self.value_from_slot(f_ptr, f_type), f_type)
-                    if idx < len(field_names) - 1:
-                        pfmt(", ")
-                pfmt(f" }}{nl}")
+                # دالة واحدة لكل نوع هيكل (لا توليد في كل موضع): تصلح لهيكل يذكر نوعه في حقوله
+                b.call(self.struct_print_fn(val_type), [val])
+                if newline:
+                    pfmt("\n")
                 return
 
             if kind == "dict":
