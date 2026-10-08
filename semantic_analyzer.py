@@ -534,7 +534,7 @@ class SemanticAnalyzer:
             self.raise_error(
                 f"لا يمكن إنشاء {what} من النوع '{type_to_arabic(expected)}': نوع العناصر غير محدد بالكامل",
                 node,
-                hint="أنواع الهياكل تتحدد عند إنشائها؛ ابدأ بعنصر واحد على الأقل.",
+                hint="في النوع هيكل بحقول بلا أنواع لم يتحدد نوعه بعد؛ اكتب أنواع حقوله في تعريفه (أو شغّل --fix).",
             )
         if default[0] == "list":
             message, example = f"{what} بلا نوع عناصر: اعتُبرت '{type_to_arabic(default)}'", "الاسم قائمة[نص] = []"
