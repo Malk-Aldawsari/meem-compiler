@@ -85,6 +85,7 @@ SEPS = [",", " ", "ا", "b", "ab"]
 class Gen:
     def __init__(self, seed):
         self.r = random.Random(seed)
+        self.seed = seed
         self.vars = {"int": [], "float": [], "bool": [], "str": [], "list": [], "dict": [], "sdict": [],
                      "struct": [], "flist": [], "array": []}
         self.array_size = {}
@@ -580,6 +581,84 @@ class Gen:
         self.vars = saved
         self.funcs.append((fname, argc))
 
+    def aug_targets(self):
+        """
+        إسناد مركّب إلى عنصر قائمة أو قيمة قاموس أو حقل هيكل، وطرفه الأيمن دالة تعدّل الهدف نفسه
+        (وقد تكبّر الحاوية أو تحذف المفتاح): العنصر يُقرأ قبل الاستدعاء والنتيجة تُكتب بعده.
+        القسم يُلحق بآخر البرنامج وله مولّد عشوائي خاص، فلا يغيّر ما تولّده البذور قبله.
+        """
+        main_r, self.r = self.r, random.Random(self.seed * 7919 + 17)
+        r = self.r
+        try:
+            lst, dct, rec, fname, p = (self.name(x) for x in ("عق", "عد", "عه", "عف", "و"))
+            keys = ['"ا"', '"ب"']
+            items = [self.lit_int() for _ in range(3)]
+            self.emit(0, f"{lst} قائمة[عدد] = [{', '.join(a for a, _ in items)}]", f"{lst} = [{', '.join(b for _, b in items)}]")
+            vals = [self.lit_int() for _ in keys]
+            self.emit(0, f"{dct} قاموس[نص, عدد] = {{{', '.join(k + ': ' + a for k, (a, _) in zip(keys, vals))}}}",
+                      f"{dct} = {{{', '.join(k + ': ' + b for k, (_, b) in zip(keys, vals))}}}")
+            a, pa = self.lit_int()
+            self.emit(0, f'{rec} = سجل({a}, "س")', f'{rec} = St("سجل", عدده={pa}, اسمه="س")')
+
+            saved = {k: list(v) for k, v in self.vars.items()}
+            self.vars = {k: [] for k in self.vars}
+            self.vars["int"] = [p] + list(self.globals)
+            self.emit(0, f"داله {fname}({p} عدد) عدد:", f"def {fname}({p}):")
+            self.emit(1, f"عام {lst}, {dct}, {rec}", f"global {lst}, {dct}, {rec}")
+            for _ in range(r.randint(1, 4)):
+                c = r.random()
+                e, pe = self.int_e(1)
+                if c < 0.3:
+                    i = r.randrange(3)
+                    self.emit(1, f"{lst}[{i}] = {e}", f"{lst}[{i}] = {pe}")
+                elif c < 0.5:
+                    n = r.choice([1, 5, 40, 300])       # يكفي لتحريك مخزن القائمة
+                    self.emit(1, f"لكل ع في مدى({n}):", f"for ع in rng(0, {n}):")
+                    self.emit(2, f"اضف({lst}, {e})", f"{lst}.append({pe})")
+                elif c < 0.65:
+                    k = r.choice(keys)
+                    self.emit(1, f"{dct}[{k}] = {e}", f"{dct}[{k}] = {pe}")
+                elif c < 0.75:
+                    k = r.choice(keys)
+                    self.emit(1, f"اذا يوجد({dct}, {k}):", f"if {k} in {dct}:")
+                    self.emit(2, f"احذف({dct}, {k})", f"del {dct}[{k}]")
+                elif c < 0.85:
+                    n = r.choice([3, 30])               # مفاتيح جديدة تكبّر مخزن القاموس
+                    self.emit(1, f"لكل ع في مدى({n}):", f"for ع in rng(0, {n}):")
+                    self.emit(2, f'{dct}["م" .. ع] = {e}', f'{dct}[cat("م", ع)] = {pe}')
+                else:
+                    self.emit(1, f"{rec}.عدده = {e}", f"{rec}.عدده = {pe}")
+            e, pe = self.int_e(2)
+            self.emit(1, f"ارجع {e}", f"return {pe}")
+            self.vars = saved
+
+            for _ in range(r.randint(2, 5)):
+                arg, parg = self.int_e(1)
+                call, pcall = f"{fname}({arg})", f"{fname}({parg})"
+                if r.random() < 0.25:
+                    k = r.choice([2, 3, 7])
+                    op, f = r.choice([("/=", "div"), ("%=", "mod")])
+                    rhs, prhs = f"({call} * 0 + {k})", f"add(mul({pcall}, 0), {k})"
+                else:
+                    op, f = r.choice([("+=", "add"), ("-=", "sub"), ("*=", "mul")])
+                    rhs, prhs = call, pcall
+                c = r.random()
+                if c < 0.4:
+                    i = r.randrange(3)
+                    self.emit(0, f"{lst}[{i}] {op} {rhs}", f"{lst}[{i}] = {f}({lst}[{i}], {prhs})")
+                elif c < 0.7:
+                    k = r.choice(keys)
+                    x, px = self.lit_int()
+                    self.emit(0, f"{dct}[{k}] = {x}", f"{dct}[{k}] = {px}")
+                    self.emit(0, f"{dct}[{k}] {op} {rhs}", f"{dct}[{k}] = {f}({dct}[{k}], {prhs})")
+                else:
+                    self.emit(0, f"{rec}.عدده {op} {rhs}", f"{rec}.عدده = {f}({rec}.عدده, {prhs})")
+            for v in (lst, dct):
+                self.emit(0, f"اطبع({v})", f"out({v})")
+            self.emit(0, f"اطبع({rec}.عدده)", f"out({rec}.عدده)")
+        finally:
+            self.r = main_r
+
     def program(self):
         # الهيكل يُعرَّف في لغتنا فقط؛ المرجع يستعمل الصنف St من المقدمة
         for line in ("هيكل سجل:", "    عدده = 0", '    اسمه = "بلا"'):
@@ -599,6 +678,7 @@ class Gen:
             self.new_var(0)
         for _ in range(self.r.randint(8, 16)):
             self.stmt(0, 2)
+        self.aug_targets()
         for kind in self.vars:
             for v in self.vars[kind]:
                 self.emit(0, f"اطبع({v})", f"out({v})")

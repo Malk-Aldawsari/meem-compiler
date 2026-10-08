@@ -154,6 +154,9 @@ class CodeGenerator:
         self._copy_fns = {}
         self._runtime_fail_fn = None
         self._materialized = {}
+        # آخر عبور إلى مخزن قائمة/قاموس في مسار الموضع الذي حسبته eval_slot: (رأس الحاوية، نوعها)،
+        # أو None إن كان الموضع في متغير أو قيمة مؤقتة (انظر الإسناد المركّب)
+        self._crossing = None
         self.shadow_path = os.environ.get(SHADOW_REPORT_ENV)
         self.shadow_findings = {}       # (السطر، العمود، نوع العقدة، الصنف) -> وصف
         self.shadow_checked = 0
@@ -1111,9 +1114,12 @@ class CodeGenerator:
         if contains_call(node.index_expr) and not isinstance(node.var_name, str):
             idx_val, idx_type = self.eval_expr(node.index_expr)
             container_val, container_type = self.eval_container(node.var_name, node)
+            crossing = self._crossing
         else:
             container_val, container_type = self.eval_container(node.var_name, node)
+            crossing = self._crossing
             idx_val, idx_type = self.eval_expr(node.index_expr)
+        self._crossing = crossing       # عبور مسار الحاوية، لا ما تركه تقييم الفهرس
         return container_val, container_type, idx_val, idx_type
 
     def emit_bounds_check(self, idx_val, count_i64, node):
@@ -1121,15 +1127,13 @@ class CodeGenerator:
         bad = b.or_(b.icmp_signed("<", idx_val, I64(0)), b.icmp_signed(">=", idx_val, count_i64))
         self.emit_runtime_error_if(bad, node, "الفهرس %lld خارج الحدود (الحجم %lld)", [idx_val, count_i64])
 
-    def eval_slot(self, node, index=None):
-        """
-        يرجع (مؤشر موضع التخزين، النوع) لمتغير أو حقل هيكل أو عنصر بالفهرس.
-        index: (قيمة، نوع) فهرس قُيّم مسبقاً لعقدة IndexNode (انظر الإسناد المركّب).
-        """
+    def eval_slot(self, node):
+        """يرجع (مؤشر موضع التخزين، النوع) لمتغير أو حقل هيكل أو عنصر بالفهرس."""
         b = self.builder
 
         if isinstance(node, VarNode):
             info = self.lookup_var(node.name, node)
+            self._crossing = None
             return info["ptr"], info["type"]
 
         if isinstance(node, GetFieldNode):
@@ -1146,40 +1150,48 @@ class CodeGenerator:
             return b.gep(obj_ptr, [I32(0), I32(field_idx)]), field_types[field_idx]
 
         if isinstance(node, IndexNode):
-            if index is not None:
-                container_val, container_type = self.eval_container(node.var_name, node)
-                idx_val, idx_type = index
-            else:
-                container_val, container_type, idx_val, idx_type = self.eval_container_and_index(node)
-
-            if container_type == "str":
-                return self.eval_string_index(container_val, idx_val, idx_type, node)
-
-            if not isinstance(container_type, tuple):
-                raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم الفهرسة", node)
-            kind = container_type[0]
-
-            if kind == "dict":
-                return self.dict_lookup_slot(container_val, container_type, idx_val, idx_type, node)
-
-            if idx_type != "int":
-                raise self.error(f"فهرس القائمة أو المصفوفة يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
-            elem_type = container_type[1]
-            if kind == "array":
-                self.emit_bounds_check(idx_val, I64(container_type[2]), node)
-                elem_ptr = self.builder.gep(container_val, [I32(0), idx_val])
-            elif kind == "list":
-                p_data = self.builder.gep(container_val, [I32(0), I32(0)])
-                p_count = self.builder.gep(container_val, [I32(0), I32(1)])
-                count = self.builder.zext(self.builder.load(p_count), I64)
-                self.emit_bounds_check(idx_val, count, node)
-                data_ptr = self.builder.load(p_data)
-                elem_ptr = self.builder.gep(data_ptr, [idx_val])
-            else:
-                raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم الفهرسة", node)
-            return elem_ptr, elem_type
+            return self.index_slot(*self.eval_container_and_index(node), node)
 
         raise self.error("هذا التعبير ليس موضعاً يمكن التعديل عليه", node)
+
+    def index_slot(self, container_val, container_type, idx_val, idx_type, node):
+        """موضع حاوية[فهرس] بعد تقييم الطرفين، مع فحص الحدود أو وجود المفتاح وقت التشغيل."""
+        if container_type == "str":
+            self._crossing = None
+            return self.eval_string_index(container_val, idx_val, idx_type, node)
+
+        if not isinstance(container_type, tuple):
+            raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم الفهرسة", node)
+        kind = container_type[0]
+
+        if kind == "dict":
+            self._crossing = (container_val, "dict")
+            return self.dict_lookup_slot(container_val, container_type, idx_val, idx_type, node)
+
+        if idx_type != "int":
+            raise self.error(f"فهرس القائمة أو المصفوفة يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
+        elem_type = container_type[1]
+        if kind == "array":
+            # المصفوفة جزء من موضع حاويتها: العبور هو ما تركه تقييم الحاوية
+            self.emit_bounds_check(idx_val, I64(container_type[2]), node)
+            elem_ptr = self.builder.gep(container_val, [I32(0), idx_val])
+        elif kind == "list":
+            self._crossing = (container_val, "list")
+            p_data = self.builder.gep(container_val, [I32(0), I32(0)])
+            p_count = self.builder.gep(container_val, [I32(0), I32(1)])
+            count = self.builder.zext(self.builder.load(p_count), I64)
+            self.emit_bounds_check(idx_val, count, node)
+            data_ptr = self.builder.load(p_data)
+            elem_ptr = self.builder.gep(data_ptr, [idx_val])
+        else:
+            raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم الفهرسة", node)
+        return elem_ptr, elem_type
+
+    def storage_base(self, crossing):
+        """عنوان مخزن عناصر القائمة أو قيم القاموس الآن (يتغير إن كبرت الحاوية)."""
+        header, kind = crossing
+        field = 0 if kind == "list" else 1
+        return self.builder.ptrtoint(self.builder.load(self.builder.gep(header, [I32(0), I32(field)])), I64)
 
     def eval_string_index(self, str_val, idx_val, idx_type, node):
         """نص[ف]: الحرف رقم ف (بعدد الأحرف لا البايتات) كقيمة 'رمز' في موضع مؤقت."""
@@ -1269,6 +1281,8 @@ class CodeGenerator:
         self.current_node = node
         try:
             res = self._eval_expr(node)
+            if not isinstance(node, (GetFieldNode, IndexNode)):
+                self._crossing = None       # قيمة ليست موضعاً داخل حاوية
             if self.shadow_path:
                 self.shadow_check(node, res[1])
         except CompilerError:
@@ -1788,27 +1802,40 @@ class CodeGenerator:
                 self.store_typed(val, elem_type, elem_ptr)
 
         elif isinstance(node, AugAssignNode):
-            # الترتيب كما في بايثون. للمتغير: تُقرأ قيمته الحالية قبل تقييم الطرف الأيمن (فقد تعدّله
-            # دالة مستدعاة فيه عبر 'عام'). للفهرس: الفهرس، ثم القيمة، ثم موضع العنصر؛ الموضع يُحسب
-            # أخيراً كي لا يبطل مؤشره إن غيّر تقييم الفهرس أو القيمة حجم الحاوية.
-            if isinstance(node.target, VarNode):
-                if self.lookup_var(node.target.name, node.target).get("is_const", False):
-                    raise self.error(
-                        f"لا يمكن تعديل قيمة الثابت '{node.target.name}'", node.target,
-                        length=len(node.target.name),
-                    )
-                slot, slot_type = self.eval_slot(node.target)
-                current = self.builder.load(slot)
-                val, val_type = self.eval_expr(node.value_expr)
+            # الترتيب كما في بايثون: يُحدَّد الموضع (المتغير، أو الحاوية والفهرس مع فحص الحدود أو
+            # وجود المفتاح) وتُقرأ قيمته الحالية، ثم يُقيَّم الطرف الأيمن، ثم تُكتب النتيجة. فإن عدّل
+            # الطرف الأيمن الموضع نفسه (دالة تغيّر المتغير العام أو العنصر) استُبدل تعديله بالنتيجة.
+            target = node.target
+            if isinstance(target, VarNode) and self.lookup_var(target.name, target).get("is_const", False):
+                raise self.error(
+                    f"لا يمكن تعديل قيمة الثابت '{target.name}'", target, length=len(target.name),
+                )
+            dict_target = None
+            if isinstance(target, IndexNode):
+                located = self.eval_container_and_index(target)
+                slot, slot_type = self.index_slot(*located, target)
+                if isinstance(located[1], tuple) and located[1][0] == "dict":
+                    dict_target = located
             else:
-                index = None
-                if isinstance(node.target, IndexNode):
-                    index = self.eval_expr(node.target.index_expr)
-                val, val_type = self.eval_expr(node.value_expr)
-                slot, slot_type = self.eval_slot(node.target, index)
-                current = self.builder.load(slot)
+                slot, slot_type = self.eval_slot(target)
+            crossing = self._crossing
+            current = self.builder.load(slot)
+            # الطرف الأيمن إن كان فيه استدعاء قد يكبّر الحاوية التي فيها الموضع فيتحرك مخزنها
+            may_move = crossing is not None and contains_call(node.value_expr)
+            old_base = self.storage_base(crossing) if may_move and dict_target is None else None
+            val, val_type = self.eval_expr(node.value_expr)
             res, res_type = self.apply_bin_op(current, slot_type, val, val_type, node.op, node)
-            self.builder.store(self.coerce(res, res_type, slot_type, node), slot)
+            res = self.coerce(res, res_type, slot_type, node)
+            if may_move and dict_target is not None:
+                # الكتابة بالمفتاح كما في بايثون: إن حذفه الطرف الأيمن أُعيد إدراجه
+                container_val, container_type, key_val, key_type = dict_target
+                self.dict_set(container_val, container_type, key_val, key_type, res, slot_type, node)
+            else:
+                if may_move:
+                    b = self.builder
+                    moved = b.sub(self.storage_base(crossing), old_base)
+                    slot = b.inttoptr(b.add(b.ptrtoint(slot, I64), moved), slot.type)
+                self.builder.store(res, slot)
 
         elif isinstance(node, WhileNode):
             loop_cond_bb = self.current_func.append_basic_block("while_cond")
