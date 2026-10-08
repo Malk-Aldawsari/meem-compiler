@@ -1,0 +1,25 @@
+# التثبيت بأدوات بايثون المعتادة:   pip install .    أو    pipx install .
+# المجلد نفسه هو الحزمة my_compiler (جذر المستودع)، والأمر المثبَّت اسمه meem.
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meem"
+dynamic = ["version"]
+description = "مجمّع لغة ميم: لغة برمجة بكلمات عربية (LLVM)"
+requires-python = ">=3.10"
+dependencies = ["llvmlite>=0.43"]
+
+[project.scripts]
+meem = "my_compiler.main:run"
+
+[tool.setuptools]
+packages = ["my_compiler"]
+package-dir = { "my_compiler" = "." }
+
+[tool.setuptools.package-data]
+my_compiler = ["stdlib/*.م", "docs/*.md"]
+
+[tool.setuptools.dynamic]
+version = { attr = "my_compiler.__version__" }

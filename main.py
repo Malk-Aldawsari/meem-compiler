@@ -4,18 +4,19 @@ import json
 import os
 import sys
 import traceback
-from .modules import load_program, describe_module
+from .modules import load_program, describe_module, list_modules
 from .semantic_analyzer import SemanticAnalyzer
 from .codegen import CodeGenerator
 from .diagnostics import (
     CompilerError, CompilationFailed, format_warnings, dedupe_diagnostics, PHASE_INTERNAL,
     SEVERITY_ERROR, diagnostic_order,
 )
-from .language import describe_language, format_language_text
+from .language import describe_language, format_language_text, describe_types, format_types_text
 
 # رموز الخروج (يعتمد عليها المحرر للتمييز بين الحالات دون تحليل النص)
 EXIT_OK = 0
-EXIT_INTERNAL_ERROR = 1     # خطأ داخلي في المجمّع، أو استخدام خاطئ لسطر الأوامر (ملف غير موجود)
+EXIT_INTERNAL_ERROR = 1     # خطأ داخلي في المجمّع
+EXIT_USAGE = 1              # استخدام خاطئ لسطر الأوامر (خيار غير معروف، ملف غير موجود)
 EXIT_COMPILE_ERROR = 2      # أخطاء لفظية/نحوية/دلالية: لم يُنفَّذ شيء من البرنامج
 EXIT_RUNTIME_ERROR = 3      # خطأ تشغيل من الكود المولَّد (يخرج به البرنامج نفسه)
 
@@ -29,27 +30,112 @@ def use_utf8_streams():
             stream.reconfigure(encoding="utf-8")
 
 
-USAGE = """خطأ: يرجى تحديد الملف المصدر. مثال:
-  python -m my_compiler الرئيسي.م
+PROGRAM = "meem"
 
-خيارات اختيارية:
-  --debug      عرض التفاصيل الكاملة (Traceback) عند حدوث خطأ داخلي
-  --emit-ir    حفظ كود LLVM IR الوسيط في ملف بجانب المصدر (امتداده .ll)
-  --full-buffered  عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب (أسرع قليلاً للمخرجات الضخمة)
-  --wrap-overflow   التفاف ناتج + و - و * عند تجاوز حدود 64 بت، بدل إيقاف البرنامج بخطأ تشغيل (الافتراضي)
+HELP = """meem — مجمّع لغة ميم
+
+الاستعمال:
+  meem ملف.م [خيارات]            ترجمة الملف وتشغيله
+  meem --check ملف.م [خيارات]    فحص الملف دون تنفيذه
+  meem --fix ملف.م               كتابة نسخة بالصيغ الجديدة (ملف_مصحح.م) بجوار الأصل
+  meem --version [--json]        رقم الإصدار
+  meem --help                    هذه المساعدة
+
+خيارات التشغيل:
+  --strict          كل تحذير خطأ يمنع التنفيذ (عدا التحذيرات الاستشارية)
   --debug-mem       كشف أخطاء المؤشرات وقت التشغيل: التحرير المزدوج، الاستعمال بعد التحرير، وتقرير بما لم يُحرَّر
+  --wrap-overflow   التفاف ناتج + و - و * عند تجاوز حدود 64 بت، بدل إيقاف البرنامج بخطأ تشغيل
   --no-ffi          رفض أي تصريح «خارجي» (دالة من مكتبة C) خارج المكتبة القياسية
-  --strict     معاملة كل تحذير كخطأ يمنع التنفيذ
-  --fix        كتابة نسخة من الملف بالصيغ الجديدة بدل القديمة في ملف مجاور (اسم_مصحح.م)؛ الأصل لا يُمسّ
-  --check      فحص الملف (لفظياً ونحوياً ودلالياً) دون تنفيذه؛ رمز الخروج 0 إن خلا من الأخطاء و2 إن وُجدت
-  --stdin      مع --check: قراءة الكود من الإدخال القياسي (اسم الملف يُستخدم للعرض فقط)
-  --json       مع --check أو --list-keywords: خرج منظّم JSON بدل النص
+  --emit-ir         حفظ كود LLVM IR في ملف بجوار المصدر (امتداده .ll)
+  --full-buffered   عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب
+  --debug           عرض التفاصيل الكاملة عند خطأ داخلي في المجمّع
 
-أو بلا ملف:
-  python -m my_compiler --list-keywords [--json]
-               عرض كلمات اللغة وأنواعها وقيمها الثابتة ودوالها المدمجة ومعاملاتها
-  python -m my_compiler --list-module اسم_الوحدة [--json]
-               عرض دوال وحدة وهياكلها وثوابتها العلنية بتواقيعها وتوثيقها"""
+خيارات الفحص (مع --check):
+  --json            خرج منظّم JSON
+  --stdin           قراءة الكود من الإدخال القياسي؛ الملف المذكور يحدد الاسم ومجلد الاستيراد فقط
+  --overlay مسار=ملف  اقرأ محتوى الملف المستورَد «مسار» من «ملف» (لمحتوى لم يُحفظ بعد)؛ يتكرر
+
+للأدوات (كلها تقبل --json):
+  meem --list-keywords           كلمات اللغة وأنواعها وثوابتها ودوالها المدمجة ومعاملاتها
+  meem --list-types              الأنواع وصيغها وأنواع تواقيع الدوال الخارجية
+  meem --list-modules [ملف.م]    الوحدات التي يجدها «استورد» من مجلد الملف (أو المجلد الحالي)
+  meem --list-module اسم|مسار    دوال وحدة وهياكلها وثوابتها العلنية بتواقيعها وتوثيقها
+
+رموز الخروج:
+  0  نجاح                         2  أخطاء ترجمة (لفظية، نحوية، دلالية، ربط): لم يُنفَّذ شيء
+  1  خطأ في سطر الأوامر أو خطأ داخلي   3  خطأ تشغيل من البرنامج نفسه
+
+المسارات: مسار الملف نسبي للمجلد الحالي كأي أمر. الاستيراد داخل الملف يُحل نسبةً لمجلد ذلك الملف،
+لا للمجلد الحالي. الوحدات تُبحث في: المكتبة القياسية، مجلد الملف، مكتبات/ بجوار الملف الرئيسي، ثم مجلدات
+متغير البيئة MEEM_PATH. التفاصيل في docs/cli.md، وعقد خرج الأدوات في docs/tools-contract.md."""
+
+USAGE = "خطأ: يرجى تحديد الملف المصدر. مثال:  meem الرئيسي.م\nللمساعدة:  meem --help"
+
+FLAGS = {
+    "--check", "--fix", "--json", "--stdin", "--strict", "--debug", "--debug-mem", "--wrap-overflow",
+    "--check-overflow", "--no-ffi", "--emit-ir", "--full-buffered", "--version", "--help",
+    "--list-keywords", "--list-types", "--list-modules", "--list-module",
+}
+VALUE_OPTIONS = {"--overlay"}
+
+
+class UsageError(Exception):
+    pass
+
+
+def parse_args(argv):
+    """يرجع (مجموعة الخيارات، {خيار: [قيمه]}، الوسائط الموضعية). خيار غير معروف خطأ استعمال."""
+    flags, values, positional = set(), {}, []
+    index = 0
+    while index < len(argv):
+        arg = argv[index]
+        index += 1
+        if arg in ("-h", "-?"):
+            arg = "--help"
+        name, has_value, value = arg.partition("=") if arg.startswith("--") else (arg, "", "")
+        if name in VALUE_OPTIONS:
+            if not has_value:
+                if index >= len(argv):
+                    raise UsageError(f"الخيار {name} يتطلب قيمة")
+                value = argv[index]
+                index += 1
+            values.setdefault(name, []).append(value)
+        elif arg in FLAGS:
+            flags.add(arg)
+        elif arg.startswith("--"):
+            raise UsageError(f"خيار غير معروف: {arg}")
+        else:
+            positional.append(arg)
+    return flags, values, positional
+
+
+def read_overlays(specs):
+    """--overlay مسار=ملف: محتوى ملف مستورَد يُقرأ من ملف آخر (نسخة المحرر غير المحفوظة)."""
+    overlays = {}
+    for spec in specs:
+        path, sep, content_file = spec.partition("=")
+        if not sep or not path or not content_file:
+            raise UsageError(f"صيغة --overlay هي مسار=ملف، لا '{spec}'")
+        try:
+            with open(content_file, "rb") as f:
+                overlays[path] = f.read().decode("utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            raise UsageError(f"تعذّرت قراءة ملف التراكب '{content_file}': {e}")
+    return overlays
+
+
+def version_info():
+    import llvmlite
+    from . import __version__
+    from .language import LANGUAGE_INFO_VERSION, TOOLS_CONTRACT_VERSION
+    return {
+        "name": PROGRAM, "version": __version__, "contract": TOOLS_CONTRACT_VERSION,
+        "language_info": LANGUAGE_INFO_VERSION, "check_json": CHECK_JSON_VERSION,
+        "python": sys.version.split()[0], "llvmlite": llvmlite.__version__,
+    }
+
+
+CHECK_JSON_VERSION = 2
 
 
 def split_strict(warnings):
@@ -133,11 +219,13 @@ def read_source(source_file):
         sys.exit(EXIT_COMPILE_ERROR)
 
 
-def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True):
+def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, overlays=None):
     """--check: يحلل الكود دون توليد كود أو تنفيذ، ويرجع رمز الخروج."""
     errors, warnings = [], []
+    imports, files = [], []
     try:
-        program = load_program(file_name, code_text)
+        program = load_program(file_name, code_text, overlays)
+        imports, files = program.describe_imports()
         analyzer = SemanticAnalyzer(code_text)
         analyzer.allow_ffi = allow_ffi
         errors, warnings = analyzer.analyze_program(program)
@@ -159,19 +247,7 @@ def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True):
         errors = dedupe_diagnostics(errors + promoted)
 
     if as_json:
-        main_name = os.path.basename(file_name)
-        diagnostics = []
-        for d in sorted(errors + warnings, key=diagnostic_order):
-            item = d.to_dict()
-            item["file"] = item["file"] or main_name       # النسخة 2: لكل تشخيص ملفه (الرئيسي أو مستورَد)
-            diagnostics.append(item)
-        print(json.dumps({
-            "version": 2,
-            "ok": not errors,
-            "file": main_name,
-            "summary": {"errors": len(errors), "warnings": len(warnings)},
-            "diagnostics": diagnostics,
-        }, ensure_ascii=False))
+        print(json.dumps(diagnostics_json(file_name, errors, warnings, imports, files), ensure_ascii=False))
     elif errors:
         print(CompilationFailed(errors, warnings))
     else:
@@ -181,11 +257,39 @@ def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True):
     return EXIT_COMPILE_ERROR if errors else EXIT_OK
 
 
+def diagnostics_json(file_name, errors, warnings, imports=(), files=()):
+    """الخرج المنظّم للتشخيصات (--check --json، وأخطاء --list-module --json). انظر docs/tools-contract.md."""
+    main_name = os.path.basename(file_name)
+    main_path = os.path.abspath(file_name) if file_name and not file_name.startswith("<") else None
+    diagnostics = []
+    for d in sorted(errors + warnings, key=diagnostic_order):
+        item = d.to_dict()
+        if item["file"] is None:        # تشخيص في الملف الرئيسي
+            item["file"], item["path"] = main_name, item["path"] or main_path
+        item["advisory"] = bool(getattr(d, "advisory", False))
+        diagnostics.append(item)
+    return {
+        "version": CHECK_JSON_VERSION,
+        "ok": not errors,
+        "file": main_name,
+        "path": main_path,
+        "summary": {"errors": len(errors), "warnings": len(warnings)},
+        "diagnostics": diagnostics,
+        "imports": list(imports),
+        "files": list(files),
+    }
+
+
 def run():
     use_utf8_streams()
     # مراحل المجمّع عودية؛ الحد الافتراضي (1000) يضيق عن تعابير وكتل مقبولة ضمن حدود المحلل النحوي
     sys.setrecursionlimit(RECURSION_LIMIT)
-    args = sys.argv[1:]
+    try:
+        args, values, positional = parse_args(sys.argv[1:])
+        overlays = read_overlays(values.get("--overlay", []))
+    except UsageError as e:
+        print(f"خطأ: {e}\nللمساعدة:  {PROGRAM} --help")
+        sys.exit(EXIT_USAGE)
     debug = "--debug" in args
     emit_ir = "--emit-ir" in args
     line_buffered = "--full-buffered" not in args
@@ -195,21 +299,53 @@ def run():
     allow_ffi = "--no-ffi" not in args
     as_json = "--json" in args
     strict = "--strict" in args
-    positional = [a for a in args if not a.startswith("--")]
+
+    if "--help" in args:
+        print(HELP)
+        sys.exit(EXIT_OK)
+
+    if "--version" in args:
+        info = version_info()
+        # السطر النصي ثابت الصيغة: «meem س.ص.ع»
+        print(json.dumps(info, ensure_ascii=False) if as_json else f"{info['name']} {info['version']}")
+        sys.exit(EXIT_OK)
 
     if "--list-keywords" in args:
         info = describe_language()
         print(json.dumps(info, ensure_ascii=False, indent=2) if as_json else format_language_text(info))
         sys.exit(EXIT_OK)
 
+    if "--list-types" in args:
+        info = describe_types()
+        print(json.dumps(info, ensure_ascii=False, indent=2) if as_json else format_types_text(info))
+        sys.exit(EXIT_OK)
+
+    if "--list-modules" in args:
+        # مجلد البحث: مجلد الملف المذكور (وهو الملف الرئيسي للمشروع)، أو المجلد الحالي
+        base = os.path.dirname(os.path.abspath(positional[0])) if positional else os.getcwd()
+        found = list_modules(base)
+        if as_json:
+            from .language import TOOLS_CONTRACT_VERSION
+            print(json.dumps({"version": 1, "contract": TOOLS_CONTRACT_VERSION, "directory": base,
+                              "modules": found}, ensure_ascii=False, indent=2))
+        else:
+            labels = {"standard": "قياسية", "local": "مجلد الملف", "project": "مكتبات/", "path": "MEEM_PATH"}
+            for item in found:
+                hidden = "  (محجوبة باسم أسبق)" if item["shadowed"] else ""
+                print(f"  {item['name']:<16} {labels[item['origin']]:<12} {item['path']}{hidden}")
+        sys.exit(EXIT_OK)
+
     if "--list-module" in args:
         if not positional:
-            print("خطأ: يرجى تحديد اسم الوحدة أو مسار ملفها. مثال:  --list-module رياضيات --json")
-            sys.exit(1)
+            print("خطأ: يرجى تحديد اسم الوحدة أو مسار ملفها. مثال:  meem --list-module رياضيات --json")
+            sys.exit(EXIT_USAGE)
         try:
             info = describe_module(positional[0], os.getcwd())
         except CompilationFailed as e:
-            print(e)
+            if as_json:     # الخطأ بالصيغة المنظّمة نفسها، كي لا يحلل المحرر نصاً
+                print(json.dumps(diagnostics_json(positional[0], e.errors, e.warnings), ensure_ascii=False))
+            else:
+                print(e)
             sys.exit(EXIT_COMPILE_ERROR)
         if as_json:
             print(json.dumps(info, ensure_ascii=False, indent=2))
@@ -225,17 +361,17 @@ def run():
 
     if "--check" in args and "--stdin" in args:
         name = positional[0] if positional else "<stdin>"
-        sys.exit(check_source(sys.stdin.read(), name, as_json, strict, allow_ffi))
+        sys.exit(check_source(sys.stdin.read(), name, as_json, strict, allow_ffi, overlays))
 
     if not positional:
         print(USAGE)
-        sys.exit(1)
+        sys.exit(EXIT_USAGE)
 
     source_file = positional[0]
 
     if not os.path.exists(source_file):
         print(f"خطأ: الملف {source_file} غير موجود!")
-        sys.exit(1)
+        sys.exit(EXIT_USAGE)
 
     code_text = read_source(source_file)
 
@@ -243,15 +379,17 @@ def run():
         sys.exit(fix_file(source_file, code_text))
 
     if "--check" in args:
-        sys.exit(check_source(code_text, source_file, as_json, strict, allow_ffi))
+        sys.exit(check_source(code_text, source_file, as_json, strict, allow_ffi, overlays))
 
     try:
         # 1 + 2. التحليل اللفظي والنحوي للملف وكل ما يستورده، وحلّ الأسماء بين الوحدات
-        program = load_program(source_file, code_text)
+        program = load_program(source_file, code_text, overlays)
 
         # 3. التحليل الدلالي وفحص الأنواع (يجمع كل الأخطاء ثم يعرضها معاً)
         analyzer = SemanticAnalyzer(code_text)
         analyzer.allow_ffi = allow_ffi
+        # التشغيل يفحص الملف الرئيسي كاملاً والمستدعى فقط من الوحدات المستوردة؛ --check يفحص كل شيء
+        analyzer.check_unused_in_imports = False
         errors, warnings = analyzer.analyze_program(program)
         warnings = dedupe_diagnostics(warnings)
         if strict:

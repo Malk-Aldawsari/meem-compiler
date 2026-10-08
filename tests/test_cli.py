@@ -1,0 +1,210 @@
+# my_compiler/tests/test_cli.py
+"""
+واجهة سطر الأوامر كأداة مستقلة: تعمل من أي مجلد، بمسارات نسبية وبمسارات فيها فراغ، برموز خروج ثابتة،
+وخرجها المنظّم يطابق عقد الأدوات (docs/tools-contract.md).
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+class CliTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = os.path.join(self.tmp.name, "مجلد فيه فراغ")
+        os.makedirs(os.path.join(self.root, "مشروع", "فرعي"))
+        os.makedirs(os.path.join(self.root, "مكان آخر"))
+        self.write("مشروع/رئيسي.م", 'استورد "فرعي/وحده"\nاطبع(ضاعف(21))\n')
+        self.write("مشروع/فرعي/وحده.م", "داله ضاعف(س عدد) عدد:\n    ارجع س * 2\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def path(self, relative):
+        return os.path.join(self.root, *relative.split("/"))
+
+    def write(self, relative, text):
+        with open(self.path(relative), "w", encoding="utf-8") as f:
+            f.write(text)
+        return self.path(relative)
+
+    def meem(self, *args, cwd=None, stdin=""):
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
+        env.pop("MEEM_PATH", None)
+        proc = subprocess.run(
+            [sys.executable, "-m", "my_compiler.main", *args],
+            input=stdin.encode("utf-8"), capture_output=True, cwd=cwd or self.root, env=env, timeout=60,
+        )
+        return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+
+    # ------------------------------------------------------------ المسارات
+
+    def test_runs_from_any_directory_with_relative_and_spaced_paths(self):
+        """مسار الملف نسبي للمجلد الحالي؛ والاستيراد داخله نسبي لمجلد الملف لا للمجلد الحالي."""
+        expected = (0, "42\n", "")
+        self.assertEqual(self.meem(self.path("مشروع/رئيسي.م"), cwd=self.path("مكان آخر")), expected)    # مسار كامل
+        self.assertEqual(self.meem("../مشروع/رئيسي.م", cwd=self.path("مكان آخر")), expected)             # نسبي للأعلى
+        self.assertEqual(self.meem("رئيسي.م", cwd=self.path("مشروع")), expected)                         # من مجلده
+        self.assertEqual(self.meem("مشروع/رئيسي.م", cwd=self.root), expected)                            # من الأب
+        self.assertEqual(self.meem("../رئيسي.م", cwd=self.path("مشروع/فرعي")), expected)                 # من مجلد المستورَد
+
+    def test_generated_files_go_beside_the_source(self):
+        code, _, _ = self.meem("../مشروع/رئيسي.م", "--emit-ir", cwd=self.path("مكان آخر"))
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.exists(self.path("مشروع/رئيسي.ll")))
+        self.assertEqual(os.listdir(self.path("مكان آخر")), [])
+
+    # --------------------------------------------------------- رموز الخروج
+
+    def test_exit_codes(self):
+        ok = self.write("مشروع/سليم.م", 'اطبع("تم")\n')
+        compile_error = self.write("مشروع/خطأ_ترجمة.م", "اطبع(غير_معرف)\n")
+        runtime_error = self.write("مشروع/خطأ_تشغيل.م", 'اطبع("قبل")\nس = 0\nاطبع(1 / س)\n')
+        self.assertEqual(self.meem(ok)[0], 0)
+        self.assertEqual(self.meem(compile_error)[0], 2)
+        code, out, err = self.meem(runtime_error)
+        self.assertEqual((code, out), (3, "قبل\n"))
+        self.assertIn("القسمة على صفر", err)
+        self.assertEqual(self.meem("--check", ok)[0], 0)
+        self.assertEqual(self.meem("--check", compile_error)[0], 2)
+        self.assertEqual(self.meem("--check", runtime_error)[0], 0)         # خطأ التشغيل لا يُكشف بالفحص
+        self.assertEqual(self.meem(self.path("مشروع/لا_وجود.م"))[0], 1)     # ملف غير موجود
+        self.assertEqual(self.meem()[0], 1)                                 # بلا ملف
+        code, out, _ = self.meem("--خيار_مجهول", ok)
+        self.assertEqual(code, 1)
+        self.assertIn("خيار غير معروف", out)
+        self.assertEqual(self.meem("--overlay")[0], 1)                      # خيار بلا قيمته
+
+    def test_version_and_help(self):
+        code, out, err = self.meem("--version")
+        self.assertEqual((code, err), (0, ""))
+        self.assertRegex(out, r"^meem \d+\.\d+\.\d+\n$")                    # صيغة ثابتة تُقرأ آلياً
+        code, out, _ = self.meem("--version", "--json")
+        info = json.loads(out)
+        self.assertEqual(code, 0)
+        self.assertEqual(info["name"], "meem")
+        self.assertEqual(f"meem {info['version']}\n", self.meem("--version")[1])
+        for key in ("contract", "language_info", "check_json"):
+            self.assertIsInstance(info[key], int)
+        code, out, _ = self.meem("--help")
+        self.assertEqual(code, 0)
+        for text in ("--check", "--version", "رموز الخروج", "MEEM_PATH"):
+            self.assertIn(text, out)
+        self.assertEqual(self.meem("-h")[1], out)
+
+    # --------------------------------------------------------- عقد الأدوات
+
+    def test_check_json_lists_imports_files_and_related_positions(self):
+        main = self.write("مشروع/فاحص.م", 'استورد "فرعي/وحده" باسم و\nاستورد "فرعي/عامه"\nاطبع(اول(["نص"]))\n')
+        self.write("مشروع/فرعي/عامه.م", "داله اول(ق قائمة) عدد:\n    ارجع ق[0] + 1\n")
+        code, out, _ = self.meem("--check", "--json", "مشروع/فاحص.م")
+        result = json.loads(out)
+        self.assertEqual((code, result["version"], result["ok"]), (2, 2, False))
+        self.assertEqual(result["path"], main)
+        self.assertEqual([(i["target"], i["alias"], i["quoted"], i["line"], i["standard"]) for i in result["imports"]],
+                         [("فرعي/وحده", "و", True, 1, False), ("فرعي/عامه", "عامه", True, 2, False)])
+        self.assertEqual(result["imports"][0]["path"], self.path("مشروع/فرعي/وحده.م"))
+        self.assertEqual([f["file"] for f in result["files"]], ["فرعي/وحده.م", "فرعي/عامه.م", "فاحص.م"])
+        self.assertEqual([f["main"] for f in result["files"]], [False, False, True])
+        diagnostic = result["diagnostics"][0]
+        self.assertEqual((diagnostic["file"], diagnostic["path"], diagnostic["line"]), ("فاحص.م", main, 3))
+        self.assertEqual(diagnostic["related"], [{
+            "kind": "origin", "file": "فرعي/عامه.م", "path": self.path("مشروع/فرعي/عامه.م"), "line": 2, "column": 15,
+        }])
+
+    def test_overlay_replaces_unsaved_imported_file(self):
+        """--overlay مسار=ملف: محتوى الملف المستورَد يُقرأ من ملف آخر (نسخة المحرر غير المحفوظة)."""
+        main = self.path("مشروع/رئيسي.م")
+        unsaved = self.write("مكان آخر/نسخة.txt", "داله ضاعف(س نص) نص:\n    ارجع س .. س\n")
+        code, out, _ = self.meem("--check", "--json", main)
+        self.assertEqual((code, json.loads(out)["ok"]), (0, True))
+        overlay = f"{self.path('مشروع/فرعي/وحده.م')}={unsaved}"
+        code, out, _ = self.meem("--check", "--json", main, "--overlay", overlay)
+        result = json.loads(out)
+        self.assertEqual((code, result["ok"]), (2, False))                  # ضاعف(21) لم تعد تقبل عدداً
+        self.assertIn("ضاعف", result["diagnostics"][0]["message"])
+        # الصيغة الأخرى للخيار، والملف الرئيسي نفسه من الإدخال القياسي
+        code, out, _ = self.meem("--check", "--json", "--stdin", main, f"--overlay={overlay}",
+                                 stdin='استورد "فرعي/وحده"\nاطبع(ضاعف("ا"))\n')
+        self.assertEqual((code, json.loads(out)["ok"]), (0, True))
+        # ملف مستورَد لم يُنشأ على القرص بعد
+        new_file = self.write("مكان آخر/جديد.txt", "داله جديده() عدد:\n    ارجع 7\n")
+        code, out, _ = self.meem("--check", "--json", "--stdin", main,
+                                 "--overlay", f"{self.path('مشروع/جديد.م')}={new_file}",
+                                 stdin="استورد جديد\nاطبع(جديده())\n")
+        self.assertEqual((code, json.loads(out)["ok"]), (0, True))
+        code, out, _ = self.meem("--check", main, "--overlay", "بلا_علامة_يساوي")
+        self.assertEqual(code, 1)
+
+    def test_list_modules(self):
+        os.makedirs(self.path("مشروع/مكتبات"))
+        self.write("مشروع/مكتبات/عامه.م", "ثابت س = 1\n")
+        code, out, _ = self.meem("--list-modules", "--json", "مشروع/رئيسي.م")
+        result = json.loads(out)
+        self.assertEqual((code, result["directory"]), (0, self.path("مشروع")))
+        found = {(m["name"], m["origin"]) for m in result["modules"]}
+        self.assertIn(("رئيسي", "local"), found)
+        self.assertIn(("عامه", "project"), found)
+        for module in result["modules"]:
+            self.assertTrue(os.path.isabs(module["path"]))
+            self.assertIn(module["origin"], ("standard", "local", "project", "path"))
+
+    def test_list_module_error_is_json(self):
+        code, out, _ = self.meem("--list-module", "لا_وجود", "--json", cwd=self.path("مشروع"))
+        result = json.loads(out)
+        self.assertEqual((code, result["ok"]), (2, False))
+        self.assertIn("غير موجودة", result["diagnostics"][0]["message"])
+
+    def test_language_description_for_tools(self):
+        code, out, _ = self.meem("--list-keywords", "--json")
+        info = json.loads(out)
+        self.assertEqual(code, 0)
+        roles = {kw["word"]: kw["role"] for kw in info["keywords"]}
+        self.assertEqual((roles["داله"], roles["استورد"], roles["خارجي"], roles["عام"], roles["باسم"]),
+                         ("function_definition", "import", "extern_declaration", "global_declaration", "alias"))
+        self.assertTrue(all(kw["role"] for kw in info["keywords"] + info["compound_keywords"]))
+        contextual = {kw["word"] for kw in info["keywords"] if kw["contextual"]}
+        self.assertEqual(contextual, {"عام", "باسم", "خاص"})
+        self.assertIn("خارجي", roles)                                       # كلمة محجوزة
+        self.assertIn("مؤشر_خام", [t["word"] for t in info["types"]])
+        self.assertIn("عدد32", [t["word"] for t in info["extern_types"]])
+        code, out, _ = self.meem("--list-types", "--json")
+        types = json.loads(out)
+        self.assertEqual(types["types"], info["types"])
+        self.assertEqual(types["extern_types"], info["extern_types"])
+        text = self.meem("--list-types")[1] + self.meem("--list-keywords")[1]
+        for word in ("مؤشر_خام", "عدد32", "خارجي"):
+            self.assertIn(word, text)
+
+    # ------------------------------------------------------- سلوك التشغيل
+
+    def test_debug_mem_is_silent_without_cells(self):
+        plain = self.write("مشروع/بلا_خانات.م", 'اطبع("تم")\n')
+        self.assertEqual(self.meem(plain, "--debug-mem"), (0, "تم\n", ""))
+        unused = self.write("مشروع/خانة_لا_تُنشأ.م", "اذا خطاء:\n    م = جديد(1)\nاطبع(1)\n")
+        self.assertEqual(self.meem(unused, "--debug-mem"), (0, "1\n", ""))
+        used = self.write("مشروع/خانة.م", "م = جديد(1)\nحرر(م)\n")
+        self.assertIn("[ذاكرة]", self.meem(used, "--debug-mem")[2])
+
+    def test_run_checks_only_called_functions_of_imported_files(self):
+        """التشغيل يفحص الملف الرئيسي كاملاً والمستدعى فقط من الوحدات؛ --check يفحص كل شيء."""
+        self.write("مشروع/فرعي/وحده.م",
+                   'داله ضاعف(س عدد) عدد:\n    ارجع س * 2\nداله لا_تُستدعى(س عدد) عدد:\n    ارجع س + "نص"\n')
+        main = self.path("مشروع/رئيسي.م")
+        self.assertEqual(self.meem(main), (0, "42\n", ""))
+        code, out, err = self.meem("--check", main)
+        self.assertEqual(code, 0)
+        self.assertIn("في دالة لم تُستدعَ", err)
+        own = self.write("مشروع/ملفي.م", 'داله لا_تُستدعى(س عدد) عدد:\n    ارجع س + "نص"\nاطبع(1)\n')
+        self.assertIn("في دالة لم تُستدعَ", self.meem(own)[2])              # الملف الرئيسي يُفحص كاملاً دائماً
+
+
+if __name__ == "__main__":
+    unittest.main()

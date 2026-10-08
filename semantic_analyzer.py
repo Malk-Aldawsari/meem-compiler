@@ -18,7 +18,7 @@ import re
 
 from .diagnostics import (
     CompilerError, PHASE_SEMANTIC, SEVERITY_WARNING, did_you_mean, suggest_similar, normalize_arabic,
-    NAME_DISPLAY,
+    NAME_DISPLAY, related_position,
 )
 from .symbol_table import SymbolTable, Symbol
 from .lang_types import (
@@ -88,6 +88,9 @@ class SemanticAnalyzer:
         self.struct_table = {}          # اسم الهيكل -> تخطيطه؛ يُعلَّق على كل تعريف ليقرأه المولّد
         # برنامج متعدد الملفات (modules.Program): لكل وحدة نطاقها الأعلى ونصها. None لبرنامج من ملف واحد
         self.allow_ffi = True           # --no-ffi: تصريح «خارجي» خارج المكتبة القياسية خطأ
+        # هل تُفحص الدوال التي لم تُستدعَ في الوحدات المستوردة؟ الفحص (--check) نعم؛ التشغيل العادي يفحص
+        # الملف الرئيسي كاملاً والمستدعى فقط من الوحدات (زمن الاستيراد)
+        self.check_unused_in_imports = True
         self.program = None
         self.module = None
         self.contexts = {}              # مفتاح الوحدة -> {"module", "scope", "assigned"}
@@ -100,6 +103,7 @@ class SemanticAnalyzer:
         return CompilerError(
             message, line, col, self.source_code,
             kind=PHASE_SEMANTIC, hint=hint, length=length or 1, notes=notes, file=self.file_label(),
+            path=self.module.path if self.module is not None else None,
         )
 
     def raise_error(self, message, node, hint=None, length=None, notes=None, column=None):
@@ -115,7 +119,7 @@ class SemanticAnalyzer:
         self.warnings.append(CompilerError(
             message, line, col, self.source_code,
             kind=PHASE_SEMANTIC, hint=hint, length=length or 1, severity=SEVERITY_WARNING,
-            file=self.file_label(),
+            file=self.file_label(), path=self.module.path if self.module is not None else None,
         ))
 
     # ------------------------------------------------------------ الوحدات
@@ -1596,10 +1600,12 @@ class SemanticAnalyzer:
         site = (node.line, node.column)
         first = self.struct_sites.setdefault(name, site)
         if first != site:
-            self.raise_error(
+            error = self.make_error(
                 f"الهيكل '{name}' معرّف بالفعل (السطر {first[0]})", node,
                 hint="أسماء الهياكل فريدة في البرنامج كله ولو عُرّفت داخل دوال مختلفة؛ اختر اسماً آخر.",
             )
+            error.related = [related_position("first_definition", first[0], first[1], file=error.file, path=error.path)]
+            raise error
         if scope.contains_struct(name):
             # التعريف نفسه في نسخة أخرى من دالته (تُحلَّل مرة لكل أنواع وسائطها): النوع هو هو، وتُعلَّق
             # الأنواع على القيم الافتراضية في هذه النسخة من الشجرة
@@ -2370,9 +2376,14 @@ class SemanticAnalyzer:
             lines = inner.source_code.splitlines() if inner.source_code else []
             text = lines[inner.line - 1].strip() if 1 <= inner.line <= len(lines) else ""
             where = f"في {inner.file or callee.display}، سطر {inner.line}" + (f": {text}" if text else "")
-            self.errors[position] = self.make_error(
+            blamed = self.make_error(
                 inner.message, call, hint=inner.hint, length=len(written), notes=[where] + list(inner.notes),
             )
+            blamed.related = [related_position(
+                "origin", inner.line, inner.column, file=inner.file or callee.display,
+                path=inner.path or callee.path,
+            )] + list(inner.related)
+            self.errors[position] = blamed
 
     def analyze_function_body(self, info, param_types):
         fnode = info["node"]
@@ -2432,6 +2443,8 @@ class SemanticAnalyzer:
             home = self.contexts.get(info.get("module"))
             if home is not None and home["module"].is_std:
                 continue        # وحدات المكتبة القياسية لا تُفحص دوالها غير المستدعاة (كلفة على كل برنامج)
+            if home is not None and not home["module"].is_main and not self.check_unused_in_imports:
+                continue
             self.enter_module(info.get("module"))
             saved_errors = self.errors
             self.errors = []

@@ -26,6 +26,7 @@ from .ast_nodes import (
 from .builtin_funcs import BUILTINS
 from .diagnostics import (
     CompilerError, CompilationFailed, PHASE_SEMANTIC, SEVERITY_WARNING, did_you_mean, NAME_DISPLAY,
+    related_position,
 )
 from .lang_types import ARABIC_TYPES, STRUCT_DISPLAY
 from .parser import parse_code
@@ -95,6 +96,17 @@ class Program:
         self.multi_file = len(modules) > 1
         self.by_key = {m.key: m for m in modules}
 
+    def describe_imports(self):
+        """للأدوات (--check --json): ما يستورده الملف الرئيسي مباشرة، وكل ملفات البرنامج."""
+        direct = [{
+            "target": node.target, "quoted": node.quoted, "alias": alias, "module": imported.name,
+            "line": node.line, "column": node.column,
+            "file": imported.display, "path": imported.path, "standard": imported.is_std,
+        } for node, imported, alias in self.main.imports]
+        files = [{"file": m.display, "path": m.path, "standard": m.is_std, "main": m.is_main}
+                 for m in self.modules]
+        return direct, files
+
     def all_nodes(self):
         return [node for module in self.modules for node in module.nodes]
 
@@ -108,10 +120,12 @@ def single_file_program(code, nodes, path="<المصدر>"):
 
 
 class Loader:
-    def __init__(self, main_path, main_code):
+    def __init__(self, main_path, main_code, overlays=None):
         self.main_path = os.path.abspath(main_path)
         self.main_dir = os.path.dirname(self.main_path)
         self.main_code = main_code
+        # محتوى ملفات لم تُحفظ بعد (من المحرر): المسار الحقيقي -> النص. يُقرأ منها بدل القرص
+        self.overlays = {os.path.realpath(path): text for path, text in (overlays or {}).items()}
         self.modules = {}               # المفتاح -> الوحدة
         self.order = []
         self.errors = []
@@ -128,17 +142,28 @@ class Loader:
             return path
         return path if relative.startswith("..") else relative
 
-    def error(self, message, module, node, hint=None, length=1, notes=None, column=None):
+    def error(self, message, module, node, hint=None, length=1, notes=None, column=None, related=None):
         return CompilerError(
             message, getattr(node, "line", 0), column or getattr(node, "column", 0), module.code,
             kind=PHASE_SEMANTIC, hint=hint, length=length, notes=notes, file=module.display,
+            path=module.path, related=related,
         )
 
-    def warn(self, message, module, node, hint=None, length=1, column=None):
+    def warn(self, message, module, node, hint=None, length=1, column=None, related=None):
         self.warnings.append(CompilerError(
             message, getattr(node, "line", 0), column or getattr(node, "column", 0), module.code,
             kind=PHASE_SEMANTIC, hint=hint, length=length, severity=SEVERITY_WARNING, file=module.display,
+            path=module.path, related=related,
         ))
+
+    def exists(self, path):
+        return os.path.realpath(path) in self.overlays or os.path.isfile(path)
+
+    @staticmethod
+    def at(kind, module, node=None):
+        """موضع مرتبط في ملف وحدة (لحقل related في التشخيص)."""
+        return related_position(kind, getattr(node, "line", 0), getattr(node, "column", 0),
+                                file=module.display, path=module.path)
 
     # ----------------------------------------------------------------- التحميل
 
@@ -169,11 +194,13 @@ class Loader:
         except CompilationFailed as e:
             for item in e.errors:
                 item.file = module.display
+                item.path = module.path
             self.errors.extend(e.errors)
             nodes = []
         except CompilerError as e:
             e.attach_source(code)
             e.file = module.display
+            e.path = module.path
             self.errors.append(e)
             nodes = []
 
@@ -216,15 +243,16 @@ class Loader:
         for node in module.nodes:
             if isinstance(node, (FuncDefNode, StructDefNode, ConstAssignNode, AssignNode, ExternFuncNode)):
                 continue
-            notes = None
+            notes = related = None
             if imported_by is not None:
                 importer, import_node = imported_by
                 notes = [f"استُورد من {importer.display}، سطر {import_node.line}"]
+                related = [self.at("imported_from", importer, import_node)]
             self.errors.append(self.error(
                 "هذا الملف برنامج لا مكتبة: فيه جملة تنفيذية في المستوى الأعلى", module, node,
                 hint="ملف المكتبة يحوي تعريفات (دوال، هياكل، ثوابت) وتهيئة متغيرات فقط؛ "
                      "انقل هذه الجملة إلى دالة، أو شغّل الملف برنامجاً مستقلاً بدل استيراده.",
-                notes=notes,
+                notes=notes, related=related,
             ))
             return
 
@@ -248,8 +276,11 @@ class Loader:
         if key in self.modules:
             return self.modules[key]
         try:
-            with open(path, "rb") as f:
-                code = f.read().decode("utf-8")
+            if key in self.overlays:
+                code = self.overlays[key]
+            else:
+                with open(path, "rb") as f:
+                    code = f.read().decode("utf-8")
         except UnicodeDecodeError:
             self.errors.append(self.error(
                 f"الملف المستورد '{self.shown(path)}' ليس بترميز UTF-8", module, node, length=len("استورد"),
@@ -265,7 +296,7 @@ class Loader:
             target = node.target.replace("\\", "/")
             target = target if target.endswith(EXTENSION) else target + EXTENSION
             path = os.path.normpath(os.path.join(here, target))
-            if os.path.isfile(path):
+            if self.exists(path):
                 return path, False
             self.errors.append(self.error(
                 f"الملف المستورد غير موجود: {self.shown(path)}", module, node,
@@ -283,25 +314,27 @@ class Loader:
         if os.path.isfile(standard):
             # القياسية لها الأولوية دائماً: ملف بالاسم نفسه في مكتبات/ أو MEEM_PATH لا يوصل إليه أبداً
             for clash in [project] + extra:
-                if os.path.isfile(clash):
+                if self.exists(clash):
                     self.errors.append(self.error(
                         f"'{node.target}' اسم وحدة قياسية، وفي المشروع ملف بالاسم نفسه: {self.shown(clash)}",
                         module, node,
                         hint="غيّر اسم الملف؛ أسماء الوحدات القياسية لها الأولوية دائماً فلا يوصل إليه بهذا الاسم.",
                         length=len("استورد"),
+                        related=[related_position("conflicting_file", 0, 0, file=self.shown(clash), path=clash)],
                     ))
                     return None
-            if os.path.isfile(local) and os.path.realpath(local) != os.path.realpath(standard):
+            if self.exists(local) and os.path.realpath(local) != os.path.realpath(standard):
                 self.warn(
                     f"'{node.target}' اسم وحدة قياسية؛ استُوردت القياسية لا الملف {self.shown(local)}",
                     module, node,
                     hint=f'لاستيراد ملفك اكتب: استورد "{node.target}"', length=len("استورد"),
+                    related=[related_position("conflicting_file", 0, 0, file=self.shown(local), path=local)],
                 )
             return standard, True
 
         searched = [local, project] + extra
         for path in searched:
-            if os.path.isfile(path):
+            if self.exists(path):
                 return path, False
         available = stdlib_names() + [
             name[:-len(EXTENSION)] for name in os.listdir(here) if name.endswith(EXTENSION)
@@ -403,6 +436,11 @@ class Resolver:
     def error(self, message, node, **kwargs):
         self.loader.errors.append(self.loader.error(message, self.module, node, **kwargs))
 
+    @staticmethod
+    def definition(module, name):
+        """عقدة تعريف اسم في المستوى الأعلى لوحدة (لموضعه في related)، أو None."""
+        return module.functions.get(name) or module.structs.get(name) or module.constants.get(name)
+
     def run(self):
         module = self.module
         self.warn_shadowed_imports()
@@ -424,6 +462,7 @@ class Resolver:
                 self.loader.warn(
                     f"تعريف {what} '{name}' هنا يحجب '{name}' المستورد من '{source.name}'", module, node,
                     hint=f"داخل هذا الملف '{name}' هو تعريفك؛ المستورد يبقى متاحاً بالاسم المؤهَّل {alias}.{name}",
+                    related=[self.loader.at("shadowed", source, self.definition(source, name))],
                 )
 
     # -------------------------------------------------------------- حلّ الأسماء
@@ -454,6 +493,7 @@ class Resolver:
             self.error(
                 f"الاسم '{name}' معرَّف في أكثر من ملف مستورد: {files}", node,
                 hint=f"اكتب الاسم مؤهَّلاً لتحديد المقصود: {qualified}", length=length or len(name),
+                related=[self.loader.at("candidate", m, self.definition(m, name)) for m, _a in found],
             )
         return name
 
@@ -535,6 +575,7 @@ class Resolver:
             self.error(
                 f"الهيكل '{name}' معرَّف في أكثر من ملف مستورد: {files}", node,
                 hint=f"اكتب النوع مؤهَّلاً: {qualified}", length=len(name), column=column,
+                related=[self.loader.at("candidate", m, self.definition(m, name)) for m, _a in found],
             )
         return name
 
@@ -606,9 +647,37 @@ class Resolver:
         return node
 
 
-def load_program(main_path, main_code):
-    """يحمّل الملف الرئيسي وكل ما يستورده. يرفع CompilationFailed عند أي خطأ تحميل أو نحو أو أسماء."""
-    return Loader(main_path, main_code).load()
+def load_program(main_path, main_code, overlays=None):
+    """
+    يحمّل الملف الرئيسي وكل ما يستورده. يرفع CompilationFailed عند أي خطأ تحميل أو نحو أو أسماء.
+    overlays: {مسار ملف: نصه} لملفات مستوردة لم تُحفظ بعد؛ تُقرأ منه بدل القرص.
+    """
+    return Loader(main_path, main_code, overlays).load()
+
+
+def list_modules(base_dir, main_dir=None):
+    """
+    الوحدات التي يجدها «استورد اسم» من ملف في base_dir (للمحرر: --list-modules)، بترتيب البحث:
+    القياسية، ثم مجلد الملف، ثم مكتبات/ في جذر المشروع (main_dir)، ثم مجلدات MEEM_PATH.
+    الاسم الذي يظهر في مستوى أسبق يحجب ما بعده (shadowed).
+    """
+    main_dir = main_dir or base_dir
+    places = [("standard", stdlib_dir()), ("local", base_dir), ("project", os.path.join(main_dir, PROJECT_LIB_DIR))]
+    places += [("path", folder) for folder in os.environ.get(PATH_ENV, "").split(os.pathsep) if folder]
+    found, seen = [], set()
+    for origin, folder in places:
+        if not os.path.isdir(folder):
+            continue
+        for file_name in sorted(os.listdir(folder)):
+            if not file_name.endswith(EXTENSION):
+                continue
+            name = file_name[:-len(EXTENSION)]
+            found.append({
+                "name": name, "origin": origin, "path": os.path.join(folder, file_name),
+                "shadowed": name in seen,
+            })
+            seen.add(name)
+    return found
 
 
 def doc_comment(code_lines, line):

@@ -73,8 +73,13 @@ class CompilerError(Exception):
         severity: str = SEVERITY_ERROR,
         notes=None,
         file: str = None,
+        path: str = None,
+        related=None,
     ):
         self.file = file                # اسم الملف في برنامج متعدد الملفات (None في برنامج من ملف واحد)
+        self.path = path                # المسار الكامل للملف إن عُرف (للأدوات؛ لا يظهر في النص)
+        # مواضع مرتبطة منظَّمة (للأدوات): [{"file", "path", "line", "column", "kind"}]
+        self.related = list(related) if related else []
         # الأسماء تُعرض كما كتبها المستخدم؛ والسهم بطول الاسم المكتوب لا الداخلي
         replaced = []
         self.message = display_names(message, replaced)
@@ -126,6 +131,8 @@ class CompilerError(Exception):
             "length": self.length,
             "hint": self.hint,
             "notes": list(self.notes),
+            "related": [dict(item) for item in self.related],
+            "path": self.path,
             "source_line": source_line,
         }
 
@@ -169,6 +176,11 @@ class CompilerError(Exception):
         if self.hint:
             out.append(f"  تلميح: {self.hint}")
         return "\n".join(out)
+
+
+def related_position(kind, line, column=0, file=None, path=None):
+    """موضع مرتبط بتشخيص، بصيغته المنظَّمة للأدوات. kind: origin / imported_from / first_definition / candidate / shadowed / conflicting_file"""
+    return {"kind": kind, "file": file, "path": path, "line": line, "column": column}
 
 
 def _arabic_count(n: int, one: str, two: str, few: str, many: str) -> str:

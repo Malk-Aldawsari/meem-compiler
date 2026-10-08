@@ -20,11 +20,28 @@ LANGUAGE_INFO_VERSION = 2      # 2: الوحدات (استورد، باسم، خ
 
 # ما يدعمه سطر الأوامر مما يعتمد عليه المحرر (يتحقق منه قبل استعمال الخيار)
 FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-mem", "modules", "list-module",
-            "ffi", "no-ffi")
+            "ffi", "no-ffi", "version", "list-modules", "list-types", "overlay")
+
+
+# عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في
+# رموز الخروج. إضافة حقل جديد ليست كسراً.
+TOOLS_CONTRACT_VERSION = 1
+
+# دور كل كلمة مفتاحية، بأسماء ثابتة لا تُترجم
+KEYWORD_ROLES = {
+    "اذا": "if", "حالات": "switch", "حاله": "case", "_": "default_case",
+    "طالما": "while", "لكل": "for", "في": "for_in",
+    "توقف": "break", "تجاوز": "continue", "ارجع": "return",
+    "داله": "function_definition", "هيكل": "struct_definition", "ثابت": "constant_declaration",
+    "عام": "global_declaration", "استورد": "import", "باسم": "alias", "خاص": "private_modifier",
+    "خارجي": "extern_declaration", "و": "and", "او": "or",
+}
+COMPOUND_ROLES = {"غير ذلك": "else", "غير ذلك اذا": "else_if"}
 
 
 class Keyword:
     def __init__(self, word, kind, description, aliases=(), opens_block=False, contextual=False):
+        self.role = KEYWORD_ROLES[word]   # دور الكلمة في اللغة، ثابت للأدوات (لا يُقرأ من نص الوصف)
         self.word = word
         self.kind = kind                  # control | loop | definition | declaration | jump | logic
         self.description = description
@@ -143,6 +160,7 @@ def describe_language():
     """وصف اللغة كاملاً كقاموس جاهز للتحويل إلى JSON."""
     return {
         "version": LANGUAGE_INFO_VERSION,
+        "contract": TOOLS_CONTRACT_VERSION,
         "features": list(FEATURES),
         "file_extension": ".م",
         "comment": "#",
@@ -151,11 +169,11 @@ def describe_language():
         # الاسم يمتد حتى فراغ أو أحد هذه الأحرف
         "identifier_stop_chars": "".join(sorted(set(lexer.IDENT_STOP))),
         "keywords": [
-            {"word": kw.word, "aliases": list(kw.aliases), "kind": kw.kind, "description": kw.description,
-             "opens_block": kw.opens_block, "contextual": kw.contextual}
+            {"word": kw.word, "aliases": list(kw.aliases), "kind": kw.kind, "role": kw.role,
+             "description": kw.description, "opens_block": kw.opens_block, "contextual": kw.contextual}
             for kw in KEYWORDS
         ],
-        "compound_keywords": [dict(item) for item in COMPOUND_KEYWORDS],
+        "compound_keywords": [dict(item, role=COMPOUND_ROLES[item["words"]]) for item in COMPOUND_KEYWORDS],
         "types": [
             {"word": word, "description": TYPE_DESCRIPTIONS.get(word, "")} for word in ARABIC_TYPES
         ],
@@ -173,6 +191,28 @@ def describe_language():
         "operators": _operators(),
         "punctuation": [s for s in lexer.PUNCTUATION if s != "="] + ["(", ")"],
     }
+
+
+def describe_types():
+    """أنواع اللغة وحدها (--list-types): الأنواع، صيغ الأنواع المركّبة، وأنواع تواقيع الدوال الخارجية."""
+    info = describe_language()
+    return {
+        "version": info["version"], "contract": info["contract"],
+        "types": info["types"], "type_forms": info["type_forms"], "extern_types": info["extern_types"],
+    }
+
+
+def format_types_text(info):
+    lines = ["== الأنواع =="]
+    for t in info["types"]:
+        lines.append(f"  {t['word']:<12} {t['description']}")
+    lines.append("\n== صيغ الأنواع المركّبة ==")
+    for form in info["type_forms"]:
+        lines.append(f"  {form['form']:<32} مثال: {form['example']}")
+    lines.append("\n== أنواع تواقيع الدوال الخارجية (خارجي) ==")
+    for t in info["extern_types"]:
+        lines.append(f"  {t['word']:<14} {t['c_type']}")
+    return "\n".join(lines)
 
 
 def format_language_text(info):

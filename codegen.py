@@ -1449,8 +1449,7 @@ class CodeGenerator:
         b.call(self.fflush_fn, [ir.Constant(I8P, None)])
         sites = sorted(self._mem_sites.items())
         if not sites:
-            b.call(self.dprintf_fn, [I32(2), text("[ذاكرة] لم تُنشأ أي خانة.\n")])
-            return
+            return                      # برنامج بلا جديد(): لا تقرير
         live = [(key, site, b.load(site["counter"])) for key, site in sites]
         total_live, total_bytes = I64(0), I64(0)
         for _key, site, count in live:
@@ -1459,6 +1458,10 @@ class CodeGenerator:
         clean_bb = self.current_func.append_basic_block("mem_clean")
         leak_bb = self.current_func.append_basic_block("mem_leak")
         done_bb = self.current_func.append_basic_block("mem_done")
+        some_bb = self.current_func.append_basic_block("mem_some")
+        # لم تُحجز أي خانة في هذا التشغيل: لا تقرير
+        b.cbranch(b.icmp_signed("==", b.load(self.mem_total()), I64(0)), done_bb, some_bb)
+        b.position_at_end(some_bb)
         b.cbranch(b.icmp_signed("==", total_live, I64(0)), clean_bb, leak_bb)
 
         b.position_at_end(clean_bb)

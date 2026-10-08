@@ -80,6 +80,9 @@ def run_program(path):
         raise AssertionError(shadow.describe(findings))
     out = proc.stdout.decode("utf-8", errors="replace")
     err = proc.stderr.decode("utf-8", errors="replace")
+    # المسارات الكاملة (حقل path في خرج --json) تتبع مكان المستودع على الجهاز: تُستبدل بعلامة ثابتة
+    out = out.replace(PROGRAMS_DIR, "<programs>")
+    err = err.replace(PROGRAMS_DIR, "<programs>")
     snapshot = out
     if err:
         snapshot += "--- stderr ---\n" + err
