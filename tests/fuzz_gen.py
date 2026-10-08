@@ -59,11 +59,13 @@ class St:
     def __getattr__(self, k): return self.__dict__["_f"][k]
     def __setattr__(self, k, v): self.__dict__["_f"][k] = v
     def copy(self): return St(self._name, **self._f)
-    def __deepcopy__(self, memo): return St(self._name, **{k: deep(v) for k, v in self._f.items()})
 def deep(x):
-    # نسخ() في لغتنا: نسخة عميقة (القوائم والقواميس والهياكل)
-    import copy
-    return copy.deepcopy(x)
+    # نسخ() في لغتنا: نسخة عميقة للقوائم والقواميس والهياكل، وكل مرجع يُنسخ مستقلاً
+    # (قائمة واحدة مذكورة مرتين تصير قائمتين في النسخة؛ deepcopy في بايثون يبقيها واحدة)
+    if isinstance(x, list): return [deep(v) for v in x]
+    if isinstance(x, dict): return {k: deep(v) for k, v in x.items()}
+    if isinstance(x, St): return St(x._name, **{k: deep(v) for k, v in x._f.items()})
+    return x
 def fmt(x):
     if isinstance(x, bool): return "صواب" if x else "خطاء"
     if isinstance(x, float): return ffmt(x)
