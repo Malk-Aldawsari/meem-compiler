@@ -25,7 +25,7 @@ from .ast_nodes import (
 )
 from .builtin_funcs import BUILTINS
 from .diagnostics import (
-    CompilerError, CompilationFailed, PHASE_SEMANTIC, SEVERITY_WARNING, did_you_mean,
+    CompilerError, CompilationFailed, PHASE_SEMANTIC, SEVERITY_WARNING, did_you_mean, NAME_DISPLAY,
 )
 from .lang_types import ARABIC_TYPES, STRUCT_DISPLAY
 from .parser import parse_code
@@ -261,7 +261,9 @@ class Loader:
         """يرجع (مسار الملف، هل هو من المكتبة القياسية) أو None بعد تسجيل الخطأ."""
         here = os.path.dirname(module.path)
         if node.quoted:
-            target = node.target if node.target.endswith(EXTENSION) else node.target + EXTENSION
+            # الفاصل \ (مسارات ويندوز) يُقبل كالفاصل /
+            target = node.target.replace("\\", "/")
+            target = target if target.endswith(EXTENSION) else target + EXTENSION
             path = os.path.normpath(os.path.join(here, target))
             if os.path.isfile(path):
                 return path, False
@@ -329,17 +331,25 @@ class Loader:
     def register_struct_names(modules):
         """اسم الهيكل كما يظهر للمستخدم: الاسم وحده، ومع الوحدة إن عُرّف الاسم في أكثر من ملف."""
         STRUCT_DISPLAY.clear()
+        NAME_DISPLAY.clear()
+        # الوحدة تُذكر باسم ملفها؛ فإن تكرر الاسم في مجلدين ذُكرت بمسارها (ادوات/شكل)
+        stems = {}
+        for module in modules:
+            stems[module.name] = stems.get(module.name, 0) + 1
+        label = {m.key: (m.name if stems[m.name] == 1 else m.display[:-len(EXTENSION)]) for m in modules}
         owners = {}
         for module in modules:
-            for name in module.local_defs_structs:
+            for name in module.local_defs:
                 owners.setdefault(name, []).append(module)
         for name, mods in owners.items():
             for module in mods:
                 internal = module.internal(name)
-                if internal != name:
-                    STRUCT_DISPLAY[internal] = name if len(mods) == 1 else f"{module.name}{SEPARATOR}{name}"
-                elif len(mods) > 1:
-                    STRUCT_DISPLAY[internal] = name
+                if internal == name:
+                    continue                # تعريف في الملف الرئيسي: اسمه هو هو
+                shown = name if len(mods) == 1 else f"{label[module.key]}{SEPARATOR}{name}"
+                NAME_DISPLAY[internal] = shown
+                if name in module.local_defs_structs:
+                    STRUCT_DISPLAY[internal] = shown
 
 
 def _walk_definitions(nodes, functions, structs):

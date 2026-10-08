@@ -38,6 +38,28 @@ PHASE_CODES = {
 }
 
 
+# الأسماء الداخلية لدوال الوحدات المستوردة وهياكلها (وحدة.اسم) -> الاسم كما يُعرض للمستخدم: الاسم الذي كتبه،
+# ومع الوحدة فقط إن عُرّف الاسم نفسه في أكثر من ملف. يملؤه محمِّل الوحدات.
+NAME_DISPLAY = {}
+
+
+def display_names(text, lengths=None):
+    """
+    يستبدل بكل اسم داخلي بين علامتي اقتباس مفردتين ('وحدة.اسم') الاسمَ المعروض. lengths (اختياري): قائمة
+    تُضاف إليها أزواج (طول الاسم الداخلي، طول الاسم المكتوب) لما استُبدل، لتصحيح طول السهم.
+    """
+    if not text or not NAME_DISPLAY or "." not in text:
+        return text
+    parts = text.split("'")
+    for index in range(1, len(parts), 2):           # ما بين علامتي اقتباس
+        shown = NAME_DISPLAY.get(parts[index])
+        if shown is not None:
+            if lengths is not None:
+                lengths.append((len(parts[index]), len(parts[index].rsplit(".", 1)[-1])))
+            parts[index] = shown
+    return "'".join(parts)
+
+
 class CompilerError(Exception):
     def __init__(
         self,
@@ -53,15 +75,23 @@ class CompilerError(Exception):
         file: str = None,
     ):
         self.file = file                # اسم الملف في برنامج متعدد الملفات (None في برنامج من ملف واحد)
-        self.message = message
+        # الأسماء تُعرض كما كتبها المستخدم؛ والسهم بطول الاسم المكتوب لا الداخلي
+        replaced = []
+        self.message = display_names(message, replaced)
         self.line = line
         self.column = column
         self.source_code = source_code
         self.kind = kind
-        self.hint = hint
-        self.length = max(1, length or 1)
+        self.hint = display_names(hint)
+        length = max(1, length or 1)
+        for internal_length, written_length in replaced:
+            if length == internal_length:
+                length = written_length
+                break
+        self.length = length
         self.severity = severity
-        self.notes = list(notes) if notes else []
+        self.notes = [display_names(note) for note in notes] if notes else []
+        self.advisory = False           # تحذير استشاري: يبقى تحذيراً حتى مع --strict
         super().__init__(self.format_error())
 
     @property

@@ -29,7 +29,7 @@ from .ast_nodes import (
     FuncDefNode, ReturnNode, FuncCallNode
 )
 from .diagnostics import (
-    CompilerError, PHASE_CODEGEN, PHASE_INTERNAL, MAX_SNIPPET_WIDTH, did_you_mean
+    CompilerError, PHASE_CODEGEN, PHASE_INTERNAL, MAX_SNIPPET_WIDTH, did_you_mean, display_names,
 )
 from .values import get_llvm_type, StringPool, create_utf8_encode_func, dict_header_type, STRUCT_LLVM_TYPES
 from .symbol_table import SymbolTable
@@ -240,6 +240,7 @@ class CodeGenerator:
         node = node if node is not None else self.current_node
         line = getattr(node, "line", 0)
         col = getattr(node, "column", 0)
+        message = display_names(message)        # دالة وحدة مستوردة تُذكر باسمها كما كتبه المستخدم
 
         fail_bb = self.current_func.append_basic_block("rt_fail")
         ok_bb = self.current_func.append_basic_block("rt_ok")
@@ -1252,34 +1253,45 @@ class CodeGenerator:
             header = self.mem_header(ptr)
             self.emit_runtime_error_if(
                 self.mem_is_freed(header), node,
-                "استعمال مؤشر بعد تحريره: أُنشئت الخانة في السطر %d وحُرّرت في السطر %d",
+                "استعمال مؤشر بعد تحريره: " + self.mem_history_text(),
                 lambda: self.mem_lines(header),
             )
         return ptr
 
     # ---------------------------------------------------------------- --debug-mem
-    # رأس الخانة في وضع الكشف، قبل ما يراه البرنامج مباشرة (32 بايت، فيبقى المحتوى مُحاذى):
+    # رأس الخانة في وضع الكشف، قبل ما يراه البرنامج مباشرة (48 بايت، فيبقى المحتوى مُحاذى):
     #   { الحالة i64، عدّاد موضع الإنشاء i64*، سطر الإنشاء i32، سطر التحرير i32، حشو i64 }
-    MEM_HEADER = ir.LiteralStructType([I64, I64.as_pointer(), I32, I32, I64])
+    #   ثم ملف الإنشاء وملف التحرير (i8*، لبرنامج متعدد الملفات) وحشو i64
+    MEM_HEADER = ir.LiteralStructType([I64, I64.as_pointer(), I32, I32, I8P, I8P, I64])
+    MEM_HEADER_BYTES = 48
     MEM_LIVE = 0x4C495645           # خانة حية
     MEM_FREED = 0x46524545          # خانة محرَّرة (ذاكرتها محجورة لا تُعاد، فيبقى رأسها مقروءاً)
 
     def mem_header(self, ptr):
         b = self.builder
-        raw = b.gep(b.bitcast(ptr, I8P), [I64(-32)])
+        raw = b.gep(b.bitcast(ptr, I8P), [I64(-self.MEM_HEADER_BYTES)])
         return b.bitcast(raw, self.MEM_HEADER.as_pointer())
 
     def mem_is_freed(self, header):
         b = self.builder
         return b.icmp_unsigned("==", b.load(b.gep(header, [I32(0), I32(0)])), I64(self.MEM_FREED))
 
+    def mem_history_text(self):
+        """صيغة «أين أُنشئت الخانة وأين حُرّرت» لرسائل الكشف؛ مع اسم الملف في برنامج متعدد الملفات."""
+        if self.file_label is not None:
+            return "أُنشئت الخانة في %s:%d وحُرّرت في %s:%d"
+        return "أُنشئت الخانة في السطر %d وحُرّرت في السطر %d"
+
     def mem_lines(self, header):
         b = self.builder
-        return [b.load(b.gep(header, [I32(0), I32(2)])), b.load(b.gep(header, [I32(0), I32(3)]))]
+        field = lambda index: b.load(b.gep(header, [I32(0), I32(index)]))
+        if self.file_label is not None:
+            return [field(4), field(2), field(5), field(3)]
+        return [field(2), field(3)]
 
     def mem_site(self, node, pointer_type, cell_ty):
         """عدّاد الخانات الحية لموضع جديد() هذا (سطره ونوعه)، مشترك بين نسخ الدالة التي فيها الموضع."""
-        key = (getattr(node, "line", 0), type_to_arabic(pointer_type))
+        key = (self.file_label or "", getattr(node, "line", 0), type_to_arabic(pointer_type))
         site = self._mem_sites.get(key)
         if site is None:
             counter = ir.GlobalVariable(self.module, I64, name=self.module.get_unique_name("_mem_site"))
@@ -1321,12 +1333,13 @@ class CodeGenerator:
         b.position_at_end(leak_bb)
         b.call(self.dprintf_fn, [I32(2), text("[ذاكرة] خانات لم تُحرَّر: %lld من %lld (%lld بايت)\n"),
                                  total_live, b.load(self.mem_total()), total_bytes])
-        for (line, type_text), _site, count in live:
+        for (file_name, line, type_text), _site, count in live:
             print_bb = self.current_func.append_basic_block("mem_site")
             next_bb = self.current_func.append_basic_block("mem_next")
             b.cbranch(b.icmp_signed(">", count, I64(0)), print_bb, next_bb)
             b.position_at_end(print_bb)
-            b.call(self.dprintf_fn, [I32(2), text(f"  سطر {line}: {type_text.replace('%', '%%')} × %lld\n"), count])
+            where = f"{file_name}، سطر {line}" if file_name else f"سطر {line}"
+            b.call(self.dprintf_fn, [I32(2), text(f"  {where}: {type_text}".replace("%", "%%") + " × %lld\n"), count])
             b.branch(next_bb)
             b.position_at_end(next_bb)
         b.branch(done_bb)
@@ -1352,7 +1365,7 @@ class CodeGenerator:
         size = self.sizeof(b, cell_ty)
         if self.debug_mem:
             site = self.mem_site(node, pointer_type, cell_ty)
-            raw = b.call(self.malloc_fn, [b.add(size, I64(32))])
+            raw = b.call(self.malloc_fn, [b.add(size, I64(self.MEM_HEADER_BYTES))])
             header = b.bitcast(raw, self.MEM_HEADER.as_pointer())
             b.store(I64(self.MEM_LIVE), b.gep(header, [I32(0), I32(0)]))
             b.store(site["counter"], b.gep(header, [I32(0), I32(1)]))
@@ -1360,7 +1373,8 @@ class CodeGenerator:
             b.store(I32(0), b.gep(header, [I32(0), I32(3)]))
             b.store(b.add(b.load(site["counter"]), I64(1)), site["counter"])
             b.store(b.add(b.load(self.mem_total()), I64(1)), self.mem_total())
-            cell = b.bitcast(b.gep(raw, [I64(32)]), cell_ty.as_pointer(), name="cell")
+            b.store(self.file_ptr(), b.gep(header, [I32(0), I32(4)]))
+            cell = b.bitcast(b.gep(raw, [I64(self.MEM_HEADER_BYTES)]), cell_ty.as_pointer(), name="cell")
         else:
             cell = b.bitcast(b.call(self.malloc_fn, [size]), cell_ty.as_pointer(), name="cell")
         self.store_typed(val, pointee, cell)        # دالة التخزين الواحدة (انظر docs/pointers.md، القسم 9)
@@ -1392,7 +1406,7 @@ class CodeGenerator:
             header = self.mem_header(ptr)
             self.emit_runtime_error_if(
                 self.mem_is_freed(header), node,
-                "تحرير مزدوج: أُنشئت الخانة في السطر %d وحُرّرت في السطر %d",
+                "تحرير مزدوج: " + self.mem_history_text(),
                 lambda: self.mem_lines(header),
             )
             b = self.builder
@@ -1400,6 +1414,7 @@ class CodeGenerator:
             # الذاكرة لا تُعاد (حجر): العنوان لا يُعطى لخانة أخرى، ورأسها يبقى شاهداً على تحريرها
             b.store(I64(self.MEM_FREED), b.gep(header, [I32(0), I32(0)]))
             b.store(I32(getattr(node, "line", 0)), b.gep(header, [I32(0), I32(3)]))
+            b.store(self.file_ptr(), b.gep(header, [I32(0), I32(5)]))
             counter = b.load(b.gep(header, [I32(0), I32(1)]))
             b.store(b.sub(b.load(counter), I64(1)), counter)
         else:

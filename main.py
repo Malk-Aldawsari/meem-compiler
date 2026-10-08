@@ -51,8 +51,16 @@ USAGE = """خطأ: يرجى تحديد الملف المصدر. مثال:
                عرض دوال وحدة وهياكلها وثوابتها العلنية بتواقيعها وتوثيقها"""
 
 
+def split_strict(warnings):
+    """
+    --strict: كل تحذير يصير خطأً يمنع التنفيذ، إلا التحذيرات الاستشارية (مثل متغير محلي يحجب عاماً)
+    فتبقى تحذيرات. يرجع (الأخطاء، التحذيرات الباقية).
+    """
+    return as_errors([w for w in warnings if not w.advisory]), [w for w in warnings if w.advisory]
+
+
 def as_errors(warnings):
-    """--strict: كل تحذير يصير خطأً يمنع التنفيذ (بالرسالة والموضع نفسيهما)."""
+    """كل تحذير يصير خطأً (بالرسالة والموضع نفسيهما)."""
     return [
         CompilerError(
             w.message, w.line, w.column, w.source_code, kind=w.kind, hint=w.hint, length=w.length,
@@ -144,7 +152,8 @@ def check_source(code_text, file_name, as_json, strict=False):
     errors = dedupe_diagnostics(errors)
     warnings = dedupe_diagnostics(warnings)
     if strict:
-        errors, warnings = dedupe_diagnostics(errors + as_errors(warnings)), []
+        promoted, warnings = split_strict(warnings)
+        errors = dedupe_diagnostics(errors + promoted)
 
     if as_json:
         main_name = os.path.basename(file_name)
@@ -241,7 +250,8 @@ def run():
         errors, warnings = analyzer.analyze_program(program)
         warnings = dedupe_diagnostics(warnings)
         if strict:
-            errors, warnings = errors + as_errors(warnings), []
+            promoted, warnings = split_strict(warnings)
+            errors = errors + promoted
         if errors:
             raise CompilationFailed(errors, warnings)
         if warnings:

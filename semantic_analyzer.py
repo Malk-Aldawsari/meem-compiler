@@ -18,6 +18,7 @@ import re
 
 from .diagnostics import (
     CompilerError, PHASE_SEMANTIC, SEVERITY_WARNING, did_you_mean, suggest_similar, normalize_arabic,
+    NAME_DISPLAY,
 )
 from .symbol_table import SymbolTable, Symbol
 from .lang_types import (
@@ -1131,8 +1132,34 @@ class SemanticAnalyzer:
                 var_type = self.apply_declared(declared, val_type, node.value_expr)
             else:
                 var_type = val_type
-            self.current_scope.define(node.var_name, Symbol(node.var_name, var_type))
+            self.warn_shadowed_global(node)
+            symbol = Symbol(node.var_name, var_type)
+            symbol.def_line = node.line
+            self.current_scope.define(node.var_name, symbol)
         return None
+
+    def warn_shadowed_global(self, node):
+        """
+        إسناد داخل دالة إلى اسم يطابق متغيراً من أعلى الملف، بلا «عام» وبلا تصريح نوع: يُنشئ متغيراً محلياً
+        بصمت. يُحذَّر منه حين يكون المتغير العام معرَّفاً في الملف قبل الدالة (فصاحب الدالة رآه على الأرجح)؛
+        اسم عام يأتي تعريفه بعد الدالة مصادفة أسماء في الغالب. التحذير استشاري: لا يصير خطأ مع --strict.
+        """
+        if self.current_func is None or node.expected_type:
+            return
+        entry = self.main_scope.symbols.get(node.var_name)
+        if entry is None or entry["symbol"].is_const:
+            return
+        defined_at = getattr(entry["symbol"], "def_line", None)
+        if defined_at is None or defined_at >= self.current_func["node"].line:
+            return
+        name = node.var_name
+        self.warn(
+            f"هذا الإسناد يُنشئ متغيراً محلياً يحجب المتغير العام '{name}'", node,
+            hint=f"إن قصدت تعديل العام فأضف «عام {name}» في أول الدالة؛ "
+                 "وإن قصدت متغيراً محلياً فاختر له اسماً آخر.",
+            length=len(name),
+        )
+        self.warnings[-1].advisory = True
 
     # ------------------------------------------------------------- الفهرسة
 
@@ -2184,7 +2211,7 @@ class SemanticAnalyzer:
                    "مُرّر " + noun_phrase(len(node.args), "وسيط واحد", "وسيطان", "وسطاء", "وسيطاً"))
             self.raise_error(
                 f"الدالة '{name}' {need} لكن {got}", node,
-                hint=f"التعريف: داله {name}({sig}) {fnode.return_type}", length=len(name),
+                hint=f"التعريف: داله {NAME_DISPLAY.get(name, name)}({sig}) {fnode.return_type}", length=len(name),
             )
 
         resolved = []

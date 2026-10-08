@@ -168,6 +168,28 @@ class ModuleTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("غير موجودة", out)
 
+    def test_emit_ir_and_debug_mem_with_several_files(self):
+        main = self.write("مشروع/رئيسي.م", "استورد وحده\nم = خانة(4)\nاطبع(محتوى(م) + ضاعف(1))\n")
+        self.write("مشروع/وحده.م",
+                   "داله ضاعف(س عدد) عدد:\n    ارجع س * 2\nداله خانة(س عدد) مؤشر[عدد]:\n    ارجع جديد(س)\n")
+        code, out, _ = self.run_compiler(main, "--emit-ir")
+        self.assertEqual((code, out), (0, "6\n"))
+        with open(self.path("مشروع", "رئيسي.ll"), encoding="utf-8") as f:
+            ir_text = f.read()
+        self.assertIn("ضاعف", ir_text)                      # دالة الوحدة المستوردة في وحدة LLVM نفسها
+        self.assertFalse(os.path.exists(self.path("مشروع", "وحده.ll")))
+
+        code, out, err = self.run_compiler(main, "--debug-mem")
+        self.assertEqual((code, out), (0, "6\n"))
+        self.assertIn("[ذاكرة] خانات لم تُحرَّر: 1 من 1", err)
+        self.assertIn("وحده.م، سطر 4: مؤشر[عدد] × 1", err)    # موضع الإنشاء بملفه
+
+    def test_backslash_in_quoted_path(self):
+        main = self.write("مشروع/رئيسي.م", 'استورد "فرعي\\\\وحده"\nاطبع(من_اين())\n')
+        self.write("مشروع/فرعي/وحده.م", self.source("مجلد فرعي"))
+        code, out, _ = self.run_compiler(main)
+        self.assertEqual((code, out), (0, "مجلد فرعي\n"))
+
     def test_fix_rewrites_only_the_main_file(self):
         main = self.write("مشروع/رئيسي.م", "استورد وحده\nق = []\nاضف(ق, قيمه())\nاطبع(ق)\n")
         library = self.write("مشروع/وحده.م", "مخزن = []\nداله قيمه() عدد:\n    ارجع 7\n")
