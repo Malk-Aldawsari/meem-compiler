@@ -139,18 +139,69 @@ def emit_list_push(cg, b, fn, header, value, elem_llvm_ty):
     b.store(b.add(count, I32(1)), p_count)
 
 
+def needs_deep_copy(cg, t, _seen=None):
+    """هل في قيمة من هذا النوع قائمة أو قاموس (مباشرة أو داخل هيكل/مصفوفة بالقيمة) يجب نسخه؟"""
+    if not isinstance(t, tuple):
+        return False
+    if t[0] in ("list", "dict"):
+        return True
+    if t[0] == "array":
+        return needs_deep_copy(cg, t[1], _seen)
+    if t[0] == "struct":
+        _seen = set() if _seen is None else _seen
+        if t[1] in _seen:
+            return False
+        _seen.add(t[1])
+        return any(needs_deep_copy(cg, ft, _seen) for ft in cg.struct_layout(t)[1])
+    return False
+
+
+def _copy_slot(cg, b, src_ptr, dst_ptr, t):
+    """ينسخ قيمة من النوع t من موضع إلى موضع نسخاً عميقاً (النصوص ثابتة فلا تُنسخ)."""
+    if isinstance(t, tuple) and t[0] in ("list", "dict"):
+        b.store(b.call(cg.copy_fn(t), [b.load(src_ptr)]), dst_ptr)
+    elif needs_deep_copy(cg, t):
+        b.call(cg.copy_fn(t), [src_ptr, dst_ptr])
+    else:
+        b.store(b.load(src_ptr), dst_ptr)
+
+
 def build_copy_fn(cg, t, name):
-    """نسخة مستقلة من قائمة أو قاموس؛ القوائم والقواميس المتداخلة تُنسخ هي أيضاً."""
+    """
+    دالة النسخ العميق لنوع: القوائم والقواميس تُنسخ هي وما بداخلها، ومنه ما في الهياكل والمصفوفات.
+      * قائمة/قاموس: دالة(الأصل) ترجع نسخة جديدة.
+      * هيكل/مصفوفة (فيهما حاوية): دالة(موضع الأصل، موضع النسخة) تملأ النسخة.
+    البنية الدائرية (قائمة تحوي نفسها عبر هيكل) تُكشف بعدّاد عمق: خطأ تشغيل بدل نسخ لا ينتهي.
+    """
+    if t[0] in ("struct", "array"):
+        ptr_ty = get_llvm_type(t).as_pointer()
+        f = FnBuilder(cg, name, ir.VoidType(), [ptr_ty, ptr_ty])
+        cg._copy_fns[t] = f.fn      # يُحجز قبل بناء الجسم: نوع قد يحوي نفسه عبر قائمة
+        b = f.b
+        src, dst = f.args
+        if t[0] == "struct":
+            for idx, field_t in enumerate(cg.struct_layout(t)[1]):
+                _copy_slot(cg, b, b.gep(src, [I32(0), I32(idx)]), b.gep(dst, [I32(0), I32(idx)]), field_t)
+        else:
+            f.count_loop(I64(t[2]), lambda i: _copy_slot(
+                cg, b, b.gep(src, [I32(0), i]), b.gep(dst, [I32(0), i]), t[1]))
+        b.ret_void()
+        return f.fn
+
     llvm_ty = get_llvm_type(t)
     f = FnBuilder(cg, name, llvm_ty, [llvm_ty])
+    cg._copy_fns[t] = f.fn
     b = f.b
     src = f.args[0]
 
-    def is_container(x):
-        return isinstance(x, tuple) and x[0] in ("list", "dict")
+    # كل دورة في البنية تمر بقائمة أو قاموس: يُعدّ العمق هنا
+    depth_var = cg.copy_depth_var()
+    depth = b.add(b.load(depth_var), I64(1))
+    b.store(depth, depth_var)
+    f.if_(b.icmp_signed(">", depth, I64(cg.max_copy_depth)), lambda: cg.emit_copy_cycle_error(b))
 
-    def copied(val, vt):
-        return b.call(cg.copy_fn(vt), [val]) if is_container(vt) else val
+    def leave():
+        b.store(b.sub(b.load(depth_var), I64(1)), depth_var)
 
     if t[0] == "list":
         elem_t = t[1]
@@ -161,12 +212,13 @@ def build_copy_fn(cg, t, name):
         b.store(count, b.gep(header, [I32(0), I32(1)]))
         src_data = b.load(b.gep(src, [I32(0), I32(0)]))
         count64 = b.zext(count, I64)
-        if is_container(elem_t):
-            f.count_loop(count64, lambda i: b.store(
-                copied(b.load(b.gep(src_data, [i])), elem_t), b.gep(data, [i])))
+        if needs_deep_copy(cg, elem_t):
+            f.count_loop(count64, lambda i: _copy_slot(
+                cg, b, b.gep(src_data, [i]), b.gep(data, [i]), elem_t))
         else:
             b.call(_c(cg, "memcpy"), [b.bitcast(data, I8P), b.bitcast(src_data, I8P),
                                       b.mul(count64, cg.sizeof(b, elem_ty))])
+        leave()
         b.ret(header)
     else:
         _, key_t, val_t = t
@@ -175,8 +227,18 @@ def build_copy_fn(cg, t, name):
         keys = b.load(b.gep(src, [I32(0), I32(0)]))
         vals = b.load(b.gep(src, [I32(0), I32(1)]))
         count64 = b.zext(b.load(b.gep(src, [I32(0), I32(2)])), I64)
-        f.count_loop(count64, lambda i: b.call(rt["set"], [
-            new_dict, b.load(b.gep(keys, [i])), copied(b.load(b.gep(vals, [i])), val_t)]))
+        if needs_deep_copy(cg, val_t):
+            tmp = b.alloca(get_llvm_type(val_t))        # خارج الحلقة: موضع النسخة قبل إدراجها
+
+            def copy_entry(i):
+                _copy_slot(cg, b, b.gep(vals, [i]), tmp, val_t)
+                b.call(rt["set"], [new_dict, b.load(b.gep(keys, [i])), b.load(tmp)])
+
+            f.count_loop(count64, copy_entry)
+        else:
+            f.count_loop(count64, lambda i: b.call(rt["set"], [
+                new_dict, b.load(b.gep(keys, [i])), b.load(b.gep(vals, [i]))]))
+        leave()
         b.ret(new_dict)
     return f.fn
 

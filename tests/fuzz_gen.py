@@ -59,6 +59,11 @@ class St:
     def __getattr__(self, k): return self.__dict__["_f"][k]
     def __setattr__(self, k, v): self.__dict__["_f"][k] = v
     def copy(self): return St(self._name, **self._f)
+    def __deepcopy__(self, memo): return St(self._name, **{k: deep(v) for k, v in self._f.items()})
+def deep(x):
+    # نسخ() في لغتنا: نسخة عميقة (القوائم والقواميس والهياكل)
+    import copy
+    return copy.deepcopy(x)
 def fmt(x):
     if isinstance(x, bool): return "صواب" if x else "خطاء"
     if isinstance(x, float): return ffmt(x)
@@ -330,7 +335,7 @@ class Gen:
                 if self.r.random() < 0.5:
                     self.emit(ind, f"{v} = {src}", f"{v} = {src}")
                 else:
-                    self.emit(ind, f"{v} = نسخ({src})", f"{v} = list({src})")
+                    self.emit(ind, f"{v} = نسخ({src})", f"{v} = deep({src})")
             else:
                 items = [self.int_e(1) for _ in range(self.r.randint(1, 4))]
                 self.emit(ind, f"{v} = [{', '.join(a for a, _ in items)}]", f"{v} = [{', '.join(p for _, p in items)}]")

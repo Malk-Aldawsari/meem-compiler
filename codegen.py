@@ -37,6 +37,7 @@ from .lang_types import DICT_KEY_TYPES, type_to_arabic
 from .builtin_funcs import resolve_builtin, is_range_call
 from .runtime_lib import (
     RUNTIME_BUILDERS, FLOAT_TEXT_SIZE, PARSE_INVALID, PARSE_OVERFLOW, build_copy_fn, emit_new_list,
+    needs_deep_copy,
 )
 
 # أقصى عدد من استدعاءات الدوال المتداخلة قبل خطأ «تجاوز عمق العودية» (بدل انهيار المكدس)
@@ -157,6 +158,8 @@ class CodeGenerator:
         self._copy_fns = {}
         self._runtime_fail_fn = None
         self._struct_print_fns = {}
+        self._copy_globals = None
+        self.max_copy_depth = MAX_CALL_DEPTH
         # آخر عبور إلى مخزن قائمة/قاموس في مسار الموضع الذي حسبته eval_slot: (رأس الحاوية، نوعها)،
         # أو None إن كان الموضع في متغير أو قيمة مؤقتة (انظر الإسناد المركّب)
         self._crossing = None
@@ -601,12 +604,56 @@ class CodeGenerator:
         return self._runtime_fns[name]
 
     def copy_fn(self, t):
-        """دالة النسخ المستقل لنوع قائمة أو قاموس."""
-        key = t
-        if key not in self._copy_fns:
-            self._copy_fns[key] = None      # يُحجز الاسم أولاً؛ الأنواع لا تكون دائرية
-            self._copy_fns[key] = build_copy_fn(self, t, f"_copy_{len(self._copy_fns)}")
-        return self._copy_fns[key]
+        """دالة النسخ العميق لنوع (انظر runtime_lib.build_copy_fn)."""
+        if t not in self._copy_fns:
+            build_copy_fn(self, t, f"_copy_{len(self._copy_fns)}")
+        return self._copy_fns[t]
+
+    def copy_depth_var(self):
+        """عدّاد عمق النسخ الجاري، ومعه موضع استدعاء نسخ() لرسالة الخطأ."""
+        if self._copy_globals is None:
+            def gvar(name, ty):
+                g = ir.GlobalVariable(self.module, ty, name=name)
+                g.linkage = "internal"
+                g.initializer = ir.Constant(ty, None)
+                return g
+            self._copy_globals = {
+                "depth": gvar("_copy_depth", I64), "line": gvar("_copy_line", I32),
+                "col": gvar("_copy_col", I32), "src": gvar("_copy_src", I8P),
+            }
+        return self._copy_globals["depth"]
+
+    def emit_copy_cycle_error(self, b):
+        g = self._copy_globals
+        message = self.string_pool.get_global_string_ptr(
+            b, f"بنية دائرية لا تُنسخ (حاوية تحوي نفسها، أو تداخل أعمق من {self.max_copy_depth} مستوى)")
+        b.call(self.get_runtime_fail_fn(), [b.load(g["line"]), b.load(g["col"]), message, b.load(g["src"])])
+        b.unreachable()
+
+    def emit_deep_copy(self, val, t, node):
+        """نسخ(قيمة): نسخة عميقة مستقلة. يسجّل موضع الاستدعاء لرسالة البنية الدائرية."""
+        b = self.builder
+        self.copy_depth_var()
+        g = self._copy_globals
+        line = getattr(node, "line", 0)
+        b.store(I32(line), g["line"])
+        b.store(I32(getattr(node, "column", 0)), g["col"])
+        source = None
+        if 1 <= line <= len(self.source_lines):
+            source = self.source_lines[line - 1]
+            if len(source) > MAX_SNIPPET_WIDTH:
+                source = source[:MAX_SNIPPET_WIDTH] + "…"
+        b.store(self.string_pool.get_global_string_ptr(b, source) if source is not None
+                else ir.Constant(I8P, None), g["src"])
+        b.store(I64(0), g["depth"])
+        if self.is_aggregate(t):
+            tmp = self.alloca(get_llvm_type(t), name="copy_tmp")
+            if needs_deep_copy(self, t):
+                b.call(self.copy_fn(t), [val, tmp])
+            else:
+                b.store(b.load(val), tmp)
+            return tmp
+        return b.call(self.copy_fn(t), [val])
 
     def non_null_str(self, val):
         """نص آمن للتمرير لدوال C: المؤشر الفارغ (لاشيء) يُعامل كنص فارغ."""

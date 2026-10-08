@@ -451,20 +451,18 @@ class DictDelete(Builtin):
 @register
 class Copy(Builtin):
     names = ("نسخ",)
-    usage = "نسخ(القائمة)   أو   نسخ(القاموس)"
-    summary = "نسخة مستقلة من قائمة أو قاموس"
+    usage = "نسخ(القيمة)"
+    summary = "نسخة عميقة مستقلة من قائمة أو قاموس أو هيكل أو مصفوفة (بكل ما بداخلها من حاويات)"
     returns_label = "نوع الوسيط نفسه"
     returns = UNKNOWN
     pure = True
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
-        if not (isinstance(t, tuple) and t[0] in ("list", "dict")):
-            hint = "الهياكل والمصفوفات والقيم المفردة تُنسخ تلقائياً عند الإسناد." \
-                if (is_aggregate_like(t) or isinstance(t, str)) else None
+        if not is_aggregate_like(t):
             an.raise_error(
-                f"'نسخ' تعمل مع القوائم والقواميس فقط لكن وُجد النوع '{type_to_arabic(t)}'",
-                node.args[0], hint=hint,
+                f"'نسخ' تعمل مع القوائم والقواميس والهياكل والمصفوفات لكن وُجد النوع '{type_to_arabic(t)}'",
+                node.args[0], hint="القيم المفردة والنصوص تُنسخ تلقائياً عند الإسناد.",
             )
 
     def result_type(self, arg_types):
@@ -472,9 +470,9 @@ class Copy(Builtin):
 
     def emit(self, cg, node):
         val, t = cg.eval_expr(node.args[0])
-        if not (isinstance(t, tuple) and t[0] in ("list", "dict")):
+        if not is_aggregate_like(t):
             raise cg.error(f"'نسخ' لا تعمل مع النوع '{type_to_arabic(t)}'", node)
-        return cg.builder.call(cg.copy_fn(t), [val]), t
+        return cg.emit_deep_copy(val, t, node), t
 
 
 # ===================================================================
