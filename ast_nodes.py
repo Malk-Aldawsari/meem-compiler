@@ -30,50 +30,42 @@ class NumberNode(ASTNode):
     def __init__(self, value, line=0, column=0):
         super().__init__(line, column)
         self.value = value
-        self.inferred_type = None
 
 class FloatNode(ASTNode):
     def __init__(self, value, line=0, column=0):
         super().__init__(line, column)
         self.value = value
-        self.inferred_type = None
 
 class StringNode(ASTNode):
     def __init__(self, value, line=0, column=0):
         super().__init__(line, column)
         self.value = value
-        self.inferred_type = None
 
 class CharNode(ASTNode):
     def __init__(self, value, line=0, column=0):
         super().__init__(line, column)
         self.value = value
-        self.inferred_type = None
 
 class BoolNode(ASTNode):
     def __init__(self, value, line=0, column=0):
         super().__init__(line, column)
         self.value = value
-        self.inferred_type = None
 
 class NoneNode(ASTNode):
     def __init__(self, line=0, column=0):
         super().__init__(line, column)
         self.value = None
-        self.inferred_type = None
 
 class VarNode(ASTNode):
     def __init__(self, name, line=0, column=0):
         super().__init__(line, column)
         self.name = name
-        self.inferred_type = None
 
 class IndexNode(ASTNode):
     def __init__(self, var_name, index_expr, line=0, column=0):
         super().__init__(line, column)
         self.var_name = var_name
         self.index_expr = index_expr
-        self.inferred_type = None
 
 class BinaryOpNode(ASTNode):
     def __init__(self, left, op, right, line=0, column=0):
@@ -81,40 +73,34 @@ class BinaryOpNode(ASTNode):
         self.left = left
         self.op = op
         self.right = right
-        self.inferred_type = None
 
 class UnaryOpNode(ASTNode):
     def __init__(self, op, expr, line=0, column=0):
         super().__init__(line, column)
         self.op = op
         self.expr = expr
-        self.inferred_type = None
 
 class ConcatNode(ASTNode):
     def __init__(self, parts, line=0, column=0):
         super().__init__(line, column)
         self.parts = parts
-        self.inferred_type = None
 
 class ArrayNode(ASTNode):
     def __init__(self, elements, capacity=None, line=0, column=0):
         super().__init__(line, column)
         self.elements = elements
         self.capacity = capacity
-        self.inferred_type = None
 
 class ListNode(ASTNode):
     def __init__(self, elements, line=0, column=0):
         super().__init__(line, column)
         self.elements = elements
-        self.inferred_type = None
 
 class DictNode(ASTNode):
     def __init__(self, keys, values, line=0, column=0):
         super().__init__(line, column)
         self.keys = keys
         self.values = values
-        self.inferred_type = None
 
 class AssignNode(ASTNode):
     def __init__(self, var_name, value_expr, expected_type=None, line=0, column=0):

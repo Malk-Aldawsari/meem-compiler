@@ -549,7 +549,6 @@ class SemanticAnalyzer:
         elem_spec = expected[1] if expected else None
         if not node.elements and (expected is None or expected[0] == "list"):
             list_type = self.empty_literal_type(node, expected, ("list", "int"), "قائمة فارغة")
-            node.inferred_type = list_type
             return list_type
 
         elem_types = [self.analyze_expected(e, elem_spec) for e in node.elements]
@@ -569,13 +568,11 @@ class SemanticAnalyzer:
             list_type = ("array", first_t, len(node.elements))
         else:
             list_type = ("list", first_t)
-        node.inferred_type = list_type
         return list_type
 
     def dict_literal(self, node, expected=None):
         if not node.keys:
             dict_type = self.empty_literal_type(node, expected, ("dict", "str", "int"), "قاموس فارغ")
-            node.inferred_type = dict_type
             return dict_type
 
         key_spec, val_spec = (expected[1], expected[2]) if expected else (None, None)
@@ -607,7 +604,6 @@ class SemanticAnalyzer:
                     )
                 seen[key_id] = True
         dict_type = ("dict", first_k, first_v)
-        node.inferred_type = dict_type
         return dict_type
 
     def apply_declared(self, declared, val_type, node, what="القيمة المسندة"):
@@ -658,32 +654,25 @@ class SemanticAnalyzer:
                 hint="أكبر عدد صحيح مدعوم هو 9223372036854775807 (64 بت).",
                 length=len(str(node.value)),
             )
-        node.inferred_type = "int"
         return "int"
 
     def visit_FloatNode(self, node):
-        node.inferred_type = "float"
         return "float"
 
     def visit_StringNode(self, node):
-        node.inferred_type = "str"
         return "str"
 
     def visit_CharNode(self, node):
-        node.inferred_type = "char"
         return "char"
 
     def visit_BoolNode(self, node):
-        node.inferred_type = "bool"
         return "bool"
 
     def visit_NoneNode(self, node):
-        node.inferred_type = "none"
         return "none"
 
     def visit_VarNode(self, node):
         symbol = self.lookup_variable(node.name, node)
-        node.inferred_type = symbol.type
         return symbol.type
 
     # ------------------------------------------------------------------ العمليات
@@ -695,7 +684,6 @@ class SemanticAnalyzer:
         oplen = len(op)
 
         if op in ("و", "او"):
-            node.inferred_type = "bool"
             if UNKNOWN in (left_type, right_type):
                 return "bool"
             if left_type != "bool" or right_type != "bool":
@@ -709,7 +697,6 @@ class SemanticAnalyzer:
             return "bool"
 
         if op in (">", "<", ">=", "<=", "==", "!="):
-            node.inferred_type = "bool"
             if UNKNOWN in (left_type, right_type):
                 return "bool"
             if op in ("==", "!="):
@@ -748,7 +735,6 @@ class SemanticAnalyzer:
 
         # العمليات الحسابية
         if UNKNOWN in (left_type, right_type):
-            node.inferred_type = UNKNOWN
             return UNKNOWN
         if not is_numeric(left_type) or not is_numeric(right_type):
             hint = None
@@ -769,21 +755,18 @@ class SemanticAnalyzer:
             )
 
         res_type = "float" if (left_type == "float" or right_type == "float") else "int"
-        node.inferred_type = res_type
         return res_type
 
     def visit_UnaryOpNode(self, node):
         expr_type = self.analyze_value(node.expr)
         if expr_type == UNKNOWN:
-            node.inferred_type = UNKNOWN if node.op == "-" else "bool"
-            return node.inferred_type
+            return UNKNOWN if node.op == "-" else "bool"
         if node.op == "!":
             if expr_type != "bool":
                 self.raise_error(
                     f"معامل النفي '!' يتطلب قيمة منطقية لكن وُجد النوع '{type_to_arabic(expr_type)}'",
                     node, hint="مثال: !(س > 5)",
                 )
-            node.inferred_type = "bool"
             return "bool"
         elif node.op == "-":
             if not is_numeric(expr_type):
@@ -791,9 +774,7 @@ class SemanticAnalyzer:
                     f"معامل السالب '-' ينطبق فقط على الأعداد لكن وُجد النوع '{type_to_arabic(expr_type)}'",
                     node,
                 )
-            node.inferred_type = expr_type
             return expr_type
-        node.inferred_type = expr_type
         return expr_type
 
     def visit_ConcatNode(self, node):
@@ -805,7 +786,6 @@ class SemanticAnalyzer:
                     part,
                     hint="استخرج عنصراً منها بالفهرس أو الحقل (مثل م[0]) ثم ادمجه، أو اطبعها بـ اطبع(...) مباشرة.",
                 )
-        node.inferred_type = "str"
         return "str"
 
     # -------------------------------------------------------------- الحاويات
@@ -848,7 +828,6 @@ class SemanticAnalyzer:
                 )
 
         arr_type = ("array", first_t, len(node.elements))
-        node.inferred_type = arr_type
         return arr_type
 
     def visit_ListNode(self, node):
@@ -978,7 +957,6 @@ class SemanticAnalyzer:
         idx_type = self.analyze_value(node.index_expr)
 
         if container_type == UNKNOWN or idx_type == UNKNOWN:
-            node.inferred_type = UNKNOWN
             return UNKNOWN
 
         if isinstance(container_type, tuple):
@@ -990,7 +968,6 @@ class SemanticAnalyzer:
                         node.index_expr,
                     )
                 self._check_array_bounds(container_type, node.index_expr)
-                node.inferred_type = container_type[1]
                 return container_type[1]
             elif kind == "dict":
                 key_type, val_type = container_type[1], container_type[2]
@@ -999,7 +976,6 @@ class SemanticAnalyzer:
                         f"مفتاح القاموس ينبغي أن يكون من النوع '{type_to_arabic(key_type)}' وليس '{type_to_arabic(idx_type)}'",
                         node.index_expr,
                     )
-                node.inferred_type = val_type
                 return val_type
 
         if container_type == "str":
@@ -1008,7 +984,6 @@ class SemanticAnalyzer:
                     f"فهرس النص يجب أن يكون عدداً صحيحاً لكن وُجد '{type_to_arabic(idx_type)}'",
                     node.index_expr,
                 )
-            node.inferred_type = "char"
             return "char"
 
         self._index_container_error(container_type, node)
@@ -1353,7 +1328,6 @@ class SemanticAnalyzer:
         if not self.current_scope.contains_struct(node.struct_name):
             self.raise_error(f"الهيكل '{node.struct_name}' غير معرّف", node, length=len(node.struct_name))
         t = self.analyze_struct_init(node, node.struct_name, node.args)
-        node.inferred_type = t
         return t
 
     def _struct_field(self, node, obj_type):
@@ -1377,10 +1351,8 @@ class SemanticAnalyzer:
     def visit_GetFieldNode(self, node):
         obj_type = self.analyze_value(node.obj_expr)
         if obj_type == UNKNOWN:
-            node.inferred_type = UNKNOWN
             return UNKNOWN
         t = self._struct_field(node, obj_type)
-        node.inferred_type = t
         return t
 
     def visit_SetFieldNode(self, node):
@@ -1552,11 +1524,9 @@ class SemanticAnalyzer:
             return self.analyze_builtin(node)
         if scope.contains_struct(name):
             t = self.analyze_struct_init(node, name, node.args)
-            node.inferred_type = t
             return t
         if scope.contains_function(name):
             t = self.analyze_call(node)
-            node.inferred_type = t
             return t
 
         for a in node.args:
@@ -1627,7 +1597,6 @@ class SemanticAnalyzer:
                 hint=f"الصيغة: {builtin.usage}", length=len(name),
             )
         result = builtin.result_type(arg_types) if UNKNOWN not in arg_types else builtin.returns
-        node.inferred_type = result
         return result
 
     def analyze_joined_arg(self, call, arg, position):
