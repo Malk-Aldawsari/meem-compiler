@@ -5,6 +5,11 @@ import llvmlite.ir as ir
 I32 = ir.IntType(32)
 
 
+# أنواع LLVM المسمّاة للهياكل: اسم الهيكل -> نوعه. نوع الهيكل في المجمّع اسمه وحده ("struct", الاسم)،
+# والمولّد يسجّل نوع LLVM عند تعريف الهيكل (ويفرغ السجل عند بدء كل ترجمة).
+STRUCT_LLVM_TYPES = {}
+
+
 def dict_header_type(key_type, val_type):
     """
     رأس القاموس في الذاكرة (يُنشأ على الكومة بواسطة malloc):
@@ -41,7 +46,7 @@ def get_llvm_type(vtype):
         if kind == 'dict':
             return dict_header_type(vtype[1], vtype[2]).as_pointer()
         if kind == 'struct':
-            return vtype[4]
+            return STRUCT_LLVM_TYPES[vtype[1]]
         raise TypeError(f"نوع بيانات مركّب غير مدعوم: {kind}")
 
     if vtype == 'int':

@@ -31,7 +31,7 @@ from .ast_nodes import (
 from .diagnostics import (
     CompilerError, PHASE_CODEGEN, PHASE_INTERNAL, MAX_SNIPPET_WIDTH, did_you_mean
 )
-from .values import get_llvm_type, StringPool, create_utf8_encode_func, dict_header_type
+from .values import get_llvm_type, StringPool, create_utf8_encode_func, dict_header_type, STRUCT_LLVM_TYPES
 from .symbol_table import SymbolTable
 from .lang_types import DICT_KEY_TYPES, type_to_arabic
 from .builtin_funcs import resolve_builtin, is_range_call
@@ -133,7 +133,10 @@ class CodeGenerator:
         self.source_code = source_code
         self.source_lines = source_code.splitlines() if source_code else []
 
-        self.module = ir.Module(name="arabic_language_module")
+        # سياق خاص بكل ترجمة: أنواع الهياكل المسمّاة تُسجَّل فيه باسمها
+        self.module = ir.Module(name="arabic_language_module", context=ir.Context())
+        self.structs = {}               # اسم الهيكل -> (أسماء الحقول، أنواعها)
+        STRUCT_LLVM_TYPES.clear()
         self.module.triple = binding.get_default_triple()
         self.string_pool = StringPool(self.module)
 
@@ -153,7 +156,6 @@ class CodeGenerator:
         self._runtime_fns = {}
         self._copy_fns = {}
         self._runtime_fail_fn = None
-        self._materialized = {}
         # آخر عبور إلى مخزن قائمة/قاموس في مسار الموضع الذي حسبته eval_slot: (رأس الحاوية، نوعها)،
         # أو None إن كان الموضع في متغير أو قيمة مؤقتة (انظر الإسناد المركّب)
         self._crossing = None
@@ -308,16 +310,8 @@ class CodeGenerator:
     def is_aggregate(t):
         return isinstance(t, tuple) and t[0] in ("array", "struct")
 
-    def type_key(self, t):
-        """مفتاح قابل للتجزئة والمقارنة لنوع (يتجاهل نوع LLVM المخزّن داخل الهياكل)."""
-        if isinstance(t, tuple):
-            if t and t[0] == "struct":
-                return ("struct", t[1], tuple(t[2]), tuple(self.type_key(x) for x in t[3]))
-            return tuple(self.type_key(x) for x in t)
-        return t
-
     def coerce(self, val, from_t, to_t, node=None):
-        if self.type_key(from_t) == self.type_key(to_t):
+        if from_t == to_t:
             return val
         if from_t == "int" and to_t == "float":
             return self.builder.sitofp(val, DOUBLE)
@@ -377,33 +371,32 @@ class CodeGenerator:
             return self.symbol_table.contains_locally(name)
         return self.symbol_table.contains(name)
 
-    def materialize_type(self, t):
-        """يحوّل نوعاً من المحلل الدلالي إلى نوع المولّد (الهياكل تحمل نوع LLVM كعنصر خامس)."""
-        if not isinstance(t, tuple):
-            return t
-        cached = self._materialized.get(t)
-        if cached is None:
-            if t[0] == "struct":
-                field_types = tuple(self.materialize_type(x) for x in t[3])
-                llvm_ty = ir.LiteralStructType([get_llvm_type(x) for x in field_types])
-                cached = ("struct", t[1], tuple(t[2]), field_types, llvm_ty)
-            elif t[0] == "array":
-                cached = ("array", self.materialize_type(t[1]), t[2])
-            elif t[0] in ("list", "dict"):
-                cached = (t[0],) + tuple(self.materialize_type(x) for x in t[1:])
-            else:
-                cached = t
-            self._materialized[t] = cached
-        return cached
+    def register_struct(self, node):
+        """
+        يسجّل هيكلاً من تعليق المحلل على تعريفه (أسماء الحقول وأنواعها) ويعلن نوع LLVM المسمّى له.
+        تعريف بلا تعليق: هيكل بحقول بلا أنواع لم يُنشأ قط، فلا قيمة منه في البرنامج.
+        """
+        name = node.struct_name
+        layout = getattr(node, "sem_struct", None)
+        if layout is None or name in self.structs:      # التعريف نفسه في نسخة أخرى من دالته
+            return
+        self.structs[name] = layout
+        llvm_ty = self.module.context.get_identified_type(f"struct.{name}")
+        STRUCT_LLVM_TYPES[name] = llvm_ty               # يُسجَّل قبل جسمه (حقل قد يذكر الهيكل نفسه)
+        llvm_ty.set_body(*[get_llvm_type(t) for t in layout[1]])
+
+    def struct_layout(self, struct_type):
+        """(أسماء الحقول، أنواعها) لنوع هيكل، من سجل الهياكل."""
+        return self.structs[struct_type[1]]
 
     def sem(self, node, attr="sem_type"):
-        """نوع علّقه المحلل الدلالي على العقدة، بصيغة المولّد."""
+        """نوع علّقه المحلل الدلالي على العقدة."""
         t = getattr(node, attr, _MISSING)
         if t is _MISSING:
             raise self.error(
                 f"عقدة '{type(node).__name__}' بلا نوع من المحلل الدلالي ({attr})", node, kind=PHASE_INTERNAL,
             )
-        return self.materialize_type(t)
+        return t
 
     def materialize(self, val, vtype):
         """ينسخ قيمة مركّبة (هيكل/مصفوفة) إلى موضع مؤقت مستقل عن الحاوية التي أُخذت منها."""
@@ -608,7 +601,7 @@ class CodeGenerator:
 
     def copy_fn(self, t):
         """دالة النسخ المستقل لنوع قائمة أو قاموس."""
-        key = self.type_key(t)
+        key = t
         if key not in self._copy_fns:
             self._copy_fns[key] = None      # يُحجز الاسم أولاً؛ الأنواع لا تكون دائرية
             self._copy_fns[key] = build_copy_fn(self, t, f"_copy_{len(self._copy_fns)}")
@@ -714,7 +707,7 @@ class CodeGenerator:
         if val_t == "void":
             raise self.error("لا يمكن تخزين قيمة من النوع 'فراغ' في قاموس", node)
 
-        cache_key = (self.type_key(key_t), self.type_key(val_t))
+        cache_key = (key_t, val_t)
         if cache_key in self.dict_helpers:
             return self.dict_helpers[cache_key]
 
@@ -1002,7 +995,7 @@ class CodeGenerator:
         # نسخة الدالة (أنواع معاملاتها) ونوع ما تُرجعه: من تعليق المحلل على موضع الاستدعاء
         if not hasattr(node, "sem_instance"):
             raise self.error(f"استدعاء '{name}' بلا نسخة دالة من المحلل الدلالي", node, kind=PHASE_INTERNAL)
-        arg_types = tuple(self.materialize_type(t) for t in node.sem_instance)
+        arg_types = tuple(node.sem_instance)
         arg_vals = [self.coerce(v, t, target, node)
                     for (v, t), target in zip(self.eval_all(node.args), arg_types)]
         return self.compile_and_call_function(name, arg_vals, arg_types, self.sem(node), node)
@@ -1010,7 +1003,7 @@ class CodeGenerator:
     def compile_and_call_function(self, func_name, arg_vals, arg_types, ret_type_info, node=None):
         func_data = self.symbol_table.get_function(func_name)
         func_def_node = func_data["node"]
-        version_key = tuple(self.type_key(t) for t in arg_types)
+        version_key = tuple(arg_types)
 
         if version_key not in func_data["compiled_versions"]:
             llvm_param_types = [self.param_llvm_type(t) for t in arg_types]
@@ -1140,7 +1133,8 @@ class CodeGenerator:
             obj_ptr, obj_type = self.eval_expr(node.obj_expr)
             if not (isinstance(obj_type, tuple) and obj_type[0] == "struct"):
                 raise self.error(f"النوع '{type_to_arabic(obj_type)}' لا يملك حقولاً", node)
-            _, struct_name, field_names, field_types, _ = obj_type
+            struct_name = obj_type[1]
+            field_names, field_types = self.struct_layout(obj_type)
             if node.field_name not in field_names:
                 raise self.error(
                     f"الهيكل '{struct_name}' لا يملك حقلاً باسم '{node.field_name}'", node,
@@ -1248,7 +1242,7 @@ class CodeGenerator:
         where = (getattr(node, "line", 0), getattr(node, "column", 0), type(node).__name__)
         if sem_type is _MISSING:
             self.shadow_findings.setdefault(where + ("unannotated",), f"المولّد: {type_to_arabic(gen_type)}")
-        elif self.type_key(sem_type) != self.type_key(gen_type):
+        elif sem_type != gen_type:
             self.shadow_findings.setdefault(
                 where + ("mismatch",),
                 f"المحلل: {type_to_arabic(sem_type)} | المولّد: {type_to_arabic(gen_type)}",
@@ -1261,7 +1255,7 @@ class CodeGenerator:
         self.shadow_checked += 1
         if sem_type is _MISSING:
             self.shadow_findings.setdefault(where + ("unannotated",), f"({kind}) المولّد: {type_to_arabic(gen_type)}")
-        elif self.type_key(sem_type) != self.type_key(gen_type):
+        elif sem_type != gen_type:
             self.shadow_findings.setdefault(
                 where + (kind,),
                 f"المحلل: {type_to_arabic(sem_type)} | المولّد: {type_to_arabic(gen_type)}",
@@ -1342,8 +1336,8 @@ class CodeGenerator:
 
                 # نوع الهيكل (ومنه أنواع حقوله) هو ما علّقه المحلل على موضع الإنشاء
                 struct_type_info = self.sem(node)
-                field_types = struct_type_info[3]
-                struct_ptr = self.alloca(struct_type_info[4], name=f"struct_{name}")
+                field_types = self.struct_layout(struct_type_info)[1]
+                struct_ptr = self.alloca(get_llvm_type(struct_type_info), name=f"struct_{name}")
                 # لكل حقل: الوسيط الذي يملؤه (بالترتيب أو بالاسم، كما ربطها المحلل) أو قيمته الافتراضية
                 field_args = node.sem_field_args
                 for idx, field in enumerate(struct_fields):
@@ -1442,7 +1436,8 @@ class CodeGenerator:
             kind = val_type[0]
 
             if kind == "struct":
-                _, struct_name, field_names, field_types, _ = val_type
+                struct_name = val_type[1]
+                field_names, field_types = self.struct_layout(val_type)
                 pfmt(f"{struct_name} {{ ")
                 for idx, f_name in enumerate(field_names):
                     f_type = field_types[idx]
@@ -1622,6 +1617,7 @@ class CodeGenerator:
         elif isinstance(node, StructDefNode):
             # مع الحقول نطاق التعريف: القيم الافتراضية تُقيَّم فيه لا في نطاق موضع الإنشاء
             self.symbol_table.define_struct(node.struct_name, (node.fields, self.symbol_table))
+            self.register_struct(node)
 
         elif isinstance(node, SetFieldNode):
             # القيمة أولاً ثم موضع الحقل: تقييمها قد يكبّر الحاوية التي فيها الهيكل فيتحرك موضعه
@@ -1630,7 +1626,8 @@ class CodeGenerator:
             obj_ptr, obj_type = self.eval_expr(node.obj_expr)
             if not (isinstance(obj_type, tuple) and obj_type[0] == "struct"):
                 raise self.error(f"النوع '{type_to_arabic(obj_type)}' لا يملك حقولاً", node)
-            _, struct_name, field_names, field_types, _ = obj_type
+            struct_name = obj_type[1]
+            field_names, field_types = self.struct_layout(obj_type)
             if node.field_name not in field_names:
                 raise self.error(
                     f"الهيكل '{struct_name}' لا يملك حقلاً باسم '{node.field_name}'", node,

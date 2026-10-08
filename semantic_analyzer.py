@@ -1286,7 +1286,10 @@ class SemanticAnalyzer:
         if scope.contains_struct(name):
             # التعريف نفسه في نسخة أخرى من دالته (تُحلَّل مرة لكل أنواع وسائطها): النوع هو هو، وتُعلَّق
             # الأنواع على القيم الافتراضية في هذه النسخة من الشجرة
-            known = {f["name"]: f["type"] for f in scope.get_struct(name)["fields"]}
+            sdef = scope.get_struct(name)
+            sdef["nodes"].append(node)
+            self.annotate_struct_def(sdef)
+            known = {f["name"]: f["type"] for f in sdef["fields"]}
             for field in node.fields:
                 if field.default is not None:
                     fixes_before = len(self.fixes)
@@ -1301,7 +1304,7 @@ class SemanticAnalyzer:
                 self.report(f"الحقل '{fname}' مكرر في الهيكل '{name}'", node)
 
         # الاسم يُسجَّل قبل حقوله كي يُكشف الهيكل الذي يذكر نفسه في نوع أحد حقوله
-        sdef = {"fields": [], "node": node, "type": None}
+        sdef = {"fields": [], "node": node, "nodes": [node], "type": None}
         scope.define_struct(name, sdef)
         self.struct_defs.append((name, sdef))
         for field in node.fields:
@@ -1391,18 +1394,32 @@ class SemanticAnalyzer:
         """نوع الهيكل يتحدد حين تُعرف أنواع كل حقوله (فوراً، أو عند أول إنشاء في الصيغة القديمة)."""
         fields = sdef["fields"]
         if sdef["type"] is None and all(f["type"] is not None for f in fields):
-            sdef["type"] = ("struct", name, tuple(f["name"] for f in fields), tuple(f["type"] for f in fields))
+            # النوع اسم الهيكل وحده (الاسم فريد في البرنامج)؛ الحقول في سجل الهياكل
+            sdef["type"] = ("struct", name)
+            self.annotate_struct_def(sdef)
         return sdef["type"]
+
+    @staticmethod
+    def annotate_struct_def(sdef):
+        """الشجرة المنوَّعة: أسماء الحقول وأنواعها تُعلَّق على تعريف الهيكل (في كل نسخ دالته) ليقرأها المولّد."""
+        if sdef["type"] is not None:
+            layout = (tuple(f["name"] for f in sdef["fields"]), tuple(f["type"] for f in sdef["fields"]))
+            for def_node in sdef["nodes"]:
+                def_node.sem_struct = layout
+
+    def struct_layout(self, struct_type):
+        """(أسماء الحقول، أنواعها) لنوع هيكل، من سجل الهياكل."""
+        fields = self.current_scope.get_struct(struct_type[1])["fields"]
+        return tuple(f["name"] for f in fields), tuple(f["type"] for f in fields)
 
     def struct_mismatch_hint(self, target, value):
         """هيكلان مختلفان لا يحل أحدهما محل الآخر ولو تطابقت حقولهما (نوعية اسمية)."""
         def as_struct(t):
             if isinstance(t, tuple) and t and t[0] == "struct":
-                return t[1], (t[2], t[3])
+                return t[1], self.struct_layout(t)
             if is_kind_spec(t) and t[1] == "struct":
                 sdef = self.current_scope.lookup_struct(t[2])
-                full = sdef["type"] if sdef else None
-                return t[2], ((full[2], full[3]) if full else None)
+                return t[2], (self.struct_layout(sdef["type"]) if sdef and sdef["type"] else None)
             return None
         a, b = as_struct(target), as_struct(value)
         if a is None or b is None or a[0] == b[0]:
@@ -1526,7 +1543,7 @@ class SemanticAnalyzer:
             for field in fields:
                 if field["node"].type_expr is None and field["default"] is None:
                     self.old_field_warning(name, field["node"], field["type"], field.get("inferred_at"))
-        if struct_type is None or UNKNOWN in struct_type[3]:
+        if struct_type is None or any(f["type"] == UNKNOWN for f in fields):
             return UNKNOWN
         # الشجرة المنوَّعة: لكل حقل رقم الوسيط الذي يملؤه (None: القيمة الافتراضية)
         node.sem_field_args = field_arg
@@ -1544,7 +1561,7 @@ class SemanticAnalyzer:
                 f"النوع '{type_to_arabic(obj_type)}' لا يملك حقولاً", node,
                 hint="الوصول بالنقطة (كائن.حقل) متاح للهياكل فقط.",
             )
-        names, types = obj_type[2], obj_type[3]
+        names, types = self.struct_layout(obj_type)
         if node.field_name not in names:
             hint = did_you_mean(
                 node.field_name, names,
@@ -1566,8 +1583,10 @@ class SemanticAnalyzer:
     def visit_SetFieldNode(self, node):
         obj_type = self.analyze_value(node.obj_expr)
         field_hint = None
-        if isinstance(obj_type, tuple) and obj_type[0] == "struct" and node.field_name in obj_type[2]:
-            field_hint = obj_type[3][obj_type[2].index(node.field_name)]
+        if isinstance(obj_type, tuple) and obj_type[0] == "struct":
+            names, types = self.struct_layout(obj_type)
+            if node.field_name in names:
+                field_hint = types[names.index(node.field_name)]
         val_type = self.analyze_expected(node.value_expr, field_hint)
         if UNKNOWN in (obj_type, val_type):
             return None
