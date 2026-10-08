@@ -45,8 +45,6 @@ MAX_CALL_DEPTH = 100000
 # حجم مكدس الخيط الذي يُنفَّذ فيه البرنامج: يتسع لـ MAX_CALL_DEPTH إطاراً بهامش واسع
 PROGRAM_STACK_BYTES = 1 << 30
 INT64_MIN = -(2 ** 63)
-# أقصى عدد من الهياكل المتداخلة تطبعه دالة الطباعة قبل أن تضع ... (بنية تحوي نفسها)
-MAX_PRINT_DEPTH = 32
 # فوق هذا العدد من الكتل الأساسية في البرنامج يُترجم بمستوى التحسين 0 (انظر compile_and_run)
 FAST_COMPILE_BLOCK_THRESHOLD = 5000
 
@@ -161,7 +159,9 @@ class CodeGenerator:
         self._copy_fns = {}
         self._runtime_fail_fn = None
         self._struct_print_fns = {}
-        self._print_depth = None        # عمق الهياكل المتداخلة أثناء بناء دالة طباعة هيكل
+        self._cyclic_types = {}
+        self._print_stack = None        # رأس مكدس الحاويات الجاري طباعتها (لكشف البنية الدائرية)
+        self._print_seen_fn = None
         self._copy_globals = None
         self.max_copy_depth = MAX_CALL_DEPTH
         # آخر عبور إلى مخزن قائمة/قاموس في مسار الموضع الذي حسبته eval_slot: (رأس الحاوية، نوعها)،
@@ -1466,12 +1466,12 @@ class CodeGenerator:
         if fn is not None:
             return fn
         llvm_ty = get_llvm_type(struct_type)
-        fn = ir.Function(self.module, ir.FunctionType(VOID, [llvm_ty.as_pointer(), I32]),
+        fn = ir.Function(self.module, ir.FunctionType(VOID, [llvm_ty.as_pointer()]),
                          name=self.module.get_unique_name(f"_print_struct_{name}"))
         fn.linkage = "internal"
         self._struct_print_fns[name] = fn       # يُحجز قبل بناء جسمه: حقل قد يطبع الهيكل نفسه
 
-        saved = (self.builder, self.alloca_builder, self.current_func, self._print_depth)
+        saved = (self.builder, self.alloca_builder, self.current_func)
         alloca_bb = fn.append_basic_block("allocas")
         body_bb = fn.append_basic_block("entry")
         self.alloca_builder = ir.IRBuilder(alloca_bb)
@@ -1479,21 +1479,10 @@ class CodeGenerator:
         self.current_func = fn
         try:
             pool = self.string_pool
-            val, depth = fn.args
+            val = fn.args[0]
 
             def pfmt(text):
                 self.builder.call(self.printf, [pool.get_global_string_ptr(self.builder, text)])
-
-            # بنية تحوي نفسها (قائمة فيها هيكل حقله القائمة نفسها) لا تنتهي طباعتها: بعد
-            # MAX_PRINT_DEPTH هيكلاً متداخلاً تُطبع ... مكان الهيكل
-            too_deep = fn.append_basic_block("too_deep")
-            go_on = fn.append_basic_block("print")
-            self.builder.cbranch(self.builder.icmp_signed(">=", depth, I32(MAX_PRINT_DEPTH)), too_deep, go_on)
-            self.builder.position_at_end(too_deep)
-            pfmt("...")
-            self.builder.ret_void()
-            self.builder.position_at_end(go_on)
-            self._print_depth = self.builder.add(depth, I32(1))
 
             field_names, field_types = self.struct_layout(struct_type)
             pfmt(f"{name} {{ ")
@@ -1508,13 +1497,111 @@ class CodeGenerator:
             self.builder.ret_void()
             self.alloca_builder.branch(body_bb)
         finally:
-            self.builder, self.alloca_builder, self.current_func, self._print_depth = saved
+            self.builder, self.alloca_builder, self.current_func = saved
         return fn
 
     def emit_print_single_inline(self, val, vtype):
         self.emit_print_value(val, vtype, newline=False)
 
+    def type_can_cycle(self, t):
+        """
+        هل يمكن أن تحوي قيمة من هذا النوع نفسها؟ (قائمة فيها هيكل حقله قائمة من النوع نفسه).
+        الطباعة لا تتبع المؤشرات، فلا تُعدّ هنا.
+        """
+        known = self._cyclic_types.get(t)
+        if known is not None:
+            return known
+
+        def children(x):
+            if x[0] == "struct":
+                return self.struct_layout(x)[1]
+            if x[0] in ("list", "array"):
+                return (x[1],)
+            if x[0] == "dict":
+                return (x[2],)
+            return ()
+
+        seen, pending, found = set(), list(children(t)), False
+        while pending and not found:
+            x = pending.pop()
+            if x == t:
+                found = True
+            elif isinstance(x, tuple) and x not in seen:
+                seen.add(x)
+                pending.extend(children(x))
+        self._cyclic_types[t] = found
+        return found
+
+    def print_seen_fn(self):
+        """هل هذه الحاوية قيد الطباعة الآن؟ يمشي مكدس الحاويات الجاري طباعتها (عقد على مكدس التنفيذ)."""
+        if self._print_seen_fn is not None:
+            return self._print_seen_fn
+        node_ty = ir.LiteralStructType([I8P, I8P])       # { عنوان الحاوية، العقدة السابقة }
+        self._print_stack = ir.GlobalVariable(self.module, I8P, name="_print_stack")
+        self._print_stack.linkage = "internal"
+        self._print_stack.initializer = ir.Constant(I8P, None)
+        fn = ir.Function(self.module, ir.FunctionType(I1, [I8P]), name="_print_seen")
+        fn.linkage = "internal"
+        b = ir.IRBuilder(fn.append_basic_block("entry"))
+        cur = b.alloca(I8P)
+        b.store(b.load(self._print_stack), cur)
+        cond_bb, body_bb, next_bb = (fn.append_basic_block(n) for n in ("cond", "body", "next"))
+        yes_bb, no_bb = fn.append_basic_block("yes"), fn.append_basic_block("no")
+        b.branch(cond_bb)
+        b.position_at_end(cond_bb)
+        b.cbranch(b.icmp_unsigned("==", b.load(cur), ir.Constant(I8P, None)), no_bb, body_bb)
+        b.position_at_end(body_bb)
+        node = b.bitcast(b.load(cur), node_ty.as_pointer())
+        same = b.icmp_unsigned("==", b.load(b.gep(node, [I32(0), I32(0)])), fn.args[0])
+        b.cbranch(same, yes_bb, next_bb)
+        b.position_at_end(next_bb)
+        b.store(b.load(b.gep(node, [I32(0), I32(1)])), cur)
+        b.branch(cond_bb)
+        b.position_at_end(yes_bb)
+        b.ret(I1(1))
+        b.position_at_end(no_bb)
+        b.ret(I1(0))
+        self._print_seen_fn = fn
+        return fn
+
     def emit_print_value(self, val, val_type, newline=True):
+        """
+        يطبع قيمة. القائمة أو القاموس من نوع قد يحوي نفسه تُتتبَّع: إن كانت الحاوية نفسها قيد الطباعة
+        الآن (بنية دائرية) يُطبع [...] أو {...} مكانها كما يفعل بايثون. ما سواها يُطبع كاملاً،
+        ومنه الفرع المشترك غير الدائري والبنية العميقة.
+        """
+        if not (isinstance(val_type, tuple) and val_type[0] in ("list", "dict")
+                and self.type_can_cycle(val_type)):
+            return self.emit_print_plain(val, val_type, newline)
+
+        b = self.builder
+        seen_fn = self.print_seen_fn()
+        addr = b.bitcast(val, I8P)
+        seen_bb = self.current_func.append_basic_block("print_cycle")
+        fresh_bb = self.current_func.append_basic_block("print_fresh")
+        done_bb = self.current_func.append_basic_block("print_done")
+        b.cbranch(b.call(seen_fn, [addr]), seen_bb, fresh_bb)
+
+        b.position_at_end(seen_bb)
+        mark = "[...]" if val_type[0] == "list" else "{...}"
+        b.call(self.printf, [self.string_pool.get_global_string_ptr(b, mark)])
+        b.branch(done_bb)
+
+        b.position_at_end(fresh_bb)
+        node = self.alloca(ir.LiteralStructType([I8P, I8P]), name="print_node")
+        b.store(addr, b.gep(node, [I32(0), I32(0)]))
+        b.store(b.load(self._print_stack), b.gep(node, [I32(0), I32(1)]))
+        b.store(b.bitcast(node, I8P), self._print_stack)
+        self.emit_print_plain(val, val_type, False)
+        b = self.builder
+        b.store(b.load(b.gep(node, [I32(0), I32(1)])), self._print_stack)
+        b.branch(done_bb)
+
+        b.position_at_end(done_bb)
+        if newline:
+            b.call(self.printf, [self.string_pool.get_global_string_ptr(b, "\n")])
+
+    def emit_print_plain(self, val, val_type, newline=True):
         nl = "\n" if newline else ""
         pool = self.string_pool
         b = self.builder
@@ -1541,7 +1628,7 @@ class CodeGenerator:
 
             if kind == "struct":
                 # دالة واحدة لكل نوع هيكل (لا توليد في كل موضع): تصلح لهيكل يذكر نوعه في حقوله
-                b.call(self.struct_print_fn(val_type), [val, self._print_depth or I32(0)])
+                b.call(self.struct_print_fn(val_type), [val])
                 if newline:
                     pfmt("\n")
                 return
