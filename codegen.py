@@ -1913,19 +1913,25 @@ class CodeGenerator:
                 self.store_typed(val, elem_type, elem_ptr)
 
         elif isinstance(node, AugAssignNode):
-            # الترتيب كما في بايثون: الفهرس، ثم القيمة، ثم موضع العنصر. الموضع يُحسب أخيراً
-            # كي لا يبطل مؤشره إن غيّر تقييم الفهرس أو القيمة حجم الحاوية.
-            index = None
-            if isinstance(node.target, IndexNode):
-                index = self.eval_expr(node.target.index_expr)
-            val, val_type = self.eval_expr(node.value_expr)
-            if isinstance(node.target, VarNode) and self.lookup_var(node.target.name, node.target).get("is_const", False):
-                raise self.error(
-                    f"لا يمكن تعديل قيمة الثابت '{node.target.name}'", node.target,
-                    length=len(node.target.name),
-                )
-            slot, slot_type = self.eval_slot(node.target, index)
-            current = self.builder.load(slot)
+            # الترتيب كما في بايثون. للمتغير: تُقرأ قيمته الحالية قبل تقييم الطرف الأيمن (فقد تعدّله
+            # دالة مستدعاة فيه عبر 'عام'). للفهرس: الفهرس، ثم القيمة، ثم موضع العنصر؛ الموضع يُحسب
+            # أخيراً كي لا يبطل مؤشره إن غيّر تقييم الفهرس أو القيمة حجم الحاوية.
+            if isinstance(node.target, VarNode):
+                if self.lookup_var(node.target.name, node.target).get("is_const", False):
+                    raise self.error(
+                        f"لا يمكن تعديل قيمة الثابت '{node.target.name}'", node.target,
+                        length=len(node.target.name),
+                    )
+                slot, slot_type = self.eval_slot(node.target)
+                current = self.builder.load(slot)
+                val, val_type = self.eval_expr(node.value_expr)
+            else:
+                index = None
+                if isinstance(node.target, IndexNode):
+                    index = self.eval_expr(node.target.index_expr)
+                val, val_type = self.eval_expr(node.value_expr)
+                slot, slot_type = self.eval_slot(node.target, index)
+                current = self.builder.load(slot)
             res, res_type = self.apply_bin_op(current, slot_type, val, val_type, node.op, node)
             self.builder.store(self.coerce(res, res_type, slot_type, node), slot)
 
