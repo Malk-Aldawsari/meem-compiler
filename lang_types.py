@@ -92,3 +92,57 @@ def is_assignable(target, value):
     if target == "none" and value in ("str", "none"):
         return True
     return False
+
+
+def is_kind_spec(t):
+    """مواصفة «أي حاوية من هذا الصنف» (قائمة بلا نوع عناصر، أو اسم هيكل)."""
+    return isinstance(t, tuple) and bool(t) and t[0] == "kind"
+
+
+def is_concrete(t):
+    """نوع محدد بالكامل: لا مواصفة 'kind' بداخله ولا نوع مجهول."""
+    if t == UNKNOWN or is_kind_spec(t):
+        return False
+    if isinstance(t, tuple) and t and t[0] in ("list", "dict", "array"):
+        return all(is_concrete(x) for x in t[1:] if not isinstance(x, int))
+    return True
+
+
+def spec_matches(spec, actual):
+    """
+    هل يطابق النوع الفعلي النوعَ المصرّح به؟ المواصفة قد تكون نوعاً كاملاً (قائمة[عدد]) أو
+    جزئية (قائمة، قائمة[نقطة]). لا توسيع داخل الحاويات: قائمة[عدد] ليست قائمة[كسر].
+    """
+    if actual == UNKNOWN or spec == UNKNOWN:
+        return True
+    if is_kind_spec(spec):
+        if not isinstance(actual, tuple):
+            return False
+        if spec[1] == "struct":
+            return actual[0] == "struct" and actual[1] == spec[2]
+        return actual[0] == spec[1]
+    if isinstance(spec, tuple) and spec and spec[0] in ("list", "dict", "array"):
+        if not isinstance(actual, tuple) or actual[0] != spec[0] or len(actual) != len(spec):
+            return False
+        return all(
+            (a == b) if isinstance(a, int) and not isinstance(a, bool) else spec_matches(a, b)
+            for a, b in zip(spec[1:], actual[1:])
+        )
+    return spec == actual
+
+
+def index_assign_is_array_form(existing_type):
+    """
+    الجملة  اسم[حجم] = [عناصر]  تحتمل معنيين. هي إسناد إلى عنصر إن كان الاسم قائمة أو قاموساً
+    (أو مصفوفة عناصرها حاويات)؛ وإلا فهي الصيغة القديمة لتعريف مصفوفة (أو إعادة إسنادها كاملة).
+    existing_type: نوع المتغير إن كان معرّفاً، وإلا None. يستخدمها المحلل الدلالي ومولّد الكود معاً.
+    """
+    if existing_type is None:
+        return True
+    if isinstance(existing_type, tuple) and existing_type:
+        if existing_type[0] in ("list", "dict"):
+            return False
+        if existing_type[0] == "array":
+            elem = existing_type[1]
+            return not (isinstance(elem, tuple) and elem and elem[0] in ("list", "array", "dict"))
+    return False

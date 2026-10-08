@@ -148,6 +148,12 @@ def describe_language():
         "types": [
             {"word": word, "description": TYPE_DESCRIPTIONS.get(word, "")} for word in ARABIC_TYPES
         ],
+        # أنواع الحاويات تُكتب مع أنواع عناصرها؛ والاسم وحده (قائمة) يعني «أي قائمة»
+        "type_forms": [
+            {"form": "قائمة[نوع_العناصر]", "example": "اسماء قائمة[نص] = []"},
+            {"form": "قاموس[نوع_المفتاح, نوع_القيمة]", "example": "اعمار قاموس[نص, عدد] = {}"},
+            {"form": "مصفوفة[نوع_العناصر, الحجم]", "example": "جدول مصفوفة[عدد, 3] = [1, 2, 3]"},
+        ],
         "constants": [dict(item) for item in CONSTANTS],
         "builtins": _builtins(),
         "operators": _operators(),
@@ -172,6 +178,8 @@ def format_language_text(info):
     section("الأنواع")
     for t in info["types"]:
         lines.append(f"  {t['word']:<12} {t['description']}")
+    for form in info["type_forms"]:
+        lines.append(f"  {form['form']:<32} مثال: {form['example']}")
     section("القيم الثابتة")
     for c in info["constants"]:
         lines.append(f"  {c['word']:<12} {c['description']}")

@@ -22,6 +22,9 @@ PHASE_SEMANTIC = "دلالي"
 PHASE_CODEGEN = "توليد الكود"
 PHASE_INTERNAL = "داخلي"
 
+# أقصى عرض لسطر الكود المعروض مع الخطأ؛ الأطول يُقتطع حول موضع الخطأ
+MAX_SNIPPET_WIDTH = 100
+
 SEVERITY_ERROR = "خطأ"
 SEVERITY_WARNING = "تحذير"
 
@@ -99,11 +102,19 @@ class CompilerError(Exception):
         lines = self.source_code.splitlines() if self.source_code else []
         if 1 <= self.line <= len(lines):
             line_str = lines[self.line - 1]
+            col_pos = min(self.column - 1, len(line_str)) if self.column and self.column > 0 else 0
+            # سطر طويل جداً: نعرض نافذة حول موضع الخطأ فقط
+            if len(line_str) > MAX_SNIPPET_WIDTH:
+                start = max(0, min(col_pos - MAX_SNIPPET_WIDTH // 2, len(line_str) - MAX_SNIPPET_WIDTH))
+                clipped = line_str[start:start + MAX_SNIPPET_WIDTH]
+                prefix = "…" if start > 0 else ""
+                suffix = "…" if start + MAX_SNIPPET_WIDTH < len(line_str) else ""
+                line_str = prefix + clipped + suffix
+                col_pos = col_pos - start + len(prefix)
             gutter = f"{self.line:>4} | "
             blank = " " * (len(gutter) - 2) + "| "
             out.append(f"{gutter}{line_str}")
             if self.column and self.column > 0:
-                col_pos = min(self.column - 1, len(line_str))
                 # نحافظ على التبويبات كما هي كي يبقى السهم محاذياً للنص
                 pad = "".join("\t" if ch == "\t" else " " for ch in line_str[:col_pos])
                 width = min(self.length, max(1, len(line_str) - col_pos)) if col_pos < len(line_str) else 1

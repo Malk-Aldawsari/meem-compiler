@@ -18,6 +18,8 @@ EXIT_INTERNAL_ERROR = 1     # خطأ داخلي في المجمّع، أو اس�
 EXIT_COMPILE_ERROR = 2      # أخطاء لفظية/نحوية/دلالية: لم يُنفَّذ شيء من البرنامج
 EXIT_RUNTIME_ERROR = 3      # خطأ تشغيل من الكود المولَّد (يخرج به البرنامج نفسه)
 
+RECURSION_LIMIT = 40000
+
 
 def use_utf8_streams():
     """المخرجات UTF-8 دائماً، لا بحسب إعدادات النظام (مهم على ويندوز وعند التوجيه إلى أنبوب)."""
@@ -33,6 +35,7 @@ USAGE = """خطأ: يرجى تحديد الملف المصدر. مثال:
   --debug      عرض التفاصيل الكاملة (Traceback) عند حدوث خطأ داخلي
   --emit-ir    حفظ كود LLVM IR الوسيط في ملف بجانب المصدر (امتداده .ll)
   --full-buffered  عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب (أسرع قليلاً للمخرجات الضخمة)
+  --wrap-overflow   التفاف ناتج + و - و * عند تجاوز حدود 64 بت، بدل إيقاف البرنامج بخطأ تشغيل (الافتراضي)
   --check      فحص الملف (لفظياً ونحوياً ودلالياً) دون تنفيذه؛ رمز الخروج 0 إن خلا من الأخطاء و2 إن وُجدت
   --stdin      مع --check: قراءة الكود من الإدخال القياسي (اسم الملف يُستخدم للعرض فقط)
   --json       مع --check أو --list-keywords: خرج منظّم JSON بدل النص
@@ -40,6 +43,30 @@ USAGE = """خطأ: يرجى تحديد الملف المصدر. مثال:
 أو بلا ملف:
   python -m my_compiler --list-keywords [--json]
                عرض كلمات اللغة وأنواعها وقيمها الثابتة ودوالها المدمجة ومعاملاتها"""
+
+
+def too_deep_error(code_text):
+    """شبكة أمان: برنامج تجاوز عمق ما تتحمله مراحل المجمّع العودية دون أن يلتقطه حدّ المحلل النحوي."""
+    return CompilerError(
+        "البرنامج أعقد مما يدعمه المجمّع (تداخل عميق جداً في التعابير أو الكتل)",
+        source_code=code_text, kind="نحوي",
+        hint="قسّم التعابير الطويلة على عدة جمل، وانقل الكتل المتداخلة إلى دوال.",
+    )
+
+
+def read_source(source_file):
+    """يقرأ الملف المصدر؛ ملف ليس بترميز UTF-8 رسالة عربية واضحة لا تتبّع بايثون."""
+    with open(source_file, "rb") as f:
+        raw = f.read()
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as e:
+        line = raw.count(b"\n", 0, e.start) + 1
+        print(f"\n[خطأ في الملف] سطر {line} - الملف {os.path.basename(source_file)} ليس بترميز UTF-8 "
+              f"(بايت غير صالح 0x{raw[e.start]:02x} عند الموضع {e.start})")
+        print("  تلميح: احفظ الملف بترميز UTF-8 من المحرر (الملفات المحفوظة بترميز ويندوز العربي "
+              "Windows-1256 تحتاج تحويلاً).")
+        sys.exit(EXIT_COMPILE_ERROR)
 
 
 def check_source(code_text, file_name, as_json):
@@ -52,6 +79,8 @@ def check_source(code_text, file_name, as_json):
         errors, warnings = e.errors, e.warnings
     except CompilerError as e:
         errors = [e.attach_source(code_text)]
+    except RecursionError:
+        errors = [too_deep_error(code_text)]
     except Exception as e:          # خطأ داخلي في المجمّع نفسه: يُبلَّغ كتشخيص لا كانهيار
         errors = [CompilerError(
             f"خطأ داخلي في المجمّع أثناء الفحص ({type(e).__name__}): {e}",
@@ -80,10 +109,14 @@ def check_source(code_text, file_name, as_json):
 
 def run():
     use_utf8_streams()
+    # مراحل المجمّع عودية؛ الحد الافتراضي (1000) يضيق عن تعابير وكتل مقبولة ضمن حدود المحلل النحوي
+    sys.setrecursionlimit(RECURSION_LIMIT)
     args = sys.argv[1:]
     debug = "--debug" in args
     emit_ir = "--emit-ir" in args
     line_buffered = "--full-buffered" not in args
+    # كشف تجاوز الأعداد مفعّل افتراضياً (--check-overflow مقبول للتوافق ولا أثر له)
+    check_overflow = "--wrap-overflow" not in args
     as_json = "--json" in args
     positional = [a for a in args if not a.startswith("--")]
 
@@ -106,8 +139,7 @@ def run():
         print(f"خطأ: الملف {source_file} غير موجود!")
         sys.exit(1)
 
-    with open(source_file, "r", encoding="utf-8") as f:
-        code_text = f.read()
+    code_text = read_source(source_file)
 
     if "--check" in args:
         sys.exit(check_source(code_text, source_file, as_json))
@@ -127,7 +159,7 @@ def run():
             sys.stderr.flush()
 
         # 4. توليد كود LLVM IR وتنفيذه
-        codegen = CodeGenerator(code_text)
+        codegen = CodeGenerator(code_text, check_overflow=check_overflow)
         ir_path = os.path.splitext(source_file)[0] + ".ll" if emit_ir else None
         result_code = codegen.compile_and_run(ast_nodes, emit_ir_path=ir_path, line_buffered=line_buffered)
         sys.exit(result_code)
@@ -142,6 +174,9 @@ def run():
             print("\n--- التفاصيل الكاملة للخطأ الأصلي ---")
             traceback.print_exception(type(e.__cause__), e.__cause__, e.__cause__.__traceback__)
         sys.exit(EXIT_INTERNAL_ERROR if e.kind == PHASE_INTERNAL else EXIT_COMPILE_ERROR)
+    except RecursionError:
+        print(too_deep_error(code_text))
+        sys.exit(EXIT_COMPILE_ERROR)
     except SyntaxError as e:
         print(f"\n[خطأ صيغة] {e}")
         if debug:

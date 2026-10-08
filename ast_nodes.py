@@ -5,6 +5,24 @@ class ASTNode:
         self.line = line
         self.column = column
 
+
+class TypeExpr(str):
+    """
+    تعبير نوع مكتوب في الكود: عدد، نقطة، قائمة[عدد]، قاموس[نص, عدد]، مصفوفة[عدد, 3]، ومتداخلاً.
+    هو نص (صيغته المكتوبة) يحمل أيضاً الاسم الأساسي ووسائطه وموضعه، فيصلح مفتاحاً في جداول
+    الأنواع وفي رسائل الأخطاء كما كانت أسماء الأنواع البسيطة.
+      base : الاسم قبل الأقواس (قائمة)
+      args : وسائط النوع، كل منها TypeExpr أو عدد صحيح (حجم المصفوفة)
+    """
+    def __new__(cls, base, args=(), line=0, column=0):
+        text = base if not args else f"{base}[{', '.join(str(a) for a in args)}]"
+        self = super().__new__(cls, text)
+        self.base = base
+        self.args = tuple(args)
+        self.line = line
+        self.column = column
+        return self
+
 class NumberNode(ASTNode):
     def __init__(self, value, line=0, column=0):
         super().__init__(line, column)

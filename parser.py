@@ -7,7 +7,7 @@ from .tokens import (
     TOKEN_INDENT, TOKEN_DEDENT, TOKEN_NEWLINE
 )
 from .ast_nodes import (
-    NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
+    TypeExpr, NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ConcatNode, ArrayNode,
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
@@ -35,6 +35,9 @@ TOKEN_TYPE_DESC = {
 COMPOUND_STATEMENTS = (FuncDefNode, StructDefNode, IfNode, SwitchNode, WhileNode, ForInNode)
 
 MAX_SYNTAX_ERRORS = 20
+# حدود صريحة للتعقيد (المحلل والمراحل التالية عودية): تجاوزها خطأ نحوي واضح لا خطأ داخلي
+MAX_EXPRESSION_DEPTH = 500      # عمق تداخل الأقواس، أو طول سلسلة عمليات في تعبير واحد
+MAX_BLOCK_DEPTH = 200           # عمق تداخل الكتل (اذا داخل طالما داخل داله ...)
 
 
 class Parser:
@@ -43,6 +46,8 @@ class Parser:
         self.pos = 0
         self.source_code = source_code
         self.errors = []
+        self.expression_depth = 0
+        self.block_depth = 0
 
     # ---------------------------------------------------------------- أدوات
 
@@ -121,6 +126,29 @@ class Parser:
             hint=f"احذف الفاصلة الزائدة، أو أضف القيمة الناقصة. مثال: {call_name}(قيمة, قيمة)",
         )
 
+    def parse_type(self, what, hint=None):
+        """
+        نوع مكتوب: اسم (عدد، نقطة) أو حاوية بأنواع عناصرها:
+            قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]   قائمة[قائمة[كسر]]
+        """
+        name_tok = self.consume(TOKEN_IDENT, what=what, hint=hint)
+        args = []
+        if self.is_punct("["):
+            self.consume(TOKEN_PUNCT, "[")
+            type_hint = "أمثلة: قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]"
+            while True:
+                tok = self.peek()
+                if tok is not None and tok.type == TOKEN_NUMBER:
+                    args.append(self.consume(TOKEN_NUMBER).value)       # حجم المصفوفة
+                else:
+                    args.append(self.parse_type(f"نوع داخل '{name_tok.value}[...]'", type_hint))
+                if self.is_punct(","):
+                    self.consume(TOKEN_PUNCT, ",")
+                else:
+                    break
+            self.consume(TOKEN_PUNCT, "]", hint=f"هل نسيت إغلاق نوع '{name_tok.value}[...]' بـ ']'؟ {type_hint}")
+        return TypeExpr(name_tok.value, args, line=name_tok.line, column=name_tok.column)
+
     def is_punct(self, value):
         tok = self.peek()
         return bool(tok and tok.type == TOKEN_PUNCT and tok.value == value)
@@ -166,6 +194,18 @@ class Parser:
 
     def parse_block(self, owner_desc):
         """يقرأ جسم كتلة: إما سطراً مضمّناً أو كتلة بمسافة بادئة."""
+        self.block_depth += 1
+        try:
+            if self.block_depth > MAX_BLOCK_DEPTH:
+                raise self.error(
+                    f"تداخل الكتل أعمق مما يدعمه المجمّع (أكثر من {MAX_BLOCK_DEPTH} مستوى)",
+                    hint="انقل جزءاً من الكود إلى دالة مستقلة.",
+                )
+            return self._parse_block(owner_desc)
+        finally:
+            self.block_depth -= 1
+
+    def _parse_block(self, owner_desc):
         self.skip_newlines()
         body = []
         if self.peek() and self.peek().type == TOKEN_INDENT:
@@ -228,8 +268,7 @@ class Parser:
             )
             expected_type = None
             if self.peek() and self.peek().type == TOKEN_IDENT:
-                type_tok = self.consume(TOKEN_IDENT)
-                expected_type = type_tok.value
+                expected_type = self.parse_type("نوع الثابت")
             self.consume(
                 TOKEN_PUNCT, "=",
                 hint="الصيغة: ثابت الاسم = القيمة",
@@ -271,25 +310,25 @@ class Parser:
             if not self.is_op(")"):
                 while True:
                     param_name_tok = self.consume(TOKEN_IDENT, what="اسم المعامل", hint=sig_hint)
-                    param_type_tok = self.consume(
-                        TOKEN_IDENT, what=f"نوع المعامل '{param_name_tok.value}'",
+                    param_type = self.parse_type(
+                        f"نوع المعامل '{param_name_tok.value}'",
                         hint="كل معامل يُكتب هكذا: الاسم النوع — مثال: داله جمع(أ عدد, ب عدد) عدد:",
                     )
-                    params.append((param_name_tok.value, param_type_tok.value))
+                    params.append((param_name_tok.value, param_type))
                     if self.is_punct(","):
                         self.consume(TOKEN_PUNCT, ",")
                     else:
                         break
             self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق قوس المعاملات؟")
 
-            ret_type_tok = self.consume(
-                TOKEN_IDENT, what="نوع الإرجاع بعد ')'",
-                hint="اكتب نوع الإرجاع (مثل: عدد، نص، فراغ) ثم ':'.",
+            ret_type = self.parse_type(
+                "نوع الإرجاع بعد ')'",
+                hint="اكتب نوع الإرجاع (مثل: عدد، نص، قائمة[عدد]، فراغ) ثم ':'.",
             )
             self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الدالة؟")
 
             body = self.parse_block(f"الدالة '{func_name_tok.value}'")
-            return FuncDefNode(func_name_tok.value, params, ret_type_tok.value, body, line=t_func.line, column=t_func.column)
+            return FuncDefNode(func_name_tok.value, params, ret_type, body, line=t_func.line, column=t_func.column)
 
         # أمر الإرجاع
         if tok.type == TOKEN_IDENT and tok.value == "ارجع":
@@ -436,12 +475,14 @@ class Parser:
         # التعيينات والتعبير المباشر
         expr = self.parse_expression()
 
+        # تعريف بنوع صريح:  الاسم النوع = القيمة   (النوع قد يكون قائمة[عدد] ونحوه)
         if isinstance(expr, VarNode) and self.peek() and self.peek().type == TOKEN_IDENT:
-            if self.pos + 1 < len(self.tokens) and self.tokens[self.pos + 1].type == TOKEN_PUNCT and self.tokens[self.pos + 1].value == "=":
-                type_tok = self.consume(TOKEN_IDENT)
-                self.consume(TOKEN_PUNCT, "=")
+            after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+            if after is not None and after.type == TOKEN_PUNCT and after.value in ("=", "["):
+                declared = self.parse_type(f"نوع المتغير '{expr.name}'")
+                self.consume(TOKEN_PUNCT, "=", hint=f"الصيغة: {expr.name} {declared} = القيمة")
                 val_expr = self.parse_expression()
-                return AssignNode(expr.name, val_expr, expected_type=type_tok.value, line=expr.line, column=expr.column)
+                return AssignNode(expr.name, val_expr, expected_type=declared, line=expr.line, column=expr.column)
 
         if self.peek() and self.peek().type == TOKEN_PUNCT and self.peek().value in ASSIGN_OPERATORS:
             op_tok = self.consume(TOKEN_PUNCT)
@@ -463,9 +504,17 @@ class Parser:
             elif isinstance(expr, GetFieldNode):
                 return SetFieldNode(expr.obj_expr, expr.field_name, val_expr, line=expr.line, column=expr.column)
             elif isinstance(expr, IndexNode):
+                node = IndexAssignNode(expr.var_name, expr.index_expr, val_expr, line=expr.line, column=expr.column)
                 if isinstance(val_expr, ListNode) and isinstance(expr.var_name, str):
-                    return AssignNode(expr.var_name, ArrayNode(val_expr.elements, capacity=expr.index_expr, line=val_expr.line, column=val_expr.column), line=expr.line, column=expr.column)
-                return IndexAssignNode(expr.var_name, expr.index_expr, val_expr, line=expr.line, column=expr.column)
+                    # اسم[ف] = [..] تحتمل أيضاً الصيغة القديمة لتعريف مصفوفة (م[3] = [1, 2, 3]).
+                    # الفصل بينهما يحتاج معرفة هل الاسم حاوية معرّفة، فنترك القرار للمراحل التالية
+                    # (lang_types.index_assign_is_array_form) ونرفق القراءة الأخرى هنا.
+                    node.array_form = AssignNode(
+                        expr.var_name,
+                        ArrayNode(val_expr.elements, capacity=expr.index_expr, line=val_expr.line, column=val_expr.column),
+                        line=expr.line, column=expr.column,
+                    )
+                return node
 
             raise self.error(
                 "الطرف الأيسر من '=' لا يمكن الإسناد إليه",
@@ -477,15 +526,36 @@ class Parser:
 
     # ------------------------------------------------------------- التعابير
 
+    def too_complex(self, tok):
+        return self.error(
+            f"التعبير أعقد مما يدعمه المجمّع (أكثر من {MAX_EXPRESSION_DEPTH} مستوى من الأقواس أو العمليات المتتالية)",
+            tok,
+            hint="قسّم التعبير على عدة جمل باستخدام متغيرات وسيطة.",
+        )
+
+    def binary(self, left, op_tok, right):
+        """عقدة عملية ثنائية مع تتبّع عمق الشجرة (سلسلة 1 + 1 + ... تبني شجرة بعمق طولها)."""
+        node = BinaryOpNode(left, op_tok.value, right, line=op_tok.line, column=op_tok.column)
+        node.depth = 1 + max(getattr(left, "depth", 0), getattr(right, "depth", 0))
+        if node.depth > MAX_EXPRESSION_DEPTH:
+            raise self.too_complex(op_tok)
+        return node
+
     def parse_expression(self):
-        return self.parse_logical_or()
+        self.expression_depth += 1
+        try:
+            if self.expression_depth > MAX_EXPRESSION_DEPTH:
+                raise self.too_complex(self.peek())
+            return self.parse_logical_or()
+        finally:
+            self.expression_depth -= 1
 
     def parse_logical_or(self):
         left = self.parse_logical_and()
         while self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "او":
             op_tok = self.consume(TOKEN_IDENT)
             right = self.parse_logical_and()
-            left = BinaryOpNode(left, op_tok.value, right, line=op_tok.line, column=op_tok.column)
+            left = self.binary(left, op_tok, right)
         return left
 
     def parse_logical_and(self):
@@ -493,7 +563,7 @@ class Parser:
         while self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "و":
             op_tok = self.consume(TOKEN_IDENT)
             right = self.parse_comparison()
-            left = BinaryOpNode(left, op_tok.value, right, line=op_tok.line, column=op_tok.column)
+            left = self.binary(left, op_tok, right)
         return left
 
     def parse_comparison(self):
@@ -501,7 +571,7 @@ class Parser:
         while self.peek() and self.peek().type == TOKEN_OP and self.peek().value in (">", "<", ">=", "<=", "==", "!="):
             op_tok = self.consume(TOKEN_OP)
             right = self.parse_concat()
-            left = BinaryOpNode(left, op_tok.value, right, line=op_tok.line, column=op_tok.column)
+            left = self.binary(left, op_tok, right)
         return left
 
     def parse_concat(self):
@@ -521,7 +591,7 @@ class Parser:
         while self.peek() and self.peek().type == TOKEN_OP and self.peek().value in ("+", "-"):
             op_tok = self.consume(TOKEN_OP)
             right = self.parse_mul_div()
-            left = BinaryOpNode(left, op_tok.value, right, line=op_tok.line, column=op_tok.column)
+            left = self.binary(left, op_tok, right)
         return left
 
     def parse_mul_div(self):
@@ -529,15 +599,23 @@ class Parser:
         while self.peek() and self.peek().type == TOKEN_OP and self.peek().value in ("*", "/", "%"):
             op_tok = self.consume(TOKEN_OP)
             right = self.parse_unary()
-            left = BinaryOpNode(left, op_tok.value, right, line=op_tok.line, column=op_tok.column)
+            left = self.binary(left, op_tok, right)
         return left
 
     def parse_unary(self):
         tok = self.peek()
         if tok and tok.type == TOKEN_OP and tok.value in ("!", "-"):
             op_tok = self.consume(TOKEN_OP)
-            right = self.parse_unary()
-            return UnaryOpNode(op_tok.value, right, line=op_tok.line, column=op_tok.column)
+            self.expression_depth += 1
+            try:
+                if self.expression_depth > MAX_EXPRESSION_DEPTH:
+                    raise self.too_complex(op_tok)
+                right = self.parse_unary()
+            finally:
+                self.expression_depth -= 1
+            node = UnaryOpNode(op_tok.value, right, line=op_tok.line, column=op_tok.column)
+            node.depth = 1 + getattr(right, "depth", 0)
+            return node
         return self.parse_primary()
 
     def parse_primary(self):

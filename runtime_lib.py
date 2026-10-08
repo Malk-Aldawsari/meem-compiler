@@ -16,6 +16,7 @@ I8 = ir.IntType(8)
 I32 = ir.IntType(32)
 I64 = ir.IntType(64)
 I8P = I8.as_pointer()
+DOUBLE = ir.DoubleType()
 VOID = ir.VoidType()
 
 
@@ -385,7 +386,164 @@ def _build_case_fn(name, first, last, delta):
     return build
 
 
+def _build_str_dup(cg):
+    """نسخة من النص على الكومة؛ النص لاشيء (مؤشر فارغ) يبقى لاشيء بدل انهيار strdup."""
+    f = FnBuilder(cg, "_str_dup", I8P, [I8P])
+    b = f.b
+    s = f.args[0]
+    f.if_(b.icmp_unsigned("==", s, ir.Constant(I8P, None)), lambda: b.ret(s))
+    b.ret(b.call(cg.strdup_fn, [s]))
+    return f.fn
+
+
+# حجم المخزن الذي يكتب فيه _fmt_double (أطول ناتج: 17 خانة مع إشارة وأس، أو 20 خانة بلا أس)
+FLOAT_TEXT_SIZE = 40
+
+
+def _build_fmt_double(cg):
+    """
+    يكتب الكسر في المخزن بأقصر تمثيل يعود للقيمة نفسها عند قراءته (كما يفعل repr في بايثون).
+    الصيغة العادية حين يكون الأس بين -4 و15 (والقيمة الصحيحة تُكتب 5.0 لا 5)، والأسية خارج ذلك.
+
+    الطريقة: أي عدد عشري من 15 خانة معنوية أو أقل يعود كما هو بعد المرور بـ double، فإن أعادت
+    صيغة الـ 15 خانة القيمةَ نفسها فأقصر تمثيل هو تلك الخانات بعد حذف الأصفار الأخيرة؛ وإلا
+    نجرّب 16 ثم 17 خانة (17 تكفي دائماً). أي ثلاث محاولات على الأكثر.
+    """
+    f = FnBuilder(cg, "_fmt_double", VOID, [DOUBLE, I8P])
+    b = f.b
+    x, buf = f.args
+    strtod = cg.extern("strtod", ir.FunctionType(DOUBLE, [I8P, I8P.as_pointer()]))
+    strchr = cg.extern("strchr", ir.FunctionType(I8P, [I8P, I32]))
+    atoi = cg.extern("atoi", ir.FunctionType(I32, [I8P]))
+    strcpy = _c(cg, "strcpy")
+    text = lambda t: cg.string_pool.get_global_string_ptr(b, t)
+    size = I64(FLOAT_TEXT_SIZE)
+    no_end = ir.Constant(I8P.as_pointer(), None)
+
+    def write(value):
+        b.call(strcpy, [buf, text(value)])
+        b.ret_void()
+
+    f.if_(b.fcmp_unordered("!=", x, x), lambda: write("nan"))
+    f.if_(b.fcmp_ordered("==", x, DOUBLE(float("inf"))), lambda: write("inf"))
+    f.if_(b.fcmp_ordered("==", x, DOUBLE(float("-inf"))), lambda: write("-inf"))
+
+    tmp = b.gep(b.alloca(ir.ArrayType(I8, FLOAT_TEXT_SIZE)), [I32(0), I32(0)])
+    digits = f.var(I32, I32(15))
+    sci = text("%.*e")
+
+    def attempt(count):
+        """يكتب القيمة بعدد الخانات المعطى في tmp ويرجع هل تعود للقيمة نفسها."""
+        b.call(cg.snprintf, [tmp, size, sci, I32(count - 1), x])
+        return b.fcmp_ordered("==", b.call(strtod, [tmp, no_end]), x)
+
+    def need_more():
+        b.store(I32(16), digits)
+        f.if_(b.not_(attempt(16)), lambda: (attempt(17), b.store(I32(17), digits)))
+
+    f.if_(b.not_(attempt(15)), need_more)
+
+    # حذف الأصفار الأخيرة من الجزء العشري (قبل 'e') لمعرفة عدد الخانات الأدنى
+    e_ptr = b.call(strchr, [tmp, I32(ord("e"))])
+    exponent = b.call(atoi, [b.gep(e_ptr, [I64(1)])])
+    last = f.var(I64, b.sub(b.sub(b.ptrtoint(e_ptr, I64), b.ptrtoint(tmp, I64)), I64(1)))
+
+    def trailing_zero():
+        return b.and_(b.icmp_signed(">", b.load(digits), I32(1)),
+                      b.icmp_unsigned("==", b.load(b.gep(tmp, [b.load(last)])), I8(ord("0"))))
+
+    def drop():
+        b.store(b.sub(b.load(digits), I32(1)), digits)
+        b.store(b.sub(b.load(last), I64(1)), last)
+
+    f.while_(trailing_zero, drop)
+
+    n = b.load(digits)
+    plain = b.and_(b.icmp_signed(">=", exponent, I32(-4)), b.icmp_signed("<", exponent, I32(16)))
+
+    def write_plain():
+        decimals = b.sub(b.sub(n, I32(1)), exponent)
+        # القيمة الصحيحة تُكتب بخانة عشرية واحدة (5.0) ليتميز الكسر عن العدد، كما في بايثون
+        decimals = b.select(b.icmp_signed("<", decimals, I32(1)), I32(1), decimals)
+        b.call(cg.snprintf, [buf, size, text("%.*f"), decimals, x])
+        b.ret_void()
+
+    f.if_(plain, write_plain)
+    b.call(cg.snprintf, [buf, size, sci, b.sub(n, I32(1)), x])
+    b.ret_void()
+    return f.fn
+
+
+# نتائج _parse_int
+PARSE_OK, PARSE_INVALID, PARSE_OVERFLOW = 0, 1, 2
+
+
+def _build_parse_int(cg):
+    """
+    يحوّل نصاً إلى عدد صحيح: فراغات، إشارة اختيارية، أرقام، فراغات. يرجع PARSE_INVALID إن لم يكن
+    النص عدداً، و PARSE_OVERFLOW إن تجاوز 64 بت (بدل الاقتطاع الصامت عند الحد الذي يفعله sscanf).
+    """
+    f = FnBuilder(cg, "_parse_int", I32, [I8P, I64.as_pointer()])
+    b = f.b
+    s, out = f.args
+    i = f.var(I64, I64(0))
+    acc = f.var(I64, I64(0))            # نجمع بالسالب: مداه يتسع لأصغر عدد
+    count = f.var(I64, I64(0))
+    overflow = f.var(I1, I1(0))
+    negative = f.var(I1, I1(0))
+
+    def cur():
+        return b.load(b.gep(s, [b.load(i)]))
+
+    def advance():
+        b.store(b.add(b.load(i), I64(1)), i)
+
+    def is_space():
+        c = cur()
+        return b.or_(b.or_(b.icmp_unsigned("==", c, I8(32)), b.icmp_unsigned("==", c, I8(9))),
+                     b.or_(b.icmp_unsigned("==", c, I8(10)), b.icmp_unsigned("==", c, I8(13))))
+
+    f.while_(is_space, advance)
+
+    def minus():
+        b.store(I1(1), negative)
+        advance()
+
+    sign = cur()
+    f.if_(b.icmp_unsigned("==", sign, I8(ord("-"))), minus)
+    f.if_(b.icmp_unsigned("==", sign, I8(ord("+"))), advance)
+
+    def is_digit():
+        c = cur()
+        return b.and_(b.icmp_unsigned(">=", c, I8(ord("0"))), b.icmp_unsigned("<=", c, I8(ord("9"))))
+
+    def digit():
+        d = b.zext(b.sub(cur(), I8(ord("0"))), I64)
+        times_ten = b.smul_with_overflow(b.load(acc), I64(10))
+        minus_d = b.ssub_with_overflow(b.extract_value(times_ten, 0), d)
+        b.store(b.extract_value(minus_d, 0), acc)
+        b.store(b.or_(b.load(overflow), b.or_(b.extract_value(times_ten, 1), b.extract_value(minus_d, 1))), overflow)
+        b.store(b.add(b.load(count), I64(1)), count)
+        advance()
+
+    f.while_(is_digit, digit)
+    f.while_(is_space, advance)
+
+    invalid = b.or_(b.icmp_unsigned("!=", cur(), I8(0)), b.icmp_signed("==", b.load(count), I64(0)))
+    f.if_(invalid, lambda: b.ret(I32(PARSE_INVALID)))
+    value = b.load(acc)
+    # الموجب الذي مقابله السالب هو أصغر عدد لا يتسع له المدى
+    too_big = b.and_(b.not_(b.load(negative)), b.icmp_signed("==", value, I64(-(2**63))))
+    f.if_(b.or_(b.load(overflow), too_big), lambda: b.ret(I32(PARSE_OVERFLOW)))
+    b.store(b.select(b.load(negative), value, b.sub(I64(0), value)), out)
+    b.ret(I32(PARSE_OK))
+    return f.fn
+
+
 RUNTIME_BUILDERS = {
+    "str_dup": _build_str_dup,
+    "fmt_double": _build_fmt_double,
+    "parse_int": _build_parse_int,
     "utf8_offset": _build_utf8_offset,
     "utf8_decode": _build_utf8_decode,
     "str_char_at": _build_str_char_at,

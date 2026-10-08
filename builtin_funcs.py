@@ -61,6 +61,10 @@ class Builtin:
     def check(self, an, node, arg_types):
         """يفحص أنواع الوسائط ويرفع الخطأ عبر an.raise_error عند المخالفة."""
 
+    def expected_arg(self, index, previous_types):
+        """النوع المنتظر للوسيط رقم index بحسب أنواع ما سبقه (ليأخذ [] و {} نوعهما منه)، أو None."""
+        return None
+
     def result_type(self, arg_types):
         """نوع القيمة المرجعة (للدوال التي يتبع نوعها أنواع وسائطها)."""
         return self.returns
@@ -114,7 +118,7 @@ class Print(Builtin):
 
     def emit(self, cg, node):
         # كل الوسائط تُقيَّم أولاً ثم تُطبع متتالية بلا فاصل، وسطر جديد واحد في النهاية
-        values = [cg.eval_expr(arg) for arg in node.args]
+        values = cg.eval_all(node.args)
         if len(values) == 1:
             cg.emit_print_value(*values[0])
             return None, "void"
@@ -146,7 +150,8 @@ class Length(Builtin):
         b = cg.builder
         arg_val, arg_type = cg.eval_expr(node.args[0])
         if arg_type == "str":
-            return b.call(cg.get_utf8_len_fn(), [arg_val]), "int"
+            cg.require_str(arg_val, node.args[0])
+            return cg.builder.call(cg.get_utf8_len_fn(), [arg_val]), "int"
         if isinstance(arg_type, tuple):
             kind = arg_type[0]
             if kind == "array":
@@ -168,6 +173,13 @@ class Append(Builtin):
     min_args = 2
     max_args = 2
     keyword = True
+
+    def expected_arg(self, index, previous_types):
+        if index == 1 and previous_types:
+            t = previous_types[0]
+            if isinstance(t, tuple) and t and t[0] == "list":
+                return t[1]
+        return None
 
     def check(self, an, node, arg_types):
         t, val_type = arg_types
@@ -202,7 +214,7 @@ class Append(Builtin):
                 f"'اضف' تعمل مع القوائم فقط لكن وُجد النوع '{type_to_arabic(list_type)}'", node,
             )
         elem_type = list_type[1]
-        v_val, v_type = cg.eval_expr(node.args[1])
+        v_val, v_type = cg.eval_expected(node.args[1], elem_type)
         v_val = cg.coerce(v_val, v_type, elem_type, node)
         elem_llvm_ty = get_llvm_type(elem_type)
         b = cg.builder
@@ -298,7 +310,15 @@ class ToInt(Builtin):
         if t == "int":
             return val, "int"
         if t == "float":
-            return b.fptosi(val, I64, name="to_int"), "int"
+            # خارج المدى أو ما لا نهاية أو «ليس عدداً»: التحويل غير معرّف، فنوقف البرنامج برسالة
+            in_range = b.and_(b.fcmp_ordered(">=", val, DOUBLE(-9223372036854775808.0)),
+                              b.fcmp_ordered("<", val, DOUBLE(9223372036854775808.0)))
+            cg.emit_runtime_error_if(
+                b.not_(in_range), node.args[0],
+                "لا يمكن تحويل الكسر %s إلى عدد: خارج مدى الأعداد الصحيحة أو ليس عدداً",
+                lambda: [cg.float_text(val)],
+            )
+            return cg.builder.fptosi(val, I64, name="to_int"), "int"
         if t == "bool":
             return b.zext(val, I64, name="to_int"), "int"
         if t == "str":
@@ -388,7 +408,7 @@ def _eval_dict_and_key(cg, node):
         )
     _, key_t, val_t = dict_type
     rt = cg.dict_runtime(key_t, val_t, node)
-    return rt, hdr, cg.coerce(key, key_type, key_t, node), key_t
+    return rt, hdr, cg.dict_key(key, key_type, key_t, node.args[1]), key_t
 
 
 @register
@@ -472,8 +492,9 @@ def _require(an, node, position, actual, expected, expected_desc):
 
 
 def _eval_strings(cg, node, count):
-    """يقيّم أول count وسائط كنصوص آمنة (لاشيء يُعامل كنص فارغ)."""
-    return [cg.non_null_str(cg.eval_expr(arg)[0]) for arg in node.args[:count]]
+    """يقيّم أول count وسائط كنصوص؛ النص لاشيء خطأ تشغيل عربي (لا انهيار في دوال C)."""
+    values = cg.eval_all(node.args[:count])
+    return [cg.require_str(val, arg) for (val, _), arg in zip(values, node.args)]
 
 
 def _emit_not_empty(cg, text, node, message):
@@ -551,7 +572,7 @@ class Join(Builtin):
 
     def emit(self, cg, node):
         items, _ = cg.eval_expr(node.args[0])
-        sep = cg.non_null_str(cg.eval_expr(node.args[1])[0])
+        sep = cg.require_str(cg.eval_expr(node.args[1])[0], node.args[1])
         return cg.builder.call(cg.runtime("str_join"), [items, sep]), "str"
 
 

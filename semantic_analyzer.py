@@ -21,7 +21,8 @@ from .diagnostics import (
 from .symbol_table import SymbolTable, Symbol
 from .lang_types import (
     ARABIC_TYPES, UNKNOWN, DICT_KEY_TYPES, CONTAINER_KINDS,
-    TYPE_SYNONYMS, type_to_arabic, is_numeric, is_aggregate_like, is_assignable
+    TYPE_SYNONYMS, type_to_arabic, is_numeric, is_aggregate_like, is_assignable,
+    is_kind_spec, is_concrete, spec_matches, index_assign_is_array_form,
 )
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
 from .ast_nodes import (
@@ -70,6 +71,11 @@ class SemanticAnalyzer:
         self.current_func = None
         self.current_func_ret_type = None
         self.function_infos = []
+        # المتغيرات المسندة حتماً عند النقطة الحالية: مجموعة للبرنامج الرئيسي ثم واحدة لكل دالة قيد
+        # التحليل. التعريف يُسجَّل في النطاق عند أول إسناد ولو كان في فرع قد لا يُنفَّذ؛ هذه المجموعات
+        # تميّز «معرّف» عن «أُسند له فعلاً في كل المسارات المؤدية إلى هنا».
+        self.assigned_stack = [set()]
+        self.unassigned_reported = set()
 
     # ------------------------------------------------------------ الأخطاء
 
@@ -140,6 +146,62 @@ class SemanticAnalyzer:
                     terminated_by = "تجاوز"
         return res
 
+    # ----------------------------------------------- «قد يُستخدم قبل إسناده»
+
+    @property
+    def assigned(self):
+        return self.assigned_stack[-1]
+
+    @assigned.setter
+    def assigned(self, value):
+        self.assigned_stack[-1] = value
+
+    def check_assigned(self, name, node):
+        """يحذّر إن قُرئ متغير معرّف لكنه لم يُسند له في كل المسارات المؤدية إلى هذا الموضع."""
+        local = self.current_scope.contains_locally(name)
+        known = name in self.assigned if local else name in self.assigned_stack[0]
+        if known:
+            return
+        try:
+            node.maybe_unassigned = True       # مولّد الكود يضيف فحصاً وقت التشغيل للحاويات
+        except AttributeError:
+            pass
+        key = (name, getattr(node, "line", 0), getattr(node, "column", 0))
+        if key in self.unassigned_reported:
+            return
+        self.unassigned_reported.add(key)
+        self.warn(
+            f"المتغير '{name}' قد يُستخدم هنا قبل إسناد قيمة له", node,
+            hint="أسند له قيمة ابتدائية قبل الشرط أو الحلقة التي تعرّفه؛ "
+                 "إن لم يُنفَّذ ذلك المسار فقيمته صفر أو فارغة.",
+            length=len(name),
+        )
+
+    def terminates(self, stmts):
+        """هل تنتهي الكتلة حتماً بخروج (ارجع/توقف/تجاوز)، فلا يتابع التنفيذ ما بعدها؟"""
+        for s in stmts:
+            if isinstance(s, (ReturnNode, BreakNode, ContinueNode)):
+                return True
+            if isinstance(s, IfNode) and s.else_body and self.terminates(s.body) and self.terminates(s.else_body):
+                return True
+        return False
+
+    def analyze_branches(self, branches, may_skip):
+        """
+        يحلل فروعاً بديلة (جسما اذا/غير ذلك، فروع حالات) من حالة الإسناد نفسها، ثم يجعل الحالة
+        بعدها تقاطع ما أُسند في الفروع التي يتابع التنفيذ بعدها. may_skip: قد لا يُنفَّذ أي فرع.
+        """
+        before = set(self.assigned)
+        outcomes = [before] if may_skip else []
+        for stmts in branches:
+            self.assigned = set(before)
+            self.analyze_block(stmts)
+            if not self.terminates(stmts):
+                outcomes.append(self.assigned)
+        if outcomes:
+            self.assigned = set.intersection(*outcomes)
+        # كل الفروع تخرج: ما بعدها لا يُنفَّذ، فلا معنى للتحذير فيه؛ تبقى حالة آخر فرع
+
     def analyze_statement(self, node):
         """يفحص جملة واحدة ويلتقط أخطاءها كي يستمر الفحص بعدها."""
         try:
@@ -149,10 +211,15 @@ class SemanticAnalyzer:
                     node,
                     hint="استخدم اطبع(...) لعرض القيمة، أو أسندها إلى متغير.",
                 )
-            return self.analyze(node)
+            result = self.analyze(node)
+            if isinstance(node, (AssignNode, ConstAssignNode)):
+                self.assigned.add(node.var_name)
+            return result
         except CompilerError as e:
             self.errors.append(e)
             self.recover(node)
+            if isinstance(node, (AssignNode, ConstAssignNode)):
+                self.assigned.add(node.var_name)
             return None
 
     def is_pure_builtin_call(self, node):
@@ -182,6 +249,8 @@ class SemanticAnalyzer:
 
     def annotation_column(self, node, var_name, type_name):
         """عمود اسم النوع في:  الاسم النوع = ...  (أو None إن تعذر تحديده)."""
+        if getattr(type_name, "column", 0):
+            return type_name.column
         text = self._line_text(node)
         m = re.search(re.escape(var_name) + r"\s+" + re.escape(type_name), text)
         return (m.end() - len(type_name) + 1) if m else None
@@ -239,6 +308,7 @@ class SemanticAnalyzer:
             raise self.undefined_name_error(name, node, column)
         if self.current_func is not None and not self.current_scope.contains_locally(name):
             self.current_func["global_reads"].add(name)
+        self.check_assigned(name, node)
         return symbol
 
     # ---------------------------------------------- المتغيرات العامة داخل الدوال
@@ -298,6 +368,8 @@ class SemanticAnalyzer:
                 )
                 continue
             scope.symbols[name] = main_entry      # الاسم المحلي يشير إلى المتغير العام نفسه
+            if name in self.assigned_stack[0]:
+                self.assigned.add(name)
         return None
 
     # ------------------------------------------------------ تحليل القيم والأنواع
@@ -321,7 +393,15 @@ class SemanticAnalyzer:
         return t
 
     def resolve_declared(self, type_name, node, column=None):
-        """يحوّل اسم نوع مكتوب في الكود إلى النوع الداخلي (أو مواصفة 'kind')."""
+        """
+        يحوّل نوعاً مكتوباً في الكود إلى النوع الداخلي. النتيجة نوع كامل (عدد، قائمة[عدد]) أو
+        مواصفة جزئية: ('kind', ...) لحاوية بلا نوع عناصر أو لاسم هيكل، وقد تقع داخل نوع حاوية
+        (قائمة[نقطة]). انظر lang_types.spec_matches و is_concrete.
+        """
+        column = getattr(type_name, "column", None) or column
+        args = getattr(type_name, "args", ())
+        if args:
+            return self.resolve_container_type(type_name, node, column)
         if type_name in ARABIC_TYPES:
             internal = ARABIC_TYPES[type_name]
             if internal in ("dict", "list", "array"):
@@ -340,20 +420,184 @@ class SemanticAnalyzer:
             )
         self.raise_error(f"نوع غير معروف '{type_name}'", node, hint=hint, length=len(type_name), column=column)
 
+    def resolve_container_type(self, texpr, node, column):
+        """قائمة[نوع]، قاموس[نوع_المفتاح, نوع_القيمة]، مصفوفة[نوع, الحجم]."""
+        base = texpr.base
+        kind = ARABIC_TYPES.get(base)
+        forms = {"list": "قائمة[نوع_العناصر]", "dict": "قاموس[نوع_المفتاح, نوع_القيمة]",
+                 "array": "مصفوفة[نوع_العناصر, الحجم]"}
+        if kind not in forms:
+            self.raise_error(
+                f"النوع '{base}' لا يأخذ أنواع عناصر بين قوسين", node,
+                hint="الأقواس للحاويات فقط: قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]",
+                length=len(base), column=column,
+            )
+
+        def bad_form():
+            self.raise_error(
+                f"صيغة النوع '{texpr}' غير صحيحة", node,
+                hint=f"الصيغة: {forms[kind]}", length=len(base), column=column,
+            )
+
+        def element(arg):
+            if isinstance(arg, int):
+                bad_form()
+            t = self.resolve_declared(arg, node)
+            if t in ("void", "none"):
+                self.raise_error(
+                    f"لا يمكن أن تكون عناصر '{base}' من النوع '{arg}'", node,
+                    length=len(arg), column=getattr(arg, "column", column),
+                )
+            return t
+
+        args = texpr.args
+        if kind == "list":
+            if len(args) != 1:
+                bad_form()
+            return ("list", element(args[0]))
+        if kind == "dict":
+            if len(args) != 2:
+                bad_form()
+            key, value = element(args[0]), element(args[1])
+            if key not in DICT_KEY_TYPES:
+                self.raise_error(
+                    f"نوع المفتاح '{args[0]}' غير مدعوم في القواميس", node,
+                    hint="المفاتيح المدعومة: نص، عدد، رمز، منطقي.",
+                    length=len(args[0]), column=getattr(args[0], "column", column),
+                )
+            return ("dict", key, value)
+        if len(args) != 2 or not isinstance(args[1], int) or isinstance(args[0], int):
+            bad_form()
+        if args[1] < 1:
+            self.raise_error(
+                "حجم المصفوفة يجب أن يكون 1 أو أكثر", node, length=len(base), column=column,
+            )
+        return ("array", element(args[0]), args[1])
+
     def matches_kind(self, spec, actual):
-        if actual == UNKNOWN:
-            return True
-        if not isinstance(actual, tuple):
-            return False
-        if spec[1] == "struct":
-            return actual[0] == "struct" and actual[1] == spec[2]
-        return actual[0] == spec[1]
+        return spec_matches(spec, actual)
+
+    def try_resolve_declared(self, type_name, node, column=None):
+        """
+        يرجع (النوع، None) أو (None، الخطأ) دون رفعه: القيمة تُحلَّل أولاً (ليُبلَّغ خطؤها قبل خطأ
+        النوع كما كان)، لكن النوع المصرّح به يلزم قبلها ليُعطى للقوائم والقواميس الحرفية.
+        """
+        try:
+            return self.resolve_declared(type_name, node, column), None
+        except CompilerError as e:
+            return None, e
+
+    # ------------------------------------- القوائم والقواميس الحرفية والنوع المتوقع
+
+    def analyze_expected(self, expr, expected):
+        """
+        يحلل تعبيراً يُنتظر منه نوع معيّن (من تصريح، أو نوع متغير موجود، أو معامل، أو نوع إرجاع).
+        القائمة أو القاموس الحرفي يأخذ نوعه من المتوقع: [] و {} بلا عناصر، والأعداد الصحيحة حيث
+        يُنتظر كسر، والقائمة الحرفية حيث تُنتظر مصفوفة. بقية التعابير تُحلَّل كالمعتاد.
+        """
+        if isinstance(expected, tuple) and expected and not is_kind_spec(expected):
+            if isinstance(expr, ListNode) and expected[0] in ("list", "array"):
+                return self.list_literal(expr, expected)
+            if isinstance(expr, DictNode) and expected[0] == "dict":
+                return self.dict_literal(expr, expected)
+        return self.analyze_value(expr)
+
+    @staticmethod
+    def is_empty_literal(expr):
+        return (isinstance(expr, ListNode) and not expr.elements) or (isinstance(expr, DictNode) and not expr.keys)
+
+    def empty_literal_type(self, node, expected, default, what):
+        """نوع قائمة/قاموس حرفي بلا عناصر: من السياق إن حدّده كاملاً، وإلا النوع القديم مع تحذير."""
+        if expected is not None and expected[0] != "array":
+            if is_concrete(expected):
+                return expected
+            self.raise_error(
+                f"لا يمكن إنشاء {what} من النوع '{type_to_arabic(expected)}': نوع العناصر غير محدد بالكامل",
+                node,
+                hint="أنواع الهياكل تتحدد عند إنشائها؛ ابدأ بعنصر واحد على الأقل.",
+            )
+        if default[0] == "list":
+            message, example = f"{what} بلا نوع عناصر: اعتُبرت '{type_to_arabic(default)}'", "الاسم قائمة[نص] = []"
+        else:
+            message, example = f"{what} بلا نوع عناصر: اعتُبر '{type_to_arabic(default)}'", "الاسم قاموس[نص, كسر] = {}"
+        self.warn(message, node, hint=f"حدّد النوع عند التعريف، مثل: {example}")
+        return default
+
+    def widen(self, types, spec):
+        """عناصر عددية حيث يُنتظر كسر تُعدّ كسوراً (1 في قائمة[كسر] تصير 1.0)."""
+        known = [t for t in types if t != UNKNOWN]
+        return spec == "float" and bool(known) and all(is_numeric(t) for t in known)
+
+    def list_literal(self, node, expected=None):
+        elem_spec = expected[1] if expected else None
+        if not node.elements and (expected is None or expected[0] == "list"):
+            list_type = self.empty_literal_type(node, expected, ("list", "int"), "قائمة فارغة")
+            node.inferred_type = list_type
+            return list_type
+
+        elem_types = [self.analyze_expected(e, elem_spec) for e in node.elements]
+        as_array = expected is not None and expected[0] == "array"
+        if self.widen(elem_types, elem_spec):
+            first_t = "float"
+        else:
+            first_t = self._unify_element_types(elem_types, node, "المصفوفة" if as_array else "القائمة")
+        if as_array:
+            if len(node.elements) != expected[2]:
+                got = noun_phrase(len(node.elements), "عنصر واحد", "عنصران", "عناصر", "عنصراً") \
+                    if node.elements else "لا عناصر"
+                self.raise_error(
+                    f"المصفوفة مصرّح بأن حجمها {expected[2]} لكن في القيمة {got}", node,
+                    hint="عدد العناصر بين القوسين يجب أن يساوي الحجم المكتوب في النوع.",
+                )
+            list_type = ("array", first_t, len(node.elements))
+        else:
+            list_type = ("list", first_t)
+        node.inferred_type = list_type
+        return list_type
+
+    def dict_literal(self, node, expected=None):
+        if not node.keys:
+            dict_type = self.empty_literal_type(node, expected, ("dict", "str", "int"), "قاموس فارغ")
+            node.inferred_type = dict_type
+            return dict_type
+
+        key_spec, val_spec = (expected[1], expected[2]) if expected else (None, None)
+        key_types = [self.analyze_expected(k, key_spec) for k in node.keys]
+        val_types = [self.analyze_expected(v, val_spec) for v in node.values]
+        first_k = self._unify_element_types(key_types, node, "مفاتيح القاموس")
+        if self.widen(val_types, val_spec):
+            first_v = "float"
+        else:
+            first_v = self._unify_element_types(val_types, node, "قيم القاموس")
+
+        if first_k != UNKNOWN and first_k not in DICT_KEY_TYPES:
+            bad_key = next(k for k in node.keys)
+            self.raise_error(
+                f"نوع المفتاح '{type_to_arabic(first_k)}' غير مدعوم في القواميس",
+                bad_key,
+                hint="المفاتيح المدعومة: نص، عدد، رمز، منطقي.",
+            )
+
+        seen = {}
+        for k in node.keys:
+            if isinstance(k, (StringNode, NumberNode, CharNode, BoolNode)):
+                key_id = (type(k).__name__, k.value)
+                if key_id in seen:
+                    self.warn(
+                        f"المفتاح {k.value!r} مكرر في القاموس",
+                        k,
+                        hint="ستُحفظ القيمة الأخيرة فقط لهذا المفتاح.",
+                    )
+                seen[key_id] = True
+        dict_type = ("dict", first_k, first_v)
+        node.inferred_type = dict_type
+        return dict_type
 
     def apply_declared(self, declared, val_type, node, what="القيمة المسندة"):
         """يتحقق من مطابقة قيمة للنوع المعلن ويرجع نوع المتغير الناتج."""
         if val_type == UNKNOWN:
             return declared if isinstance(declared, str) else UNKNOWN
-        if isinstance(declared, tuple):  # kind
+        if isinstance(declared, tuple):  # حاوية بنوع عناصرها، أو مواصفة جزئية
             if not self.matches_kind(declared, val_type):
                 self.raise_error(
                     f"نوع {what} '{type_to_arabic(val_type)}' لا يطابق النوع المحدد '{type_to_arabic(declared)}'",
@@ -591,51 +835,20 @@ class SemanticAnalyzer:
         return arr_type
 
     def visit_ListNode(self, node):
-        if not node.elements:
-            list_type = ("list", "int")
-        else:
-            elem_types = [self.analyze_value(e) for e in node.elements]
-            first_t = self._unify_element_types(elem_types, node, "القائمة")
-            list_type = ("list", first_t)
-        node.inferred_type = list_type
-        return list_type
+        return self.list_literal(node)
 
     def visit_DictNode(self, node):
-        if not node.keys:
-            dict_type = ("dict", "str", "int")
-        else:
-            key_types = [self.analyze_value(k) for k in node.keys]
-            val_types = [self.analyze_value(v) for v in node.values]
-            first_k = self._unify_element_types(key_types, node, "مفاتيح القاموس")
-            first_v = self._unify_element_types(val_types, node, "قيم القاموس")
-
-            if first_k != UNKNOWN and first_k not in DICT_KEY_TYPES:
-                bad_key = next(k for k in node.keys)
-                self.raise_error(
-                    f"نوع المفتاح '{type_to_arabic(first_k)}' غير مدعوم في القواميس",
-                    bad_key,
-                    hint="المفاتيح المدعومة: نص، عدد، رمز، منطقي.",
-                )
-
-            seen = {}
-            for k in node.keys:
-                if isinstance(k, (StringNode, NumberNode, CharNode, BoolNode)):
-                    key_id = (type(k).__name__, k.value)
-                    if key_id in seen:
-                        self.warn(
-                            f"المفتاح {k.value!r} مكرر في القاموس",
-                            k,
-                            hint="ستُحفظ القيمة الأخيرة فقط لهذا المفتاح.",
-                        )
-                    seen[key_id] = True
-            dict_type = ("dict", first_k, first_v)
-        node.inferred_type = dict_type
-        return dict_type
+        return self.dict_literal(node)
 
     # ----------------------------------------------------------- الإسناد
 
     def visit_ConstAssignNode(self, node):
-        val_type = self.analyze_value(node.value_expr)
+        declared, type_error = None, None
+        if node.expected_type:
+            declared, type_error = self.try_resolve_declared(node.expected_type, node)
+        if type_error and self.is_empty_literal(node.value_expr):
+            raise type_error            # لا تحذير «بلا نوع عناصر» فوق خطأ في النوع المكتوب نفسه
+        val_type = self.analyze_expected(node.value_expr, declared)
 
         if self.current_scope.contains_locally(node.var_name):
             self.raise_error(
@@ -644,11 +857,9 @@ class SemanticAnalyzer:
                 column=node.column + len("ثابت") + 1,
             )
 
+        if type_error:
+            raise type_error
         if node.expected_type:
-            declared = self.resolve_declared(
-                node.expected_type, node,
-                column=self.annotation_column(node, node.var_name, node.expected_type),
-            )
             var_type = self.apply_declared(declared, val_type, node.value_expr, what="القيمة المسندة")
         else:
             var_type = val_type
@@ -656,9 +867,22 @@ class SemanticAnalyzer:
         self.current_scope.define(node.var_name, Symbol(node.var_name, var_type, is_const=True))
 
     def visit_AssignNode(self, node):
-        val_type = self.analyze_value(node.value_expr)
+        declared, type_error = None, None
+        if node.expected_type:
+            declared, type_error = self.try_resolve_declared(node.expected_type, node)
+        # النوع المتوقع للقيمة: المصرّح به، أو نوع المتغير إن كان معرّفاً (دون رفع خطأ هنا)
+        try:
+            existing = self.assignment_symbol(node.var_name, node)
+        except CompilerError:
+            existing = None
+        expected = declared if declared is not None else (existing.type if existing else None)
+        if type_error and self.is_empty_literal(node.value_expr):
+            raise type_error            # لا تحذير «بلا نوع عناصر» فوق خطأ في النوع المكتوب نفسه
+        val_type = self.analyze_expected(node.value_expr, expected)
         symbol = self.assignment_symbol(node.var_name, node)
         name_len = len(node.var_name)
+        if type_error:
+            raise type_error
 
         if symbol:
             if symbol.is_const:
@@ -668,10 +892,6 @@ class SemanticAnalyzer:
                     length=name_len,
                 )
             if node.expected_type:
-                declared = self.resolve_declared(
-                    node.expected_type, node,
-                    column=self.annotation_column(node, node.var_name, node.expected_type),
-                )
                 same = (self.matches_kind(declared, symbol.type) if isinstance(declared, tuple)
                         else declared == symbol.type or symbol.type == UNKNOWN)
                 if not same:
@@ -694,10 +914,6 @@ class SemanticAnalyzer:
                 symbol.type = "str"
         else:
             if node.expected_type:
-                declared = self.resolve_declared(
-                    node.expected_type, node,
-                    column=self.annotation_column(node, node.var_name, node.expected_type),
-                )
                 var_type = self.apply_declared(declared, val_type, node.value_expr)
             else:
                 var_type = val_type
@@ -781,9 +997,32 @@ class SemanticAnalyzer:
         self._index_container_error(container_type, node)
 
     def visit_IndexAssignNode(self, node):
+        # اسم[حجم] = [عناصر]: إسناد إلى عنصر حاوية معرّفة، أو الصيغة القديمة لتعريف مصفوفة
+        array_form = getattr(node, "array_form", None)
+        if array_form is not None:
+            existing = self.current_scope.lookup(node.var_name)
+            if index_assign_is_array_form(existing.type if existing else None):
+                count = len(array_form.value_expr.elements)
+                name_at = VarNode(node.var_name, line=node.line,
+                                  column=max(1, node.column - len(node.var_name)))
+                self.warn(
+                    "صيغة قديمة لتعريف المصفوفة", name_at,
+                    hint=f"اكتب: {node.var_name} مصفوفة[نوع_العناصر, {count}] = [...]",
+                    length=len(node.var_name),
+                )
+                result = self.analyze(array_form)
+                self.assigned.add(node.var_name)
+                return result
+
         container_type = self.container_type_of(node.var_name, node)
         idx_type = self.analyze_value(node.index_expr)
-        val_type = self.analyze_value(node.value_expr)
+        slot_type = None
+        if isinstance(container_type, tuple) and container_type:
+            if container_type[0] in ("list", "array"):
+                slot_type = container_type[1]
+            elif container_type[0] == "dict":
+                slot_type = container_type[2]
+        val_type = self.analyze_expected(node.value_expr, slot_type)
 
         if UNKNOWN in (container_type, idx_type, val_type):
             return None
@@ -879,9 +1118,8 @@ class SemanticAnalyzer:
 
     def visit_IfNode(self, node):
         self.check_condition(node.condition, "شرط 'اذا'")
-        self.analyze_block(node.body)
-        if node.else_body:
-            self.analyze_block(node.else_body)
+        branches = [node.body] + ([node.else_body] if node.else_body else [])
+        self.analyze_branches(branches, may_skip=not node.else_body)
         return None
 
     def visit_WhileNode(self, node):
@@ -889,11 +1127,16 @@ class SemanticAnalyzer:
         old_in_loop = self.in_loop
         self.in_loop = True
         self.loop_depth += 1
+        before = set(self.assigned)
         try:
             self.analyze_block(node.body)
         finally:
             self.loop_depth -= 1
             self.in_loop = old_in_loop
+        # الجسم قد لا يُنفَّذ ولا مرة، إلا في «طالما صواب» التي لا يُخرَج منها إلا من داخل الجسم
+        always_enters = isinstance(node.condition, BoolNode) and node.condition.value is True
+        if not always_enters:
+            self.assigned = before
         return None
 
     def visit_ForInNode(self, node):
@@ -922,16 +1165,43 @@ class SemanticAnalyzer:
                     node.iterable_expr, hint=hint,
                 )
 
+        self.check_loop_variable(node, elem_type)
+
         old_in_loop = self.in_loop
         self.in_loop = True
         self.loop_depth += 1
         self.current_scope.define(node.item_name, Symbol(node.item_name, elem_type))
+        before = set(self.assigned)
+        self.assigned.add(node.item_name)
         try:
             self.analyze_block(node.body)
         finally:
             self.loop_depth -= 1
             self.in_loop = old_in_loop
+        # الحلقة قد لا تدور ولا مرة: ما أُسند داخلها (ومتغيرها نفسه) غير مضمون بعدها
+        self.assigned = before
         return None
+
+    def check_loop_variable(self, node, elem_type):
+        """متغير الحلقة لا يتجاوز ثابتاً ولا يغيّر نوع متغير موجود في النطاق نفسه."""
+        name = node.item_name
+        if not self.current_scope.contains_locally(name):
+            return
+        existing = self.current_scope.lookup(name)
+        column = node.column + len("لكل") + 1
+        if existing.is_const:
+            self.report(
+                f"لا يمكن استخدام الثابت '{name}' متغيراً للحلقة", node,
+                hint="الثوابت لا تتغير بعد تعريفها؛ اختر اسماً آخر لمتغير الحلقة.",
+                length=len(name), column=column,
+            )
+        elif UNKNOWN not in (existing.type, elem_type) and existing.type != elem_type:
+            self.report(
+                f"متغير الحلقة '{name}' معرّف سابقاً بالنوع '{type_to_arabic(existing.type)}' "
+                f"ولا يمكن أن يأخذ عناصر من النوع '{type_to_arabic(elem_type)}'", node,
+                hint="اختر اسماً آخر لمتغير الحلقة.",
+                length=len(name), column=column,
+            )
 
     def visit_BreakNode(self, node):
         if self.loop_depth == 0:
@@ -989,7 +1259,7 @@ class SemanticAnalyzer:
                             hint="سيُنفَّذ أول فرع مطابق فقط.",
                         )
                     seen_patterns[pid] = True
-            self.analyze_block(case.body)
+        self.analyze_branches([case.body for case in node.cases], may_skip=not seen_default)
         return None
 
     # ------------------------------------------------------------- الهياكل
@@ -1088,7 +1358,10 @@ class SemanticAnalyzer:
 
     def visit_SetFieldNode(self, node):
         obj_type = self.analyze_value(node.obj_expr)
-        val_type = self.analyze_value(node.value_expr)
+        field_hint = None
+        if isinstance(obj_type, tuple) and obj_type[0] == "struct" and node.field_name in obj_type[2]:
+            field_hint = obj_type[3][obj_type[2].index(node.field_name)]
+        val_type = self.analyze_expected(node.value_expr, field_hint)
         if UNKNOWN in (obj_type, val_type):
             return None
         field_type = self._struct_field(node, obj_type)
@@ -1120,8 +1393,7 @@ class SemanticAnalyzer:
                 self.report(f"اسم المعامل '{pname}' مكرر في الدالة '{node.name}'", node)
             seen.append(pname)
             try:
-                m = re.search(re.escape(pname) + r"\s+" + re.escape(ptype), self._line_text(node))
-                pcol = (m.end() - len(ptype) + 1) if m else None
+                pcol = getattr(ptype, "column", None)
                 spec = self.resolve_declared(ptype, node, column=pcol)
                 if spec in ("void", "none"):
                     self.raise_error(
@@ -1135,7 +1407,7 @@ class SemanticAnalyzer:
 
         ret_type = UNKNOWN
         try:
-            rcol = self.return_type_column(node)
+            rcol = getattr(node.return_type, "column", None) or self.return_type_column(node)
             spec = self.resolve_declared(node.return_type, node, column=rcol)
             if spec == "none":
                 self.raise_error(
@@ -1171,6 +1443,10 @@ class SemanticAnalyzer:
             if isinstance(s, IfNode) and s.else_body:
                 if self.always_returns(s.body) and self.always_returns(s.else_body):
                     return True
+            # حالات فيها الفرع الافتراضي وكل فروعها تُرجع
+            if isinstance(s, SwitchNode) and any(c.is_default for c in s.cases):
+                if all(self.always_returns(c.body) for c in s.cases):
+                    return True
         return False
 
     def visit_ReturnNode(self, node):
@@ -1190,7 +1466,11 @@ class SemanticAnalyzer:
                     hint="اكتب: ارجع القيمة", length=len("ارجع"),
                 )
             return None
-        vt = self.analyze_value(node.value_expr)
+        # النوع المتوقع للقيمة المرجعة: المصرّح به كاملاً، أو ما استُنتج من 'ارجع' سابقة في هذه النسخة
+        expected = func["node"].return_types.get(func["key"]) if isinstance(ret, tuple) else None
+        if expected is None and isinstance(ret, tuple):
+            expected = ret
+        vt = self.analyze_expected(node.value_expr, expected)
         if ret == "void":
             self.raise_error(
                 f"الدالة '{func['name']}' من نوع 'فراغ' ولا يمكنها إرجاع قيمة", node,
@@ -1220,11 +1500,18 @@ class SemanticAnalyzer:
         known = func["node"].return_types.get(func["key"])
         if known is None:
             func["node"].return_types[func["key"]] = vt
+        elif known != vt and is_concrete(spec):
+            self.raise_error(
+                f"نوع القيمة المرجعة '{type_to_arabic(vt)}' لا يطابق نوع الإرجاع المعلن "
+                f"'{type_to_arabic(spec)}' للدالة '{name}'",
+                node.value_expr,
+            )
         elif known != vt:
             self.raise_error(
                 f"الدالة '{name}' تُرجع '{type_to_arabic(known)}' في موضع و '{type_to_arabic(vt)}' في موضع آخر",
                 node.value_expr,
-                hint="يجب أن تُرجع الدالة النوع نفسه (بنفس نوع العناصر) في كل المسارات.",
+                hint="يجب أن تُرجع الدالة النوع نفسه في كل المسارات؛ "
+                     "التصريح بنوع العناصر يحسم ذلك، مثل: قائمة[نص].",
             )
 
     def visit_FuncCallNode(self, node):
@@ -1278,7 +1565,9 @@ class SemanticAnalyzer:
         if builtin.joins_args:
             arg_types = [self.analyze_joined_arg(node, a, i) for i, a in enumerate(node.args, 1)]
         else:
-            arg_types = [self.analyze_value(a) for a in node.args]
+            arg_types = []
+            for i, a in enumerate(node.args):
+                arg_types.append(self.analyze_expected(a, builtin.expected_arg(i, arg_types)))
 
         count = len(node.args)
         lo, hi = builtin.min_args, builtin.max_args
@@ -1330,7 +1619,8 @@ class SemanticAnalyzer:
         fnode = info["node"]
         params = fnode.params
 
-        arg_types = [self.analyze_value(a) for a in node.args]
+        specs = list(info["param_specs"]) + [None] * len(node.args)
+        arg_types = [self.analyze_expected(a, spec) for a, spec in zip(node.args, specs)]
 
         if len(node.args) != len(params):
             sig = "، ".join(f"{p} {t}" for p, t in params)
@@ -1408,11 +1698,16 @@ class SemanticAnalyzer:
         self.current_func_ret_type = info["ret_type"]
         self.loop_depth = 0
         self.in_loop = False
+        if isinstance(info["ret_type"], tuple) and is_concrete(info["ret_type"]):
+            # نوع إرجاع مصرّح به كاملاً (قائمة[عدد]): معروف قبل تحليل الجسم، فتعمل العودية بلا قيود
+            fnode.return_types[tuple(param_types)] = info["ret_type"]
+        self.assigned_stack.append({pname for pname, _ in fnode.params})
         try:
             for (pname, _), t in zip(fnode.params, param_types):
                 self.current_scope.define(pname, Symbol(pname, t))
             self.analyze_block(fnode.body)
         finally:
+            self.assigned_stack.pop()
             self.current_scope, self.current_func, self.loop_depth, self.in_loop = saved
             self.current_func_ret_type = self.current_func["ret_type"] if self.current_func else None
 

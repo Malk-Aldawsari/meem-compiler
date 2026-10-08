@@ -1,0 +1,632 @@
+# my_compiler/tests/fuzz_gen.py
+"""
+مولّد برامج عشوائية صغيرة للاختبار التفاضلي: لكل بذرة يُخرج برنامجاً بلغتنا وبرنامجاً مرجعياً
+ببايثون له الدلالة نفسها، سطراً بسطر. test_differential.py يشغّل الاثنين ويقارن الناتج.
+
+يغطي: الحساب الصحيح والكسري، المنطق، النصوص (دمج، قص، استبدال، تقسيم/دمج، حروف، فهرسة)،
+القوائم والقواميس (مع المشاركة المرجعية و نسخ)، أنواع الحاويات المصرّح بها (قائمة[عدد]،
+قائمة[كسر]، قاموس[عدد, عدد]، مصفوفة[عدد, ن]) مع [] و {} من السياق، الهياكل (إنشاء، حقول، نسخ بالقيمة)،
+الدوال، المتغيرات العامة داخل الدوال (قراءة، وتعديل عبر 'عام')، الشروط والحلقات و'حالات'.
+
+الدلالة المرجعية: تجاوز الأعداد حدود i64 خطأ تشغيل (أو التفاف في وضع --wrap-overflow)، القسمة تقتطع
+نحو الصفر، الباقي بإشارة المقسوم، الكسور تُطبع كما يطبعها repr في بايثون، القوائم والقواميس مرجعية
+والهياكل بالقيمة، وتحويل كسر خارج المدى إلى عدد خطأ تشغيل. خطأ التشغيل رمز خروجه 3.
+
+لعرض برنامج بذرة معينة:   python -m my_compiler.tests.fuzz_gen 17
+"""
+import random
+
+PRELUDE = r'''
+M = 1 << 64
+_out = []
+class RuntimeErrorExit(Exception):
+    pass
+WRAP = False        # True يقابل تشغيل المجمّع مع --wrap-overflow
+def w(x):
+    if -(1 << 63) <= x < (1 << 63): return x
+    if not WRAP: raise RuntimeErrorExit()       # تجاوز 64 بت: خطأ تشغيل
+    x &= M - 1
+    return x - M if x >= 1 << 63 else x
+def add(a, b): return w(a + b) if isinstance(a, int) and isinstance(b, int) else float(a) + float(b)
+def sub(a, b): return w(a - b) if isinstance(a, int) and isinstance(b, int) else float(a) - float(b)
+def mul(a, b):
+    if isinstance(a, int) and isinstance(b, int): return w(a * b)
+    try: return float(a) * float(b)
+    except OverflowError: return float("inf")
+def div(a, b):
+    if isinstance(a, int) and isinstance(b, int):
+        q = abs(a) // abs(b)
+        return w(q if (a < 0) == (b < 0) else -q)
+    return float(a) / float(b)
+def mod(a, b):
+    if b == 0: raise RuntimeErrorExit()         # باقي القسمة على صفر (فهرسة قائمة فارغة مثلاً)
+    r = abs(a) % abs(b)
+    return r if a >= 0 else -r
+def neg(a): return w(-a) if isinstance(a, int) else -a
+def toint(x):
+    if isinstance(x, bool): return 1 if x else 0
+    if isinstance(x, float) and not (-9223372036854775808.0 <= x < 9223372036854775808.0):
+        raise RuntimeErrorExit()        # يشمل inf و nan (المقارنة معهما خاطئة)
+    return int(x)
+def ffmt(x):
+    if x != x: return "nan"
+    if x in (float("inf"), float("-inf")): return "inf" if x > 0 else "-inf"
+    return repr(x)
+class St:
+    def __init__(self, name, **fields):
+        self.__dict__["_name"] = name
+        self.__dict__["_f"] = dict(fields)
+    def __getattr__(self, k): return self.__dict__["_f"][k]
+    def __setattr__(self, k, v): self.__dict__["_f"][k] = v
+    def copy(self): return St(self._name, **self._f)
+def fmt(x):
+    if isinstance(x, bool): return "صواب" if x else "خطاء"
+    if isinstance(x, float): return ffmt(x)
+    if isinstance(x, St): return x._name + " { " + ", ".join(k + ": " + fmt(v) for k, v in x._f.items()) + " }"
+    if isinstance(x, list): return "[" + ", ".join(fmt(e) for e in x) + "]"
+    if isinstance(x, dict): return "{" + ", ".join(fmt(k) + ": " + fmt(v) for k, v in x.items()) + "}"
+    return str(x)
+def out(*a): _out.append("".join(fmt(x) for x in a) + "\n")
+def cat(*a): return "".join(fmt(x) for x in a)
+def cut(s, a, b=None):
+    a = max(0, a)
+    if b is None: return s[a:]
+    b = max(0, b)
+    return s[a:b] if b >= a else ""
+def up(s): return "".join(c.upper() if "a" <= c <= "z" else c for c in s)
+def low(s): return "".join(c.lower() if "A" <= c <= "Z" else c for c in s)
+def rng(a, b, c=1): return range(a, b, c)
+'''
+
+WORDS = ["ا", "بت", "abc", "Xy", "س ص", "م", "", "ab,cd", "لام", "Zz9"]
+SEPS = [",", " ", "ا", "b", "ab"]
+
+
+class Gen:
+    def __init__(self, seed):
+        self.r = random.Random(seed)
+        self.vars = {"int": [], "float": [], "bool": [], "str": [], "list": [], "dict": [], "sdict": [],
+                     "struct": [], "flist": [], "array": []}
+        self.array_size = {}
+        self.list_funcs = []       # دوال تأخذ قائمة[عدد] وترجع قائمة[عدد]
+        self.globals = []          # أعداد عامة تقرؤها الدوال وتعدّلها عبر 'عام'
+        self.funcs = []
+        self.n = 0
+        self.lang, self.py = [], []
+
+    def name(self, prefix):
+        self.n += 1
+        return f"{prefix}{self.n}"
+
+    # -------- التعابير: ترجع (نص لغتنا، نص بايثون)
+    def lit_int(self):
+        # القيم الكبيرة قليلة: تجاوز 64 بت خطأ تشغيل ينهي البرنامج، فنبقيه حالة نادرة
+        pool = [0, 1, 2, 3, 5, 7, 10, 13, 100, -1, -4, -17]
+        if self.r.random() < 0.04:
+            pool = [3000000019, -4000000007, 9223372036854775807]
+        v = self.r.choice(pool)
+        return (f"({v})" if v < 0 else str(v)), f"({v})"
+
+    def int_e(self, d=3):
+        r = self.r
+        c = r.random()
+        if d <= 0 or c < 0.22:
+            if self.vars["int"] and r.random() < 0.6:
+                v = r.choice(self.vars["int"])
+                return v, v
+            return self.lit_int()
+        if c < 0.62:
+            a, pa = self.int_e(d - 1)
+            b, pb = self.int_e(d - 1)
+            op, f = r.choice([("+", "add"), ("-", "sub"), ("*", "mul")])
+            return f"({a} {op} {b})", f"{f}({pa}, {pb})"
+        if c < 0.74:
+            a, pa = self.int_e(d - 1)
+            k = r.choice([2, 3, 7, 10, -2, -3, -9])
+            op, f = r.choice([("/", "div"), ("%", "mod")])
+            ks = f"({k})" if k < 0 else str(k)
+            return f"({a} {op} {ks})", f"{f}({pa}, {k})"
+        if c < 0.79:
+            a, pa = self.int_e(d - 1)
+            return f"(-{a})", f"neg({pa})"
+        if c < 0.86:
+            kind = r.choice(["str", "list", "dict", "sdict"])
+            if self.vars[kind]:
+                v = r.choice(self.vars[kind])
+                return f"طول({v})", f"len({v})"
+            a, pa = self.str_e(d - 1)
+            return f"طول({a})", f"len({pa})"
+        if c < 0.91:
+            a, pa = self.bool_e(d - 1)
+            return f"عدد({a})", f"toint({pa})"
+        if c < 0.93 and self.vars["struct"]:
+            v = r.choice(self.vars["struct"])
+            return f"{v}.عدده", f"{v}.عدده"
+        if c < 0.95 and self.funcs:
+            fname, argc = r.choice(self.funcs)
+            args = [self.int_e(d - 1) for _ in range(argc)]
+            return f"{fname}({', '.join(a for a, _ in args)})", f"{fname}({', '.join(p for _, p in args)})"
+        a, pa = self.float_e(1)
+        return f"عدد({a} / 1000000000.0)", f"toint(div({pa}, 1000000000.0))"
+
+    def float_e(self, d=2):
+        r = self.r
+        c = r.random()
+        if d <= 0 or c < 0.3:
+            if self.vars["float"] and r.random() < 0.6:
+                v = r.choice(self.vars["float"])
+                return v, v
+            v = r.choice(["0.5", "1.25", "3.0", "100.125", "0.001", "2.5", "1234567.5"])
+            return v, v
+        a, pa = self.float_e(d - 1)
+        if c < 0.75:
+            b, pb = (self.float_e(d - 1) if r.random() < 0.7 else self.int_small())
+            op, f = r.choice([("+", "add"), ("-", "sub"), ("*", "mul")])
+            return f"({a} {op} {b})", f"{f}({pa}, {pb})"
+        k = r.choice(["2.0", "0.25", "3.0"])
+        return f"({a} / {k})", f"div({pa}, {k})"
+
+    def int_small(self):
+        v = self.r.choice([0, 1, 2, 3, 10])
+        return str(v), str(v)
+
+    def bool_e(self, d=2):
+        r = self.r
+        c = r.random()
+        if d <= 0 or c < 0.15:
+            if self.vars["bool"] and r.random() < 0.6:
+                v = r.choice(self.vars["bool"])
+                return v, v
+            return r.choice([("صواب", "True"), ("خطاء", "False")])
+        if c < 0.5:
+            a, pa = self.int_e(d - 1)
+            b, pb = self.int_e(d - 1)
+            op = r.choice(["<", ">", "<=", ">=", "==", "!="])
+            return f"({a} {op} {b})", f"({pa} {op} {pb})"
+        if c < 0.6:
+            a, pa = self.str_e(d - 1)
+            b, pb = self.str_e(d - 1)
+            op = r.choice(["==", "!="])
+            return f"({a} {op} {b})", f"({pa} {op} {pb})"
+        if c < 0.7:
+            a, pa = self.bool_e(d - 1)
+            return f"(!{a})", f"(not {pa})"
+        if c < 0.78 and self.vars["dict"]:
+            v = r.choice(self.vars["dict"])
+            k, pk = self.int_e(1)
+            return f"يوجد({v}, {k})", f"({pk} in {v})"
+        if c < 0.84:
+            a, pa = self.float_e(1)
+            b, pb = self.float_e(1)
+            op = r.choice(["<", ">", "<=", ">="])
+            return f"({a} {op} {b})", f"({pa} {op} {pb})"
+        a, pa = self.bool_e(d - 1)
+        b, pb = self.bool_e(d - 1)
+        op, pop = r.choice([("و", "and"), ("او", "or")])
+        return f"({a} {op} {b})", f"({pa} {pop} {pb})"
+
+    def lit_str(self):
+        v = self.r.choice(WORDS)
+        return f'"{v}"', repr(v)
+
+    def str_e(self, d=2):
+        r = self.r
+        c = r.random()
+        if d <= 0 or c < 0.25:
+            if self.vars["struct"] and r.random() < 0.2:
+                v = r.choice(self.vars["struct"])
+                return f"{v}.اسمه", f"{v}.اسمه"
+            if self.vars["str"] and r.random() < 0.6:
+                v = r.choice(self.vars["str"])
+                return v, v
+            return self.lit_str()
+        if c < 0.5:
+            parts = [r.choice([self.str_e, self.str_e, self.int_e, self.bool_e, self.float_e])(d - 1) for _ in range(r.randint(2, 3))]
+            return "(" + " .. ".join(a for a, _ in parts) + ")", "cat(" + ", ".join(p for _, p in parts) + ")"
+        if c < 0.58:
+            a, pa = self.int_e(d - 1)
+            return f"نص({a})", f"fmt({pa})"
+        if c < 0.72:
+            s, ps = self.str_e(d - 1)
+            a, pa = self.int_e(1)
+            if r.random() < 0.5:
+                return f"قص({s}, {a})", f"cut({ps}, {pa})"
+            b, pb = self.int_e(1)
+            return f"قص({s}, {a}, {b})", f"cut({ps}, {pa}, {pb})"
+        if c < 0.82:
+            s, ps = self.str_e(d - 1)
+            old = r.choice([w for w in WORDS + SEPS if w])
+            new = r.choice(WORDS)
+            return f'استبدال({s}, "{old}", "{new}")', f"{ps}.replace({old!r}, {new!r})"
+        if c < 0.9:
+            s, ps = self.str_e(d - 1)
+            f, pf = r.choice([("حروف_كبيرة", "up"), ("حروف_صغيرة", "low")])
+            return f"{f}({s})", f"{pf}({ps})"
+        s, ps = self.str_e(d - 1)
+        sep = r.choice(SEPS)
+        joiner = r.choice(SEPS + ["-", ""])
+        return f'دمج(تقسيم({s}, "{sep}"), "{joiner}")', f"{joiner!r}.join({ps}.split({sep!r}))"
+
+    def expr(self, kind, d=2):
+        return {"int": self.int_e, "float": self.float_e, "bool": self.bool_e, "str": self.str_e}[kind](d)
+
+    def safe_index(self, container, e, pe):
+        n, pn = f"طول({container})", f"len({container})"
+        return f"((({e}) % {n}) + {n}) % {n}", f"mod(add(mod({pe}, {pn}), {pn}), {pn})"
+
+    # -------- الجمل
+    def emit(self, ind, lang, py):
+        self.lang.append("    " * ind + lang)
+        self.py.append("    " * ind + py)
+
+    def print_stmt(self, ind):
+        kinds = [k for k in ("int", "float", "bool", "str") for _ in range(2)]
+        args = []
+        for _ in range(self.r.randint(1, 3)):
+            if self.r.random() < 0.25:
+                pool = [v for k in ("list", "dict", "sdict", "struct", "flist", "array") for v in self.vars[k]]
+                if pool:
+                    v = self.r.choice(pool)
+                    args.append((v, v))
+                    continue
+            args.append(self.expr(self.r.choice(kinds)))
+        self.emit(ind, "اطبع(" + ', " ", '.join(a for a, _ in args) + ")", "out(" + ', " ", '.join(p for _, p in args) + ")")
+
+    def new_var(self, ind):
+        kind = self.r.choice(["int", "int", "float", "bool", "str", "str", "list", "list", "dict", "sdict",
+                              "struct", "flist", "array"])
+        if kind == "flist":
+            # قائمة[كسر]: الأعداد الصحيحة في القيمة الحرفية تصير كسوراً
+            v = self.name("ر")
+            items = [self.r.choice([self.int_small, lambda: self.float_e(0)])() for _ in range(self.r.randint(0, 3))]
+            self.emit(ind, f"{v} قائمة[كسر] = [{', '.join(a for a, _ in items)}]",
+                      f"{v} = [float(x) for x in [{', '.join(p for _, p in items)}]]")
+            self.vars["flist"].append(v)
+            return
+        if kind == "array":
+            v = self.name("ص")
+            n = self.r.randint(1, 4)
+            items = [self.int_e(1) for _ in range(n)]
+            self.emit(ind, f"{v} مصفوفة[عدد, {n}] = [{', '.join(a for a, _ in items)}]",
+                      f"{v} = [{', '.join(p for _, p in items)}]")
+            self.vars["array"].append(v)
+            self.array_size[v] = n
+            return
+        if kind == "struct":
+            v = self.name("ه")
+            if self.vars["struct"] and self.r.random() < 0.4:
+                src = self.r.choice(self.vars["struct"])
+                self.emit(ind, f"{v} = {src}", f"{v} = {src}.copy()")      # الهيكل يُنسخ بالقيمة
+            else:
+                a, pa = self.int_e(1)
+                s, ps = self.str_e(1)
+                form = self.r.random()
+                if form < 0.3:
+                    self.emit(ind, f"{v} = سجل()", f'{v} = St("سجل", عدده=0, اسمه="بلا")')
+                elif form < 0.6:
+                    self.emit(ind, f"{v} = سجل({a})", f'{v} = St("سجل", عدده={pa}, اسمه="بلا")')
+                else:
+                    self.emit(ind, f"{v} = سجل({a}, {s})", f'{v} = St("سجل", عدده={pa}, اسمه={ps})')
+            self.vars["struct"].append(v)
+            return
+        if kind in ("int", "float", "bool", "str"):
+            v = self.name({"int": "ع", "float": "ك", "bool": "م", "str": "ن"}[kind])
+            e, pe = self.expr(kind)
+            self.emit(ind, f"{v} = {e}", f"{v} = {pe}")
+        elif kind == "list":
+            v = self.name("ق")
+            if self.list_funcs and self.r.random() < 0.25:
+                fname = self.r.choice(self.list_funcs)
+                arg, parg = (self.r.choice(self.vars["list"]),) * 2 if self.vars["list"] and self.r.random() < 0.7 else ("[]", "[]")
+                e, pe = self.int_e(1)
+                self.emit(ind, f"{v} = {fname}({arg}, {e})", f"{v} = {fname}({parg}, {pe})")
+            elif self.r.random() < 0.3:
+                # نوع مصرّح به، والقائمة الفارغة تأخذ نوعها منه
+                items = [self.int_e(1) for _ in range(self.r.randint(0, 2))]
+                self.emit(ind, f"{v} قائمة[عدد] = [{', '.join(a for a, _ in items)}]", f"{v} = [{', '.join(p for _, p in items)}]")
+            elif self.vars["list"] and self.r.random() < 0.3:
+                src = self.r.choice(self.vars["list"])
+                if self.r.random() < 0.5:
+                    self.emit(ind, f"{v} = {src}", f"{v} = {src}")
+                else:
+                    self.emit(ind, f"{v} = نسخ({src})", f"{v} = list({src})")
+            else:
+                items = [self.int_e(1) for _ in range(self.r.randint(1, 4))]
+                self.emit(ind, f"{v} = [{', '.join(a for a, _ in items)}]", f"{v} = [{', '.join(p for _, p in items)}]")
+        elif kind == "dict":
+            v = self.name("د")
+            if self.r.random() < 0.3:
+                self.emit(ind, f"{v} قاموس[عدد, عدد] = {{}}", f"{v} = {{}}")
+                self.vars[kind].append(v)
+                return
+            items = [(self.int_e(1), self.int_e(1)) for _ in range(self.r.randint(1, 3))]
+            self.emit(ind, f"{v} = {{{', '.join(f'{k}: {x}' for (k, _), (x, _) in items)}}}",
+                      f"{v} = {{{', '.join(f'{pk}: {px}' for (_, pk), (_, px) in items)}}}")
+        else:
+            v = self.name("ذ")
+            items = [(self.lit_str(), self.int_e(1)) for _ in range(self.r.randint(1, 3))]
+            self.emit(ind, f"{v} = {{{', '.join(f'{k}: {x}' for (k, _), (x, _) in items)}}}",
+                      f"{v} = {{{', '.join(f'{pk}: {px}' for (_, pk), (_, px) in items)}}}")
+        self.vars[kind].append(v)
+
+    def mutate(self, ind, in_loop_over=None):
+        r = self.r
+        choices = []
+        for kind in ("int", "float", "bool", "str"):
+            if self.vars[kind]:
+                choices.append(("assign", kind))
+        if self.vars["int"]:
+            choices += [("aug", "int")] * 2
+        if self.vars["float"]:
+            choices.append(("aug", "float"))
+        for kind in ("list", "dict", "sdict"):
+            if self.vars[kind]:
+                choices += [("container", kind)] * 2
+        if self.vars["str"]:
+            choices.append(("strindex", "str"))
+        if self.vars["struct"]:
+            choices += [("field", "struct")] * 2
+        if self.vars["flist"] and not in_loop_over:
+            choices.append(("fappend", "flist"))
+        if self.vars["array"]:
+            choices += [("array", "array")] * 2
+        if not choices:
+            return self.print_stmt(ind)
+        what, kind = r.choice(choices)
+        if what == "fappend":
+            v = r.choice(self.vars["flist"])
+            e, pe = r.choice([self.int_small, lambda: self.float_e(1)])()
+            self.emit(ind, f"اضف({v}, {e})", f"{v}.append(float({pe}))")
+        elif what == "array":
+            v = r.choice(self.vars["array"])
+            n = self.array_size[v]
+            if r.random() < 0.3:
+                items = [self.int_e(1) for _ in range(n)]       # إسناد المصفوفة كاملة من قائمة حرفية
+                self.emit(ind, f"{v} = [{', '.join(a for a, _ in items)}]", f"{v}[:] = [{', '.join(p for _, p in items)}]")
+            else:
+                x, px = self.int_e(1)
+                i, pi = f"((({x}) % {n}) + {n}) % {n}", f"mod(add(mod({px}, {n}), {n}), {n})"
+                e, pe = self.int_e(2)
+                self.emit(ind, f"{v}[{i}] = {e}", f"{v}[{pi}] = {pe}")
+        elif what == "field":
+            v = r.choice(self.vars["struct"])
+            c = r.random()
+            if c < 0.4:
+                e, pe = self.int_e(2)
+                self.emit(ind, f"{v}.عدده = {e}", f"{v}.عدده = {pe}")
+            elif c < 0.7:
+                op, f = r.choice([("+=", "add"), ("-=", "sub"), ("*=", "mul")])
+                e, pe = self.int_e(1)
+                self.emit(ind, f"{v}.عدده {op} {e}", f"{v}.عدده = {f}({v}.عدده, {pe})")
+            else:
+                e, pe = self.str_e(1)
+                self.emit(ind, f"{v}.اسمه = {e}", f"{v}.اسمه = {pe}")
+        elif what == "assign":
+            v = r.choice(self.vars[kind])
+            e, pe = self.expr(kind)
+            self.emit(ind, f"{v} = {e}", f"{v} = {pe}")
+        elif what == "aug" and kind == "int":
+            v = r.choice(self.vars["int"])
+            if r.random() < 0.7:
+                op, f = r.choice([("+=", "add"), ("-=", "sub"), ("*=", "mul")])
+                e, pe = self.int_e(2)
+                self.emit(ind, f"{v} {op} {e}", f"{v} = {f}({v}, {pe})")
+            else:
+                op, f = r.choice([("/=", "div"), ("%=", "mod")])
+                k = r.choice([2, 3, 7])
+                self.emit(ind, f"{v} {op} {k}", f"{v} = {f}({v}, {k})")
+        elif what == "aug":
+            v = r.choice(self.vars["float"])
+            op, f = r.choice([("+=", "add"), ("-=", "sub"), ("*=", "mul")])
+            e, pe = self.float_e(1)
+            self.emit(ind, f"{v} {op} {e}", f"{v} = {f}({v}, {pe})")
+        elif what == "strindex":
+            v = r.choice(self.vars["str"])
+            e, pe = self.int_e(1)
+            i, pi = self.safe_index(v, e, pe)
+            self.emit(ind, f"اذا طول({v}) > 0:", f"if len({v}) > 0:")
+            self.emit(ind + 1, f"اطبع({v}[{i}])", f"out({v}[{pi}])")
+        elif kind == "list":
+            v = r.choice(self.vars["list"])
+            e, pe = self.int_e(2)
+            if r.random() < 0.5 and v != in_loop_over and not in_loop_over:
+                self.emit(ind, f"اضف({v}, {e})", f"{v}.append({pe})")
+            else:
+                x, px = self.int_e(1)
+                i, pi = self.safe_index(v, x, px)
+                op = r.choice(["=", "+=", "-="])
+                if op == "=":
+                    self.emit(ind, f"{v}[{i}] = {e}", f"{v}[{pi}] = {pe}")
+                else:
+                    f = "add" if op == "+=" else "sub"
+                    self.emit(ind, f"{v}[{i}] {op} {e}", f"_i = {pi}; {v}[_i] = {f}({v}[_i], {pe})")
+        else:
+            v = r.choice(self.vars[kind])
+            k, pk = self.int_e(1) if kind == "dict" else self.lit_str()
+            c = r.random()
+            if in_loop_over:
+                c = 0.9
+            if c < 0.5:
+                e, pe = self.int_e(2)
+                self.emit(ind, f"{v}[{k}] = {e}", f"{v}[{pk}] = {pe}")
+            elif c < 0.75:
+                self.emit(ind, f"اذا يوجد({v}, {k}):", f"if {pk} in {v}:")
+                self.emit(ind + 1, f"احذف({v}, {k})", f"del {v}[{pk}]")
+            else:
+                self.emit(ind, f"اذا يوجد({v}, {k}):", f"if {pk} in {v}:")
+                self.emit(ind + 1, f"اطبع({v}[{k}])", f"out({v}[{pk}])")
+
+    def block(self, ind, depth, in_loop=False):
+        for _ in range(self.r.randint(1, 3)):
+            self.stmt(ind, depth, in_loop)
+
+    def stmt(self, ind, depth, in_loop=False):
+        r = self.r
+        c = r.random()
+        if ind == 0 and c < 0.3:
+            return self.new_var(ind)
+        if c < 0.55 or depth <= 0:
+            return self.mutate(ind, in_loop) if r.random() < 0.65 else self.print_stmt(ind)
+        if c < 0.75:
+            e, pe = self.bool_e()
+            self.emit(ind, f"اذا {e}:", f"if {pe}:")
+            self.block(ind + 1, depth - 1, in_loop)
+            if r.random() < 0.4:
+                e, pe = self.bool_e()
+                self.emit(ind, f"غير ذلك اذا {e}:", f"elif {pe}:")
+                self.block(ind + 1, depth - 1, in_loop)
+            if r.random() < 0.6:
+                self.emit(ind, "غير ذلك:", "else:")
+                self.block(ind + 1, depth - 1, in_loop)
+        elif c < 0.87:
+            v = self.name("ل")
+            a, b = r.randint(-3, 3), r.randint(-2, 6)
+            form = r.random()
+            if form < 0.4:
+                self.emit(ind, f"لكل {v} في مدى({max(b, 0)}):", f"for {v} in rng(0, {max(b, 0)}):")
+            elif form < 0.7:
+                self.emit(ind, f"لكل {v} في مدى(({a}), ({b})):", f"for {v} in rng({a}, {b}):")
+            else:
+                s = r.choice([1, 2, 3, -1, -2])
+                self.emit(ind, f"لكل {v} في مدى(({a}), ({b}), ({s})):", f"for {v} in rng({a}, {b}, {s}):")
+            self.vars["int"].append(v)
+            self.block(ind + 1, depth - 1, True)
+            if r.random() < 0.3:
+                self.emit(ind + 1, f"اذا {v} == 1:", f"if {v} == 1:")
+                self.emit(ind + 2, *r.choice([("توقف", "break"), ("تجاوز", "continue")]))
+            self.vars["int"].remove(v)
+        elif c < 0.91:
+            self.switch(ind, depth, in_loop)
+        elif c < 0.96 and (self.vars["list"] or self.vars["dict"]):
+            kind = r.choice([k for k in ("list", "dict") if self.vars[k]])
+            src = r.choice(self.vars[kind])
+            v = self.name("ج")
+            self.emit(ind, f"لكل {v} في {src}:", f"for {v} in {src}:" if kind == "list" else f"for {v} in list({src}.keys()):")
+            self.vars["int"].append(v)
+            self.block(ind + 1, depth - 1, True)
+            self.vars["int"].remove(v)
+        else:
+            v = self.name("ط")
+            n = r.randint(1, 5)
+            self.emit(ind, f"{v} = 0", f"{v} = 0")
+            self.emit(ind, f"طالما {v} < {n}:", f"while {v} < {n}:")
+            self.emit(ind + 1, f"{v} += 1", f"{v} += 1")
+            self.vars["int"].append(v)
+            self.block(ind + 1, depth - 1, True)
+            self.vars["int"].remove(v)
+
+    def switch(self, ind, depth, in_loop):
+        """حالات على عدد صغير أو على نص، بفروع متعددة القيم وفرع افتراضي اختياري."""
+        r = self.r
+        self.emit(ind, "", "")       # سطر فارغ في الجانبين يبقي الترقيم متطابقاً
+        if r.random() < 0.7:
+            e, pe = self.int_e(2)
+            subject, psubject = f"({e} % 4)", f"mod({pe}, 4)"
+            values = [(str(v) if v >= 0 else f"({v})", str(v)) for v in r.sample([-3, -2, -1, 0, 1, 2, 3], r.randint(1, 4))]
+        else:
+            subject, psubject = self.str_e(1)
+            values = [(f'"{w}"', repr(w)) for w in r.sample(WORDS, r.randint(1, 3))]
+        # في بايثون: كتلة 'if True' تقابل سطر 'حالات'، وداخلها سلسلة if/elif/else تقابل الفروع
+        self.emit(ind, f"حالات {subject}:", "if True:")
+        first = True
+        while values:
+            group = [values.pop() for _ in range(min(len(values), r.randint(1, 2)))]
+            test = f"_s in ({', '.join(p for _, p in group)},)"
+            head = f"if (_s := {psubject}) is not None and {test}:" if first else f"elif {test}:"
+            self.emit(ind + 1, "حاله " + " او ".join(a for a, _ in group) + ":", head)
+            self.block(ind + 2, depth - 1, in_loop)
+            first = False
+        if r.random() < 0.6:
+            self.emit(ind + 1, "حاله _:", "else:")
+            self.block(ind + 2, depth - 1, in_loop)
+
+    def list_func(self):
+        """دالة بأنواع حاويات مصرّح بها: تأخذ قائمة[عدد] وترجع قائمة[عدد] جديدة."""
+        fname = self.name("ت")
+        op, f = self.r.choice([("+", "add"), ("-", "sub"), ("*", "mul")])
+        for lang, py in (
+            (f"داله {fname}(ق قائمة[عدد], و عدد) قائمة[عدد]:", f"def {fname}(ق, و):"),
+            ("    نتيجة قائمة[عدد] = []", "    نتيجة = []"),
+            ("    لكل ع في ق:", "    for ع in ق:"),
+            (f"        اضف(نتيجة, (ع {op} و))", f"        نتيجة.append({f}(ع, و))"),
+            ("    ارجع نتيجة", "    return نتيجة"),
+        ):
+            self.lang.append(lang)
+            self.py.append(py)
+        self.list_funcs.append(fname)
+
+    def func(self):
+        fname = self.name("ف")
+        argc = self.r.randint(1, 2)
+        params = [self.name("و") for _ in range(argc)]
+        saved = {k: list(v) for k, v in self.vars.items()}
+        self.vars = {k: [] for k in self.vars}
+        # الدالة تقرأ الأعداد العامة مباشرة، وتعدّل واحداً منها بعد التصريح بـ 'عام'
+        self.vars["int"] = list(params) + list(self.globals)
+        self.emit(0, f"داله {fname}({', '.join(p + ' عدد' for p in params)}) عدد:", f"def {fname}({', '.join(params)}):")
+        if self.globals and self.r.random() < 0.6:
+            g = self.r.choice(self.globals)
+            e, pe = self.int_e(2)
+            op, f = self.r.choice([("+", "add"), ("-", "sub"), ("*", "mul")])
+            self.emit(1, f"عام {g}", f"global {g}")
+            self.emit(1, f"{g} = ({g} {op} {e})", f"{g} = {f}({g}, {pe})")
+        if self.r.random() < 0.6:
+            e, pe = self.bool_e(2)
+            a, pa = self.int_e(2)
+            self.emit(1, f"اذا {e}:", f"if {pe}:")
+            self.emit(2, f"ارجع {a}", f"return {pa}")
+        a, pa = self.int_e(3)
+        self.emit(1, f"ارجع {a}", f"return {pa}")
+        self.vars = saved
+        self.funcs.append((fname, argc))
+
+    def program(self):
+        # الهيكل يُعرَّف في لغتنا فقط؛ المرجع يستعمل الصنف St من المقدمة
+        for line in ("هيكل سجل:", "    عدده = 0", '    اسمه = "بلا"'):
+            self.lang.append(line)
+            self.py.append("")
+        for _ in range(self.r.randint(1, 2)):
+            g = self.name("غ")
+            a, pa = self.lit_int()
+            self.emit(0, f"{g} = {a}", f"{g} = {pa}")
+            self.globals.append(g)
+            self.vars["int"].append(g)
+        for _ in range(self.r.randint(0, 2)):
+            self.func()
+        if self.r.random() < 0.6:
+            self.list_func()
+        for _ in range(4):
+            self.new_var(0)
+        for _ in range(self.r.randint(8, 16)):
+            self.stmt(0, 2)
+        for kind in self.vars:
+            for v in self.vars[kind]:
+                self.emit(0, f"اطبع({v})", f"out({v})")
+        return "\n".join(self.lang) + "\n", PRELUDE + "\n".join(self.py) + "\n"
+
+
+def generate(seed, wrap=False):
+    """يرجع (برنامج لغتنا، البرنامج المرجعي ببايثون) للبذرة. wrap: المرجع يلتف عند تجاوز الأعداد."""
+    source, reference = Gen(seed).program()
+    if wrap:
+        reference = reference.replace("WRAP = False", "WRAP = True", 1)
+    return source, reference
+
+
+def run_reference(py_source):
+    """ينفّذ البرنامج المرجعي ويرجع (الناتج، رمز الخروج المتوقع من مجمّعنا)."""
+    env = {}
+    code = 0
+    try:
+        exec(compile(py_source, "<reference>", "exec"), env)
+    except Exception as e:
+        if type(e).__name__ != "RuntimeErrorExit":
+            raise
+        code = 3
+    return "".join(env["_out"]), code
+
+
+if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(generate(int(sys.argv[1]))[0], end="")
