@@ -7,7 +7,7 @@
     "bool" (منطقي)، "void" (فراغ)، "none" (لاشيء).
   * الأنواع المركّبة صفوف (tuple) أولها اسم الصنف:
     ("array", نوع_العنصر, الحجم)، ("list", نوع_العنصر)،
-    ("dict", نوع_المفتاح, نوع_القيمة)، ("struct", الاسم, ...).
+    ("dict", نوع_المفتاح, نوع_القيمة)، ("struct", الاسم)، ("ptr", نوع_ما_يشير_إليه).
   * ("kind", صنف[, اسم_الهيكل]) مواصفة نوع معلن بلا تفاصيل (مثل: ق قائمة = ...).
 
 يستورد منه المحلل الدلالي ومولّد الكود معاً كي لا تتكرر الجداول بينهما.
@@ -24,6 +24,7 @@ ARABIC_TYPES = {
     "قاموس": "dict",
     "قائمة": "list",
     "مصفوفة": "array",
+    "مؤشر": "ptr",
 }
 
 INTERNAL_TO_ARABIC = {v: k for k, v in ARABIC_TYPES.items()}
@@ -46,7 +47,7 @@ TYPE_SYNONYMS = {
 }
 
 # الأنواع التي يفرضها مولّد الكود عند ذكرها صراحةً (المركّبة تأخذ نوع القيمة الفعلي)
-SCALAR_ARABIC_TYPES = {k: v for k, v in ARABIC_TYPES.items() if v not in CONTAINER_KINDS}
+SCALAR_ARABIC_TYPES = {k: v for k, v in ARABIC_TYPES.items() if v not in CONTAINER_KINDS + ("ptr",)}
 
 
 def type_to_arabic(t):
@@ -63,6 +64,8 @@ def type_to_arabic(t):
             return f"قائمة[{type_to_arabic(t[1])}]"
         if t[0] == "dict":
             return f"قاموس[{type_to_arabic(t[1])}, {type_to_arabic(t[2])}]"
+        if t[0] == "ptr":
+            return f"مؤشر[{type_to_arabic(t[1])}]"
         if t[0] == "kind":
             if t[1] == "struct":
                 return f"هيكل {t[2]}"
@@ -91,7 +94,13 @@ def is_assignable(target, value):
         return True            # نص فارغ المؤشر
     if target == "none" and value in ("str", "none"):
         return True
+    if is_pointer(target) and value == "none":
+        return True            # لاشيء هو المؤشر الفارغ لأي مؤشر[ن]
     return False
+
+
+def is_pointer(t):
+    return isinstance(t, tuple) and bool(t) and t[0] == "ptr"
 
 
 def type_to_source(t):
@@ -104,7 +113,7 @@ def type_to_source(t):
         if t[0] == "kind":
             return t[2] if t[1] == "struct" else INTERNAL_TO_ARABIC.get(t[1])
         parts = [str(x) if isinstance(x, int) else type_to_source(x) for x in t[1:]]
-        if t[0] in ("list", "dict", "array") and all(parts):
+        if t[0] in ("list", "dict", "array", "ptr") and all(parts):
             return f"{INTERNAL_TO_ARABIC[t[0]]}[{', '.join(parts)}]"
     return None
 
@@ -118,7 +127,7 @@ def is_concrete(t):
     """نوع محدد بالكامل: لا مواصفة 'kind' بداخله ولا نوع مجهول."""
     if t == UNKNOWN or is_kind_spec(t):
         return False
-    if isinstance(t, tuple) and t and t[0] in ("list", "dict", "array"):
+    if isinstance(t, tuple) and t and t[0] in ("list", "dict", "array", "ptr"):
         return all(is_concrete(x) for x in t[1:] if not isinstance(x, int))
     return True
 
@@ -136,7 +145,9 @@ def spec_matches(spec, actual):
         if spec[1] == "struct":
             return actual[0] == "struct" and actual[1] == spec[2]
         return actual[0] == spec[1]
-    if isinstance(spec, tuple) and spec and spec[0] in ("list", "dict", "array"):
+    if is_pointer(spec) and actual == "none":
+        return True                # لاشيء يطابق أي مؤشر
+    if isinstance(spec, tuple) and spec and spec[0] in ("list", "dict", "array", "ptr"):
         if not isinstance(actual, tuple) or actual[0] != spec[0] or len(actual) != len(spec):
             return False
         return all(

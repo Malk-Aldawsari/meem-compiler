@@ -9,7 +9,7 @@ from .tokens import (
 from .ast_nodes import (
     TypeExpr, NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ConcatNode, ArrayNode,
-    ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode,
+    ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode, DerefAssignNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode
@@ -495,12 +495,13 @@ class Parser:
         if self.peek() and self.peek().type == TOKEN_PUNCT and self.peek().value in ASSIGN_OPERATORS:
             op_tok = self.consume(TOKEN_PUNCT)
             val_expr = self.parse_expression()
-            if isinstance(expr, (VarNode, GetFieldNode, IndexNode)):
+            if isinstance(expr, (VarNode, GetFieldNode, IndexNode, FuncCallNode)):
+                # الاستدعاء موضعٌ فقط إن كان محتوى(مؤشر)؛ يتحقق منه المحلل الدلالي
                 return AugAssignNode(expr, op_tok.value[0], val_expr, line=op_tok.line, column=op_tok.column)
             raise self.error(
                 f"الطرف الأيسر من '{op_tok.value}' لا يمكن التعديل عليه",
                 op_tok,
-                hint="يمكن التعديل على متغير، أو عنصر بالفهرس م[ف]، أو حقل هيكل كائن.حقل.",
+                hint="يمكن التعديل على متغير، أو عنصر بالفهرس م[ف]، أو حقل هيكل كائن.حقل، أو محتوى(مؤشر).",
             )
 
         if self.peek() and self.peek().type == TOKEN_PUNCT and self.peek().value == "=":
@@ -523,11 +524,14 @@ class Parser:
                         line=expr.line, column=expr.column,
                     )
                 return node
+            elif isinstance(expr, FuncCallNode):
+                # محتوى(مؤشر) = قيمة؛ أي استدعاء آخر يرفضه المحلل الدلالي برسالة أوضح
+                return DerefAssignNode(expr, val_expr, line=expr.line, column=expr.column)
 
             raise self.error(
                 "الطرف الأيسر من '=' لا يمكن الإسناد إليه",
                 eq_tok,
-                hint="يمكن الإسناد إلى متغير، أو عنصر بالفهرس م[ف]، أو حقل هيكل كائن.حقل.",
+                hint="يمكن الإسناد إلى متغير، أو عنصر بالفهرس م[ف]، أو حقل هيكل كائن.حقل، أو محتوى(مؤشر).",
             )
 
         return expr

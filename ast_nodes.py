@@ -123,6 +123,13 @@ class IndexAssignNode(ASTNode):
         self.index_expr = index_expr
         self.value_expr = value_expr
 
+class DerefAssignNode(ASTNode):
+    """محتوى(مؤشر) = قيمة: الكتابة في الخانة التي يشير إليها المؤشر. target هو استدعاء محتوى(...)."""
+    def __init__(self, target, value_expr, line=0, column=0):
+        super().__init__(line, column)
+        self.target = target
+        self.value_expr = value_expr
+
 class AugAssignNode(ASTNode):
     """إسناد مركّب (+= / -=): target متغير أو حقل أو عنصر بالفهرس، و op هو '+' أو '-'."""
     def __init__(self, target, op, value_expr, line=0, column=0):

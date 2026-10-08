@@ -28,8 +28,8 @@
 
 from llvmlite import ir
 
-from .ast_nodes import VarNode, FuncCallNode
-from .lang_types import UNKNOWN, CONTAINER_KINDS, type_to_arabic, is_aggregate_like
+from .ast_nodes import VarNode, FuncCallNode, GetFieldNode, IndexNode
+from .lang_types import UNKNOWN, CONTAINER_KINDS, type_to_arabic, is_aggregate_like, is_pointer
 from .values import get_llvm_type
 
 I8 = ir.IntType(8)
@@ -53,6 +53,7 @@ class Builtin:
     keyword = False
     loop_only = False
     joins_args = False
+    special = None        # "new" / "deref" / "free": مدمجات المؤشرات التي يعاملها المحلل معاملة خاصة
 
     @property
     def name(self):
@@ -473,6 +474,70 @@ class Copy(Builtin):
         if not is_aggregate_like(t):
             raise cg.error(f"'نسخ' لا تعمل مع النوع '{type_to_arabic(t)}'", node)
         return cg.emit_deep_copy(val, t, node), t
+
+
+# ===================================================================
+#  المؤشرات: خانات على الكومة تُنشأ بـ جديد وتُحرَّر بـ حرر (انظر docs/pointers.md)
+# ===================================================================
+
+def _require_pointer(an, node, t, what):
+    if not is_pointer(t):
+        hint = "المؤشر يُنشأ بـ جديد(قيمة)، ونوعه مؤشر[نوع القيمة]."
+        if what == "حرر" and (is_aggregate_like(t) or t == "str"):
+            hint = "القوائم والقواميس والنصوص والهياكل لا تُحرَّر يدوياً؛ 'حرر' لخانات 'جديد' فقط."
+        an.raise_error(
+            f"'{what}' تتطلب مؤشراً لكن الوسيط من النوع '{type_to_arabic(t)}'", node.args[0], hint=hint,
+        )
+
+
+@register
+class New(Builtin):
+    names = ("جديد",)
+    usage = "جديد(القيمة)"
+    summary = "يحجز خانة جديدة على الكومة فيها القيمة ويرجع مؤشراً إليها"
+    returns_label = "مؤشر[نوع القيمة]"
+    returns = UNKNOWN
+    special = "new"         # نوع النتيجة يقرره المحلل (semantic_analyzer.analyze_new)
+
+
+@register
+class Deref(Builtin):
+    names = ("محتوى",)
+    usage = "محتوى(المؤشر)"
+    summary = "الخانة التي يشير إليها المؤشر: تُقرأ ويُسند إليها (محتوى(م) = قيمة)"
+    returns_label = "نوع ما يشير إليه المؤشر"
+    returns = UNKNOWN
+    special = "deref"
+
+    def check(self, an, node, arg_types):
+        _require_pointer(an, node, arg_types[0], "محتوى")
+
+    def result_type(self, arg_types):
+        return arg_types[0][1]
+
+
+@register
+class Free(Builtin):
+    names = ("حرر",)
+    usage = "حرر(المؤشر)"
+    summary = "يحرر الخانة التي يشير إليها المؤشر ويجعل المؤشر لاشيء"
+    special = "free"
+
+    def check(self, an, node, arg_types):
+        _require_pointer(an, node, arg_types[0], "حرر")
+        target = node.args[0]
+        # حرر يفرّغ وسيطه إن كان موضعاً يُسند إليه (متغير، حقل، عنصر، محتوى(...))؛ وإلا يحرر فقط
+        node.sem_free_nulls = isinstance(target, (VarNode, GetFieldNode, IndexNode)) or an.is_deref_call(target)
+        if isinstance(target, VarNode):
+            if an.is_undeclared_global(target.name):
+                raise an.global_write_error(target.name, target)
+            symbol = an.lookup_variable(target.name, target)
+            if symbol.is_const:
+                an.raise_error(
+                    f"لا يمكن تحرير الثابت '{target.name}': 'حرر' يجعل المؤشر لاشيء وهذا تعديل للثابت", target,
+                    hint="عرّف المؤشر متغيراً عادياً، أو حرّر الخانة عبر اسم آخر يحمل العنوان.",
+                    length=len(target.name),
+                )
 
 
 # ===================================================================

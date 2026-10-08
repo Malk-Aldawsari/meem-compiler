@@ -23,7 +23,7 @@ from .symbol_table import SymbolTable, Symbol
 from .lang_types import (
     ARABIC_TYPES, UNKNOWN, DICT_KEY_TYPES, CONTAINER_KINDS,
     TYPE_SYNONYMS, type_to_arabic, is_numeric, is_aggregate_like, is_assignable,
-    is_kind_spec, is_concrete, spec_matches, index_assign_is_array_form, type_to_source,
+    is_kind_spec, is_concrete, spec_matches, index_assign_is_array_form, type_to_source, is_pointer,
 )
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
 from .ast_nodes import (
@@ -229,6 +229,11 @@ class SemanticAnalyzer:
                     hint="استخدم اطبع(...) لعرض القيمة، أو أسندها إلى متغير.",
                 )
             result = self.analyze(node)
+            if self.is_new_call(node):
+                self.warn(
+                    "نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر", node,
+                    hint="أسند المؤشر إلى متغير: م = جديد(...)", length=len(node.name),
+                )
             if isinstance(node, (AssignNode, ConstAssignNode)):
                 self.assigned.add(node.var_name)
                 self.annotate_variable(node)
@@ -430,6 +435,11 @@ class SemanticAnalyzer:
             internal = ARABIC_TYPES[type_name]
             if internal in ("dict", "list", "array"):
                 return ("kind", internal)
+            if internal == "ptr":
+                self.raise_error(
+                    "النوع 'مؤشر' يتطلب نوع ما يشير إليه", node,
+                    hint="اكتب مؤشر[عدد] أو مؤشر[اسم_هيكل].", length=len(type_name), column=column,
+                )
             return internal
         if self.current_scope.contains_struct(type_name):
             # نوع الهيكل الكامل إن تحدد؛ وإلا (حقول بلا أنواع لم يُنشأ بعد) مواصفة بالاسم
@@ -455,11 +465,11 @@ class SemanticAnalyzer:
         base = texpr.base
         kind = ARABIC_TYPES.get(base)
         forms = {"list": "قائمة[نوع_العناصر]", "dict": "قاموس[نوع_المفتاح, نوع_القيمة]",
-                 "array": "مصفوفة[نوع_العناصر, الحجم]"}
+                 "array": "مصفوفة[نوع_العناصر, الحجم]", "ptr": "مؤشر[نوع_ما_يشير_إليه]"}
         if kind not in forms:
             self.raise_error(
                 f"النوع '{base}' لا يأخذ أنواع عناصر بين قوسين", node,
-                hint="الأقواس للحاويات فقط: قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]",
+                hint="الأقواس للحاويات والمؤشرات فقط: قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]   مؤشر[عدد]",
                 length=len(base), column=column,
             )
 
@@ -481,6 +491,27 @@ class SemanticAnalyzer:
             return t
 
         args = texpr.args
+        if kind == "ptr":
+            if len(args) != 1 or isinstance(args[0], int):
+                bad_form()
+            arg = args[0]
+            pointee = self.resolve_declared(arg, node)
+            arg_column = getattr(arg, "column", column)
+            if pointee in ("void", "none"):
+                self.raise_error(
+                    f"لا يمكن إنشاء مؤشر إلى '{arg}'", node, length=len(str(arg)), column=arg_column,
+                )
+            if not is_concrete(pointee):
+                if is_kind_spec(pointee) and pointee[1] == "struct":
+                    hint = (f"الهيكل '{pointee[2]}' معرّف بحقول بلا أنواع فلم يتحدد نوعه بعد؛ "
+                            "اكتب أنواع حقوله (أو شغّل --fix).")
+                else:
+                    hint = "اكتب نوع العناصر، مثل: مؤشر[قائمة[عدد]]"
+                self.raise_error(
+                    f"نوع ما يشير إليه المؤشر غير محدد بالكامل: '{arg}'", node,
+                    hint=hint, length=len(str(arg)), column=arg_column,
+                )
+            return ("ptr", pointee)
         if kind == "list":
             if len(args) != 1:
                 bad_form()
@@ -532,6 +563,11 @@ class SemanticAnalyzer:
             if isinstance(expr, DictNode) and expected[0] == "dict":
                 expr.sem_type = self.dict_literal(expr, expected)
                 return expr.sem_type
+            if expected[0] == "ptr" and self.is_new_call(expr):
+                result = self.analyze_new(expr, expected[1])
+                if result != UNKNOWN:
+                    expr.sem_type = result
+                return result
         return self.analyze_value(expr)
 
     @staticmethod
@@ -630,9 +666,9 @@ class SemanticAnalyzer:
             if not self.matches_kind(declared, val_type):
                 self.raise_error(
                     f"نوع {what} '{type_to_arabic(val_type)}' لا يطابق النوع المحدد '{type_to_arabic(declared)}'",
-                    node, hint=self.struct_mismatch_hint(declared, val_type),
+                    node, hint=self.struct_mismatch_hint(declared, val_type) or self.pointer_mismatch_hint(declared, val_type),
                 )
-            return val_type
+            return declared if is_pointer(declared) else val_type      # لاشيء في مؤشر: النوع هو المصرّح به
         if declared == val_type:
             return declared
         if declared == "float" and val_type == "int":
@@ -653,7 +689,9 @@ class SemanticAnalyzer:
         if is_assignable(target, val_type):
             return
         if hint is None:
-            hint = self.struct_mismatch_hint(target, val_type)
+            hint = self.struct_mismatch_hint(target, val_type) or self.pointer_mismatch_hint(target, val_type)
+        if hint is None and target == "none" and is_pointer(val_type):
+            hint = f"صرّح بنوع المؤشر عند تعريفه، مثل: الاسم {type_to_source(val_type)} = لاشيء"
         if hint is None:
             if target == "int" and val_type == "float":
                 hint = "لا يوجد تحويل تلقائي من كسر إلى عدد."
@@ -717,6 +755,21 @@ class SemanticAnalyzer:
         if op in (">", "<", ">=", "<=", "==", "!="):
             if UNKNOWN in (left_type, right_type):
                 return "bool"
+            if is_pointer(left_type) or is_pointer(right_type):
+                if op not in ("==", "!="):
+                    self.raise_error(
+                        "لا تُقارن المؤشرات إلا بـ '==' و '!='", node,
+                        hint="لمقارنة ما تشير إليه اكتب محتوى(ا) و محتوى(ب).", length=oplen,
+                    )
+                if "none" not in (left_type, right_type) and left_type != right_type:
+                    both = is_pointer(left_type) and is_pointer(right_type)
+                    self.raise_error(
+                        f"لا يمكن مقارنة '{type_to_arabic(left_type)}' بـ '{type_to_arabic(right_type)}'"
+                        + (": نوعان مختلفان من المؤشرات" if both else ""),
+                        node, hint=None if both else "المؤشر يُقارن بمؤشر من نوعه أو بـ لاشيء. "
+                        "لمقارنة ما يشير إليه اكتب محتوى(المؤشر).", length=oplen,
+                    )
+                return "bool"           # مقارنة بالهوية: هل هما الخانة نفسها؟
             if op in ("==", "!="):
                 if left_type == "none" or right_type == "none":
                     return "bool"
@@ -756,7 +809,9 @@ class SemanticAnalyzer:
             return UNKNOWN
         if not is_numeric(left_type) or not is_numeric(right_type):
             hint = None
-            if op == "+" and "str" in (left_type, right_type):
+            if is_pointer(left_type) or is_pointer(right_type):
+                hint = "لا حسابات على المؤشرات. هل تقصد محتوى(المؤشر)؟"
+            elif op == "+" and "str" in (left_type, right_type):
                 hint = "لدمج النصوص استخدم '..' بدلاً من '+' (مثال: \"أ\" .. \"ب\")."
             elif "bool" in (left_type, right_type):
                 hint = "القيم المنطقية لا تدخل في العمليات الحسابية."
@@ -798,6 +853,11 @@ class SemanticAnalyzer:
     def visit_ConcatNode(self, node):
         for part in node.parts:
             p_type = self.analyze_value(part)
+            if is_pointer(p_type):
+                self.raise_error(
+                    "لا يمكن دمج مؤشر في نص", part,
+                    hint="ادمج محتوى(المؤشر) لا المؤشر نفسه.",
+                )
             if is_aggregate_like(p_type):
                 self.raise_error(
                     f"لا يمكن دمج {type_to_arabic(p_type)} مباشرة مع النصوص",
@@ -812,6 +872,9 @@ class SemanticAnalyzer:
         known = [t for t in elem_types if t != UNKNOWN]
         if not known:
             return UNKNOWN
+        pointer = next((t for t in known if is_pointer(t)), None)
+        if pointer is not None:
+            known = [pointer if t == "none" else t for t in known]      # لاشيء بين مؤشرات: مؤشر فارغ
         first_t = known[0]
         for t in known[1:]:
             if t != first_t:
@@ -965,6 +1028,10 @@ class SemanticAnalyzer:
         hint = None
         if container_type == "str":
             hint = "النصوص لا تُعدَّل في مكانها؛ أنشئ نصاً جديداً بـ استبدال() أو بـ قص() مع '..'."
+        elif is_pointer(container_type):
+            self.raise_error(
+                "لا يمكن فهرسة مؤشر", node, hint="الفهرسة لا تفك المؤشر تلقائياً؛ اكتب محتوى(المؤشر)[الفهرس].",
+            )
         self.raise_error(
             f"النوع '{type_to_arabic(container_type)}' لا يدعم الفهرسة", node,
             hint=hint or "الفهرسة متاحة للمصفوفات والقوائم والقواميس فقط.",
@@ -1075,6 +1142,70 @@ class SemanticAnalyzer:
 
         self._index_container_error(container_type, node)
 
+    def is_deref_call(self, node):
+        """هل العقدة استدعاء محتوى(...) المدمجة (لا دالة للمستخدم بالاسم نفسه)؟"""
+        if not isinstance(node, FuncCallNode):
+            return False
+        builtin = resolve_builtin(node.name, self.current_scope)
+        return builtin is not None and builtin.special == "deref"
+
+    def require_deref_target(self, call, op_text):
+        if not self.is_deref_call(call):
+            for a in call.args:
+                self.analyze_value(a)
+            self.raise_error(
+                f"الطرف الأيسر من '{op_text}' لا يمكن الإسناد إليه: نتيجة استدعاء '{call.name}' ليست موضعاً", call,
+                hint="يمكن الإسناد إلى متغير، أو عنصر بالفهرس م[ف]، أو حقل هيكل كائن.حقل، أو محتوى(مؤشر).",
+                length=len(call.name),
+            )
+
+    def visit_DerefAssignNode(self, node):
+        self.require_deref_target(node.target, "=")
+        target_type = self.analyze_value(node.target)
+        val_type = self.analyze_expected(node.value_expr, target_type if target_type != UNKNOWN else None)
+        if UNKNOWN in (target_type, val_type):
+            return None
+        self.check_assignable(
+            target_type, val_type, node.value_expr,
+            f"نوع القيمة '{type_to_arabic(val_type)}' لا يطابق نوع ما يشير إليه المؤشر "
+            f"'{type_to_arabic(target_type)}'",
+        )
+        return None
+
+    def pointer_mismatch_hint(self, target, value):
+        if is_pointer(target) and is_pointer(value) and target != value:
+            return "لا تحويل بين أنواع المؤشرات: كل مؤشر[ن] يشير إلى خانة من النوع ن بعينه."
+        if is_pointer(target) and not is_pointer(value) and value not in ("none", UNKNOWN) \
+                and is_assignable(target[1], value):
+            return "المؤشر يُنشأ بـ جديد(قيمة)؛ والكتابة في خانته بـ محتوى(المؤشر) = قيمة."
+        if is_pointer(value) and not is_pointer(target) and is_assignable(target, value[1]):
+            return "هذه القيمة مؤشر؛ ما يشير إليه يُقرأ بـ محتوى(المؤشر)."
+        return None
+
+    def analyze_new(self, node, expected_pointee=None):
+        """جديد(قيمة): نوعها مؤشر[نوع القيمة]، والسياق يكمّله (عدد حيث يُنتظر كسر، [] و لاشيء بنوعها)."""
+        val_type = self.analyze_expected(node.args[0], expected_pointee)
+        if val_type == UNKNOWN:
+            return UNKNOWN
+        if val_type == "void":
+            self.raise_error("لا يمكن إنشاء مؤشر إلى 'فراغ'", node.args[0],
+                             hint="الدالة المستدعاة لا تُرجع قيمة.")
+        pointee = val_type
+        if expected_pointee is not None and expected_pointee != UNKNOWN and is_assignable(expected_pointee, val_type):
+            pointee = expected_pointee
+        if pointee == "none":
+            self.raise_error(
+                "لا يمكن إنشاء مؤشر إلى 'لاشيء' دون نوع", node.args[0],
+                hint="صرّح بنوع المؤشر ليُعرف نوع الخانة، مثل: م مؤشر[مؤشر[عدد]] = جديد(لاشيء)   أو   م مؤشر[نص] = جديد(لاشيء)",
+            )
+        return ("ptr", pointee)
+
+    def is_new_call(self, node):
+        if not (isinstance(node, FuncCallNode) and len(node.args) == 1 and node.arg_names[0] is None):
+            return False
+        builtin = resolve_builtin(node.name, self.current_scope)
+        return builtin is not None and builtin.special == "new"
+
     def visit_AugAssignNode(self, node):
         target = node.target
         op_text = node.op + "="
@@ -1090,6 +1221,8 @@ class SemanticAnalyzer:
                 )
             target_type = symbol.type
         else:
+            if isinstance(target, FuncCallNode):
+                self.require_deref_target(target, op_text)
             target_type = self.analyze_value(target)
         val_type = self.analyze_value(node.value_expr)
 
@@ -1097,6 +1230,8 @@ class SemanticAnalyzer:
             return None
         if not is_numeric(target_type) or not is_numeric(val_type):
             hint = None
+            if is_pointer(target_type) or is_pointer(val_type):
+                hint = "لا حسابات على المؤشرات. هل تقصد محتوى(المؤشر)؟"
             if node.op == "+" and target_type == "str":
                 hint = "لإلحاق نص بآخر استخدم '..' (مثال: س = س .. \"نص\")."
             elif "bool" in (target_type, val_type):
@@ -1383,14 +1518,14 @@ class SemanticAnalyzer:
                 self.raise_error(
                     f"الهيكل '{struct_name}' يحوي نفسه بالقيمة في الحقل '{field.name}' (حجمه يصير لا نهائياً)",
                     field,
-                    hint=f"لعدة عناصر من النوع نفسه استخدم قائمة[{struct_name}]؛ "
-                         "والإشارة إلى هيكل واحد من النوع نفسه تحتاج مؤشراً، والمؤشرات تأتي في مرحلة لاحقة من اللغة.",
+                    hint=f"للإشارة إلى هيكل من النوع نفسه استخدم مؤشر[{struct_name}]، "
+                         f"ولعدة عناصر منه قائمة[{struct_name}].",
                     column=texpr.column, length=len(struct_name),
                 )
             if base in self.forward_structs and not self.current_scope.contains_struct(base):
                 self.raise_error(
                     f"الهيكل '{base}' معرَّف بعد '{struct_name}' ولا يُحتوى بالقيمة قبل تعريفه", field,
-                    hint=f"عرّف '{base}' قبل '{struct_name}'، أو اجعل الحقل قائمة[{base}].",
+                    hint=f"عرّف '{base}' قبل '{struct_name}'، أو اجعل الحقل مؤشر[{base}] أو قائمة[{base}].",
                     column=texpr.column, length=len(base),
                 )
         inner_by_value = by_value and ARABIC_TYPES.get(base) == "array"
@@ -1578,6 +1713,16 @@ class SemanticAnalyzer:
         return t
 
     def _struct_field(self, node, obj_type):
+        # الفك التلقائي: مؤشر إلى هيكل يُفك مرة واحدة عند الوصول إلى حقل (القرار يُعلَّق للمولّد)
+        node.sem_deref = is_pointer(obj_type) and isinstance(obj_type[1], tuple) and obj_type[1][0] == "struct"
+        if node.sem_deref:
+            obj_type = obj_type[1]
+        elif is_pointer(obj_type):
+            self.raise_error(
+                f"المؤشر من النوع '{type_to_arabic(obj_type)}' لا يملك حقولاً", node,
+                hint="الوصول بالنقطة يعمل على مؤشر إلى هيكل (ويفك مستوى واحداً فقط)؛ "
+                     "لغيره اكتب محتوى(المؤشر).",
+            )
         if not (isinstance(obj_type, tuple) and obj_type[0] == "struct"):
             self.raise_error(
                 f"النوع '{type_to_arabic(obj_type)}' لا يملك حقولاً", node,
@@ -1605,8 +1750,9 @@ class SemanticAnalyzer:
     def visit_SetFieldNode(self, node):
         obj_type = self.analyze_value(node.obj_expr)
         field_hint = None
-        if isinstance(obj_type, tuple) and obj_type[0] == "struct":
-            names, types = self.struct_layout(obj_type)
+        struct_type = obj_type[1] if is_pointer(obj_type) else obj_type
+        if isinstance(struct_type, tuple) and struct_type[0] == "struct":
+            names, types = self.struct_layout(struct_type)
             if node.field_name in names:
                 field_hint = types[names.index(node.field_name)]
         val_type = self.analyze_expected(node.value_expr, field_hint)
@@ -1743,6 +1889,8 @@ class SemanticAnalyzer:
     def check_container_return(self, func, spec, vt, node):
         """دالة معلنة بإرجاع حاوية/هيكل: نوعها الدقيق يُحدَّد من أول 'ارجع' ويجب أن يتفق الباقي معه."""
         name = func["name"]
+        if is_pointer(spec) and vt == "none":
+            vt = spec                   # ارجع لاشيء من دالة ترجع مؤشراً
         if not self.matches_kind(spec, vt):
             self.raise_error(
                 f"نوع القيمة المرجعة '{type_to_arabic(vt)}' لا يطابق نوع الإرجاع المعلن "
@@ -1781,6 +1929,8 @@ class SemanticAnalyzer:
                 length=len(node.arg_names[named]),
             )
         if is_builtin:
+            if self.is_new_call(node):
+                return self.analyze_new(node)
             return self.analyze_builtin(node)
         if scope.contains_struct(name):
             t = self.analyze_struct_init(node, name, node.args)
@@ -1903,9 +2053,9 @@ class SemanticAnalyzer:
                     self.raise_error(
                         f"الوسيط للمعامل '{pname}' في الدالة '{name}' يجب أن يكون من النوع "
                         f"'{type_to_arabic(spec)}' لكن مُرّر '{type_to_arabic(at)}'",
-                        arg, hint=self.struct_mismatch_hint(spec, at),
+                        arg, hint=self.struct_mismatch_hint(spec, at) or self.pointer_mismatch_hint(spec, at),
                     )
-                resolved.append(at)
+                resolved.append(spec if is_pointer(spec) else at)
             else:
                 if not is_assignable(spec, at):
                     hint = "لا يوجد تحويل تلقائي من كسر إلى عدد." if (spec == "int" and at == "float") else None
