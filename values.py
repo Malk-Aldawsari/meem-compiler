@@ -7,7 +7,16 @@ I32 = ir.IntType(32)
 
 # أنواع LLVM المسمّاة للهياكل: اسم الهيكل -> نوعه. نوع الهيكل في المجمّع اسمه وحده ("struct", الاسم)،
 # والمولّد يسجّل نوع LLVM عند تعريف الهيكل (ويفرغ السجل عند بدء كل ترجمة).
-STRUCT_LLVM_TYPES = {}
+class _StructTypes(dict):
+    """النوع المسمّى يُعلن عند أول طلب (قد يُذكر هيكل قبل تسجيل جسمه)، وجسمه يُملأ عند تسجيله."""
+    context = None
+
+    def __missing__(self, name):
+        self[name] = self.context.get_identified_type(f"struct.{name}")
+        return self[name]
+
+
+STRUCT_LLVM_TYPES = _StructTypes()
 
 
 def dict_header_type(key_type, val_type):

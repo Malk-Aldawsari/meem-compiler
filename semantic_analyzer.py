@@ -81,6 +81,9 @@ class SemanticAnalyzer:
         self.fixes = []
         self.struct_defs = []           # (الاسم، تعريفه) لكل هيكل، للفحص الختامي
         self.struct_sites = {}          # اسم الهيكل -> (سطر، عمود) تعريفه الوحيد
+        self.forward_structs = set()    # أسماء هياكل المستوى الأعلى التي يجوز ذكرها قبل تعريفها
+        self.defining_struct = None     # الهيكل الذي يُحلَّل نوع أحد حقوله الآن
+        self.struct_table = {}          # اسم الهيكل -> تخطيطه؛ يُعلَّق على كل تعريف ليقرأه المولّد
 
     # ------------------------------------------------------------ الأخطاء
 
@@ -111,6 +114,11 @@ class SemanticAnalyzer:
 
     def analyze_program(self, nodes):
         """يفحص البرنامج كاملاً ويرجع (الأخطاء، التحذيرات)."""
+        # هياكل المستوى الأعلى المكتوبة أنواع حقولها كلها: يجوز لهيكل قبلها أن يذكرها عبر قائمة أو قاموس
+        self.forward_structs = {
+            n.struct_name for n in nodes
+            if isinstance(n, StructDefNode) and all(f.type_expr is not None for f in n.fields)
+        }
         self.analyze_block(nodes)
         self.finalize()
         return self.errors, self.warnings
@@ -426,7 +434,11 @@ class SemanticAnalyzer:
         if self.current_scope.contains_struct(type_name):
             # نوع الهيكل الكامل إن تحدد؛ وإلا (حقول بلا أنواع لم يُنشأ بعد) مواصفة بالاسم
             known = self.current_scope.get_struct(type_name)["type"]
+            if known is None and type_name == self.defining_struct:
+                return ("struct", type_name)        # الهيكل يذكر نفسه في نوع حقله (عبر قائمة أو قاموس)
             return known if known is not None else ("kind", "struct", type_name)
+        if self.defining_struct is not None and type_name in self.forward_structs:
+            return ("struct", type_name)            # هيكل معرَّف لاحقاً في المستوى الأعلى (إشارة متبادلة)
         candidates = list(ARABIC_TYPES.keys()) + list(self.current_scope.structs.keys())
         synonym = TYPE_SYNONYMS.get(type_name) or TYPE_SYNONYMS.get(type_name.lower())
         if synonym:
@@ -1329,8 +1341,12 @@ class SemanticAnalyzer:
             self.old_field_warning(struct_name, field, ftype)
             return ftype
 
-        self.check_self_reference(struct_name, field.type_expr, field, by_value=True)
-        ftype = self.resolve_declared(field.type_expr, field)
+        self.check_field_references(struct_name, field.type_expr, field, by_value=True)
+        self.defining_struct = struct_name
+        try:
+            ftype = self.resolve_declared(field.type_expr, field)
+        finally:
+            self.defining_struct = None
         if ftype in ("void", "none"):
             self.raise_error(
                 f"لا يمكن أن يكون الحقل '{field.name}' من النوع '{type_to_arabic(ftype)}'", field,
@@ -1355,28 +1371,32 @@ class SemanticAnalyzer:
             )
         return ftype
 
-    def check_self_reference(self, struct_name, texpr, field, by_value):
-        """هيكل يذكر نفسه في نوع حقله: بالقيمة حجمه لا نهائي، وعبر قائمة/قاموس غير مدعوم قبل المؤشرات."""
+    def check_field_references(self, struct_name, texpr, field, by_value):
+        """
+        هيكل يذكر نفسه، أو هيكلاً معرَّفاً بعده، في نوع حقله: مقبول عبر قائمة أو قاموس (الحاوية مرجع)،
+        وخطأ بالقيمة (مباشرة أو داخل مصفوفة) لأن حجم الهيكل يصير لا نهائياً أو غير معروف بعد.
+        """
         args = getattr(texpr, "args", ())
         base = getattr(texpr, "base", texpr)
-        if not args and base == struct_name:
-            if by_value:
+        if not args and by_value:
+            if base == struct_name:
                 self.raise_error(
                     f"الهيكل '{struct_name}' يحوي نفسه بالقيمة في الحقل '{field.name}' (حجمه يصير لا نهائياً)",
                     field,
-                    hint="الهيكل الذي يشير إلى هيكل من نوعه يحتاج مؤشراً، والمؤشرات تأتي في مرحلة لاحقة من اللغة.",
+                    hint=f"لعدة عناصر من النوع نفسه استخدم قائمة[{struct_name}]؛ "
+                         "والإشارة إلى هيكل واحد من النوع نفسه تحتاج مؤشراً، والمؤشرات تأتي في مرحلة لاحقة من اللغة.",
                     column=texpr.column, length=len(struct_name),
                 )
-            self.raise_error(
-                f"الهيكل '{struct_name}' يشير إلى نفسه في نوع الحقل '{field.name}' وهذا غير مدعوم بعد",
-                field,
-                hint="الهياكل التي تشير إلى نفسها (قوائم مترابطة، أشجار) تحتاج المؤشرات، وتأتي في مرحلة لاحقة من اللغة.",
-                column=texpr.column, length=len(struct_name),
-            )
+            if base in self.forward_structs and not self.current_scope.contains_struct(base):
+                self.raise_error(
+                    f"الهيكل '{base}' معرَّف بعد '{struct_name}' ولا يُحتوى بالقيمة قبل تعريفه", field,
+                    hint=f"عرّف '{base}' قبل '{struct_name}'، أو اجعل الحقل قائمة[{base}].",
+                    column=texpr.column, length=len(base),
+                )
         inner_by_value = by_value and ARABIC_TYPES.get(base) == "array"
         for arg in args:
             if not isinstance(arg, int):
-                self.check_self_reference(struct_name, arg, field, inner_by_value)
+                self.check_field_references(struct_name, arg, field, inner_by_value)
 
     def old_field_warning(self, struct_name, field, ftype, inferred_at=None):
         """الصيغة القديمة (حقل بلا نوع): تحذير، وإصلاح يكتب النوع المستنتج (--fix)."""
@@ -1399,13 +1419,15 @@ class SemanticAnalyzer:
             self.annotate_struct_def(sdef)
         return sdef["type"]
 
-    @staticmethod
-    def annotate_struct_def(sdef):
+    def annotate_struct_def(self, sdef):
         """الشجرة المنوَّعة: أسماء الحقول وأنواعها تُعلَّق على تعريف الهيكل (في كل نسخ دالته) ليقرأها المولّد."""
         if sdef["type"] is not None:
             layout = (tuple(f["name"] for f in sdef["fields"]), tuple(f["type"] for f in sdef["fields"]))
+            self.struct_table[sdef["node"].struct_name] = layout
             for def_node in sdef["nodes"]:
                 def_node.sem_struct = layout
+                # جدول كل الهياكل (يكتمل بنهاية التحليل): تعريف قد يذكر هيكلاً يأتي بعده
+                def_node.sem_struct_table = self.struct_table
 
     def struct_layout(self, struct_type):
         """(أسماء الحقول، أنواعها) لنوع هيكل، من سجل الهياكل."""

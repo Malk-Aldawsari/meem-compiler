@@ -45,6 +45,8 @@ MAX_CALL_DEPTH = 100000
 # حجم مكدس الخيط الذي يُنفَّذ فيه البرنامج: يتسع لـ MAX_CALL_DEPTH إطاراً بهامش واسع
 PROGRAM_STACK_BYTES = 1 << 30
 INT64_MIN = -(2 ** 63)
+# أقصى عدد من الهياكل المتداخلة تطبعه دالة الطباعة قبل أن تضع ... (بنية تحوي نفسها)
+MAX_PRINT_DEPTH = 32
 # فوق هذا العدد من الكتل الأساسية في البرنامج يُترجم بمستوى التحسين 0 (انظر compile_and_run)
 FAST_COMPILE_BLOCK_THRESHOLD = 5000
 
@@ -138,6 +140,7 @@ class CodeGenerator:
         self.module = ir.Module(name="arabic_language_module", context=ir.Context())
         self.structs = {}               # اسم الهيكل -> (أسماء الحقول، أنواعها)
         STRUCT_LLVM_TYPES.clear()
+        STRUCT_LLVM_TYPES.context = self.module.context
         self.module.triple = binding.get_default_triple()
         self.string_pool = StringPool(self.module)
 
@@ -158,6 +161,7 @@ class CodeGenerator:
         self._copy_fns = {}
         self._runtime_fail_fn = None
         self._struct_print_fns = {}
+        self._print_depth = None        # عمق الهياكل المتداخلة أثناء بناء دالة طباعة هيكل
         self._copy_globals = None
         self.max_copy_depth = MAX_CALL_DEPTH
         # آخر عبور إلى مخزن قائمة/قاموس في مسار الموضع الذي حسبته eval_slot: (رأس الحاوية، نوعها)،
@@ -380,14 +384,14 @@ class CodeGenerator:
         يسجّل هيكلاً من تعليق المحلل على تعريفه (أسماء الحقول وأنواعها) ويعلن نوع LLVM المسمّى له.
         تعريف بلا تعليق: هيكل بحقول بلا أنواع لم يُنشأ قط، فلا قيمة منه في البرنامج.
         """
-        name = node.struct_name
-        layout = getattr(node, "sem_struct", None)
-        if layout is None or name in self.structs:      # التعريف نفسه في نسخة أخرى من دالته
-            return
-        self.structs[name] = layout
-        llvm_ty = self.module.context.get_identified_type(f"struct.{name}")
-        STRUCT_LLVM_TYPES[name] = llvm_ty               # يُسجَّل قبل جسمه (حقل قد يذكر الهيكل نفسه)
-        llvm_ty.set_body(*[get_llvm_type(t) for t in layout[1]])
+        # مع الهيكل تُسجَّل كل هياكل البرنامج المعروفة: حقل قد يذكر هيكلاً معرَّفاً بعد هذا
+        for name, layout in getattr(node, "sem_struct_table", {}).items():
+            if name not in self.structs:
+                self.structs[name] = layout
+        for name in list(self.structs):
+            llvm_ty = STRUCT_LLVM_TYPES[name]
+            if llvm_ty.is_opaque:
+                llvm_ty.set_body(*[get_llvm_type(t) for t in self.structs[name][1]])
 
     def struct_layout(self, struct_type):
         """(أسماء الحقول، أنواعها) لنوع هيكل، من سجل الهياكل."""
@@ -1462,12 +1466,12 @@ class CodeGenerator:
         if fn is not None:
             return fn
         llvm_ty = get_llvm_type(struct_type)
-        fn = ir.Function(self.module, ir.FunctionType(VOID, [llvm_ty.as_pointer()]),
+        fn = ir.Function(self.module, ir.FunctionType(VOID, [llvm_ty.as_pointer(), I32]),
                          name=self.module.get_unique_name(f"_print_struct_{name}"))
         fn.linkage = "internal"
         self._struct_print_fns[name] = fn       # يُحجز قبل بناء جسمه: حقل قد يطبع الهيكل نفسه
 
-        saved = (self.builder, self.alloca_builder, self.current_func)
+        saved = (self.builder, self.alloca_builder, self.current_func, self._print_depth)
         alloca_bb = fn.append_basic_block("allocas")
         body_bb = fn.append_basic_block("entry")
         self.alloca_builder = ir.IRBuilder(alloca_bb)
@@ -1475,10 +1479,21 @@ class CodeGenerator:
         self.current_func = fn
         try:
             pool = self.string_pool
-            val = fn.args[0]
+            val, depth = fn.args
 
             def pfmt(text):
                 self.builder.call(self.printf, [pool.get_global_string_ptr(self.builder, text)])
+
+            # بنية تحوي نفسها (قائمة فيها هيكل حقله القائمة نفسها) لا تنتهي طباعتها: بعد
+            # MAX_PRINT_DEPTH هيكلاً متداخلاً تُطبع ... مكان الهيكل
+            too_deep = fn.append_basic_block("too_deep")
+            go_on = fn.append_basic_block("print")
+            self.builder.cbranch(self.builder.icmp_signed(">=", depth, I32(MAX_PRINT_DEPTH)), too_deep, go_on)
+            self.builder.position_at_end(too_deep)
+            pfmt("...")
+            self.builder.ret_void()
+            self.builder.position_at_end(go_on)
+            self._print_depth = self.builder.add(depth, I32(1))
 
             field_names, field_types = self.struct_layout(struct_type)
             pfmt(f"{name} {{ ")
@@ -1493,7 +1508,7 @@ class CodeGenerator:
             self.builder.ret_void()
             self.alloca_builder.branch(body_bb)
         finally:
-            self.builder, self.alloca_builder, self.current_func = saved
+            self.builder, self.alloca_builder, self.current_func, self._print_depth = saved
         return fn
 
     def emit_print_single_inline(self, val, vtype):
@@ -1526,7 +1541,7 @@ class CodeGenerator:
 
             if kind == "struct":
                 # دالة واحدة لكل نوع هيكل (لا توليد في كل موضع): تصلح لهيكل يذكر نوعه في حقوله
-                b.call(self.struct_print_fn(val_type), [val])
+                b.call(self.struct_print_fn(val_type), [val, self._print_depth or I32(0)])
                 if newline:
                     pfmt("\n")
                 return
