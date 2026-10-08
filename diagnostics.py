@@ -175,9 +175,28 @@ def format_warnings(warnings) -> str:
     return "\n".join(w.format_error() for w in warnings)
 
 
+_NORMALIZE = str.maketrans({
+    "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ؤ": "و", "ئ": "ي", "ى": "ي", "ة": "ه", "ـ": None,
+    **{chr(c): None for c in range(0x064B, 0x0653)},        # التشكيل: التنوين والحركات والشدة والسكون
+    "ٰ": None,
+})
+
+
+def normalize_arabic(name: str) -> str:
+    """صورة الاسم بعد توحيد الهمزات والتاء المربوطة/الهاء والألف المقصورة وحذف التشكيل والتطويل."""
+    return name.translate(_NORMALIZE)
+
+
 def suggest_similar(name: str, candidates, cutoff: float = 0.6):
-    """يرجع أقرب اسم متشابه من القائمة أو None."""
+    """
+    يرجع أقرب اسم متشابه من القائمة أو None. اسم يطابق المكتوب بعد التطبيع (أكبر/اكبر، قائمه/قائمة،
+    مَربع/مربع) مقدَّم على أي تشابه آخر: هو الخطأ الإملائي الأشيع في الأسماء العربية.
+    """
     pool = [c for c in candidates if isinstance(c, str) and c != name]
+    wanted = normalize_arabic(name)
+    same = sorted(c for c in pool if normalize_arabic(c) == wanted)
+    if same:
+        return same[0]
     matches = difflib.get_close_matches(name, pool, n=1, cutoff=cutoff)
     return matches[0] if matches else None
 

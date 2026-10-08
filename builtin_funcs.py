@@ -205,6 +205,7 @@ class Append(Builtin):
         an.check_assignable(
             t[1], val_type, node.args[1],
             f"نوع القيمة '{type_to_arabic(val_type)}' لا يطابق نوع عناصر القائمة '{type_to_arabic(t[1])}'",
+            holder=("list",),
         )
 
     def emit(self, cg, node):

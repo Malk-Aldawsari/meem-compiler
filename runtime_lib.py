@@ -602,7 +602,62 @@ def _build_parse_int(cg):
     return f.fn
 
 
+def _build_latin_digits(cg):
+    """
+    نسخة من النص وقد صارت أرقامه الهندية (٠–٩، بايتا UTF-8: D9 A0..A9) أرقاماً غربية، للتحويل إلى عدد أو
+    كسر. النص بلا أرقام هندية يُرجَع كما هو دون نسخ.
+    """
+    f = FnBuilder(cg, "_latin_digits", I8P, [I8P])
+    b = f.b
+    s = f.args[0]
+    i_slot = f.var(I64, I64(0))
+    found = f.var(ir.IntType(1), ir.IntType(1)(0))
+
+    def is_digit_at(i):
+        lead = b.icmp_unsigned("==", b.load(b.gep(s, [i])), I8(0xD9))
+        # البايت التالي مقروء دائماً: s[i] ليس الصفر المنهي
+        second = b.load(b.gep(s, [b.add(i, I64(1))]))
+        in_range = b.and_(b.icmp_unsigned(">=", second, I8(0xA0)), b.icmp_unsigned("<=", second, I8(0xA9)))
+        return b.and_(lead, in_range)
+
+    def scan():
+        i = b.load(i_slot)
+        f.if_(is_digit_at(i), lambda: b.store(ir.IntType(1)(1), found))
+        b.store(b.add(i, I64(1)), i_slot)
+
+    f.while_(lambda: b.icmp_unsigned("!=", b.load(b.gep(s, [b.load(i_slot)])), I8(0)), scan)
+    f.if_(b.not_(b.load(found)), lambda: b.ret(s))
+
+    out = b.call(cg.malloc_fn, [b.add(b.load(i_slot), I64(1))])
+    j_slot = f.var(I64, I64(0))
+    b.store(I64(0), i_slot)
+
+    def copy():
+        i, j = b.load(i_slot), b.load(j_slot)
+        digit_bb = f.fn.append_basic_block("digit")
+        plain_bb = f.fn.append_basic_block("plain")
+        next_bb = f.fn.append_basic_block("next")
+        b.cbranch(is_digit_at(i), digit_bb, plain_bb)
+        b.position_at_end(digit_bb)
+        second = b.load(b.gep(s, [b.add(i, I64(1))]))
+        b.store(b.add(b.sub(second, I8(0xA0)), I8(ord("0"))), b.gep(out, [j]))
+        b.store(b.add(i, I64(2)), i_slot)
+        b.branch(next_bb)
+        b.position_at_end(plain_bb)
+        b.store(b.load(b.gep(s, [i])), b.gep(out, [j]))
+        b.store(b.add(i, I64(1)), i_slot)
+        b.branch(next_bb)
+        b.position_at_end(next_bb)
+        b.store(b.add(j, I64(1)), j_slot)
+
+    f.while_(lambda: b.icmp_unsigned("!=", b.load(b.gep(s, [b.load(i_slot)])), I8(0)), copy)
+    b.store(I8(0), b.gep(out, [b.load(j_slot)]))
+    b.ret(out)
+    return f.fn
+
+
 RUNTIME_BUILDERS = {
+    "latin_digits": _build_latin_digits,
     "str_dup": _build_str_dup,
     "fmt_double": _build_fmt_double,
     "parse_int": _build_parse_int,

@@ -728,9 +728,11 @@ class CodeGenerator:
         """يحوّل نصاً إلى عدد/كسر وقت التشغيل، مع خطأ تشغيل عربي إن لم يكن النص رقماً أو تجاوز المدى."""
         text = self.require_str(str_val, node)
         b = self.builder
+        # الأرقام الهندية (٠–٩) تُقبل كالغربية؛ رسائل الخطأ تعرض النص كما كتبه صاحبه
+        digits = b.call(self.runtime("latin_digits"), [text])
         if target == "int":
             out_slot = self.alloca(I64, name="parsed_int")
-            status = b.call(self.runtime("parse_int"), [text, out_slot])
+            status = b.call(self.runtime("parse_int"), [digits, out_slot])
             self.emit_runtime_error_if(
                 b.icmp_signed("==", status, I32(PARSE_INVALID)), node,
                 "لا يمكن تحويل النص '%s' إلى عدد", [text],
@@ -746,7 +748,7 @@ class CodeGenerator:
         junk_slot = self.alloca(I8, name="parse_junk")
         # "%c" بعد الرقم يلتقط أي حرف زائد: النص صالح فقط إذا طابق الرقم وحده (مع فراغات حوله)
         fmt = self.string_pool.get_global_string_ptr(b, "%lf %c")
-        matched = b.call(sscanf, [text, fmt, out_slot, junk_slot])
+        matched = b.call(sscanf, [digits, fmt, out_slot, junk_slot])
         self.emit_runtime_error_if(
             b.icmp_signed("!=", matched, I32(1)), node,
             "لا يمكن تحويل النص '%s' إلى كسر", [text],
@@ -991,7 +993,8 @@ class CodeGenerator:
             # مقارنة بالهوية: هل هما الخانة نفسها؟
             return b.icmp_unsigned(op, left_val, right_val, name="ptr_cmp_tmp"), "bool"
 
-        if left_type == "str" and right_type == "str" and op in ("==", "!="):
+        if left_type == "str" and right_type == "str" and op in ("==", "!=", "<", ">", "<=", ">="):
+            # الترتيب بترتيب بايتات UTF-8، وهو ترتيب نقاط الترميز نفسه (لا ترتيب معجمي عربي)
             self.require_str(left_val, node)
             self.require_str(right_val, node)
             b = self.builder
@@ -2268,6 +2271,8 @@ class CodeGenerator:
                 return self.execute_range_loop(node)
 
             iter_val, iter_type = self.eval_expr(node.iterable_expr)
+            if iter_type == "str":
+                return self.execute_string_loop(node, iter_val)
             if not (isinstance(iter_type, tuple) and iter_type[0] in ("array", "list", "dict")):
                 raise self.error(
                     f"لا يمكن التكرار على النوع '{type_to_arabic(iter_type)}'", node.iterable_expr,
@@ -2342,6 +2347,54 @@ class CodeGenerator:
             self.builder.branch(loop_cond_bb)
 
             self.builder.position_at_end(loop_after_bb)
+
+    def execute_string_loop(self, node, str_val):
+        """لكل ح في نص: يمر على حروف النص (نقاط ترميز) مرة واحدة، بموضع بايت يتقدم حرفاً حرفاً."""
+        text = self.require_str(str_val, node.iterable_expr)
+        b = self.builder
+        pos = self.alloca(I64, name="str_pos")
+        b.store(I64(0), pos)
+        if self.shadow_path:
+            self.shadow_compare(node, "sem_item_type", "char", "var_mismatch")
+        item_alloc = self.new_var_slot(I32, node.item_name)
+        self.symbol_table.set(node.item_name, item_alloc, "char")
+
+        cond_bb = self.current_func.append_basic_block("str_cond")
+        body_bb = self.current_func.append_basic_block("str_body")
+        step_bb = self.current_func.append_basic_block("str_step")
+        skip_bb = self.current_func.append_basic_block("str_skip")
+        after_bb = self.current_func.append_basic_block("str_after")
+        b.branch(cond_bb)
+
+        b.position_at_end(cond_bb)
+        at = b.gep(text, [b.load(pos)])
+        b.cbranch(b.icmp_unsigned("==", b.load(at), I8(0)), after_bb, body_bb)
+
+        b.position_at_end(body_bb)
+        b.store(b.call(self.runtime("utf8_decode"), [at]), item_alloc)
+        self.loop_stack.append((step_bb, after_bb))
+        for stmt in node.body:
+            r = self.execute_statement(stmt)
+            if r in ("RETURN", "BREAK", "CONTINUE"):
+                break
+        self.loop_stack.pop()
+        if not self.builder.block.is_terminated:
+            self.builder.branch(step_bb)
+
+        # الحرف التالي: بايت واحد على الأقل، ثم بايتات التتمة (10xxxxxx) إن وُجدت
+        b = self.builder
+        b.position_at_end(step_bb)
+        b.store(b.add(b.load(pos), I64(1)), pos)
+        b.branch(skip_bb)
+        b.position_at_end(skip_bb)
+        more_bb = self.current_func.append_basic_block("str_more")
+        nxt = b.load(b.gep(text, [b.load(pos)]))
+        b.cbranch(b.icmp_unsigned("==", b.and_(nxt, I8(0xC0)), I8(0x80)), more_bb, cond_bb)
+        b.position_at_end(more_bb)
+        b.store(b.add(b.load(pos), I64(1)), pos)
+        b.branch(skip_bb)
+
+        b.position_at_end(after_bb)
 
     def execute_range_loop(self, node):
         """لكل ع في مدى(البداية, النهاية[, الخطوة]): عدّاد صحيح من البداية إلى ما قبل النهاية."""

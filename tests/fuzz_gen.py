@@ -690,6 +690,48 @@ class Gen:
         finally:
             self.r = main_r
 
+    def text_features(self):
+        """
+        ترتيب النصوص (بنقاط الترميز، وهو ترتيب بايثون نفسه)، لكل على حروف نص، والأرقام الهندية في عدد() و كسر().
+        القسم يُلحق بآخر البرنامج وله مولّد عشوائي خاص، فلا يغيّر ما تولّده البذور قبله.
+        """
+        main_r, self.r = self.r, random.Random(self.seed * 15485863 + 5)
+        r = self.r
+        try:
+            hindi = "٠١٢٣٤٥٦٧٨٩"
+            for _ in range(r.randint(2, 5)):
+                c = r.random()
+                if c < 0.35:
+                    a, pa = self.str_e(1)
+                    b, pb = self.str_e(1)
+                    op = r.choice(["<", ">", "<=", ">="])
+                    self.emit(0, f'اطبع({a} {op} {b}, " ", {b} {op} {a})', f'out({pa} {op} {pb}, " ", {pb} {op} {pa})')
+                elif c < 0.7:
+                    text, ptext = self.str_e(1)
+                    count, built, letter = self.name("عد"), self.name("مبني"), self.name("حر")
+                    target = r.choice(list("ابتمXyabc ,9"))
+                    self.emit(0, f"{count} = 0", f"{count} = 0")
+                    self.emit(0, f'{built} = ""', f'{built} = ""')
+                    self.emit(0, f"لكل {letter} في {text}:", f"for {letter} in {ptext}:")
+                    self.emit(1, f"اذا {letter} == '{target}':", f"if {letter} == '{target}':")
+                    self.emit(2, f"{count} += 1", f"{count} += 1")
+                    if r.random() < 0.3:
+                        self.emit(2, "تجاوز", "continue")
+                    self.emit(1, f'{built} = "" .. {letter} .. {built}', f"{built} = cat({letter}, {built})")
+                    self.emit(0, f'اطبع({count}, " ", {built})', f'out({count}, " ", {built})')
+                else:
+                    value = r.choice([0, 7, 45, 1203, 99999])
+                    digits = "".join(hindi[int(d)] if r.random() < 0.8 else d for d in str(value))
+                    e, pe = self.int_e(1)
+                    if r.random() < 0.6:
+                        sign = r.choice(["", "-"])
+                        self.emit(0, f'اطبع(عدد("{sign}{digits}") + {e})', f'out(add(int("{sign}{digits}"), {pe}))')
+                    else:
+                        frac = hindi[r.randrange(10)] + hindi[5]
+                        self.emit(0, f'اطبع(كسر("{digits}.{frac}"))', f'out(float("{digits}.{frac}"))')
+        finally:
+            self.r = main_r
+
     def pointers(self):
         """
         قسم المؤشرات: خانات أعداد بأسماء متعددة، قائمة مرتبطة، مؤشرات في قائمة، مؤشر إلى قائمة، دوال
@@ -893,6 +935,7 @@ class Gen:
             self.stmt(0, 2)
         self.aug_targets()
         self.pointers()
+        self.text_features()
         for kind in self.vars:
             for v in self.vars[kind]:
                 self.emit(0, f"اطبع({v})", f"out({v})")

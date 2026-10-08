@@ -17,7 +17,7 @@ import copy
 import re
 
 from .diagnostics import (
-    CompilerError, PHASE_SEMANTIC, SEVERITY_WARNING, did_you_mean, suggest_similar
+    CompilerError, PHASE_SEMANTIC, SEVERITY_WARNING, did_you_mean, suggest_similar, normalize_arabic,
 )
 from .symbol_table import SymbolTable, Symbol
 from .lang_types import (
@@ -303,8 +303,9 @@ class SemanticAnalyzer:
         return names
 
     def callable_names(self):
+        """كل ما يُستدعى بأقواس: دوال الملف وهياكله، والمدمجات."""
         scope = self.current_scope
-        return list(scope.functions.keys()) + list(scope.structs.keys())
+        return list(scope.functions.keys()) + list(scope.structs.keys()) + list(BUILTINS.keys())
 
     def undefined_name_error(self, name, node, column=None):
         scope = self.current_scope
@@ -322,8 +323,11 @@ class SemanticAnalyzer:
                 hint=f"لإنشاء كائن من الهيكل اكتب {name}(...).",
                 length=length, column=column,
             )
+        # مع المتغيرات: دالة أو هيكل أو مدمجة تطابق الاسم بعد التطبيع (إطبع ← اطبع)
+        wanted = normalize_arabic(name)
+        same_callables = [c for c in self.callable_names() if normalize_arabic(c) == wanted]
         hint = did_you_mean(
-            name, self.visible_variable_names(),
+            name, self.visible_variable_names() + same_callables,
             extra="تأكد من تعريف المتغير (بإسناد قيمة له) قبل استخدامه، ومن كتابة اسمه بشكل صحيح.",
         )
         return self.make_error(
@@ -469,7 +473,10 @@ class SemanticAnalyzer:
         if kind not in forms:
             self.raise_error(
                 f"النوع '{base}' لا يأخذ أنواع عناصر بين قوسين", node,
-                hint="الأقواس للحاويات والمؤشرات فقط: قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]   مؤشر[عدد]",
+                hint=did_you_mean(
+                    base, [name for name, internal in ARABIC_TYPES.items() if internal in forms],
+                    extra="الأقواس للحاويات والمؤشرات فقط: قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]   مؤشر[عدد]",
+                ),
                 length=len(base), column=column,
             )
 
@@ -685,13 +692,29 @@ class SemanticAnalyzer:
             node, hint=hint,
         )
 
-    def check_assignable(self, target, val_type, node, message, hint=None):
+    @staticmethod
+    def none_typed_hint(holder, val_type):
+        """
+        موضع بدأ بـ لاشيء بلا نوع (فنوعه «لاشيء») ثم أُسندت إليه قيمة من نوع آخر: التلميح يقترح
+        التصريح بالنوع بالصيغة التي تناسب الموضع (متغير، قائمة، قاموس، حقل هيكل).
+        """
+        wanted = type_to_source(val_type) or "النوع"
+        if holder and holder[0] == "list":
+            return f"صرّح بنوع عناصر القائمة عند تعريفها، مثل: الاسم قائمة[{wanted}] = [لاشيء]"
+        if holder and holder[0] == "dict":
+            key = type_to_source(holder[1]) or "نص"
+            return f"صرّح بنوع قيم القاموس عند تعريفه، مثل: الاسم قاموس[{key}, {wanted}] = {{...}}"
+        if holder and holder[0] == "field":
+            return f"اكتب نوع الحقل في تعريف الهيكل، مثل: {holder[1]} {wanted} = لاشيء"
+        return f"صرّح بالنوع عند تعريف المتغير، مثل: الاسم {wanted} = لاشيء"
+
+    def check_assignable(self, target, val_type, node, message, hint=None, holder=None):
         if is_assignable(target, val_type):
             return
+        if hint is None and target == "none" and is_pointer(val_type):
+            hint = self.none_typed_hint(holder, val_type)
         if hint is None:
             hint = self.struct_mismatch_hint(target, val_type) or self.pointer_mismatch_hint(target, val_type)
-        if hint is None and target == "none" and is_pointer(val_type):
-            hint = f"صرّح بنوع المؤشر عند تعريفه، مثل: الاسم {type_to_source(val_type)} = لاشيء"
         if hint is None:
             if target == "int" and val_type == "float":
                 hint = "لا يوجد تحويل تلقائي من كسر إلى عدد."
@@ -793,15 +816,16 @@ class SemanticAnalyzer:
                 return "bool"
             if left_type == "char" and right_type == "char":
                 return "bool"
+            if left_type == "str" and right_type == "str":
+                return "bool"           # بترتيب نقاط الترميز (لا ترتيباً معجمياً عربياً)
             if left_type != right_type:
                 self.raise_error(
                     f"لا يمكن مقارنة أنواع مختلفة '{type_to_arabic(left_type)}' و '{type_to_arabic(right_type)}'",
                     node, length=oplen,
                 )
-            hint = "مقارنة النصوص بالترتيب غير مدعومة؛ استخدم == أو !=." if left_type == "str" else None
             self.raise_error(
                 f"المقارنة '{op}' غير مدعومة للنوع '{type_to_arabic(left_type)}'",
-                node, hint=hint, length=oplen,
+                node, length=oplen,
             )
 
         # العمليات الحسابية
@@ -1125,6 +1149,7 @@ class SemanticAnalyzer:
                 self.check_assignable(
                     container_type[1], val_type, node.value_expr,
                     f"نوع القيمة '{type_to_arabic(val_type)}' لا يطابق نوع عناصر القائمة '{type_to_arabic(container_type[1])}'",
+                    holder=("list",),
                 )
                 return None
             elif kind == "dict":
@@ -1137,6 +1162,7 @@ class SemanticAnalyzer:
                 self.check_assignable(
                     expected_val_type, val_type, node.value_expr,
                     f"نوع القيمة '{type_to_arabic(val_type)}' لا يطابق نوع قيم القاموس '{type_to_arabic(expected_val_type)}'",
+                    holder=("dict", container_type[1]),
                 )
                 return None
 
@@ -1311,9 +1337,11 @@ class SemanticAnalyzer:
                 elem_type = iter_type[1]
             elif isinstance(iter_type, tuple) and iter_type[0] == "dict":
                 elem_type = iter_type[1]
+            elif iter_type == "str":
+                elem_type = "char"      # حروف النص بالترتيب (نقاط ترميز)
             else:
-                hint = "لا يمكن التكرار على النصوص حالياً." if iter_type == "str" else \
-                       "التكرار متاح للمصفوفات والقوائم (عناصرها) والقواميس (مفاتيحها) و مدى(البداية, النهاية)."
+                hint = ("التكرار متاح للمصفوفات والقوائم (عناصرها) والقواميس (مفاتيحها) والنصوص (حروفها) "
+                        "و مدى(البداية, النهاية).")
                 self.report(
                     f"لا يمكن التكرار على النوع '{type_to_arabic(iter_type)}'",
                     node.iterable_expr, hint=hint,
@@ -1763,6 +1791,7 @@ class SemanticAnalyzer:
             field_type, val_type, node.value_expr,
             f"نوع القيمة '{type_to_arabic(val_type)}' لا يطابق نوع الحقل '{node.field_name}' "
             f"وهو '{type_to_arabic(field_type)}'",
+            holder=("field", node.field_name),
         )
         return None
 
