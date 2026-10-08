@@ -12,7 +12,7 @@ from .ast_nodes import (
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode, DerefAssignNode,
     GlobalDeclNode, ImportNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
-    FuncDefNode, ReturnNode, FuncCallNode
+    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
 from .builtin_funcs import BUILTINS, is_keyword_builtin
@@ -176,6 +176,30 @@ class Parser:
             raise self.error("تعريف حقل غير صالح داخل الهيكل", end, hint=field_hint)
         return StructFieldNode(name_tok.value, type_expr, default, line=name_tok.line, column=name_tok.column)
 
+    def parse_signature(self, sig_hint):
+        """الاسم(المعامل النوع, ...) نوع_الإرجاع — يرجع (رمز الاسم، المعاملات، نوع الإرجاع)."""
+        func_name_tok = self.consume(TOKEN_IDENT, what="اسم الدالة بعد 'داله'", hint=sig_hint)
+        self.consume(TOKEN_OP, "(", hint=sig_hint)
+        params = []
+        if not self.is_op(")"):
+            while True:
+                param_name_tok = self.consume(TOKEN_IDENT, what="اسم المعامل", hint=sig_hint)
+                param_type = self.parse_type(
+                    f"نوع المعامل '{param_name_tok.value}'",
+                    hint="كل معامل يُكتب هكذا: الاسم النوع — مثال: داله جمع(أ عدد, ب عدد) عدد:",
+                )
+                params.append((param_name_tok.value, param_type))
+                if self.is_punct(","):
+                    self.consume(TOKEN_PUNCT, ",")
+                else:
+                    break
+        self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق قوس المعاملات؟")
+        ret_type = self.parse_type(
+            "نوع الإرجاع بعد ')'",
+            hint="اكتب نوع الإرجاع (مثل: عدد، نص، قائمة[عدد]، فراغ) ثم ':'.",
+        )
+        return func_name_tok, params, ret_type
+
     def is_punct(self, value):
         tok = self.peek()
         return bool(tok and tok.type == TOKEN_PUNCT and tok.value == value)
@@ -308,7 +332,7 @@ class Parser:
         # خاص داله ... / خاص هيكل ... / خاص ثابت ...  (كلمة سياقية: تبقى اسماً عادياً في غير هذا الموضع)
         if tok.type == TOKEN_IDENT and tok.value == "خاص":
             nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
-            if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value in ("داله", "هيكل", "ثابت"):
+            if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value in ("داله", "هيكل", "ثابت", "خارجي"):
                 self.consume(TOKEN_IDENT, "خاص")
                 node = self._parse_statement()
                 node.private = True
@@ -355,31 +379,33 @@ class Parser:
             t = self.consume(TOKEN_IDENT, "تجاوز")
             return ContinueNode(line=t.line, column=t.column)
 
+        # خارجي "مكتبة" داله الاسم(المعامل النوع, ...) نوع_الإرجاع باسم "اسم_C"
+        if tok.type == TOKEN_IDENT and tok.value == "خارجي":
+            extern_hint = 'الصيغة: خارجي "المكتبة" داله الاسم(المعامل النوع, ...) نوع_الإرجاع باسم "اسم_الدالة_في_C"'
+            t_extern = self.consume(TOKEN_IDENT, "خارجي")
+            library = None
+            if self.peek() and self.peek().type == TOKEN_STRING:
+                library = self.consume(TOKEN_STRING).value
+            self.consume(TOKEN_IDENT, "داله", hint=extern_hint)
+            name_tok, params, ret_type = self.parse_signature(extern_hint)
+            c_name = None
+            if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "باسم":
+                self.consume(TOKEN_IDENT, "باسم")
+                c_tok = self.peek()
+                if c_tok is None or c_tok.type != TOKEN_STRING:
+                    raise self.error("متوقع اسم الدالة في C بين علامتي اقتباس بعد 'باسم'", c_tok or t_extern,
+                                     hint=extern_hint)
+                c_name = self.consume(TOKEN_STRING).value
+            if self.is_punct(":"):
+                raise self.error("الدالة الخارجية تصريح بلا جسم: لا ':' بعدها", self.peek(), hint=extern_hint)
+            return ExternFuncNode(name_tok.value, params, ret_type, library=library, c_name=c_name,
+                                  line=t_extern.line, column=t_extern.column)
+
         # تعريف دالة
         if tok.type == TOKEN_IDENT and tok.value == "داله":
             sig_hint = "الصيغة: داله الاسم(المعامل النوع, ...) نوع_الإرجاع:"
             t_func = self.consume(TOKEN_IDENT, "داله")
-            func_name_tok = self.consume(TOKEN_IDENT, what="اسم الدالة بعد 'داله'", hint=sig_hint)
-            self.consume(TOKEN_OP, "(", hint=sig_hint)
-            params = []
-            if not self.is_op(")"):
-                while True:
-                    param_name_tok = self.consume(TOKEN_IDENT, what="اسم المعامل", hint=sig_hint)
-                    param_type = self.parse_type(
-                        f"نوع المعامل '{param_name_tok.value}'",
-                        hint="كل معامل يُكتب هكذا: الاسم النوع — مثال: داله جمع(أ عدد, ب عدد) عدد:",
-                    )
-                    params.append((param_name_tok.value, param_type))
-                    if self.is_punct(","):
-                        self.consume(TOKEN_PUNCT, ",")
-                    else:
-                        break
-            self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق قوس المعاملات؟")
-
-            ret_type = self.parse_type(
-                "نوع الإرجاع بعد ')'",
-                hint="اكتب نوع الإرجاع (مثل: عدد، نص، قائمة[عدد]، فراغ) ثم ':'.",
-            )
+            func_name_tok, params, ret_type = self.parse_signature(sig_hint)
             self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الدالة؟")
 
             body = self.parse_block(f"الدالة '{func_name_tok.value}'")

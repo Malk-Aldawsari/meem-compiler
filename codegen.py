@@ -26,7 +26,7 @@ from .ast_nodes import (
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode, DerefAssignNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
-    FuncDefNode, ReturnNode, FuncCallNode
+    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode,
 )
 from .diagnostics import (
     CompilerError, PHASE_CODEGEN, PHASE_INTERNAL, MAX_SNIPPET_WIDTH, did_you_mean, display_names,
@@ -156,6 +156,8 @@ class CodeGenerator:
         self.module_key = None
         self.module_tables = {}
         self.file_label = None
+        # الرموز الخارجية المستدعاة: (اسم C، المكتبة) -> (عقدة التصريح، نص ملفها، اسم ملفها). تُفحص قبل التنفيذ
+        self.extern_uses = {}
 
         self.str_counter = 0
         self.loop_stack = []
@@ -363,6 +365,8 @@ class CodeGenerator:
         if from_t == "int" and to_t == "float":
             return self.builder.sitofp(val, DOUBLE)
         if from_t == "none" and to_t == "str":
+            return val
+        if from_t == "none" and to_t == "rawptr":
             return val
         if from_t == "none" and is_pointer(to_t):
             return ir.Constant(get_llvm_type(to_t), None)      # لاشيء: المؤشر الفارغ بنوع المؤشر
@@ -965,6 +969,8 @@ class CodeGenerator:
         def as_i8p(v, t):
             if t in ("str", "none"):
                 return v
+            if t == "rawptr":
+                return v
             if isinstance(t, tuple) and t[0] in ("dict", "ptr"):
                 return self.builder.bitcast(v, I8P)
             return None
@@ -995,7 +1001,7 @@ class CodeGenerator:
         if (left_type == "none" or right_type == "none") and op in ("==", "!="):
             return self.none_compare(left_val, left_type, right_val, right_type, op)
 
-        if is_pointer(left_type) and left_type == right_type and op in ("==", "!="):
+        if (is_pointer(left_type) or left_type == "rawptr") and left_type == right_type and op in ("==", "!="):
             # مقارنة بالهوية: هل هما الخانة نفسها؟
             return b.icmp_unsigned(op, left_val, right_val, name="ptr_cmp_tmp"), "bool"
 
@@ -1059,6 +1065,8 @@ class CodeGenerator:
         name = node.name
         func_data = self.symbol_table.get_function(name)
         fnode = func_data["node"]
+        if func_data.get("extern"):
+            return self.call_extern(node, fnode)
         if len(node.args) != len(fnode.params):
             raise self.error(
                 f"الدالة '{name}' تتطلب {len(fnode.params)} وسيطاً لكن مُرّر {len(node.args)}",
@@ -1071,6 +1079,133 @@ class CodeGenerator:
         arg_vals = [self.coerce(v, t, target, node)
                     for (v, t), target in zip(self.eval_all(node.args), arg_types)]
         return self.compile_and_call_function(name, arg_vals, arg_types, self.sem(node), node)
+
+    # ------------------------------------------------------------ الدوال الخارجية (FFI)
+
+    C_INT = {8: I8, 16: ir.IntType(16), 32: I32, 64: I64}
+
+    def c_llvm_type(self, spec):
+        kind = spec["c"]
+        if kind == "int":
+            return self.C_INT[spec["bits"]]
+        return {"double": DOUBLE, "float": ir.FloatType(), "bool": I8, "char32": I32,
+                "str": I8P, "rawptr": I8P, "void": VOID}[kind]
+
+    def call_extern(self, node, fnode):
+        """
+        استدعاء دالة من مكتبة C: القيم تُحوَّل إلى أنواع C في توقيعها (مع فحص المدى للأعداد الأصغر من 64 بت)،
+        والناتج يُحوَّل إلى نوع اللغة (والنص المرتجع يُنسخ).
+        """
+        signature = fnode.sem_extern
+        shown = display_names(f"'{node.name}'").strip("'")
+        b = self.builder
+        args = []
+        evaluated = self.eval_all(node.args)
+        for (val, vtype), spec, lang_type in zip(evaluated, signature["params"], signature["param_types"]):
+            val = self.coerce(val, vtype, lang_type, node)
+            kind = spec["c"]
+            b = self.builder
+            if kind == "int" and (spec["bits"] < 64 or not spec["signed"]):
+                if spec["signed"]:
+                    low, high = -(1 << (spec["bits"] - 1)), (1 << (spec["bits"] - 1)) - 1
+                else:
+                    low, high = 0, min((1 << spec["bits"]) - 1, (1 << 63) - 1)
+                out_of_range = b.or_(b.icmp_signed("<", val, I64(low)), b.icmp_signed(">", val, I64(high)))
+                self.emit_runtime_error_if(
+                    out_of_range, node,
+                    f"القيمة %lld خارج مدى النوع '{spec['written']}' للمعامل '{spec['name']}' "
+                    f"في الدالة الخارجية '{shown}'", [val],
+                )
+                b = self.builder
+                if spec["bits"] < 64:
+                    val = b.trunc(val, self.C_INT[spec["bits"]])
+            elif kind == "float":
+                val = b.fptrunc(val, ir.FloatType())
+            elif kind == "bool":
+                val = b.zext(val, I8)
+            elif kind == "str" and not spec.get("nullable"):
+                val = self.require_str(val, node)
+            args.append(val)
+
+        ret = signature["ret"]
+        fn_type = ir.FunctionType(self.c_llvm_type(ret), [self.c_llvm_type(spec) for spec in signature["params"]])
+        declared = self._externs.get(fnode.c_name) or next(
+            (f for f in self.module.functions if f.name == fnode.c_name), None)
+        if declared is None:
+            declared = self.extern(fnode.c_name, fn_type)
+        b = self.builder
+        callee = declared
+        if declared.function_type != fn_type:
+            # الرمز مصرَّح به بتوقيع آخر (دوال C التي يستعملها المجمّع نفسه): يُستدعى بتوقيع المستخدم
+            callee = b.bitcast(declared, fn_type.as_pointer())
+        self.extern_uses.setdefault((fnode.c_name, fnode.library), (fnode, self.source_code, self.file_label))
+        result = b.call(callee, args)
+
+        kind = ret["c"]
+        ret_type = signature["ret_type"]
+        if kind == "void":
+            return None, "void"
+        if kind == "int" and ret["bits"] < 64:
+            result = b.sext(result, I64) if ret["signed"] else b.zext(result, I64)
+        elif kind == "float":
+            result = b.fpext(result, DOUBLE)
+        elif kind == "bool":
+            result = b.icmp_unsigned("!=", result, I8(0))
+        elif kind == "str":
+            # نص C يُنسخ فوراً إلى نص للغة (NULL يصير لاشيء)؛ والمملوك يُحرَّر أصله بعد النسخ
+            is_null = b.icmp_unsigned("==", result, ir.Constant(I8P, None))
+            copy_bb = self.current_func.append_basic_block("ffi_copy")
+            done_bb = self.current_func.append_basic_block("ffi_str")
+            start_bb = b.block
+            b.cbranch(is_null, done_bb, copy_bb)
+            b.position_at_end(copy_bb)
+            copied = b.call(self.runtime("str_dup"), [result])
+            if ret.get("owned"):
+                b.call(self.extern("free", ir.FunctionType(VOID, [I8P])), [result])
+            b.branch(done_bb)
+            b.position_at_end(done_bb)
+            phi = b.phi(I8P, name="ffi_text")
+            phi.add_incoming(ir.Constant(I8P, None), start_bb)
+            phi.add_incoming(copied, copy_bb)
+            result = phi
+        return result, ret_type
+
+    def check_extern_symbols(self):
+        """
+        قبل التنفيذ: كل رمز خارجي مستدعى يجب أن يوجد فعلاً، وإلا أسقط الاستدعاء العملية كلها. المكتبة
+        المسمّاة تُحمَّل أولاً. الخطأ خطأ ترجمة عند سطر التصريح.
+        """
+        if not self.extern_uses:
+            return
+        import ctypes.util
+        binding.load_library_permanently("")        # رموز العملية نفسها (مكتبة C وما حُمّل معها)
+        loaded = {}
+        for (c_name, library), (fnode, source, file_label) in self.extern_uses.items():
+            def fail(message, hint):
+                return CompilerError(
+                    message, fnode.line, fnode.column, source, kind=PHASE_CODEGEN, hint=hint,
+                    length=len("خارجي"), file=file_label,
+                )
+            if library and library not in loaded:
+                looks_like_path = "/" in library or "\\" in library or ".so" in library or library.endswith(".dll")
+                path = library if looks_like_path else ctypes.util.find_library(library)
+                try:
+                    if path is None:
+                        raise RuntimeError("لم يجدها النظام بهذا الاسم")
+                    binding.load_library_permanently(path)
+                    loaded[library] = path
+                except RuntimeError as e:
+                    raise fail(
+                        f"المكتبة '{library}' المذكورة في تصريح الدالة الخارجية '{fnode.name}' غير موجودة "
+                        f"أو تعذّر تحميلها ({str(e).strip()})",
+                        "اكتب اسم المكتبة بلا البادئة lib ولا الامتداد (مثل \"m\")، أو مسار ملفها كاملاً.",
+                    ) from e
+            if not binding.address_of_symbol(c_name):
+                where = f"المكتبة '{library}' ولا في مكتبة C" if library else "مكتبة C"
+                raise fail(
+                    f"الرمز '{c_name}' غير موجود في {where} (تصريح الدالة الخارجية '{fnode.name}')",
+                    "تأكد من اسم الدالة في C بعد 'باسم'، ومن اسم المكتبة بعد 'خارجي'.",
+                )
 
     def compile_and_call_function(self, func_name, arg_vals, arg_types, ret_type_info, node=None):
         func_data = self.symbol_table.get_function(func_name)
@@ -1846,11 +1981,11 @@ class CodeGenerator:
             pfmt(f"لاشيء{nl}")
         elif val_type == "void":
             raise self.error("لا يمكن طباعة قيمة من النوع 'فراغ'", hint="الدالة المستدعاة لا تُرجع قيمة.")
-        elif is_pointer(val_type):
+        elif is_pointer(val_type) or val_type == "rawptr":
             # العنوان لا يُطبع (غير حتمي) والطباعة لا تتبع المؤشر: نص ثابت
             is_null = b.icmp_unsigned("==", val, ir.Constant(val.type, None))
             text = b.select(is_null, pool.get_global_string_ptr(b, "لاشيء"),
-                            pool.get_global_string_ptr(b, "<مؤشر>"))
+                            pool.get_global_string_ptr(b, "<مؤشر خام>" if val_type == "rawptr" else "<مؤشر>"))
             pfmt(f"%s{nl}", text)
         elif isinstance(val_type, tuple):
             kind = val_type[0]
@@ -1995,6 +2130,9 @@ class CodeGenerator:
                 if entry is None or not self.in_function:
                     raise self.error(f"لا يوجد متغير عام باسم '{name}' يمكن التصريح به هنا", node)
                 self.symbol_table.symbols[name] = entry    # الاسم المحلي يشير إلى المتغير العام نفسه
+
+        elif isinstance(node, ExternFuncNode):
+            self.symbol_table.define_function(node.name, {"node": node, "extern": True, "module": self.module_key})
 
         elif isinstance(node, FuncDefNode):
             self.symbol_table.define_function(node.name, {
@@ -2516,6 +2654,7 @@ class CodeGenerator:
             self.builder.ret(I32(0))
         self.alloca_builder.branch(self.main_body_bb)
 
+        self.check_extern_symbols()
         ir_text = str(self.module)
         if emit_ir_path:
             with open(emit_ir_path, "w", encoding="utf-8") as f:

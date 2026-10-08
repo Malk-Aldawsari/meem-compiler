@@ -25,6 +25,36 @@ ARABIC_TYPES = {
     "قائمة": "list",
     "مصفوفة": "array",
     "مؤشر": "ptr",
+    "مؤشر_خام": "rawptr",
+}
+
+# أنواع تُكتب في تواقيع الدوال الخارجية (خارجي) فقط: حجم القيمة في C. القيمة في اللغة «عدد» أو «كسر» أو «نص»،
+# وتُفحص وتُحوَّل عند الاستدعاء. الاسم -> (نوع اللغة، وصف نوع C)
+EXTERN_TYPES = {
+    "عدد": ("int", {"c": "int", "bits": 64, "signed": True}),
+    "عدد32": ("int", {"c": "int", "bits": 32, "signed": True}),
+    "عدد16": ("int", {"c": "int", "bits": 16, "signed": True}),
+    "عدد8": ("int", {"c": "int", "bits": 8, "signed": True}),
+    "طبيعي32": ("int", {"c": "int", "bits": 32, "signed": False}),
+    "طبيعي16": ("int", {"c": "int", "bits": 16, "signed": False}),
+    "طبيعي8": ("int", {"c": "int", "bits": 8, "signed": False}),
+    "حجم": ("int", {"c": "int", "bits": 64, "signed": False}),
+    "كسر": ("float", {"c": "double"}),
+    "كسر32": ("float", {"c": "float"}),
+    "منطقي": ("bool", {"c": "bool"}),
+    "رمز": ("char", {"c": "char32"}),
+    "نص": ("str", {"c": "str"}),
+    "نص_او_لاشيء": ("str", {"c": "str", "nullable": True}),
+    "نص_مملوك": ("str", {"c": "str", "owned": True}),
+    "مؤشر_خام": ("rawptr", {"c": "rawptr"}),
+    "فراغ": ("void", {"c": "void"}),
+}
+EXTERN_C_NAMES = {
+    "عدد": "int64_t", "عدد32": "int32_t", "عدد16": "int16_t", "عدد8": "int8_t",
+    "طبيعي32": "uint32_t", "طبيعي16": "uint16_t", "طبيعي8": "uint8_t", "حجم": "size_t",
+    "كسر": "double", "كسر32": "float", "منطقي": "bool", "رمز": "uint32_t (نقطة ترميز)",
+    "نص": "const char * (UTF-8، يُنسخ عند الإرجاع)", "نص_او_لاشيء": "const char * يقبل NULL (معامل)",
+    "نص_مملوك": "char * يُنسخ ثم يُحرَّر بـ free (إرجاع)", "مؤشر_خام": "void *", "فراغ": "void (إرجاع)",
 }
 
 INTERNAL_TO_ARABIC = {v: k for k, v in ARABIC_TYPES.items()}
@@ -105,6 +135,8 @@ def is_assignable(target, value):
         return True
     if is_pointer(target) and value == "none":
         return True            # لاشيء هو المؤشر الفارغ لأي مؤشر[ن]
+    if target == "rawptr" and value == "none":
+        return True            # ومؤشر C الخام الفارغ
     return False
 
 

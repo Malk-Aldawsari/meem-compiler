@@ -25,6 +25,7 @@ from .lang_types import (
     ARABIC_TYPES, UNKNOWN, DICT_KEY_TYPES, CONTAINER_KINDS,
     TYPE_SYNONYMS, type_to_arabic, is_numeric, is_aggregate_like, is_assignable,
     is_kind_spec, is_concrete, spec_matches, index_assign_is_array_form, type_to_source, is_pointer,
+    EXTERN_TYPES,
 )
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
 from .ast_nodes import (
@@ -33,7 +34,7 @@ from .ast_nodes import (
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
-    FuncDefNode, ReturnNode, FuncCallNode
+    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode
 )
 
 
@@ -86,6 +87,7 @@ class SemanticAnalyzer:
         self.defining_struct = None     # الهيكل الذي يُحلَّل نوع أحد حقوله الآن
         self.struct_table = {}          # اسم الهيكل -> تخطيطه؛ يُعلَّق على كل تعريف ليقرأه المولّد
         # برنامج متعدد الملفات (modules.Program): لكل وحدة نطاقها الأعلى ونصها. None لبرنامج من ملف واحد
+        self.allow_ffi = True           # --no-ffi: تصريح «خارجي» خارج المكتبة القياسية خطأ
         self.program = None
         self.module = None
         self.contexts = {}              # مفتاح الوحدة -> {"module", "scope", "assigned"}
@@ -788,8 +790,8 @@ class SemanticAnalyzer:
             return declared
         if declared == "float" and val_type == "int":
             return "float"
-        if declared == "str" and val_type == "none":
-            return "str"
+        if declared in ("str", "rawptr") and val_type == "none":
+            return declared
         hint = None
         if declared == "int" and val_type == "float":
             hint = "لا يوجد تحويل تلقائي من كسر إلى عدد."
@@ -991,7 +993,7 @@ class SemanticAnalyzer:
     def visit_ConcatNode(self, node):
         for part in node.parts:
             p_type = self.analyze_value(part)
-            if is_pointer(p_type):
+            if is_pointer(p_type) or p_type == "rawptr":
                 self.raise_error(
                     "لا يمكن دمج مؤشر في نص", part,
                     hint="ادمج محتوى(المؤشر) لا المؤشر نفسه.",
@@ -2001,6 +2003,88 @@ class SemanticAnalyzer:
             )
         return None
 
+    def visit_ExternFuncNode(self, node):
+        """خارجي "m" داله جذر(س كسر) كسر باسم "sqrt": دالة من مكتبة C بتوقيع أنواعه أنواع C."""
+        name = node.name
+        if self.current_func is not None:
+            self.raise_error("تصريح 'خارجي' في المستوى الأعلى من الملف فقط، لا داخل دالة", node,
+                             length=len("خارجي"))
+        if not self.allow_ffi and not (self.module is not None and self.module.is_std):
+            self.raise_error(
+                "تصريح 'خارجي' ممنوع بالخيار --no-ffi", node,
+                hint="الدوال الخارجية تُستدعى بلا فحص من المجمّع لما تفعله؛ استعمل وحدات المكتبة القياسية، "
+                     "أو شغّل بلا --no-ffi إن كنت تثق بالبرنامج.",
+                length=len("خارجي"),
+            )
+        scope = self.current_scope
+        if scope.contains_function(name) or scope.contains_struct(name):
+            self.raise_error(f"الاسم '{name}' معرَّف بالفعل", node, length=len("خارجي"))
+        self.warn_builtin_name(name, node, "الدالة")
+
+        def c_type(texpr, what, is_return):
+            text = str(texpr)
+            entry = None if getattr(texpr, "args", ()) else EXTERN_TYPES.get(text)
+            bad = None
+            if entry is None:
+                bad = "لا يُمرَّر إلى C"
+            elif entry[1]["c"] == "void" and not is_return:
+                bad = "للإرجاع فقط"
+            elif entry[1].get("owned") and not is_return:
+                bad = "للإرجاع فقط"
+            elif entry[1].get("nullable") and is_return:
+                bad = "للمعاملات فقط (الإرجاع من النوع 'نص' يقبل NULL أصلاً ويصير لاشيء)"
+            if bad:
+                self.raise_error(
+                    f"النوع '{text}' في {what} للدالة الخارجية '{name}': {bad}", node,
+                    hint="أنواع تواقيع الدوال الخارجية: " + "، ".join(EXTERN_TYPES),
+                    length=len(text), column=getattr(texpr, "column", None),
+                )
+            return entry
+
+        seen, lang_types, c_params = [], [], []
+        for pname, ptype in node.params:
+            if pname in seen:
+                self.raise_error(f"اسم المعامل '{pname}' مكرر في الدالة '{name}'", node)
+            seen.append(pname)
+            lang_type, spec = c_type(ptype, f"المعامل '{pname}'", is_return=False)
+            lang_types.append(lang_type)
+            c_params.append(dict(spec, name=pname, written=str(ptype)))
+        ret_lang, ret_spec = c_type(node.return_type, "نوع الإرجاع", is_return=True)
+        # الشجرة المنوَّعة: توقيع C للمولّد
+        node.sem_extern = {"params": c_params, "ret": dict(ret_spec, written=str(node.return_type)),
+                           "param_types": tuple(lang_types), "ret_type": ret_lang}
+        scope.define_function(name, {
+            "node": node, "extern": True, "param_specs": lang_types, "ret_type": ret_lang, "instances": {},
+            "module": self.module.key if self.module is not None else None,
+        })
+        return None
+
+    def analyze_extern_call(self, node, info):
+        name = node.name
+        fnode = info["node"]
+        specs = info["param_specs"]
+        arg_types = [self.analyze_expected(a, spec) for a, spec in zip(node.args, list(specs) + [None] * len(node.args))]
+        if len(node.args) != len(specs):
+            sig = "، ".join(f"{p} {t}" for p, t in fnode.params)
+            need = ("لا تتطلب أي وسيط" if not specs else
+                    "تتطلب " + noun_phrase(len(specs), "وسيطاً واحداً", "وسيطين", "وسطاء", "وسيطاً"))
+            got = ("لم يُمرَّر أي وسيط" if not node.args else
+                   "مُرّر " + noun_phrase(len(node.args), "وسيط واحد", "وسيطان", "وسطاء", "وسيطاً"))
+            self.raise_error(
+                f"الدالة '{name}' {need} لكن {got}", node,
+                hint=f"التصريح: خارجي داله {NAME_DISPLAY.get(name, name)}({sig}) {fnode.return_type}",
+                length=len(name),
+            )
+        for (pname, ptype), spec, at, arg in zip(fnode.params, specs, arg_types, node.args):
+            if at != UNKNOWN and not is_assignable(spec, at):
+                hint = "لا يوجد تحويل تلقائي من كسر إلى عدد." if (spec == "int" and at == "float") else None
+                self.raise_error(
+                    f"الوسيط للمعامل '{pname}' في الدالة الخارجية '{name}' يجب أن يكون من النوع "
+                    f"'{type_to_arabic(spec)}' ({ptype}) لكن مُرّر '{type_to_arabic(at)}'",
+                    arg, hint=hint,
+                )
+        return info["ret_type"]
+
     def always_returns(self, stmts):
         for s in stmts:
             if isinstance(s, ReturnNode):
@@ -2197,6 +2281,8 @@ class SemanticAnalyzer:
     def analyze_call(self, node):
         name = node.name
         info = self.current_scope.get_function(name)
+        if info.get("extern"):
+            return self.analyze_extern_call(node, info)
         fnode = info["node"]
         params = fnode.params
 

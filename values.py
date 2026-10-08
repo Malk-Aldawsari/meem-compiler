@@ -74,6 +74,8 @@ def get_llvm_type(vtype):
         return ir.IntType(32)
     elif vtype == 'none':
         return ir.PointerType(ir.IntType(8))
+    elif vtype == 'rawptr':
+        return ir.PointerType(ir.IntType(8))        # مؤشر C خام (void *): معتم، لا يُفك
     elif vtype == 'void':
         return ir.VoidType()
 

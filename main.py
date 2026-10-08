@@ -38,6 +38,7 @@ USAGE = """خطأ: يرجى تحديد الملف المصدر. مثال:
   --full-buffered  عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب (أسرع قليلاً للمخرجات الضخمة)
   --wrap-overflow   التفاف ناتج + و - و * عند تجاوز حدود 64 بت، بدل إيقاف البرنامج بخطأ تشغيل (الافتراضي)
   --debug-mem       كشف أخطاء المؤشرات وقت التشغيل: التحرير المزدوج، الاستعمال بعد التحرير، وتقرير بما لم يُحرَّر
+  --no-ffi          رفض أي تصريح «خارجي» (دالة من مكتبة C) خارج المكتبة القياسية
   --strict     معاملة كل تحذير كخطأ يمنع التنفيذ
   --fix        كتابة نسخة من الملف بالصيغ الجديدة بدل القديمة في ملف مجاور (اسم_مصحح.م)؛ الأصل لا يُمسّ
   --check      فحص الملف (لفظياً ونحوياً ودلالياً) دون تنفيذه؛ رمز الخروج 0 إن خلا من الأخطاء و2 إن وُجدت
@@ -132,12 +133,14 @@ def read_source(source_file):
         sys.exit(EXIT_COMPILE_ERROR)
 
 
-def check_source(code_text, file_name, as_json, strict=False):
+def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True):
     """--check: يحلل الكود دون توليد كود أو تنفيذ، ويرجع رمز الخروج."""
     errors, warnings = [], []
     try:
         program = load_program(file_name, code_text)
-        errors, warnings = SemanticAnalyzer(code_text).analyze_program(program)
+        analyzer = SemanticAnalyzer(code_text)
+        analyzer.allow_ffi = allow_ffi
+        errors, warnings = analyzer.analyze_program(program)
     except CompilationFailed as e:
         errors, warnings = e.errors, e.warnings
     except CompilerError as e:
@@ -189,6 +192,7 @@ def run():
     # كشف تجاوز الأعداد مفعّل افتراضياً (--check-overflow مقبول للتوافق ولا أثر له)
     check_overflow = "--wrap-overflow" not in args
     debug_mem = "--debug-mem" in args
+    allow_ffi = "--no-ffi" not in args
     as_json = "--json" in args
     strict = "--strict" in args
     positional = [a for a in args if not a.startswith("--")]
@@ -221,7 +225,7 @@ def run():
 
     if "--check" in args and "--stdin" in args:
         name = positional[0] if positional else "<stdin>"
-        sys.exit(check_source(sys.stdin.read(), name, as_json, strict))
+        sys.exit(check_source(sys.stdin.read(), name, as_json, strict, allow_ffi))
 
     if not positional:
         print(USAGE)
@@ -239,7 +243,7 @@ def run():
         sys.exit(fix_file(source_file, code_text))
 
     if "--check" in args:
-        sys.exit(check_source(code_text, source_file, as_json, strict))
+        sys.exit(check_source(code_text, source_file, as_json, strict, allow_ffi))
 
     try:
         # 1 + 2. التحليل اللفظي والنحوي للملف وكل ما يستورده، وحلّ الأسماء بين الوحدات
@@ -247,6 +251,7 @@ def run():
 
         # 3. التحليل الدلالي وفحص الأنواع (يجمع كل الأخطاء ثم يعرضها معاً)
         analyzer = SemanticAnalyzer(code_text)
+        analyzer.allow_ffi = allow_ffi
         errors, warnings = analyzer.analyze_program(program)
         warnings = dedupe_diagnostics(warnings)
         if strict:

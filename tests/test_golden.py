@@ -34,7 +34,7 @@ UPDATE = os.environ.get("UPDATE_GOLDEN") == "1"
 TIMEOUT_SECONDS = 60
 
 # مجلدات برامجها تختبر رسائل الأخطاء والتحذيرات، فلا تُشغَّل مع --strict
-WARNINGS_EXPECTED_DIRS = ("اخطاء", "امان", "دقة", "فحص", "متعدد")
+WARNINGS_EXPECTED_DIRS = ("اخطاء", "امان", "دقة", "فحص", "متعدد", "خارجي")
 # برامج ميزات تحذيراتها مقصودة (المسار نسبةً إلى programs/ بلا امتداد)
 WARNINGS_EXPECTED = {
     "انواع/هياكل_صيغة_قديمة",

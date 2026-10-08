@@ -13,13 +13,14 @@
 """
 
 from .builtin_funcs import BUILTINS
-from .lang_types import ARABIC_TYPES, type_to_arabic
+from .lang_types import ARABIC_TYPES, EXTERN_TYPES, EXTERN_C_NAMES, type_to_arabic
 from . import lexer
 
 LANGUAGE_INFO_VERSION = 2      # 2: الوحدات (استورد، باسم، خاص) والميزتان modules و list-module
 
 # ما يدعمه سطر الأوامر مما يعتمد عليه المحرر (يتحقق منه قبل استعمال الخيار)
-FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-mem", "modules", "list-module")
+FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-mem", "modules", "list-module",
+            "ffi", "no-ffi")
 
 
 class Keyword:
@@ -50,8 +51,11 @@ KEYWORDS = [
             contextual=True),
     Keyword("استورد", "declaration",
             "استيراد وحدة أو ملف:  استورد رياضيات   أو   استورد \"ادوات/نصوص\"   (في أول الملف)"),
-    Keyword("باسم", "declaration", "اسم مؤهَّل للوحدة المستوردة:  استورد مكتبه باسم م   ثم   م.دالة(...)",
+    Keyword("باسم", "declaration",
+            "اسم مؤهَّل للوحدة المستوردة:  استورد مكتبه باسم م   ثم   م.دالة(...)؛ واسم الدالة في C بعد تصريح خارجي",
             contextual=True),
+    Keyword("خارجي", "definition",
+            "تصريح دالة من مكتبة C:  خارجي \"m\" داله جذر(س كسر) كسر باسم \"sqrt\"   (بلا جسم)"),
     Keyword("خاص", "declaration", "قبل تعريف دالة أو هيكل أو ثابت: لا يراه من يستورد الملف:  خاص داله مساعدة(...)",
             contextual=True),
     Keyword("و", "logic", "صواب إن تحقق الطرفان (لا يُقيَّم الأيمن إن كان الأيسر خطاء)"),
@@ -73,6 +77,7 @@ CONSTANTS = [
 ]
 
 TYPE_DESCRIPTIONS = {
+    "مؤشر_خام": "مؤشر من مكتبة C (void *): يُخزَّن ويُمرَّر ويُقارن بـ لاشيء، ولا يُفك ولا يُحرَّر بـ حرر",
     "نص": "نص بين علامتي تنصيص مزدوجتين",
     "رمز": "حرف واحد بين علامتي تنصيص مفردتين",
     "عدد": "عدد صحيح (64 بت)",
@@ -161,6 +166,8 @@ def describe_language():
             {"form": "مصفوفة[نوع_العناصر, الحجم]", "example": "جدول مصفوفة[عدد, 3] = [1, 2, 3]"},
             {"form": "مؤشر[نوع_ما_يشير_إليه]", "example": "م مؤشر[عدد] = جديد(42)"},
         ],
+        # أنواع تواقيع الدوال الخارجية (خارجي) وما يقابلها في C
+        "extern_types": [{"word": word, "c_type": EXTERN_C_NAMES[word]} for word in EXTERN_TYPES],
         "constants": [dict(item) for item in CONSTANTS],
         "builtins": _builtins(),
         "operators": _operators(),

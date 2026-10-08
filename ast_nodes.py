@@ -247,6 +247,19 @@ class FuncDefNode(ASTNode):
         # الأنواع، وعلى كل تعبير فيها نوعه النهائي (sem_type). مولّد الكود يولّد من هذه النسخة.
         self.instances = {}
 
+class ExternFuncNode(ASTNode):
+    """
+    خارجي "m" داله جذر(س كسر) كسر باسم "sqrt"
+    تصريح دالة من مكتبة C: توقيع بلا جسم. library: اسم المكتبة أو None (مكتبة C)، c_name: اسم الرمز في C.
+    """
+    def __init__(self, name, params, return_type, library=None, c_name=None, line=0, column=0):
+        super().__init__(line, column)
+        self.name = name
+        self.params = params
+        self.return_type = return_type
+        self.library = library
+        self.c_name = c_name or name
+
 class ReturnNode(ASTNode):
     def __init__(self, value_expr=None, line=0, column=0):
         super().__init__(line, column)

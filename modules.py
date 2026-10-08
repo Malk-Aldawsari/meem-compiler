@@ -21,7 +21,7 @@ import os
 
 from .ast_nodes import (
     ASTNode, TypeExpr, VarNode, GetFieldNode, FuncCallNode, FuncDefNode, StructDefNode, StructFieldNode,
-    AssignNode, ConstAssignNode, ImportNode, SetFieldNode,
+    AssignNode, ConstAssignNode, ImportNode, SetFieldNode, ExternFuncNode,
 )
 from .builtin_funcs import BUILTINS
 from .diagnostics import (
@@ -214,7 +214,7 @@ class Loader:
     def check_library_statements(self, module, imported_by):
         """ملف المكتبة: تعريفات (دوال، هياكل، ثوابت) وتهيئة متغيرات فقط."""
         for node in module.nodes:
-            if isinstance(node, (FuncDefNode, StructDefNode, ConstAssignNode, AssignNode)):
+            if isinstance(node, (FuncDefNode, StructDefNode, ConstAssignNode, AssignNode, ExternFuncNode)):
                 continue
             notes = None
             if imported_by is not None:
@@ -357,7 +357,7 @@ def _walk_definitions(nodes, functions, structs):
     stack = list(nodes)
     while stack:
         node = stack.pop()
-        if isinstance(node, FuncDefNode):
+        if isinstance(node, (FuncDefNode, ExternFuncNode)):
             functions.add(node.name)
         elif isinstance(node, StructDefNode):
             structs.add(node.struct_name)
@@ -373,7 +373,7 @@ def _collect_definitions(module):
     for node in module.nodes:
         private = getattr(node, "private", False)
         name = None
-        if isinstance(node, FuncDefNode):
+        if isinstance(node, (FuncDefNode, ExternFuncNode)):
             name = node.name
             module.functions[name] = node
         elif isinstance(node, StructDefNode):
@@ -587,6 +587,8 @@ class Resolver:
                 node.qualifier = None
             else:
                 node.name = self.callable_name(node.name, node)
+        elif isinstance(node, ExternFuncNode):
+            node.name = self.module.internal(node.name)     # أنواع توقيعه أنواع C، لا هياكل تُحَل
         elif isinstance(node, FuncDefNode):
             node.name = self.module.internal(node.name)
             node.params = [(pname, self.type_expr(ptype, node)) for pname, ptype in node.params]
