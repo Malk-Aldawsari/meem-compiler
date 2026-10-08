@@ -50,7 +50,9 @@ class CompilerError(Exception):
         length: int = 1,
         severity: str = SEVERITY_ERROR,
         notes=None,
+        file: str = None,
     ):
+        self.file = file                # اسم الملف في برنامج متعدد الملفات (None في برنامج من ملف واحد)
         self.message = message
         self.line = line
         self.column = column
@@ -66,6 +68,12 @@ class CompilerError(Exception):
     def is_warning(self) -> bool:
         return self.severity == SEVERITY_WARNING
 
+    def set_file(self, file):
+        """يضبط اسم الملف (أو يحذفه) ويعيد بناء نص الرسالة."""
+        self.file = file
+        self.args = (self.format_error(),)
+        return self
+
     def attach_source(self, source_code: str):
         """ربط الكود المصدري بخطأ تم إنشاؤه قبل توفره، وإعادة بناء الرسالة."""
         if not self.source_code:
@@ -78,6 +86,7 @@ class CompilerError(Exception):
         lines = self.source_code.splitlines() if self.source_code else []
         source_line = lines[self.line - 1] if 1 <= self.line <= len(lines) else None
         return {
+            "file": self.file,
             "severity": "warning" if self.is_warning else "error",
             "phase": PHASE_CODES.get(self.kind, "internal"),
             "phase_label": self.kind,
@@ -93,7 +102,11 @@ class CompilerError(Exception):
     def format_error(self) -> str:
         label = f"[{self.severity} {self.kind}]"
         if self.line and self.line > 0:
-            head = f"\n{label} سطر {self.line}:{self.column} - {self.message}"
+            # اسم الملف يظهر في برنامج متعدد الملفات فقط؛ برنامج الملف الواحد يبقى بصيغته
+            where = f"{self.file}:{self.line}:{self.column}" if self.file else f"سطر {self.line}:{self.column}"
+            head = f"\n{label} {where} - {self.message}"
+        elif self.file:
+            head = f"\n{label} {self.file} - {self.message}"
         else:
             head = f"\n{label} {self.message}"
 
@@ -143,11 +156,16 @@ def dedupe_diagnostics(items):
     seen = set()
     unique = []
     for e in items:
-        key = (e.line, e.column, e.message)
+        key = (getattr(e, "file", None), e.line, e.column, e.message)
         if key not in seen:
             seen.add(key)
             unique.append(e)
-    return sorted(unique, key=lambda e: (e.line, e.column))
+    return sorted(unique, key=diagnostic_order)
+
+
+def diagnostic_order(e):
+    """ترتيب العرض: بالملف (حيث يُذكر) ثم السطر ثم العمود."""
+    return (getattr(e, "file", None) or "", e.line, e.column)
 
 
 class CompilationFailed(Exception):
@@ -159,7 +177,7 @@ class CompilationFailed(Exception):
         super().__init__(self.format_all())
 
     def format_all(self) -> str:
-        items = sorted(self.errors + self.warnings, key=lambda e: (e.line, e.column))
+        items = sorted(self.errors + self.warnings, key=diagnostic_order)
         parts = [e.format_error() for e in items]
         if len(self.errors) > 1 or self.warnings:
             count = _arabic_count(len(self.errors), "خطأ واحد", "خطآن", "أخطاء", "خطأً")

@@ -84,6 +84,10 @@ class SemanticAnalyzer:
         self.forward_structs = set()    # أسماء هياكل المستوى الأعلى التي يجوز ذكرها قبل تعريفها
         self.defining_struct = None     # الهيكل الذي يُحلَّل نوع أحد حقوله الآن
         self.struct_table = {}          # اسم الهيكل -> تخطيطه؛ يُعلَّق على كل تعريف ليقرأه المولّد
+        # برنامج متعدد الملفات (modules.Program): لكل وحدة نطاقها الأعلى ونصها. None لبرنامج من ملف واحد
+        self.program = None
+        self.module = None
+        self.contexts = {}              # مفتاح الوحدة -> {"module", "scope", "assigned"}
 
     # ------------------------------------------------------------ الأخطاء
 
@@ -92,7 +96,7 @@ class SemanticAnalyzer:
         col = column if column is not None else getattr(node, "column", 0)
         return CompilerError(
             message, line, col, self.source_code,
-            kind=PHASE_SEMANTIC, hint=hint, length=length or 1, notes=notes,
+            kind=PHASE_SEMANTIC, hint=hint, length=length or 1, notes=notes, file=self.file_label(),
         )
 
     def raise_error(self, message, node, hint=None, length=None, notes=None, column=None):
@@ -108,18 +112,103 @@ class SemanticAnalyzer:
         self.warnings.append(CompilerError(
             message, line, col, self.source_code,
             kind=PHASE_SEMANTIC, hint=hint, length=length or 1, severity=SEVERITY_WARNING,
+            file=self.file_label(),
         ))
+
+    # ------------------------------------------------------------ الوحدات
+
+    def file_label(self):
+        """اسم الملف في التشخيص: يُذكر في برنامج متعدد الملفات فقط."""
+        if self.program is not None and self.program.multi_file and self.module is not None:
+            return self.module.display
+        return None
+
+    def enter_module(self, key):
+        """ينتقل إلى سياق وحدة (نصها ونطاقها الأعلى) ويرجع مفتاح السياق السابق."""
+        previous = self.module.key if self.module is not None else None
+        if key is None or key == previous or key not in self.contexts:
+            return previous
+        if previous is not None:
+            self.contexts[previous]["assigned"] = self.assigned_stack[0]
+        context = self.contexts[key]
+        self.module = context["module"]
+        self.source_code = self.module.code
+        self.source_lines = self.source_code.splitlines()
+        self.main_scope = context["scope"]
+        self.assigned_stack[0] = context["assigned"]
+        return previous
+
+    def imported_constant(self, name, node):
+        """ثابت علني من وحدة مستوردة في الملف الحالي (يُذكر باسمه مباشرة)، أو None."""
+        if self.module is None:
+            return None
+        found = {}
+        for _n, imported, alias in self.module.imports:
+            if imported.exports_constant(name):
+                found.setdefault(imported.key, (imported, alias))     # الوحدة مرة ولو استُوردت باسمين
+        found = list(found.values())
+        if len(found) > 1:
+            qualified = " أو ".join(f"{alias}.{name}" for _m, alias in found)
+            files = " و ".join(f"'{m.display}'" for m, _a in found)
+            self.raise_error(
+                f"الاسم '{name}' معرَّف في أكثر من ملف مستورد: {files}", node,
+                hint=f"اكتب الاسم مؤهَّلاً لتحديد المقصود: {qualified}", length=len(name),
+            )
+        if not found:
+            return None
+        return self.module_constant(found[0][0].key, name, node)
+
+    def module_constant(self, key, name, node):
+        symbol = self.contexts[key]["scope"].symbols.get(name)
+        if symbol is None:
+            return None
+        node.sem_module = key           # الشجرة المنوَّعة: الثابت يعيش في نطاق تلك الوحدة
+        return symbol["symbol"]
+
+    def other_module_hint(self, name, callable_wanted):
+        """اسم غير معرَّف هنا لكنه في وحدة محمَّلة لم يستوردها هذا الملف، أو متغير خاص بوحدة مستوردة."""
+        if self.program is None or self.module is None:
+            return None
+        imported = {m.key for _n, m, _a in self.module.imports}
+        for module in self.program.modules:
+            if module is self.module:
+                continue
+            exported = module.exports(name) if callable_wanted else module.exports_constant(name)
+            if exported and module.key not in imported:
+                return (f"'{name}' معرَّف في الوحدة '{module.name}' التي لم يستوردها هذا الملف "
+                        f"(الاستيراد لا ينتقل عبر الوحدات)؛ أضف في أول الملف: استورد {module.name}")
+            if not callable_wanted and module.key in imported and name in module.variables:
+                return (f"'{name}' متغير خاص بالوحدة '{module.name}': متغيرات الوحدة غير الثابتة لا تُستورد؛ "
+                        "الوحدة تكشفها بدوال.")
+        return None
 
     # --------------------------------------------------------- الواجهة العامة
 
     def analyze_program(self, nodes):
-        """يفحص البرنامج كاملاً ويرجع (الأخطاء، التحذيرات)."""
+        """
+        يفحص البرنامج كاملاً ويرجع (الأخطاء، التحذيرات). nodes: جمل برنامج من ملف واحد، أو
+        modules.Program (وحداته مرتبة بحيث يسبق المستورَد مستورِده، ولكلٍّ نطاقه الأعلى).
+        """
+        program = nodes if hasattr(nodes, "modules") else None
+        all_nodes = program.all_nodes() if program is not None else nodes
         # هياكل المستوى الأعلى المكتوبة أنواع حقولها كلها: يجوز لهيكل قبلها أن يذكرها عبر قائمة أو قاموس
         self.forward_structs = {
-            n.struct_name for n in nodes
+            n.struct_name for n in all_nodes
             if isinstance(n, StructDefNode) and all(f.type_expr is not None for f in n.fields)
         }
-        self.analyze_block(nodes)
+        if program is None:
+            self.analyze_block(nodes)
+        else:
+            self.program = program
+            self.warnings.extend(program.warnings)
+            for module in program.modules:
+                self.contexts[module.key] = {
+                    "module": module, "scope": SymbolTable(parent=self.root_scope), "assigned": set(),
+                }
+            for module in program.modules:
+                self.enter_module(module.key)
+                self.current_scope = self.main_scope
+                self.analyze_block(module.nodes)
         self.finalize()
         return self.errors, self.warnings
 
@@ -305,7 +394,16 @@ class SemanticAnalyzer:
     def callable_names(self):
         """كل ما يُستدعى بأقواس: دوال الملف وهياكله، والمدمجات."""
         scope = self.current_scope
-        return list(scope.functions.keys()) + list(scope.structs.keys()) + list(BUILTINS.keys())
+        names = list(scope.functions.keys()) + list(scope.structs.keys()) + list(BUILTINS.keys())
+        if self.module is None:
+            return names
+        # في برنامج متعدد الملفات: أسماء هذا الملف (بلا بادئة وحدة) وما يستورده من أسماء علنية
+        own_prefix = self.module.internal("")
+        visible = [n[len(own_prefix):] for n in names if own_prefix and n.startswith(own_prefix)]
+        visible += [n for n in names if "." not in n]
+        for _node, imported, _alias in self.module.imports:
+            visible += [n for n in imported.public_names() if imported.exports(n)]
+        return visible
 
     def undefined_name_error(self, name, node, column=None):
         scope = self.current_scope
@@ -323,10 +421,16 @@ class SemanticAnalyzer:
                 hint=f"لإنشاء كائن من الهيكل اكتب {name}(...).",
                 length=length, column=column,
             )
+        if self.module is not None and any(alias == name for _n, _m, alias in self.module.imports):
+            return self.make_error(
+                f"'{name}' وحدة مستوردة وليست قيمة", node,
+                hint=f"اكتب ما تريده منها بعد النقطة: {name}.اسم   أو   {name}.دالة(...)",
+                length=length, column=column,
+            )
         # مع المتغيرات: دالة أو هيكل أو مدمجة تطابق الاسم بعد التطبيع (إطبع ← اطبع)
         wanted = normalize_arabic(name)
         same_callables = [c for c in self.callable_names() if normalize_arabic(c) == wanted]
-        hint = did_you_mean(
+        hint = self.other_module_hint(name, callable_wanted=False) or did_you_mean(
             name, self.visible_variable_names() + same_callables,
             extra="تأكد من تعريف المتغير (بإسناد قيمة له) قبل استخدامه، ومن كتابة اسمه بشكل صحيح.",
         )
@@ -338,6 +442,9 @@ class SemanticAnalyzer:
     def lookup_variable(self, name, node, column=None):
         symbol = self.current_scope.lookup(name)
         if not symbol:
+            symbol = self.imported_constant(name, node)
+            if symbol is not None:
+                return symbol
             raise self.undefined_name_error(name, node, column)
         if self.current_func is not None and not self.current_scope.contains_locally(name):
             self.current_func["global_reads"].add(name)
@@ -596,7 +703,7 @@ class SemanticAnalyzer:
         else:
             message, example = f"{what} بلا نوع عناصر: اعتُبر '{type_to_arabic(default)}'", "الاسم قاموس[نص, كسر] = {}"
         self.warn(message, node, hint=f"حدّد النوع عند التعريف، مثل: {example}")
-        self.fixes.append({"line": node.line, "kind": "empty", "name": None, "type": type_to_source(default)})
+        self.fixes.append({"module": self.module.key if self.module is not None else None, "line": node.line, "kind": "empty", "name": None, "type": type_to_source(default)})
         return default
 
     def widen(self, types, spec):
@@ -751,6 +858,12 @@ class SemanticAnalyzer:
         return "none"
 
     def visit_VarNode(self, node):
+        key = getattr(node, "module_key", None)
+        if key is not None:             # وحدة.ثابت (حلّه محمِّل الوحدات إلى ثابت علني في تلك الوحدة)
+            symbol = self.module_constant(key, node.name, node)
+            if symbol is None:
+                self.raise_error(f"الثابت '{node.name}' غير معرَّف في وحدته", node, length=len(node.name))
+            return symbol.type
         symbol = self.lookup_variable(node.name, node)
         return symbol.type
 
@@ -1117,7 +1230,7 @@ class SemanticAnalyzer:
                 self.assigned.add(node.var_name)
                 self.annotate_variable(array_form)
                 defined = self.current_scope.lookup(node.var_name)
-                self.fixes.append({
+                self.fixes.append({"module": self.module.key if self.module is not None else None, 
                     "line": node.line, "name": node.var_name,
                     "kind": "array_reassign" if existing else "array_decl",
                     "type": type_to_source(defined.type) if defined else None,
@@ -1479,7 +1592,8 @@ class SemanticAnalyzer:
                 self.report(f"الحقل '{fname}' مكرر في الهيكل '{name}'", node)
 
         # الاسم يُسجَّل قبل حقوله كي يُكشف الهيكل الذي يذكر نفسه في نوع أحد حقوله
-        sdef = {"fields": [], "node": node, "nodes": [node], "type": None}
+        sdef = {"fields": [], "node": node, "nodes": [node], "type": None,
+                "module": self.module.key if self.module is not None else None}
         scope.define_struct(name, sdef)
         self.struct_defs.append((name, sdef))
         for field in node.fields:
@@ -1571,7 +1685,7 @@ class SemanticAnalyzer:
             f"الحقل '{field.name}' في الهيكل '{struct_name}' بلا نوع: اعتُبر '{shown}'{source}", field,
             hint=f"اكتب نوع الحقل، مثل: {example}", length=len(field.name),
         )
-        self.fixes.append({"line": field.line, "kind": "field", "name": field.name, "type": type_text})
+        self.fixes.append({"module": self.module.key if self.module is not None else None, "line": field.line, "kind": "field", "name": field.name, "type": type_text})
 
     def finish_struct_type(self, name, sdef):
         """نوع الهيكل يتحدد حين تُعرف أنواع كل حقوله (فوراً، أو عند أول إنشاء في الصيغة القديمة)."""
@@ -1846,6 +1960,7 @@ class SemanticAnalyzer:
             "param_specs": param_specs,
             "ret_type": ret_type,
             "instances": {},
+            "module": self.module.key if self.module is not None else None,     # الملف الذي عُرّفت فيه
         }
         scope.define_function(node.name, info)
         self.function_infos.append(info)
@@ -1976,7 +2091,7 @@ class SemanticAnalyzer:
                 f"'{name}' متغير وليس دالة", node,
                 hint="الأقواس () تُستخدم لاستدعاء الدوال فقط.", length=len(name),
             )
-        hint = did_you_mean(
+        hint = self.other_module_hint(name, callable_wanted=True) or did_you_mean(
             name, self.callable_names(),
             extra="عرّف الدالة بـ 'داله' قبل استدعائها (يجب أن يظهر تعريفها في الملف قبل أول استدعاء).",
         )
@@ -2106,6 +2221,7 @@ class SemanticAnalyzer:
             info["instances"][key] = "analyzing"
             errors_before = len(self.errors)
             self.analyze_function_body(info, resolved)
+            self.blame_call_site(info, node, errors_before)
             info["instances"][key] = "done"
             if (isinstance(ret_spec, tuple) and key not in fnode.return_types
                     and len(self.errors) == errors_before):
@@ -2127,9 +2243,29 @@ class SemanticAnalyzer:
             return UNKNOWN
         return concrete
 
+    def blame_call_site(self, info, call, errors_before):
+        """
+        خطأ ظهر داخل دالة من ملف آخر أثناء تحليلها بأنواع وسائط هذا الاستدعاء: سببه في الغالب وسيط
+        المستدعي، فيُعرض عند موضع الاستدعاء، وموضعه في الملف الآخر ملاحظة تحته.
+        """
+        if self.module is None or info.get("module") in (None, self.module.key):
+            return
+        callee = self.contexts[info["module"]]["module"]
+        written = call.name.rsplit(".", 1)[-1]
+        for position in range(errors_before, len(self.errors)):
+            inner = self.errors[position]
+            lines = inner.source_code.splitlines() if inner.source_code else []
+            text = lines[inner.line - 1].strip() if 1 <= inner.line <= len(lines) else ""
+            where = f"في {inner.file or callee.display}، سطر {inner.line}" + (f": {text}" if text else "")
+            self.errors[position] = self.make_error(
+                inner.message, call, hint=inner.hint, length=len(written), notes=[where] + list(inner.notes),
+            )
+
     def analyze_function_body(self, info, param_types):
         fnode = info["node"]
         saved = (self.current_scope, self.current_func, self.loop_depth, self.in_loop)
+        # جسم الدالة يُحلَّل في سياق ملفها: نصه، ونطاقه الأعلى، وما استورده هو
+        caller_module = self.enter_module(info.get("module"))
         # الأب هو النطاق العام: الدوال ترى المتغيرات العامة المعرّفة قبل استدعائها
         self.current_scope = SymbolTable(parent=self.main_scope)
         self.current_func = {
@@ -2153,6 +2289,7 @@ class SemanticAnalyzer:
             self.analyze_block(body)
         finally:
             self.assigned_stack.pop()
+            self.enter_module(caller_module)
             self.current_scope, self.current_func, self.loop_depth, self.in_loop = saved
             self.current_func_ret_type = self.current_func["ret_type"] if self.current_func else None
 
@@ -2163,6 +2300,7 @@ class SemanticAnalyzer:
         for name, sdef in self.struct_defs:
             if sdef["type"] is not None:
                 continue
+            self.enter_module(sdef.get("module"))
             # هيكل بحقول بلا أنواع لم يُنشأ قط: لا نوع يُستنتج لها
             for field in sdef["fields"]:
                 if field["type"] is None:
@@ -2171,13 +2309,17 @@ class SemanticAnalyzer:
                         field["node"], hint=f"اكتب نوع الحقل، مثل: {field['name']} عدد",
                         length=len(field["name"]),
                     )
-                    self.fixes.append({"line": field["node"].line, "kind": "field", "name": field["name"], "type": None})
+                    self.fixes.append({"module": self.module.key if self.module is not None else None, "line": field["node"].line, "kind": "field", "name": field["name"], "type": None})
         for info in self.function_infos:
             if info["instances"] or info["ret_type"] == UNKNOWN:
                 continue
             specs = info["param_specs"]
             if any(not isinstance(s, str) or s == UNKNOWN for s in specs):
                 continue
+            home = self.contexts.get(info.get("module"))
+            if home is not None and home["module"].is_std:
+                continue        # وحدات المكتبة القياسية لا تُفحص دوالها غير المستدعاة (كلفة على كل برنامج)
+            self.enter_module(info.get("module"))
             saved_errors = self.errors
             self.errors = []
             try:
@@ -2187,7 +2329,7 @@ class SemanticAnalyzer:
                 self.errors = saved_errors
             for e in captured:
                 self.warnings.append(CompilerError(
-                    f"(في دالة لم تُستدعَ) {e.message}", e.line, e.column, self.source_code,
+                    f"(في دالة لم تُستدعَ) {e.message}", e.line, e.column, e.source_code or self.source_code,
                     kind=PHASE_SEMANTIC, hint=e.hint, length=e.length,
-                    severity=SEVERITY_WARNING, notes=e.notes,
+                    severity=SEVERITY_WARNING, notes=e.notes, file=e.file,
                 ))

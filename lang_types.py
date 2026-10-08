@@ -50,6 +50,15 @@ TYPE_SYNONYMS = {
 SCALAR_ARABIC_TYPES = {k: v for k, v in ARABIC_TYPES.items() if v not in CONTAINER_KINDS + ("ptr",)}
 
 
+# اسم الهيكل كما يظهر للمستخدم، للهياكل المعرَّفة في وحدات مستوردة (اسمها الداخلي مؤهَّل: وحدة.اسم).
+# يملؤه محمِّل الوحدات: الاسم وحده، ومع الوحدة إن عُرّف الاسم نفسه في أكثر من ملف.
+STRUCT_DISPLAY = {}
+
+
+def struct_display(name):
+    return STRUCT_DISPLAY.get(name, name)
+
+
 def type_to_arabic(t):
     if t == UNKNOWN:
         return "غير معروف"
@@ -57,7 +66,7 @@ def type_to_arabic(t):
         return INTERNAL_TO_ARABIC.get(t, t)
     if isinstance(t, tuple):
         if t[0] == "struct":
-            return f"هيكل {t[1]}"
+            return f"هيكل {struct_display(t[1])}"
         if t[0] == "array":
             return f"مصفوفة[{type_to_arabic(t[1])}، الحجم {t[2]}]"
         if t[0] == "list":
@@ -68,7 +77,7 @@ def type_to_arabic(t):
             return f"مؤشر[{type_to_arabic(t[1])}]"
         if t[0] == "kind":
             if t[1] == "struct":
-                return f"هيكل {t[2]}"
+                return f"هيكل {struct_display(t[2])}"
             return INTERNAL_TO_ARABIC.get(t[1], t[1])
     return str(t)
 
@@ -109,9 +118,9 @@ def type_to_source(t):
         return INTERNAL_TO_ARABIC.get(t) if t != UNKNOWN else None
     if isinstance(t, tuple) and t:
         if t[0] == "struct":
-            return t[1]
+            return struct_display(t[1])
         if t[0] == "kind":
-            return t[2] if t[1] == "struct" else INTERNAL_TO_ARABIC.get(t[1])
+            return struct_display(t[2]) if t[1] == "struct" else INTERNAL_TO_ARABIC.get(t[1])
         parts = [str(x) if isinstance(x, int) else type_to_source(x) for x in t[1:]]
         if t[0] in ("list", "dict", "array", "ptr") and all(parts):
             return f"{INTERNAL_TO_ARABIC[t[0]]}[{', '.join(parts)}]"

@@ -1,0 +1,680 @@
+# my_compiler/modules.py
+"""
+تحميل البرنامج متعدد الملفات: حلّ جمل «استورد»، ترتيب الوحدات، وحلّ أسماء الدوال والهياكل بينها.
+
+الصيغة (انظر docs/stdlib-design.md، بند الوحدات):
+    استورد مكتبه             # وحدة قياسية، أو ملف مكتبه.م بجوار الملف الحالي، أو في مكتبات/ أو MEEM_PATH
+    استورد "ادوات/نصوص"      # مسار نسبي لمجلد الملف الحالي
+    استورد مكتبه باسم م      # الاسم المؤهَّل: م.دالة
+
+ما يفعله هذا الملف قبل التحليل الدلالي:
+  * يحمّل كل ملف مرة واحدة ويرتب الوحدات بحيث يسبق المستورَد مستورِده (الاستيراد الدائري خطأ).
+  * يعطي كل دالة وهيكل في وحدة مستوردة اسماً داخلياً مؤهَّلاً (وحدة.اسم)؛ أسماء الملف الرئيسي تبقى كما هي.
+    النقطة لا تدخل في اسم يكتبه المستخدم، فلا تتصادم الأسماء الداخلية مع أسمائه.
+  * يحلّ كل اسم دالة أو هيكل أو نوع في كل ملف بقاعدة ملفه: تعريفاته، ثم ما استورده، ثم المدمجات.
+    فلا يغيّر ملف مستورِد سلوك مكتبة من الداخل، والاسم المعرَّف في ملفين مستورَدين خطأ عند استعماله
+    غير مؤهَّل فقط.
+المتغيرات والثوابت لا تُعاد تسميتها: لكل وحدة نطاقها الأعلى في المحلل الدلالي والمولّد.
+"""
+
+import os
+
+from .ast_nodes import (
+    ASTNode, TypeExpr, VarNode, GetFieldNode, FuncCallNode, FuncDefNode, StructDefNode, StructFieldNode,
+    AssignNode, ConstAssignNode, ImportNode, SetFieldNode,
+)
+from .builtin_funcs import BUILTINS
+from .diagnostics import (
+    CompilerError, CompilationFailed, PHASE_SEMANTIC, SEVERITY_WARNING, did_you_mean,
+)
+from .lang_types import ARABIC_TYPES, STRUCT_DISPLAY
+from .parser import parse_code
+
+EXTENSION = ".م"
+PROJECT_LIB_DIR = "مكتبات"
+PATH_ENV = "MEEM_PATH"
+STDLIB_ENV = "MEEM_STDLIB"          # للاختبارات: مجلد يحل محل المكتبة القياسية المرفقة
+SEPARATOR = "."
+
+
+def stdlib_dir():
+    return os.environ.get(STDLIB_ENV) or os.path.join(os.path.dirname(os.path.abspath(__file__)), "stdlib")
+
+
+def stdlib_names():
+    folder = stdlib_dir()
+    if not os.path.isdir(folder):
+        return []
+    return sorted(name[:-len(EXTENSION)] for name in os.listdir(folder) if name.endswith(EXTENSION))
+
+
+class Module:
+    """ملف مصدر واحد في البرنامج."""
+
+    def __init__(self, key, path, code, is_main=False, is_std=False):
+        self.key = key                  # المسار الحقيقي: هوية الوحدة
+        self.path = path
+        self.code = code
+        self.is_main = is_main
+        self.is_std = is_std
+        self.name = os.path.basename(path)[:-len(EXTENSION)] if path.endswith(EXTENSION) else os.path.basename(path)
+        self.uid = self.name            # بادئة الأسماء الداخلية (تُجعل فريدة إن تكرر اسم الملف)
+        self.display = os.path.basename(path)   # اسم الملف كما يظهر في الرسائل
+        self.nodes = []                 # جمل المستوى الأعلى بلا جمل الاستيراد
+        self.imports = []               # [(عقدة الاستيراد، الوحدة، الاسم المؤهَّل)]
+        self.functions = {}             # اسم الدالة في المستوى الأعلى -> عقدتها
+        self.structs = {}               # اسم الهيكل في المستوى الأعلى -> عقدته
+        self.constants = {}             # اسم الثابت في المستوى الأعلى -> عقدته
+        self.variables = {}             # متغيرات المستوى الأعلى غير الثابتة (خاصة بالوحدة)
+        self.private = set()            # ما سُبق بـ «خاص»
+        self.local_defs = set()         # كل دالة وهيكل معرَّف في الملف، في أي مستوى
+
+    def internal(self, name):
+        """الاسم الداخلي لدالة أو هيكل من هذا الملف."""
+        return name if self.is_main else f"{self.uid}{SEPARATOR}{name}"
+
+    def exports(self, name):
+        """هل الاسم دالة أو هيكل علني في المستوى الأعلى لهذه الوحدة؟"""
+        return (name in self.functions or name in self.structs) and name not in self.private
+
+    def exports_constant(self, name):
+        return name in self.constants and name not in self.private
+
+    def public_names(self):
+        names = list(self.functions) + list(self.structs) + list(self.constants)
+        return [n for n in names if n not in self.private]
+
+
+class Program:
+    """البرنامج كله: وحداته مرتبة بحيث يسبق المستورَد مستورِده، والملف الرئيسي آخرها."""
+
+    def __init__(self, modules, main, warnings):
+        self.modules = modules
+        self.main = main
+        self.warnings = warnings
+        self.multi_file = len(modules) > 1
+        self.by_key = {m.key: m for m in modules}
+
+    def all_nodes(self):
+        return [node for module in self.modules for node in module.nodes]
+
+
+def single_file_program(code, nodes, path="<المصدر>"):
+    """برنامج من ملف واحد حُلّل نحوياً من قبل (للأدوات والاختبارات التي لا تمر بالتحميل)."""
+    module = Module(path, path, code, is_main=True)
+    module.nodes = list(nodes)
+    _collect_definitions(module)
+    return Program([module], module, [])
+
+
+class Loader:
+    def __init__(self, main_path, main_code):
+        self.main_path = os.path.abspath(main_path)
+        self.main_dir = os.path.dirname(self.main_path)
+        self.main_code = main_code
+        self.modules = {}               # المفتاح -> الوحدة
+        self.order = []
+        self.errors = []
+        self.warnings = []
+        self.loading = []               # سلسلة الوحدات الجاري تحميلها (لكشف الاستيراد الدائري)
+
+    # ----------------------------------------------------------------- الأخطاء
+
+    def shown(self, path):
+        """المسار كما يظهر في الرسائل: نسبةً إلى مجلد الملف الرئيسي حيث أمكن."""
+        try:
+            relative = os.path.relpath(path, self.main_dir)
+        except ValueError:
+            return path
+        return path if relative.startswith("..") else relative
+
+    def error(self, message, module, node, hint=None, length=1, notes=None, column=None):
+        return CompilerError(
+            message, getattr(node, "line", 0), column or getattr(node, "column", 0), module.code,
+            kind=PHASE_SEMANTIC, hint=hint, length=length, notes=notes, file=module.display,
+        )
+
+    def warn(self, message, module, node, hint=None, length=1, column=None):
+        self.warnings.append(CompilerError(
+            message, getattr(node, "line", 0), column or getattr(node, "column", 0), module.code,
+            kind=PHASE_SEMANTIC, hint=hint, length=length, severity=SEVERITY_WARNING, file=module.display,
+        ))
+
+    # ----------------------------------------------------------------- التحميل
+
+    def load(self):
+        main = self.load_module(self.main_path, self.main_code, is_main=True)
+        modules = self.order
+        if not self.errors:
+            self.unique_uids(modules)
+            self.register_struct_names(modules)
+            for module in modules:
+                Resolver(self, module).run()
+        if len(self.modules) == 1:
+            # برنامج من ملف واحد: رسائله بلا اسم ملف، كما كانت
+            for item in self.errors + self.warnings:
+                item.set_file(None)
+        if self.errors:
+            raise CompilationFailed(self.errors, self.warnings)
+        return Program(modules, main, self.warnings)
+
+    def load_module(self, path, code, is_main=False, is_std=False, imported_by=None):
+        key = os.path.realpath(path)
+        module = Module(key, path, code, is_main=is_main, is_std=is_std)
+        module.display = os.path.basename(path) if is_main else self.shown(path)
+        self.modules[key] = module
+        self.loading.append(module)
+        try:
+            nodes = parse_code(code)
+        except CompilationFailed as e:
+            for item in e.errors:
+                item.file = module.display
+            self.errors.extend(e.errors)
+            nodes = []
+        except CompilerError as e:
+            e.attach_source(code)
+            e.file = module.display
+            self.errors.append(e)
+            nodes = []
+
+        seen_statement = False
+        aliases = {}
+        for node in nodes:
+            if not isinstance(node, ImportNode):
+                seen_statement = True
+                module.nodes.append(node)
+                continue
+            if seen_statement:
+                self.errors.append(self.error(
+                    "جملة 'استورد' بعد جمل أخرى", module, node,
+                    hint="اكتب كل جمل الاستيراد في أول الملف، قبل أي تعريف أو جملة.", length=len("استورد"),
+                ))
+                continue
+            imported = self.resolve_import(module, node)
+            if imported is None:
+                continue
+            alias = node.alias or imported.name
+            if alias in aliases:
+                self.errors.append(self.error(
+                    f"الاسم '{alias}' مستعمل لوحدتين مستوردتين في هذا الملف", module, node,
+                    hint=f"أعطِ إحداهما اسماً آخر: استورد {node.shown_target()} باسم اسم_آخر",
+                    length=len("استورد"),
+                ))
+                continue
+            aliases[alias] = imported
+            module.imports.append((node, imported, alias))
+
+        _collect_definitions(module)
+        if not is_main:
+            self.check_library_statements(module, imported_by)
+        self.loading.pop()
+        self.order.append(module)
+        return module
+
+    def check_library_statements(self, module, imported_by):
+        """ملف المكتبة: تعريفات (دوال، هياكل، ثوابت) وتهيئة متغيرات فقط."""
+        for node in module.nodes:
+            if isinstance(node, (FuncDefNode, StructDefNode, ConstAssignNode, AssignNode)):
+                continue
+            notes = None
+            if imported_by is not None:
+                importer, import_node = imported_by
+                notes = [f"استُورد من {importer.display}، سطر {import_node.line}"]
+            self.errors.append(self.error(
+                "هذا الملف برنامج لا مكتبة: فيه جملة تنفيذية في المستوى الأعلى", module, node,
+                hint="ملف المكتبة يحوي تعريفات (دوال، هياكل، ثوابت) وتهيئة متغيرات فقط؛ "
+                     "انقل هذه الجملة إلى دالة، أو شغّل الملف برنامجاً مستقلاً بدل استيراده.",
+                notes=notes,
+            ))
+            return
+
+    # ------------------------------------------------------------ حلّ الاستيراد
+
+    def resolve_import(self, module, node):
+        located = self.locate(module, node)
+        if located is None:
+            return None
+        path, is_std = located
+        key = os.path.realpath(path)
+        for position, loading in enumerate(self.loading):
+            if loading.key == key:
+                chain = [m.name for m in self.loading[position:]] + [loading.name]
+                self.errors.append(self.error(
+                    "استيراد دائري: " + " ← ".join(chain), module, node,
+                    hint="وحدتان لا تستورد كلٌّ منهما الأخرى؛ انقل المشترك بينهما إلى وحدة ثالثة تستوردانها.",
+                    length=len("استورد"),
+                ))
+                return None
+        if key in self.modules:
+            return self.modules[key]
+        try:
+            with open(path, "rb") as f:
+                code = f.read().decode("utf-8")
+        except UnicodeDecodeError:
+            self.errors.append(self.error(
+                f"الملف المستورد '{self.shown(path)}' ليس بترميز UTF-8", module, node, length=len("استورد"),
+            ))
+            return None
+        return self.load_module(path, code, is_std=is_std, imported_by=(module, node))
+
+    def locate(self, module, node):
+        """يرجع (مسار الملف، هل هو من المكتبة القياسية) أو None بعد تسجيل الخطأ."""
+        here = os.path.dirname(module.path)
+        if node.quoted:
+            target = node.target if node.target.endswith(EXTENSION) else node.target + EXTENSION
+            path = os.path.normpath(os.path.join(here, target))
+            if os.path.isfile(path):
+                return path, False
+            self.errors.append(self.error(
+                f"الملف المستورد غير موجود: {self.shown(path)}", module, node,
+                hint="المسار بين علامتي الاقتباس نسبي لمجلد هذا الملف.", length=len("استورد"),
+            ))
+            return None
+
+        file_name = node.target + EXTENSION
+        standard = os.path.join(stdlib_dir(), file_name)
+        local = os.path.join(here, file_name)
+        project = os.path.join(self.main_dir, PROJECT_LIB_DIR, file_name)
+        extra = [os.path.join(folder, file_name)
+                 for folder in os.environ.get(PATH_ENV, "").split(os.pathsep) if folder]
+
+        if os.path.isfile(standard):
+            # القياسية لها الأولوية دائماً: ملف بالاسم نفسه في مكتبات/ أو MEEM_PATH لا يوصل إليه أبداً
+            for clash in [project] + extra:
+                if os.path.isfile(clash):
+                    self.errors.append(self.error(
+                        f"'{node.target}' اسم وحدة قياسية، وفي المشروع ملف بالاسم نفسه: {self.shown(clash)}",
+                        module, node,
+                        hint="غيّر اسم الملف؛ أسماء الوحدات القياسية لها الأولوية دائماً فلا يوصل إليه بهذا الاسم.",
+                        length=len("استورد"),
+                    ))
+                    return None
+            if os.path.isfile(local) and os.path.realpath(local) != os.path.realpath(standard):
+                self.warn(
+                    f"'{node.target}' اسم وحدة قياسية؛ استُوردت القياسية لا الملف {self.shown(local)}",
+                    module, node,
+                    hint=f'لاستيراد ملفك اكتب: استورد "{node.target}"', length=len("استورد"),
+                )
+            return standard, True
+
+        searched = [local, project] + extra
+        for path in searched:
+            if os.path.isfile(path):
+                return path, False
+        available = stdlib_names() + [
+            name[:-len(EXTENSION)] for name in os.listdir(here) if name.endswith(EXTENSION)
+        ] if os.path.isdir(here) else stdlib_names()
+        places = "، ".join(self.shown(p) for p in searched)
+        self.errors.append(self.error(
+            f"الوحدة '{node.target}' غير موجودة", module, node,
+            hint=did_you_mean(node.target, available, extra="تأكد من اسم الملف ومن وجوده بجوار هذا الملف."),
+            notes=[f"بُحث عنها في: المكتبة القياسية، {places}"], length=len("استورد"),
+        ))
+        return None
+
+    # ---------------------------------------------------------- الأسماء الداخلية
+
+    @staticmethod
+    def unique_uids(modules):
+        """ملفان باسم واحد في مجلدين: بادئة الأسماء الداخلية تُميَّز برقم."""
+        used = {}
+        for module in modules:
+            if module.is_main:
+                continue
+            count = used.get(module.name, 0) + 1
+            used[module.name] = count
+            module.uid = module.name if count == 1 else f"{module.name}~{count}"
+
+    @staticmethod
+    def register_struct_names(modules):
+        """اسم الهيكل كما يظهر للمستخدم: الاسم وحده، ومع الوحدة إن عُرّف الاسم في أكثر من ملف."""
+        STRUCT_DISPLAY.clear()
+        owners = {}
+        for module in modules:
+            for name in module.local_defs_structs:
+                owners.setdefault(name, []).append(module)
+        for name, mods in owners.items():
+            for module in mods:
+                internal = module.internal(name)
+                if internal != name:
+                    STRUCT_DISPLAY[internal] = name if len(mods) == 1 else f"{module.name}{SEPARATOR}{name}"
+                elif len(mods) > 1:
+                    STRUCT_DISPLAY[internal] = name
+
+
+def _walk_definitions(nodes, functions, structs):
+    """كل دالة وهيكل معرَّف في الملف، في أي مستوى (داخل الدوال والكتل)."""
+    stack = list(nodes)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, FuncDefNode):
+            functions.add(node.name)
+        elif isinstance(node, StructDefNode):
+            structs.add(node.struct_name)
+        if isinstance(node, ASTNode):
+            for value in vars(node).values():
+                if isinstance(value, (ASTNode, list, tuple)):
+                    stack.append(value)
+        elif isinstance(node, (list, tuple)):
+            stack.extend(item for item in node if isinstance(item, (ASTNode, list, tuple)))
+
+
+def _collect_definitions(module):
+    for node in module.nodes:
+        private = getattr(node, "private", False)
+        name = None
+        if isinstance(node, FuncDefNode):
+            name = node.name
+            module.functions[name] = node
+        elif isinstance(node, StructDefNode):
+            name = node.struct_name
+            module.structs[name] = node
+        elif isinstance(node, ConstAssignNode):
+            name = node.var_name
+            module.constants[name] = node
+        elif isinstance(node, AssignNode):
+            module.variables.setdefault(node.var_name, node)
+        if private and name is not None:
+            module.private.add(name)
+    functions, structs = set(), set()
+    _walk_definitions(module.nodes, functions, structs)
+    module.local_defs = functions | structs
+    module.local_defs_structs = structs
+
+
+class Resolver:
+    """يحلّ أسماء الدوال والهياكل والأنواع والأسماء المؤهَّلة في ملف واحد ويكتب مكانها الأسماء الداخلية."""
+
+    def __init__(self, loader, module):
+        self.loader = loader
+        self.module = module
+        self.aliases = {alias: imported for _node, imported, alias in module.imports}
+
+    def error(self, message, node, **kwargs):
+        self.loader.errors.append(self.loader.error(message, self.module, node, **kwargs))
+
+    def run(self):
+        module = self.module
+        self.warn_shadowed_imports()
+        module.nodes = [self.visit(node) for node in module.nodes]
+
+    def warn_shadowed_imports(self):
+        """تعريف في الملف الحالي يحجب اسماً مستورداً (كما تُحجب المدمجات): تحذير، والمؤهَّل يبقى يصل إليه."""
+        module = self.module
+        own = dict(module.functions)
+        own.update(module.structs)
+        own.update(module.constants)
+        own.update(module.variables)
+        for name, node in own.items():
+            providers = [m for m, _a in self.distinct_imports() if m.exports(name) or m.exports_constant(name)]
+            if providers:
+                what = "الدالة" if name in module.functions else "الهيكل" if name in module.structs else "الاسم"
+                source = providers[0]
+                alias = next(a for _n, m, a in module.imports if m is source)
+                self.loader.warn(
+                    f"تعريف {what} '{name}' هنا يحجب '{name}' المستورد من '{source.name}'", module, node,
+                    hint=f"داخل هذا الملف '{name}' هو تعريفك؛ المستورد يبقى متاحاً بالاسم المؤهَّل {alias}.{name}",
+                )
+
+    # -------------------------------------------------------------- حلّ الأسماء
+
+    def distinct_imports(self):
+        """الوحدات المستوردة في هذا الملف، كل وحدة مرة (ولو استُوردت باسمين) مع أول اسم مؤهَّل لها."""
+        seen = {}
+        for _node, imported, alias in self.module.imports:
+            seen.setdefault(imported.key, (imported, alias))
+        return list(seen.values())
+
+    def providers(self, name):
+        return [(imported, alias) for imported, alias in self.distinct_imports() if imported.exports(name)]
+
+    def callable_name(self, name, node, length=None):
+        """الاسم الداخلي لدالة أو هيكل يُذكر غير مؤهَّل، أو الاسم نفسه إن لم يُعرَّف في ملف (مدمجة أو خطأ)."""
+        builtin = BUILTINS.get(name)
+        if builtin is not None and builtin.keyword:
+            return name
+        if name in self.module.local_defs:
+            return self.module.internal(name)
+        found = self.providers(name)
+        if len(found) == 1:
+            return found[0][0].internal(name)
+        if len(found) > 1:
+            qualified = " أو ".join(f"{alias}.{name}" for _m, alias in found)
+            files = " و ".join(f"'{m.display}'" for m, _a in found)
+            self.error(
+                f"الاسم '{name}' معرَّف في أكثر من ملف مستورد: {files}", node,
+                hint=f"اكتب الاسم مؤهَّلاً لتحديد المقصود: {qualified}", length=length or len(name),
+            )
+        return name
+
+    def qualified(self, alias, member, node, want):
+        """عضو وحدة مستوردة بالاسم المؤهَّل. want: "callable" أو "constant". يرجع الوحدة أو None بعد الخطأ."""
+        imported = self.aliases[alias]
+        ok = imported.exports(member) if want == "callable" else imported.exports_constant(member)
+        if ok:
+            return imported
+        if member in imported.private:
+            self.error(
+                f"'{member}' خاص بالوحدة '{imported.name}' (معرَّف فيها بـ 'خاص')", node, length=len(member),
+            )
+        elif member in imported.variables:
+            self.error(
+                f"'{member}' متغير خاص بالوحدة '{imported.name}'", node,
+                hint="متغيرات الوحدة غير الثابتة لا تُستورد؛ الوحدة تكشف حالتها بدوال، أو عرّفه 'ثابت'.",
+                length=len(member),
+            )
+        elif want == "constant" and imported.exports(member):
+            self.error(
+                f"'{alias}.{member}' دالة أو هيكل وليس ثابتاً", node,
+                hint=f"للاستدعاء اكتب {alias}.{member}(...) مع الأقواس.", length=len(member),
+            )
+        elif want == "callable" and imported.exports_constant(member):
+            self.error(f"'{alias}.{member}' ثابت وليس دالة", node, length=len(member))
+        else:
+            self.error(
+                f"الوحدة '{imported.name}' لا تحوي '{member}'", node,
+                hint=did_you_mean(member, imported.public_names(),
+                                  extra="ما فيها: " + "، ".join(imported.public_names())),
+                length=len(member),
+            )
+        return None
+
+    def type_expr(self, texpr, node):
+        if texpr is None or not isinstance(texpr, TypeExpr):
+            return texpr
+        qualifier = getattr(texpr, "qualifier", None)
+        base = texpr.base
+        if qualifier is not None:
+            if qualifier not in self.aliases:
+                self.error(
+                    f"'{qualifier}' ليست وحدة مستوردة في هذا الملف", node,
+                    hint=did_you_mean(qualifier, list(self.aliases)), length=len(qualifier), column=texpr.column,
+                )
+                return texpr
+            imported = self.aliases[qualifier]
+            if base in imported.structs and base not in imported.private:
+                base = imported.internal(base)
+            elif base in imported.private:
+                self.error(
+                    f"'{base}' خاص بالوحدة '{imported.name}' (معرَّف فيها بـ 'خاص')", node,
+                    length=len(base), column=texpr.column,
+                )
+                return texpr
+            else:
+                self.error(
+                    f"الوحدة '{imported.name}' لا تحوي هيكلاً باسم '{base}'", node,
+                    hint=did_you_mean(base, [n for n in imported.structs if n not in imported.private]),
+                    length=len(base), column=texpr.column,
+                )
+                return texpr
+        elif not texpr.args and base not in ARABIC_TYPES:
+            base = self.type_name(base, node, texpr.column)
+        args = [a if isinstance(a, int) else self.type_expr(a, node) for a in texpr.args]
+        return TypeExpr(base, args, line=texpr.line, column=texpr.column)
+
+    def type_name(self, name, node, column):
+        """اسم هيكل في موضع نوع: بقاعدة الدوال نفسها، مقصوراً على الهياكل."""
+        if name in self.module.local_defs:
+            return self.module.internal(name)
+        found = [(m, a) for m, a in self.distinct_imports() if name in m.structs and name not in m.private]
+        if len(found) == 1:
+            return found[0][0].internal(name)
+        if len(found) > 1:
+            qualified = " أو ".join(f"{alias}.{name}" for _m, alias in found)
+            files = " و ".join(f"'{m.display}'" for m, _a in found)
+            self.error(
+                f"الهيكل '{name}' معرَّف في أكثر من ملف مستورد: {files}", node,
+                hint=f"اكتب النوع مؤهَّلاً: {qualified}", length=len(name), column=column,
+            )
+        return name
+
+    # ---------------------------------------------------------------- المرور
+
+    def visit(self, node):
+        if isinstance(node, list):
+            return [self.visit(item) for item in node]
+        if isinstance(node, tuple):
+            return tuple(self.visit(item) for item in node)
+        if isinstance(node, TypeExpr) or not isinstance(node, ASTNode):
+            return node
+
+        if isinstance(node, GetFieldNode) and isinstance(node.obj_expr, VarNode) \
+                and node.obj_expr.name in self.aliases:
+            # وحدة.ثابت
+            imported = self.qualified(node.obj_expr.name, node.field_name, node, "constant")
+            if imported is None:
+                return node
+            constant = VarNode(node.field_name, line=node.line, column=node.column + 1)
+            constant.module_key = imported.key
+            return constant
+
+        if isinstance(node, SetFieldNode) and isinstance(node.obj_expr, VarNode) \
+                and node.obj_expr.name in self.aliases:
+            imported = self.aliases[node.obj_expr.name]
+            self.error(
+                f"لا يمكن الإسناد إلى '{node.obj_expr.name}.{node.field_name}': ما تصدّره الوحدة '{imported.name}' "
+                "ثوابت ودوال وهياكل، ولا يُعدَّل من خارجها", node,
+                hint="إن احتجت تغيير حالة في الوحدة فاجعلها تكشف دالة تفعل ذلك.",
+                length=len(node.obj_expr.name),
+            )
+
+        if isinstance(node, FuncCallNode):
+            qualifier = getattr(node, "qualifier", None)
+            if qualifier is not None:
+                if qualifier not in self.aliases:
+                    self.error(
+                        f"'{qualifier}' ليست وحدة مستوردة في هذا الملف", node,
+                        hint=did_you_mean(
+                            qualifier, list(self.aliases),
+                            extra="الاستدعاء بعد النقطة (اسم.دالة(...)) لدوال الوحدات المستوردة فقط.",
+                        ),
+                        length=len(qualifier), column=node.qualifier_column,
+                    )
+                else:
+                    imported = self.qualified(qualifier, node.name, node, "callable")
+                    if imported is not None:
+                        node.name = imported.internal(node.name)
+                node.qualifier = None
+            else:
+                node.name = self.callable_name(node.name, node)
+        elif isinstance(node, FuncDefNode):
+            node.name = self.module.internal(node.name)
+            node.params = [(pname, self.type_expr(ptype, node)) for pname, ptype in node.params]
+            node.return_type = self.type_expr(node.return_type, node)
+        elif isinstance(node, StructDefNode):
+            node.struct_name = self.module.internal(node.struct_name)
+        elif isinstance(node, StructFieldNode):
+            node.type_expr = self.type_expr(node.type_expr, node)
+        elif isinstance(node, (AssignNode, ConstAssignNode)):
+            node.expected_type = self.type_expr(node.expected_type, node)
+
+        for key, value in list(vars(node).items()):
+            if isinstance(value, (ASTNode, list, tuple)) and not isinstance(value, TypeExpr):
+                setattr(node, key, self.visit(value))
+        return node
+
+
+def load_program(main_path, main_code):
+    """يحمّل الملف الرئيسي وكل ما يستورده. يرفع CompilationFailed عند أي خطأ تحميل أو نحو أو أسماء."""
+    return Loader(main_path, main_code).load()
+
+
+def doc_comment(code_lines, line):
+    """تعليق التوثيق فوق تعريف: الأسطر المتتالية البادئة بـ ## قبله مباشرة."""
+    doc = []
+    index = line - 2
+    while index >= 0 and code_lines[index].strip().startswith("##"):
+        doc.insert(0, code_lines[index].strip()[2:].strip())
+        index -= 1
+    return doc
+
+
+def describe_module(target, base_dir):
+    """
+    وصف وحدة للمحرر (--list-module): دوالها وهياكلها وثوابتها العلنية بتواقيعها وتوثيقها.
+    target: اسم وحدة (يُبحث عنه كما يبحث «استورد اسم» من ملف في base_dir) أو مسار ملف.
+    """
+    from .semantic_analyzer import SemanticAnalyzer
+    probe_path = os.path.join(base_dir, "‏وصف‏" + EXTENSION)
+    is_path = target.endswith(EXTENSION) or os.sep in target or "/" in target
+    probe = Loader(probe_path, "")
+    probe_module = Module(probe_path, probe_path, "", is_main=True)
+    located = probe.locate(probe_module, ImportNode(target[:-len(EXTENSION)] if target.endswith(EXTENSION) else target,
+                                                    quoted=is_path, line=0, column=0))
+    if located is None:
+        raise CompilationFailed(probe.errors, probe.warnings)
+    path, is_std = located
+    with open(path, "rb") as f:
+        code = f.read().decode("utf-8")
+    program = load_program(path, code)
+    module = program.main
+    lines = code.splitlines()
+
+    constant_types = {}
+    try:
+        analyzer = SemanticAnalyzer(code)
+        analyzer.analyze_program(program)
+        from .lang_types import type_to_source
+        for name in module.constants:
+            entry = analyzer.contexts[module.key]["scope"].symbols.get(name)
+            if entry is not None:
+                constant_types[name] = type_to_source(entry["type"])
+    except (CompilerError, CompilationFailed):
+        pass
+
+    def summary(doc):
+        return doc[0] if doc else ""
+
+    functions = []
+    for name, node in module.functions.items():
+        if name in module.private:
+            continue
+        doc = doc_comment(lines, node.line)
+        params = [{"name": pname, "type": str(ptype)} for pname, ptype in node.params]
+        functions.append({
+            "name": name,
+            "usage": f"{name}({', '.join(p['name'] + ' ' + p['type'] for p in params)})",
+            "params": params, "returns": str(node.return_type), "summary": summary(doc), "doc": doc,
+            "line": node.line,
+        })
+    structs = []
+    for name, node in module.structs.items():
+        if name in module.private:
+            continue
+        doc = doc_comment(lines, node.line)
+        structs.append({
+            "name": name, "summary": summary(doc), "doc": doc, "line": node.line,
+            "fields": [{"name": f.name, "type": str(f.type_expr) if f.type_expr is not None else None,
+                        "has_default": f.default is not None} for f in node.fields],
+        })
+    constants = []
+    for name, node in module.constants.items():
+        if name in module.private:
+            continue
+        doc = doc_comment(lines, node.line)
+        declared = str(node.expected_type) if node.expected_type else constant_types.get(name)
+        constants.append({"name": name, "type": declared, "summary": summary(doc), "doc": doc, "line": node.line})
+    return {
+        "version": 1, "module": module.name, "file": path, "standard": is_std,
+        "functions": functions, "structs": structs, "constants": constants,
+    }
