@@ -11,7 +11,7 @@ from .ast_nodes import (
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ConcatNode, ArrayNode,
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
-    CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
+    CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
@@ -148,6 +148,25 @@ class Parser:
                     break
             self.consume(TOKEN_PUNCT, "]", hint=f"هل نسيت إغلاق نوع '{name_tok.value}[...]' بـ ']'؟ {type_hint}")
         return TypeExpr(name_tok.value, args, line=name_tok.line, column=name_tok.column)
+
+    def parse_struct_field(self):
+        """حقل هيكل:  الاسم النوع   أو   الاسم النوع = قيمة_افتراضية   (والقديمة: الاسم [= قيمة])."""
+        field_hint = "الحقل يُكتب: الاسم النوع   أو   الاسم النوع = قيمة_افتراضية"
+        name_tok = self.peek()
+        if name_tok.type != TOKEN_IDENT:
+            raise self.error("تعريف حقل غير صالح داخل الهيكل", name_tok, hint=field_hint)
+        self.consume(TOKEN_IDENT)
+        type_expr = None
+        if self.peek() and self.peek().type == TOKEN_IDENT:
+            type_expr = self.parse_type(f"نوع الحقل '{name_tok.value}'")
+        default = None
+        if self.is_punct("="):
+            self.consume(TOKEN_PUNCT, "=")
+            default = self.parse_expression()
+        end = self.peek()
+        if end is not None and end.type not in (TOKEN_NEWLINE, TOKEN_DEDENT):
+            raise self.error("تعريف حقل غير صالح داخل الهيكل", end, hint=field_hint)
+        return StructFieldNode(name_tok.value, type_expr, default, line=name_tok.line, column=name_tok.column)
 
     def is_punct(self, value):
         tok = self.peek()
@@ -357,18 +376,7 @@ class Parser:
                     if self.peek().type == TOKEN_NEWLINE:
                         self.pos += 1
                         continue
-                    field_tok = self.peek()
-                    f_stmt = self.parse_statement()
-                    if isinstance(f_stmt, AssignNode):
-                        fields.append((f_stmt.var_name, f_stmt.value_expr))
-                    elif isinstance(f_stmt, VarNode):
-                        fields.append((f_stmt.name, None))
-                    else:
-                        raise self.error(
-                            "تعريف حقل غير صالح داخل الهيكل",
-                            field_tok,
-                            hint="الحقل يُكتب: الاسم   أو   الاسم = قيمة_افتراضية",
-                        )
+                    fields.append(self.parse_struct_field())
                 if self.peek() and self.peek().type == TOKEN_DEDENT:
                     self.consume(TOKEN_DEDENT)
 
@@ -688,10 +696,19 @@ class Parser:
             if self.is_op("("):
                 self.consume(TOKEN_OP, "(")
                 args = []
+                arg_names = []
                 if self.is_punct(","):
                     raise self.extra_comma_error(self.peek(), ident_name)
                 if not self.is_op(")"):
                     while True:
+                        # اسم = قيمة: إنشاء هيكل بأسماء حقوله
+                        after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+                        if (self.peek().type == TOKEN_IDENT and after is not None
+                                and after.type == TOKEN_PUNCT and after.value == "="):
+                            arg_names.append(self.consume(TOKEN_IDENT).value)
+                            self.consume(TOKEN_PUNCT, "=")
+                        else:
+                            arg_names.append(None)
                         args.append(self.parse_expression())
                         if self.is_punct(","):
                             comma_tok = self.consume(TOKEN_PUNCT, ",")
@@ -700,7 +717,8 @@ class Parser:
                         else:
                             break
                 self.consume(TOKEN_OP, ")", hint=f"هل نسيت إغلاق قوس استدعاء '{ident_name}' أو الفاصلة ',' بين الوسائط؟")
-                base_node = FuncCallNode(ident_name, args, line=id_tok.line, column=id_tok.column)
+                base_node = FuncCallNode(ident_name, args, line=id_tok.line, column=id_tok.column,
+                                         arg_names=arg_names)
             else:
                 base_node = VarNode(ident_name, line=id_tok.line, column=id_tok.column)
 

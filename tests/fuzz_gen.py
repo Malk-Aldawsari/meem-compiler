@@ -661,7 +661,7 @@ class Gen:
 
     def program(self):
         # الهيكل يُعرَّف في لغتنا فقط؛ المرجع يستعمل الصنف St من المقدمة
-        for line in ("هيكل سجل:", "    عدده = 0", '    اسمه = "بلا"'):
+        for line in ("هيكل سجل:", "    عدده عدد = 0", '    اسمه نص = "بلا"'):
             self.lang.append(line)
             self.py.append("")
         for _ in range(self.r.randint(1, 2)):

@@ -6,6 +6,7 @@
   * تعريف المصفوفة القديم:      م[3] = [1, 2, 3]      ←  م مصفوفة[عدد, 3] = [1, 2, 3]
   * إعادة إسنادها بالصيغة نفسها:  م[3] = [4, 5, 6]      ←  م = [4, 5, 6]
   * حاوية فارغة بلا نوع عناصر:   س = []  /  س قائمة = []  ←  س قائمة[عدد] = []   (ومثلها {})
+  * حقل هيكل بلا نوع:            س = 0  /  س            ←  س عدد = 0  /  س عدد
 
 الأنواع المكتوبة هي ما استنتجه المحلل الدلالي للبرنامج كما هو، فالبرنامج المصحَّح يطابق الأصل.
 الإصلاح سطري: ما لا يطابق هذه الأشكال البسيطة (مثل [] داخل تعبير) يُترك ويُذكر في التقرير.
@@ -26,6 +27,10 @@ _EMPTY_ASSIGN = re.compile(
 
 def _array_target(name):
     return re.compile(rf"^(\s*){re.escape(name)}\s*\[[^\]]*\]\s*=")
+
+
+def _field_line(name):
+    return re.compile(rf"^(\s*){re.escape(name)}(\s*(?:=.*|#.*)?)$")
 
 
 def fix_source(code_text):
@@ -64,8 +69,10 @@ def fix_source(code_text):
             new_text = _EMPTY_ASSIGN.sub(
                 lambda m: f"{m.group(1)}{m.group(2)} {type_text}{m.group(3)}{m.group(4)}{m.group(5)}", text, count=1,
             )
+        elif kind == "field" and type_text:
+            new_text = _field_line(name).sub(lambda m: f"{m.group(1)}{name} {type_text}{m.group(2)}", text, count=1)
         if new_text == text:
-            skipped.append(f"سطر {line_no}: يحتاج تعديلاً يدوياً ({type_text}) — {text.strip()}")
+            skipped.append(f"سطر {line_no}: يحتاج تعديلاً يدوياً ({type_text or 'النوع غير معروف'}) — {text.strip()}")
         else:
             lines[line_no - 1] = new_text
             applied.append(f"سطر {line_no}: {text.strip()}   ←   {new_text.strip()}")

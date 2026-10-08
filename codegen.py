@@ -1332,7 +1332,7 @@ class CodeGenerator:
                 return builtin.emit(self, node)
 
             if self.symbol_table.contains_struct(name):
-                struct_fields = self.symbol_table.get_struct(name)
+                struct_fields, defining_table = self.symbol_table.get_struct(name)
                 evaluated_args = self.eval_all(node.args)
                 if len(evaluated_args) > len(struct_fields):
                     raise self.error(
@@ -1344,13 +1344,19 @@ class CodeGenerator:
                 struct_type_info = self.sem(node)
                 field_types = struct_type_info[3]
                 struct_ptr = self.alloca(struct_type_info[4], name=f"struct_{name}")
-                for idx, (f_name, _unused, default_expr) in enumerate(struct_fields):
-                    if idx < len(evaluated_args):
-                        f_val, f_type = evaluated_args[idx]
-                    elif default_expr is not None:
-                        f_val, f_type = self.eval_expr(default_expr)
+                # لكل حقل: الوسيط الذي يملؤه (بالترتيب أو بالاسم، كما ربطها المحلل) أو قيمته الافتراضية
+                field_args = node.sem_field_args
+                for idx, field in enumerate(struct_fields):
+                    if field_args[idx] is not None:
+                        f_val, f_type = evaluated_args[field_args[idx]]
+                    elif field.default is not None:
+                        here, self.symbol_table = self.symbol_table, defining_table
+                        try:
+                            f_val, f_type = self.eval_expr(field.default)
+                        finally:
+                            self.symbol_table = here
                     else:
-                        f_val, f_type = I64(0), "int"
+                        f_val, f_type = I64(0), "int"       # الصيغة القديمة: حقل عددي بلا قيمة
                     f_val = self.coerce(f_val, f_type, field_types[idx], node)
                     self.store_typed(f_val, field_types[idx], b.gep(struct_ptr, [I32(0), I32(idx)]))
                 return struct_ptr, struct_type_info
@@ -1611,8 +1617,8 @@ class CodeGenerator:
             self.eval_expr(node)
 
         elif isinstance(node, StructDefNode):
-            field_info = [(f_name, None, f_expr) for f_name, f_expr in node.fields]
-            self.symbol_table.define_struct(node.struct_name, field_info)
+            # مع الحقول نطاق التعريف: القيم الافتراضية تُقيَّم فيه لا في نطاق موضع الإنشاء
+            self.symbol_table.define_struct(node.struct_name, (node.fields, self.symbol_table))
 
         elif isinstance(node, SetFieldNode):
             # القيمة أولاً ثم موضع الحقل: تقييمها قد يكبّر الحاوية التي فيها الهيكل فيتحرك موضعه

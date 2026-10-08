@@ -79,6 +79,7 @@ class SemanticAnalyzer:
         self.unassigned_reported = set()
         # مواضع الصيغ القديمة مع النوع الذي استُنتج لها؛ يقرؤها fixer.py (الخيار --fix)
         self.fixes = []
+        self.struct_defs = []           # (الاسم، تعريفه) لكل هيكل، للفحص الختامي
 
     # ------------------------------------------------------------ الأخطاء
 
@@ -422,7 +423,9 @@ class SemanticAnalyzer:
                 return ("kind", internal)
             return internal
         if self.current_scope.contains_struct(type_name):
-            return ("kind", "struct", type_name)
+            # نوع الهيكل الكامل إن تحدد؛ وإلا (حقول بلا أنواع لم يُنشأ بعد) مواصفة بالاسم
+            known = self.current_scope.get_struct(type_name)["type"]
+            return known if known is not None else ("kind", "struct", type_name)
         candidates = list(ARABIC_TYPES.keys()) + list(self.current_scope.structs.keys())
         synonym = TYPE_SYNONYMS.get(type_name) or TYPE_SYNONYMS.get(type_name.lower())
         if synonym:
@@ -614,7 +617,7 @@ class SemanticAnalyzer:
             if not self.matches_kind(declared, val_type):
                 self.raise_error(
                     f"نوع {what} '{type_to_arabic(val_type)}' لا يطابق النوع المحدد '{type_to_arabic(declared)}'",
-                    node,
+                    node, hint=self.struct_mismatch_hint(declared, val_type),
                 )
             return val_type
         if declared == val_type:
@@ -636,6 +639,8 @@ class SemanticAnalyzer:
     def check_assignable(self, target, val_type, node, message, hint=None):
         if is_assignable(target, val_type):
             return
+        if hint is None:
+            hint = self.struct_mismatch_hint(target, val_type)
         if hint is None:
             if target == "int" and val_type == "float":
                 hint = "لا يوجد تحويل تلقائي من كسر إلى عدد."
@@ -1268,61 +1273,238 @@ class SemanticAnalyzer:
 
     def visit_StructDefNode(self, node):
         scope = self.current_scope
-        if scope.contains_struct(node.struct_name):
+        name = node.struct_name
+        if scope.contains_struct(name):
             self.raise_error(
-                f"الهيكل '{node.struct_name}' معرّف بالفعل", node,
+                f"الهيكل '{name}' معرّف بالفعل", node,
                 hint="اختر اسماً آخر للهيكل.",
             )
-        self.warn_builtin_name(node.struct_name, node, "الهيكل")
-        field_names = [f for f, _ in node.fields]
+        self.warn_builtin_name(name, node, "الهيكل")
+        field_names = [f.name for f in node.fields]
         for i, fname in enumerate(field_names):
             if fname in field_names[:i]:
-                self.report(f"الحقل '{fname}' مكرر في الهيكل '{node.struct_name}'", node)
+                self.report(f"الحقل '{fname}' مكرر في الهيكل '{name}'", node)
 
-        fields = []
-        for fname, fexpr in node.fields:
-            ftype = None
-            if fexpr is not None:
-                try:
-                    ftype = self.analyze_value(fexpr)
-                except CompilerError as e:
-                    self.errors.append(e)
-                    ftype = UNKNOWN
-            fields.append((fname, ftype, fexpr))
-        scope.define_struct(node.struct_name, {"fields": fields, "node": node})
+        # الاسم يُسجَّل قبل حقوله كي يُكشف الهيكل الذي يذكر نفسه في نوع أحد حقوله
+        sdef = {"fields": [], "node": node, "type": None}
+        scope.define_struct(name, sdef)
+        self.struct_defs.append((name, sdef))
+        for field in node.fields:
+            try:
+                ftype = self.struct_field_type(name, field)
+            except CompilerError as e:
+                self.errors.append(e)
+                ftype = UNKNOWN
+            sdef["fields"].append({"name": field.name, "type": ftype, "default": field.default, "node": field})
+        self.finish_struct_type(name, sdef)
         return None
+
+    def struct_field_type(self, struct_name, field):
+        """نوع حقل من تعريفه: المكتوب، أو (في الصيغة القديمة) نوع قيمته الافتراضية، أو None إن لم يُعرف بعد."""
+        if field.type_expr is None:
+            # الصيغة القديمة: النوع يُستنتج من القيمة الافتراضية، أو من أول إنشاء للهيكل
+            if field.default is None:
+                return None
+            fixes_before = len(self.fixes)
+            ftype = self.analyze_value(field.default)
+            del self.fixes[fixes_before:]       # إصلاح السطر واحد: كتابة نوع الحقل (انظر old_field_warning)
+            self.old_field_warning(struct_name, field, ftype)
+            return ftype
+
+        self.check_self_reference(struct_name, field.type_expr, field, by_value=True)
+        ftype = self.resolve_declared(field.type_expr, field)
+        if ftype in ("void", "none"):
+            self.raise_error(
+                f"لا يمكن أن يكون الحقل '{field.name}' من النوع '{type_to_arabic(ftype)}'", field,
+                column=field.type_expr.column, length=len(str(field.type_expr)),
+            )
+        if not is_concrete(ftype):
+            if is_kind_spec(ftype) and ftype[1] == "struct":
+                hint = (f"الهيكل '{ftype[2]}' معرّف بحقول بلا أنواع فلم يتحدد نوعه بعد؛ "
+                        "اكتب أنواع حقوله (أو شغّل --fix).")
+            else:
+                hint = "اكتب نوع العناصر، مثل: قائمة[عدد]   قاموس[نص, كسر]   مصفوفة[عدد, 3]"
+            self.raise_error(
+                f"نوع الحقل '{field.name}' غير محدد بالكامل: '{field.type_expr}'", field,
+                hint=hint, column=field.type_expr.column, length=len(str(field.type_expr)),
+            )
+        if field.default is not None:
+            val_type = self.analyze_expected(field.default, ftype)
+            self.check_assignable(
+                ftype, val_type, field.default,
+                f"القيمة الافتراضية للحقل '{field.name}' من النوع '{type_to_arabic(val_type)}' "
+                f"لكن الحقل من النوع '{type_to_arabic(ftype)}'",
+            )
+        return ftype
+
+    def check_self_reference(self, struct_name, texpr, field, by_value):
+        """هيكل يذكر نفسه في نوع حقله: بالقيمة حجمه لا نهائي، وعبر قائمة/قاموس غير مدعوم قبل المؤشرات."""
+        args = getattr(texpr, "args", ())
+        base = getattr(texpr, "base", texpr)
+        if not args and base == struct_name:
+            if by_value:
+                self.raise_error(
+                    f"الهيكل '{struct_name}' يحوي نفسه بالقيمة في الحقل '{field.name}' (حجمه يصير لا نهائياً)",
+                    field,
+                    hint="الهيكل الذي يشير إلى هيكل من نوعه يحتاج مؤشراً، والمؤشرات تأتي في مرحلة لاحقة من اللغة.",
+                    column=texpr.column, length=len(struct_name),
+                )
+            self.raise_error(
+                f"الهيكل '{struct_name}' يشير إلى نفسه في نوع الحقل '{field.name}' وهذا غير مدعوم بعد",
+                field,
+                hint="الهياكل التي تشير إلى نفسها (قوائم مترابطة، أشجار) تحتاج المؤشرات، وتأتي في مرحلة لاحقة من اللغة.",
+                column=texpr.column, length=len(struct_name),
+            )
+        inner_by_value = by_value and ARABIC_TYPES.get(base) == "array"
+        for arg in args:
+            if not isinstance(arg, int):
+                self.check_self_reference(struct_name, arg, field, inner_by_value)
+
+    def old_field_warning(self, struct_name, field, ftype, inferred_at=None):
+        """الصيغة القديمة (حقل بلا نوع): تحذير، وإصلاح يكتب النوع المستنتج (--fix)."""
+        type_text = type_to_source(ftype) if ftype not in (None, UNKNOWN, "none", "void") else None
+        shown = type_text or type_to_arabic(ftype)
+        source = f" (من أول إنشاء للهيكل في السطر {inferred_at})" if inferred_at else ""
+        example = f"{field.name} {type_text or 'النوع'}" + (" = القيمة" if field.default is not None else "")
+        self.warn(
+            f"الحقل '{field.name}' في الهيكل '{struct_name}' بلا نوع: اعتُبر '{shown}'{source}", field,
+            hint=f"اكتب نوع الحقل، مثل: {example}", length=len(field.name),
+        )
+        self.fixes.append({"line": field.line, "kind": "field", "name": field.name, "type": type_text})
+
+    def finish_struct_type(self, name, sdef):
+        """نوع الهيكل يتحدد حين تُعرف أنواع كل حقوله (فوراً، أو عند أول إنشاء في الصيغة القديمة)."""
+        fields = sdef["fields"]
+        if sdef["type"] is None and all(f["type"] is not None for f in fields):
+            sdef["type"] = ("struct", name, tuple(f["name"] for f in fields), tuple(f["type"] for f in fields))
+        return sdef["type"]
+
+    def struct_mismatch_hint(self, target, value):
+        """هيكلان مختلفان لا يحل أحدهما محل الآخر ولو تطابقت حقولهما (نوعية اسمية)."""
+        def as_struct(t):
+            if isinstance(t, tuple) and t and t[0] == "struct":
+                return t[1], (t[2], t[3])
+            if is_kind_spec(t) and t[1] == "struct":
+                sdef = self.current_scope.lookup_struct(t[2])
+                full = sdef["type"] if sdef else None
+                return t[2], ((full[2], full[3]) if full else None)
+            return None
+        a, b = as_struct(target), as_struct(value)
+        if a is None or b is None or a[0] == b[0]:
+            return None
+        if a[1] is not None and a[1] == b[1]:
+            return (f"'{a[0]}' و '{b[0]}' هيكلان مختلفان وإن تطابقت حقولهما: نوع الهيكل اسمه لا شكل حقوله. "
+                    f"أنشئ القيمة بـ {a[0]}(...).")
+        return f"'{a[0]}' و '{b[0]}' هيكلان مختلفان ولا يحل أحدهما محل الآخر."
 
     def analyze_struct_init(self, node, name, args):
         sdef = self.current_scope.get_struct(name)
         fields = sdef["fields"]
+        arg_names = list(getattr(node, "arg_names", None) or [None] * len(args))
+        field_names = [f["name"] for f in fields]
+
+        def fail(message, at, hint=None, length=None):
+            for a in args:              # تُحلَّل الوسائط كلها كي تظهر أخطاؤها هي أيضاً
+                try:
+                    self.analyze_value(a)
+                except CompilerError as e:
+                    self.errors.append(e)
+            self.raise_error(message, at, hint=hint, length=length)
+
         if len(args) > len(fields):
-            for a in args:
-                self.analyze_value(a)
             if fields:
                 fphrase = noun_phrase(len(fields), "حقلاً واحداً", "حقلين", "حقول", "حقلاً")
                 vphrase = noun_phrase(len(args), "قيمة واحدة", "قيمتان", "قيم", "قيمة")
                 msg = f"الهيكل '{name}' يملك {fphrase} فقط لكن مُرّر {vphrase}"
-                hint = "الحقول: " + "، ".join(f for f, _, _ in fields)
+                hint = "الحقول: " + "، ".join(field_names)
             else:
                 msg = f"الهيكل '{name}' بلا حقول لكن مُرّرت له قيم"
                 hint = "أضف حقولاً إلى تعريف الهيكل أو استدعِه بلا وسائط."
-            self.raise_error(msg, node, hint=hint, length=len(name))
-        types = []
-        for i, (fname, default_type, _) in enumerate(fields):
-            if i < len(args):
-                t = self.analyze_value(args[i])
-            elif default_type is not None:
-                t = default_type
+            fail(msg, node, hint, len(name))
+
+        # لكل حقل: رقم الوسيط الذي يملؤه. بالترتيب أولاً ثم بالأسماء (اسم = قيمة)
+        field_arg = [None] * len(fields)
+        seen_named = False
+        for pos, (arg, arg_name) in enumerate(zip(args, arg_names)):
+            if arg_name is None:
+                if seen_named:
+                    fail(
+                        f"قيمة بلا اسم بعد قيم مسمّاة في إنشاء الهيكل '{name}'", arg,
+                        "القيم بالترتيب تُكتب أولاً ثم المسمّاة، مثل: " + f"{name}(قيمة, حقل = قيمة)",
+                    )
+                index = pos
             else:
-                t = "int"
+                seen_named = True
+                if arg_name not in field_names:
+                    fail(
+                        f"الهيكل '{name}' لا يملك حقلاً باسم '{arg_name}'", arg,
+                        did_you_mean(arg_name, field_names, extra="الحقول: " + "، ".join(field_names)),
+                    )
+                index = field_names.index(arg_name)
+                if field_arg[index] is not None:
+                    fail(f"الحقل '{arg_name}' أُعطي قيمة أكثر من مرة في إنشاء الهيكل '{name}'", arg)
+            field_arg[index] = pos
+
+        was_pending = sdef["type"] is None
+        # الوسائط تُحلَّل بترتيب كتابتها (وهو ترتيب تقييمها)، وكل قيمة تُنتظر بنوع حقلها
+        arg_field = {pos: index for index, pos in enumerate(field_arg) if pos is not None}
+        for pos, arg in enumerate(args):
+            field = fields[arg_field[pos]]
+            ftype = field["type"]
+            val_type = self.analyze_expected(arg, ftype if ftype not in (None, UNKNOWN) else None)
+            if ftype is None:
+                # الصيغة القديمة بلا قيمة افتراضية: نوع الحقل هو نوع أول قيمة تُمرَّر له
+                field["type"] = val_type
+                field["inferred_at"] = node.line
+                continue
+            if val_type == UNKNOWN or ftype == UNKNOWN or is_assignable(ftype, val_type):
+                continue
+            hint = self.struct_mismatch_hint(ftype, val_type)
+            if hint is None and field.get("inferred_at"):
+                hint = (f"نوع الحقل استُنتج من أول إنشاء للهيكل (السطر {field['inferred_at']}). "
+                        f"اكتب النوع في تعريف الهيكل لتحدده بنفسك.")
+            elif hint is None and field["node"].type_expr is None:
+                hint = (f"نوع الحقل استُنتج من قيمته الافتراضية. اكتب النوع في تعريف الهيكل، "
+                        f"مثل: {field['name']} {type_to_source(val_type) or 'النوع'} = ...")
+            elif hint is None and ftype == "int" and val_type == "float":
+                hint = "لا يوجد تحويل تلقائي من كسر إلى عدد."
+            self.raise_error(
+                f"قيمة الحقل '{field['name']}' من النوع '{type_to_arabic(val_type)}' "
+                f"لكن الحقل في الهيكل '{name}' من النوع '{type_to_arabic(ftype)}'",
+                arg, hint=hint,
+            )
+
+        for index, field in enumerate(fields):
+            if field_arg[index] is not None or field["default"] is not None:
+                continue
+            if field["node"].type_expr is None and field["type"] in (None, "int", "float"):
+                # الصيغة القديمة: الحقل العددي غير المُمرَّر يُملأ بالصفر (مع تحذير)
+                if field["type"] is None:
+                    field["type"] = "int"
                 self.warn(
-                    f"الحقل '{fname}' من الهيكل '{name}' بلا قيمة افتراضية ولم تُمرَّر قيمته",
+                    f"الحقل '{field['name']}' من الهيكل '{name}' بلا قيمة افتراضية ولم تُمرَّر قيمته",
                     node,
-                    hint="سيُملأ بالصفر (عدد). مرّر قيمة له أو أعطه قيمة افتراضية في تعريف الهيكل.",
+                    hint="سيُملأ بالصفر. مرّر قيمة له أو أعطه قيمة افتراضية في تعريف الهيكل.",
                     length=len(name),
                 )
-            types.append(t)
-        return ("struct", name, tuple(f for f, _, _ in fields), tuple(types))
+                continue
+            self.raise_error(
+                f"الحقل '{field['name']}' من الهيكل '{name}' بلا قيمة افتراضية ويجب تمرير قيمته", node,
+                hint=f"مرّر قيمته بالترتيب أو بالاسم ({name}({field['name']} = ...))، "
+                     f"أو أعطه قيمة افتراضية في التعريف: {field['name']} {type_to_source(field['type']) or 'النوع'} = ...",
+                length=len(name),
+            )
+
+        struct_type = self.finish_struct_type(name, sdef)
+        if was_pending and struct_type is not None:
+            for field in fields:
+                if field["node"].type_expr is None and field["default"] is None:
+                    self.old_field_warning(name, field["node"], field["type"], field.get("inferred_at"))
+        if struct_type is None or UNKNOWN in struct_type[3]:
+            return UNKNOWN
+        # الشجرة المنوَّعة: لكل حقل رقم الوسيط الذي يملؤه (None: القيمة الافتراضية)
+        node.sem_field_args = field_arg
+        return struct_type
 
     def visit_StructInitNode(self, node):
         if not self.current_scope.contains_struct(node.struct_name):
@@ -1498,7 +1680,7 @@ class SemanticAnalyzer:
             self.raise_error(
                 f"نوع القيمة المرجعة '{type_to_arabic(vt)}' لا يطابق نوع الإرجاع المعلن "
                 f"'{type_to_arabic(spec)}' للدالة '{name}'",
-                node.value_expr,
+                node.value_expr, hint=self.struct_mismatch_hint(spec, vt),
             )
         known = func["node"].return_types.get(func["key"])
         if known is None:
@@ -1520,7 +1702,16 @@ class SemanticAnalyzer:
     def visit_FuncCallNode(self, node):
         name = node.name
         scope = self.current_scope
-        if resolve_builtin(name, scope) is not None:
+        is_builtin = resolve_builtin(name, scope) is not None
+        named = next((a for a, n in zip(node.args, getattr(node, "arg_names", ())) if n is not None), None)
+        if named is not None and (is_builtin or not scope.contains_struct(name)):
+            for a in node.args:
+                self.analyze_value(a)
+            self.raise_error(
+                f"القيم المسمّاة (اسم = قيمة) لإنشاء الهياكل فقط، و '{name}' ليس هيكلاً", named,
+                hint="مرّر الوسائط بالترتيب، أو استخدم '==' إن قصدت المقارنة.",
+            )
+        if is_builtin:
             return self.analyze_builtin(node)
         if scope.contains_struct(name):
             t = self.analyze_struct_init(node, name, node.args)
@@ -1643,7 +1834,7 @@ class SemanticAnalyzer:
                     self.raise_error(
                         f"الوسيط للمعامل '{pname}' في الدالة '{name}' يجب أن يكون من النوع "
                         f"'{type_to_arabic(spec)}' لكن مُرّر '{type_to_arabic(at)}'",
-                        arg,
+                        arg, hint=self.struct_mismatch_hint(spec, at),
                     )
                 resolved.append(at)
             else:
@@ -1721,6 +1912,18 @@ class SemanticAnalyzer:
 
     def finalize(self):
         """يفحص الدوال التي لم تُستدعَ أبداً بأنواعها المعلنة؛ أخطاؤها تصبح تحذيرات."""
+        for name, sdef in self.struct_defs:
+            if sdef["type"] is not None:
+                continue
+            # هيكل بحقول بلا أنواع لم يُنشأ قط: لا نوع يُستنتج لها
+            for field in sdef["fields"]:
+                if field["type"] is None:
+                    self.warn(
+                        f"الحقل '{field['name']}' في الهيكل '{name}' بلا نوع، والهيكل لم يُنشأ فلا يُستنتج نوعه",
+                        field["node"], hint=f"اكتب نوع الحقل، مثل: {field['name']} عدد",
+                        length=len(field["name"]),
+                    )
+                    self.fixes.append({"line": field["node"].line, "kind": "field", "name": field["name"], "type": None})
         for info in self.function_infos:
             if info["instances"] or info["ret_type"] == UNKNOWN:
                 continue

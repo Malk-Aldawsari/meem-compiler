@@ -178,11 +178,19 @@ class SwitchNode(ASTNode):
         self.expr = expr
         self.cases = cases
 
+class StructFieldNode(ASTNode):
+    """حقل في تعريف هيكل:  الاسم النوع [= قيمة افتراضية]  (الصيغة القديمة بلا نوع: type_expr = None)."""
+    def __init__(self, name, type_expr=None, default=None, line=0, column=0):
+        super().__init__(line, column)
+        self.name = name
+        self.type_expr = type_expr
+        self.default = default
+
 class StructDefNode(ASTNode):
     def __init__(self, struct_name, fields, line=0, column=0):
         super().__init__(line, column)
         self.struct_name = struct_name
-        self.fields = fields
+        self.fields = fields            # قائمة StructFieldNode
 
 class StructInitNode(ASTNode):
     def __init__(self, struct_name, args, line=0, column=0):
@@ -223,7 +231,9 @@ class ReturnNode(ASTNode):
         self.value_expr = value_expr
 
 class FuncCallNode(ASTNode):
-    def __init__(self, name, args, line=0, column=0):
+    def __init__(self, name, args, line=0, column=0, arg_names=None):
         super().__init__(line, column)
         self.name = name
         self.args = args
+        # لكل وسيط: اسم الحقل إن كُتب  اسم = قيمة  (إنشاء هيكل بالأسماء)، وإلا None
+        self.arg_names = arg_names if arg_names is not None else [None] * len(args)
