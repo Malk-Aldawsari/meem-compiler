@@ -54,6 +54,10 @@ class Builtin:
     loop_only = False
     joins_args = False
     special = None        # "new" / "deref" / "free": مدمجات المؤشرات التي يعاملها المحلل معاملة خاصة
+    # ملكية الناتج (docs/refcount.md، الباب 5): True قيمة جديدة مملوكة، False مستعارة أو بلا قيمة
+    # مُدارة. كل مدمجة تصرّح بها بنفسها (اختبار يفشل إن غابت).
+    fresh = None
+    releases = False      # قد تتخلى عن قيمة في موضعها (حذف من قاموس، تحرير خانة)
 
     @property
     def name(self):
@@ -109,6 +113,7 @@ def is_range_call(node, scope):
 
 @register
 class Print(Builtin):
+    fresh = False
     names = ("اطبع",)
     usage = "اطبع(قيمة, قيمة, ...)"
     summary = "يطبع القيم متتالية بلا فاصل ثم سطراً جديداً"
@@ -132,6 +137,7 @@ class Print(Builtin):
 
 @register
 class Length(Builtin):
+    fresh = False
     names = ("طول",)
     usage = "طول(المجموعة)"
     summary = "عدد عناصر قائمة أو مصفوفة أو قاموس، أو عدد أحرف نص"
@@ -168,6 +174,7 @@ class Length(Builtin):
 
 @register
 class Append(Builtin):
+    fresh = False
     names = ("اضف",)
     usage = "اضف(القائمة, القيمة)"
     summary = "يضيف قيمة إلى نهاية القائمة"
@@ -245,7 +252,7 @@ class Append(Builtin):
         b.position_at_end(append_bb)
         curr_data_ptr = b.load(p_data)
         curr_count = b.load(p_count)
-        cg.store_typed(v_val, elem_type, b.gep(curr_data_ptr, [curr_count]))
+        cg.init_slot(v_val, elem_type, b.gep(curr_data_ptr, [curr_count]))
         b.store(b.add(curr_count, I32(1)), p_count)
         return None, "void"
 
@@ -256,6 +263,7 @@ class Append(Builtin):
 
 @register
 class Read(Builtin):
+    fresh = True
     names = ("اقرأ", "اقرا")
     usage = 'اقرأ()   أو   اقرأ("رسالة", قيمة, ...)'
     summary = "يقرأ سطراً من إدخال المستخدم (بعد عرض رسالة اختيارية)"
@@ -291,6 +299,7 @@ class Read(Builtin):
 
 @register
 class ToInt(Builtin):
+    fresh = False
     names = ("عدد",)
     usage = "عدد(القيمة)"
     summary = "يحوّل نصاً أو كسراً أو قيمة منطقية إلى عدد صحيح"
@@ -330,6 +339,7 @@ class ToInt(Builtin):
 
 @register
 class ToFloat(Builtin):
+    fresh = False
     names = ("كسر",)
     usage = "كسر(القيمة)"
     summary = "يحوّل نصاً أو عدداً إلى كسر"
@@ -357,6 +367,7 @@ class ToFloat(Builtin):
 
 @register
 class ToStr(Builtin):
+    fresh = True
     names = ("نص",)
     usage = "نص(القيمة)"
     summary = "يحوّل قيمة مفردة إلى نص"
@@ -374,6 +385,7 @@ class ToStr(Builtin):
     def emit(self, cg, node):
         val, t = cg.eval_expr(node.args[0])
         if t == "str":
+            cg._passthrough = True      # النص نفسه لا نص جديد: مستعار من موضعه
             return val, "str"
         return cg.emit_to_string([(val, t)], node), "str"
 
@@ -415,6 +427,7 @@ def _eval_dict_and_key(cg, node):
 
 @register
 class DictHas(Builtin):
+    fresh = False
     names = ("يوجد",)
     usage = "يوجد(القاموس, المفتاح)"
     summary = "هل المفتاح موجود في القاموس؟"
@@ -434,6 +447,8 @@ class DictHas(Builtin):
 
 @register
 class DictDelete(Builtin):
+    fresh = False
+    releases = True
     names = ("احذف",)
     usage = "احذف(القاموس, المفتاح)"
     summary = "يحذف مفتاحاً من القاموس (خطأ تشغيل إن لم يكن موجوداً)"
@@ -452,6 +467,7 @@ class DictDelete(Builtin):
 
 @register
 class Copy(Builtin):
+    fresh = True
     names = ("نسخ",)
     usage = "نسخ(القيمة)"
     summary = "نسخة عميقة مستقلة من قائمة أو قاموس أو هيكل أو مصفوفة (بكل ما بداخلها من حاويات)"
@@ -479,6 +495,7 @@ class Copy(Builtin):
 
 @register
 class Fatal(Builtin):
+    fresh = False
     names = ("خطا_قاتل",)
     usage = "خطا_قاتل(الرسالة)"
     summary = "ينهي البرنامج بخطأ تشغيل (رمز الخروج 3) برسالته: لخطأ المبرمج الذي لا يُكمَل بعده"
@@ -508,6 +525,7 @@ def _require_pointer(an, node, t, what):
 
 @register
 class New(Builtin):
+    fresh = False
     names = ("جديد",)
     usage = "جديد(القيمة)"
     summary = "يحجز خانة جديدة على الكومة فيها القيمة ويرجع مؤشراً إليها"
@@ -521,6 +539,7 @@ class New(Builtin):
 
 @register
 class Deref(Builtin):
+    fresh = False
     names = ("محتوى",)
     usage = "محتوى(المؤشر)"
     summary = "الخانة التي يشير إليها المؤشر: تُقرأ ويُسند إليها (محتوى(م) = قيمة)"
@@ -541,6 +560,8 @@ class Deref(Builtin):
 
 @register
 class Free(Builtin):
+    fresh = False
+    releases = True
     names = ("حرر",)
     usage = "حرر(المؤشر)"
     summary = "يحرر الخانة التي يشير إليها المؤشر ويجعل المؤشر لاشيء"
@@ -595,6 +616,7 @@ def _emit_not_empty(cg, text, node, message):
 
 @register
 class Slice(Builtin):
+    fresh = True
     names = ("قص",)
     usage = "قص(النص, البداية, النهاية)   أو   قص(النص, البداية)"
     summary = "جزء من النص من البداية إلى ما قبل النهاية (بعدد الأحرف)"
@@ -620,6 +642,7 @@ class Slice(Builtin):
 
 @register
 class Split(Builtin):
+    fresh = True
     names = ("تقسيم",)
     usage = "تقسيم(النص, الفاصل)"
     summary = "يقسّم النص عند كل ظهور للفاصل إلى قائمة نصوص"
@@ -640,6 +663,7 @@ class Split(Builtin):
 
 @register
 class Join(Builtin):
+    fresh = True
     names = ("دمج",)
     usage = "دمج(قائمة_النصوص, الفاصل)"
     summary = "يدمج قائمة نصوص في نص واحد يفصل بينها الفاصل"
@@ -668,6 +692,7 @@ class Join(Builtin):
 
 @register
 class Replace(Builtin):
+    fresh = True
     names = ("استبدال",)
     usage = "استبدال(النص, القديم, الجديد)"
     summary = "يستبدل كل ظهور للنص القديم بالجديد"
@@ -687,6 +712,7 @@ class Replace(Builtin):
 
 
 class _CaseConversion(Builtin):
+    fresh = True
     returns = "str"
     pure = True
     runtime_name = ""
@@ -721,6 +747,7 @@ class Lower(_CaseConversion):
 
 @register
 class Range(Builtin):
+    fresh = False
     names = ("مدى",)
     usage = "لكل ع في مدى(النهاية):   أو   مدى(البداية, النهاية)   أو   مدى(البداية, النهاية, الخطوة)"
     summary = "أعداد متتالية لحلقة لكل، من البداية إلى ما قبل النهاية"

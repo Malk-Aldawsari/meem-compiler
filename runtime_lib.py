@@ -226,6 +226,71 @@ def _build_str_alloc(cg):
     return f.fn
 
 
+def _rc_internal_error(cg, b, message):
+    """خطأ في عدّ المراجع نفسه (لا في برنامج المستخدم): يظهر في وضع الكشف وحده."""
+    text = cg.string_pool.get_global_string_ptr(b, "[خطأ داخلي في إدارة الذاكرة] سطر %d: " + message + "\n")
+    b.call(cg.fflush_fn, [ir.Constant(I8P, None)])
+    b.call(cg.dprintf_fn, [I32(2), text, b.load(cg.rc_debug_globals()["line"])])
+    b.call(cg.exit_fn, [I32(1)])
+    b.unreachable()
+
+
+def _rc_debug_guard(cg, f, value, head_bytes, what):
+    """وضع الكشف: القيمة التي يُمسّ عدّادها يجب أن تكون حية (رأسها سليم وعدّادها موجب)."""
+    b = f.b
+    magic = b.load(b.gep(rc_debug_header(b, value, head_bytes), [I32(0), I32(0)]))
+    f.if_(b.icmp_unsigned("==", magic, I64(RC_MAGIC_DEAD)),
+          lambda: _rc_internal_error(cg, b, f"{what} بعد تحريره (عدّاد المراجع نقص أكثر مما زاد)"))
+    f.if_(b.icmp_unsigned("!=", magic, I64(RC_MAGIC_LIVE)),
+          lambda: _rc_internal_error(cg, b, f"{what} بلا رأس"))
+    f.if_(b.icmp_signed("<=", b.load(rc_slot(b, value)), I64(0)),
+          lambda: _rc_internal_error(cg, b, f"{what} عدّاده غير موجب"))
+
+
+def _build_str_retain(cg):
+    """مرجع جديد لنص: عدّاده يزيد. لاشيء والنص الحرفيّ (الخالد) لا يُمسّان."""
+    f = FnBuilder(cg, "_str_retain", VOID, [I8P])
+    b = f.b
+    s = f.args[0]
+    f.if_(b.icmp_unsigned("==", s, ir.Constant(I8P, None)), b.ret_void)
+    slot = rc_slot(b, s)
+    count = b.load(slot)
+    f.if_(b.icmp_signed("==", count, I64(RC_IMMORTAL)), b.ret_void)
+    if cg.debug_mem:
+        _rc_debug_guard(cg, f, s, RC_HEAD_STR, "نص يُستعمل")
+    b.store(b.add(count, I64(1)), slot)
+    b.ret_void()
+    return f.fn
+
+
+def _build_str_release(cg):
+    """زوال مرجع لنص: عدّاده ينقص، وعند الصفر تُعاد ذاكرته (في وضع الكشف تُحجر ويُعلَّم رأسه)."""
+    f = FnBuilder(cg, "_str_release", VOID, [I8P])
+    b = f.b
+    s = f.args[0]
+    f.if_(b.icmp_unsigned("==", s, ir.Constant(I8P, None)), b.ret_void)
+    slot = rc_slot(b, s)
+    count = b.load(slot)
+    f.if_(b.icmp_signed("==", count, I64(RC_IMMORTAL)), b.ret_void)
+    if cg.debug_mem:
+        _rc_debug_guard(cg, f, s, RC_HEAD_STR, "نص يُتخلى عنه")
+    left = b.sub(count, I64(1))
+    b.store(left, slot)
+    f.if_(b.icmp_signed(">", left, I64(0)), b.ret_void)
+    rc_free(cg, b, s, RC_HEAD_STR, RC_KIND_STR)
+    b.ret_void()
+    return f.fn
+
+
+def rc_free(cg, b, value, head_bytes, kind):
+    """يعيد ذاكرة قيمة مُدارة بلغ عدّادها الصفر (المحتوى تخلى عنه المستدعي قبل ذلك)."""
+    if cg.debug_mem:
+        cg.rc_debug_retire(b, rc_debug_header(b, value, head_bytes), I32(kind))
+        return
+    raw = b.gep(b.bitcast(value, I8P), [I64(-head_bytes)])
+    b.call(cg.extern("free", ir.FunctionType(VOID, [I8P])), [raw])
+
+
 def _copy_bytes(cg, b, src, n):
     """نص جديد على الكومة من n بايت تبدأ عند src."""
     buf = b.call(cg.runtime("str_alloc"), [n])
@@ -338,13 +403,14 @@ def needs_deep_copy(cg, t, _seen=None):
 
 
 def _copy_slot(cg, b, src_ptr, dst_ptr, t):
-    """ينسخ قيمة من النوع t من موضع إلى موضع نسخاً عميقاً (النصوص ثابتة فلا تُنسخ)."""
+    """ينسخ قيمة من النوع t من موضع إلى موضع نسخاً عميقاً (النصوص ثابتة فلا تُنسخ: تُشارَك بمرجع جديد)."""
     if isinstance(t, tuple) and t[0] in ("list", "dict"):
         b.store(b.call(cg.copy_fn(t), [b.load(src_ptr)]), dst_ptr)
     elif needs_deep_copy(cg, t):
         b.call(cg.copy_fn(t), [src_ptr, dst_ptr])
     else:
         b.store(b.load(src_ptr), dst_ptr)
+        cg.emit_retain_slot(b, dst_ptr, t)      # النسخة تملك مراجعها إلى القيم المُدارة (نصوص)
 
 
 def build_copy_fn(cg, t, name):
@@ -399,6 +465,8 @@ def build_copy_fn(cg, t, name):
         else:
             b.call(_c(cg, "memcpy"), [b.bitcast(data, I8P), b.bitcast(src_data, I8P),
                                       b.mul(count64, cg.sizeof(b, elem_ty))])
+            if cg.has_managed(elem_t):
+                f.count_loop(count64, lambda i: cg.emit_retain_slot(b, b.gep(data, [i]), elem_t))
         leave()
         b.ret(header)
     else:
@@ -414,6 +482,7 @@ def build_copy_fn(cg, t, name):
             def copy_entry(i):
                 _copy_slot(cg, b, b.gep(vals, [i]), tmp, val_t)
                 b.call(rt["set"], [new_dict, b.load(b.gep(keys, [i])), b.load(tmp)])
+                cg.emit_release_slot(b, tmp, val_t)     # القاموس أخذ مراجعه؛ مراجع النسخة المؤقتة تزول
 
             f.count_loop(count64, copy_entry)
         else:
@@ -886,6 +955,8 @@ RUNTIME_BUILDERS = {
     "str_alloc": _build_str_alloc,
     "str_from_c": _build_str_from_c,
     "str_check": _build_str_check,
+    "str_retain": _build_str_retain,
+    "str_release": _build_str_release,
     "latin_digits": _build_latin_digits,
     "str_dup": _build_str_dup,
     "fmt_double": _build_fmt_double,

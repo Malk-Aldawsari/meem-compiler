@@ -2,6 +2,8 @@
 """
 إدارة الذاكرة للقيم المُدارة (نص، قائمة، قاموس) — المرحلة 4، docs/refcount.md.
 
+  * الملكية (4ج): جدول تصنيف عقد التعابير كامل، وبرامج tests/programs/ذاكرة تنتهي بلا قيمة مُدارة حية
+    («صفر باقٍ») وبلا خطأ داخلي من حارس العدّادات في وضع الكشف.
   * جرد مصادر النصوص: كل قيمة نص تمرّ بدالة الإنشاء الواحدة (رأس فيه العدّاد والطول). في --debug-mem
     يُفحص رأس كل نص يحسبه تعبير؛ اختبار «الخطأ المزروع» يثبت أن الفحص يلتقط مصدراً يتجاوز الدالة.
 """
@@ -11,6 +13,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+from .. import ast_nodes, builtin_funcs, codegen
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 INTERNAL = "خطأ داخلي في إدارة الذاكرة"
@@ -145,6 +149,81 @@ class ManagedValueDetectorTests(unittest.TestCase):
 
     def test_program_without_managed_values_reports_nothing(self):
         self.assertEqual(run_source("س = 5\nاطبع(س * 2)\n", report=True)[1:3], ("10\n", ""))
+
+
+class OwnershipTableTests(unittest.TestCase):
+    """صفة الملكية تُحسب في المولّد من جدول واحد: نوع عقدة أو مدمجة بلا تصنيف يُفشل الاختبار."""
+
+    def test_every_node_type_is_classified(self):
+        nodes = {cls for cls in vars(ast_nodes).values()
+                 if isinstance(cls, type) and issubclass(cls, ast_nodes.ASTNode) and cls is not ast_nodes.ASTNode}
+        classified = set(codegen.OWNERSHIP) | set(codegen.STATEMENT_NODES)
+        self.assertEqual(nodes - classified, set(), "أنواع عقد بلا تصنيف ملكية في codegen.OWNERSHIP")
+        self.assertEqual(set(codegen.OWNERSHIP) & set(codegen.STATEMENT_NODES), set())
+        kinds = {"value", "static", "place", "fresh", "view", "box", "call"}
+        self.assertEqual(set(codegen.OWNERSHIP.values()) - kinds, set())
+
+    def test_every_builtin_declares_the_ownership_of_its_result(self):
+        for name, builtin in builtin_funcs.BUILTINS.items():
+            self.assertIn(builtin.fresh, (True, False), f"المدمجة '{name}' لم تصرّح بـ fresh")
+
+    def test_unclassified_node_type_is_an_internal_error(self):
+        code, out, err, _ = run_source('اطبع("ا" .. "ب")\n', mutate="del codegen.OWNERSHIP[codegen.ConcatNode]")
+        self.assertEqual(code, 1)
+        self.assertIn("بلا تصنيف ملكية", out + err)
+
+
+MEMORY_PROGRAMS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs", "ذاكرة")
+ALL_FREED = "[ذاكرة] كل القيم المُدارة حُرّرت"
+# برامج فيها قوائم أو قواميس: حاوياتها (وما فيها) لا تُحرَّر قبل 4د، فلا يُفحص فيها «صفر باقٍ» بعد
+CONTAINERS = "حاويات"
+
+
+class ReferenceCountingTests(unittest.TestCase):
+    def run_reported(self, name):
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT, **{REPORT_ENV: "1"})
+        proc = subprocess.run(
+            [sys.executable, "-m", "my_compiler.main", os.path.join(MEMORY_PROGRAMS, name), "--debug-mem"],
+            stdin=subprocess.DEVNULL, capture_output=True, cwd=PROJECT_ROOT, env=env, timeout=120)
+        return proc.returncode, proc.stderr.decode("utf-8")
+
+    def test_memory_programs_end_with_nothing_alive(self):
+        names = sorted(n for n in os.listdir(MEMORY_PROGRAMS) if n.endswith(".م"))
+        self.assertTrue(names)
+        for name in names:
+            with self.subTest(program=name):
+                code, err = self.run_reported(name)
+                self.assertEqual(code, 0, err)
+                self.assertNotIn(INTERNAL, err)
+                if CONTAINERS not in name:
+                    self.assertIn(ALL_FREED, err)
+
+    def test_released_string_is_really_freed(self):
+        # مئة ألف نص مؤقت: الحيّ عند النهاية صفر، وما أُنشئ مئات الآلاف
+        program = 'مج = 0\nلكل ع في مدى(0, 100000):\n    ن = نص(ع) .. "-"\n    مج += طول(ن)\nاطبع(مج)\n'
+        code, out, err, _ = run_source(program, report=True)
+        self.assertEqual((code, out), (0, "588890\n"))
+        self.assertRegex(err, r"كل القيم المُدارة حُرّرت \(عددها 200000\)")
+
+    def test_over_release_is_caught_in_debug_mode(self):
+        # خطأ مزروع: الإسناد لا يأخذ مرجعاً لما يخزّنه، فيُتخلى عن النص مرتين
+        broken = (
+            "def assign(self, val, vtype, ptr):\n"
+            "    old = self.builder.load(ptr)\n"
+            "    self.store_typed(val, vtype, ptr)\n"
+            "    self.builder.call(self.runtime('str_release'), [old])\n"
+            "codegen.CodeGenerator.assign = assign")
+        program = 'س = "ا" .. نص(1)\nص = س\nس = "ب" .. نص(2)\nاطبع(ص)\n'
+        self.assertEqual(run_source(program, "--debug-mem")[:2], (0, "ا1\n"))
+        code, _, err, _ = run_source(program, "--debug-mem", mutate=broken)
+        self.assertEqual(code, 1)
+        self.assertIn(INTERNAL, err)
+
+    def test_missing_release_is_reported_as_a_leak(self):
+        broken = "codegen.CodeGenerator.flush_temps = lambda self, temps, clear=True: temps.clear() if clear else None"
+        code, _, err, _ = run_source('اطبع(طول("ا" .. نص(1)))\n', report=True, mutate=broken)
+        self.assertEqual(code, 0)
+        self.assertIn("قيم مُدارة لم تُحرَّر: 2 من 2 (نصوص 2", err)
 
 
 if __name__ == "__main__":
