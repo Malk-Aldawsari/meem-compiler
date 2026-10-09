@@ -191,6 +191,9 @@ class CodeGenerator:
         self.file_label = None
         # الرموز الخارجية المستدعاة: (اسم C، المكتبة) -> (عقدة التصريح، نص ملفها، اسم ملفها). تُفحص قبل التنفيذ
         self.extern_uses = {}
+        self._user_site = None
+        self._user_site_fn = None
+        self._user_site_records = {}
 
         self.str_counter = 0
         self.loop_stack = []
@@ -306,11 +309,13 @@ class CodeGenerator:
                           if source_line is not None else ir.Constant(I8P, None))
             self.builder.call(self.get_runtime_fail_fn(), [
                 I32(line), I32(col), pool.get_global_string_ptr(self.builder, message), source_ptr,
-                self.file_ptr(),
+                self.file_ptr(), I1(1 if self.in_imported_code() else 0),
             ])
             self.builder.unreachable()
             self.builder.position_at_end(ok_bb)
             return
+        if self.in_imported_code():
+            self.builder.call(self.get_user_site_fn(), [])
         self.builder.call(self.exit_fn, [I32(RUNTIME_ERROR_EXIT_CODE)])
         self.builder.unreachable()
 
@@ -324,12 +329,12 @@ class CodeGenerator:
         """
         if self._runtime_fail_fn is not None:
             return self._runtime_fail_fn
-        fn = ir.Function(self.module, ir.FunctionType(VOID, [I32, I32, I8P, I8P, I8P]), name="_rt_fail")
+        fn = ir.Function(self.module, ir.FunctionType(VOID, [I32, I32, I8P, I8P, I8P, I1]), name="_rt_fail")
         fn.linkage = "internal"
         fn.attributes.add("noreturn")
         fn.attributes.add("noinline")
         b = ir.IRBuilder(fn.append_basic_block("entry"))
-        line, col, message, source, file_name = fn.args
+        line, col, message, source, file_name, in_imported = fn.args
         text = lambda t: self.string_pool.get_global_string_ptr(b, t)
         null = ir.Constant(I8P, None)
         b.call(self.fflush_fn, [null])
@@ -348,9 +353,86 @@ class CodeGenerator:
         b.call(self.dprintf_fn, [I32(2), text("  %s\n"), source])
         b.branch(done)
         b.position_at_end(done)
+        if self.program is not None and self.program.multi_file:
+            note_bb, exit_bb = fn.append_basic_block("user_site"), fn.append_basic_block("exit")
+            b.cbranch(in_imported, note_bb, exit_bb)
+            b.position_at_end(note_bb)
+            b.call(self.get_user_site_fn(), [])
+            b.branch(exit_bb)
+            b.position_at_end(exit_bb)
         b.call(self.exit_fn, [I32(RUNTIME_ERROR_EXIT_CODE)])
         b.unreachable()
         self._runtime_fail_fn = fn
+        return fn
+
+    # ---- موضع استدعاء المستخدم لخطأ تشغيل يقع داخل ملف مستورَد
+    # كل استدعاء من الملف الرئيسي لدالة في ملف آخر يسجّل موضعه في متغيرات عامة (أربع كتابات). الملفات
+    # المستوردة لا تستدعي الملف الرئيسي، فآخر موضع مسجَّل هو الاستدعاء الجاري حين يقع الخطأ داخلها.
+
+    def in_imported_code(self):
+        return (self.program is not None and self.program.multi_file
+                and self.module_key != self.program.main.key)
+
+    USER_SITE = ir.LiteralStructType([I32, I32, I8P, I8P])      # { السطر، العمود، الملف، نص السطر }
+
+    def user_site_global(self):
+        """مؤشر إلى سجل موضع آخر استدعاء من الملف الرئيسي لدالة في ملف آخر (فارغ قبل أول استدعاء)."""
+        if self._user_site is None:
+            self._user_site = ir.GlobalVariable(self.module, self.USER_SITE.as_pointer(), name="_user_site")
+            self._user_site.linkage = "internal"
+            self._user_site.initializer = ir.Constant(self.USER_SITE.as_pointer(), None)
+        return self._user_site
+
+    def record_user_site(self, node, callee_module):
+        """
+        قبل استدعاء من الملف الرئيسي لدالة في ملف آخر: يسجّل موضع الاستدعاء. السجل ثابت لكل موضع في
+        المصدر، فالتسجيل كتابة مؤشر واحد.
+        """
+        if (self.program is None or not self.program.multi_file or node is None
+                or self.module_key != self.program.main.key or callee_module in (None, self.module_key)):
+            return
+        line, column = getattr(node, "line", 0), getattr(node, "column", 0)
+        record = self._user_site_records.get((line, column))
+        if record is None:
+            source = self.source_lines[line - 1] if 1 <= line <= len(self.source_lines) else None
+            if source is not None and len(source) > MAX_SNIPPET_WIDTH:
+                source = source[:MAX_SNIPPET_WIDTH] + "…"
+            pool = self.string_pool
+            record = ir.GlobalVariable(self.module, self.USER_SITE, name=self.module.get_unique_name("_site"))
+            record.linkage = "internal"
+            record.global_constant = True
+            record.initializer = ir.Constant(self.USER_SITE, [
+                I32(line), I32(column), self.file_ptr(),
+                pool.get_global_string_ptr(self.builder, source) if source is not None else ir.Constant(I8P, None),
+            ])
+            self._user_site_records[(line, column)] = record
+        self.builder.store(record, self.user_site_global())
+
+    def get_user_site_fn(self):
+        """يطبع «موضع الاستدعاء في برنامجك» بعد رسالة خطأ وقع داخل ملف مستورَد (إن سُجّل موضع)."""
+        if self._user_site_fn is not None:
+            return self._user_site_fn
+        site_global = self.user_site_global()
+        fn = ir.Function(self.module, ir.FunctionType(VOID, []), name="_rt_user_site")
+        fn.linkage = "internal"
+        fn.attributes.add("noinline")
+        b = ir.IRBuilder(fn.append_basic_block("entry"))
+        text = lambda t: self.string_pool.get_global_string_ptr(b, t)
+        show, source_bb, done = (fn.append_basic_block(n) for n in ("show", "source", "done"))
+        site = b.load(site_global)
+        b.cbranch(b.icmp_unsigned("!=", site, ir.Constant(site.type, None)), show, done)
+        b.position_at_end(show)
+        field = lambda index: b.load(b.gep(site, [I32(0), I32(index)]))
+        b.call(self.dprintf_fn, [I32(2), text("  موضع الاستدعاء في برنامجك: %s:%d:%d\n"),
+                                 field(2), field(0), field(1)])
+        source = field(3)
+        b.cbranch(b.icmp_unsigned("!=", source, ir.Constant(I8P, None)), source_bb, done)
+        b.position_at_end(source_bb)
+        b.call(self.dprintf_fn, [I32(2), text("  %s\n"), source])
+        b.branch(done)
+        b.position_at_end(done)
+        b.ret_void()
+        self._user_site_fn = fn
         return fn
 
     def file_ptr(self, builder=None):
@@ -680,7 +762,7 @@ class CodeGenerator:
         message = self.string_pool.get_global_string_ptr(
             b, f"بنية دائرية لا تُنسخ (حاوية تحوي نفسها، أو تداخل أعمق من {self.max_copy_depth} مستوى)")
         b.call(self.get_runtime_fail_fn(),
-               [b.load(g["line"]), b.load(g["col"]), message, b.load(g["src"]), b.load(g["file"])])
+               [b.load(g["line"]), b.load(g["col"]), message, b.load(g["src"]), b.load(g["file"]), I1(0)])
         b.unreachable()
 
     def emit_deep_copy(self, val, t, node):
@@ -1330,6 +1412,7 @@ class CodeGenerator:
             f"تجاوز عمق العودية: أكثر من {MAX_CALL_DEPTH} استدعاء متداخل عند استدعاء '{func_name}' "
             "(هل للدالة حالة توقف؟)",
         )
+        self.record_user_site(node, func_data.get("module"))
         call_res = self.builder.call(llvm_func, arg_vals)
         self.builder.store(self.builder.sub(self.builder.load(self.call_depth), I64(1)), self.call_depth)
         if self.is_aggregate(ret_type):
