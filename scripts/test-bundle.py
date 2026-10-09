@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+# my_compiler/scripts/test-bundle.py
+"""
+اختبار قبول الحزمة المضمَّنة: يثبت أنها قائمة بذاتها وتطابق مجمّع هذه الشجرة.
+
+    python scripts/test-bundle.py <مجلد الحزمة> [--readonly] [--no-sandbox] [--no-timing]
+
+ما يفعله، وكله ببيئة فارغة (لا PATH نافع، لا PYTHONPATH، لا HOME) ومن مجلد عمل محايد:
+  1. الفحص الذاتي (meem --self-test).
+  2. كل البرامج المرجعية (tests/programs، ومنها ملفات القبول في متعدد/) تُشغَّل بالحزمة ويُقارن ناتجها ورمز
+     خروجها بالنواتج المرجعية، وهي ناتج مجمّع هذه الشجرة.
+  3. البرامج نفسها مرة ثانية داخل حاوية (bwrap) ليس فيها من النظام إلا مكتبة C (وبيانات لغتها C.UTF-8): لا بايثون ولا llvmlite
+     ولا أي ملف آخر. هذا اختبار الاستقلال الحقيقي. (يُتجاوز بـ --no-sandbox أو إن لم يوجد bwrap.)
+  4. ما لا تغطيه البرامج المرجعية: المكدس الكبير، --emit-ir بصوره، --overlay، --debug-mem، متغيرات البيئة
+     MEEM_PATH و MEEM_STDLIB و MEEM_RC_REPORT، وأوامر الأدوات.
+  5. لم يُكتب شيء داخل مجلد الحزمة: قائمة ملفاتها (الحجم وزمن التعديل) قبل وبعد متطابقة.
+  6. الأزمنة: بدء «مرحبا» و --check لملف متوسط ولملف يستورد وحدة، للحزمة ولمجمّع هذه الشجرة.
+
+--readonly: يجعل مجلد الحزمة للقراءة فقط (chmod -R a-w) قبل كل ما سبق، ويعيد صلاحية الكتابة للمالك في النهاية.
+يلزم لتشغيل هذا السكربت نفسه بايثون (هو السائق)، لا للحزمة. رمز الخروج 0 إن نجح كل شيء.
+"""
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+PROJECT_ROOT = os.path.dirname(REPO)
+PROGRAMS = os.path.join(REPO, "tests", "programs")
+CLEAN_ENV = {"PATH": "/meem-test-no-such-directory"}
+# ما تحتاجه الحزمة من النظام: مكتبة C وحدها (والمحمِّل الحركي)
+SYSTEM_LIBRARIES = ["libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0", "librt.so.1"]
+LOADER = "/lib64/ld-linux-x86-64.so.2"
+LIB_DIR = "/lib/x86_64-linux-gnu"
+# بيانات اللغة C.UTF-8 من مكتبة C نفسها: بدونها تصنّف iswalpha وأخواتها الحروف غير اللاتينية «ليست حروفاً»
+# (في أي تثبيت للمجمّع، لا في الحزمة وحدها)
+C_LOCALE = "/usr/lib/locale/C.utf8"
+
+failures = []
+
+
+def report(ok, title, detail=""):
+    print(("  نجح  " if ok else "  فشل  ") + title + (f": {detail}" if detail else ""), flush=True)
+    if not ok:
+        failures.append(title)
+
+
+def run(command, stdin=b"", env=None, cwd=None, timeout=300):
+    proc = subprocess.run(command, input=stdin, capture_output=True, env=CLEAN_ENV if env is None else env,
+                          cwd=cwd or tempfile.gettempdir(), timeout=timeout)
+    return proc.returncode, proc.stdout.decode("utf-8", "replace"), proc.stderr.decode("utf-8", "replace")
+
+
+def listing(folder):
+    found = {}
+    for root, dirs, files in os.walk(folder):
+        for name in dirs + files:
+            path = os.path.join(root, name)
+            info = os.lstat(path)
+            found[os.path.relpath(path, folder)] = (info.st_size if stat.S_ISREG(info.st_mode) else 0, info.st_mtime_ns)
+    return found
+
+
+def golden_suite(command):
+    """يشغّل اختبارات النواتج المرجعية بأمر مجمّع خارجي؛ يرجع (نجح؟، سطر الخلاصة، الفاشلة)."""
+    env = dict(os.environ, MEEM_COMMAND=json.dumps(command), PYTHONPATH=PROJECT_ROOT, PYTHONDONTWRITEBYTECODE="1")
+    proc = subprocess.run([sys.executable, "-m", "unittest", "my_compiler.tests.test_golden"],
+                          capture_output=True, env=env, cwd=PROJECT_ROOT, timeout=3600)
+    text = proc.stderr.decode("utf-8", "replace")
+    ran = re.search(r"Ran (\d+) tests", text)
+    failed = re.findall(r"^(?:FAIL|ERROR): (\S+)", text, re.M)
+    return proc.returncode == 0, f"{ran.group(1) if ran else '?'} برنامجاً", failed
+
+
+def sandbox_command(bundle):
+    """أمر يشغّل الحزمة داخل حاوية لا ترى من النظام إلا مكتبة C والبرامج المرجعية (للقراءة فقط)."""
+    bwrap = shutil.which("bwrap")
+    if not bwrap:
+        return None
+    command = [bwrap, "--unshare-all", "--die-with-parent", "--clearenv",
+               "--setenv", "PATH", CLEAN_ENV["PATH"],
+               "--ro-bind", bundle, "/opt/meem", "--ro-bind", PROGRAMS, PROGRAMS,
+               "--ro-bind", os.path.realpath(LOADER), LOADER,
+               "--tmpfs", "/tmp", "--proc", "/proc", "--dev", "/dev", "--chdir", "/tmp"]
+    for name in SYSTEM_LIBRARIES:
+        command += ["--ro-bind", os.path.realpath(os.path.join(LIB_DIR, name)), os.path.join(LIB_DIR, name)]
+    if os.path.isdir(C_LOCALE):
+        command += ["--ro-bind", C_LOCALE, C_LOCALE]
+    return command + ["/opt/meem/meem"]
+
+
+def feature_checks(exe, bundle, work):
+    def write(name, text):
+        path = os.path.join(work, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return path
+
+    # المكدس الكبير: عودية بعمق 90 ألف لا تتسع في مكدس الخيط العادي
+    deep = write("عميق.م", "داله نزول(ن عدد) عدد:\n    اذا ن == 0:\n        ارجع 0\n    ارجع 1 + نزول(ن - 1)\nاطبع(نزول(90000))\n")
+    code, out, err = run([exe, deep])
+    report((code, out) == (0, "90000\n"), "تشغيل بمكدس كبير (عودية بعمق 90000)", err.strip()[-200:])
+
+    hello = write("مرحبا.م", 'اطبع("مرحبا")\n')
+    # --emit-ir: بجوار المصدر، بمسار صريح، ومن مجلد مصدر للقراءة فقط
+    code, out, _ = run([exe, hello, "--emit-ir"])
+    report(code == 0 and os.path.getsize(os.path.join(work, "مرحبا.ll")) > 100, "--emit-ir بجوار المصدر")
+    explicit = os.path.join(work, "خرج", "صريح.ll")
+    os.makedirs(os.path.dirname(explicit))
+    code, out, _ = run([exe, hello, f"--emit-ir={explicit}"])
+    report(code == 0 and os.path.getsize(explicit) > 100, "--emit-ir=مسار صريح")
+    locked = os.path.join(work, "مقفل")
+    locked_source = write("مقفل/برنامج.م", 'اطبع("من مجلد مقفل")\n')
+    os.chmod(locked, 0o555)
+    try:
+        code, out, err = run([exe, locked_source, "--emit-ir"])
+        moved = os.path.join(tempfile.gettempdir(), "برنامج.ll")
+        ok = code == 0 and out == "من مجلد مقفل\n" and moved in err and os.path.exists(moved)
+        report(ok and not os.path.exists(os.path.join(locked, "برنامج.ll")),
+               "--emit-ir ومجلد المصدر للقراءة فقط: الملف في المجلد المؤقت", err.strip()[-200:])
+        if os.path.exists(moved):
+            os.unlink(moved)
+    finally:
+        os.chmod(locked, 0o755)
+
+    # --debug-mem: تحرير مزدوج يُكشف
+    double = write("مزدوج.م", "م = جديد(5)\nن = م\nحرر(م)\nحرر(ن)\n")
+    code, out, err = run([exe, double, "--debug-mem"])
+    report(code == 3 and "تحرير مزدوج" in err, "--debug-mem يكشف التحرير المزدوج", err.strip()[-200:])
+
+    # --overlay: محتوى الملف المستورَد من ملف آخر
+    main = write("مشروع/رئيسي.م", 'استورد "وحده"\nاطبع(ضاعف(21))\n')
+    unit = write("مشروع/وحده.م", "داله ضاعف(س عدد) عدد:\n    ارجع س * 2\n")
+    unsaved = write("غير_محفوظ.txt", "داله ضاعف(س نص) نص:\n    ارجع س .. س\n")
+    code, out, _ = run([exe, "--check", "--json", main])
+    plain_ok = code == 0 and json.loads(out)["ok"]
+    code, out, _ = run([exe, "--check", "--json", main, "--overlay", f"{unit}={unsaved}"])
+    report(plain_ok and code == 2 and not json.loads(out)["ok"], "--overlay يستبدل محتوى ملف مستورَد")
+
+    # متغيرات البيئة
+    library = write("مكتبات_خارجية/ادوات_بعيدة.م", "داله ثلاثه() عدد:\n    ارجع 3\n")
+    user = write("يستورد.م", "استورد ادوات_بعيدة\nاطبع(ثلاثه())\n")
+    code, out, err = run([exe, user], env=dict(CLEAN_ENV, MEEM_PATH=os.path.dirname(library)))
+    report((code, out) == (0, "3\n"), "MEEM_PATH", err.strip()[-200:])
+    write("قياسية_بديلة/رياضيات.م", "داله جذر(س كسر) كسر:\n    ارجع 99.0\n")
+    math_user = write("يحسب.م", "استورد رياضيات\nاطبع(جذر(16.0))\n")
+    code, out, _ = run([exe, math_user])
+    bundled = (code, out) == (0, "4.0\n")
+    code, out, err = run([exe, math_user], env=dict(CLEAN_ENV, MEEM_STDLIB=os.path.join(work, "قياسية_بديلة")))
+    report(bundled and (code, out) == (0, "99.0\n"), "MEEM_STDLIB (والمكتبة المرفقة بدونه)", err.strip()[-200:])
+    leak = write("تقرير.م", 'ق = [1, 2]\nاطبع(طول(ق))\n')
+    code, out, err = run([exe, leak, "--debug-mem"], env=dict(CLEAN_ENV, MEEM_RC_REPORT="1"))
+    silent = run([exe, leak, "--debug-mem"])[2]
+    report(code == 0 and "[ذاكرة]" in err and silent == "", "MEEM_RC_REPORT", err.strip()[-200:])
+
+    # أوامر الأدوات
+    code, out, _ = run([exe, "--version", "--json"])
+    info = json.loads(out)
+    report(code == 0 and info["bundled"] is True, "--version --json", out.strip())
+    code, out, _ = run([exe, "--list-modules", "--json"], cwd=work)
+    standard = [m for m in json.loads(out)["modules"] if m["origin"] == "standard"]
+    inside = bool(standard) and all(os.path.realpath(m["path"]).startswith(os.path.realpath(bundle)) for m in standard)
+    report(code == 0 and inside, "--list-modules: المكتبة القياسية من داخل الحزمة",
+           ", ".join(m["name"] for m in standard))
+    code, out, _ = run([exe, "--list-module", "رياضيات", "--json"])
+    report(code == 0 and json.loads(out)["functions"], "--list-module رياضيات")
+    for option in ("--help", "--list-keywords", "--list-types"):
+        code, out, _ = run([exe, option])
+        report(code == 0 and len(out) > 200, option)
+    code, out, _ = run([exe, "--no-such-option"])
+    report(code == 1, "خيار غير معروف: رمز الخروج 1")
+
+
+def best_time(command, env, cwd, reps=9):
+    best = 9e9
+    for _ in range(reps):
+        started = time.perf_counter()
+        subprocess.run(command, capture_output=True, stdin=subprocess.DEVNULL, env=env, cwd=cwd)
+        best = min(best, time.perf_counter() - started)
+    return best
+
+
+def timings(exe, work):
+    hello = os.path.join(work, "مرحبا.م")
+    medium = os.path.join(PROGRAMS, "كل_اللغة.م")
+    importer = os.path.join(work, "يحسب.م")
+    current = [sys.executable, "-m", "my_compiler.main"]
+    current_env = dict(os.environ, PYTHONPATH=PROJECT_ROOT)
+    rows = [("تشغيل «مرحبا»", [hello]), ("--version", ["--version"]),
+            (f"--check ملف متوسط ({sum(1 for _ in open(medium, encoding='utf-8'))} سطراً)", ["--check", "--json", medium]),
+            ("--check ملف يستورد رياضيات", ["--check", "--json", importer])]
+    print("\nالأزمنة (أفضل 9، بالثواني):          الحزمة   هذه الشجرة")
+    slow = []
+    for title, args in rows:
+        bundle_time = best_time([exe] + args, CLEAN_ENV, tempfile.gettempdir())
+        tree_time = best_time(current + args, current_env, PROJECT_ROOT)
+        print(f"  {title:<40} {bundle_time:6.3f}   {tree_time:6.3f}")
+        if "--check" in args and bundle_time > 0.5:
+            slow.append(title)
+    if slow:
+        print("  تنبيه: --check تجاوز 0.5 ث في: " + "، ".join(slow))
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    options = {a for a in sys.argv[1:] if a.startswith("--")}
+    if len(args) != 1:
+        sys.exit(__doc__)
+    bundle = os.path.abspath(args[0])
+    exe = os.path.join(bundle, "meem.exe" if os.name == "nt" else "meem")
+    readonly = "--readonly" in options
+
+    size = sum(os.lstat(os.path.join(root, name)).st_size for root, _d, files in os.walk(bundle) for name in files)
+    print(f"الحزمة: {bundle}\nالحجم: {size / 1e6:.1f} م.ب في {sum(len(f) for _r, _d, f in os.walk(bundle))} ملفاً")
+    if readonly:
+        subprocess.run(["chmod", "-R", "a-w", bundle], check=True)
+        print("المجلد للقراءة فقط (chmod -R a-w)")
+    before = listing(bundle)
+    try:
+        with tempfile.TemporaryDirectory(prefix="meem-bundle-test-") as work:
+            print("\n1) الفحص الذاتي")
+            code, out, err = run([exe, "--self-test"])
+            report(code == 0, "meem --self-test", (out + err).strip())
+
+            print("\n2) كل البرامج المرجعية بالحزمة، ببيئة فارغة")
+            ok, summary, failed = golden_suite([exe])
+            report(ok, f"الناتج ورمز الخروج يطابقان المرجع ({summary})", "، ".join(failed))
+
+            print("\n3) كل البرامج المرجعية داخل حاوية ليس فيها إلا مكتبة C")
+            sandbox = None if "--no-sandbox" in options else sandbox_command(bundle)
+            if sandbox is None:
+                print("  تُجووز (لا bwrap، أو طُلب تجاوزه)")
+            else:
+                code, out, err = run(sandbox + ["--self-test"])
+                report(code == 0, "meem --self-test داخل الحاوية", (out + err).strip())
+                code, out, err = run(sandbox[:-1] + ["/bin/sh", "-c", "true"])
+                report(code != 0, "الحاوية لا صدفة فيها ولا بايثون (/bin/sh غير موجود)")
+                ok, summary, failed = golden_suite(sandbox)
+                report(ok, f"الناتج ورمز الخروج يطابقان المرجع ({summary})", "، ".join(failed))
+
+            print("\n4) ما لا تغطيه البرامج المرجعية")
+            feature_checks(exe, bundle, work)
+
+            print("\n5) لا كتابة داخل مجلد الحزمة")
+            after = listing(bundle)
+            changed = sorted(set(before) ^ set(after)) + sorted(k for k in before if k in after and before[k] != after[k])
+            report(not changed, "قائمة الملفات (الحجم وزمن التعديل) لم تتغير", "، ".join(changed[:5]))
+
+            if "--no-timing" not in options:
+                timings(exe, work)
+    finally:
+        if readonly:
+            subprocess.run(["chmod", "-R", "u+w", bundle], check=True)
+
+    print("\n" + ("كل الفحوص نجحت." if not failures else f"فشل {len(failures)}: " + "؛ ".join(failures)))
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -20,6 +20,8 @@
 وإن وُجد ملف «اسم.args» فكل سطر فيه خيار إضافي لسطر الأوامر (مثل --check و --json).
 """
 
+import json
+import tempfile
 import os
 import subprocess
 import sys
@@ -47,6 +49,13 @@ WARNINGS_EXPECTED = {
 }
 
 
+# MEEM_COMMAND: قائمة JSON بأمر مجمّع خارجي تُشغَّل به البرامج المرجعية بدل مجمّع هذه الشجرة، مثل
+# ["/مسار/meem"] للحزمة المضمَّنة، أو أمر حاوية يشغّلها (انظر scripts/test-bundle.py)
+EXTERNAL_COMMAND = json.loads(os.environ["MEEM_COMMAND"]) if os.environ.get("MEEM_COMMAND") else None
+# البرامج تقرأ PATH عبر FFI (getenv): موجود وقيمته لا تدل على شيء
+EXTERNAL_ENV = {"PATH": "/meem-test-no-such-directory"}
+
+
 def default_options(path):
     rel = os.path.splitext(os.path.relpath(path, PROGRAMS_DIR))[0].replace(os.sep, "/")
     if rel.split("/")[0] in WARNINGS_EXPECTED_DIRS or rel in WARNINGS_EXPECTED:
@@ -68,6 +77,14 @@ def run_program(path):
         with open(args_path, "r", encoding="utf-8") as f:
             extra_args = [line.strip() for line in f if line.strip()]
 
+    if EXTERNAL_COMMAND:
+        # مجمّع خارجي (الحزمة المضمَّنة): بيئة فارغة ومجلد عمل محايد، ولا وضع ظل (ليس من واجهة الأمر)
+        proc = subprocess.run(
+            EXTERNAL_COMMAND + [path] + extra_args, input=stdin_data, capture_output=True,
+            cwd=tempfile.gettempdir(), env=EXTERNAL_ENV, timeout=TIMEOUT_SECONDS,
+        )
+        return snapshot_of(proc)
+
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
     with shadow.report_file() as report:
         env[shadow.ENV] = report.path
@@ -79,6 +96,10 @@ def run_program(path):
         findings = report.findings()
     if findings:
         raise AssertionError(shadow.describe(findings))
+    return snapshot_of(proc)
+
+
+def snapshot_of(proc):
     out = proc.stdout.decode("utf-8", errors="replace")
     err = proc.stderr.decode("utf-8", errors="replace")
     # المسارات الكاملة (حقل path في خرج --json) تتبع مكان المستودع على الجهاز: تُستبدل بعلامة ثابتة
