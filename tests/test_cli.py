@@ -61,6 +61,45 @@ class CliTests(unittest.TestCase):
         self.assertTrue(os.path.exists(self.path("مشروع/رئيسي.ll")))
         self.assertEqual(os.listdir(self.path("مكان آخر")), [])
 
+    def test_emit_ir_to_an_explicit_path_and_out_of_a_read_only_folder(self):
+        target = self.path("مكان آخر/خرج.ll")
+        code, out, err = self.meem("مشروع/رئيسي.م", f"--emit-ir={target}")
+        self.assertEqual((code, out, err), (0, "42\n", ""))
+        self.assertTrue(os.path.getsize(target) > 100)
+        self.assertFalse(os.path.exists(self.path("مشروع/رئيسي.ll")))
+        self.assertEqual(self.meem("مشروع/رئيسي.م", "--emit-ir=")[0], 1)
+        # مجلد المصدر للقراءة فقط: الملف في المجلد المؤقت للنظام، ومساره على stderr
+        folder = self.path("مشروع")
+        os.chmod(folder, 0o555)
+        try:
+            code, out, err = self.meem("مشروع/رئيسي.م", "--emit-ir")
+        finally:
+            os.chmod(folder, 0o755)
+        moved = os.path.join(tempfile.gettempdir(), "رئيسي.ll")
+        self.addCleanup(lambda: os.path.exists(moved) and os.unlink(moved))
+        self.assertEqual((code, out), (0, "42\n"))
+        self.assertIn(moved, err)
+        self.assertTrue(os.path.exists(moved))
+        self.assertFalse(os.path.exists(self.path("مشروع/رئيسي.ll")))
+
+    def test_self_test_reports_one_line(self):
+        code, out, err = self.meem("--self-test")
+        self.assertEqual((code, err), (0, ""))
+        self.assertRegex(out, r"^meem \d+\.\d+\.\d+: الفحص الذاتي نجح \(4 فحوص في [\d.]+ ث\)\n$")
+
+    def test_self_test_names_the_failing_step(self):
+        """تثبيت معطوب (يُحاكى بأمر يفشل دائماً بدل المجمّع): رمز الخروج 1 والرسالة تسمّي الخطوة والسبب."""
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
+        script = ("import sys\nfrom my_compiler import main\n"
+                  "main.self_command = lambda: ([sys.executable, '-c', 'import sys; sys.exit(7)'], {})\n"
+                  "sys.argv = ['meem', '--self-test']\nmain.run()\n")
+        proc = subprocess.run([sys.executable, "-c", script], capture_output=True, cwd=self.root, env=env, timeout=120)
+        out = proc.stdout.decode("utf-8")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("meem: الفحص الذاتي فشل عند «ترجمة برنامج وتشغيله»", out)
+        self.assertIn("برمز 7", out)
+        self.assertEqual(len(out.strip().splitlines()), 1)
+
     # --------------------------------------------------------- رموز الخروج
 
     def test_exit_codes(self):
@@ -90,6 +129,7 @@ class CliTests(unittest.TestCase):
         info = json.loads(out)
         self.assertEqual(code, 0)
         self.assertEqual(info["name"], "meem")
+        self.assertIs(info["bundled"], False)
         self.assertEqual(f"meem {info['version']}\n", self.meem("--version")[1])
         for key in ("contract", "language_info", "check_json"):
             self.assertIsInstance(info[key], int)

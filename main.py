@@ -30,6 +30,26 @@ def use_utf8_streams():
             stream.reconfigure(encoding="utf-8")
 
 
+def use_utf8_ctype():
+    """
+    تصنيف الحروف في مكتبة C (iswalpha وأخواتها عبر «خارجي») يتبع LC_CTYPE. بيئة بلا لغة (C/POSIX) تجعل
+    كل حرف غير لاتيني «ليس حرفاً»؛ فتُستبدل بـ C.UTF-8 كما يفعل مفسّر بايثون العادي عند بدئه. المفسّر
+    المضمَّن في الحزمة لا يفعلها بنفسه، فبدونها يختلف ناتج البرنامج نفسه بين التثبيتين.
+    """
+    import locale
+    try:
+        current = locale.setlocale(locale.LC_CTYPE, "")
+    except locale.Error:
+        current = "C"
+    if current in ("C", "POSIX"):
+        for name in ("C.UTF-8", "C.utf8", "UTF-8"):
+            try:
+                locale.setlocale(locale.LC_CTYPE, name)
+                return
+            except locale.Error:
+                continue
+
+
 PROGRAM = "meem"
 
 HELP = """meem — مجمّع لغة ميم
@@ -39,6 +59,7 @@ HELP = """meem — مجمّع لغة ميم
   meem --check ملف.م [خيارات]    فحص الملف دون تنفيذه
   meem --fix ملف.م               كتابة نسخة بالصيغ الجديدة (ملف_مصحح.م) بجوار الأصل
   meem --version [--json]        رقم الإصدار
+  meem --self-test               فحص ذاتي سريع للتثبيت: سطر واحد بالنجاح، أو رمز خروج 1 برسالة تحدد السبب
   meem --help                    هذه المساعدة
 
 خيارات التشغيل:
@@ -46,7 +67,8 @@ HELP = """meem — مجمّع لغة ميم
   --debug-mem       كشف أخطاء المؤشرات وقت التشغيل: التحرير المزدوج، الاستعمال بعد التحرير، وتقرير بما لم يُحرَّر
   --wrap-overflow   التفاف ناتج + و - و * عند تجاوز حدود 64 بت، بدل إيقاف البرنامج بخطأ تشغيل
   --no-ffi          رفض أي تصريح «خارجي» (دالة من مكتبة C) خارج المكتبة القياسية
-  --emit-ir         حفظ كود LLVM IR في ملف بجوار المصدر (امتداده .ll)
+  --emit-ir[=ملف]   حفظ كود LLVM IR في الملف المذكور، أو بجوار المصدر بامتداد .ll (وإن تعذّرت الكتابة
+                    هناك ففي المجلد المؤقت للنظام، ويُذكر مساره)
   --full-buffered   عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب
   --debug           عرض التفاصيل الكاملة عند خطأ داخلي في المجمّع
 
@@ -74,9 +96,10 @@ USAGE = "خطأ: يرجى تحديد الملف المصدر. مثال:  meem ا
 FLAGS = {
     "--check", "--fix", "--json", "--stdin", "--strict", "--debug", "--debug-mem", "--wrap-overflow",
     "--check-overflow", "--no-ffi", "--emit-ir", "--full-buffered", "--version", "--help",
-    "--list-keywords", "--list-types", "--list-modules", "--list-module",
+    "--list-keywords", "--list-types", "--list-modules", "--list-module", "--self-test",
 }
 VALUE_OPTIONS = {"--overlay"}
+OPTIONAL_VALUE_FLAGS = {"--emit-ir"}       # خيار يُكتب وحده أو بصيغة خيار=قيمة
 
 
 class UsageError(Exception):
@@ -100,6 +123,11 @@ def parse_args(argv):
                 value = argv[index]
                 index += 1
             values.setdefault(name, []).append(value)
+        elif name in OPTIONAL_VALUE_FLAGS and has_value:
+            if not value:
+                raise UsageError(f"الخيار {name}= يتطلب قيمة")
+            flags.add(name)
+            values[name] = [value]
         elif arg in FLAGS:
             flags.add(arg)
         elif arg.startswith("--"):
@@ -132,7 +160,98 @@ def version_info():
         "name": PROGRAM, "version": __version__, "contract": TOOLS_CONTRACT_VERSION,
         "language_info": LANGUAGE_INFO_VERSION, "check_json": CHECK_JSON_VERSION,
         "python": sys.version.split()[0], "llvmlite": llvmlite.__version__,
+        "bundled": bool(getattr(sys, "frozen", False)),      # حزمة قائمة بذاتها (مفسّرها و LLVM داخلها)
     }
+
+
+def ir_output_path(source_file, requested):
+    """
+    أين يُكتب ملف --emit-ir: المسار الصريح إن ذُكر؛ وإلا بجوار المصدر. إن كان مجلد المصدر لا يُكتب فيه
+    (مجلد للقراءة فقط) فالمجلد المؤقت للنظام، ويُذكر المسار على stderr.
+    """
+    if requested:
+        return requested, False
+    beside = os.path.splitext(source_file)[0] + ".ll"
+    folder = os.path.dirname(os.path.abspath(beside))
+    if os.access(folder, os.W_OK) and (not os.path.exists(beside) or os.access(beside, os.W_OK)):
+        return beside, False
+    import tempfile
+    return os.path.join(tempfile.gettempdir(), os.path.basename(beside)), True
+
+
+def self_command():
+    """الأمر الذي يشغّل هذا المجمّع نفسه (المنفِّذ في الحزمة المضمَّنة، أو المفسّر مع الحزمة)."""
+    env = dict(os.environ)
+    if getattr(sys, "frozen", False):
+        return [sys.executable], env
+    package_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [package_parent, env.get("PYTHONPATH")]))
+    return [sys.executable, "-m", "my_compiler.main"], env
+
+
+def self_test():
+    """
+    --self-test: فحص سريع أن هذا التثبيت يعمل كله: ترجمة وتشغيل، استيراد وحدة قياسية، نداء دالة C،
+    والفحص بخرج JSON. كل فحص يشغّل المجمّع نفسه في عملية مستقلة على ملفات في المجلد المؤقت للنظام.
+    يطبع سطراً واحداً ويرجع 0، أو يطبع السبب ويرجع 1.
+    """
+    import subprocess
+    import tempfile
+    import time
+    from . import __version__
+
+    command, env = self_command()
+    # الفحص يخص المجمّع ومكتبته المرفقة، لا ما تشير إليه بيئة من يستدعيه
+    for name in ("MEEM_STDLIB", "MEEM_PATH", "MEEM_RC_REPORT", "MY_COMPILER_SHADOW"):
+        env.pop(name, None)
+
+    def check_json(proc):
+        result = json.loads(proc.stdout.decode("utf-8"))
+        found = (proc.returncode, result.get("version"), result.get("ok"),
+                 [d.get("line") for d in result.get("diagnostics", [])])
+        wanted = (EXIT_COMPILE_ERROR, CHECK_JSON_VERSION, False, [2])
+        return None if found == wanted else f"المنتظر {wanted} والناتج {found}"
+
+    def prints(expected):
+        def check(proc):
+            out = proc.stdout.decode("utf-8", errors="replace")
+            if (proc.returncode, out) == (EXIT_OK, expected):
+                return None
+            err = proc.stderr.decode("utf-8", errors="replace").strip().splitlines()
+            return (f"المنتظر {expected!r} برمز 0، والناتج {out!r} برمز {proc.returncode}"
+                    + (f" ({err[-1]})" if err else ""))
+        return check
+
+    steps = [
+        ("ترجمة برنامج وتشغيله", 'اطبع("ميم " .. نص(6 * 7))\n', [], prints("ميم 42\n")),
+        ("استيراد وحدة رياضيات", 'استورد رياضيات\nاطبع(رياضيات.اكبر(2.0, 5.0))\n', [], prints("5.0\n")),
+        ("نداء دالة C من libm", 'خارجي "m" داله جتا(س كسر) كسر باسم "cos"\nاطبع(جتا(0.0))\n', [], prints("1.0\n")),
+        ("الفحص بخرج JSON", 'س = 1\nاطبع(غير_معرف)\n', ["--check", "--json"], check_json),
+    ]
+    started = time.perf_counter()
+    try:
+        with tempfile.TemporaryDirectory(prefix="meem-self-test-") as folder:
+            for index, (title, source, options, verify) in enumerate(steps):
+                path = os.path.join(folder, f"فحص{index + 1}.م")
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(source)
+                try:
+                    proc = subprocess.run(command + options + [path], stdin=subprocess.DEVNULL,
+                                          capture_output=True, env=env, cwd=folder, timeout=120)
+                    problem = verify(proc)
+                except subprocess.TimeoutExpired:
+                    problem = "لم ينتهِ في 120 ثانية"
+                except (OSError, ValueError) as e:
+                    problem = f"{type(e).__name__}: {e}"
+                if problem:
+                    print(f"{PROGRAM}: الفحص الذاتي فشل عند «{title}»: {problem}")
+                    return EXIT_INTERNAL_ERROR
+    except OSError as e:
+        print(f"{PROGRAM}: الفحص الذاتي فشل: تعذّر استعمال المجلد المؤقت ({e})")
+        return EXIT_INTERNAL_ERROR
+    elapsed = time.perf_counter() - started
+    print(f"{PROGRAM} {__version__}: الفحص الذاتي نجح ({len(steps)} فحوص في {elapsed:.2f} ث)")
+    return EXIT_OK
 
 
 CHECK_JSON_VERSION = 2
@@ -282,6 +401,7 @@ def diagnostics_json(file_name, errors, warnings, imports=(), files=()):
 
 def run():
     use_utf8_streams()
+    use_utf8_ctype()
     # مراحل المجمّع عودية؛ الحد الافتراضي (1000) يضيق عن تعابير وكتل مقبولة ضمن حدود المحلل النحوي
     sys.setrecursionlimit(RECURSION_LIMIT)
     try:
@@ -309,6 +429,9 @@ def run():
         # السطر النصي ثابت الصيغة: «meem س.ص.ع»
         print(json.dumps(info, ensure_ascii=False) if as_json else f"{info['name']} {info['version']}")
         sys.exit(EXIT_OK)
+
+    if "--self-test" in args:
+        sys.exit(self_test())
 
     if "--list-keywords" in args:
         info = describe_language()
@@ -403,7 +526,11 @@ def run():
 
         # 4. توليد كود LLVM IR وتنفيذه
         codegen = CodeGenerator(code_text, check_overflow=check_overflow, debug_mem=debug_mem)
-        ir_path = os.path.splitext(source_file)[0] + ".ll" if emit_ir else None
+        ir_path = None
+        if emit_ir:
+            ir_path, moved = ir_output_path(source_file, (values.get("--emit-ir") or [None])[0])
+            if moved:
+                print(f"ملاحظة: مجلد المصدر لا يُكتب فيه؛ ملف IR في {ir_path}", file=sys.stderr)
         result_code = codegen.compile_and_run(program, emit_ir_path=ir_path, line_buffered=line_buffered)
         sys.exit(result_code)
 

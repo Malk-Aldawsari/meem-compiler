@@ -19,8 +19,15 @@
 $ meem --version
 meem 0.4.0
 $ meem --version --json
-{"name": "meem", "version": "0.4.0", "contract": 1, "language_info": 2, "check_json": 2, "python": "...", "llvmlite": "..."}
+{"name": "meem", "version": "0.4.0", "contract": 1, "language_info": 2, "check_json": 2, "python": "...", "llvmlite": "...", "bundled": false}
 ```
+
+`bundled` صواب في الحزمة القائمة بذاتها ([bundle.md](bundle.md)). وبجوار تلك الحزمة ملف `bundle-info.json` فيه
+هذه الحقول ومعها `platform` و`commit` و`dirty` و`built`.
+
+**`meem --self-test`** (للمحرر عند البدء): يتحقق أن التثبيت يعمل كله. النجاح سطر واحد على stdout بالصيغة
+`meem س.ص.ع: الفحص الذاتي نجح (...)` ورمز خروج 0؛ والفشل سطر `meem: الفحص الذاتي فشل عند «الخطوة»: السبب` ورمز
+خروج 1. يأخذ نحو ثانية.
 
 السطر النصي ثابت الصيغة: `meem` ثم فراغ ثم `رقم.رقم.رقم`.
 

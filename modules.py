@@ -18,6 +18,7 @@
 """
 
 import os
+import sys
 
 from .ast_nodes import (
     ASTNode, TypeExpr, VarNode, GetFieldNode, FuncCallNode, FuncDefNode, StructDefNode, StructFieldNode,
@@ -38,8 +39,19 @@ STDLIB_ENV = "MEEM_STDLIB"          # للاختبارات: مجلد يحل مح
 SEPARATOR = "."
 
 
+def resource_dir():
+    """
+    مجلد ملفات المجمّع المرفقة (المكتبة القياسية): دائماً نسبةً لمكان المجمّع نفسه، لا مسار مكتوب.
+    في الحزمة المضمَّنة (PyInstaller) هو مجلد الحزمة الداخلي بجوار المنفِّذ؛ وفي غيرها مجلد هذا الملف.
+    """
+    bundle = getattr(sys, "_MEIPASS", None)
+    if getattr(sys, "frozen", False) and bundle:
+        return os.path.join(bundle, "my_compiler")
+    return os.path.dirname(os.path.abspath(__file__))
+
+
 def stdlib_dir():
-    return os.environ.get(STDLIB_ENV) or os.path.join(os.path.dirname(os.path.abspath(__file__)), "stdlib")
+    return os.environ.get(STDLIB_ENV) or os.path.join(resource_dir(), "stdlib")
 
 
 def stdlib_names():
