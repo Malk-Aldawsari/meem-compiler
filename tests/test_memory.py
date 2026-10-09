@@ -14,6 +14,7 @@ import unittest
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 INTERNAL = "خطأ داخلي في إدارة الذاكرة"
+REPORT_ENV = "MEEM_RC_REPORT"      # يفعّل تقرير القيم المُدارة الباقية (يصير جزءاً من --debug-mem في 4د)
 
 # برنامج يمرّ بكل مصدر لقيمة نص: حرفيّ، دمج، تحويل، قص، تقسيم، دمج قائمة، استبدال، إدخال، قاموس، FFI، نسخ
 ALL_STRING_SOURCES = '''\
@@ -40,13 +41,20 @@ ALL_STRING_SOURCES = '''\
 '''
 
 
-def run_source(source, *options, stdin=b"", mutate=None):
-    """يشغّل برنامجاً؛ mutate: سطور بايثون تُنفَّذ قبل المجمّع (لزرع خطأ في المجمّع نفسه)."""
+def run_source(source, *options, stdin=b"", mutate=None, report=False):
+    """
+    يشغّل برنامجاً؛ mutate: سطور بايثون تُنفَّذ قبل المجمّع (لزرع خطأ في المجمّع نفسه)؛
+    report: تقرير القيم المُدارة الباقية مع --debug-mem.
+    """
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "برنامج.م")
         with open(path, "w", encoding="utf-8") as f:
             f.write(source)
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
+        env.pop(REPORT_ENV, None)
+        if report:
+            env[REPORT_ENV] = "1"
+            options = (*options, "--debug-mem")
         command = [sys.executable, "-m", "my_compiler.main", path, *options]
         if mutate:
             script = ("import sys\nfrom my_compiler import codegen, runtime_lib, main\n" + mutate
@@ -109,6 +117,34 @@ class StringSourceInventoryTests(unittest.TestCase):
         code, _, err, _ = run_source('اطبع(قص("مرحبا", 0, 2))\n', "--debug-mem", mutate=wrong_length)
         self.assertEqual(code, 1)
         self.assertIn("طول النص المخزَّن لا يطابق محتواه", err)
+
+
+class ManagedValueDetectorTests(unittest.TestCase):
+    """الكاشف: يعدّ كل قيمة مُدارة أُنشئت، ويذكر ما بقي حياً عند النهاية بموضع إنشائه."""
+
+    PROGRAM = (
+        'ق = [1, 2]\n'
+        'د = {1: 2}\n'
+        'لكل ع في مدى(0, 3):\n'
+        '    اضف(ق, ع)\n'
+        'اطبع(طول(ق), طول(د))\n'
+    )
+
+    def test_report_counts_live_values_by_kind_and_site(self):
+        code, out, err, _ = run_source(self.PROGRAM, report=True)
+        self.assertEqual((code, out), (0, "51\n"))
+        self.assertEqual(err, (
+            "[ذاكرة] قيم مُدارة لم تُحرَّر: 2 من 2 (نصوص 0، قوائم 1، قواميس 1)\n"
+            "  سطر 2: قاموس × 1\n"
+            "  سطر 1: قائمة × 1\n"
+        ))
+
+    def test_report_is_off_unless_requested(self):
+        self.assertEqual(run_source(self.PROGRAM, "--debug-mem")[1:3], ("51\n", ""))
+        self.assertEqual(run_source(self.PROGRAM)[1:3], ("51\n", ""))
+
+    def test_program_without_managed_values_reports_nothing(self):
+        self.assertEqual(run_source("س = 5\nاطبع(س * 2)\n", report=True)[1:3], ("10\n", ""))
 
 
 if __name__ == "__main__":

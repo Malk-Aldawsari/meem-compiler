@@ -152,6 +152,68 @@ def rc_alloc(cg, b, body_bytes, head_bytes, kind):
     return b.call(cg.runtime("rc_alloc"), [body_bytes, I64(head_bytes), I32(kind)])
 
 
+def _build_rc_report_sites(cg):
+    """
+    يطبع مواضع إنشاء القيم المُدارة الباقية، الأحدث أولاً: القيم المتتالية من الموضع والصنف نفسيهما
+    سطر واحد بعددها، وعشرة أسطر على الأكثر.
+    """
+    f = FnBuilder(cg, "_rc_report_sites", VOID, [RC_DEBUG.as_pointer(), I64])
+    b = f.b
+    head, live = f.args
+    text = lambda t: cg.string_pool.get_global_string_ptr(b, t)
+    null = ir.Constant(RC_DEBUG.as_pointer(), None)
+    cur = f.var(RC_DEBUG.as_pointer(), head)
+    lines = f.var(I64, I64(0))
+    listed = f.var(I64, I64(0))
+    run = f.var(I64, I64(0))
+    limit = I64(10)
+    field = lambda header, index: b.load(b.gep(header, [I32(0), I32(index)]))
+    following = lambda header: b.bitcast(field(header, 2), RC_DEBUG.as_pointer())
+
+    def more():
+        return b.and_(b.icmp_unsigned("!=", b.load(cur), null), b.icmp_signed("<", b.load(lines), limit))
+
+    def show():
+        first = b.load(cur)
+        b.store(I64(0), run)
+
+        def same_site():
+            here = b.load(cur)
+            alive = b.icmp_unsigned("!=", here, null)
+            # الحقول تُقرأ فقط إن بقيت قيمة: المقارنة على الأولى نفسها حين تنتهي القائمة
+            probe = b.select(alive, here, first)
+            same = b.and_(b.icmp_signed("==", field(probe, 4), field(first, 4)),
+                          b.and_(b.icmp_signed("==", field(probe, 5), field(first, 5)),
+                                 b.icmp_unsigned("==", field(probe, 3), field(first, 3))))
+            return b.and_(alive, same)
+
+        def advance():
+            b.store(b.add(b.load(run), I64(1)), run)
+            b.store(following(b.load(cur)), cur)
+
+        f.while_(same_site, advance)
+        kind = field(first, 5)
+        name = b.select(b.icmp_signed("==", kind, I32(RC_KIND_STR)), text(RC_KIND_NAMES[RC_KIND_STR]),
+                        b.select(b.icmp_signed("==", kind, I32(RC_KIND_LIST)), text(RC_KIND_NAMES[RC_KIND_LIST]),
+                                 text(RC_KIND_NAMES[RC_KIND_DICT])))
+        file_name = field(first, 3)
+        with b.if_else(b.icmp_unsigned("!=", file_name, ir.Constant(I8P, None))) as (with_file, without):
+            with with_file:
+                b.call(cg.dprintf_fn, [I32(2), text("  %s، سطر %d: %s × %lld\n"),
+                                       file_name, field(first, 4), name, b.load(run)])
+            with without:
+                b.call(cg.dprintf_fn, [I32(2), text("  سطر %d: %s × %lld\n"), field(first, 4), name, b.load(run)])
+        b.store(b.add(b.load(lines), I64(1)), lines)
+        b.store(b.add(b.load(listed), b.load(run)), listed)
+
+    f.while_(more, show)
+    rest = b.sub(live, b.load(listed))
+    f.if_(b.icmp_signed(">", rest, I64(0)),
+          lambda: b.call(cg.dprintf_fn, [I32(2), text("  … و%lld أخرى\n"), rest]))
+    b.ret_void()
+    return f.fn
+
+
 def _build_str_alloc(cg):
     """نص جديد طوله n بايت (المحتوى يكتبه المستدعي)؛ الطول في الرأس والصفر المنهي في مكانه."""
     f = FnBuilder(cg, "_str_alloc", I8P, [I64])
@@ -820,6 +882,7 @@ def _build_latin_digits(cg):
 
 RUNTIME_BUILDERS = {
     "rc_alloc": _build_rc_alloc,
+    "rc_report_sites": _build_rc_report_sites,
     "str_alloc": _build_str_alloc,
     "str_from_c": _build_str_from_c,
     "str_check": _build_str_check,

@@ -169,6 +169,9 @@ class CodeGenerator:
         self.debug_mem = debug_mem
         self._mem_sites = {}            # (سطر جديد، نوع المؤشر) -> عدّاد الخانات الحية من هذا الموضع
         self._mem_total = None
+        self._rc_debug = None
+        # تقرير القيم المُدارة الباقية في --debug-mem: يُفعَّل بمتغير بيئة حتى يكتمل التحرير (4د)
+        self.rc_report = debug_mem and bool(os.environ.get("MEEM_RC_REPORT"))
         # + و - و * والسالب تُفحص وتُنهي البرنامج بخطأ تشغيل عند تجاوز 64 بت؛
         # --wrap-overflow يطفئ الفحص فتلتف القيمة كما في حساب المتمم الثنائي
         self.check_overflow = check_overflow
@@ -694,11 +697,85 @@ class CodeGenerator:
             self._str_literals[text] = literal
         return literal.gep([I32(0), I32(2), I32(0)])
 
+    def rc_debug_globals(self):
+        """
+        حالة كاشف القيم المُدارة (--debug-mem): رأس قائمة الحيّ منها (مزدوجة الربط عبر رؤوس الكشف)،
+        عدد ما أُنشئ وما بقي حياً، وسطر الجملة الجارية وملفها (موضع الإنشاء المسجَّل في كل قيمة).
+        """
+        if self._rc_debug is None:
+            def gvar(name, ty):
+                g = ir.GlobalVariable(self.module, ty, name=name)
+                g.linkage = "internal"
+                g.initializer = ir.Constant(ty, None)
+                return g
+            counters = ir.ArrayType(I64, 4)
+            self._rc_debug = {
+                "head": gvar("_rc_live_head", RC_DEBUG.as_pointer()), "line": gvar("_rc_line", I32),
+                "file": gvar("_rc_file", I8P), "live": gvar("_rc_live", counters), "total": gvar("_rc_total", counters),
+            }
+        return self._rc_debug
+
     def rc_debug_register(self, b, header, kind):
-        """وضع الكشف: يملأ رأس الكشف لقيمة مُدارة أُنشئت للتو (يُستدعى من دالة الإنشاء الواحدة)."""
+        """وضع الكشف: يملأ رأس الكشف لقيمة مُدارة أُنشئت للتو ويضمّها إلى قائمة الحيّ (من دالة الإنشاء الواحدة)."""
+        g = self.rc_debug_globals()
         field = lambda index: b.gep(header, [I32(0), I32(index)])
+        as_raw = lambda h: b.bitcast(h, I8P)
+        head = b.load(g["head"])
         b.store(I64(RC_MAGIC_LIVE), field(0))
+        b.store(ir.Constant(I8P, None), field(1))
+        b.store(as_raw(head), field(2))
+        b.store(b.load(g["file"]), field(3))
+        b.store(b.load(g["line"]), field(4))
         b.store(kind, field(5))
+        with b.if_then(b.icmp_unsigned("!=", head, ir.Constant(head.type, None))):
+            b.store(as_raw(header), b.gep(head, [I32(0), I32(1)]))
+        b.store(header, g["head"])
+        for name in ("live", "total"):
+            counter = b.gep(g[name], [I32(0), kind])
+            b.store(b.add(b.load(counter), I64(1)), counter)
+
+    def rc_debug_retire(self, b, header, kind):
+        """وضع الكشف: قيمة مُدارة حُرّرت؛ تخرج من قائمة الحيّ ويُعلَّم رأسها، وذاكرتها تبقى محجورة."""
+        g = self.rc_debug_globals()
+        field = lambda index: b.gep(header, [I32(0), I32(index)])
+        typed = lambda raw: b.bitcast(raw, RC_DEBUG.as_pointer())
+        prev, nxt = b.load(field(1)), b.load(field(2))
+        null = ir.Constant(I8P, None)
+        with b.if_else(b.icmp_unsigned("!=", prev, null)) as (has_prev, is_head):
+            with has_prev:
+                b.store(nxt, b.gep(typed(prev), [I32(0), I32(2)]))
+            with is_head:
+                b.store(typed(nxt), g["head"])
+        with b.if_then(b.icmp_unsigned("!=", nxt, null)):
+            b.store(prev, b.gep(typed(nxt), [I32(0), I32(1)]))
+        b.store(I64(RC_MAGIC_DEAD), field(0))
+        counter = b.gep(g["live"], [I32(0), kind])
+        b.store(b.sub(b.load(counter), I64(1)), counter)
+
+    def emit_rc_report(self):
+        """
+        تقرير القيم المُدارة عند النهاية الطبيعية (على stderr): ما بقي حياً منها بموضع إنشائه.
+        الشرط المطلوب «صفر باقٍ» (docs/refcount.md، الباب 7).
+        """
+        b = self.builder
+        g = self.rc_debug_globals()
+        text = lambda t: self.string_pool.get_global_string_ptr(b, t)
+        count = lambda name, kind: b.load(b.gep(g[name], [I32(0), I32(kind)]))
+        kinds = (RC_KIND_STR, RC_KIND_LIST, RC_KIND_DICT)
+        live = [count("live", k) for k in kinds]
+        total = [count("total", k) for k in kinds]
+        all_live = b.add(b.add(live[0], live[1]), live[2])
+        all_total = b.add(b.add(total[0], total[1]), total[2])
+        b.call(self.fflush_fn, [ir.Constant(I8P, None)])
+        with b.if_then(b.icmp_signed(">", all_total, I64(0))):
+            with b.if_else(b.icmp_signed("==", all_live, I64(0))) as (clean, leaked):
+                with clean:
+                    b.call(self.dprintf_fn, [I32(2), text("[ذاكرة] كل القيم المُدارة حُرّرت (عددها %lld).\n"), all_total])
+                with leaked:
+                    b.call(self.dprintf_fn, [I32(2), text(
+                        "[ذاكرة] قيم مُدارة لم تُحرَّر: %lld من %lld (نصوص %lld، قوائم %lld، قواميس %lld)\n"),
+                        all_live, all_total, *live])
+                    b.call(self.runtime("rc_report_sites"), [b.load(g["head"]), all_live])
 
     def get_char_str_ptr(self, char_code_point):
         self.str_counter += 1
@@ -2253,6 +2330,12 @@ class CodeGenerator:
         prev = self.current_node
         self.current_node = node
         try:
+            if self.debug_mem and getattr(node, "line", 0):
+                # موضع الجملة الجارية: يُسجَّل في رأس كل قيمة مُدارة تُنشأ أثناءها
+                g = self.rc_debug_globals()
+                self.builder.store(I32(node.line), g["line"])
+                if self.file_label is not None:
+                    self.builder.store(self.file_ptr(), g["file"])
             return self._execute_statement(node)
         except CompilerError:
             raise
@@ -2812,6 +2895,8 @@ class CodeGenerator:
         if not self.builder.block.is_terminated:
             if self.debug_mem:
                 self.emit_mem_report()
+            if self.rc_report:
+                self.emit_rc_report()
             self.builder.ret(I32(0))
         self.alloca_builder.branch(self.main_body_bb)
 
