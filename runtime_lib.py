@@ -89,12 +89,131 @@ def _ptr_diff(b, hi, lo):
     return b.sub(b.ptrtoint(hi, I64), b.ptrtoint(lo, I64))
 
 
+# ===================================================================
+#  القيم المُدارة (نص، قائمة، قاموس): رأس قبل ما يراه البرنامج (انظر docs/refcount.md، الباب 4)
+#
+#      [رأس الكشف 48 بايت، في --debug-mem وحده] [طول البايتات i64، للنص وحده] [العدّاد i64] [الجسم...]
+#                                                                                          ^ القيمة
+#  العدّاد دائماً في البايتات الثمانية قبل الجسم. النص الحرفيّ خالد: رأسه ثابت في الصورة وعدّاده
+#  RC_IMMORTAL، لا يُزاد ولا يُنقص ولا رأس كشف له.
+# ===================================================================
+
+RC_IMMORTAL = -0x4D45454D00000001      # عدّاد النص الحرفيّ (سالب ومميَّز)
+RC_HEAD_STR = 16                       # طول + عدّاد
+RC_HEAD_BOX = 8                        # عدّاد (قائمة، قاموس)
+RC_KIND_STR, RC_KIND_LIST, RC_KIND_DICT = 1, 2, 3
+RC_KIND_NAMES = {RC_KIND_STR: "نص", RC_KIND_LIST: "قائمة", RC_KIND_DICT: "قاموس"}
+
+# رأس الكشف: { الرقم السحري i64، السابق i8*، التالي i8*، ملف الإنشاء i8*، سطر الإنشاء i32، الصنف i32، حشو i64 }
+RC_DEBUG = ir.LiteralStructType([I64, I8P, I8P, I8P, I32, I32, I64])
+RC_DEBUG_BYTES = 48
+RC_MAGIC_LIVE = 0x4D414E4147454421     # قيمة مُدارة حية
+RC_MAGIC_DEAD = 0x4D414E4147454458     # قيمة حُرّرت (ذاكرتها محجورة في وضع الكشف)
+
+
+def rc_slot(b, value):
+    """موضع عدّاد قيمة مُدارة (مؤشرها إلى جسمها)."""
+    return b.bitcast(b.gep(b.bitcast(value, I8P), [I64(-8)]), I64.as_pointer())
+
+
+def str_len_slot(b, text):
+    """موضع طول النص بالبايتات (بلا الصفر المنهي)."""
+    return b.bitcast(b.gep(text, [I64(-RC_HEAD_STR)]), I64.as_pointer())
+
+
+def str_byte_len(b, text):
+    return b.load(str_len_slot(b, text))
+
+
+def rc_debug_header(b, value, head_bytes):
+    raw = b.gep(b.bitcast(value, I8P), [I64(-(head_bytes + RC_DEBUG_BYTES))])
+    return b.bitcast(raw, RC_DEBUG.as_pointer())
+
+
+def _build_rc_alloc(cg):
+    """
+    دالة الإنشاء الواحدة لكل قيمة مُدارة: (حجم الجسم، حجم الرأس، الصنف) -> مؤشر الجسم، وعدّاده 1.
+    لا موضع آخر في الكود المولَّد يحجز نصاً أو رأس قائمة أو قاموس.
+    """
+    f = FnBuilder(cg, "_rc_alloc", I8P, [I64, I64, I32])
+    b = f.b
+    body, head, kind = f.args
+    prefix = RC_DEBUG_BYTES if cg.debug_mem else 0
+    raw = b.call(cg.malloc_fn, [b.add(b.add(body, head), I64(prefix))])
+    if cg.debug_mem:
+        cg.rc_debug_register(b, b.bitcast(raw, RC_DEBUG.as_pointer()), kind)
+    value = b.gep(raw, [b.add(head, I64(prefix))])
+    b.store(I64(1), rc_slot(b, value))
+    b.ret(value)
+    return f.fn
+
+
+def rc_alloc(cg, b, body_bytes, head_bytes, kind):
+    return b.call(cg.runtime("rc_alloc"), [body_bytes, I64(head_bytes), I32(kind)])
+
+
+def _build_str_alloc(cg):
+    """نص جديد طوله n بايت (المحتوى يكتبه المستدعي)؛ الطول في الرأس والصفر المنهي في مكانه."""
+    f = FnBuilder(cg, "_str_alloc", I8P, [I64])
+    b = f.b
+    n = f.args[0]
+    text = rc_alloc(cg, b, b.add(n, I64(1)), RC_HEAD_STR, RC_KIND_STR)
+    b.store(n, str_len_slot(b, text))
+    b.store(I8(0), b.gep(text, [n]))
+    b.ret(text)
+    return f.fn
+
+
 def _copy_bytes(cg, b, src, n):
     """نص جديد على الكومة من n بايت تبدأ عند src."""
-    buf = b.call(cg.malloc_fn, [b.add(n, I64(1))])
+    buf = b.call(cg.runtime("str_alloc"), [n])
     b.call(_c(cg, "memcpy"), [buf, src, n])
-    b.store(I8(0), b.gep(buf, [n]))
     return buf
+
+
+def _build_str_from_c(cg):
+    """نص للغة من نص C منتهٍ بصفر (نسخة)؛ المؤشر الفارغ يبقى لاشيء."""
+    f = FnBuilder(cg, "_str_from_c", I8P, [I8P])
+    b = f.b
+    s = f.args[0]
+    f.if_(b.icmp_unsigned("==", s, ir.Constant(I8P, None)), lambda: b.ret(s))
+    b.ret(_copy_bytes(cg, b, s, b.call(_c(cg, "strlen"), [s])))
+    return f.fn
+
+
+def _build_str_check(cg):
+    """
+    وضع الكشف: يتحقق أن قيمة نص تحمل رأساً صحيحاً (أُنشئت بدالة الإنشاء أو حرفيّة) وأن الطول المخزَّن
+    يطابق محتواها. نص بلا رأس يعني مصدراً للنصوص لم يمرّ بدالة الإنشاء: خطأ في المجمّع.
+    """
+    f = FnBuilder(cg, "_str_check", VOID, [I8P, I32])
+    b = f.b
+    s, line = f.args
+    f.if_(b.icmp_unsigned("==", s, ir.Constant(I8P, None)), b.ret_void)
+    text = lambda t: cg.string_pool.get_global_string_ptr(b, t)
+
+    def fail(message):
+        def emit():
+            b.call(cg.fflush_fn, [ir.Constant(I8P, None)])
+            b.call(cg.dprintf_fn, [I32(2), text("[خطأ داخلي في إدارة الذاكرة] سطر %d: " + message + "\n"), line])
+            b.call(cg.exit_fn, [I32(1)])
+            b.unreachable()
+        return emit
+
+    immortal = b.icmp_signed("==", b.load(rc_slot(b, s)), I64(RC_IMMORTAL))
+    checked = f.fn.append_basic_block("has_header")
+    heap = f.fn.append_basic_block("heap")
+    b.cbranch(immortal, checked, heap)
+    b.position_at_end(heap)
+    magic = b.load(b.gep(rc_debug_header(b, s, RC_HEAD_STR), [I32(0), I32(0)]))
+    f.if_(b.icmp_unsigned("==", magic, I64(RC_MAGIC_DEAD)), fail("استعمال نص بعد تحريره"))
+    f.if_(b.icmp_unsigned("!=", magic, I64(RC_MAGIC_LIVE)), fail("نص بلا رأس (لم يُنشأ بدالة الإنشاء)"))
+    b.branch(checked)
+    b.position_at_end(checked)
+    f.if_(b.icmp_signed("!=", str_byte_len(b, s), b.call(_c(cg, "strlen"), [s])),
+          fail("طول النص المخزَّن لا يطابق محتواه"))
+    b.ret_void()
+    return f.fn
 
 
 # ===================================================================
@@ -104,7 +223,7 @@ def _copy_bytes(cg, b, src, n):
 def emit_new_list(cg, b, elem_llvm_ty, capacity):
     """ينشئ رأس قائمة فارغة على الكومة بسعة معيّنة (i32) ويرجع (الرأس، مؤشر البيانات)."""
     header_ty = ir.LiteralStructType([elem_llvm_ty.as_pointer(), I32, I32])
-    header = b.bitcast(b.call(cg.malloc_fn, [cg.sizeof(b, header_ty)]), header_ty.as_pointer())
+    header = b.bitcast(rc_alloc(cg, b, cg.sizeof(b, header_ty), RC_HEAD_BOX, RC_KIND_LIST), header_ty.as_pointer())
     raw = b.call(cg.malloc_fn, [b.mul(cg.sizeof(b, elem_llvm_ty), b.zext(capacity, I64))])
     data = b.bitcast(raw, elem_llvm_ty.as_pointer())
     b.store(data, b.gep(header, [I32(0), I32(0)]))
@@ -387,7 +506,7 @@ def _build_str_replace(cg):
 
     n = b.load(count)
     total = b.sub(b.add(b.call(strlen, [s]), b.mul(n, new_len)), b.mul(n, old_len))
-    buf = b.call(cg.malloc_fn, [b.add(total, I64(1))])
+    buf = b.call(cg.runtime("str_alloc"), [total])
     out = f.var(I8P, buf)
     b.store(s, pos)
 
@@ -428,7 +547,7 @@ def _build_str_split(cg):
         b.store(b.gep(b.load(hit), [sep_len]), pos)
 
     f.while_(find_next, body)
-    emit_list_push(cg, b, f.fn, result, b.call(cg.strdup_fn, [b.load(pos)]), I8P)
+    emit_list_push(cg, b, f.fn, result, b.call(cg.runtime("str_from_c"), [b.load(pos)]), I8P)
     b.ret(result)
     return f.fn
 
@@ -448,7 +567,7 @@ def _build_str_join(cg):
     f.count_loop(count, lambda i: b.store(
         b.add(b.load(total), b.call(strlen, [b.load(b.gep(data, [i]))])), total))
     gaps = b.select(b.icmp_signed(">", count, I64(0)), b.sub(count, I64(1)), I64(0))
-    buf = b.call(cg.malloc_fn, [b.add(b.add(b.load(total), b.mul(gaps, sep_len)), I64(1))])
+    buf = b.call(cg.runtime("str_alloc"), [b.add(b.load(total), b.mul(gaps, sep_len))])
     out = f.var(I8P, buf)
 
     def append(src, n):
@@ -471,7 +590,7 @@ def _build_case_fn(name, first, last, delta):
         """نسخة من النص بتحويل الحروف اللاتينية (ASCII) فقط؛ بقية الأحرف كما هي."""
         f = FnBuilder(cg, name, I8P, [I8P])
         b = f.b
-        buf = b.call(cg.strdup_fn, [f.args[0]])
+        buf = b.call(cg.runtime("str_from_c"), [f.args[0]])
         i_slot = f.var(I64, I64(0))
 
         def cell():
@@ -495,8 +614,7 @@ def _build_str_dup(cg):
     f = FnBuilder(cg, "_str_dup", I8P, [I8P])
     b = f.b
     s = f.args[0]
-    f.if_(b.icmp_unsigned("==", s, ir.Constant(I8P, None)), lambda: b.ret(s))
-    b.ret(b.call(cg.strdup_fn, [s]))
+    b.ret(b.call(cg.runtime("str_from_c"), [s]))
     return f.fn
 
 
@@ -701,6 +819,10 @@ def _build_latin_digits(cg):
 
 
 RUNTIME_BUILDERS = {
+    "rc_alloc": _build_rc_alloc,
+    "str_alloc": _build_str_alloc,
+    "str_from_c": _build_str_from_c,
+    "str_check": _build_str_check,
     "latin_digits": _build_latin_digits,
     "str_dup": _build_str_dup,
     "fmt_double": _build_fmt_double,

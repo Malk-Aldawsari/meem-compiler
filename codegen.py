@@ -38,6 +38,9 @@ from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer, struct_displ
 from .builtin_funcs import resolve_builtin, is_range_call
 from .runtime_lib import (
     RUNTIME_BUILDERS, FLOAT_TEXT_SIZE, PARSE_INVALID, PARSE_OVERFLOW, build_copy_fn, emit_new_list,
+    RC_IMMORTAL, RC_HEAD_STR, RC_HEAD_BOX, RC_KIND_STR, RC_KIND_LIST, RC_KIND_DICT, RC_KIND_NAMES,
+    RC_DEBUG, RC_DEBUG_BYTES, RC_MAGIC_LIVE, RC_MAGIC_DEAD, rc_alloc, rc_slot, str_len_slot, str_byte_len,
+    rc_debug_header,
     needs_deep_copy,
 )
 
@@ -194,6 +197,7 @@ class CodeGenerator:
         self._user_site = None
         self._user_site_fn = None
         self._user_site_records = {}
+        self._str_literals = {}
 
         self.str_counter = 0
         self.loop_stack = []
@@ -229,7 +233,6 @@ class CodeGenerator:
         self.fflush_fn = ir.Function(self.module, ir.FunctionType(I32, [I8P]), name="fflush")
         self.exit_fn = ir.Function(self.module, ir.FunctionType(VOID, [I32]), name="exit")
         self.strcmp = ir.Function(self.module, ir.FunctionType(I32, [I8P, I8P]), name="strcmp")
-        self.strdup_fn = ir.Function(self.module, ir.FunctionType(I8P, [I8P]), name="strdup")
         self.malloc_fn = ir.Function(self.module, ir.FunctionType(I8P, [I64]), name="malloc")
         self.realloc_fn = ir.Function(self.module, ir.FunctionType(I8P, [I8P, I64]), name="realloc")
 
@@ -673,6 +676,30 @@ class CodeGenerator:
         f_ptr = self.string_pool.get_global_string_ptr(self.builder, "خطاء")
         return self.builder.select(bool_val, t_ptr, f_ptr)
 
+    def str_literal(self, text):
+        """
+        قيمة نص حرفيّة: ثابت في الصورة برأس نص خالد { الطول، العدّاد الخالد } قبل البايتات.
+        (string_pool لنصوص C الداخلية: صيغ الطباعة والرسائل؛ ليست قيماً في اللغة.)
+        """
+        literal = self._str_literals.get(text)
+        if literal is None:
+            encoded = text.encode("utf-8")
+            body_ty = ir.ArrayType(I8, len(encoded) + 1)
+            literal_ty = ir.LiteralStructType([I64, I64, body_ty])
+            literal = ir.GlobalVariable(self.module, literal_ty, name=f"str_lit_{len(self._str_literals)}")
+            literal.linkage = "internal"
+            literal.global_constant = True
+            literal.initializer = ir.Constant(literal_ty, [
+                I64(len(encoded)), I64(RC_IMMORTAL), ir.Constant(body_ty, bytearray(encoded + b"\0"))])
+            self._str_literals[text] = literal
+        return literal.gep([I32(0), I32(2), I32(0)])
+
+    def rc_debug_register(self, b, header, kind):
+        """وضع الكشف: يملأ رأس الكشف لقيمة مُدارة أُنشئت للتو (يُستدعى من دالة الإنشاء الواحدة)."""
+        field = lambda index: b.gep(header, [I32(0), I32(index)])
+        b.store(I64(RC_MAGIC_LIVE), field(0))
+        b.store(kind, field(5))
+
     def get_char_str_ptr(self, char_code_point):
         self.str_counter += 1
         buf_type = ir.ArrayType(I8, 8)
@@ -717,7 +744,7 @@ class CodeGenerator:
         # نحسب الطول المطلوب أولاً ثم نخصص نصاً جديداً على الكومة (بلا حد ولا تداخل بين النتائج)
         needed = b.call(self.snprintf, [ir.Constant(I8P, None), I64(0), fmt_ptr] + args)
         size = b.add(b.sext(needed, I64), I64(1))
-        buf_ptr = b.call(self.malloc_fn, [size])
+        buf_ptr = b.call(self.runtime("str_alloc"), [b.sext(needed, I64)])
         b.call(self.snprintf, [buf_ptr, size, fmt_ptr] + args)
         return buf_ptr
 
@@ -843,9 +870,13 @@ class CodeGenerator:
         b.branch(loop_bb)
 
         b.position_at_end(done_bb)
+        # المخزن المؤقت يُنسخ إلى نص للغة (برأسه) ثم يُعاد
         buf = b.load(buf_slot)
-        b.store(I8(0), b.gep(buf, [b.load(len_slot)]))
-        b.ret(buf)
+        length = b.load(len_slot)
+        text = b.call(self.runtime("str_alloc"), [length])
+        b.call(self.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64])), [text, buf, length])
+        b.call(self.extern("free", ir.FunctionType(VOID, [I8P])), [buf])
+        b.ret(text)
         self._read_line_fn = fn
         return fn
 
@@ -948,7 +979,7 @@ class CodeGenerator:
         # ---------------- إنشاء قاموس فارغ
         new_fn = ir.Function(self.module, ir.FunctionType(hp, []), name=f"_dict_new_{tag}")
         b = ir.IRBuilder(new_fn.append_basic_block("entry"))
-        h = b.bitcast(b.call(self.malloc_fn, [self.sizeof(b, hdr)]), hp)
+        h = b.bitcast(rc_alloc(self, b, self.sizeof(b, hdr), RC_HEAD_BOX, RC_KIND_DICT), hp)
         kraw = b.call(self.malloc_fn, [b.mul(self.sizeof(b, kty), I64(8))])
         vraw = b.call(self.malloc_fn, [b.mul(self.sizeof(b, vty), I64(8))])
         b.store(b.bitcast(kraw, kp), b.gep(h, [I32(0), I32(0)]))
@@ -1816,6 +1847,9 @@ class CodeGenerator:
                 self._crossing = None       # قيمة ليست موضعاً داخل حاوية
             if self.shadow_path:
                 self.shadow_check(node, res[1])
+            if self.debug_mem and res[1] == "str":
+                # كل قيمة نص يحسبها تعبير تحمل رأساً صحيحاً (جرد مصادر النصوص، docs/refcount.md)
+                self.builder.call(self.runtime("str_check"), [res[0], I32(getattr(node, "line", 0) or 0)])
         except CompilerError:
             raise
         except Exception as e:
@@ -1832,7 +1866,7 @@ class CodeGenerator:
         elif isinstance(node, FloatNode):
             return DOUBLE(node.value), "float"
         elif isinstance(node, StringNode):
-            return self.string_pool.get_global_string_ptr(b, node.value), "str"
+            return self.str_literal(node.value), "str"
         elif isinstance(node, CharNode):
             return I32(ord(node.value)), "char"
         elif isinstance(node, BoolNode):
