@@ -179,7 +179,7 @@ class CompilerError(Exception):
 
 
 def related_position(kind, line, column=0, file=None, path=None):
-    """موضع مرتبط بتشخيص، بصيغته المنظَّمة للأدوات. kind: origin / imported_from / first_definition / candidate / shadowed / conflicting_file"""
+    """موضع مرتبط بتشخيص، بصيغته المنظَّمة للأدوات. kind: origin / imported_from / first_definition / candidate / shadowed / shadowing_definition / conflicting_file"""
     return {"kind": kind, "file": file, "path": path, "line": line, "column": column}
 
 

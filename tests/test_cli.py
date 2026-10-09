@@ -119,6 +119,20 @@ class CliTests(unittest.TestCase):
             "kind": "origin", "file": "فرعي/عامه.م", "path": self.path("مشروع/فرعي/عامه.م"), "line": 2, "column": 15,
         }])
 
+    def test_use_before_shadowing_definition_names_the_definition(self):
+        """اسم مستورَد استُعمل قبل تعريف محلي يحجبه: الرسالة تشرح الحجب، وrelated يشير إلى التعريف المحلي."""
+        main = self.write("مشروع/حاجب.م", 'استورد "فرعي/عامه"\nاطبع(اول([1]))\nداله اول(ق قائمة) عدد:\n    ارجع 0\n')
+        self.write("مشروع/فرعي/عامه.م", "داله اول(ق قائمة) عدد:\n    ارجع ق[0] + 1\n")
+        code, out, _ = self.meem("--check", "--json", "مشروع/حاجب.م")
+        diagnostic = next(d for d in json.loads(out)["diagnostics"] if not d["advisory"])
+        self.assertEqual((code, diagnostic["line"]), (2, 2))
+        for text in ("يحجب", "في سطر 3", "عامه"):
+            self.assertIn(text, diagnostic["message"])
+        self.assertIn("عامه.اول", diagnostic["hint"])
+        self.assertEqual(diagnostic["related"], [{
+            "kind": "shadowing_definition", "file": "حاجب.م", "path": main, "line": 3, "column": 1,
+        }])
+
     def test_overlay_replaces_unsaved_imported_file(self):
         """--overlay مسار=ملف: محتوى الملف المستورَد يُقرأ من ملف آخر (نسخة المحرر غير المحفوظة)."""
         main = self.path("مشروع/رئيسي.م")

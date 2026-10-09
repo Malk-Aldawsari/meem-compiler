@@ -2208,11 +2208,42 @@ class SemanticAnalyzer:
                 f"'{name}' متغير وليس دالة", node,
                 hint="الأقواس () تُستخدم لاستدعاء الدوال فقط.", length=len(name),
             )
+        self.raise_if_shadowing_definition_comes_later(name, node)
         hint = self.other_module_hint(name, callable_wanted=True) or did_you_mean(
             name, self.callable_names(),
             extra="عرّف الدالة بـ 'داله' قبل استدعائها (يجب أن يظهر تعريفها في الملف قبل أول استدعاء).",
         )
         self.raise_error(f"الدالة أو الهيكل '{name}' غير معرّف", node, hint=hint, length=len(name))
+
+    def raise_if_shadowing_definition_comes_later(self, name, node):
+        """
+        الاسم معرَّف في هذا الملف بعد موضع استعماله، وتعريفه يحجب اسماً مستورداً في الملف كله: «غير معرّف»
+        وحدها تضلّل (الاسم موجود في الوحدة المستوردة)، فتُشرح القاعدة ويُقترح الاسم المؤهَّل.
+        """
+        if self.module is None:
+            return
+        written = name.rsplit(".", 1)[-1] if not self.module.is_main else name
+        if written not in self.module.local_defs:
+            return
+        providers = {}
+        for _n, imported, alias in self.module.imports:
+            if imported.exports(written):
+                providers.setdefault(imported.key, (imported, alias))
+        if not providers:
+            return
+        definition = self.module.functions.get(written) or self.module.structs.get(written)
+        where = f" في سطر {definition.line}" if definition is not None else " في هذا الملف"
+        imported, alias = next(iter(providers.values()))
+        error = self.make_error(
+            f"تعريفك لـ'{written}'{where} يحجب '{written}' المستوردة من '{imported.name}' في الملف كله، "
+            "وهو لم يُعرَّف بعد عند هذا السطر", node,
+            hint=f"اكتبها مؤهَّلة لتستدعي المستوردة: {alias}.{written}   أو انقل تعريفك قبل هذا السطر.",
+            length=len(written),
+        )
+        if definition is not None:
+            error.related = [related_position("shadowing_definition", definition.line, definition.column,
+                                              file=error.file, path=error.path)]
+        raise error
 
     def warn_builtin_name(self, name, node, what):
         builtin = BUILTINS.get(name)
