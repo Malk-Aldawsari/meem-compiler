@@ -370,7 +370,7 @@ class ToStr(Builtin):
     fresh = True
     names = ("نص",)
     usage = "نص(القيمة)"
-    summary = "يحوّل قيمة مفردة إلى نص"
+    summary = "يحوّل قيمة مفردة (عدد، كسر، منطقي، رمز، لاشيء) إلى نص؛ النص يبقى كما هو"
     returns = "str"
     pure = True
 
@@ -380,6 +380,11 @@ class ToStr(Builtin):
             an.raise_error(
                 f"لا يمكن تحويل {type_to_arabic(t)} إلى نص", node.args[0],
                 hint="حوّل العناصر واحداً واحداً، أو اطبعها بـ اطبع(...) مباشرة.",
+            )
+        if is_pointer(t) or t == "rawptr":
+            an.raise_error(
+                f"لا يمكن تحويل {type_to_arabic(t)} إلى نص", node.args[0],
+                hint="حوّل ما يشير إليه: نص(محتوى(المؤشر))؛ والمؤشر نفسه يُطبع بـ اطبع(...) مباشرة.",
             )
 
     def emit(self, cg, node):

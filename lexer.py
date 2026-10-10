@@ -115,8 +115,12 @@ def tokenize(code):
             i += 1
 
         start_tokens_count = len(tokens)
+        ended = len(tokens)             # ما ضُبطت نهايته من رموز هذا السطر
 
         while i < n:
+            if len(tokens) > ended:
+                tokens[-1].end = i + 1  # الرمز الذي أُضيف في الدورة السابقة ينتهي حيث وقف المسح
+                ended = len(tokens)
             ch = line[i]
 
             if ch in (' ', '\t'):
@@ -253,6 +257,8 @@ def tokenize(code):
             else:
                 i += 1
 
+        if len(tokens) > ended:
+            tokens[-1].end = i + 1
         if len(tokens) > start_tokens_count:
             tokens.append(Token(TOKEN_NEWLINE, "\n", line=line_num, column=len(line) + 1))
 

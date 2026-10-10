@@ -1377,8 +1377,17 @@ class CodeGenerator:
             return False
         first, rest = parts[0], parts[1:]
         name = node.var_name
-        if not (isinstance(first, VarNode) and first.name == name and getattr(first, "sem_module", None) is None
-                and self.has_assign_target(name) and self.sem(node, "sem_var_type") == "str"):
+        if not (isinstance(first, VarNode) and first.name == name and self.sem(node, "sem_var_type") == "str"):
+            return False
+        return self.emit_append(first, rest, node)
+
+    def emit_append(self, first, rest, node):
+        """
+        يلحق الأجزاء rest بنص المتغير first في مكانه (للإسناد ن = ن + ذيل وللمركّب ن += ذيل). يرجع خطاء دون
+        توليد شيء إن لم تتحقق شروط append_in_place، وعلى المستدعي عندها المسار العام.
+        """
+        name = first.name
+        if getattr(first, "sem_module", None) is not None or not self.has_assign_target(name):
             return False
         info = self.symbol_table.get(name)
         if info["type"] != "str" or info.get("is_const", False):
@@ -3275,6 +3284,9 @@ class CodeGenerator:
                 raise self.error(
                     f"لا يمكن تعديل قيمة الثابت '{target.name}'", target, length=len(target.name),
                 )
+            if (node.op == "+" and isinstance(target, VarNode) and self.lookup_var(target.name, target)["type"] == "str"
+                    and self.emit_append(target, [node.value_expr], node)):
+                return None             # نص += ذيل: الإلحاق في المكان، كما في ن = ن + ذيل
             dict_target = None
             if isinstance(target, IndexNode):
                 located = self.eval_container_and_index(target)
@@ -3288,9 +3300,16 @@ class CodeGenerator:
             # الطرف الأيمن إن كان فيه استدعاء قد يكبّر الحاوية التي فيها الموضع فيتحرك مخزنها
             may_move = crossing is not None and contains_call(node.value_expr)
             old_base = self.storage_base(crossing) if may_move and dict_target is None else None
-            val, val_type = self.eval_expr(node.value_expr)
-            res, res_type = self.apply_bin_op(current, slot_type, val, val_type, node.op, node)
-            res = self.coerce(res, res_type, slot_type, node)
+            if slot_type == "str":
+                # نص += نص (حيث لا يصلح الإلحاق في المكان): دمج في نص جديد يأخذه الموضع، كما في س = س + ذيل
+                if self.has_dangerous_call(node.value_expr):
+                    current = self.hold(current, "str")     # الطرف الأيمن قد يزيل النص من موضعه
+                val, val_type = self.eval_expr(node.value_expr)
+                res = self.own_temp(self.emit_to_string([(current, "str"), (val, val_type)], node), "str")
+            else:
+                val, val_type = self.eval_expr(node.value_expr)
+                res, res_type = self.apply_bin_op(current, slot_type, val, val_type, node.op, node)
+                res = self.coerce(res, res_type, slot_type, node)
             if may_move and dict_target is not None:
                 # الكتابة بالمفتاح كما في بايثون: إن حذفه الطرف الأيمن أُعيد إدراجه
                 container_val, container_type, key_val, key_type = dict_target
@@ -3300,7 +3319,7 @@ class CodeGenerator:
                     b = self.builder
                     moved = b.sub(self.storage_base(crossing), old_base)
                     slot = b.inttoptr(b.add(b.ptrtoint(slot, I64), moved), slot.type)
-                self.builder.store(res, slot)
+                self.assign(res, slot_type, slot)
 
         elif isinstance(node, WhileNode):
             loop_cond_bb = self.current_func.append_basic_block("while_cond")

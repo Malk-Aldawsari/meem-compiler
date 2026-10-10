@@ -29,6 +29,7 @@ from .lang_types import (
     EXTERN_TYPES,
 )
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
+from .ast_nodes import ASTNode
 from .ast_nodes import (
     NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ConcatNode, ArrayNode,
@@ -82,6 +83,10 @@ class SemanticAnalyzer:
         self.unassigned_reported = set()
         # مواضع الصيغ القديمة مع النوع الذي استُنتج لها؛ يقرؤها fixer.py (الخيار --fix)
         self.fixes = []
+        # إصلاحات '..' (--fix): (الوحدة، السطر، عمود أول '..') -> مجموعة بدائل؛ كل بديل قائمة تعديلات في السطر
+        # ((عمود بداية، عمود نهاية، النص البديل)...) أو نص يشرح لماذا لا تُصلح آلياً. أكثر من بديل للموضع
+        # الواحد (دالة حُلّلت بأنواع مختلفة) يعني أنها لا تُصلح آلياً.
+        self.concat_fixes = {}
         self.struct_defs = []           # (الاسم، تعريفه) لكل هيكل، للفحص الختامي
         self.struct_sites = {}          # اسم الهيكل -> (سطر، عمود) تعريفه الوحيد
         self.forward_structs = set()    # أسماء هياكل المستوى الأعلى التي يجوز ذكرها قبل تعريفها
@@ -130,6 +135,12 @@ class SemanticAnalyzer:
         self.warnings.append(warning)
 
     # ------------------------------------------------------------ الوحدات
+
+    def file_label_of(self, module_key):
+        """اسم ملف وحدة كما يظهر في تشخيصاتها (None في برنامج من ملف واحد)."""
+        if self.program is None or module_key is None or not self.program.multi_file:
+            return None
+        return self.contexts[module_key]["module"].display
 
     def file_label(self):
         """اسم الملف في التشخيص: يُذكر في برنامج متعدد الملفات فقط."""
@@ -211,6 +222,7 @@ class SemanticAnalyzer:
             if isinstance(n, StructDefNode) and all(f.type_expr is not None for f in n.fields)
         }
         if program is None:
+            self.warn_concat_dots(nodes)
             self.analyze_block(nodes)
         else:
             self.program = program
@@ -222,6 +234,7 @@ class SemanticAnalyzer:
             for module in program.modules:
                 self.enter_module(module.key)
                 self.current_scope = self.main_scope
+                self.warn_concat_dots(module.nodes)
                 self.analyze_block(module.nodes)
         self.finalize()
         return self.errors, self.warnings
@@ -1015,9 +1028,56 @@ class SemanticAnalyzer:
             return expr_type
         return expr_type
 
+    def warn_concat_dots(self, tree):
+        """
+        العامل '..' مهجور (concat-dots): تحذير عند كل ظهور له في الملف، ومنه ما في دوال لم تُستدعَ ولم يُحلَّل
+        جسمها. الرصد نحوي (كل عقدة دمج في الشجرة)؛ والإصلاح الآلي يحتاج الأنواع فيُسجَّل عند التحليل.
+        """
+        if isinstance(tree, (list, tuple)):
+            for item in tree:
+                self.warn_concat_dots(item)
+            return
+        if not isinstance(tree, ASTNode):
+            return
+        if isinstance(tree, ConcatNode) and tree.dots:
+            joined = BUILTINS.get(tree.call_arg_of) if tree.call_arg_of else None
+            if joined is not None and joined.joins_args:
+                hint = f"داخل {tree.call_arg_of} افصل القيم بفاصلة: {tree.call_arg_of}(\"العدد \", 5)"
+            else:
+                hint = "ادمج النصوص بـ '+' وحوّل غير النص صراحةً: \"العدد \" + نص(5)"
+            where = VarNode("..", line=tree.line, column=tree.dots[0])
+            self.warn("العامل '..' مهجور وسيُلغى من اللغة", where, hint=hint + "   (meem --fix يعيد كتابتها)",
+                      length=2, deprecated="concat-dots")
+        for key, value in vars(tree).items():
+            if key != "instances" and isinstance(value, (ASTNode, list, tuple)):
+                self.warn_concat_dots(value)
+
+    def record_concat_fix(self, node, part_types):
+        """ما يكتبه --fix مكان هذا الدمج (انظر concat_fixes)، بحسب موضعه وأنواع أجزائه كما حُلّلت الآن."""
+        if not node.dots or len(node.spans) != len(node.parts):
+            return
+        joined = resolve_builtin(node.call_arg_of, self.current_scope) if node.call_arg_of else None
+        if joined is not None and joined.joins_args:
+            # وسيط مباشر لـ اطبع/اقرأ: الفاصلة تدمج القيم كما يدمجها '..' ولا تحتاج تحويلاً
+            edits = tuple((node.spans[i][1], dots + 2, ",") for i, dots in enumerate(node.dots))
+        elif any(t not in ("str", "int", "float", "bool", "char", "none") for t in part_types):
+            edits = "نوع أحد الأطراف غير معروف هنا، فلا يُعرف هل يلزمه نص(...)"
+        else:
+            # '+' أقوى ربطاً من '..': كل طرف غير نصي يُغلَّف كاملاً بـ نص(...) (الطرف كله، لا أول قيمة فيه)
+            changes = [(dots, dots + 2, "+") for dots in node.dots]
+            for (start, end), part_type in zip(node.spans, part_types):
+                if part_type != "str":
+                    changes += [(start, start, "نص("), (end, end, ")")]
+            edits = tuple(sorted(changes))
+        # المفتاح عمود أول '..': عقدتان متداخلتان قد تبدآن عند العمود نفسه ((ا .. ب) .. ج)
+        key = (self.module.key if self.module is not None else None, node.line, node.dots[0])
+        self.concat_fixes.setdefault(key, set()).add(edits)
+
     def visit_ConcatNode(self, node):
+        part_types = []
         for part in node.parts:
             p_type = self.analyze_value(part)
+            part_types.append(p_type)
             if is_pointer(p_type) or p_type == "rawptr":
                 self.raise_error(
                     "لا يمكن دمج مؤشر في نص", part,
@@ -1029,6 +1089,7 @@ class SemanticAnalyzer:
                     part,
                     hint="استخرج عنصراً منها بالفهرس أو الحقل (مثل م[0]) ثم ادمجه، أو اطبعها بـ اطبع(...) مباشرة.",
                 )
+        self.record_concat_fix(node, part_types)
         return "str"
 
     # -------------------------------------------------------------- الحاويات
@@ -1422,12 +1483,25 @@ class SemanticAnalyzer:
 
         if UNKNOWN in (target_type, val_type):
             return None
+        if node.op == "+" and "str" in (target_type, val_type):
+            # نص += نص: اختصار لـ س = س + ذيل. نص مع نوع آخر خطأ كما في '+'، بلا تحويل ضمني.
+            if target_type == val_type:
+                return None
+            if target_type == "str" and val_type in ("int", "float", "bool", "char"):
+                hint = "حوّل القيمة صراحةً ليصير الطرفان نصين: س += نص(5)"
+            elif target_type == "str":
+                hint = "'+=' يلحق نصاً بنص فقط؛ ألحق عنصراً أو حقلاً منها بعد تحويله: س += نص(م[0])"
+            else:
+                hint = "الموضع ليس نصاً فلا يُلحق به نص. لدمجهما في نص جديد: ن = نص(س) + \"...\""
+            self.raise_error(
+                f"لا يمكن جمع '{type_to_arabic(target_type)}' و '{type_to_arabic(val_type)}' بـ '+=': "
+                "النوعان مختلفان ولا تحويل تلقائياً",
+                node, hint=hint, length=len(op_text),
+            )
         if not is_numeric(target_type) or not is_numeric(val_type):
             hint = None
             if is_pointer(target_type) or is_pointer(val_type):
                 hint = "لا حسابات على المؤشرات. هل تقصد محتوى(المؤشر)؟"
-            if node.op == "+" and target_type == "str":
-                hint = "لإلحاق نص بآخر اكتب الإسناد كاملاً: س = س + \"نص\""
             elif "bool" in (target_type, val_type):
                 hint = "القيم المنطقية لا تدخل في العمليات الحسابية."
             elif node.op != "+" and target_type == "str":

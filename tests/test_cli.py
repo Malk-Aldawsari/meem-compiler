@@ -111,10 +111,11 @@ class CliTests(unittest.TestCase):
         "م[3] = [4, 5, 6]\n"             # 5  old-array-reassignment
         "ق = []\n"                       # 6  untyped-empty-container
         "ن = نقطة(1)\n"                  # 7  implicit-zero-field
-        'اطبع("أ" .. "ب", " ", م, " ", ن.ص, " ", طول(ق))\n'
+        'اطبع("أ" .. "ب", " ", م, " ", ن.ص, " ", طول(ق))\n'     # 8  concat-dots
     )
     OLD_FORM_LINES = [(2, "untyped-struct-field"), (3, "untyped-struct-field"), (4, "old-array-definition"),
-                      (5, "old-array-reassignment"), (6, "untyped-empty-container"), (7, "implicit-zero-field")]
+                      (5, "old-array-reassignment"), (6, "untyped-empty-container"), (7, "implicit-zero-field"),
+                      (8, "concat-dots")]
 
     def test_deprecated_forms_are_marked_in_check_json(self):
         old = self.write("مشروع/قديم.م", self.OLD_FORMS)
@@ -123,7 +124,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual((code, result["ok"]), (0, True))
         self.assertEqual([(d["line"], d["deprecated"]) for d in result["diagnostics"]], self.OLD_FORM_LINES)
         self.assertTrue(all(d["severity"] == "warning" for d in result["diagnostics"]))
-        self.assertEqual(result["summary"], {"errors": 0, "warnings": 6, "deprecated": 6})
+        self.assertEqual(result["summary"], {"errors": 0, "warnings": 7, "deprecated": 7})
         # كل صيغة في السجل لها تحذير هنا، وكل معرّف هنا مسجَّل: السجل وما يرصده المحلل متطابقان
         listed = json.loads(self.meem("--list-deprecated", "--json")[1])
         self.assertEqual({d["deprecated"] for d in result["diagnostics"]}, {f["id"] for f in listed["deprecated"]})
@@ -142,19 +143,19 @@ class CliTests(unittest.TestCase):
         self.assertEqual((code, result["ok"]), (2, False))
         self.assertEqual([(d["line"], d["deprecated"], d["severity"]) for d in result["diagnostics"]],
                          [(line, form, "error") for line, form in self.OLD_FORM_LINES])
-        self.assertEqual(result["summary"], {"errors": 6, "warnings": 0, "deprecated": 6})
+        self.assertEqual(result["summary"], {"errors": 7, "warnings": 0, "deprecated": 7})
         code, out, err = self.meem("--deny-deprecated", old)
         self.assertEqual((code, err), (2, ""))                # لم يُنفَّذ شيء
         self.assertIn("تحذير يُعامل كخطأ بسبب الخيار --deny-deprecated", out)
         # تحذير ليس عن صيغة مهجورة يبقى تحذيراً، والبرنامج يعمل
-        other = self.write("مشروع/تحذير_آخر.م", 'س = 1\nس + 1\nاطبع("أ" .. "ب")\n')
+        other = self.write("مشروع/تحذير_آخر.م", 'س = 1\nس + 1\nاطبع("أ" + "ب")\n')
         code, out, err = self.meem("--deny-deprecated", other)
         self.assertEqual((code, out), (0, "أب\n"))
         self.assertIn("لا يؤدي أي عمل", err)
         self.assertEqual(self.meem("--strict", other)[0], 2)  # --strict يرقّي كل التحذيرات كما كان
 
     def test_current_syntax_has_no_deprecation(self):
-        clean = self.write("مشروع/حديث.م", 'اطبع("أ" .. "ب")\nاطبع("أ", "ب")\nق قائمة[عدد] = []\nاطبع(طول(ق))\n')
+        clean = self.write("مشروع/حديث.م", 'اطبع("أ" + "ب")\nاطبع("أ", "ب")\nق قائمة[عدد] = []\nاطبع(طول(ق))\n')
         code, out, _ = self.meem("--check", "--json", "--deny-deprecated", clean)
         self.assertEqual((code, json.loads(out)["diagnostics"]), (0, []))
 
@@ -240,7 +241,7 @@ class CliTests(unittest.TestCase):
     def test_overlay_replaces_unsaved_imported_file(self):
         """--overlay مسار=ملف: محتوى الملف المستورَد يُقرأ من ملف آخر (نسخة المحرر غير المحفوظة)."""
         main = self.path("مشروع/رئيسي.م")
-        unsaved = self.write("مكان آخر/نسخة.txt", "داله ضاعف(س نص) نص:\n    ارجع س .. س\n")
+        unsaved = self.write("مكان آخر/نسخة.txt", "داله ضاعف(س نص) نص:\n    ارجع س + س\n")
         code, out, _ = self.meem("--check", "--json", main)
         self.assertEqual((code, json.loads(out)["ok"]), (0, True))
         overlay = f"{self.path('مشروع/فرعي/وحده.م')}={unsaved}"

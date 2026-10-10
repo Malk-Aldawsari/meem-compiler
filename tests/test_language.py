@@ -105,7 +105,8 @@ class LanguageTableTests(unittest.TestCase):
         for b in info["builtins"]:
             expected.add(b["name"])
             expected.update(b["aliases"])
-        expected.update(op["symbol"] for op in info["operators"])
+        # العامل المهجور '..' ما زال في وصف اللغة (المحرر يلوّنه) لكن ملف الاختبار لا يستعمل صيغاً مهجورة
+        expected.update(op["symbol"] for op in info["operators"] if op["symbol"] != "..")
         expected.add("غير ذلك")
         self.assertEqual(expected - used, set(), "كلمات من اللغة غير مستعملة في programs/كل_اللغة.م")
         self.assertIn("غير ذلك اذا", source)

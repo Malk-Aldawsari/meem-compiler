@@ -30,7 +30,7 @@ ALL_STRING_SOURCES = '''\
     اسم نص
     وسوم قائمة[نص] = []
 ا = "حرفيّ"
-ب = ا .. " و" .. نص(12) .. نص(1.5) .. نص(صواب) .. نص('ح')
+ب = ا + " و" + نص(12) + نص(1.5) + نص(صواب) + نص('ح')
 ج = قص(ب, 1, 4)
 اجزاء = تقسيم("ا،ب،ج", "،")
 د = دمج(اجزاء, "-")
@@ -43,7 +43,7 @@ ALL_STRING_SOURCES = '''\
 اطبع(ا, "|", ب, "|", ج, "|", د, "|", ه, "|", سطر, "|", ق["مفتاح"], "|", ق[ج], "|", ن.اسم, "|", ن.وسوم[2])
 اطبع(بيئة("لا_وجود_لهذا_المتغير"), "|", انسخ_سي("من سي"), "|", طول(ب))
 لكل جزء في اجزاء:
-    اطبع(جزء .. "!")
+    اطبع(جزء + "!")
 '''
 
 
@@ -153,14 +153,14 @@ class ManagedValueDetectorTests(unittest.TestCase):
         # ما بقي حياً يُبلَّغ عنه مع --debug-mem دائماً؛ وسطر «حُرّرت كلها» مع MEEM_RC_REPORT وحده
         self.assertEqual(run_source(self.PROGRAM, "--debug-mem")[2], run_source(self.PROGRAM, report=True)[2])
         self.assertEqual(run_source(self.PROGRAM)[1:3], ("211\n", ""))
-        clean = 'ق = [1, 2]\nن = "ا" .. نص(طول(ق))\nاطبع(ن)\n'
+        clean = 'ق = [1, 2]\nن = "ا" + نص(طول(ق))\nاطبع(ن)\n'
         self.assertEqual(run_source(clean, "--debug-mem")[1:3], ("ا2\n", ""))
 
     def test_program_without_managed_values_reports_nothing(self):
         self.assertEqual(run_source("س = 5\nاطبع(س * 2)\n", report=True)[1:3], ("10\n", ""))
 
     def test_all_freed_is_one_line(self):
-        code, out, err, _ = run_source('ق = [1, 2]\nن = "ا" .. نص(طول(ق))\nاطبع(ن)\n', report=True)
+        code, out, err, _ = run_source('ق = [1, 2]\nن = "ا" + نص(طول(ق))\nاطبع(ن)\n', report=True)
         self.assertEqual((code, out, err), (0, "ا2\n", "[ذاكرة] كل القيم المُدارة حُرّرت (عددها 3).\n"))
 
 
@@ -181,7 +181,7 @@ class OwnershipTableTests(unittest.TestCase):
             self.assertIn(builtin.fresh, (True, False), f"المدمجة '{name}' لم تصرّح بـ fresh")
 
     def test_unclassified_node_type_is_an_internal_error(self):
-        code, out, err, _ = run_source('اطبع("ا" .. "ب")\n', mutate="del codegen.OWNERSHIP[codegen.ConcatNode]")
+        code, out, err, _ = run_source('اطبع("ا" + "ب")\n', mutate="del codegen.OWNERSHIP[codegen.BinaryOpNode]")
         self.assertEqual(code, 1)
         self.assertIn("بلا تصنيف ملكية", out + err)
 
@@ -261,7 +261,7 @@ class ReferenceCountingTests(unittest.TestCase):
 
     def test_a_cycle_through_lists_leaks_and_is_reported_with_its_site(self):
         program = ('هيكل عقدة:\n    اسم نص\n    ابناء قائمة[عقدة] = []\n'
-                   'ن = عقدة("ا" .. نص(1))\nاضف(ن.ابناء, ن)\nاطبع(طول(ن.ابناء))\n')
+                   'ن = عقدة("ا" + نص(1))\nاضف(ن.ابناء, ن)\nاطبع(طول(ن.ابناء))\n')
         code, out, err, _ = run_source(program, report=True)
         self.assertEqual((code, out), (0, "1\n"))
         self.assertIn("قيم مُدارة لم تُحرَّر: 2 من 3 (نصوص 1، قوائم 1، قواميس 0)", err)
@@ -285,13 +285,13 @@ class ReferenceCountingTests(unittest.TestCase):
         return int(self.CREATED.search(err).group(1)), out
 
     def test_append_reuses_the_string_when_nothing_else_holds_it(self):
-        loop = 'ن = "" .. نص(0)\nلكل ع في مدى(0, 500):\n    ن = ن .. "ا"\nاطبع(طول(ن))\n'
+        loop = 'ن = "" + نص(0)\nلكل ع في مدى(0, 500):\n    ن = ن + "ا"\nاطبع(طول(ن))\n'
         count, out = self.created(loop)
         self.assertEqual(out, "501\n")
         self.assertEqual(count, 2)                  # نص(0) ثم نص واحد كبر في مكانه، لا خمسمئة نسخة
 
     def test_append_copies_when_the_string_has_another_holder(self):
-        shared = 'ن = "ا" .. نص(1)\nب = ن\nن = ن .. "ج"\nاطبع(ب, " ", ن)\n'
+        shared = 'ن = "ا" + نص(1)\nب = ن\nن = ن + "ج"\nاطبع(ب, " ", ن)\n'
         count, out = self.created(shared)
         self.assertEqual(out, "ا1 ا1ج\n")           # الحامل الآخر لا يرى الإلحاق
         self.assertEqual(count, 3)                  # نص(1)، ثم «ا1»، ثم نسخة جديدة للإلحاق
@@ -301,9 +301,9 @@ class ReferenceCountingTests(unittest.TestCase):
         مؤشر داخلي عند C: نص مُرِّر لدالة C قد تحتفظ بعنوان بايتاته، فلا يُوسَّع في مكانه بعدها (لا تتغير
         بايتاته ولا تُنقل): الإلحاق ينشئ نصاً جديداً كما لو كان للنص حامل آخر.
         """
-        plain = 'س = "ا" .. نص(1)\nس = س .. "ب"\nاطبع(س)\n'
+        plain = 'س = "ا" + نص(1)\nس = س + "ب"\nاطبع(س)\n'
         passed = ('خارجي داله طول_سي(ن نص) حجم باسم "strlen"\n'
-                  'س = "ا" .. نص(1)\nاطبع(طول_سي(س))\nس = س .. "ب"\nاطبع(س)\n')
+                  'س = "ا" + نص(1)\nاطبع(طول_سي(س))\nس = س + "ب"\nاطبع(س)\n')
         plain_count, plain_out = self.created(plain)
         passed_count, passed_out = self.created(passed)
         self.assertEqual((plain_out, passed_out), ("ا1ب\n", "3\nا1ب\n"))
@@ -312,9 +312,9 @@ class ReferenceCountingTests(unittest.TestCase):
     PUTENV = (
         'خارجي داله ضع_في_البيئة(ن نص) عدد32 باسم "putenv"\n'
         'خارجي داله بيئة(اسم نص) نص باسم "getenv"\n'
-        'س = "MEEM_INTERIOR_TEST=" .. "قيمة" .. نص(1)\n'
+        'س = "MEEM_INTERIOR_TEST=" + "قيمة" + نص(1)\n'
         'ضع_في_البيئة(س)\n'               # putenv تحتفظ بالمؤشر نفسه: البيئة تشير إلى بايتات س
-        'س = س .. "+ملحق"\n'
+        'س = س + "+ملحق"\n'
         'اطبع(بيئة("MEEM_INTERIOR_TEST"), " | ", س)\n'
     )
 
@@ -335,10 +335,10 @@ class ReferenceCountingTests(unittest.TestCase):
         self.assertNotEqual(out, "قيمة1 | MEEM_INTERIOR_TEST=قيمة1+ملحق\n")
 
     def test_append_reads_the_variable_before_a_call_that_reassigns_it(self):
-        program = ('ن = "اصل" .. نص(1)\n'
+        program = ('ن = "اصل" + نص(1)\n'
                    'داله يغيّر() نص:\n    عام ن\n    ن = "تغيّر"\n    ارجع "+ذيل"\n'
-                   'ن = ن .. يغيّر()\nاطبع(ن)\n'
-                   'م = "م" .. نص(2)\nم = م .. م .. "!"\nاطبع(م)\n')
+                   'ن = ن + يغيّر()\nاطبع(ن)\n'
+                   'م = "م" + نص(2)\nم = م + م + "!"\nاطبع(م)\n')
         count, out = self.created(program)
         self.assertEqual(out, "اصل1+ذيل\nم2م2!\n")
 
@@ -355,6 +355,31 @@ class ReferenceCountingTests(unittest.TestCase):
         self.assertEqual(plus, dots)
         self.assertEqual(plus[1], "ا1با1-ا1 ا1 601 صواب\n")
 
+    def test_compound_append_is_the_in_place_append(self):
+        """س += ذيل اختصار لـ س = س + ذيل بالمسار نفسه: خمسمئة إلحاق تكبّر نصاً واحداً، ولا يبقى شيء حياً."""
+        loop = 'ن = "" + نص(0)\nلكل ع في مدى(0, 500):\n    ن += "ا"\nاطبع(طول(ن))\n'
+        long_form = loop.replace('ن += "ا"', 'ن = ن + "ا"')
+        self.assertEqual(self.created(loop), self.created(long_form))
+        self.assertEqual(self.created(loop), (2, "501\n"))
+
+    def test_compound_append_everywhere_leaves_nothing_alive(self):
+        program = (
+            'هيكل بطاقة:\n    اسم نص\n'
+            'عام_ن = "ع" + نص(0)\n'
+            'داله يغيّر() نص:\n    عام عام_ن\n    عام_ن = "تغيّر"\n    ارجع "+ذيل"\n'
+            'داله محلي(س نص) نص:\n    س += "!"\n    ن = س\n    ن += ن\n    ارجع ن\n'
+            'ن = "ا" + نص(1)\nب = ن\nن += "ب"\nن += ن\n'                # حامل آخر، ثم المتغير في ذيله
+            'عام_ن += يغيّر()\n'                                         # الذيل يسند إلى المتغير نفسه
+            'ق = ["x" + نص(1), "y"]\nق[0] += "1"\n'
+            'د = {"م": "قيمة" + نص(2)}\nد["م"] += "!"\n'
+            'بط = بطاقة("اسم" + نص(3))\nبط.اسم += "-" + ق[0]\n'
+            'خ = جديد("خانة" + نص(4))\nمحتوى(خ) += "+"\n'
+            'اطبع(ب, " ", ن, " ", عام_ن, " ", ق, " ", د, " ", بط.اسم, " ", محتوى(خ), " ", محلي(ب))\n'
+            'حرر(خ)\n'
+        )
+        count, out = self.created(program)
+        self.assertEqual(out, "ا1 ا1با1ب ع0+ذيل [x11, y] {م: قيمة2!} اسم3-x11 خانة4+ ا1!ا1!\n")
+
     def test_plus_appends_in_place_like_two_dots(self):
         loop = 'ن = "" + نص(0)\nلكل ع في مدى(0, 500):\n    ن = ن + "ا"\nاطبع(طول(ن))\n'
         count, out = self.created(loop)
@@ -362,7 +387,7 @@ class ReferenceCountingTests(unittest.TestCase):
 
     def test_released_string_is_really_freed(self):
         # مئة ألف نص مؤقت: الحيّ عند النهاية صفر، وما أُنشئ مئات الآلاف
-        program = 'مج = 0\nلكل ع في مدى(0, 100000):\n    ن = نص(ع) .. "-"\n    مج += طول(ن)\nاطبع(مج)\n'
+        program = 'مج = 0\nلكل ع في مدى(0, 100000):\n    ن = نص(ع) + "-"\n    مج += طول(ن)\nاطبع(مج)\n'
         code, out, err, _ = run_source(program, report=True)
         self.assertEqual((code, out), (0, "588890\n"))
         self.assertRegex(err, r"كل القيم المُدارة حُرّرت \(عددها 200000\)")
@@ -375,7 +400,7 @@ class ReferenceCountingTests(unittest.TestCase):
             "    self.store_typed(val, vtype, ptr)\n"
             "    self.builder.call(self.runtime('str_release'), [old])\n"
             "codegen.CodeGenerator.assign = assign")
-        program = 'س = "ا" .. نص(1)\nص = س\nس = "ب" .. نص(2)\nاطبع(ص)\n'
+        program = 'س = "ا" + نص(1)\nص = س\nس = "ب" + نص(2)\nاطبع(ص)\n'
         self.assertEqual(run_source(program, "--debug-mem")[:2], (0, "ا1\n"))
         code, _, err, _ = run_source(program, "--debug-mem", mutate=broken)
         self.assertEqual(code, 1)
@@ -383,7 +408,7 @@ class ReferenceCountingTests(unittest.TestCase):
 
     def test_missing_release_is_reported_as_a_leak(self):
         broken = "codegen.CodeGenerator.flush_temps = lambda self, temps, clear=True: temps.clear() if clear else None"
-        code, _, err, _ = run_source('اطبع(طول("ا" .. نص(1)))\n', report=True, mutate=broken)
+        code, _, err, _ = run_source('اطبع(طول("ا" + نص(1)))\n', report=True, mutate=broken)
         self.assertEqual(code, 0)
         self.assertIn("قيم مُدارة لم تُحرَّر: 2 من 2 (نصوص 2", err)
 

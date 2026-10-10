@@ -20,6 +20,7 @@ class Token:
         self.value = value
         self.line = line
         self.column = column
+        self.end = None         # العمود بعد آخر حرف من الرمز في سطره (يضبطه المحلل اللفظي)
 
     def __repr__(self):
         return f"Token({self.type}, {repr(self.value)}, L{self.line}:C{self.column})"

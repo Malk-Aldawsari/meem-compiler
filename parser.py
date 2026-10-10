@@ -649,16 +649,24 @@ class Parser:
         return left
 
     def parse_concat(self):
+        first_token = self.pos
+        start = self.peek().column if self.peek() else 0
         left = self.parse_add_sub()
         parts = [left]
         line, col = left.line, left.column
+        spans = [(start, self.tokens[self.pos - 1].end)]
+        dots = []
         while self.peek() and self.peek().type == TOKEN_CONCAT:
-            self.consume(TOKEN_CONCAT)
+            dots.append(self.consume(TOKEN_CONCAT).column)
+            start = self.peek().column if self.peek() else 0
             parts.append(self.parse_add_sub())
+            spans.append((start, self.tokens[self.pos - 1].end))
 
         if len(parts) == 1:
             return parts[0]
-        return ConcatNode(parts, line=line, column=col)
+        node = ConcatNode(parts, line=line, column=col, dots=dots, spans=spans)
+        node.first_token = first_token
+        return node
 
     def parse_add_sub(self):
         left = self.parse_mul_div()
@@ -714,7 +722,10 @@ class Parser:
                 else:
                     arg_names.append(None)
                     arg_name_positions.append(None)
+                arg_start = self.pos
                 args.append(self.parse_expression())
+                if isinstance(args[-1], ConcatNode) and args[-1].first_token == arg_start and arg_names[-1] is None:
+                    args[-1].call_arg_of = call_name        # وسيط مباشر: ا .. ب هو الوسيط كله
                 if self.is_punct(","):
                     comma_tok = self.consume(TOKEN_PUNCT, ",")
                     if self.is_op(")") or self.is_punct(","):

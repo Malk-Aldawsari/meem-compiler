@@ -7,6 +7,10 @@
   * إعادة إسنادها بالصيغة نفسها:  م[3] = [4, 5, 6]      ←  م = [4, 5, 6]
   * حاوية فارغة بلا نوع عناصر:   س = []  /  س قائمة = []  ←  س قائمة[عدد] = []   (ومثلها {})
   * حقل هيكل بلا نوع:            س = 0  /  س            ←  س عدد = 0  /  س عدد
+  * عامل الدمج المهجور '..':
+      - وسيطاً مباشراً لـ اطبع/اقرأ:  اطبع("مج: " .. 1 + 2)   ←  اطبع("مج: ", 1 + 2)
+      - في غير ذلك '+'، وكل طرف غير نصي يُغلَّف كاملاً بـ نص(...) لأن '+' أقوى ربطاً من '..':
+          "مج: " .. 1 + 2   ←  "مج: " + نص(1 + 2)          "ا" + "ب" .. 3   ←  "ا" + "ب" + نص(3)
 
 الأنواع المكتوبة هي ما استنتجه المحلل الدلالي للبرنامج كما هو، فالبرنامج المصحَّح يطابق الأصل.
 الإصلاح سطري: ما لا يطابق هذه الأشكال البسيطة (مثل [] داخل تعبير) يُترك ويُذكر في التقرير.
@@ -45,6 +49,46 @@ def _analyze(code_text, path):
     return analyzer, program.main.key, errors, warnings
 
 
+def _concat_edits(analyzer, main_key, warnings, lines):
+    """
+    تعديلات '..' لكل سطر: {السطر: [(عمود بداية، عمود نهاية، بديل)...]}، ومعها ما لا يُصلح آلياً.
+    الموضع الذي حُلّل بأنواع مختلفة (دالة استُدعيت بأنواع عدة) أو لم تُعرف أنواع أطرافه، أو لم يُحلَّل أصلاً
+    (دالة لم تُستدعَ)، يُترك مع تحذيره: كتابة '+' بلا نص(...) حيث يلزم، أو بها حيث لا يلزم، تغيّر المعنى.
+    """
+    edits_by_line, skipped, covered = {}, [], {}
+    for (module, line, _column), variants in sorted(analyzer.concat_fixes.items(), key=lambda item: item[0][1:]):
+        if module not in (None, main_key) or not (1 <= line <= len(lines)):
+            continue
+        text = lines[line - 1].strip()
+        if len(variants) > 1:
+            skipped.append(f"سطر {line}: '..' هنا تختلف أنواع أطرافها باختلاف استدعاءات الدالة — {text}")
+            continue
+        edits = next(iter(variants))
+        if isinstance(edits, str):
+            skipped.append(f"سطر {line}: '..' لا تُصلح آلياً ({edits}) — {text}")
+            continue
+        edits_by_line.setdefault(line, []).extend(edits)
+        covered.setdefault(line, set()).update(start for start, end, new in edits if end == start + 2 or new == ",")
+    # كل '..' حُذّر منها ولم يصلها تعديل: في جسم لم يُحلَّل
+    for warning in warnings:
+        if warning.deprecated != "concat-dots" or warning.file not in (None, analyzer.file_label_of(main_key)):
+            continue
+        fixed_here = edits_by_line.get(warning.line, [])
+        if not any(start <= warning.column < end for start, end, _new in fixed_here):
+            already = any(item.startswith(f"سطر {warning.line}:") for item in skipped)
+            if not already and 1 <= warning.line <= len(lines):
+                skipped.append(f"سطر {warning.line}: '..' في دالة لم تُستدعَ فلم تُحلَّل أنواعها — "
+                               f"{lines[warning.line - 1].strip()}")
+    return edits_by_line, skipped
+
+
+def _apply_edits(text, edits):
+    """يطبّق تعديلات سطر من آخره إلى أوله (الأعمدة تبدأ من 1 وتعدّ الأحرف)."""
+    for start, end, new in sorted(set(edits), key=lambda edit: (edit[0], edit[1]), reverse=True):
+        text = text[:start - 1] + new + text[end - 1:]
+    return text
+
+
 def fix_source(code_text, path=None):
     """
     يرجع (النص المصحَّح، ما أُصلح، ما تُرك). كل عنصر في القائمتين نص وصفي يبدأ برقم السطر.
@@ -62,7 +106,11 @@ def fix_source(code_text, path=None):
         by_line.setdefault(fix["line"], set()).add((fix["kind"], fix["name"], fix["type"]))
 
     lines = code_text.split("\n")
-    applied, skipped = [], []
+    original = list(lines)
+    concat_edits, skipped = _concat_edits(analyzer, main_key, warnings, lines)
+    for line_no, edits in concat_edits.items():
+        lines[line_no - 1] = _apply_edits(lines[line_no - 1], edits)
+
     for line_no in sorted(by_line):
         variants = by_line[line_no]
         if not (1 <= line_no <= len(lines)):
@@ -87,8 +135,9 @@ def fix_source(code_text, path=None):
             skipped.append(f"سطر {line_no}: يحتاج تعديلاً يدوياً ({type_text or 'النوع غير معروف'}) — {text.strip()}")
         else:
             lines[line_no - 1] = new_text
-            applied.append(f"سطر {line_no}: {text.strip()}   ←   {new_text.strip()}")
-    return "\n".join(lines), applied, skipped
+    applied = [f"سطر {index + 1}: {old.strip()}   ←   {new.strip()}"
+               for index, (old, new) in enumerate(zip(original, lines)) if old != new]
+    return "\n".join(lines), applied, sorted(skipped, key=lambda item: int(item.split()[1].rstrip(":")))
 
 
 def remaining_warnings(code_text, path=None):
