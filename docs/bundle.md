@@ -12,6 +12,7 @@
 meem-linux-x86_64/
   meem                 المنفِّذ: هو الأمر meem بكل خياراته
   _internal/           مفسّر بايثون ومكتبته، llvmlite (ومعها LLVM)، ملفات المجمّع، my_compiler/stdlib/
+                       و my_compiler/toolchain/: سلسلة الربط لـ meem build (mold و musl)
   NOTICE               المكوّنات المضمَّنة ورخصها
   licenses/            نصوص الرخص
   bundle-info.json     إصدار المجمّع، رقم العقد، commit، المنصة، تاريخ البناء
@@ -52,6 +53,7 @@ python scripts/test-bundle.py dist/meem-linux-x86_64 --readonly
 | `meem --version --json`: `build` لمقارنة الحزمة بالمثبَّتة، `contract` لتوافق العقد، `bundled: true` | الحقول في عقد الأدوات |
 | `bundle-info.json` في جذر المجلد: الحقول نفسها مع `platform` و`built` و`pyinstaller` | يُقرأ دون تشغيل شيء |
 | لا كتابة داخل المجلد وقت التشغيل | يعمل من موقع للقراءة فقط |
+| `meem build` بلا أي أداة على الجهاز (الرابط ومكتبة C الساكنة داخل الحزمة) | [build.md](build.md) |
 | `MEEM_PATH` و`MEEM_STDLIB` و`MEEM_RC_REPORT` | كما في النسخة العادية |
 
 ما **لا** يحق له أن يفترضه: أسماء الملفات داخل `_internal/` ولا ترتيبها (تتغير مع إصدار PyInstaller وبايثون)،
