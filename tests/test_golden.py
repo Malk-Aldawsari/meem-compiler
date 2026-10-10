@@ -55,6 +55,37 @@ WARNINGS_EXPECTED = {
 EXTERNAL_COMMAND = json.loads(os.environ["MEEM_COMMAND"]) if os.environ.get("MEEM_COMMAND") else None
 # البرامج تقرأ PATH عبر FFI (getenv): موجود وقيمته لا تدل على شيء
 EXTERNAL_ENV = {"PATH": "/meem-test-no-such-directory"}
+# MEEM_RUN_PREFIX: قائمة JSON بأمر يُشغَّل به الملف المبني (حاوية ليس فيها مجمّع ولا رابط)
+RUN_PREFIX = json.loads(os.environ["MEEM_RUN_PREFIX"]) if os.environ.get("MEEM_RUN_PREFIX") else []
+
+
+# MEEM_BUILD=1: كل برنامج يُبنى ملفاً تنفيذياً مستقلاً (meem build) ثم يُشغَّل الملف، ويُقارن بالناتج المرجعي
+# نفسه: stdout ورمز الخروج و stderr (تحذيرات البناء ثم ما يكتبه الملف). البرامج التي خياراتها ليست تشغيلاً
+# (--check، --fix، --list-*) لا تُبنى.
+BUILD_MODE = bool(os.environ.get("MEEM_BUILD"))
+NOT_A_RUN = ("--check", "--fix", "--list-keywords", "--list-types", "--list-modules", "--list-module",
+             "--list-deprecated", "--emit-ir", "--version", "--help")
+
+
+class BuiltProcess:
+    def __init__(self, returncode, stdout, stderr):
+        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+
+
+def build_and_run(path, extra_args, stdin_data):
+    """يبني البرنامج ثم يشغّل الملف الناتج؛ يرجع ما يكافئ نتيجة التشغيل المباشر."""
+    compiler = EXTERNAL_COMMAND or [sys.executable, "-m", "my_compiler.main"]
+    env = EXTERNAL_ENV if EXTERNAL_COMMAND else dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
+    cwd = tempfile.gettempdir() if EXTERNAL_COMMAND else PROJECT_ROOT
+    with tempfile.TemporaryDirectory(prefix="meem-built-") as work:
+        exe = os.path.join(work, "برنامج")
+        built = subprocess.run(compiler + ["build", path, "-o", exe] + extra_args, capture_output=True,
+                               cwd=cwd, env=env, timeout=TIMEOUT_SECONDS)
+        if built.returncode != 0:
+            return BuiltProcess(built.returncode, built.stdout, built.stderr)
+        ran = subprocess.run(RUN_PREFIX + [exe], input=stdin_data, capture_output=True, cwd=work,
+                             env=EXTERNAL_ENV, timeout=TIMEOUT_SECONDS)
+        return BuiltProcess(ran.returncode, built.stdout + ran.stdout, built.stderr + ran.stderr)
 
 
 def default_options(path):
@@ -77,6 +108,9 @@ def run_program(path):
     if os.path.exists(args_path):
         with open(args_path, "r", encoding="utf-8") as f:
             extra_args = [line.strip() for line in f if line.strip()]
+
+    if BUILD_MODE:
+        return snapshot_of(build_and_run(path, extra_args, stdin_data))
 
     if EXTERNAL_COMMAND:
         # مجمّع خارجي (الحزمة المضمَّنة): بيئة فارغة ومجلد عمل محايد، ولا وضع ظل (ليس من واجهة الأمر)
@@ -122,6 +156,12 @@ MULTI_FILE_DIR = "متعدد"
 
 def is_program(path):
     parts = os.path.relpath(path, PROGRAMS_DIR).split(os.sep)
+    if BUILD_MODE:
+        args_path = os.path.splitext(path)[0] + ".args"
+        if os.path.exists(args_path):
+            with open(args_path, encoding="utf-8") as f:
+                if any(line.strip().split("=")[0] in NOT_A_RUN for line in f):
+                    return False
     if any(part in LIBRARY_DIRS for part in parts[:-1]):
         return False
     if parts[0] == MULTI_FILE_DIR:

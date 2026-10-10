@@ -271,7 +271,10 @@ def run_with_big_stack(cfunc):
 
 
 class CodeGenerator:
-    def __init__(self, source_code: str = "", check_overflow: bool = True, debug_mem: bool = False):
+    def __init__(self, source_code: str = "", check_overflow: bool = True, debug_mem: bool = False,
+                 entry_name: str = "main"):
+        # entry_name: اسم دالة البرنامج في الوحدة المولَّدة. التشغيل المباشر يستدعيها هي (main)؛ والبناء إلى ملف
+        # تنفيذي يسمّيها باسم آخر ويولّد main حولها (emit_startup).
         # --debug-mem: كل خانة جديد() تحمل رأساً مخفياً (حالتها وموضع إنشائها وتحريرها) ولا تُعاد ذاكرتها
         # عند حرر، فيُكشف التحرير المزدوج والاستعمال بعد التحرير بأي اسم، ويُطبع تقرير التسريب في النهاية
         self.debug_mem = debug_mem
@@ -359,7 +362,7 @@ class CodeGenerator:
         self.utf8_encode_fn = create_utf8_encode_func(self.module)
 
         main_ty = ir.FunctionType(I32, [])
-        self.main_func = ir.Function(self.module, main_ty, name="main")
+        self.main_func = ir.Function(self.module, main_ty, name=entry_name)
         self.main_alloca_bb = self.main_func.append_basic_block(name="allocas")
         self.main_body_bb = self.main_func.append_basic_block(name="entry")
         self.alloca_builder = ir.IRBuilder(self.main_alloca_bb)
@@ -3558,8 +3561,8 @@ class CodeGenerator:
             for node in module.nodes:
                 self.execute_statement(node)
 
-    def compile_and_run(self, ast_nodes, emit_ir_path=None, line_buffered=True):
-        """ast_nodes: جمل برنامج من ملف واحد، أو modules.Program."""
+    def generate(self, ast_nodes):
+        """يولّد IR البرنامج كله في self.module. ast_nodes: جمل برنامج من ملف واحد، أو modules.Program."""
         self.global_decl_names = global_declared_names(
             [module.nodes for module in ast_nodes.modules] if hasattr(ast_nodes, "modules") else ast_nodes)
         try:
@@ -3583,22 +3586,41 @@ class CodeGenerator:
             self.builder.ret(I32(0))
         self.alloca_builder.branch(self.main_body_bb)
 
-        self.check_extern_symbols()
+    def finish_module(self, emit_ir_path=None, triple=None, reloc="default", module_asm=None):
+        """
+        يتحقق من IR المولَّد ويجهّزه للترجمة: يرجع (وحدة LLVM، آلة الهدف). triple: هدف غير هذا الجهاز
+        (للبناء المتقاطع)؛ reloc: نموذج إعادة التموضع ("pic" لملف كائني يُربط في ملف تنفيذي).
+        """
+        if triple:
+            self.module.triple = triple
         ir_text = str(self.module)
+        if module_asm:
+            # تجميع على مستوى الوحدة (نقطة البدء _start للربط بلا ملفات بدء من النظام)
+            quoted = lambda line: line.replace("\\", "\\5C").replace('"', "\\22")
+            lines = "".join(f'module asm "{quoted(line)}"\n' for line in module_asm.strip().splitlines())
+            # بعد سطرَي الهدف: محلل LLVM يقرأ تعريفات الهدف في أول الوحدة فقط
+            header_end = ir_text.index("\n", ir_text.index("target datalayout")) + 1
+            ir_text = ir_text[:header_end] + lines + ir_text[header_end:]
         if emit_ir_path:
             with open(emit_ir_path, "w", encoding="utf-8") as f:
                 f.write(ir_text)
 
-        binding.initialize_native_target()
-        binding.initialize_native_asmprinter()
+        if triple:
+            binding.initialize_all_targets()
+            binding.initialize_all_asmprinters()
+        else:
+            binding.initialize_native_target()
+            binding.initialize_native_asmprinter()
+        if module_asm:
+            binding.initialize_native_asmparser()
 
-        target = binding.Target.from_default_triple()
+        target = binding.Target.from_triple(triple) if triple else binding.Target.from_default_triple()
         # زمن ترجمة LLVM يتزايد بأسرع من الخطي مع عدد الكتل في الدالة الواحدة (وكل عملية حسابية
         # مفحوصة تضيف كتلتين). البرنامج الضخم جداً يُترجم بالمستوى 0 (أسرع ترجمةً بمراتب، وأبطأ
         # تنفيذاً بنحو النصف)، فلا ينتظر صاحبه ثواني طويلة قبل أن يبدأ برنامجه.
         block_count = sum(len(fn.blocks) for fn in self.module.functions)
         opt_level = 0 if block_count > FAST_COMPILE_BLOCK_THRESHOLD else 2
-        target_machine = target.create_target_machine(opt=opt_level)
+        target_machine = target.create_target_machine(opt=opt_level, reloc=reloc)
         try:
             backing_mod = binding.parse_assembly(ir_text)
             backing_mod.verify()
@@ -3617,6 +3639,90 @@ class CodeGenerator:
                 hint="هذه مشكلة داخلية في المجمّع. شغّل الأمر مع --emit-ir لحفظ الكود الوسيط وفحصه.",
             ) from e
 
+        return backing_mod, target_machine
+
+    # حجم مكدس خيط البرنامج (كما في التشغيل المباشر): يبلغ حارس عمق العودية حدّه قبل أن يمتلئ
+    STARTUP_C_NAMES = ("setlocale", "isatty", "setvbuf", "pthread_attr_init", "pthread_attr_setstacksize",
+                       "pthread_create", "pthread_join")
+
+    def emit_startup(self, line_buffered=True):
+        """
+        الملف التنفيذي المستقل: دالة main حول دالة البرنامج، تفعل ما يفعله المجمّع (بايثون) قبل التشغيل المباشر،
+        مولَّدةً في الوحدة نفسها (لا مكتبة تشغيل خارجية ولا مفسّر):
+          * تصنيف الحروف UTF-8 إن كانت البيئة بلا لغة (main.use_utf8_ctype).
+          * stdout يُفرَّغ عند كل سطر حين لا يكون طرفية (line_buffer_c_stdout).
+          * البرنامج في خيط بمكدس كبير، فيبلغ حارس عمق العودية حدّه قبل امتلاء المكدس (run_with_big_stack).
+        رمز خروج العملية ما ترجعه دالة البرنامج (0)؛ وخطأ التشغيل يخرج بنفسه بالرمز 3 كما في التشغيل المباشر.
+        """
+        program = self.main_func
+        void_p = I8P
+        thunk = ir.Function(self.module, ir.FunctionType(void_p, [void_p]), name="_meem_thread")
+        thunk.linkage = "internal"
+        b = ir.IRBuilder(thunk.append_basic_block("entry"))
+        b.ret(b.inttoptr(b.zext(b.call(program, []), I64), void_p))
+
+        main = ir.Function(self.module, ir.FunctionType(I32, []), name="main")
+        b = ir.IRBuilder(main.append_basic_block("entry"))
+        text = lambda t: self.string_pool.get_global_string_ptr(b, t)
+        null = ir.Constant(I8P, None)
+        setlocale = self.extern("setlocale", ir.FunctionType(I8P, [I32, I8P]))
+        LC_CTYPE = I32(0)
+        current = b.call(setlocale, [LC_CTYPE, text("")])
+        with b.if_else(b.icmp_unsigned("==", current, null)) as (missing, named):
+            with missing:
+                b.call(setlocale, [LC_CTYPE, text("C.UTF-8")])
+            with named:
+                plain = b.or_(b.icmp_signed("==", b.call(self.strcmp, [current, text("C")]), I32(0)),
+                              b.icmp_signed("==", b.call(self.strcmp, [current, text("POSIX")]), I32(0)))
+                with b.if_then(plain):
+                    b.call(setlocale, [LC_CTYPE, text("C.UTF-8")])
+        if line_buffered:
+            stdout = ir.GlobalVariable(self.module, I8P, name="stdout")
+            isatty = self.extern("isatty", ir.FunctionType(I32, [I32]))
+            setvbuf = self.extern("setvbuf", ir.FunctionType(I32, [I8P, I8P, I32, I64]))
+            with b.if_then(b.icmp_signed("==", b.call(isatty, [I32(1)]), I32(0))):
+                b.call(setvbuf, [b.load(stdout), null, I32(1), I64(0)])     # _IOLBF
+        attr = b.alloca(ir.ArrayType(I64, 16))          # pthread_attr_t (أكبر من حاجتها على glibc و musl)
+        thread = b.alloca(I64)
+        result = b.alloca(void_p)
+        attr_p = b.bitcast(attr, I8P)
+        b.call(self.extern("pthread_attr_init", ir.FunctionType(I32, [I8P])), [attr_p])
+        b.call(self.extern("pthread_attr_setstacksize", ir.FunctionType(I32, [I8P, I64])),
+               [attr_p, I64(PROGRAM_STACK_BYTES)])
+        create = self.extern("pthread_create", ir.FunctionType(
+            I32, [I64.as_pointer(), I8P, thunk.type, I8P]))
+        started = b.call(create, [thread, attr_p, thunk, null])
+        with b.if_then(b.icmp_signed("!=", started, I32(0))):
+            b.ret(b.call(program, []))                  # تعذّر حجز المكدس: في الخيط الحالي كما كان
+        b.call(self.extern("pthread_join", ir.FunctionType(I32, [I64, void_p.as_pointer()])),
+               [b.load(thread), result])
+        b.ret(b.trunc(b.ptrtoint(b.load(result), I64), I32))
+
+    def build_object(self, ast_nodes, object_path, decide, emit_ir_path=None, line_buffered=True):
+        """
+        يترجم البرنامج إلى ملف كائني يُربط في ملف تنفيذي مستقل (meem build). decide(مكتبات C التي تطلبها
+        تصريحات «خارجي» المستدعاة) يرجع قرار الربط (build.plan): هدف غير هذا الجهاز، وهل يحمل الملف الكائني
+        نقطة البدء _start نفسها. يرجع (المكتبات، القرار).
+        """
+        self.generate(ast_nodes)
+        libraries = []
+        for (_c_name, library) in self.extern_uses:
+            if library and library not in libraries:
+                libraries.append(library)
+        chosen = decide(libraries)
+        self.emit_startup(line_buffered)
+        self.check_extern_symbols()             # الرمز المفقود خطأ ترجمة بموضعه في المصدر، لا خطأ ربط
+        backing_mod, target_machine = self.finish_module(
+            emit_ir_path, triple=chosen.get("triple"), reloc="pic", module_asm=chosen.get("module_asm"))
+        with open(object_path, "wb") as f:
+            f.write(target_machine.emit_object(backing_mod))
+        return libraries, chosen
+
+    def compile_and_run(self, ast_nodes, emit_ir_path=None, line_buffered=True):
+        """يولّد البرنامج ويترجمه في الذاكرة وينفّذه (التشغيل المباشر)."""
+        self.generate(ast_nodes)
+        self.check_extern_symbols()
+        backing_mod, target_machine = self.finish_module(emit_ir_path)
         engine = binding.create_mcjit_compiler(backing_mod, target_machine)
         engine.finalize_object()
         engine.run_static_constructors()

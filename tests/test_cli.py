@@ -100,6 +100,81 @@ class CliTests(unittest.TestCase):
         self.assertIn("برمز 7", out)
         self.assertEqual(len(out.strip().splitlines()), 1)
 
+    # --------------------------------------------------------- meem build
+
+    def linker_available(self):
+        from .. import build
+        try:
+            return build.find_linker()[0]
+        except build.BuildError:
+            return None
+
+    def test_build_makes_a_standalone_executable_that_behaves_like_the_direct_run(self):
+        kind = self.linker_available()
+        if kind is None:
+            self.skipTest("لا رابط على هذا الجهاز (لا build/toolchain ولا cc)")
+        source = self.write("مشروع/مبني.م", (
+            'استورد "فرعي/وحده"\n'
+            'اسم = اقرأ("")\n'
+            'اطبع("اهلا ", اسم, " ", ضاعف(21))\n'
+            'س = 0\nاطبع(1 / س)\n'))
+        direct = self.meem(source, stdin="زيد\n")
+        self.assertEqual(direct[0], 3)
+        output = self.path("مكان آخر/برنامج مبني")
+        code, out, err = self.meem("build", source, "-o", output, "--json")
+        result = json.loads(out)
+        self.assertEqual((code, result["ok"], result["version"]), (0, True, 1))
+        self.assertEqual(result["build"]["output"], output)
+        self.assertEqual((result["build"]["object"], result["build"]["libraries"]), (False, []))
+        self.assertEqual(result["build"]["static"], kind == "mold")
+        # الملف الناتج يعمل وحده ببيئة فارغة ومن أي مجلد: الناتج ورمز الخروج ورسالة خطأ التشغيل كالتشغيل المباشر
+        ran = subprocess.run([output], input="زيد\n".encode("utf-8"), capture_output=True,
+                             cwd=self.tmp.name, env={}, timeout=60)
+        self.assertEqual((ran.returncode, ran.stdout.decode("utf-8"), ran.stderr.decode("utf-8")), direct)
+        # الاسم الافتراضي: اسم المصدر بلا امتداده بجواره
+        self.assertEqual(self.meem("build", source)[0], 0)
+        self.assertTrue(os.access(self.path("مشروع/مبني"), os.X_OK))
+
+    def test_build_options_and_errors(self):
+        if self.linker_available() is None:
+            self.skipTest("لا رابط على هذا الجهاز")
+        good = self.write("مشروع/سليم.م", 'اطبع("تم")\n')
+        bad = self.write("مشروع/خطأ.م", "اطبع(غير_معرف)\n")
+        # --emit-obj: ملف كائني بلا ربط
+        code, out, _ = self.meem("build", good, "--emit-obj", "-o", self.path("مكان آخر/كائن"), "--json")
+        built = json.loads(out)["build"]
+        self.assertEqual((code, built["object"], built["output"]), (0, True, self.path("مكان آخر/كائن.o")))
+        self.assertGreater(os.path.getsize(built["output"]), 500)
+        # خطأ ترجمة: رمز 2، لا ملف، والتشخيص بصيغة --check --json
+        target = self.path("مكان آخر/لا_يُبنى")
+        code, out, _ = self.meem("build", bad, "-o", target, "--json")
+        result = json.loads(out)
+        self.assertEqual((code, result["ok"], result["build"]), (2, False, None))
+        self.assertEqual(result["diagnostics"][0]["line"], 1)
+        self.assertFalse(os.path.exists(target))
+        self.assertEqual(self.meem("build", bad, "-o", target)[0], 2)
+        # أخطاء الاستعمال: رمز 1
+        self.assertEqual(self.meem("build")[0], 1)
+        self.assertEqual(self.meem(good, "-o", target)[0], 1)                   # خيار بناء بلا build
+        self.assertEqual(self.meem("build", good, "--static", "--dynamic")[0], 1)
+        code, out, _ = self.meem("build", good, "-o", good)
+        self.assertEqual(code, 2)
+        self.assertIn("ملف المصدر نفسه", out)
+        code, out, _ = self.meem("build", good, "--target", "لا-هدف")
+        self.assertEqual(code, 2)
+        self.assertIn("هدف غير معروف", out)
+
+    def test_build_with_debug_mem_reports_like_the_direct_run(self):
+        if self.linker_available() is None:
+            self.skipTest("لا رابط على هذا الجهاز")
+        source = self.write("مشروع/ذاكرة.م", "م = جديد(5)\nن = م\nحرر(م)\nحرر(ن)\n")
+        direct = self.meem(source, "--debug-mem")
+        output = self.path("مكان آخر/ذاكرة")
+        self.assertEqual(self.meem("build", source, "-o", output, "--debug-mem")[0], 0)
+        ran = subprocess.run([output], capture_output=True, env={}, timeout=60)
+        self.assertEqual((ran.returncode, ran.stderr.decode("utf-8")), (direct[0], direct[2]))
+        self.assertIn("تحرير مزدوج", direct[2])
+
     # --------------------------------------------------------- الصيغ المهجورة
 
     # برنامج يستعمل كل صيغة مهجورة مرة: المعرّف المنتظر لكل سطر

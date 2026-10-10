@@ -57,6 +57,9 @@ DEFAULT_SEEDS = (
 )
 
 
+BUILD_MODE = bool(os.environ.get("MEEM_BUILD"))
+
+
 def selected_seeds():
     spec = os.environ.get("FUZZ_SEEDS")
     if not spec:
@@ -74,10 +77,21 @@ def run_compiler(source, *options):
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT, MEEM_RC_REPORT="1")
         with shadow.report_file() as report:
             env[shadow.ENV] = report.path
-            proc = subprocess.run(
-                [sys.executable, "-m", "my_compiler.main", path, *options],
-                stdin=subprocess.DEVNULL, capture_output=True, cwd=PROJECT_ROOT, env=env, timeout=60,
-            )
+            if BUILD_MODE:
+                # MEEM_BUILD=1: البذرة تُبنى ملفاً تنفيذياً مستقلاً ثم يُشغَّل الملف (ببيئة فارغة)
+                exe = os.path.join(tmp, "برنامج")
+                proc = subprocess.run(
+                    [sys.executable, "-m", "my_compiler.main", "build", path, "-o", exe, *options],
+                    stdin=subprocess.DEVNULL, capture_output=True, cwd=PROJECT_ROOT, env=env, timeout=120,
+                )
+                if proc.returncode == 0:
+                    proc = subprocess.run([exe], stdin=subprocess.DEVNULL, capture_output=True, cwd=tmp,
+                                          env={"PATH": "/meem-test-no-such-directory"}, timeout=60)
+            else:
+                proc = subprocess.run(
+                    [sys.executable, "-m", "my_compiler.main", path, *options],
+                    stdin=subprocess.DEVNULL, capture_output=True, cwd=PROJECT_ROOT, env=env, timeout=60,
+                )
             findings = report.findings()
     err = proc.stderr.decode("utf-8", "replace")
     if findings:

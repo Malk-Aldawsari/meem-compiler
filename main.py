@@ -60,6 +60,7 @@ HELP = """meem — مجمّع لغة ميم
 الاستعمال:
   meem ملف.م [خيارات]            ترجمة الملف وتشغيله
   meem --check ملف.م [خيارات]    فحص الملف دون تنفيذه
+  meem build ملف.م [-o ناتج]     بناء ملف تنفيذي مستقل يعمل بلا ميم ولا بايثون (خياراته أدناه)
   meem --fix ملف.م               كتابة نسخة بالصيغ الجديدة (ملف_مصحح.م) بجوار الأصل
   meem --version [--json]        رقم الإصدار
   meem --self-test               فحص ذاتي سريع للتثبيت: سطر واحد بالنجاح، أو رمز خروج 1 برسالة تحدد السبب
@@ -76,6 +77,15 @@ HELP = """meem — مجمّع لغة ميم
                     هناك ففي المجلد المؤقت للنظام، ويُذكر مساره)
   --full-buffered   عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب
   --debug           عرض التفاصيل الكاملة عند خطأ داخلي في المجمّع
+
+خيارات البناء (مع build، ومعها خيارات التشغيل عدا --emit-ir بلا مسار):
+  -o ناتج           اسم الملف الناتج (الافتراضي: اسم المصدر بلا امتداده، بجواره)
+  --static          ربط ساكن: ملف واحد بلا أي اعتماد (الافتراضي مع الرابط المضمَّن حين لا مكتبة C خارجية)
+  --dynamic         ربط حركي بمكتبة C للنظام (وهو ما يلزم لبرنامج يستعمل عبر «خارجي» مكتبة C أخرى)
+  --emit-obj        التوقف عند الملف الكائني (ناتج.o) بلا ربط
+  --target هدف      بناء لهدف آخر (x86_64-linux-musl، x86_64-linux-gnu)
+  --link-arg وسيط   وسيط إضافي للرابط؛ يتكرر
+  --json            نتيجة البناء وتشخيصاته بصيغة JSON
 
 خيارات الفحص (مع --check):
   --json            خرج منظّم JSON
@@ -103,9 +113,9 @@ FLAGS = {
     "--check", "--fix", "--json", "--stdin", "--strict", "--debug", "--debug-mem", "--wrap-overflow",
     "--check-overflow", "--no-ffi", "--emit-ir", "--full-buffered", "--version", "--help",
     "--list-keywords", "--list-types", "--list-modules", "--list-module", "--self-test",
-    "--deny-deprecated", "--list-deprecated",
+    "--deny-deprecated", "--list-deprecated", "--static", "--dynamic", "--emit-obj",
 }
-VALUE_OPTIONS = {"--overlay"}
+VALUE_OPTIONS = {"--overlay", "--target", "--link-arg", "-o"}
 OPTIONAL_VALUE_FLAGS = {"--emit-ir"}       # خيار يُكتب وحده أو بصيغة خيار=قيمة
 
 
@@ -122,6 +132,8 @@ def parse_args(argv):
         index += 1
         if arg in ("-h", "-?"):
             arg = "--help"
+        if arg.startswith("-o") and len(arg) > 2 and not arg.startswith("--"):
+            arg, argv = "-o", argv[:index] + [arg[2:].lstrip("=")] + argv[index:]      # -oناتج و -o=ناتج
         name, has_value, value = arg.partition("=") if arg.startswith("--") else (arg, "", "")
         if name in VALUE_OPTIONS:
             if not has_value:
@@ -465,6 +477,53 @@ def diagnostics_json(file_name, errors, warnings, imports=(), files=()):
     }
 
 
+BUILD_JSON_VERSION = 1
+
+
+def build_program(program, code_text, source_file, values, args, check_overflow, debug_mem, line_buffered):
+    """
+    meem build: ملف كائني ثم ربط. يرجع وصف النتيجة (للخرج النصي و JSON). الأخطاء CompilerError كغيرها.
+    """
+    import tempfile
+    from . import build
+
+    output = (values.get("-o") or [None])[-1] or os.path.splitext(source_file)[0]
+    if os.name == "nt" and not output.lower().endswith(".exe") and "--emit-obj" not in args:
+        output += ".exe"
+    if os.path.abspath(output) == os.path.abspath(source_file):
+        raise build.BuildError("الملف الناتج هو ملف المصدر نفسه", hint="حدّد اسماً آخر بـ -o")
+    if "--static" in args and "--dynamic" in args:
+        raise UsageError("--static و --dynamic لا يجتمعان")
+    static = True if "--static" in args else (False if "--dynamic" in args else None)
+    target = (values.get("--target") or [None])[-1]
+    triple = build.llvm_triple(target)
+    emit_obj = "--emit-obj" in args
+    ir_path = (values.get("--emit-ir") or [None])[0]
+
+    codegen = CodeGenerator(code_text, check_overflow=check_overflow, debug_mem=debug_mem, entry_name="meem_program")
+
+    def decide(libraries):
+        if emit_obj:
+            return {"triple": triple, "static": None, "linker": None, "kind": None, "target": target}
+        chosen = build.plan(libraries, static=static, target=target)
+        chosen["triple"] = build.llvm_triple(chosen["target"]) if target else None
+        chosen["module_asm"] = build.OWN_START_ASM if chosen["own_start"] else None
+        return chosen
+
+    with tempfile.TemporaryDirectory(prefix="meem-build-") as work:
+        object_path = (output if output.endswith((".o", ".obj")) else output + ".o") if emit_obj \
+            else os.path.join(work, "program.o")
+        libraries, chosen = codegen.build_object(program, object_path, decide, emit_ir_path=ir_path,
+                                                 line_buffered=line_buffered)
+        if emit_obj:
+            return {"output": os.path.abspath(object_path), "object": True, "static": None, "linker": None,
+                    "target": target, "libraries": libraries}
+        build.link(chosen, object_path, output, libraries, link_args=values.get("--link-arg", []))
+    linker = os.path.join(chosen["linker"], "mold", "mold") if chosen["kind"] == "mold" else chosen["linker"]
+    return {"output": os.path.abspath(output), "object": False, "static": chosen["static"],
+            "linker": linker, "target": chosen["target"], "libraries": libraries}
+
+
 def run():
     use_utf8_streams()
     use_utf8_ctype()
@@ -473,6 +532,14 @@ def run():
     try:
         args, values, positional = parse_args(sys.argv[1:])
         overlays = read_overlays(values.get("--overlay", []))
+        building = bool(positional) and positional[0] == "build"
+        if building:
+            positional = positional[1:]
+            if not positional:
+                raise UsageError("build يتطلب ملف المصدر. مثال:  meem build برنامجي.م -o برنامجي")
+        elif any(option in values for option in ("-o", "--target", "--link-arg")) or \
+                args & {"--static", "--dynamic", "--emit-obj"}:
+            raise UsageError("خيارات البناء (-o، --static، --dynamic، --emit-obj، --target، --link-arg) تأتي مع build")
     except UsageError as e:
         print(f"خطأ: {e}\nللمساعدة:  {PROGRAM} --help")
         sys.exit(EXIT_USAGE)
@@ -590,9 +657,20 @@ def run():
         errors, warnings = promote_warnings(errors, warnings, strict, deny_deprecated)
         if errors:
             raise CompilationFailed(errors, warnings)
-        if warnings:
+        if warnings and not (building and as_json):
             print(format_warnings(warnings), file=sys.stderr)
             sys.stderr.flush()
+
+        if building:
+            # 4 (بناء). ملف كائني ثم ربط في ملف تنفيذي مستقل
+            built = build_program(program, code_text, source_file, values, args, check_overflow, debug_mem,
+                                  line_buffered)
+            if as_json:
+                imports, files = program.describe_imports()
+                result = diagnostics_json(source_file, [], warnings, imports, files)
+                result.update(version=BUILD_JSON_VERSION, build=built)
+                print(json.dumps(result, ensure_ascii=False))
+            sys.exit(EXIT_OK)
 
         # 4. توليد كود LLVM IR وتنفيذه
         codegen = CodeGenerator(code_text, check_overflow=check_overflow, debug_mem=debug_mem)
@@ -605,10 +683,23 @@ def run():
         sys.exit(result_code)
 
     except CompilationFailed as e:
+        if building and as_json:
+            result = diagnostics_json(source_file, e.errors, e.warnings)
+            result.update(version=BUILD_JSON_VERSION, build=None)
+            print(json.dumps(result, ensure_ascii=False))
+            sys.exit(EXIT_COMPILE_ERROR)
         print(e)
         sys.exit(EXIT_COMPILE_ERROR)
+    except UsageError as e:
+        print(f"خطأ: {e}\nللمساعدة:  {PROGRAM} --help")
+        sys.exit(EXIT_USAGE)
     except CompilerError as e:
         e.attach_source(code_text)
+        if building and as_json and e.kind != PHASE_INTERNAL:
+            result = diagnostics_json(source_file, [e], [])
+            result.update(version=BUILD_JSON_VERSION, build=None)
+            print(json.dumps(result, ensure_ascii=False))
+            sys.exit(EXIT_COMPILE_ERROR)
         print(e)
         if debug and e.__cause__ is not None:
             print("\n--- التفاصيل الكاملة للخطأ الأصلي ---")
