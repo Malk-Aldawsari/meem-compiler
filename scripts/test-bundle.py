@@ -13,8 +13,10 @@
      ولا أي ملف آخر. هذا اختبار الاستقلال الحقيقي. (يُتجاوز بـ --no-sandbox أو إن لم يوجد bwrap.)
   4. ما لا تغطيه البرامج المرجعية: المكدس الكبير، --emit-ir بصوره، --overlay، --debug-mem، متغيرات البيئة
      MEEM_PATH و MEEM_STDLIB و MEEM_RC_REPORT، وأوامر الأدوات.
-  5. لم يُكتب شيء داخل مجلد الحزمة: قائمة ملفاتها (الحجم وزمن التعديل) قبل وبعد متطابقة.
-  6. الأزمنة: بدء «مرحبا» و --check لملف متوسط ولملف يستورد وحدة، للحزمة ولمجمّع هذه الشجرة.
+  5. الرخص: لكل مكتبة مضمَّنة فعلاً سطر في NOTICE يشير إلى ملف رخصة، وكل ملف يشير إليه NOTICE موجود وغير
+     فارغ، ورخص بايثون و llvmlite و LLVM و PyInstaller حاضرة.
+  6. لم يُكتب شيء داخل مجلد الحزمة: قائمة ملفاتها (الحجم وزمن التعديل) قبل وبعد متطابقة.
+  7. الأزمنة: بدء «مرحبا» و --check لملف متوسط ولملف يستورد وحدة، للحزمة ولمجمّع هذه الشجرة.
 
 --readonly: يجعل مجلد الحزمة للقراءة فقط (chmod -R a-w) قبل كل ما سبق، ويعيد صلاحية الكتابة للمالك في النهاية.
 يلزم لتشغيل هذا السكربت نفسه بايثون (هو السائق)، لا للحزمة. رمز الخروج 0 إن نجح كل شيء.
@@ -178,6 +180,44 @@ def feature_checks(exe, bundle, work):
     report(code == 1, "خيار غير معروف: رمز الخروج 1")
 
 
+def license_checks(bundle):
+    """NOTICE والرخص: لا مكتبة مضمَّنة بلا نص رخصة، ولا إشارة في NOTICE إلى ملف غائب."""
+    notice_path = os.path.join(bundle, "NOTICE")
+    if not os.path.isfile(notice_path):
+        report(False, "ملف NOTICE موجود")
+        return
+    with open(notice_path, encoding="utf-8") as f:
+        notice = f.read()
+    referenced = sorted(set(re.findall(r"licenses/([^\s،؛]+)", notice)))
+    absent = [name for name in referenced
+              if not os.path.isfile(os.path.join(bundle, "licenses", name))
+              or os.path.getsize(os.path.join(bundle, "licenses", name)) == 0]
+    report(bool(referenced) and not absent, f"كل ملف رخصة يشير إليه NOTICE موجود ({len(referenced)} ملفاً)",
+           "، ".join(absent))
+
+    # المكتبات المضمَّنة فعلاً: كل مكتبة مشتركة في _internal عدا مكتبة بايثون نفسها (رخصتها رخصة بايثون)
+    internal = os.path.join(bundle, "_internal")
+    bundled = sorted(name for name in os.listdir(internal)
+                     if re.search(r"\.(so(\.[\d.]+)?|dylib|dll)$", name) and not name.startswith(("libpython", "python3")))
+    unlicensed = []
+    for name in bundled:
+        line = next((l for l in notice.splitlines() if l.strip().startswith(f"- {name}:")), None)
+        match = re.search(r"licenses/([^\s،؛]+)", line or "")
+        if match is None or match.group(1) in absent:
+            unlicensed.append(name)
+    report(not unlicensed, f"لكل مكتبة مضمَّنة سطر في NOTICE برخصتها ({len(bundled)} مكتبة)", "، ".join(unlicensed))
+
+    components = {"Python": r"1\. Python.*?النص: licenses/\S+", "llvmlite": r"2\. llvmlite.*?النص: licenses/\S+",
+                  "LLVM": r"3\. LLVM.*?النص: licenses/\S+", "PyInstaller": r"4\. PyInstaller.*?النص: licenses/\S+"}
+    lacking = [title for title, pattern in components.items() if not re.search(pattern, notice, re.S)]
+    report(not lacking, "رخص بايثون و llvmlite و LLVM و PyInstaller حاضرة", "، ".join(lacking))
+    report("لم يُنسخ آلياً" not in notice and "لم يُعثر" not in notice, "لا مكوّن في NOTICE بلا نص رخصة")
+
+    listed = set(referenced)
+    extra = sorted(set(os.listdir(os.path.join(bundle, "licenses"))) - listed)
+    report(not extra, "لا ملف في licenses/ لا يشير إليه NOTICE", "، ".join(extra))
+
+
 def best_time(command, env, cwd, reps=9):
     best = 9e9
     for _ in range(reps):
@@ -248,7 +288,10 @@ def main():
             print("\n4) ما لا تغطيه البرامج المرجعية")
             feature_checks(exe, bundle, work)
 
-            print("\n5) لا كتابة داخل مجلد الحزمة")
+            print("\n5) الرخص")
+            license_checks(bundle)
+
+            print("\n6) لا كتابة داخل مجلد الحزمة")
             after = listing(bundle)
             changed = sorted(set(before) ^ set(after)) + sorted(k for k in before if k in after and before[k] != after[k])
             report(not changed, "قائمة الملفات (الحجم وزمن التعديل) لم تتغير", "، ".join(changed[:5]))

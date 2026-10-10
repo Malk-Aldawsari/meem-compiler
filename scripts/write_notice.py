@@ -6,8 +6,11 @@
     write_notice.py <مجلد الحزمة> <جذر المستودع>
 
 يُشغَّل بمفسّر بيئة البناء (الذي فيه llvmlite و PyInstaller): المكوّنات تُسأل عنها تلك البيئة.
-المكتبات المشتركة التي جمعها PyInstaller من النظام تُسرد كلها؛ على دبيان وما يشبهها تُنسخ رخصة الحزمة
-التي جاءت منها كل مكتبة (‎/usr/share/doc/<حزمة>/copyright)، وعلى غيرها تُسرد بلا نص ويُذكر ذلك.
+المكتبات المشتركة التي جمعها PyInstaller من النظام تُسرد كلها، ولكلٍّ منها نص رخصة الحزمة التي جاءت منها
+(‎/usr/share/doc/<حزمة>/copyright على دبيان وما يشبهها). **مكتبة مضمَّنة بلا نص رخصة تُفشل البناء**: حزمة
+ناقصة الرخص لا تُوزَّع. (كان السكربت يكتب «لم يُنسخ آلياً» ويمضي؛ فحين فشل dpkg مرة — انتهت مهلته والجهاز
+مزدحم — خرجت حزمة بأربعة ملفات رخص بدل تسعة دون أن ينبّه أحداً.)
+ALLOW_MISSING_LICENSES=1 يحوّل الفشل إلى تحذير (لمنصة لا يُعرف فيها مصدر المكتبات بعد).
 """
 import glob
 import importlib.metadata as metadata
@@ -50,15 +53,31 @@ def distribution_licenses(name, licenses):
     return dist.version, copied
 
 
+# الحزمة التي تأتي منها كل مكتبة معروفة، حين لا يجيب dpkg (غير موجود، أو انتهت مهلته)
+KNOWN_PACKAGES = {
+    "libexpat.so": "libexpat1", "libffi.so": "libffi8", "libgcc_s.so": "libgcc-s1",
+    "libstdc++.so": "libstdc++6", "libz.so": "zlib1g", "libmpdec.so": "libmpdec4",
+    "liblzma.so": "liblzma5", "libbz2.so": "libbz2-1.0", "libuuid.so": "libuuid1",
+}
+
+
 def system_package(path):
-    """الحزمة التي جاء منها ملف نظام (dpkg)، أو None."""
-    try:
-        out = subprocess.run(["dpkg", "-S", os.path.realpath(path)], capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if out.returncode != 0 or ":" not in out.stdout:
-        return None
-    return out.stdout.split(":")[0].strip()
+    """الحزمة التي جاء منها ملف نظام: dpkg (بمحاولتين ومهلة طويلة)، ثم جدول المكتبات المعروفة، أو None."""
+    for _attempt in range(2):
+        try:
+            out = subprocess.run(["dpkg", "-S", os.path.realpath(path)], capture_output=True, text=True, timeout=180)
+        except subprocess.TimeoutExpired:
+            continue
+        except OSError:
+            break
+        if out.returncode == 0 and ":" in out.stdout:
+            return out.stdout.split(":")[0].strip()
+        break
+    name = os.path.basename(path)
+    for prefix, package in KNOWN_PACKAGES.items():
+        if name.startswith(prefix) and os.path.isfile(f"/usr/share/doc/{package}/copyright"):
+            return package
+    return None
 
 
 def shared_libraries(bundle, licenses):
@@ -147,6 +166,19 @@ def main():
     ]
     with open(os.path.join(bundle, "NOTICE"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
+
+    missing = [name for name, _package, license_file in libraries if not license_file]
+    for title, found in (("Python", python_file), ("llvmlite", [n for n in llvmlite_files if "thirdparty" not in n.lower()]),
+                         ("LLVM", [n for n in llvmlite_files if "thirdparty" in n.lower()]),
+                         ("PyInstaller", pyinstaller_files)):
+        if not found:
+            missing.append(title)
+    if missing:
+        message = "مكوّنات مضمَّنة بلا نص رخصة: " + "، ".join(missing)
+        if os.environ.get("ALLOW_MISSING_LICENSES") == "1":
+            print("تحذير: " + message, file=sys.stderr)
+        else:
+            sys.exit("خطأ: " + message + "\n(الحزمة لا تُوزَّع ناقصة الرخص؛ ALLOW_MISSING_LICENSES=1 لتجاوزه عمداً)")
 
 
 if __name__ == "__main__":
