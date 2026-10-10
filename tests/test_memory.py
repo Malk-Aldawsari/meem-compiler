@@ -91,7 +91,7 @@ class StringSourceInventoryTests(unittest.TestCase):
         self.assertEqual((code, err), (0, ""))
         self.assertNotIn("strdup", ir_text)
         # الحرفيّ ثابت برأس خالد، لا نسخة على الكومة
-        self.assertIn("@\"str_lit_0\" = internal constant {i64, i64, [", ir_text)
+        self.assertIn("@\"str_lit_0\" = internal global {i64, i64, [", ir_text)
 
     def test_debug_check_catches_a_source_that_skips_the_creation_function(self):
         program = 'س = "مرحبا بالعالم"\nاطبع(قص(س, 0, 3))\n'
@@ -274,6 +274,73 @@ class ReferenceCountingTests(unittest.TestCase):
                    'راس = حلقه(-1)\nاطبع("تم")\n')
         code, out, err, _ = run_source(program)
         self.assertEqual((code, out, err), (0, "تم\n", ""))
+
+    # ------------------------------------------------------------ الإلحاق في المكان (4هـ)
+
+    CREATED = re.compile(r"كل القيم المُدارة حُرّرت \(عددها (\d+)\)")
+
+    def created(self, program):
+        code, out, err, _ = run_source(program, report=True)
+        self.assertEqual(code, 0, err)
+        return int(self.CREATED.search(err).group(1)), out
+
+    def test_append_reuses_the_string_when_nothing_else_holds_it(self):
+        loop = 'ن = "" .. نص(0)\nلكل ع في مدى(0, 500):\n    ن = ن .. "ا"\nاطبع(طول(ن))\n'
+        count, out = self.created(loop)
+        self.assertEqual(out, "501\n")
+        self.assertEqual(count, 2)                  # نص(0) ثم نص واحد كبر في مكانه، لا خمسمئة نسخة
+
+    def test_append_copies_when_the_string_has_another_holder(self):
+        shared = 'ن = "ا" .. نص(1)\nب = ن\nن = ن .. "ج"\nاطبع(ب, " ", ن)\n'
+        count, out = self.created(shared)
+        self.assertEqual(out, "ا1 ا1ج\n")           # الحامل الآخر لا يرى الإلحاق
+        self.assertEqual(count, 3)                  # نص(1)، ثم «ا1»، ثم نسخة جديدة للإلحاق
+
+    def test_append_never_touches_a_string_that_was_passed_to_c(self):
+        """
+        مؤشر داخلي عند C: نص مُرِّر لدالة C قد تحتفظ بعنوان بايتاته، فلا يُوسَّع في مكانه بعدها (لا تتغير
+        بايتاته ولا تُنقل): الإلحاق ينشئ نصاً جديداً كما لو كان للنص حامل آخر.
+        """
+        plain = 'س = "ا" .. نص(1)\nس = س .. "ب"\nاطبع(س)\n'
+        passed = ('خارجي داله طول_سي(ن نص) حجم باسم "strlen"\n'
+                  'س = "ا" .. نص(1)\nاطبع(طول_سي(س))\nس = س .. "ب"\nاطبع(س)\n')
+        plain_count, plain_out = self.created(plain)
+        passed_count, passed_out = self.created(passed)
+        self.assertEqual((plain_out, passed_out), ("ا1ب\n", "3\nا1ب\n"))
+        self.assertEqual(passed_count, plain_count + 1)
+
+    PUTENV = (
+        'خارجي داله ضع_في_البيئة(ن نص) عدد32 باسم "putenv"\n'
+        'خارجي داله بيئة(اسم نص) نص باسم "getenv"\n'
+        'س = "MEEM_INTERIOR_TEST=" .. "قيمة" .. نص(1)\n'
+        'ضع_في_البيئة(س)\n'               # putenv تحتفظ بالمؤشر نفسه: البيئة تشير إلى بايتات س
+        'س = س .. "+ملحق"\n'
+        'اطبع(بيئة("MEEM_INTERIOR_TEST"), " | ", س)\n'
+    )
+
+    def test_c_keeps_seeing_the_bytes_it_was_given(self):
+        # في وضع الكشف ذاكرة النص القديم محجورة لا تُعاد، فما تراه C محدَّد: القيمة كما أُعطيتها
+        code, out, err, _ = run_source(self.PUTENV, "--debug-mem")
+        self.assertEqual((code, out), (0, "قيمة1 | MEEM_INTERIOR_TEST=قيمة1+ملحق\n"), err)
+
+    def test_without_the_mark_c_would_see_the_appended_bytes(self):
+        # الخطأ المزروع: التعليم معطَّل، فيُلحق في المكان وتتغير البايتات التي تحتفظ بها C
+        unmarked = ("def no_mark(cg):\n"
+                    "    f = runtime_lib.FnBuilder(cg, '_str_foreign', runtime_lib.VOID, [runtime_lib.I8P])\n"
+                    "    f.b.ret_void()\n"
+                    "    return f.fn\n"
+                    "runtime_lib.RUNTIME_BUILDERS['str_foreign'] = no_mark")
+        code, out, _, _ = run_source(self.PUTENV, "--debug-mem", mutate=unmarked)
+        self.assertEqual(code, 0)
+        self.assertNotEqual(out, "قيمة1 | MEEM_INTERIOR_TEST=قيمة1+ملحق\n")
+
+    def test_append_reads_the_variable_before_a_call_that_reassigns_it(self):
+        program = ('ن = "اصل" .. نص(1)\n'
+                   'داله يغيّر() نص:\n    عام ن\n    ن = "تغيّر"\n    ارجع "+ذيل"\n'
+                   'ن = ن .. يغيّر()\nاطبع(ن)\n'
+                   'م = "م" .. نص(2)\nم = م .. م .. "!"\nاطبع(م)\n')
+        count, out = self.created(program)
+        self.assertEqual(out, "اصل1+ذيل\nم2م2!\n")
 
     def test_released_string_is_really_freed(self):
         # مئة ألف نص مؤقت: الحيّ عند النهاية صفر، وما أُنشئ مئات الآلاف

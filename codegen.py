@@ -40,7 +40,8 @@ from .runtime_lib import (
     RUNTIME_BUILDERS, FLOAT_TEXT_SIZE, PARSE_INVALID, PARSE_OVERFLOW, build_copy_fn, emit_new_list,
     RC_IMMORTAL, RC_HEAD_STR, RC_HEAD_BOX, RC_KIND_STR, RC_KIND_LIST, RC_KIND_DICT, RC_KIND_NAMES,
     RC_DEBUG, RC_DEBUG_BYTES, RC_MAGIC_LIVE, RC_MAGIC_DEAD, rc_alloc, rc_slot, str_len_slot, str_byte_len,
-    rc_debug_header, FnBuilder, build_box_release,
+    rc_debug_header, FnBuilder, compile_fast, build_box_free, box_free_key, emit_str_retain, emit_str_release, emit_box_retain,
+    emit_box_release,
     needs_deep_copy,
 )
 
@@ -93,6 +94,64 @@ def c_library_candidates(name, platform, find_library):
     else:
         candidates.append(f"lib{name}.so")
     return list(dict.fromkeys(candidates))
+
+
+def global_declared_names(node, found=None):
+    """أسماء المتغيرات العامة التي تصرّح دالةٌ ما بأنها تسند إليها (عام س): كل ما عداها لا يتغير أثناء استدعاء."""
+    found = set() if found is None else found
+    if isinstance(node, GlobalDeclNode):
+        found.update(name for name, _column in node.names)
+    elif isinstance(node, (list, tuple)):
+        for item in node:
+            global_declared_names(item, found)
+    elif isinstance(node, ASTNode):
+        for value in vars(node).values():
+            if isinstance(value, (ASTNode, list, tuple)):
+                global_declared_names(value, found)
+    return found
+
+
+def place_root(node):
+    """اسم المتغير الذي يبدأ منه موضع (س، س.حقل، س[ف]...)، أو None."""
+    while True:
+        if isinstance(node, VarNode):
+            return node.name
+        if isinstance(node, str):
+            return node
+        if isinstance(node, GetFieldNode):
+            node = node.obj_expr
+        elif isinstance(node, IndexNode):
+            node = node.var_name
+        else:
+            return None
+
+
+def assigned_names(node, found=None):
+    """
+    أسماء المتغيرات التي تسند إليها جمل دالة أو تعدّل موضعاً يبدأ منها (س = ..، س.حقل = ..، س[ف] = ..،
+    س += ..، لكل س في ..). الدوال المعرَّفة داخلها لها نطاقها ولا تُحسب.
+    """
+    found = set() if found is None else found
+    if isinstance(node, (list, tuple)):
+        for item in node:
+            assigned_names(item, found)
+        return found
+    if not isinstance(node, ASTNode) or isinstance(node, FuncDefNode):
+        return found
+    if isinstance(node, (AssignNode, ConstAssignNode)):
+        found.add(node.var_name)
+    elif isinstance(node, IndexAssignNode):
+        found.add(place_root(node.var_name))
+    elif isinstance(node, SetFieldNode):
+        found.add(place_root(node.obj_expr))
+    elif isinstance(node, AugAssignNode):
+        found.add(place_root(node.target))
+    elif isinstance(node, ForInNode):
+        found.add(node.item_name)
+    for value in vars(node).values():
+        if isinstance(value, (ASTNode, list, tuple)):
+            assigned_names(value, found)
+    return found
 
 
 def contains_call(node):
@@ -149,6 +208,7 @@ class Frame:
         self.danger = False         # في الجملة الجارية استدعاء قد يزيل قيمة من موضعها
         self.endangered = {}        # id(عقدة) -> هل في فرع آخر من تعبيرها استدعاء كذلك (انظر mark_endangered)
         self.last_temp = None       # آخر مؤقت مملوك سُجّل: (القيمة، تعليمة حفظه، قائمته، مفتاح موضعه)
+        self.conditional = 0        # عمق التقييم المشروط داخل تعبير (الطرف الأيمن لـ و/او، أنماط حالات)
         self.loop_depths = {}       # كتلة الخروج من الحلقة -> عدد إطارات المؤقتات عند دخول جسمها
         self.exit_bb = None
         self.ret_slot = None
@@ -252,6 +312,8 @@ class CodeGenerator:
         self._rc_fns = {}
         self._managed = {}
         self._passthrough = False
+        self.global_decl_names = set()  # عامّات تسند إليها دالةٌ ما (عام س)
+        self.needs_inliner = False      # في الكود نداءات معلَّمة للتضمين (hot_call)
         self._user_site_fn = None
         self._user_site_records = {}
         self._str_literals = {}
@@ -588,38 +650,50 @@ class CodeGenerator:
             f = FnBuilder(self, f"_{action}_{len(self._rc_fns)}", VOID, [get_llvm_type(t).as_pointer()])
             self._rc_fns[key] = f.fn
             b, ptr = f.b, f.args[0]
-            emit = self.emit_retain_slot if action == "retain" else self.emit_release_slot
+            emit = lambda slot, slot_t: self._emit_rc(action, b, slot, slot_t, inline=True)
             if t[0] == "struct":
                 for idx, field_t in enumerate(self.struct_layout(t)[1]):
-                    emit(b, b.gep(ptr, [I32(0), I32(idx)]), field_t)
+                    emit(b.gep(ptr, [I32(0), I32(idx)]), field_t)
             else:
-                f.count_loop(I64(t[2]), lambda i: emit(b, b.gep(ptr, [I32(0), i]), t[1]))
+                f.count_loop(I64(t[2]), lambda i: emit(b.gep(ptr, [I32(0), i]), t[1]))
             b.ret_void()
         return self._rc_fns[key]
 
-    def box_release_fn(self, t):
-        """دالة التخلي عن قائمة أو قاموس من هذا النوع (انظر runtime_lib.build_box_release)."""
-        key = ("release", t)
+    def box_free_fn(self, t):
+        """دالة إعادة قائمة أو قاموس من هذا النوع (انظر runtime_lib.build_box_free)."""
+        key = ("free", box_free_key(self, t))
         if key not in self._rc_fns:
-            build_box_release(self, t, f"_release_{len(self._rc_fns)}")
+            build_box_free(self, key[1], f"_free_{len(self._rc_fns)}")
         return self._rc_fns[key]
 
-    def _emit_rc_value(self, action, b, val, t):
-        """زيادة أو تخلٍّ عن قيمة مُدارة مفردة (نص، قائمة، قاموس)."""
+    def _emit_rc_value(self, action, b, val, t, inline=False):
+        """
+        زيادة أو تخلٍّ عن قيمة مُدارة مفردة (نص، قائمة، قاموس). inline: المسار السريع مضمَّناً حيث يقف b
+        (داخل الدوال المولَّدة لكل نوع، فيكون التخلي عن هيكل أو عناصر قائمة نداء واحداً لا نداء لكل حقل)؛
+        وفي كود البرنامج نفسه نداء لدالة مشتركة (كود مولَّد أصغر).
+        """
+        if inline:
+            if t == "str" or t == "none":
+                (emit_str_retain if action == "retain" else emit_str_release)(self, b, val)
+            elif action == "retain":
+                emit_box_retain(self, b, b.bitcast(val, I8P))
+            else:
+                emit_box_release(self, b, b.bitcast(val, I8P), self.box_free_fn(t))
+            return
         if t == "str" or t == "none":
             b.call(self.runtime(f"str_{action}"), [val])
         elif action == "retain":
             b.call(self.runtime("box_retain"), [b.bitcast(val, I8P)])
         else:
-            b.call(self.box_release_fn(t), [val])
+            b.call(self.runtime("box_release"), [b.bitcast(val, I8P), self.box_free_fn(t)])
 
-    def _emit_rc(self, action, b, ptr, t):
+    def _emit_rc(self, action, b, ptr, t, inline=False):
         if not self.has_managed(t):
             return
         if self.is_aggregate(t):
             b.call(self.rc_fn(action, t), [ptr])
         else:
-            self._emit_rc_value(action, b, b.load(ptr), t)
+            self._emit_rc_value(action, b, b.load(ptr), t, inline)
 
     def emit_retain_slot(self, b, ptr, t):
         """مرجع جديد لكل قيمة مُدارة في الموضع (بعد نسخ محتواه إليه)."""
@@ -653,13 +727,23 @@ class CodeGenerator:
             self.emit_retain_slot(b, ptr, vtype)
             self.emit_release_slot(b, old, vtype)
         elif vtype == "str":
-            b.call(self.runtime("str_move" if self.take_temp(val) else "str_assign"), [ptr, val])
+            self.hot_call(self.runtime("str_move" if self.take_temp(val) else "str_assign"), [ptr, val])
         else:
             if not self.take_temp(val):
                 self.emit_retain(val, vtype)
             old = b.load(ptr)
             b.store(val, ptr)
             self._emit_rc_value("release", b, old, vtype)
+
+    def hot_call(self, fn, args):
+        """
+        نداء دالة تشغيل مشتركة صغيرة. داخل حلقة يُضمَّن جسمها في موضع النداء (LLVM، بسمة على النداء نفسه):
+        الحلقات حيث يُصرف الزمن؛ وخارجها يبقى نداءً فيبقى الكود المولَّد صغيراً وزمن ترجمته قصيراً.
+        """
+        if self.loop_stack:
+            self.needs_inliner = True
+            return self.builder.call(fn, args, attrs=("alwaysinline",))
+        return self.builder.call(fn, args)
 
     def init_slot(self, val, vtype, ptr):
         """التخزين في موضع جديد لا قيمة سابقة فيه (عنصر أُلحق بقائمة، خانة جديد()): مرجع جديد بلا تخلٍّ."""
@@ -680,6 +764,14 @@ class CodeGenerator:
         دخول الدالة وبعد كل تخلٍّ، فمسار لم يُنشئها لا يتخلى عن شيء. يرجع القيمة (للمركّبة: موضعها).
         """
         frame = self.frame
+        if not frame.temp_frames:
+            frame.temp_frames.append([])
+        if frame.conditional == 0 and not self.is_aggregate(vtype):
+            # قيمة تُحسب في مسار الجملة المستقيم: موضع حسابها يسبق نهاية الجملة في كل مسار، فيُتخلى عنها
+            # هناك مباشرة بلا موضع وسيط. (ما يُحسب في فرع مشروط من التعبير يحتاج الموضع المصفَّر.)
+            frame.temp_frames[-1].append((None, vtype, val))
+            frame.last_temp = (val, None, frame.temp_frames[-1], None)
+            return val
         llvm_ty = get_llvm_type(vtype)
         key = str(llvm_ty)
         pool = frame.temp_pool.setdefault(key, [])
@@ -692,9 +784,7 @@ class CodeGenerator:
         frame.temp_used[key] = used + 1
         aggregate = self.is_aggregate(vtype)
         saved = self.builder.store(self.builder.load(val) if aggregate else val, slot)
-        if not frame.temp_frames:
-            frame.temp_frames.append([])
-        frame.temp_frames[-1].append((slot, vtype))
+        frame.temp_frames[-1].append((slot, vtype, None))
         frame.last_temp = None if aggregate else (val, saved, frame.temp_frames[-1], key)
         return slot if aggregate else val
 
@@ -709,11 +799,15 @@ class CodeGenerator:
         if last is None or last[0] is not val or not last[2] or frame.temp_frames[-1] is not last[2]:
             return False
         _value, saved, temps, key = last
-        if temps[-1][0] is not saved.operands[1]:
-            return False
-        saved.parent.instructions.remove(saved)
+        if saved is None:
+            if temps[-1][2] is not val:
+                return False
+        else:
+            if temps[-1][0] is not saved.operands[1]:
+                return False
+            saved.parent.instructions.remove(saved)
+            frame.temp_used[key] -= 1
         temps.pop()
-        frame.temp_used[key] -= 1
         frame.last_temp = None
         return True
 
@@ -726,7 +820,10 @@ class CodeGenerator:
         """التخلي عن مؤقتات مملوكة وتصفير مواضعها."""
         b = self.builder
         if not b.block.is_terminated:
-            for slot, vtype in reversed(temps):
+            for slot, vtype, direct in reversed(temps):
+                if slot is None:
+                    self._emit_rc_value("release", b, direct, vtype)
+                    continue
                 if vtype == "str":
                     b.call(self.runtime("str_drop"), [slot])
                     continue
@@ -774,10 +871,10 @@ class CodeGenerator:
 
     def mark_endangered(self, root):
         """
-        لكل عقدة في تعابير الجملة: هل يُنفَّذ استدعاء خطر في **فرع آخر** من التعبير بين قراءتها واستعمالها؟
-        أي هل في أحد أسلافها ابن غير الذي تقع فيه يحوي استدعاء خطراً. الاستدعاء الذي تقع العقدة نفسها بين
-        وسائطه لا يُحسب: دالة المستخدم تأخذ مرجعها لمعاملها عند دخولها، والمدمجة تفرغ من وسيطها قبل أن تعود.
-        ترتيب تقييم الإخوة لا يُفترض (القيمة تُقيَّم أحياناً قبل الموضع)، فأي أخ خطر يكفي.
+        لكل عقدة في تعابير الجملة: هل يُنفَّذ استدعاء خطر بين قراءتها والفراغ منها؟ أي هل في أحد أسلافها ابن
+        غير الذي تقع فيه يحوي استدعاء خطراً، أو هل تقع بين وسائط دالة مستخدم (معاملاتها مستعارة، وجسمها قد
+        يزيل القيمة من موضعها). المدمجة والدالة الخارجية اللتان تقع العقدة بين وسائطهما لا تُحسبان: تفرغان
+        من الوسيط قبل أن تعودا. ترتيب تقييم الإخوة لا يُفترض (القيمة تُقيَّم أحياناً قبل الموضع).
         """
         marks = {}
         dangerous = {}
@@ -796,6 +893,8 @@ class CodeGenerator:
         def walk(node, outside):
             if isinstance(node, ASTNode):
                 marks[id(node)] = outside
+                if isinstance(node, FuncCallNode) and self.is_user_function(node.name):
+                    outside = True      # المعاملات مستعارة: على المستدعي أن يُبقي وسائطه حية طوال الاستدعاء
             kids = children(node)
             if isinstance(getattr(node, "var_name", None), str):
                 # اسم[فهرس] والحاوية اسم: قراءتها يهددها ما في الفهرس (والقيمة المسندة) أيضاً
@@ -806,6 +905,12 @@ class CodeGenerator:
         if root is not None:
             walk(root, False)
         return marks
+
+    def is_user_function(self, name):
+        """دالة معرَّفة بلغة ميم (لا مدمجة، ولا منشئ هيكل، ولا دالة C خارجية)."""
+        if resolve_builtin(name, self.symbol_table) is not None or not self.symbol_table.contains_function(name):
+            return False
+        return not self.symbol_table.get_function(name).get("extern")
 
     @staticmethod
     def statement_header(node):
@@ -896,6 +1001,14 @@ class CodeGenerator:
         self.builder.store(self.builder.load(val), tmp)
         return tmp
 
+    def needs_own_copy(self, node, vtype):
+        """
+        هيكل أو مصفوفة مقروءة من موضع غير خاص وفيها قيم مُدارة، وفي الجملة استدعاء قد يزيلها من ذلك الموضع
+        قبل الفراغ منها (ومنه دالة المستخدم التي تُمرَّر إليها: معاملها مستعار): تُنسخ بمراجعها.
+        """
+        return (OWNERSHIP.get(type(node)) in ("place", "call") and self.has_managed(vtype)
+                and self.is_endangered(node) and not self.is_private_local(node))
+
     def eval_all(self, nodes):
         """
         يقيّم عدة تعابير بالترتيب (وسائط، عناصر قائمة...). القيمة المركّبة تُمثَّل بمؤشر إلى موضعها،
@@ -905,7 +1018,7 @@ class CodeGenerator:
         results = []
         for i, node in enumerate(nodes):
             val, vtype = self.eval_expr(node)
-            if self.is_aggregate(vtype) and contains_call(nodes[i + 1:]):
+            if self.is_aggregate(vtype) and (contains_call(nodes[i + 1:]) or self.needs_own_copy(node, vtype)):
                 val = self.materialize(val, vtype)
             results.append((val, vtype))
         return results
@@ -998,7 +1111,7 @@ class CodeGenerator:
 
     def str_literal(self, text):
         """
-        قيمة نص حرفيّة: ثابت في الصورة برأس نص خالد { الطول، العدّاد الخالد } قبل البايتات.
+        قيمة نص حرفيّة: في الصورة برأس نص خالد { الطول، عدّاد لا يبلغ الصفر } قبل البايتات.
         (string_pool لنصوص C الداخلية: صيغ الطباعة والرسائل؛ ليست قيماً في اللغة.)
         """
         literal = self._str_literals.get(text)
@@ -1007,8 +1120,7 @@ class CodeGenerator:
             body_ty = ir.ArrayType(I8, len(encoded) + 1)
             literal_ty = ir.LiteralStructType([I64, I64, body_ty])
             literal = ir.GlobalVariable(self.module, literal_ty, name=f"str_lit_{len(self._str_literals)}")
-            literal.linkage = "internal"
-            literal.global_constant = True
+            literal.linkage = "internal"     # ليس ثابتاً: عدّاده يُزاد ويُنقص (ولا يبلغ الصفر)
             literal.initializer = ir.Constant(literal_ty, [
                 I64(len(encoded)), I64(RC_IMMORTAL), ir.Constant(body_ty, bytearray(encoded + b"\0"))])
             self._str_literals[text] = literal
@@ -1050,6 +1162,22 @@ class CodeGenerator:
         for name in ("live", "total"):
             counter = b.gep(g[name], [I32(0), kind])
             b.store(b.add(b.load(counter), I64(1)), counter)
+
+    def rc_debug_relink(self, b, header):
+        """وضع الكشف: قيمة مُدارة نقلها realloc (إلحاق في المكان): جاراها في قائمة الحيّ يشيران إلى موضعها الجديد."""
+        g = self.rc_debug_globals()
+        field = lambda index: b.gep(header, [I32(0), I32(index)])
+        typed = lambda raw: b.bitcast(raw, RC_DEBUG.as_pointer())
+        as_raw = b.bitcast(header, I8P)
+        prev, nxt = b.load(field(1)), b.load(field(2))
+        null = ir.Constant(I8P, None)
+        with b.if_else(b.icmp_unsigned("!=", prev, null)) as (has_prev, is_head):
+            with has_prev:
+                b.store(as_raw, b.gep(typed(prev), [I32(0), I32(2)]))
+            with is_head:
+                b.store(header, g["head"])
+        with b.if_then(b.icmp_unsigned("!=", nxt, null)):
+            b.store(as_raw, b.gep(typed(nxt), [I32(0), I32(1)]))
 
     def rc_debug_retire(self, b, header, kind):
         """وضع الكشف: قيمة مُدارة حُرّرت؛ تخرج من قائمة الحيّ ويُعلَّم رأسها، وذاكرتها تبقى محجورة."""
@@ -1121,8 +1249,8 @@ class CodeGenerator:
         none_text = self.string_pool.get_global_string_ptr(b, "لاشيء")
         return b.select(b.icmp_unsigned("==", val, ir.Constant(I8P, None)), none_text, val)
 
-    def emit_to_string(self, parts, node):
-        """يدمج قيماً مفردة (قيمة، نوع) في نص جديد على الكومة."""
+    def format_parts(self, parts, node):
+        """صيغة snprintf ووسائطها لدمج قيم مفردة (قيمة، نوع) في نص."""
         b = self.builder
         fmt_str = ""
         args = []
@@ -1136,7 +1264,12 @@ class CodeGenerator:
             else:
                 raise self.error(f"لا يمكن دمج النوع '{type_to_arabic(vtype)}' مع النصوص", node)
 
-        fmt_ptr = self.string_pool.get_global_string_ptr(b, fmt_str)
+        return self.string_pool.get_global_string_ptr(b, fmt_str), args
+
+    def emit_to_string(self, parts, node):
+        """يدمج قيماً مفردة (قيمة، نوع) في نص جديد على الكومة."""
+        fmt_ptr, args = self.format_parts(parts, node)
+        b = self.builder
         # نحسب الطول المطلوب أولاً ثم نخصص نصاً جديداً على الكومة (بلا حد ولا تداخل بين النتائج)
         needed = b.sext(b.call(self.snprintf, [ir.Constant(I8P, None), I64(0), fmt_ptr] + args), I64)
         size = b.add(needed, I64(1))
@@ -1214,6 +1347,45 @@ class CodeGenerator:
                 self.emit_retain_slot(b, tmp, t)
             return tmp
         return b.call(self.copy_fn(t), [val])
+
+    def append_in_place(self, node):
+        """
+        ن = ن .. ذيل  لمتغير نصي قائم: الذيل يُكتب في نهاية نص المتغير نفسه إن لم يحمله غيره (انظر
+        runtime_lib._build_str_grow)، فحلقة تبني نصاً بالإلحاق خطّية لا تربيعية. الناتج هو نفسه في كل حال.
+        لا يُطبَّق إن ذُكر المتغير في الذيل، أو إن كان في الذيل استدعاء قد يسند إلى المتغير (فالقيمة التي
+        يُلحق بها هي قيمته قبل تقييم الذيل). يرجع صواب إن وُلّدت الجملة.
+        """
+        concat = node.value_expr
+        if not isinstance(concat, ConcatNode) or len(concat.parts) < 2:
+            return False
+        first, rest = concat.parts[0], concat.parts[1:]
+        name = node.var_name
+        if not (isinstance(first, VarNode) and first.name == name and getattr(first, "sem_module", None) is None
+                and self.has_assign_target(name) and self.sem(node, "sem_var_type") == "str"):
+            return False
+        info = self.symbol_table.get(name)
+        if info["type"] != "str" or info.get("is_const", False):
+            return False
+
+        def mentions(tree):
+            if isinstance(tree, VarNode):
+                return tree.name == name
+            if isinstance(tree, (list, tuple)):
+                return any(mentions(item) for item in tree)
+            if isinstance(tree, ASTNode):
+                return any(mentions(value) for value in vars(tree).values()
+                           if isinstance(value, (ASTNode, list, tuple)))
+            return False
+
+        if mentions(rest) or (self.has_dangerous_call(rest) and not self.is_private_local(first)):
+            return False
+        parts = [self.eval_expr(part) for part in rest]
+        fmt_ptr, args = self.format_parts(parts, node)
+        b = self.builder
+        tail = b.sext(b.call(self.snprintf, [ir.Constant(I8P, None), I64(0), fmt_ptr] + args), I64)
+        target = b.call(self.runtime("str_grow"), [info["ptr"], tail])
+        b.call(self.snprintf, [target, b.add(tail, I64(1)), fmt_ptr] + args)
+        return True
 
     def non_null_str(self, val):
         """نص آمن للتمرير لدوال C: المؤشر الفارغ (لاشيء) يُعامل كنص فارغ."""
@@ -1462,7 +1634,7 @@ class CodeGenerator:
 
         # ---------------- حذف مفتاح (مع الحفاظ على ترتيب البقية): يرجع هل كان موجوداً
         memmove = self.extern("memmove", ir.FunctionType(I8P, [I8P, I8P, I64]))
-        del_fn = ir.Function(self.module, ir.FunctionType(I1, [hp, kty]), name=f"_dict_del_{tag}")
+        del_fn = compile_fast(ir.Function(self.module, ir.FunctionType(I1, [hp, kty]), name=f"_dict_del_{tag}"))
         b = ir.IRBuilder(del_fn.append_basic_block("entry"))
         h, key = del_fn.args
         yes_bb = del_fn.append_basic_block("yes")
@@ -1689,6 +1861,9 @@ class CodeGenerator:
                 val = b.zext(val, I8)
             elif kind == "str" and not spec.get("nullable"):
                 val = self.require_str(val, node)
+            if kind == "str":
+                # C قد تحتفظ بعنوان البايتات: النص لا يُوسَّع في مكانه بعد اليوم
+                self.builder.call(self.runtime("str_foreign"), [val])
             args.append(val)
 
         ret = signature["ret"]
@@ -1817,11 +1992,19 @@ class CodeGenerator:
             if not isinstance(llvm_ret_type, ir.VoidType):
                 frame.ret_slot = self.alloca(llvm_ret_type, name="ret_value")
 
-            for idx, (param_name, _) in enumerate(func_def_node.params):
-                self.declare_var(param_name, llvm_func.args[idx], arg_types[idx])
-
             # الجسم المولَّد هو النسخة التي حلّلها المحلل الدلالي لهذه الأنواع بالذات
             body = func_def_node.instances.get(version_key)
+            # معامل لا تسند إليه الدالة مستعار: المستدعي يُبقي قيمته حية، فلا زيادة عند الدخول ولا تخلٍّ عند
+            # الخروج. ومعامل تسند إليه (أو تعدّل حقلاً أو عنصراً فيه) يملك مرجعه كأي متغير محلي.
+            written = assigned_names(body) if body is not None else set()
+            for idx, (param_name, _) in enumerate(func_def_node.params):
+                if param_name in written or not self.has_managed(arg_types[idx]):
+                    self.declare_var(param_name, llvm_func.args[idx], arg_types[idx])
+                else:
+                    slot = self.new_var_slot(get_llvm_type(arg_types[idx]), param_name)
+                    self.store_typed(llvm_func.args[idx], arg_types[idx], slot)
+                    self.symbol_table.set(param_name, slot, arg_types[idx])
+
             if body is None:
                 raise self.error(
                     f"لا نسخة محلَّلة للدالة '{func_name}' بالأنواع "
@@ -2221,7 +2404,11 @@ class CodeGenerator:
             self.builder.cbranch(left, end_bb, rhs_bb)
 
         self.builder.position_at_end(rhs_bb)
-        right = operand(node.right)
+        self.frame.conditional += 1       # ما يُحسب هنا لا يُحسب في كل مسار: مؤقتاته في مواضع مصفَّرة
+        try:
+            right = operand(node.right)
+        finally:
+            self.frame.conditional -= 1
         right_bb = self.builder.block     # قد يكون الطرف الأيمن أنشأ كتلاً جديدة
         self.builder.branch(end_bb)
 
@@ -2329,10 +2516,26 @@ class CodeGenerator:
         return frame.endangered.get(key, True)
 
     def is_private_local(self, node):
-        """متغير محلي في دالته: لا يسند إليه أحد أثناء جملة لا تسند إليه هي."""
-        if not isinstance(node, VarNode) or getattr(node, "sem_module", None) is not None:
-            return False
-        return isinstance(self.symbol_table.get(node.name)["ptr"], ir.AllocaInstr)
+        """
+        موضع لا يغيّره استدعاءٌ أثناء الجملة: متغير محلي في دالته، أو ثابت مستورد، أو متغير عام لا تصرّح أي
+        دالة بأنها تسند إليه (عام س)؛ وحقل هيكل أو عنصر مصفوفة بالقيمة داخل موضع كذلك. ما يُبلغ عبر قائمة أو
+        قاموس أو مؤشر ليس خاصاً: الحاوية قد يراها غير هذه الجملة.
+        """
+        if isinstance(node, VarNode):
+            if getattr(node, "sem_module", None) is not None:
+                return True
+            if isinstance(self.symbol_table.get(node.name)["ptr"], ir.AllocaInstr):
+                return True
+            return node.name not in self.global_decl_names
+        if isinstance(node, GetFieldNode):
+            base_type = getattr(node.obj_expr, "sem_type", None)
+            return (isinstance(base_type, tuple) and base_type[0] == "struct"
+                    and self.is_private_local(node.obj_expr))
+        if isinstance(node, IndexNode) and not isinstance(node.var_name, str):
+            base_type = getattr(node.var_name, "sem_type", None)
+            return (isinstance(base_type, tuple) and base_type[0] == "array"
+                    and self.is_private_local(node.var_name))
+        return False
 
     def _eval_expr(self, node):
         b = self.builder
@@ -2938,7 +3141,11 @@ class CodeGenerator:
                 self.builder.position_at_end(curr_test_bb)
 
                 for p_idx, pattern in enumerate(case.patterns):
-                    pat_val, pat_type = self.eval_expr(pattern)
+                    self.frame.conditional += 1     # النمط يُقيَّم فقط إن لم يطابق ما قبله
+                    try:
+                        pat_val, pat_type = self.eval_expr(pattern)
+                    finally:
+                        self.frame.conditional -= 1
                     match_cond, _ = self.apply_bin_op(target_val, target_type, pat_val, pat_type, "==", pattern)
 
                     if p_idx == len(case.patterns) - 1:
@@ -2974,6 +3181,8 @@ class CodeGenerator:
             self.declare_var(node.var_name, self.coerce(val, val_type, var_type, node), var_type, is_const=True)
 
         elif isinstance(node, AssignNode):
+            if self.append_in_place(node):
+                return None
             # نوع المتغير بعد الإسناد من تعليق المحلل: النوع المصرّح به عند التعريف، ونوع المتغير
             # القائم عند إعادة الإسناد (ومتغير بدأ بـ لاشيء يصير نصاً عند أول نص يُسند إليه)
             val, val_type = self.eval_expr(node.value_expr)
@@ -3309,6 +3518,8 @@ class CodeGenerator:
 
     def compile_and_run(self, ast_nodes, emit_ir_path=None, line_buffered=True):
         """ast_nodes: جمل برنامج من ملف واحد، أو modules.Program."""
+        self.global_decl_names = global_declared_names(
+            [module.nodes for module in ast_nodes.modules] if hasattr(ast_nodes, "modules") else ast_nodes)
         try:
             if hasattr(ast_nodes, "modules"):
                 self.execute_program(ast_nodes)
@@ -3349,6 +3560,12 @@ class CodeGenerator:
         try:
             backing_mod = binding.parse_assembly(ir_text)
             backing_mod.verify()
+            if self.needs_inliner:
+                # تضمين النداءات المعلَّمة وحدها (لا تحسينات أخرى على مستوى IR: زمن الترجمة أولى)
+                tuning = binding.create_pipeline_tuning_options(speed_level=0)
+                passes = binding.create_new_module_pass_manager()
+                passes.add_always_inliner_pass()
+                passes.run(backing_mod, binding.create_pass_builder(target_machine, tuning))
         except RuntimeError as e:
             first = str(e).strip().splitlines()
             summary = " | ".join(line.strip() for line in first[:3] if line.strip())
