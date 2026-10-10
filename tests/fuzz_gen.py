@@ -115,6 +115,8 @@ SEPS = [",", " ", "ا", "b", "ab"]
 class Gen:
     def __init__(self, seed):
         self.r = random.Random(seed)
+        self.join_r = random.Random(seed * 2654435761 + 11)     # صيغة الدمج: '+' أو '..'
+        self.plus_joins = self.dots_joins = 0
         self.seed = seed
         self.mem_bug = None         # "مزدوج" / "قراءة" / "كتابة": خطأ ذاكرة مزروع في آخر قسم المؤشرات
         self.vars = {"int": [], "float": [], "bool": [], "str": [], "list": [], "dict": [], "sdict": [],
@@ -237,6 +239,18 @@ class Gen:
         op, pop = r.choice([("و", "and"), ("او", "or")])
         return f"({a} {op} {b})", f"({pa} {pop} {pb})"
 
+    def join_text(self, parts):
+        """
+        دمج أجزاء في نص: parts أزواج (تعبير ميم، هل هو نص). نصف المرات بالصيغة الجديدة ('+' على نصوص، وغير
+        النص محوَّل صراحةً بـ نص(...)) ونصفها بالعامل المهجور '..' الذي يحوّل ضمنياً. الصيغتان متكافئتان،
+        والمرجع واحد (cat). الاختيار من مولّد عشوائي خاص كي لا يتغير باقي البرنامج المولَّد للبذرة.
+        """
+        if self.join_r.random() < 0.5:
+            self.plus_joins += 1
+            return "(" + " + ".join(text if is_str else f"نص({text})" for text, is_str in parts) + ")"
+        self.dots_joins += 1
+        return "(" + " .. ".join(text for text, _ in parts) + ")"
+
     def lit_str(self):
         v = self.r.choice(WORDS)
         return f'"{v}"', repr(v)
@@ -253,8 +267,10 @@ class Gen:
                 return v, v
             return self.lit_str()
         if c < 0.5:
-            parts = [r.choice([self.str_e, self.str_e, self.int_e, self.bool_e, self.float_e])(d - 1) for _ in range(r.randint(2, 3))]
-            return "(" + " .. ".join(a for a, _ in parts) + ")", "cat(" + ", ".join(p for _, p in parts) + ")"
+            makers = [r.choice([self.str_e, self.str_e, self.int_e, self.bool_e, self.float_e]) for _ in range(r.randint(2, 3))]
+            parts = [make(d - 1) for make in makers]
+            texts = [(a, make == self.str_e) for (a, _), make in zip(parts, makers)]
+            return self.join_text(texts), "cat(" + ", ".join(p for _, p in parts) + ")"
         if c < 0.58:
             a, pa = self.int_e(d - 1)
             return f"نص({a})", f"fmt({pa})"
@@ -656,7 +672,8 @@ class Gen:
                 elif c < 0.85:
                     n = r.choice([3, 30])               # مفاتيح جديدة تكبّر مخزن القاموس
                     self.emit(1, f"لكل ع في مدى({n}):", f"for ع in rng(0, {n}):")
-                    self.emit(2, f'{dct}["م" .. ع] = {e}', f'{dct}[cat("م", ع)] = {pe}')
+                    key = self.join_text([('"م"', True), ("ع", False)])
+                    self.emit(2, f'{dct}[{key}] = {e}', f'{dct}[cat("م", ع)] = {pe}')
                 else:
                     self.emit(1, f"{rec}.عدده = {e}", f"{rec}.عدده = {pe}")
             e, pe = self.int_e(2)
@@ -717,7 +734,8 @@ class Gen:
                     self.emit(2, f"{count} += 1", f"{count} += 1")
                     if r.random() < 0.3:
                         self.emit(2, "تجاوز", "continue")
-                    self.emit(1, f'{built} = "" .. {letter} .. {built}', f"{built} = cat({letter}, {built})")
+                    joined = self.join_text([('""', True), (letter, False), (built, True)])
+                    self.emit(1, f'{built} = {joined}', f"{built} = cat({letter}, {built})")
                     self.emit(0, f'اطبع({count}, " ", {built})', f'out({count}, " ", {built})')
                 else:
                     value = r.choice([0, 7, 45, 1203, 99999])
