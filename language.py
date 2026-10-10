@@ -251,3 +251,44 @@ def format_language_text(info):
     lines.append(f"  التعليق يبدأ بـ {info['comment']} إلى نهاية السطر")
     lines.append(f"  المسافة البادئة: {info['indent']['unit']} مسافات للمستوى")
     return "\n".join(lines).lstrip("\n")
+
+
+# ===================================================================
+#  الصيغ المهجورة: صيغ قديمة ما زال المجمّع يقبلها (بتحذير) وستصير أخطاء في إصدار لاحق.
+#  هذا السجل هو مصدرها الواحد: المحلل الدلالي يذكر المعرّف عند كل تحذير (semantic_analyzer.warn)،
+#  والأدوات تقرؤه بـ  meem --list-deprecated [--json]. إضافة صيغة مهجورة = سطر هنا + معرّفها عند التحذير.
+#    id      معرّف ثابت تعتمد عليه الأدوات (حقل deprecated في --check --json)
+#    fix     هل يعيد --fix كتابتها آلياً
+# ===================================================================
+DEPRECATED_FORMS = (
+    {"id": "old-array-definition", "title": "تعريف مصفوفة بالحجم بين قوسين بعد الاسم",
+     "old": "م[3] = [1, 2, 3]", "new": "م مصفوفة[عدد, 3] = [1, 2, 3]", "fix": True},
+    {"id": "old-array-reassignment", "title": "إعادة إسناد مصفوفة بصيغة تعريفها القديمة",
+     "old": "م[3] = [4, 5, 6]", "new": "م = [4, 5, 6]", "fix": True},
+    {"id": "untyped-empty-container", "title": "قائمة أو قاموس فارغ بلا نوع عناصر",
+     "old": "س = []      س قائمة = []      ق = {}", "new": "س قائمة[عدد] = []      ق قاموس[نص, عدد] = {}", "fix": True},
+    {"id": "untyped-struct-field", "title": "حقل هيكل بلا نوع",
+     "old": "س = 0      س", "new": "س عدد = 0      س عدد", "fix": True},
+    {"id": "implicit-zero-field", "title": "حقل عددي بلا نوع ولا قيمة افتراضية لم تُمرَّر قيمته عند الإنشاء (يُملأ بالصفر)",
+     "old": "هيكل نقطة:\n    س\n    ص\nن = نقطة(1)", "new": "هيكل نقطة:\n    س عدد\n    ص عدد = 0\nن = نقطة(1)", "fix": False},
+)
+DEPRECATED_IDS = frozenset(form["id"] for form in DEPRECATED_FORMS)
+DEPRECATION_NOTE = "صيغة مهجورة ({id}): ما زالت مقبولة وستصير خطأ في إصدار لاحق"
+DEPRECATED_LIST_VERSION = 1
+
+
+def describe_deprecated():
+    """خرج  meem --list-deprecated --json"""
+    return {"version": DEPRECATED_LIST_VERSION, "contract": TOOLS_CONTRACT_VERSION,
+            "deprecated": [dict(form) for form in DEPRECATED_FORMS]}
+
+
+def format_deprecated_text(info):
+    lines = ["الصيغ المهجورة (مقبولة اليوم بتحذير؛ meem --deny-deprecated يجعلها أخطاء):"]
+    for form in info["deprecated"]:
+        lines.append(f"\n  {form['id']}: {form['title']}" + ("   [يصلحها --fix]" if form["fix"] else ""))
+        for label, text in (("القديمة", form["old"]), ("الجديدة", form["new"])):
+            first, *rest = text.split("\n")
+            lines.append(f"    {label}:  {first}")
+            lines.extend(f"              {line}" for line in rest)
+    return "\n".join(lines)

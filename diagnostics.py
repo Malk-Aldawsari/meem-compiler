@@ -97,6 +97,7 @@ class CompilerError(Exception):
         self.severity = severity
         self.notes = [display_names(note) for note in notes] if notes else []
         self.advisory = False           # تحذير استشاري: يبقى تحذيراً حتى مع --strict
+        self.deprecated = None          # معرّف الصيغة المهجورة (language.DEPRECATED_FORMS) إن كان التحذير عنها
         super().__init__(self.format_error())
 
     @property
@@ -134,6 +135,7 @@ class CompilerError(Exception):
             "related": [dict(item) for item in self.related],
             "path": self.path,
             "source_line": source_line,
+            "deprecated": self.deprecated,
         }
 
     def format_error(self) -> str:

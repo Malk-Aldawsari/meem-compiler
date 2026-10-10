@@ -21,6 +21,7 @@ from .diagnostics import (
     NAME_DISPLAY, related_position,
 )
 from .symbol_table import SymbolTable, Symbol
+from .language import DEPRECATED_IDS, DEPRECATION_NOTE
 from .lang_types import (
     ARABIC_TYPES, UNKNOWN, DICT_KEY_TYPES, CONTAINER_KINDS,
     TYPE_SYNONYMS, type_to_arabic, is_numeric, is_aggregate_like, is_assignable,
@@ -113,14 +114,20 @@ class SemanticAnalyzer:
         """يسجل الخطأ دون إيقاف الفحص."""
         self.errors.append(self.make_error(message, node, hint, length, notes, column))
 
-    def warn(self, message, node, hint=None, length=None):
+    def warn(self, message, node, hint=None, length=None, deprecated=None):
+        """deprecated: معرّف الصيغة المهجورة التي يحذّر منها (من language.DEPRECATED_FORMS)."""
         line = getattr(node, "line", 0)
         col = getattr(node, "column", 0)
-        self.warnings.append(CompilerError(
+        if deprecated is not None and deprecated not in DEPRECATED_IDS:
+            raise ValueError(f"معرّف صيغة مهجورة غير مسجَّل في language.DEPRECATED_FORMS: {deprecated}")
+        warning = CompilerError(
             message, line, col, self.source_code,
             kind=PHASE_SEMANTIC, hint=hint, length=length or 1, severity=SEVERITY_WARNING,
             file=self.file_label(), path=self.module.path if self.module is not None else None,
-        ))
+            notes=[DEPRECATION_NOTE.format(id=deprecated)] if deprecated else None,
+        )
+        warning.deprecated = deprecated
+        self.warnings.append(warning)
 
     # ------------------------------------------------------------ الوحدات
 
@@ -709,7 +716,7 @@ class SemanticAnalyzer:
             message, example = f"{what} بلا نوع عناصر: اعتُبرت '{type_to_arabic(default)}'", "الاسم قائمة[نص] = []"
         else:
             message, example = f"{what} بلا نوع عناصر: اعتُبر '{type_to_arabic(default)}'", "الاسم قاموس[نص, كسر] = {}"
-        self.warn(message, node, hint=f"حدّد النوع عند التعريف، مثل: {example}")
+        self.warn(message, node, hint=f"حدّد النوع عند التعريف، مثل: {example}", deprecated="untyped-empty-container")
         self.fixes.append({"module": self.module.key if self.module is not None else None, "line": node.line, "kind": "empty", "name": None, "type": type_to_source(default)})
         return default
 
@@ -1258,6 +1265,7 @@ class SemanticAnalyzer:
                     "صيغة قديمة لتعريف المصفوفة", name_at,
                     hint=f"اكتب: {node.var_name} مصفوفة[نوع_العناصر, {count}] = [...]",
                     length=len(node.var_name),
+                    deprecated="old-array-reassignment" if existing else "old-array-definition",
                 )
                 result = self.analyze(array_form)
                 self.assigned.add(node.var_name)
@@ -1718,7 +1726,7 @@ class SemanticAnalyzer:
         example = f"{field.name} {type_text or 'النوع'}" + (" = القيمة" if field.default is not None else "")
         self.warn(
             f"الحقل '{field.name}' في الهيكل '{struct_name}' بلا نوع: اعتُبر '{shown}'{source}", field,
-            hint=f"اكتب نوع الحقل، مثل: {example}", length=len(field.name),
+            hint=f"اكتب نوع الحقل، مثل: {example}", length=len(field.name), deprecated="untyped-struct-field",
         )
         self.fixes.append({"module": self.module.key if self.module is not None else None, "line": field.line, "kind": "field", "name": field.name, "type": type_text})
 
@@ -1862,7 +1870,7 @@ class SemanticAnalyzer:
                     f"الحقل '{field['name']}' من الهيكل '{name}' بلا قيمة افتراضية ولم تُمرَّر قيمته",
                     node,
                     hint="سيُملأ بالصفر. مرّر قيمة له أو أعطه قيمة افتراضية في تعريف الهيكل.",
-                    length=len(name),
+                    length=len(name), deprecated="implicit-zero-field",
                 )
                 continue
             self.raise_error(
@@ -2462,7 +2470,7 @@ class SemanticAnalyzer:
                     self.warn(
                         f"الحقل '{field['name']}' في الهيكل '{name}' بلا نوع، والهيكل لم يُنشأ فلا يُستنتج نوعه",
                         field["node"], hint=f"اكتب نوع الحقل، مثل: {field['name']} عدد",
-                        length=len(field["name"]),
+                        length=len(field["name"]), deprecated="untyped-struct-field",
                     )
                     self.fixes.append({"module": self.module.key if self.module is not None else None, "line": field["node"].line, "kind": "field", "name": field["name"], "type": None})
         for info in self.function_infos:

@@ -100,6 +100,64 @@ class CliTests(unittest.TestCase):
         self.assertIn("برمز 7", out)
         self.assertEqual(len(out.strip().splitlines()), 1)
 
+    # --------------------------------------------------------- الصيغ المهجورة
+
+    # برنامج يستعمل كل صيغة مهجورة مرة: المعرّف المنتظر لكل سطر
+    OLD_FORMS = (
+        "هيكل نقطة:\n"
+        "    س\n"                        # 2  untyped-struct-field
+        "    ص\n"                        # 3  untyped-struct-field
+        "م[3] = [1, 2, 3]\n"             # 4  old-array-definition
+        "م[3] = [4, 5, 6]\n"             # 5  old-array-reassignment
+        "ق = []\n"                       # 6  untyped-empty-container
+        "ن = نقطة(1)\n"                  # 7  implicit-zero-field
+        'اطبع("أ" .. "ب", " ", م, " ", ن.ص, " ", طول(ق))\n'
+    )
+    OLD_FORM_LINES = [(2, "untyped-struct-field"), (3, "untyped-struct-field"), (4, "old-array-definition"),
+                      (5, "old-array-reassignment"), (6, "untyped-empty-container"), (7, "implicit-zero-field")]
+
+    def test_deprecated_forms_are_marked_in_check_json(self):
+        old = self.write("مشروع/قديم.م", self.OLD_FORMS)
+        code, out, _ = self.meem("--check", "--json", old)
+        result = json.loads(out)
+        self.assertEqual((code, result["ok"]), (0, True))
+        self.assertEqual([(d["line"], d["deprecated"]) for d in result["diagnostics"]], self.OLD_FORM_LINES)
+        self.assertTrue(all(d["severity"] == "warning" for d in result["diagnostics"]))
+        self.assertEqual(result["summary"], {"errors": 0, "warnings": 6, "deprecated": 6})
+        # كل صيغة في السجل لها تحذير هنا، وكل معرّف هنا مسجَّل: السجل وما يرصده المحلل متطابقان
+        listed = json.loads(self.meem("--list-deprecated", "--json")[1])
+        self.assertEqual({d["deprecated"] for d in result["diagnostics"]}, {f["id"] for f in listed["deprecated"]})
+        for form in listed["deprecated"]:
+            self.assertTrue(form["title"] and form["old"] and form["new"] and isinstance(form["fix"], bool))
+        # الصيغة ما زالت تعمل، والتحذير النصي يسمّيها
+        code, out, err = self.meem(old)
+        self.assertEqual((code, out), (0, "أب [4, 5, 6] 0 0\n"))
+        self.assertIn("ملاحظة: صيغة مهجورة (old-array-definition): ما زالت مقبولة وستصير خطأ في إصدار لاحق", err)
+        self.assertIn("old-array-definition:", self.meem("--list-deprecated")[1])
+
+    def test_deny_deprecated_turns_only_deprecated_warnings_into_errors(self):
+        old = self.write("مشروع/قديم.م", self.OLD_FORMS)
+        code, out, _ = self.meem("--check", "--json", "--deny-deprecated", old)
+        result = json.loads(out)
+        self.assertEqual((code, result["ok"]), (2, False))
+        self.assertEqual([(d["line"], d["deprecated"], d["severity"]) for d in result["diagnostics"]],
+                         [(line, form, "error") for line, form in self.OLD_FORM_LINES])
+        self.assertEqual(result["summary"], {"errors": 6, "warnings": 0, "deprecated": 6})
+        code, out, err = self.meem("--deny-deprecated", old)
+        self.assertEqual((code, err), (2, ""))                # لم يُنفَّذ شيء
+        self.assertIn("تحذير يُعامل كخطأ بسبب الخيار --deny-deprecated", out)
+        # تحذير ليس عن صيغة مهجورة يبقى تحذيراً، والبرنامج يعمل
+        other = self.write("مشروع/تحذير_آخر.م", 'س = 1\nس + 1\nاطبع("أ" .. "ب")\n')
+        code, out, err = self.meem("--deny-deprecated", other)
+        self.assertEqual((code, out), (0, "أب\n"))
+        self.assertIn("لا يؤدي أي عمل", err)
+        self.assertEqual(self.meem("--strict", other)[0], 2)  # --strict يرقّي كل التحذيرات كما كان
+
+    def test_current_syntax_has_no_deprecation(self):
+        clean = self.write("مشروع/حديث.م", 'اطبع("أ" .. "ب")\nاطبع("أ", "ب")\nق قائمة[عدد] = []\nاطبع(طول(ق))\n')
+        code, out, _ = self.meem("--check", "--json", "--deny-deprecated", clean)
+        self.assertEqual((code, json.loads(out)["diagnostics"]), (0, []))
+
     # --------------------------------------------------------- رموز الخروج
 
     def test_exit_codes(self):
