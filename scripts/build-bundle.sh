@@ -62,10 +62,17 @@ for module in "${EXCLUDES[@]}"; do EXCLUDE_ARGS+=(--exclude-module "$module"); d
 
 # مجلد عمل جديد لكل بناء (لا يُعاد استعمال ناتج قديم)
 STAGE="$(mktemp -d "$WORK/pyi-XXXXXX")"
+
+# هوية البناء تُضمَّن في الحزمة: meem --version يحملها (0.4.0+35c346d، ومع شجرة معدَّلة ‎.dirty)
+COMMIT="$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo "")"
+DIRTY=false
+[ -n "$(git -C "$REPO" status --porcelain 2>/dev/null)" ] && DIRTY=true
+printf '{"commit": "%s", "dirty": %s}\n' "$COMMIT" "$DIRTY" > "$STAGE/build_info.json"
 "$VPY" -m PyInstaller --noconfirm --onedir --console --name meem \
     --distpath "$STAGE/dist" --workpath "$STAGE/work" --specpath "$STAGE" \
     --paths "$(dirname "$REPO")" \
     --add-data "$REPO/stdlib${DATA_SEP}my_compiler/stdlib" \
+    --add-data "$STAGE/build_info.json${DATA_SEP}my_compiler" \
     --collect-binaries llvmlite \
     "${EXCLUDE_ARGS[@]}" \
     "$HERE/bundle_entry.py"
@@ -83,18 +90,14 @@ fi
 # الرخص: نصوصها من المصادر المثبَّتة نفسها، و NOTICE يسمّي كل مكوّن مضمَّن
 "$VPY" "$HERE/write_notice.py" "$STAGE/dist/meem" "$REPO"
 
-# ملف المعلومات: يُسأل عنه المنفِّذ المبني نفسه، فهو أول تشغيل له
-COMMIT="$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo unknown)"
-DIRTY=false
-[ -n "$(git -C "$REPO" status --porcelain 2>/dev/null)" ] && DIRTY=true
+# ملف المعلومات: يُسأل عنه المنفِّذ المبني نفسه (الإصدار، البناء، الإيداع، العقد)، فهو أول تشغيل له
 EXE_NAME=meem; [ "$OS" = windows ] && EXE_NAME=meem.exe
 "$STAGE/dist/meem/$EXE_NAME" --version --json | "$VPY" -c '
 import json, sys
 info = json.load(sys.stdin)
-info.update(platform=sys.argv[1], commit=sys.argv[2], dirty=sys.argv[3] == "true",
-            pyinstaller=sys.argv[4], built=sys.argv[5])
+info.update(platform=sys.argv[1], pyinstaller=sys.argv[2], built=sys.argv[3])
 print(json.dumps(info, ensure_ascii=False, indent=2))
-' "$OS-$ARCH" "$COMMIT" "$DIRTY" "$PYINSTALLER_VERSION" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+' "$OS-$ARCH" "$PYINSTALLER_VERSION" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     > "$STAGE/dist/meem/bundle-info.json"
 
 # الحزمة السابقة بالاسم نفسه تُستبدل

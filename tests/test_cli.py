@@ -85,7 +85,7 @@ class CliTests(unittest.TestCase):
     def test_self_test_reports_one_line(self):
         code, out, err = self.meem("--self-test")
         self.assertEqual((code, err), (0, ""))
-        self.assertRegex(out, r"^meem \d+\.\d+\.\d+: الفحص الذاتي نجح \(4 فحوص في [\d.]+ ث\)\n$")
+        self.assertRegex(out, r"^meem \d+\.\d+\.\d+(\+[0-9a-f]{7}(\.dirty)?)?: الفحص الذاتي نجح \(4 فحوص في [\d.]+ ث\)\n$")
 
     def test_self_test_names_the_failing_step(self):
         """تثبيت معطوب (يُحاكى بأمر يفشل دائماً بدل المجمّع): رمز الخروج 1 والرسالة تسمّي الخطوة والسبب."""
@@ -124,13 +124,19 @@ class CliTests(unittest.TestCase):
     def test_version_and_help(self):
         code, out, err = self.meem("--version")
         self.assertEqual((code, err), (0, ""))
-        self.assertRegex(out, r"^meem \d+\.\d+\.\d+\n$")                    # صيغة ثابتة تُقرأ آلياً
+        # صيغة ثابتة تُقرأ آلياً: الإصدار، ثم +تجزئة الإيداع إن عُرفت، ثم ‎.dirty لشجرة معدَّلة
+        self.assertRegex(out, r"^meem \d+\.\d+\.\d+(\+[0-9a-f]{7}(\.dirty)?)?\n$")
         code, out, _ = self.meem("--version", "--json")
         info = json.loads(out)
         self.assertEqual(code, 0)
         self.assertEqual(info["name"], "meem")
         self.assertIs(info["bundled"], False)
-        self.assertEqual(f"meem {info['version']}\n", self.meem("--version")[1])
+        self.assertEqual(f"meem {info['build']}\n", self.meem("--version")[1])
+        self.assertRegex(info["version"], r"^\d+\.\d+\.\d+$")
+        self.assertTrue(info["build"].startswith(info["version"]))
+        self.assertIsInstance(info["dirty"], bool)
+        if info["commit"]:
+            self.assertEqual(info["build"].split("+")[1].split(".")[0], info["commit"][:7])
         for key in ("contract", "language_info", "check_json"):
             self.assertIsInstance(info[key], int)
         code, out, _ = self.meem("--help")

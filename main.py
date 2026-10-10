@@ -153,12 +153,53 @@ def read_overlays(specs):
     return overlays
 
 
+BUILD_INFO_FILE = "build_info.json"
+
+
+def build_identity():
+    """
+    (تجزئة الإيداع الذي بُني منه هذا المجمّع، هل كانت شجرته معدَّلة)، أو (None, False) إن لم يُعرف.
+    الحزمة المضمَّنة تحمل ملفاً كتبه سكربت البناء؛ وشجرة المصدر تسأل git إن كانت مستودعاً.
+    """
+    from .modules import resource_dir
+    folder = resource_dir()
+    try:
+        with open(os.path.join(folder, BUILD_INFO_FILE), encoding="utf-8") as f:
+            info = json.load(f)
+        return info.get("commit") or None, bool(info.get("dirty"))
+    except (OSError, ValueError):
+        pass
+    if getattr(sys, "frozen", False) or not os.path.exists(os.path.join(folder, ".git")):
+        return None, False
+    import subprocess
+    try:
+        def git(*args):
+            out = subprocess.run(["git", "-C", folder, *args], capture_output=True, timeout=5)
+            return out.stdout.decode("utf-8", "replace").strip() if out.returncode == 0 else None
+        commit = git("rev-parse", "HEAD")
+        status = git("status", "--porcelain")
+    except (OSError, subprocess.TimeoutExpired):
+        return None, False
+    return commit or None, bool(commit and status)
+
+
+def build_version():
+    """رقم الإصدار مع ما يميّز هذا البناء: 0.4.0+35c346d، ومع شجرة معدَّلة 0.4.0+35c346d.dirty"""
+    from . import __version__
+    commit, dirty = build_identity()
+    if not commit:
+        return __version__
+    return f"{__version__}+{commit[:7]}" + (".dirty" if dirty else "")
+
+
 def version_info():
     import llvmlite
     from . import __version__
     from .language import LANGUAGE_INFO_VERSION, TOOLS_CONTRACT_VERSION
+    commit, dirty = build_identity()
     return {
-        "name": PROGRAM, "version": __version__, "contract": TOOLS_CONTRACT_VERSION,
+        "name": PROGRAM, "version": __version__, "build": build_version(), "commit": commit, "dirty": dirty,
+        "contract": TOOLS_CONTRACT_VERSION,
         "language_info": LANGUAGE_INFO_VERSION, "check_json": CHECK_JSON_VERSION,
         "python": sys.version.split()[0], "llvmlite": llvmlite.__version__,
         "bundled": bool(getattr(sys, "frozen", False)),      # حزمة قائمة بذاتها (مفسّرها و LLVM داخلها)
@@ -199,7 +240,6 @@ def self_test():
     import subprocess
     import tempfile
     import time
-    from . import __version__
 
     command, env = self_command()
     # الفحص يخص المجمّع ومكتبته المرفقة، لا ما تشير إليه بيئة من يستدعيه
@@ -251,7 +291,7 @@ def self_test():
         print(f"{PROGRAM}: الفحص الذاتي فشل: تعذّر استعمال المجلد المؤقت ({e})")
         return EXIT_INTERNAL_ERROR
     elapsed = time.perf_counter() - started
-    print(f"{PROGRAM} {__version__}: الفحص الذاتي نجح ({len(steps)} فحوص في {elapsed:.2f} ث)")
+    print(f"{PROGRAM} {build_version()}: الفحص الذاتي نجح ({len(steps)} فحوص في {elapsed:.2f} ث)")
     return EXIT_OK
 
 
@@ -427,8 +467,8 @@ def run():
 
     if "--version" in args:
         info = version_info()
-        # السطر النصي ثابت الصيغة: «meem س.ص.ع»
-        print(json.dumps(info, ensure_ascii=False) if as_json else f"{info['name']} {info['version']}")
+        # السطر النصي ثابت الصيغة: «meem س.ص.ع» ثم «+تجزئة» البناء إن عُرفت، و«.dirty» لشجرة معدَّلة
+        print(json.dumps(info, ensure_ascii=False) if as_json else f"{info['name']} {info['build']}")
         sys.exit(EXIT_OK)
 
     if "--self-test" in args:
