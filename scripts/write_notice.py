@@ -196,8 +196,8 @@ def main():
             lines.append(f"   - {title}")
             lines.append(f"     الرخصة: {license_name}؛ النص: {files(copied)}")
         lines += [
-            "   الملف التنفيذي الساكن الذي يبنيه meem build يحوي أجزاء من musl (رخصة MIT: يكفي إبقاء",
-            "   إشعار حقوقها عند توزيع الملف، ونصه في licenses/toolchain-musl-COPYRIGHT).",
+            "   الملف التنفيذي الساكن الذي يبنيه meem build يحوي أجزاء من musl. رخصتها MIT: يكفي إبقاء",
+            "   إشعار حقوقها عند توزيع الملف. نص الإشعار: licenses/toolchain-musl-COPYRIGHT",
         ]
     lines += [
         "",
