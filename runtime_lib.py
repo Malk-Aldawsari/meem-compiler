@@ -282,6 +282,181 @@ def _build_str_release(cg):
     return f.fn
 
 
+def _build_str_assign(cg):
+    """
+    إسناد نص إلى موضع قائم في نداء واحد: مرجع للجديد ثم تخلٍّ عن القديم. (دالة مشتركة بدل أربع تعليمات
+    في كل موضع إسناد: حجم الكود المولَّد وزمن ترجمته أقل.)
+    """
+    f = FnBuilder(cg, "_str_assign", VOID, [I8P.as_pointer(), I8P])
+    b = f.b
+    slot, value = f.args
+    b.call(cg.runtime("str_retain"), [value])
+    old = b.load(slot)
+    b.store(value, slot)
+    b.call(cg.runtime("str_release"), [old])
+    b.ret_void()
+    return f.fn
+
+
+def _build_str_move(cg):
+    """إسناد نص مملوك (+1) إلى موضع قائم: الموضع يأخذ مرجعه نفسه (نقل بلا زيادة)، ثم تخلٍّ عن القديم."""
+    f = FnBuilder(cg, "_str_move", VOID, [I8P.as_pointer(), I8P])
+    b = f.b
+    slot, value = f.args
+    old = b.load(slot)
+    b.store(value, slot)
+    b.call(cg.runtime("str_release"), [old])
+    b.ret_void()
+    return f.fn
+
+
+def _build_str_drop(cg):
+    """التخلي عن نص في موضع مؤقت وتصفير الموضع، في نداء واحد."""
+    f = FnBuilder(cg, "_str_drop", VOID, [I8P.as_pointer()])
+    b = f.b
+    slot = f.args[0]
+    b.call(cg.runtime("str_release"), [b.load(slot)])
+    b.store(ir.Constant(I8P, None), slot)
+    b.ret_void()
+    return f.fn
+
+
+def _build_box_retain(cg):
+    """مرجع جديد لقائمة أو قاموس (المؤشر إلى رأسه): عدّاده يزيد. لاشيء (متغير لم يُسند) لا يُمسّ."""
+    f = FnBuilder(cg, "_box_retain", VOID, [I8P])
+    b = f.b
+    box = f.args[0]
+    f.if_(b.icmp_unsigned("==", box, ir.Constant(I8P, None)), b.ret_void)
+    if cg.debug_mem:
+        _rc_debug_guard(cg, f, box, RC_HEAD_BOX, "حاوية تُستعمل")
+    slot = rc_slot(b, box)
+    b.store(b.add(b.load(slot), I64(1)), slot)
+    b.ret_void()
+    return f.fn
+
+
+# دالة تُعيد ذاكرة حاوية بلغ عدّادها الصفر بعد التخلي عن عناصرها: void(i8*)
+BOX_FREE = ir.FunctionType(VOID, [I8P])
+# قائمة العمل: حاويات بلغ عدّادها الصفر أثناء إعادة حاوية أخرى. { أزواج (حاوية، دالتها)*، العدد، السعة }
+RC_PENDING = ir.LiteralStructType([I8P.as_pointer(), I64, I64])
+
+
+def _build_box_dead(cg):
+    """
+    حاوية بلغ عدّادها الصفر: تُعاد هي وما تملكه **بلا عودية**. إن كانت إعادةٌ جارية (هذه الحاوية عنصر في
+    حاوية تُعاد الآن) تُؤجَّل في قائمة عمل على الكومة، والإعادة الخارجية تفرغ القائمة في حلقة. فسلسلة
+    حاويات متداخلة بأي عمق لا تستهلك المكدس (docs/refcount.md، 5.7).
+    """
+    f = FnBuilder(cg, "_box_dead", VOID, [I8P, BOX_FREE.as_pointer()])
+    b = f.b
+    box, free_fn = f.args
+
+    def gvar(name, ty):
+        g = ir.GlobalVariable(cg.module, ty, name=name)
+        g.linkage = "internal"
+        g.initializer = ir.Constant(ty, None)
+        return g
+
+    draining = gvar("_rc_draining", I1)
+    pending = gvar("_rc_pending", RC_PENDING)
+    p_items, p_count, p_cap = (b.gep(pending, [I32(0), I32(i)]) for i in range(3))
+    as_raw = lambda fn: b.bitcast(fn, I8P)
+
+    def defer():
+        count, cap = b.load(p_count), b.load(p_cap)
+
+        def grow():
+            new_cap = b.select(b.icmp_signed("==", cap, I64(0)), I64(64), b.mul(cap, I64(2)))
+            raw = b.call(cg.realloc_fn, [b.bitcast(b.load(p_items), I8P), b.mul(new_cap, I64(16))])
+            b.store(b.bitcast(raw, I8P.as_pointer()), p_items)
+            b.store(new_cap, p_cap)
+
+        f.if_(b.icmp_signed(">=", count, cap), grow)
+        items = b.load(p_items)
+        b.store(box, b.gep(items, [b.mul(count, I64(2))]))
+        b.store(as_raw(free_fn), b.gep(items, [b.add(b.mul(count, I64(2)), I64(1))]))
+        b.store(b.add(count, I64(1)), p_count)
+        b.ret_void()
+
+    f.if_(b.load(draining), defer)
+    b.store(I1(1), draining)
+    b.call(free_fn, [box])
+
+    def drain():
+        last = b.sub(b.load(p_count), I64(1))
+        b.store(last, p_count)
+        items = b.load(p_items)
+        dead = b.load(b.gep(items, [b.mul(last, I64(2))]))
+        fn = b.bitcast(b.load(b.gep(items, [b.add(b.mul(last, I64(2)), I64(1))])), BOX_FREE.as_pointer())
+        b.call(fn, [dead])
+
+    f.while_(lambda: b.icmp_signed(">", b.load(p_count), I64(0)), drain)
+    b.store(I1(0), draining)
+    b.ret_void()
+    return f.fn
+
+
+def build_box_release(cg, t, name):
+    """
+    دالة التخلي عن قائمة أو قاموس من النوع t: (الحاوية) -> لا شيء. العدّاد ينقص؛ وعند الصفر يُتخلى عن
+    كل عنصر (مفتاح وقيمة) ثم تُعاد ذاكرة البيانات والرأس. تُسجَّل في cg._rc_fns قبل بناء جسمها: نوع قد يحوي
+    نفسه عبر هيكل.
+    """
+    llvm_ty = get_llvm_type(t)
+    free_c = cg.extern("free", ir.FunctionType(VOID, [I8P]))
+    f = FnBuilder(cg, name, VOID, [llvm_ty])
+    cg._rc_fns[("release", t)] = f.fn
+
+    body = FnBuilder(cg, name + "_free", VOID, [I8P])
+    b = body.b
+    box = b.bitcast(body.args[0], llvm_ty)
+    if t[0] == "list":
+        elem_t = t[1]
+        data = b.load(b.gep(box, [I32(0), I32(0)]))
+        if cg.has_managed(elem_t):
+            count = b.zext(b.load(b.gep(box, [I32(0), I32(1)])), I64)
+            body.count_loop(count, lambda i: cg.emit_release_slot(b, b.gep(data, [i]), elem_t))
+        b.call(free_c, [b.bitcast(data, I8P)])
+        arrays = [(0, None)]
+    else:
+        _, key_t, val_t = t
+        keys = b.load(b.gep(box, [I32(0), I32(0)]))
+        vals = b.load(b.gep(box, [I32(0), I32(1)]))
+        if cg.has_managed(key_t) or cg.has_managed(val_t):
+            count = b.zext(b.load(b.gep(box, [I32(0), I32(2)])), I64)
+
+            def drop_entry(i):
+                cg.emit_release_slot(b, b.gep(keys, [i]), key_t)
+                cg.emit_release_slot(b, b.gep(vals, [i]), val_t)
+
+            body.count_loop(count, drop_entry)
+        b.call(free_c, [b.bitcast(keys, I8P)])
+        b.call(free_c, [b.bitcast(vals, I8P)])
+        arrays = [(0, None), (1, None)]
+    if cg.debug_mem:
+        # الرأس يبقى محجوراً: يُفرَّغ كي لا يُقرأ من بياناته المعادة (قراءة عنصر منه خطأ حدود لا انهيار)
+        for index, _ in arrays:
+            slot = b.gep(box, [I32(0), I32(index)])
+            b.store(ir.Constant(slot.type.pointee, None), slot)
+        count_slot = b.gep(box, [I32(0), I32(1 if t[0] == "list" else 2)])
+        b.store(I32(0), count_slot)
+    rc_free(cg, b, body.args[0], RC_HEAD_BOX, RC_KIND_LIST if t[0] == "list" else RC_KIND_DICT)
+    b.ret_void()
+
+    b = f.b
+    raw = b.bitcast(f.args[0], I8P)
+    f.if_(b.icmp_unsigned("==", raw, ir.Constant(I8P, None)), b.ret_void)
+    if cg.debug_mem:
+        _rc_debug_guard(cg, f, raw, RC_HEAD_BOX, "حاوية يُتخلى عنها")
+    slot = rc_slot(b, raw)
+    left = b.sub(b.load(slot), I64(1))
+    b.store(left, slot)
+    f.if_(b.icmp_signed(">", left, I64(0)), b.ret_void)
+    b.call(cg.runtime("box_dead"), [raw, body.fn])
+    b.ret_void()
+    return f.fn
+
+
 def rc_free(cg, b, value, head_bytes, kind):
     """يعيد ذاكرة قيمة مُدارة بلغ عدّادها الصفر (المحتوى تخلى عنه المستدعي قبل ذلك)."""
     if cg.debug_mem:
@@ -957,6 +1132,11 @@ RUNTIME_BUILDERS = {
     "str_check": _build_str_check,
     "str_retain": _build_str_retain,
     "str_release": _build_str_release,
+    "box_retain": _build_box_retain,
+    "str_assign": _build_str_assign,
+    "str_drop": _build_str_drop,
+    "str_move": _build_str_move,
+    "box_dead": _build_box_dead,
     "latin_digits": _build_latin_digits,
     "str_dup": _build_str_dup,
     "fmt_double": _build_fmt_double,

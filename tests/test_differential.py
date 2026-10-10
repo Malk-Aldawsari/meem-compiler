@@ -70,7 +70,8 @@ def run_compiler(source, *options):
         path = os.path.join(tmp, "برنامج.م")
         with open(path, "w", encoding="utf-8") as f:
             f.write(source)
-        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
+        # تقرير القيم المُدارة الباقية (مع --debug-mem): شرط «صفر باقٍ» يُفحص على كل بذرة
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT, MEEM_RC_REPORT="1")
         with shadow.report_file() as report:
             env[shadow.ENV] = report.path
             proc = subprocess.run(
@@ -88,6 +89,8 @@ def run_compiler(source, *options):
 WRAP_SEEDS = (1, 15, 21, 35, 42, 49)
 
 MEM_REPORT = re.compile(r"\[ذاكرة\] (?:خانات لم تُحرَّر: (\d+) من (\d+)|كل الخانات حُرّرت \(عددها (\d+)\)|(لم تُنشأ أي خانة))")
+RC_LEAK = re.compile(r"\[ذاكرة\] قيم مُدارة لم تُحرَّر: (\d+) من (\d+) \(([^)]*)\)")
+RC_INTERNAL = "خطأ داخلي في إدارة الذاكرة"
 MEM_ERRORS = {"استعمال": "استعمال مؤشر بعد تحريره", "مزدوج": "تحرير مزدوج"}
 
 
@@ -105,9 +108,16 @@ def memory_mismatch(seed, mem_bug=None):
     out, code, err, findings = run_compiler(source, "--debug-mem")
     if findings:
         return "اختلاف أنواع بين المحلل والمولّد (وضع الظل)"
+    if RC_INTERNAL in err:
+        return "خطأ في عدّ المراجع: " + next(line for line in err.splitlines() if RC_INTERNAL in line)
     if (out, code) != (expected_out, expected_code):
         return f"الناتج أو رمز الخروج يخالف المرجع ({code} والمتوقع {expected_code})"
     if code == 0:
+        # «صفر باقٍ»: برنامج حرّر كل خاناته لا يبقى فيه نص ولا قائمة ولا قاموس (المولّد لا يبني دورات).
+        # خانة تركها البرنامج تُبقي ما فيها حياً، فلا يُفحص الشرط معها.
+        leak = RC_LEAK.search(err)
+        if leak and memory["live"] == 0:
+            return f"قيم مُدارة لم تُحرَّر: {leak.group(1)} من {leak.group(2)} ({leak.group(3)})"
         m = MEM_REPORT.search(err)
         if m is None:
             live, total = 0, 0          # برنامج لم يحجز أي خانة: لا تقرير

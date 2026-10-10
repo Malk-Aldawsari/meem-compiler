@@ -9,12 +9,14 @@
 """
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 
 from .. import ast_nodes, builtin_funcs, codegen
+from . import test_golden
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 INTERNAL = "خطأ داخلي في إدارة الذاكرة"
@@ -126,29 +128,38 @@ class StringSourceInventoryTests(unittest.TestCase):
 class ManagedValueDetectorTests(unittest.TestCase):
     """الكاشف: يعدّ كل قيمة مُدارة أُنشئت، ويذكر ما بقي حياً عند النهاية بموضع إنشائه."""
 
+    # خانة لم تُحرَّر تُبقي القائمة والقاموس اللذين فيها حيّين
     PROGRAM = (
-        'ق = [1, 2]\n'
-        'د = {1: 2}\n'
-        'لكل ع في مدى(0, 3):\n'
-        '    اضف(ق, ع)\n'
-        'اطبع(طول(ق), طول(د))\n'
+        'هيكل علبة:\n'
+        '    ق قائمة[عدد]\n'
+        '    د قاموس[عدد, عدد]\n'
+        'خ = جديد(علبة([1, 2], {1: 2}))\n'
+        'مؤقته = [7]\n'
+        'اطبع(طول(خ.ق), طول(خ.د), طول(مؤقته))\n'
     )
 
     def test_report_counts_live_values_by_kind_and_site(self):
         code, out, err, _ = run_source(self.PROGRAM, report=True)
-        self.assertEqual((code, out), (0, "51\n"))
+        self.assertEqual((code, out), (0, "211\n"))
         self.assertEqual(err, (
-            "[ذاكرة] قيم مُدارة لم تُحرَّر: 2 من 2 (نصوص 0، قوائم 1، قواميس 1)\n"
-            "  سطر 2: قاموس × 1\n"
-            "  سطر 1: قائمة × 1\n"
+            "[ذاكرة] خانات لم تُحرَّر: 1 من 1 (16 بايت)\n"
+            "  سطر 4: مؤشر[هيكل علبة] × 1\n"
+            "[ذاكرة] قيم مُدارة لم تُحرَّر: 2 من 3 (نصوص 0، قوائم 1، قواميس 1)\n"
+            "  سطر 4: قاموس × 1\n"
+            "  سطر 4: قائمة × 1\n"
         ))
 
     def test_report_is_off_unless_requested(self):
-        self.assertEqual(run_source(self.PROGRAM, "--debug-mem")[1:3], ("51\n", ""))
-        self.assertEqual(run_source(self.PROGRAM)[1:3], ("51\n", ""))
+        cells_only = "[ذاكرة] خانات لم تُحرَّر: 1 من 1 (16 بايت)\n  سطر 4: مؤشر[هيكل علبة] × 1\n"
+        self.assertEqual(run_source(self.PROGRAM, "--debug-mem")[1:3], ("211\n", cells_only))
+        self.assertEqual(run_source(self.PROGRAM)[1:3], ("211\n", ""))
 
     def test_program_without_managed_values_reports_nothing(self):
         self.assertEqual(run_source("س = 5\nاطبع(س * 2)\n", report=True)[1:3], ("10\n", ""))
+
+    def test_all_freed_is_one_line(self):
+        code, out, err, _ = run_source('ق = [1, 2]\nن = "ا" .. نص(طول(ق))\nاطبع(ن)\n', report=True)
+        self.assertEqual((code, out, err), (0, "ا2\n", "[ذاكرة] كل القيم المُدارة حُرّرت (عددها 3).\n"))
 
 
 class OwnershipTableTests(unittest.TestCase):
@@ -160,7 +171,7 @@ class OwnershipTableTests(unittest.TestCase):
         classified = set(codegen.OWNERSHIP) | set(codegen.STATEMENT_NODES)
         self.assertEqual(nodes - classified, set(), "أنواع عقد بلا تصنيف ملكية في codegen.OWNERSHIP")
         self.assertEqual(set(codegen.OWNERSHIP) & set(codegen.STATEMENT_NODES), set())
-        kinds = {"value", "static", "place", "fresh", "view", "box", "call"}
+        kinds = {"value", "static", "place", "fresh", "view", "literal", "call"}
         self.assertEqual(set(codegen.OWNERSHIP.values()) - kinds, set())
 
     def test_every_builtin_declares_the_ownership_of_its_result(self):
@@ -173,30 +184,94 @@ class OwnershipTableTests(unittest.TestCase):
         self.assertIn("بلا تصنيف ملكية", out + err)
 
 
-MEMORY_PROGRAMS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs", "ذاكرة")
 ALL_FREED = "[ذاكرة] كل القيم المُدارة حُرّرت"
-# برامج فيها قوائم أو قواميس: حاوياتها (وما فيها) لا تُحرَّر قبل 4د، فلا يُفحص فيها «صفر باقٍ» بعد
-CONTAINERS = "حاويات"
+LEAKED = re.compile(r"\[ذاكرة\] قيم مُدارة لم تُحرَّر: (\d+) من (\d+)")
+EXIT_LINE = re.compile(r"--- exit: (-?\d+) ---")
+
+
+def expected_leaks(path):
+    """
+    الباقي المتوقع من القيم المُدارة عند نهاية برنامج مرجعي: صفر، إلا برنامجاً يبني دورة عمداً أو يترك خانة
+    بلا تحرير (فما فيها يبقى حياً)؛ عدده في ملف بجواره امتداده ‎.leaks
+    """
+    leaks_path = os.path.splitext(path)[0] + ".leaks"
+    if not os.path.exists(leaks_path):
+        return 0
+    with open(leaks_path, encoding="utf-8") as f:
+        return int(f.read().strip())
+
+
+def run_reported(path):
+    """برنامج مرجعي بخياراته وإدخاله، مع --debug-mem وتقرير القيم المُدارة: (رمز الخروج، stderr)."""
+    base = os.path.splitext(path)[0]
+    stdin_data = b""
+    if os.path.exists(base + ".in"):
+        with open(base + ".in", "rb") as f:
+            stdin_data = f.read()
+    options = test_golden.default_options(path)
+    if os.path.exists(base + ".args"):
+        with open(base + ".args", encoding="utf-8") as f:
+            options = [line.strip() for line in f if line.strip()]
+    if "--debug-mem" not in options:
+        options = options + ["--debug-mem"]
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT, **{REPORT_ENV: "1"})
+    proc = subprocess.run([sys.executable, "-m", "my_compiler.main", path] + options, input=stdin_data,
+                          capture_output=True, cwd=PROJECT_ROOT, env=env, timeout=300)
+    return proc.returncode, proc.stderr.decode("utf-8", errors="replace")
+
+
+class NothingLeftAliveTests(unittest.TestCase):
+    """
+    شرط الإغلاق (docs/refcount.md، الباب 7): كل برنامج مرجعي ينتهي طبيعياً لا يبقى فيه نص ولا قائمة ولا
+    قاموس حياً، إلا العدد المعلَّم في ملف ‎.leaks بجواره. وحارس العدّادات في وضع الكشف لا يشتكي في أي برنامج.
+    """
+
+
+def _make_leak_test(path):
+    def test(self):
+        with open(os.path.splitext(path)[0] + ".out", encoding="utf-8") as f:
+            golden_exit = int(EXIT_LINE.search(f.read()).group(1))
+        code, err = run_reported(path)
+        self.assertNotIn(INTERNAL, err)
+        self.assertEqual(code, golden_exit, err)
+        if code != 0:
+            return          # خطأ ترجمة أو تشغيل: لا تقرير (الخروج فوري بلا تحرير)
+        leaked = LEAKED.search(err)
+        self.assertEqual(int(leaked.group(1)) if leaked else 0, expected_leaks(path), err)
+    return test
+
+
+for _path in test_golden.discover_programs():
+    _rel = os.path.splitext(os.path.relpath(_path, test_golden.PROGRAMS_DIR))[0]
+    setattr(NothingLeftAliveTests, "test_" + _rel.replace(os.sep, "__"), _make_leak_test(_path))
 
 
 class ReferenceCountingTests(unittest.TestCase):
-    def run_reported(self, name):
-        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT, **{REPORT_ENV: "1"})
-        proc = subprocess.run(
-            [sys.executable, "-m", "my_compiler.main", os.path.join(MEMORY_PROGRAMS, name), "--debug-mem"],
-            stdin=subprocess.DEVNULL, capture_output=True, cwd=PROJECT_ROOT, env=env, timeout=120)
-        return proc.returncode, proc.stderr.decode("utf-8")
+    def test_every_leaks_file_belongs_to_a_program_that_really_leaks(self):
+        marked = []
+        for root, _dirs, files in os.walk(test_golden.PROGRAMS_DIR):
+            marked += [os.path.join(root, name) for name in files if name.endswith(".leaks")]
+        self.assertTrue(marked)
+        for leaks_path in marked:
+            program = os.path.splitext(leaks_path)[0] + ".م"
+            self.assertTrue(os.path.exists(program), leaks_path)
+            self.assertGreater(expected_leaks(program), 0, leaks_path)
 
-    def test_memory_programs_end_with_nothing_alive(self):
-        names = sorted(n for n in os.listdir(MEMORY_PROGRAMS) if n.endswith(".م"))
-        self.assertTrue(names)
-        for name in names:
-            with self.subTest(program=name):
-                code, err = self.run_reported(name)
-                self.assertEqual(code, 0, err)
-                self.assertNotIn(INTERNAL, err)
-                if CONTAINERS not in name:
-                    self.assertIn(ALL_FREED, err)
+    def test_a_cycle_through_lists_leaks_and_is_reported_with_its_site(self):
+        program = ('هيكل عقدة:\n    اسم نص\n    ابناء قائمة[عقدة] = []\n'
+                   'ن = عقدة("ا" .. نص(1))\nاضف(ن.ابناء, ن)\nاطبع(طول(ن.ابناء))\n')
+        code, out, err, _ = run_source(program, report=True)
+        self.assertEqual((code, out), (0, "1\n"))
+        self.assertIn("قيم مُدارة لم تُحرَّر: 2 من 3 (نصوص 1، قوائم 1، قواميس 0)", err)
+        self.assertIn("سطر 4: قائمة × 1", err)
+
+    def test_deeply_nested_containers_are_freed_without_recursion(self):
+        # خمسة ملايين عقدة متداخلة: التخلي العودي يتجاوز أي مكدس؛ قائمة العمل لا تتأثر بالعمق
+        program = ('هيكل حلقه:\n    رقم عدد\n    التالي قائمة[حلقه] = []\n'
+                   'راس = حلقه(0)\nلكل ع في مدى(1, 5000000):\n    راس = حلقه(ع, [راس])\n'
+                   'راس = حلقه(-1)\nاطبع("تم")\n')
+        code, out, err, _ = run_source(program)
+        self.assertEqual((code, out, err), (0, "تم\n", ""))
 
     def test_released_string_is_really_freed(self):
         # مئة ألف نص مؤقت: الحيّ عند النهاية صفر، وما أُنشئ مئات الآلاف
