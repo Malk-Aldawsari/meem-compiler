@@ -108,7 +108,7 @@ TYPE_DESCRIPTIONS = {
 }
 
 OPERATOR_INFO = {
-    "+": ("arithmetic", "جمع"), "-": ("arithmetic", "طرح أو سالب"), "*": ("arithmetic", "ضرب"),
+    "+": ("arithmetic", "جمع عددين، أو دمج نصين في نص جديد (لا يجمع نوعين مختلفين)"), "-": ("arithmetic", "طرح أو سالب"), "*": ("arithmetic", "ضرب"),
     "/": ("arithmetic", "قسمة"), "%": ("arithmetic", "باقي القسمة"),
     "==": ("comparison", "يساوي"), "!=": ("comparison", "لا يساوي"), "<": ("comparison", "أصغر من"),
     ">": ("comparison", "أكبر من"), "<=": ("comparison", "أصغر من أو يساوي"),

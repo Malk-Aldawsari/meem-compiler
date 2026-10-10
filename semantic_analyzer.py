@@ -958,12 +958,26 @@ class SemanticAnalyzer:
         # العمليات الحسابية
         if UNKNOWN in (left_type, right_type):
             return UNKNOWN
+        if op == "+" and "str" in (left_type, right_type):
+            # '+' على نصين يدمجهما في نص جديد. لا تحويل ضمنياً: نص مع أي نوع آخر خطأ، والتحويل صريح.
+            if left_type == right_type:
+                return "str"
+            other = right_type if left_type == "str" else left_type
+            if other in ("int", "float", "bool", "char"):
+                hint = ("حوّل القيمة صراحةً ليصير الطرفان نصين: \"العدد \" + نص(5)   "
+                        "أو افصل القيم بفاصلة داخل اطبع: اطبع(\"العدد \", 5)")
+            else:
+                hint = ("'+' يدمج نصاً مع نص فقط. داخل اطبع افصل القيم بفاصلة: اطبع(\"القيمة \", س)   "
+                        "أو ادمج عنصراً أو حقلاً منها بعد تحويله: \"...\" + نص(م[0])")
+            self.raise_error(
+                f"لا يمكن جمع '{type_to_arabic(left_type)}' و '{type_to_arabic(right_type)}' بـ '+': "
+                "النوعان مختلفان ولا تحويل تلقائياً",
+                node, hint=hint, length=oplen,
+            )
         if not is_numeric(left_type) or not is_numeric(right_type):
             hint = None
             if is_pointer(left_type) or is_pointer(right_type):
                 hint = "لا حسابات على المؤشرات. هل تقصد محتوى(المؤشر)؟"
-            elif op == "+" and "str" in (left_type, right_type):
-                hint = "لدمج النصوص استخدم '..' بدلاً من '+' (مثال: \"أ\" .. \"ب\")."
             elif "bool" in (left_type, right_type):
                 hint = "القيم المنطقية لا تدخل في العمليات الحسابية."
             self.raise_error(
@@ -1413,7 +1427,7 @@ class SemanticAnalyzer:
             if is_pointer(target_type) or is_pointer(val_type):
                 hint = "لا حسابات على المؤشرات. هل تقصد محتوى(المؤشر)؟"
             if node.op == "+" and target_type == "str":
-                hint = "لإلحاق نص بآخر استخدم '..' (مثال: س = س .. \"نص\")."
+                hint = "لإلحاق نص بآخر اكتب الإسناد كاملاً: س = س + \"نص\""
             elif "bool" in (target_type, val_type):
                 hint = "القيم المنطقية لا تدخل في العمليات الحسابية."
             elif node.op != "+" and target_type == "str":

@@ -174,12 +174,13 @@ def contains_call(node):
 #    fresh   قيمة جديدة مملوكة (+1): تُسجَّل في مؤقتات الجملة ويُتخلى عنها عند نهايتها
 #    view    هيكل أو مصفوفة مؤقتة تجمع قيماً مستعارة: لا تملك شيئاً
 #    literal حرفيّ بين قوسين: قائمة أو قاموس جديد (fresh)، أو مصفوفة مؤقتة (view) بحسب النوع الذي علّقه المحلل
+#    operator عملية ثنائية: لا قيمة مُدارة فيها إلا '+' على نصين، وناتجها نص جديد (fresh)
 #    call    بحسب المستدعى: دالة مستخدم أو خارجية fresh، والمدمجة بصفتها (Builtin.fresh)
 #  كل نوع عقدة في ast_nodes يجب أن يظهر هنا أو في STATEMENT_NODES (اختبار يفشل إن غاب نوع).
 # ===================================================================
 OWNERSHIP = {
     NumberNode: "value", FloatNode: "value", CharNode: "value", BoolNode: "value", NoneNode: "value",
-    UnaryOpNode: "value", BinaryOpNode: "value",
+    UnaryOpNode: "value", BinaryOpNode: "operator",
     StringNode: "static",
     VarNode: "place", IndexNode: "place", GetFieldNode: "place",
     ConcatNode: "fresh",
@@ -1348,6 +1349,22 @@ class CodeGenerator:
             return tmp
         return b.call(self.copy_fn(t), [val])
 
+    def concat_parts(self, node):
+        """
+        أجزاء تعبير دمج نصوص بترتيب تقييمها، أو None إن لم يكن التعبير دمجاً. للدمج صيغتان بمسار توليد واحد:
+        '..' (ConcatNode، أجزاؤه كما هي)، و'+' على نصين (BinaryOpNode علّق المحلل نوعه نصاً). سلسلة
+        ا + ب + ج تُبسط إلى أجزائها الثلاثة، فتُبنى في نص واحد كما تُبنى ا .. ب .. ج.
+        """
+        if isinstance(node, ConcatNode):
+            return list(node.parts)
+        if isinstance(node, BinaryOpNode) and node.op == "+" and getattr(node, "sem_type", None) == "str":
+            parts = []
+            for side in (node.left, node.right):
+                inner = self.concat_parts(side) if isinstance(side, BinaryOpNode) else None
+                parts.extend(inner if inner is not None else [side])
+            return parts
+        return None
+
     def append_in_place(self, node):
         """
         ن = ن .. ذيل  لمتغير نصي قائم: الذيل يُكتب في نهاية نص المتغير نفسه إن لم يحمله غيره (انظر
@@ -1355,10 +1372,10 @@ class CodeGenerator:
         لا يُطبَّق إن ذُكر المتغير في الذيل، أو إن كان في الذيل استدعاء قد يسند إلى المتغير (فالقيمة التي
         يُلحق بها هي قيمته قبل تقييم الذيل). يرجع صواب إن وُلّدت الجملة.
         """
-        concat = node.value_expr
-        if not isinstance(concat, ConcatNode) or len(concat.parts) < 2:
+        parts = self.concat_parts(node.value_expr)
+        if parts is None or len(parts) < 2:
             return False
-        first, rest = concat.parts[0], concat.parts[1:]
+        first, rest = parts[0], parts[1:]
         name = node.var_name
         if not (isinstance(first, VarNode) and first.name == name and getattr(first, "sem_module", None) is None
                 and self.has_assign_target(name) and self.sem(node, "sem_var_type") == "str"):
@@ -2498,6 +2515,8 @@ class CodeGenerator:
                 kind = "view" if self.symbol_table.contains_struct(node.name) else "fresh"
         if kind == "literal":
             kind = "view" if vtype[0] == "array" else "fresh"
+        elif kind == "operator":
+            kind = "fresh"              # العملية الوحيدة التي تنتج قيمة مُدارة: دمج نصين
         if kind == "fresh":
             return self.own_temp(val, vtype), vtype
         if (kind == "place" and not self.is_aggregate(vtype) and self.is_endangered(node)
@@ -2637,12 +2656,16 @@ class CodeGenerator:
         elif isinstance(node, BinaryOpNode):
             if node.op in ("و", "او"):
                 return self.eval_logical(node)
+            parts = self.concat_parts(node)
+            if parts is not None:
+                # '+' على نصين: مسار الدمج نفسه الذي يسلكه '..'
+                return self.emit_to_string([self.eval_expr(p) for p in parts], node), "str"
             l_val, l_type = self.eval_expr(node.left)
             r_val, r_type = self.eval_expr(node.right)
             return self.apply_bin_op(l_val, l_type, r_val, r_type, node.op, node)
 
         elif isinstance(node, ConcatNode):
-            parts = [self.eval_expr(p) for p in node.parts]
+            parts = [self.eval_expr(p) for p in self.concat_parts(node)]
             return self.emit_to_string(parts, node), "str"
 
         elif isinstance(node, (ArrayNode, ListNode, DictNode)):
