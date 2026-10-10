@@ -217,8 +217,10 @@ class CodeGenerator:
         self._mem_sites = {}            # (سطر جديد، نوع المؤشر) -> عدّاد الخانات الحية من هذا الموضع
         self._mem_total = None
         self._rc_debug = None
-        # تقرير القيم المُدارة الباقية في --debug-mem: يُفعَّل بمتغير بيئة حتى يكتمل التحرير (4د)
-        self.rc_report = debug_mem and bool(os.environ.get("MEEM_RC_REPORT"))
+        # --debug-mem يبلّغ عند النهاية عمّا بقي حياً من القيم المُدارة (نص، قائمة، قاموس) بموضع إنشائه، ولا
+        # يطبع شيئاً إن حُرّرت كلها. MEEM_RC_REPORT يطبع سطر «حُرّرت كلها» أيضاً (للاختبارات).
+        self.rc_report = debug_mem
+        self.rc_report_all = bool(os.environ.get("MEEM_RC_REPORT"))
         # + و - و * والسالب تُفحص وتُنهي البرنامج بخطأ تشغيل عند تجاوز 64 بت؛
         # --wrap-overflow يطفئ الفحص فتلتف القيمة كما في حساب المتمم الثنائي
         self.check_overflow = check_overflow
@@ -1085,7 +1087,9 @@ class CodeGenerator:
         with b.if_then(b.icmp_signed(">", all_total, I64(0))):
             with b.if_else(b.icmp_signed("==", all_live, I64(0))) as (clean, leaked):
                 with clean:
-                    b.call(self.dprintf_fn, [I32(2), text("[ذاكرة] كل القيم المُدارة حُرّرت (عددها %lld).\n"), all_total])
+                    if self.rc_report_all:
+                        b.call(self.dprintf_fn, [I32(2), text("[ذاكرة] كل القيم المُدارة حُرّرت (عددها %lld).\n"),
+                                                 all_total])
                 with leaked:
                     b.call(self.dprintf_fn, [I32(2), text(
                         "[ذاكرة] قيم مُدارة لم تُحرَّر: %lld من %lld (نصوص %lld، قوائم %lld، قواميس %lld)\n"),

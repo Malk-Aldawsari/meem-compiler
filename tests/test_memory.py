@@ -20,7 +20,7 @@ from . import test_golden
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 INTERNAL = "خطأ داخلي في إدارة الذاكرة"
-REPORT_ENV = "MEEM_RC_REPORT"      # يفعّل تقرير القيم المُدارة الباقية (يصير جزءاً من --debug-mem في 4د)
+REPORT_ENV = "MEEM_RC_REPORT"      # مع --debug-mem: يطبع سطر «حُرّرت كلها» أيضاً، لا الباقي وحده
 
 # برنامج يمرّ بكل مصدر لقيمة نص: حرفيّ، دمج، تحويل، قص، تقسيم، دمج قائمة، استبدال، إدخال، قاموس، FFI، نسخ
 ALL_STRING_SOURCES = '''\
@@ -149,10 +149,12 @@ class ManagedValueDetectorTests(unittest.TestCase):
             "  سطر 4: قائمة × 1\n"
         ))
 
-    def test_report_is_off_unless_requested(self):
-        cells_only = "[ذاكرة] خانات لم تُحرَّر: 1 من 1 (16 بايت)\n  سطر 4: مؤشر[هيكل علبة] × 1\n"
-        self.assertEqual(run_source(self.PROGRAM, "--debug-mem")[1:3], ("211\n", cells_only))
+    def test_debug_mem_reports_leaks_and_is_silent_when_all_is_freed(self):
+        # ما بقي حياً يُبلَّغ عنه مع --debug-mem دائماً؛ وسطر «حُرّرت كلها» مع MEEM_RC_REPORT وحده
+        self.assertEqual(run_source(self.PROGRAM, "--debug-mem")[2], run_source(self.PROGRAM, report=True)[2])
         self.assertEqual(run_source(self.PROGRAM)[1:3], ("211\n", ""))
+        clean = 'ق = [1, 2]\nن = "ا" .. نص(طول(ق))\nاطبع(ن)\n'
+        self.assertEqual(run_source(clean, "--debug-mem")[1:3], ("ا2\n", ""))
 
     def test_program_without_managed_values_reports_nothing(self):
         self.assertEqual(run_source("س = 5\nاطبع(س * 2)\n", report=True)[1:3], ("10\n", ""))
