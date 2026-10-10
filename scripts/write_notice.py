@@ -107,6 +107,39 @@ def shared_libraries(bundle, licenses):
     return rows
 
 
+# سلسلة أدوات الربط المضمَّنة (meem build): (العنوان، الرخصة، ملفات رخصتها في toolchain/licenses، ما يدل على وجودها)
+TOOLCHAIN_PARTS = (
+    ("mold (الرابط)", "MIT", ("mold-LICENSE", "mold-LICENSE.third-party"), "mold/mold"),
+    ("musl (مكتبة C الساكنة التي تُربط في الملفات المبنية)", "MIT", ("musl-COPYRIGHT",), "musl/libc.a"),
+    ("libatomic (من GCC، يحتاجها mold)", "GPL-3.0-or-later مع استثناء مكتبات التشغيل لـ GCC",
+     ("libatomic1-copyright.txt",), "mold/lib/libatomic.so.1"),
+)
+
+
+def toolchain_components(bundle, licenses):
+    """مكوّنات سلسلة الربط المضمَّنة ورخصها: [(العنوان، الرخصة، ملفات الرخصة المنسوخة)]؛ فارغة إن لم تُضمَّن."""
+    folder = os.path.join(bundle, "_internal", "my_compiler", "toolchain")
+    found = []
+    if not os.path.isdir(folder):
+        return found
+    versions = {}
+    versions_file = os.path.join(folder, "VERSIONS")
+    if os.path.isfile(versions_file):
+        with open(versions_file, encoding="utf-8") as f:
+            versions = {line.split()[0]: line.strip() for line in f if line.strip()}
+    for title, license_name, files, marker in TOOLCHAIN_PARTS:
+        if not os.path.exists(os.path.join(folder, marker)):
+            continue
+        copied = []
+        for name in files:
+            source = os.path.join(folder, "licenses", name)
+            if os.path.isfile(source):
+                copied.append(copy_text(source, os.path.join(licenses, f"toolchain-{name}")))
+        version = versions.get(title.split()[0], "")
+        found.append((title + (f" — {version}" if version else ""), license_name, copied))
+    return found
+
+
 def main():
     bundle, repo = sys.argv[1], sys.argv[2]
     licenses = os.path.join(bundle, "licenses")
@@ -119,6 +152,7 @@ def main():
                         if os.path.isfile(p)), None)
     own_file = copy_text(own_license, os.path.join(licenses, "meem-LICENSE.txt")) if own_license else None
     libraries = shared_libraries(bundle, licenses)
+    toolchain = toolchain_components(bundle, licenses)
 
     def files(names):
         return "، ".join(f"licenses/{n}" for n in names) if names else "لم يُعثر على نص الرخصة آلياً"
@@ -156,6 +190,15 @@ def main():
         origin = f"من الحزمة {package}" if package else "مصدرها لم يُحدَّد آلياً"
         text = f"licenses/{license_file}" if license_file else "نص الرخصة لم يُنسخ آلياً"
         lines.append(f"   - {name}: {origin}؛ {text}")
+    if toolchain:
+        lines += ["", "6. سلسلة أدوات الربط لـ meem build (في _internal/my_compiler/toolchain):"]
+        for title, license_name, copied in toolchain:
+            lines.append(f"   - {title}")
+            lines.append(f"     الرخصة: {license_name}؛ النص: {files(copied)}")
+        lines += [
+            "   الملف التنفيذي الساكن الذي يبنيه meem build يحوي أجزاء من musl (رخصة MIT: يكفي إبقاء",
+            "   إشعار حقوقها عند توزيع الملف، ونصه في licenses/toolchain-musl-COPYRIGHT).",
+        ]
     lines += [
         "",
         "مكتبة C للنظام (glibc وما معها) غير مضمَّنة: تُستعمل نسخة النظام الذي تعمل عليه الحزمة.",
@@ -168,6 +211,7 @@ def main():
         f.write("\n".join(lines))
 
     missing = [name for name, _package, license_file in libraries if not license_file]
+    missing += [title for title, _license, copied in toolchain if not copied]
     for title, found in (("Python", python_file), ("llvmlite", [n for n in llvmlite_files if "thirdparty" not in n.lower()]),
                          ("LLVM", [n for n in llvmlite_files if "thirdparty" in n.lower()]),
                          ("PyInstaller", pyinstaller_files)):

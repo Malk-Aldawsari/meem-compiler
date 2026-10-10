@@ -14,7 +14,7 @@
 #
 # يلزم للبناء: بايثون 3.10+ مع venv، واتصال بالشبكة أول مرة (pyinstaller و llvmlite من PyPI).
 # متغيرات: PYTHON (المفسّر الذي يُبنى به ويُضمَّن)، LLVMLITE_VERSION و PYINSTALLER_VERSION لتثبيت إصدار بعينه،
-# STRIP=0 لترك مكتبة LLVM بلا تجريد.
+# STRIP=0 لترك مكتبة LLVM بلا تجريد، TOOLCHAIN=0 لحزمة بلا سلسلة الربط (meem build يحتاج عندها مجمّع C للنظام).
 # حزمة سابقة بالاسم نفسه في مجلد الخرج تُستبدل.
 # مُختبَر على لينكس x86-64 وحده. خطوات ويندوز وماك في docs/bundle.md، غير مُختبَرة.
 set -euo pipefail
@@ -63,6 +63,13 @@ for module in "${EXCLUDES[@]}"; do EXCLUDE_ARGS+=(--exclude-module "$module"); d
 # مجلد عمل جديد لكل بناء (لا يُعاد استعمال ناتج قديم)
 STAGE="$(mktemp -d "$WORK/pyi-XXXXXX")"
 
+# سلسلة أدوات الربط لـ meem build (لينكس x86-64): تُجلب بإصداراتها المثبَّتة وتُضمَّن كما هي
+TOOLCHAIN_ARGS=()
+if [ "$OS-$ARCH" = "linux-x86_64" ] && [ "${TOOLCHAIN:-1}" = 1 ]; then
+    "$HERE/fetch-toolchain.sh"
+    TOOLCHAIN_ARGS=(--add-data "$REPO/build/toolchain${DATA_SEP}my_compiler/toolchain")
+fi
+
 # هوية البناء تُضمَّن في الحزمة: meem --version يحملها (0.4.0+35c346d، ومع شجرة معدَّلة ‎.dirty)
 COMMIT="$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo "")"
 DIRTY=false
@@ -73,6 +80,7 @@ printf '{"commit": "%s", "dirty": %s}\n' "$COMMIT" "$DIRTY" > "$STAGE/build_info
     --paths "$(dirname "$REPO")" \
     --add-data "$REPO/stdlib${DATA_SEP}my_compiler/stdlib" \
     --add-data "$STAGE/build_info.json${DATA_SEP}my_compiler" \
+    "${TOOLCHAIN_ARGS[@]}" \
     --collect-binaries llvmlite \
     "${EXCLUDE_ARGS[@]}" \
     "$HERE/bundle_entry.py"

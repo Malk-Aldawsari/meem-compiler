@@ -13,7 +13,9 @@
      ولا أي ملف آخر. هذا اختبار الاستقلال الحقيقي. (يُتجاوز بـ --no-sandbox أو إن لم يوجد bwrap.)
   4. ما لا تغطيه البرامج المرجعية: المكدس الكبير، --emit-ir بصوره، --overlay، --debug-mem، متغيرات البيئة
      MEEM_PATH و MEEM_STDLIB و MEEM_RC_REPORT، وأوامر الأدوات.
-  5. الرخص: لكل مكتبة مضمَّنة فعلاً سطر في NOTICE يشير إلى ملف رخصة، وكل ملف يشير إليه NOTICE موجود وغير
+  5. meem build: ملف ساكن مستقل يطابق التشغيل المباشر؛ كل البرامج المرجعية مبنيةً؛ والبناء داخل حاوية بلا gcc
+     والتشغيل في حاوية فارغة تماماً. (يُتجاوز بـ --no-build.)
+  5ب. الرخص: لكل مكتبة مضمَّنة فعلاً سطر في NOTICE يشير إلى ملف رخصة، وكل ملف يشير إليه NOTICE موجود وغير
      فارغ، ورخص بايثون و llvmlite و LLVM و PyInstaller حاضرة.
   6. لم يُكتب شيء داخل مجلد الحزمة: قائمة ملفاتها (الحجم وزمن التعديل) قبل وبعد متطابقة.
   7. الأزمنة: بدء «مرحبا» و --check لملف متوسط ولملف يستورد وحدة، للحزمة ولمجمّع هذه الشجرة.
@@ -69,9 +71,18 @@ def listing(folder):
     return found
 
 
-def golden_suite(command):
-    """يشغّل اختبارات النواتج المرجعية بأمر مجمّع خارجي؛ يرجع (نجح؟، سطر الخلاصة، الفاشلة)."""
+def golden_suite(command, build=False, run_prefix=None, tmpdir=None):
+    """
+    يشغّل اختبارات النواتج المرجعية بأمر مجمّع خارجي؛ يرجع (نجح؟، سطر الخلاصة، الفاشلة).
+    build: كل برنامج يُبنى ملفاً تنفيذياً بـ meem build ثم يُشغَّل الملف (بالأمر run_prefix إن ذُكر).
+    """
     env = dict(os.environ, MEEM_COMMAND=json.dumps(command), PYTHONPATH=PROJECT_ROOT, PYTHONDONTWRITEBYTECODE="1")
+    if build:
+        env["MEEM_BUILD"] = "1"
+    if run_prefix:
+        env["MEEM_RUN_PREFIX"] = json.dumps(run_prefix)
+    if tmpdir:
+        env["TMPDIR"] = tmpdir
     proc = subprocess.run([sys.executable, "-m", "unittest", "my_compiler.tests.test_golden"],
                           capture_output=True, env=env, cwd=PROJECT_ROOT, timeout=3600)
     text = proc.stderr.decode("utf-8", "replace")
@@ -80,8 +91,23 @@ def golden_suite(command):
     return proc.returncode == 0, f"{ran.group(1) if ran else '?'} برنامجاً", failed
 
 
-def sandbox_command(bundle):
-    """أمر يشغّل الحزمة داخل حاوية لا ترى من النظام إلا مكتبة C والبرامج المرجعية (للقراءة فقط)."""
+def empty_sandbox(shared):
+    """
+    حاوية ليس فيها من النظام **شيء**: لا مكتبة C، لا صدفة، لا بايثون، لا رابط؛ فقط مجلد العمل shared.
+    الملف التنفيذي الساكن يجب أن يعمل فيها.
+    """
+    bwrap = shutil.which("bwrap")
+    if not bwrap:
+        return None
+    return [bwrap, "--unshare-all", "--die-with-parent", "--clearenv", "--setenv", "PATH", CLEAN_ENV["PATH"],
+            "--bind", shared, shared, "--proc", "/proc", "--dev", "/dev"]
+
+
+def sandbox_command(bundle, shared=None):
+    """
+    أمر يشغّل الحزمة داخل حاوية لا ترى من النظام إلا مكتبة C والبرامج المرجعية (للقراءة فقط).
+    shared: مجلد عمل يُرى داخلها بمساره نفسه (للكتابة)، لتخرج منه الملفات المبنية.
+    """
     bwrap = shutil.which("bwrap")
     if not bwrap:
         return None
@@ -90,6 +116,8 @@ def sandbox_command(bundle):
                "--ro-bind", bundle, "/opt/meem", "--ro-bind", PROGRAMS, PROGRAMS,
                "--ro-bind", os.path.realpath(LOADER), LOADER,
                "--tmpfs", "/tmp", "--proc", "/proc", "--dev", "/dev", "--chdir", "/tmp"]
+    if shared:
+        command += ["--bind", shared, shared, "--setenv", "TMPDIR", shared]
     for name in SYSTEM_LIBRARIES:
         command += ["--ro-bind", os.path.realpath(os.path.join(LIB_DIR, name)), os.path.join(LIB_DIR, name)]
     if os.path.isdir(C_LOCALE):
@@ -207,6 +235,15 @@ def license_checks(bundle):
             unlicensed.append(name)
     report(not unlicensed, f"لكل مكتبة مضمَّنة سطر في NOTICE برخصتها ({len(bundled)} مكتبة)", "، ".join(unlicensed))
 
+    toolchain = os.path.join(bundle, "_internal", "my_compiler", "toolchain")
+    if os.path.isdir(toolchain):
+        parts = {"mold": "mold/mold", "musl": "musl/libc.a", "libatomic": "mold/lib/libatomic.so.1"}
+        unlicensed_tools = [name for name, marker in parts.items()
+                            if os.path.exists(os.path.join(toolchain, marker))
+                            and not re.search(rf"- {name}.*\n\s+الرخصة: [^\n]*النص: licenses/\S+", notice)]
+        report(not unlicensed_tools, "لكل أداة ربط مضمَّنة (mold، musl، libatomic) رخصتها في NOTICE",
+               "، ".join(unlicensed_tools))
+
     components = {"Python": r"1\. Python.*?النص: licenses/\S+", "llvmlite": r"2\. llvmlite.*?النص: licenses/\S+",
                   "LLVM": r"3\. LLVM.*?النص: licenses/\S+", "PyInstaller": r"4\. PyInstaller.*?النص: licenses/\S+"}
     lacking = [title for title, pattern in components.items() if not re.search(pattern, notice, re.S)]
@@ -216,6 +253,81 @@ def license_checks(bundle):
     listed = set(referenced)
     extra = sorted(set(os.listdir(os.path.join(bundle, "licenses"))) - listed)
     report(not extra, "لا ملف في licenses/ لا يشير إليه NOTICE", "، ".join(extra))
+
+
+def build_checks(exe, bundle, work, sandbox_wanted):
+    """meem build من الحزمة: الملف الناتج مستقل، يطابق التشغيل المباشر، ويُبنى ويعمل بلا أي أداة من النظام."""
+    def write(name, text):
+        path = os.path.join(work, name)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return path
+
+    toolchain = os.path.join(bundle, "_internal", "my_compiler", "toolchain")
+    report(os.path.isfile(os.path.join(toolchain, "mold", "mold")) and os.path.isfile(os.path.join(toolchain, "musl", "libc.a")),
+           "سلسلة الربط مضمَّنة في الحزمة (mold و musl)")
+
+    hello = write("بناء_مرحبا.م", 'اطبع("مرحبا من ملف مستقل")\n')
+    out = os.path.join(work, "مرحبا_مبني")
+    started = time.perf_counter()
+    code, text, err = run([exe, "build", hello, "-o", out, "--json"])
+    elapsed = time.perf_counter() - started
+    info = json.loads(text)["build"] if code == 0 else None
+    report(code == 0 and info["static"] is True and bundle in info["linker"],
+           "meem build ببيئة فارغة: ربط ساكن بالرابط المضمَّن", (text + err).strip()[-200:])
+    if code == 0:
+        size = os.path.getsize(out)
+        ran = run([out])
+        report(ran[:2] == (0, "مرحبا من ملف مستقل\n"), f"الملف الناتج يعمل ({size / 1024:.0f} ك.ب، البناء {elapsed:.2f} ث)")
+        described = subprocess.run(["file", out], capture_output=True).stdout.decode("utf-8", "replace")
+        report("statically linked" in described, "الملف ساكن: لا يعتمد على أي مكتبة", described.strip()[-120:])
+
+    # رمز الخروج وخطأ التشغيل والإدخال والمكدس الكبير، كالتشغيل المباشر
+    program = write("بناء_سلوك.م", (
+        "داله نزول(ن عدد) عدد:\n    اذا ن == 0:\n        ارجع 0\n    ارجع 1 + نزول(ن - 1)\n"
+        'اسم = اقرأ("")\nاطبع("اهلا ", اسم, " ", نزول(90000))\nس = 0\nاطبع(1 / س)\n'))
+    direct = run([exe, program], stdin="زيد\n".encode("utf-8"))
+    built_path = os.path.join(work, "سلوك_مبني")
+    code, text, err = run([exe, "build", program, "-o", built_path])
+    built = run([built_path], stdin="زيد\n".encode("utf-8")) if code == 0 else (code, text, err)
+    report(code == 0 and built == direct and direct[0] == 3,
+           "المخرجات و stdin ورمز الخروج 3 وخطأ التشغيل تطابق التشغيل المباشر", str(built)[:200])
+
+    # ملف كائني فقط، وربط حركي بمكتبات النظام بلا ملفات تطوير
+    code, text, err = run([exe, "build", hello, "--emit-obj", "-o", os.path.join(work, "كائن")])
+    report(code == 0 and os.path.getsize(os.path.join(work, "كائن.o")) > 500, "--emit-obj", (text + err)[-200:])
+    dynamic = os.path.join(work, "حركي")
+    code, text, err = run([exe, "build", hello, "-o", dynamic, "--dynamic"])
+    report(code == 0 and run([dynamic])[:2] == (0, "مرحبا من ملف مستقل\n"),
+           "--dynamic: ربط حركي بمكتبة C للنظام بلا gcc ولا ملفات تطوير", (text + err)[-200:])
+
+    # مكتبة C خارج libc: حركي تلقائياً، و--static معها خطأ واضح
+    if any(os.path.exists(os.path.join(folder, "libz.so.1")) for folder in (LIB_DIR, "/usr/lib/x86_64-linux-gnu")):
+        zlib = write("بناء_زد.م", 'خارجي "z" داله نسخة_زد() نص باسم "zlibVersion"\nاطبع(نسخة_زد() != لاشيء)\n')
+        zout = os.path.join(work, "زد_مبني")
+        code, text, err = run([exe, "build", zlib, "-o", zout, "--json"], env=dict(CLEAN_ENV, PATH="/sbin:/usr/sbin"))
+        info = json.loads(text)["build"] if code == 0 else None
+        report(code == 0 and info["static"] is False and run([zout])[:2] == (0, "صواب\n"),
+               "مكتبة C خارج libc (zlib): تُربط حركياً بالنظام", (text + err)[-200:])
+        code, text, err = run([exe, "build", zlib, "-o", zout, "--static"], env=dict(CLEAN_ENV, PATH="/sbin:/usr/sbin"))
+        report(code == 2 and "فلا يُربط ساكناً" in text, "--static مع مكتبة خارجية: خطأ ترجمة يشرح")
+
+    # كل البرامج المرجعية: تُبنى ثم يُشغَّل الملف
+    ok, summary, failed = golden_suite([exe], build=True)
+    report(ok, f"كل البرامج المرجعية مبنيةً تطابق المرجع ({summary})", "، ".join(failed[:6]))
+
+    # الاستقلال: البناء داخل حاوية ليس فيها إلا الحزمة ومكتبة C، والتشغيل في حاوية ليس فيها شيء
+    shared = os.path.join(work, "مشترك")
+    os.makedirs(shared)
+    inside = sandbox_command(bundle, shared) if sandbox_wanted else None
+    empty = empty_sandbox(shared) if sandbox_wanted else None
+    if inside is None or empty is None:
+        print("  تُجووز البناء داخل الحاوية (لا bwrap، أو طُلب تجاوزه)")
+        return
+    code, text, err = run(empty + ["/bin/sh", "-c", "true"])
+    report(code != 0, "حاوية التشغيل فارغة (لا صدفة ولا مكتبة C)")
+    ok, summary, failed = golden_suite(inside, build=True, run_prefix=empty, tmpdir=shared)
+    report(ok, f"بناء داخل الحاوية (بلا gcc) وتشغيل في حاوية فارغة: يطابق المرجع ({summary})", "، ".join(failed[:6]))
 
 
 def best_time(command, env, cwd, reps=9):
@@ -288,7 +400,13 @@ def main():
             print("\n4) ما لا تغطيه البرامج المرجعية")
             feature_checks(exe, bundle, work)
 
-            print("\n5) الرخص")
+            print("\n5) الملف التنفيذي المستقل: meem build")
+            if "--no-build" in options:
+                print("  تُجووز (طُلب)")
+            else:
+                build_checks(exe, bundle, work, "--no-sandbox" not in options)
+
+            print("\n5ب) الرخص")
             license_checks(bundle)
 
             print("\n6) لا كتابة داخل مجلد الحزمة")
