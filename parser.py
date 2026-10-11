@@ -48,6 +48,7 @@ class Parser:
         self.errors = []
         self.expression_depth = 0
         self.block_depth = 0
+        self.enclosing_function = None      # اسم الدالة التي يُحلَّل جسمها الآن
 
     # ---------------------------------------------------------------- أدوات
 
@@ -405,10 +406,19 @@ class Parser:
         if tok.type == TOKEN_IDENT and tok.value == "داله":
             sig_hint = "الصيغة: داله الاسم(المعامل النوع, ...) نوع_الإرجاع:"
             t_func = self.consume(TOKEN_IDENT, "داله")
+            if self.enclosing_function is not None:
+                raise self.error(
+                    f"الدوال المتداخلة غير مدعومة: تعريف دالة داخل الدالة '{self.enclosing_function}'", t_func,
+                    hint="عرّف الدالة في المستوى الأعلى من الملف (خارج أي دالة)، ومرّر لها ما تحتاجه معاملات.",
+                )
             func_name_tok, params, ret_type = self.parse_signature(sig_hint)
             self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الدالة؟")
 
-            body = self.parse_block(f"الدالة '{func_name_tok.value}'")
+            self.enclosing_function = func_name_tok.value
+            try:
+                body = self.parse_block(f"الدالة '{func_name_tok.value}'")
+            finally:
+                self.enclosing_function = None
             return FuncDefNode(func_name_tok.value, params, ret_type, body, line=t_func.line, column=t_func.column)
 
         # أمر الإرجاع
