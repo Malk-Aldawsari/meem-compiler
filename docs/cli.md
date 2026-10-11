@@ -44,7 +44,7 @@ meem --version
 meem ملف.م                 ترجمة الملف وتشغيله
 meem --check ملف.م         فحص دون تنفيذ
 meem --fix ملف.م           نسخة بالصيغ الجديدة (ملف_مصحح.م) بجوار الأصل
-meem --version             رقم الإصدار:  meem 0.4.0
+meem --version             رقم الإصدار:  meem 0.5.0
 meem --help                المساعدة كاملة
 ```
 

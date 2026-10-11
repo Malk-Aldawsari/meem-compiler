@@ -34,6 +34,7 @@ from .diagnostics import (
 )
 from .values import get_llvm_type, StringPool, create_utf8_encode_func, dict_header_type, STRUCT_LLVM_TYPES
 from .symbol_table import SymbolTable
+from . import target_os
 from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer, struct_display
 from .builtin_funcs import resolve_builtin, is_range_call
 from .runtime_lib import (
@@ -48,7 +49,7 @@ from .runtime_lib import (
 # أقصى عدد من استدعاءات الدوال المتداخلة قبل خطأ «تجاوز عمق العودية» (بدل انهيار المكدس)
 MAX_CALL_DEPTH = 100000
 # حجم مكدس الخيط الذي يُنفَّذ فيه البرنامج: يتسع لـ MAX_CALL_DEPTH إطاراً بهامش واسع
-PROGRAM_STACK_BYTES = 1 << 30
+PROGRAM_STACK_BYTES = target_os.PROGRAM_STACK_BYTES
 INT64_MIN = -(2 ** 63)
 # فوق هذا العدد من الكتل الأساسية في البرنامج يُترجم بمستوى التحسين 0 (انظر compile_and_run)
 FAST_COMPILE_BLOCK_THRESHOLD = 5000
@@ -351,9 +352,9 @@ class CodeGenerator:
         # ---- دوال C الخارجية
         self.printf = ir.Function(self.module, ir.FunctionType(I32, [I8P], var_arg=True), name="printf")
         self.snprintf = ir.Function(self.module, ir.FunctionType(I32, [I8P, I64, I8P], var_arg=True), name="snprintf")
-        self.dprintf_fn = ir.Function(self.module, ir.FunctionType(I32, [I32, I8P], var_arg=True), name="dprintf")
-        self.fflush_fn = ir.Function(self.module, ir.FunctionType(I32, [I8P]), name="fflush")
-        self.exit_fn = ir.Function(self.module, ir.FunctionType(VOID, [I32]), name="exit")
+        # ما يعتمد على نظام التشغيل (الكتابة على مجرى الأخطاء، التفريغ، الخروج، دالة البدء) في طبقة المنصة
+        self.target = target_os.for_platform()
+        self.target.declare(self)
         self.strcmp = ir.Function(self.module, ir.FunctionType(I32, [I8P, I8P]), name="strcmp")
         self.malloc_fn = ir.Function(self.module, ir.FunctionType(I8P, [I64]), name="malloc")
         self.realloc_fn = ir.Function(self.module, ir.FunctionType(I8P, [I8P, I64]), name="realloc")
@@ -420,12 +421,12 @@ class CodeGenerator:
             args = args()
         if args:
             # الرسالة نفسها صيغة printf لوسائطها (قيمة الفهرس، المفتاح...)
-            self.builder.call(self.fflush_fn, [ir.Constant(I8P, None)])
+            self.target.flush_output(self, self.builder)
             where = f"{self.file_label.replace('%', '%%')}:{line}:{col}" if self.file_label else f"سطر {line}:{col}"
             text = f"[خطأ تشغيل] {where} - {message}\n"
             if source_line is not None:
                 text += "  " + source_line.replace("%", "%%") + "\n"
-            self.builder.call(self.dprintf_fn, [I32(2), pool.get_global_string_ptr(self.builder, text)] + list(args))
+            self.target.error_printf(self, self.builder, [pool.get_global_string_ptr(self.builder, text)] + list(args))
         else:
             # رسالة بلا وسائط (أغلب الفحوص، ومنها كشف التجاوز عند كل عملية حسابية): صيغة واحدة
             # مشتركة، ونص الرسالة وسطر الكود ثوابت مشتركة بين كل المواضع التي تستعملها، فلا
@@ -441,7 +442,7 @@ class CodeGenerator:
             return
         if self.in_imported_code():
             self.builder.call(self.get_user_site_fn(), [])
-        self.builder.call(self.exit_fn, [I32(RUNTIME_ERROR_EXIT_CODE)])
+        self.target.exit_process(self, self.builder, I32(RUNTIME_ERROR_EXIT_CODE))
         self.builder.unreachable()
 
         self.builder.position_at_end(ok_bb)
@@ -462,20 +463,20 @@ class CodeGenerator:
         line, col, message, source, file_name, in_imported = fn.args
         text = lambda t: self.string_pool.get_global_string_ptr(b, t)
         null = ir.Constant(I8P, None)
-        b.call(self.fflush_fn, [null])
+        self.target.flush_output(self, b)
         with_file, without_file, after_head = (fn.append_basic_block(n) for n in ("with_file", "no_file", "head_done"))
         b.cbranch(b.icmp_unsigned("!=", file_name, null), with_file, without_file)
         b.position_at_end(with_file)
-        b.call(self.dprintf_fn, [I32(2), text("[خطأ تشغيل] %s:%d:%d - %s\n"), file_name, line, col, message])
+        self.target.error_printf(self, b, [text("[خطأ تشغيل] %s:%d:%d - %s\n"), file_name, line, col, message])
         b.branch(after_head)
         b.position_at_end(without_file)
-        b.call(self.dprintf_fn, [I32(2), text("[خطأ تشغيل] سطر %d:%d - %s\n"), line, col, message])
+        self.target.error_printf(self, b, [text("[خطأ تشغيل] سطر %d:%d - %s\n"), line, col, message])
         b.branch(after_head)
         b.position_at_end(after_head)
         with_source, done = fn.append_basic_block("with_source"), fn.append_basic_block("done")
         b.cbranch(b.icmp_unsigned("!=", source, null), with_source, done)
         b.position_at_end(with_source)
-        b.call(self.dprintf_fn, [I32(2), text("  %s\n"), source])
+        self.target.error_printf(self, b, [text("  %s\n"), source])
         b.branch(done)
         b.position_at_end(done)
         if self.program is not None and self.program.multi_file:
@@ -485,7 +486,7 @@ class CodeGenerator:
             b.call(self.get_user_site_fn(), [])
             b.branch(exit_bb)
             b.position_at_end(exit_bb)
-        b.call(self.exit_fn, [I32(RUNTIME_ERROR_EXIT_CODE)])
+        self.target.exit_process(self, b, I32(RUNTIME_ERROR_EXIT_CODE))
         b.unreachable()
         self._runtime_fail_fn = fn
         return fn
@@ -548,12 +549,12 @@ class CodeGenerator:
         b.cbranch(b.icmp_unsigned("!=", site, ir.Constant(site.type, None)), show, done)
         b.position_at_end(show)
         field = lambda index: b.load(b.gep(site, [I32(0), I32(index)]))
-        b.call(self.dprintf_fn, [I32(2), text("  موضع الاستدعاء في برنامجك: %s:%d:%d\n"),
+        self.target.error_printf(self, b, [text("  موضع الاستدعاء في برنامجك: %s:%d:%d\n"),
                                  field(2), field(0), field(1)])
         source = field(3)
         b.cbranch(b.icmp_unsigned("!=", source, ir.Constant(I8P, None)), source_bb, done)
         b.position_at_end(source_bb)
-        b.call(self.dprintf_fn, [I32(2), text("  %s\n"), source])
+        self.target.error_printf(self, b, [text("  %s\n"), source])
         b.branch(done)
         b.position_at_end(done)
         b.ret_void()
@@ -1214,15 +1215,15 @@ class CodeGenerator:
         total = [count("total", k) for k in kinds]
         all_live = b.add(b.add(live[0], live[1]), live[2])
         all_total = b.add(b.add(total[0], total[1]), total[2])
-        b.call(self.fflush_fn, [ir.Constant(I8P, None)])
+        self.target.flush_output(self, b)
         with b.if_then(b.icmp_signed(">", all_total, I64(0))):
             with b.if_else(b.icmp_signed("==", all_live, I64(0))) as (clean, leaked):
                 with clean:
                     if self.rc_report_all:
-                        b.call(self.dprintf_fn, [I32(2), text("[ذاكرة] كل القيم المُدارة حُرّرت (عددها %lld).\n"),
+                        self.target.error_printf(self, b, [text("[ذاكرة] كل القيم المُدارة حُرّرت (عددها %lld).\n"),
                                                  all_total])
                 with leaked:
-                    b.call(self.dprintf_fn, [I32(2), text(
+                    self.target.error_printf(self, b, [text(
                         "[ذاكرة] قيم مُدارة لم تُحرَّر: %lld من %lld (نصوص %lld، قوائم %lld، قواميس %lld)\n"),
                         all_live, all_total, *live])
                     b.call(self.runtime("rc_report_sites"), [b.load(g["head"]), all_live])
@@ -2247,7 +2248,7 @@ class CodeGenerator:
         """تقرير الذاكرة عند النهاية الطبيعية للبرنامج (على stderr): ما لم يُحرَّر من الخانات، بموضع إنشائها."""
         b = self.builder
         text = lambda t: self.string_pool.get_global_string_ptr(b, t)
-        b.call(self.fflush_fn, [ir.Constant(I8P, None)])
+        self.target.flush_output(self, b)
         sites = sorted(self._mem_sites.items())
         if not sites:
             return                      # برنامج بلا جديد(): لا تقرير
@@ -2266,11 +2267,11 @@ class CodeGenerator:
         b.cbranch(b.icmp_signed("==", total_live, I64(0)), clean_bb, leak_bb)
 
         b.position_at_end(clean_bb)
-        b.call(self.dprintf_fn, [I32(2), text("[ذاكرة] كل الخانات حُرّرت (عددها %lld).\n"), b.load(self.mem_total())])
+        self.target.error_printf(self, b, [text("[ذاكرة] كل الخانات حُرّرت (عددها %lld).\n"), b.load(self.mem_total())])
         b.branch(done_bb)
 
         b.position_at_end(leak_bb)
-        b.call(self.dprintf_fn, [I32(2), text("[ذاكرة] خانات لم تُحرَّر: %lld من %lld (%lld بايت)\n"),
+        self.target.error_printf(self, b, [text("[ذاكرة] خانات لم تُحرَّر: %lld من %lld (%lld بايت)\n"),
                                  total_live, b.load(self.mem_total()), total_bytes])
         for (file_name, line, type_text), _site, count in live:
             print_bb = self.current_func.append_basic_block("mem_site")
@@ -2278,7 +2279,7 @@ class CodeGenerator:
             b.cbranch(b.icmp_signed(">", count, I64(0)), print_bb, next_bb)
             b.position_at_end(print_bb)
             where = f"{file_name}، سطر {line}" if file_name else f"سطر {line}"
-            b.call(self.dprintf_fn, [I32(2), text(f"  {where}: {type_text}".replace("%", "%%") + " × %lld\n"), count])
+            self.target.error_printf(self, b, [text(f"  {where}: {type_text}".replace("%", "%%") + " × %lld\n"), count])
             b.branch(next_bb)
             b.position_at_end(next_bb)
         b.branch(done_bb)
@@ -3642,63 +3643,6 @@ class CodeGenerator:
 
         return backing_mod, target_machine
 
-    # حجم مكدس خيط البرنامج (كما في التشغيل المباشر): يبلغ حارس عمق العودية حدّه قبل أن يمتلئ
-    STARTUP_C_NAMES = ("setlocale", "isatty", "setvbuf", "pthread_attr_init", "pthread_attr_setstacksize",
-                       "pthread_create", "pthread_join")
-
-    def emit_startup(self, line_buffered=True):
-        """
-        الملف التنفيذي المستقل: دالة main حول دالة البرنامج، تفعل ما يفعله المجمّع (بايثون) قبل التشغيل المباشر،
-        مولَّدةً في الوحدة نفسها (لا مكتبة تشغيل خارجية ولا مفسّر):
-          * تصنيف الحروف UTF-8 إن كانت البيئة بلا لغة (main.use_utf8_ctype).
-          * stdout يُفرَّغ عند كل سطر حين لا يكون طرفية (line_buffer_c_stdout).
-          * البرنامج في خيط بمكدس كبير، فيبلغ حارس عمق العودية حدّه قبل امتلاء المكدس (run_with_big_stack).
-        رمز خروج العملية ما ترجعه دالة البرنامج (0)؛ وخطأ التشغيل يخرج بنفسه بالرمز 3 كما في التشغيل المباشر.
-        """
-        program = self.main_func
-        void_p = I8P
-        thunk = ir.Function(self.module, ir.FunctionType(void_p, [void_p]), name="_meem_thread")
-        thunk.linkage = "internal"
-        b = ir.IRBuilder(thunk.append_basic_block("entry"))
-        b.ret(b.inttoptr(b.zext(b.call(program, []), I64), void_p))
-
-        main = ir.Function(self.module, ir.FunctionType(I32, []), name="main")
-        b = ir.IRBuilder(main.append_basic_block("entry"))
-        text = lambda t: self.string_pool.get_global_string_ptr(b, t)
-        null = ir.Constant(I8P, None)
-        setlocale = self.extern("setlocale", ir.FunctionType(I8P, [I32, I8P]))
-        LC_CTYPE = I32(0)
-        current = b.call(setlocale, [LC_CTYPE, text("")])
-        with b.if_else(b.icmp_unsigned("==", current, null)) as (missing, named):
-            with missing:
-                b.call(setlocale, [LC_CTYPE, text("C.UTF-8")])
-            with named:
-                plain = b.or_(b.icmp_signed("==", b.call(self.strcmp, [current, text("C")]), I32(0)),
-                              b.icmp_signed("==", b.call(self.strcmp, [current, text("POSIX")]), I32(0)))
-                with b.if_then(plain):
-                    b.call(setlocale, [LC_CTYPE, text("C.UTF-8")])
-        if line_buffered:
-            stdout = ir.GlobalVariable(self.module, I8P, name="stdout")
-            isatty = self.extern("isatty", ir.FunctionType(I32, [I32]))
-            setvbuf = self.extern("setvbuf", ir.FunctionType(I32, [I8P, I8P, I32, I64]))
-            with b.if_then(b.icmp_signed("==", b.call(isatty, [I32(1)]), I32(0))):
-                b.call(setvbuf, [b.load(stdout), null, I32(1), I64(0)])     # _IOLBF
-        attr = b.alloca(ir.ArrayType(I64, 16))          # pthread_attr_t (أكبر من حاجتها على glibc و musl)
-        thread = b.alloca(I64)
-        result = b.alloca(void_p)
-        attr_p = b.bitcast(attr, I8P)
-        b.call(self.extern("pthread_attr_init", ir.FunctionType(I32, [I8P])), [attr_p])
-        b.call(self.extern("pthread_attr_setstacksize", ir.FunctionType(I32, [I8P, I64])),
-               [attr_p, I64(PROGRAM_STACK_BYTES)])
-        create = self.extern("pthread_create", ir.FunctionType(
-            I32, [I64.as_pointer(), I8P, thunk.type, I8P]))
-        started = b.call(create, [thread, attr_p, thunk, null])
-        with b.if_then(b.icmp_signed("!=", started, I32(0))):
-            b.ret(b.call(program, []))                  # تعذّر حجز المكدس: في الخيط الحالي كما كان
-        b.call(self.extern("pthread_join", ir.FunctionType(I32, [I64, void_p.as_pointer()])),
-               [b.load(thread), result])
-        b.ret(b.trunc(b.ptrtoint(b.load(result), I64), I32))
-
     def build_object(self, ast_nodes, object_path, decide, emit_ir_path=None, line_buffered=True):
         """
         يترجم البرنامج إلى ملف كائني يُربط في ملف تنفيذي مستقل (meem build). decide(مكتبات C التي تطلبها
@@ -3711,7 +3655,7 @@ class CodeGenerator:
             if library and library not in libraries:
                 libraries.append(library)
         chosen = decide(libraries)
-        self.emit_startup(line_buffered)
+        self.target.emit_startup(self, self.main_func, line_buffered)
         self.check_extern_symbols()             # الرمز المفقود خطأ ترجمة بموضعه في المصدر، لا خطأ ربط
         backing_mod, target_machine = self.finish_module(
             emit_ir_path, triple=chosen.get("triple"), reloc="pic", module_asm=chosen.get("module_asm"))

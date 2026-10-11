@@ -202,7 +202,7 @@ def build_identity():
 
 
 def build_version():
-    """رقم الإصدار مع ما يميّز هذا البناء: 0.4.0+35c346d، ومع شجرة معدَّلة 0.4.0+35c346d.dirty"""
+    """رقم الإصدار مع ما يميّز هذا البناء: 0.5.0+35c346d، ومع شجرة معدَّلة 0.5.0+35c346d.dirty"""
     from . import __version__
     commit, dirty = build_identity()
     if not commit:

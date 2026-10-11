@@ -217,17 +217,17 @@ def _build_rc_report_sites(cg):
         file_name = field(first, 3)
         with b.if_else(b.icmp_unsigned("!=", file_name, ir.Constant(I8P, None))) as (with_file, without):
             with with_file:
-                b.call(cg.dprintf_fn, [I32(2), text("  %s، سطر %d: %s × %lld\n"),
+                cg.target.error_printf(cg, b, [text("  %s، سطر %d: %s × %lld\n"),
                                        file_name, field(first, 4), name, b.load(run)])
             with without:
-                b.call(cg.dprintf_fn, [I32(2), text("  سطر %d: %s × %lld\n"), field(first, 4), name, b.load(run)])
+                cg.target.error_printf(cg, b, [text("  سطر %d: %s × %lld\n"), field(first, 4), name, b.load(run)])
         b.store(b.add(b.load(lines), I64(1)), lines)
         b.store(b.add(b.load(listed), b.load(run)), listed)
 
     f.while_(more, show)
     rest = b.sub(live, b.load(listed))
     f.if_(b.icmp_signed(">", rest, I64(0)),
-          lambda: b.call(cg.dprintf_fn, [I32(2), text("  … و%lld أخرى\n"), rest]))
+          lambda: cg.target.error_printf(cg, b, [text("  … و%lld أخرى\n"), rest]))
     b.ret_void()
     return f.fn
 
@@ -247,9 +247,9 @@ def _build_str_alloc(cg):
 def _rc_internal_error(cg, b, message):
     """خطأ في عدّ المراجع نفسه (لا في برنامج المستخدم): يظهر في وضع الكشف وحده."""
     text = cg.string_pool.get_global_string_ptr(b, "[خطأ داخلي في إدارة الذاكرة] سطر %d: " + message + "\n")
-    b.call(cg.fflush_fn, [ir.Constant(I8P, None)])
-    b.call(cg.dprintf_fn, [I32(2), text, b.load(cg.rc_debug_globals()["line"])])
-    b.call(cg.exit_fn, [I32(1)])
+    cg.target.flush_output(cg, b)
+    cg.target.error_printf(cg, b, [text, b.load(cg.rc_debug_globals()["line"])])
+    cg.target.exit_process(cg, b, I32(1))
     b.unreachable()
 
 
@@ -388,9 +388,7 @@ def _build_str_foreign(cg):
 
 def usable_size_fn(cg):
     """دالة مكتبة C التي تعطي الحجم الفعلي لكتلة محجوزة (سعة النص للإلحاق في المكان)."""
-    import sys
-    name = {"darwin": "malloc_size", "win32": "_msize"}.get(sys.platform, "malloc_usable_size")
-    return cg.extern(name, ir.FunctionType(I64, [I8P]))
+    return cg.target.usable_size(cg)
 
 
 def _build_str_grow(cg):
@@ -626,9 +624,9 @@ def _build_str_check(cg):
 
     def fail(message):
         def emit():
-            b.call(cg.fflush_fn, [ir.Constant(I8P, None)])
-            b.call(cg.dprintf_fn, [I32(2), text("[خطأ داخلي في إدارة الذاكرة] سطر %d: " + message + "\n"), line])
-            b.call(cg.exit_fn, [I32(1)])
+            cg.target.flush_output(cg, b)
+            cg.target.error_printf(cg, b, [text("[خطأ داخلي في إدارة الذاكرة] سطر %d: " + message + "\n"), line])
+            cg.target.exit_process(cg, b, I32(1))
             b.unreachable()
         return emit
 

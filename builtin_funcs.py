@@ -293,7 +293,7 @@ class Read(Builtin):
                 prompt = cg.own_temp(cg.emit_to_string(parts, node), "str")     # نص مؤقت: يُتخلى عنه بنهاية الجملة
             b.call(cg.printf, [cg.string_pool.get_global_string_ptr(b, "%s"), prompt])
         # نُفرغ المخرجات أولاً كي تظهر الرسالة (وكل ما طُبع قبلها) قبل انتظار الإدخال
-        b.call(cg.fflush_fn, [ir.Constant(I8P, None)])
+        cg.target.flush_output(cg, b)
         return b.call(cg.get_read_line_fn(), []), "str"
 
 

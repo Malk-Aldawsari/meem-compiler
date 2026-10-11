@@ -17,9 +17,9 @@
 
 ```
 $ meem --version
-meem 0.4.0+35c346d
+meem 0.5.0+35c346d
 $ meem --version --json
-{"name": "meem", "version": "0.4.0", "build": "0.4.0+35c346d", "commit": "35c346d5dd27…", "dirty": false, "contract": 1, "language_info": 2, "check_json": 2, "python": "...", "llvmlite": "...", "bundled": false}
+{"name": "meem", "version": "0.5.0", "build": "0.5.0+35c346d", "commit": "35c346d5dd27…", "dirty": false, "contract": 1, "language_info": 2, "check_json": 2, "python": "...", "llvmlite": "...", "bundled": false}
 ```
 
 - **`version`**: رقم الإصدار `س.ص.ع` وحده.
