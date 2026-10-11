@@ -412,7 +412,7 @@ class ReferenceCountingTests(unittest.TestCase):
     def test_deleted_dict_entries_are_released_exactly_once(self):
         """المحذوف يُتخلى عنه عند حذفه، لا مرة ثانية عند الرصّ ولا عند إعادة القاموس؛ في كل أوضاع القاموس."""
         counts = set()
-        for mode in ({}, {"MEEM_DICT_SMALL": "0"}, {"MEEM_DICT_IMPL": "linear"}):
+        for mode in ({}, {"MEEM_DICT_SMALL": "0"}, {"MEEM_DICT_SMALL": "1000000000"}):
             with self.subTest(mode=mode):
                 saved = {name: os.environ.get(name) for name in mode}
                 os.environ.update(mode)
@@ -443,6 +443,39 @@ class ReferenceCountingTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(INTERNAL, err)
 
+
+
+    def test_array_inside_a_dict_value_survives_compaction_during_index_evaluation(self):
+        """
+        حدّ معروف (docs/semantics.md): مصفوفة داخل قيمة قاموس، والفهرس استدعاء يحذف ويدرج حتى تُرصّ مدخلات
+        القاموس. أي قيمة تُقرأ (أو أي مدخل يُكتب فيه) غير محدد، لكن الذاكرة سليمة: لا خطأ من الكاشف ولا تسريب،
+        والبرنامج يكمل. يُفحص في مسارَي القاموس.
+        """
+        program = (
+            'هيكل صف:\n    خانات مصفوفة[عدد, 3]\n'
+            'جدول قاموس[عدد, صف] = {}\n'
+            'لكل ع في مدى(0, 40):\n    جدول[ع] = صف([ع, ع + 1, ع + 2])\n'
+            'داله يرص() عدد:\n    عام جدول\n'
+            '    لكل ع في مدى(0, 30):\n        اذا يوجد(جدول, ع):\n            احذف(جدول, ع)\n'
+            '    لكل ع في مدى(100, 130):\n        جدول[ع] = صف([0, 0, 0])\n'
+            '    لكل ع في مدى(100, 130):\n        احذف(جدول, ع)\n'
+            '    ارجع 1\n'
+            'س = جدول[35].خانات[يرص()]\n'                # قراءة: المدخلات تُرصّ أثناء تقييم الفهرس
+            'اطبع(طول(جدول), " ", جدول[35].خانات[1])\n'
+            'جدول[36].خانات[يرص()] = 7\n'                # كتابة: الموضع قد يكون لمدخل آخر
+            'اطبع(طول(جدول))\n'
+        )
+        for mode in ({}, {"MEEM_DICT_SMALL": "0"}, {"MEEM_DICT_SMALL": "1000000000"}):
+            with self.subTest(mode=mode):
+                saved = {name: os.environ.get(name) for name in mode}
+                os.environ.update(mode)
+                try:
+                    code, out, err, _ = run_source(program, report=True)
+                finally:
+                    for name, value in saved.items():
+                        os.environ.pop(name, None) if value is None else os.environ.__setitem__(name, value)
+                self.assertEqual((code, out), (0, "10 36\n10\n"))
+                self.assertRegex(err, r"^\[ذاكرة\] كل القيم المُدارة حُرّرت \(عددها \d+\)\.\n$")
 
 
 if __name__ == "__main__":
