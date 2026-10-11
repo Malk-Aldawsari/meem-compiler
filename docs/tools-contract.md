@@ -190,6 +190,23 @@ meem --check --json ملف.م --overlay مسار=ملف_المحتوى   # مل�
 `identifier_stop_chars`، `keywords`، `compound_keywords`، `types`، `type_forms`، `extern_types`، `constants`،
 `builtins`، `operators`، `punctuation`.
 
+### `features`
+
+أسماء ما يدعمه هذا المجمّع من سطر الأوامر؛ الأداة تتحقق من الاسم قبل استعمال الخيار، فتعمل مع إصدار أقدم.
+كل اسم خيار بلا `--` إلا ما ذُكر:
+
+| الاسم | المعنى |
+|---|---|
+| `check` `json` `stdin` `strict` `fix` `debug-mem` `overlay` `no-ffi` `version` `emit-ir` | الخيار بالاسم نفسه |
+| `list-keywords` `list-types` `list-modules` `list-module` `list-deprecated` | أوامر الوصف |
+| `deny-deprecated` | `--deny-deprecated`، ومعه حقل `deprecated` في التشخيصات (منذ 0.5.0 في القائمة) |
+| `build` | الأمر `meem build` وخرجه `--json` (منذ 0.5.0) |
+| `self-test` | `meem --self-test` (منذ 0.5.0 في القائمة) |
+| `modules` `ffi` | اللغة تدعم الوحدات (`استورد`) والدوال الخارجية (`خارجي`) |
+| `errors-on-stderr` | أخطاء الترجمة في الوضع النصي على stderr (منذ 0.5.0). غيابه: إصدار أقدم يكتبها على stdout |
+
+إضافة اسم ليست كسراً؛ الأسماء لا تُحذف ولا يتغير معناها ضمن رقم `contract` واحد.
+
 ### الكلمات المفتاحية
 
 ```json

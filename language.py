@@ -20,7 +20,9 @@ LANGUAGE_INFO_VERSION = 2      # 2: الوحدات (استورد، باسم، خ
 
 # ما يدعمه سطر الأوامر مما يعتمد عليه المحرر (يتحقق منه قبل استعمال الخيار)
 FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-mem", "modules", "list-module",
-            "ffi", "no-ffi", "version", "list-modules", "list-types", "overlay")
+            "ffi", "no-ffi", "version", "list-modules", "list-types", "overlay",
+            # 0.5.0: الصيغ المهجورة، البناء، الفحص الذاتي، حفظ IR، وأخطاء الترجمة النصية على stderr
+            "deny-deprecated", "list-deprecated", "build", "self-test", "emit-ir", "errors-on-stderr")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في
