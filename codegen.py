@@ -1256,32 +1256,48 @@ class CodeGenerator:
         none_text = self.string_pool.get_global_string_ptr(b, "لاشيء")
         return b.select(b.icmp_unsigned("==", val, ir.Constant(I8P, None)), none_text, val)
 
-    def format_parts(self, parts, node):
-        """صيغة snprintf ووسائطها لدمج قيم مفردة (قيمة، نوع) في نص."""
+    def text_pieces(self, parts, node):
+        """
+        قطع نص مدموج من قيم مفردة: قائمة (مؤشر البايتات، طولها i64) بترتيبها، ومجموع الأطوال. القطع تُنسخ
+        بـ memcpy (لا snprintf: آلة printf تكلّف أضعاف النسخ، وهي في musl أبطأ بمراتب؛ docs/performance.md).
+        النص طوله من رأسه، والعدد الصحيح يُكتب في مخزن على المكدس، والباقي نصوص قصيرة تُقاس بـ strlen.
+        """
         b = self.builder
-        fmt_str = ""
-        args = []
+        strlen = self.extern("strlen", ir.FunctionType(I64, [I8P]))
+        pieces = []
         for val, vtype in parts:
-            if vtype == "str": fmt_str += "%s"; args.append(self.printable_str(val))
-            elif vtype == "int": fmt_str += "%lld"; args.append(val)
-            elif vtype == "float": fmt_str += "%s"; args.append(self.float_text(val))
-            elif vtype == "bool": fmt_str += "%s"; args.append(self.get_bool_str_ptr(val))
-            elif vtype == "char": fmt_str += "%s"; args.append(self.get_char_str_ptr(val))
-            elif vtype == "none": fmt_str += "%s"; args.append(self.string_pool.get_global_string_ptr(b, "لاشيء"))
+            if vtype == "str":
+                pieces.append((self.printable_str(val), b.call(self.runtime("str_piece_len"), [val])))
+            elif vtype == "int":
+                buf = b.bitcast(self.alloca(ir.ArrayType(I8, 24), name="int_text"), I8P)
+                pieces.append((buf, b.call(self.runtime("int_text"), [val, buf])))
+            elif vtype in ("float", "bool", "char", "none"):
+                text = (self.float_text(val) if vtype == "float" else self.get_bool_str_ptr(val) if vtype == "bool"
+                        else self.get_char_str_ptr(val) if vtype == "char"
+                        else self.string_pool.get_global_string_ptr(b, "لاشيء"))
+                pieces.append((text, b.call(strlen, [text])))
             else:
                 raise self.error(f"لا يمكن دمج النوع '{type_to_arabic(vtype)}' مع النصوص", node)
+        total = I64(0)
+        for _text, length in pieces:
+            total = b.add(total, length)
+        return pieces, total
 
-        return self.string_pool.get_global_string_ptr(b, fmt_str), args
+    def write_pieces(self, target, pieces):
+        """ينسخ القطع متتابعة ابتداءً من target ويكتب الصفر المنهي بعدها."""
+        b = self.builder
+        memcpy = self.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64]))
+        at = target
+        for text, length in pieces:
+            b.call(memcpy, [at, text, length])
+            at = b.gep(at, [length])
+        b.store(I8(0), at)
 
     def emit_to_string(self, parts, node):
         """يدمج قيماً مفردة (قيمة، نوع) في نص جديد على الكومة."""
-        fmt_ptr, args = self.format_parts(parts, node)
-        b = self.builder
-        # نحسب الطول المطلوب أولاً ثم نخصص نصاً جديداً على الكومة (بلا حد ولا تداخل بين النتائج)
-        needed = b.sext(b.call(self.snprintf, [ir.Constant(I8P, None), I64(0), fmt_ptr] + args), I64)
-        size = b.add(needed, I64(1))
-        buf_ptr = b.call(self.runtime("str_alloc"), [needed])
-        b.call(self.snprintf, [buf_ptr, size, fmt_ptr] + args)
+        pieces, total = self.text_pieces(parts, node)
+        buf_ptr = self.builder.call(self.runtime("str_alloc"), [total])
+        self.write_pieces(buf_ptr, pieces)
         return buf_ptr
 
     # ===================================================================
@@ -1432,11 +1448,9 @@ class CodeGenerator:
         if mentions(rest) or (self.has_dangerous_call(rest) and not self.is_private_local(first)):
             return False
         parts = [self.eval_expr(part) for part in rest]
-        fmt_ptr, args = self.format_parts(parts, node)
-        b = self.builder
-        tail = b.sext(b.call(self.snprintf, [ir.Constant(I8P, None), I64(0), fmt_ptr] + args), I64)
-        target = b.call(self.runtime("str_grow"), [info["ptr"], tail])
-        b.call(self.snprintf, [target, b.add(tail, I64(1)), fmt_ptr] + args)
+        pieces, tail = self.text_pieces(parts, node)
+        target = self.builder.call(self.runtime("str_grow"), [info["ptr"], tail])
+        self.write_pieces(target, pieces)
         return True
 
     def non_null_str(self, val):
@@ -3501,7 +3515,29 @@ class CodeGenerator:
             self.builder.ret(I32(0))
         self.alloca_builder.branch(self.main_body_bb)
 
-    def finish_module(self, emit_ir_path=None, triple=None, reloc="default", module_asm=None):
+    def optimize_module(self, backing_mod, target_machine, level):
+        """
+        تحسينات LLVM على مستوى IR قبل توليد الكود (القياس في docs/performance.md):
+          * دائماً (المستوى 0، التشغيل المباشر والبناء): تضمين النداءات المعلَّمة، ثم SROA (المتغيرات من الذاكرة
+            إلى مسجِّلات) وتبسيط خفيف. يسرّع الكود المولَّد **ويقصّر** زمن الترجمة (مولّد الكود يستلم تعليمات أقل).
+          * المستوى 1 (meem build -O): مسار O1 الكامل، وفيه تضمين الدوال الصغيرة. أسرع تنفيذاً وأطول ترجمةً.
+        برنامج ضخم جداً (يُولَّد كوده بالمستوى 0) لا يُحسَّن: زمن ترجمته هو الأولى.
+        """
+        if level >= 1:
+            builder = binding.create_pass_builder(target_machine, binding.create_pipeline_tuning_options(speed_level=1))
+            builder.getModulePassManager().run(backing_mod, builder)
+            return
+        passes = binding.create_new_module_pass_manager()
+        if self.needs_inliner:
+            passes.add_always_inliner_pass()
+        if level == 0:
+            passes.add_sroa_pass()
+            passes.add_instruction_combine_pass()
+            passes.add_simplify_cfg_pass()
+        tuning = binding.create_pipeline_tuning_options(speed_level=1)
+        passes.run(backing_mod, binding.create_pass_builder(target_machine, tuning))
+
+    def finish_module(self, emit_ir_path=None, triple=None, reloc="default", module_asm=None, optimize=0):
         """
         يتحقق من IR المولَّد ويجهّزه للترجمة: يرجع (وحدة LLVM، آلة الهدف). triple: هدف غير هذا الجهاز
         (للبناء المتقاطع)؛ reloc: نموذج إعادة التموضع ("pic" لملف كائني يُربط في ملف تنفيذي).
@@ -3535,16 +3571,13 @@ class CodeGenerator:
         # تنفيذاً بنحو النصف)، فلا ينتظر صاحبه ثواني طويلة قبل أن يبدأ برنامجه.
         block_count = sum(len(fn.blocks) for fn in self.module.functions)
         opt_level = 0 if block_count > FAST_COMPILE_BLOCK_THRESHOLD else 2
+        # -1: بلا تحسين IR (التضمين المعلَّم وحده)، للبرنامج الضخم
+        ir_optimization = -1 if opt_level == 0 else optimize
         target_machine = target.create_target_machine(opt=opt_level, reloc=reloc)
         try:
             backing_mod = binding.parse_assembly(ir_text)
             backing_mod.verify()
-            if self.needs_inliner:
-                # تضمين النداءات المعلَّمة وحدها (لا تحسينات أخرى على مستوى IR: زمن الترجمة أولى)
-                tuning = binding.create_pipeline_tuning_options(speed_level=0)
-                passes = binding.create_new_module_pass_manager()
-                passes.add_always_inliner_pass()
-                passes.run(backing_mod, binding.create_pass_builder(target_machine, tuning))
+            self.optimize_module(backing_mod, target_machine, ir_optimization)
         except RuntimeError as e:
             first = str(e).strip().splitlines()
             summary = " | ".join(line.strip() for line in first[:3] if line.strip())
@@ -3556,7 +3589,7 @@ class CodeGenerator:
 
         return backing_mod, target_machine
 
-    def build_object(self, ast_nodes, object_path, decide, emit_ir_path=None, line_buffered=True):
+    def build_object(self, ast_nodes, object_path, decide, emit_ir_path=None, line_buffered=True, optimize=0):
         """
         يترجم البرنامج إلى ملف كائني يُربط في ملف تنفيذي مستقل (meem build). decide(مكتبات C التي تطلبها
         تصريحات «خارجي» المستدعاة) يرجع قرار الربط (build.plan): هدف غير هذا الجهاز، وهل يحمل الملف الكائني
@@ -3571,7 +3604,8 @@ class CodeGenerator:
         self.target.emit_startup(self, self.main_func, line_buffered)
         self.check_extern_symbols()             # الرمز المفقود خطأ ترجمة بموضعه في المصدر، لا خطأ ربط
         backing_mod, target_machine = self.finish_module(
-            emit_ir_path, triple=chosen.get("triple"), reloc="pic", module_asm=chosen.get("module_asm"))
+            emit_ir_path, triple=chosen.get("triple"), reloc="pic", module_asm=chosen.get("module_asm"),
+            optimize=optimize)
         with open(object_path, "wb") as f:
             f.write(target_machine.emit_object(backing_mod))
         return libraries, chosen

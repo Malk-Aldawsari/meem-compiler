@@ -1277,7 +1277,55 @@ def _build_latin_digits(cg):
     return f.fn
 
 
+def _build_str_piece_len(cg):
+    """طول نص بالبايتات كما يُدمج: من رأسه، ولاشيء بطول ما يُعرض به («لاشيء»)."""
+    f = FnBuilder(cg, "_str_piece_len", I64, [I8P])
+    b = f.b
+    s = f.args[0]
+    f.if_(b.icmp_unsigned("==", s, ir.Constant(I8P, None)), lambda: b.ret(I64(len("لاشيء".encode("utf-8")))))
+    b.ret(str_byte_len(b, s))
+    return f.fn
+
+
+def _build_int_text(cg):
+    """
+    يكتب عدداً صحيحاً بأرقامه العشرية في مخزن (24 بايتاً تكفي) ويرجع عدد البايتات، بلا صفر منهٍ. ما تكتبه
+    ‎"%lld"‎ نفسه: إشارة سالب ثم الأرقام. الأرقام تُستخرج من الآخر بالقيمة المطلقة بلا إشارة (فيصح أصغر عدد).
+    """
+    f = FnBuilder(cg, "_int_text", I64, [I64, I8P])
+    b = f.b
+    value, out = f.args
+    negative = b.icmp_signed("<", value, I64(0))
+    rest = f.var(I64, b.select(negative, b.sub(I64(0), value), value))
+    digits = b.alloca(ir.ArrayType(I8, 24))
+    count = f.var(I64, I64(0))
+
+    def step():
+        n = b.load(rest)
+        b.store(b.trunc(b.add(b.urem(n, I64(10)), I64(48)), I8), b.gep(digits, [I32(0), b.load(count)]))
+        b.store(b.add(b.load(count), I64(1)), count)
+        b.store(b.udiv(n, I64(10)), rest)
+
+    step()                                              # الصفر يُكتب رقماً واحداً
+    f.while_(lambda: b.icmp_unsigned("!=", b.load(rest), I64(0)), step)
+    written = f.var(I64, I64(0))
+    f.if_(negative, lambda: (b.store(I8(45), out), b.store(I64(1), written)))
+    remaining = f.var(I64, b.load(count))
+
+    def emit_digit():
+        left = b.sub(b.load(remaining), I64(1))
+        b.store(left, remaining)
+        b.store(b.load(b.gep(digits, [I32(0), left])), b.gep(out, [b.load(written)]))
+        b.store(b.add(b.load(written), I64(1)), written)
+
+    f.while_(lambda: b.icmp_unsigned("!=", b.load(remaining), I64(0)), emit_digit)
+    b.ret(b.load(written))
+    return f.fn
+
+
 RUNTIME_BUILDERS = {
+    "str_piece_len": _build_str_piece_len,
+    "int_text": _build_int_text,
     "rc_alloc": _build_rc_alloc,
     "rc_report_sites": _build_rc_report_sites,
     "str_alloc": _build_str_alloc,
