@@ -1,9 +1,9 @@
 # my_compiler/tests/test_dict_modes.py
 """
-القاموس بكل مساراته (docs/hashmap.md): كل برنامج مرجعي فيه قاموس يُشغَّل، فوق تشغيله المعتاد، بمفتاحَي الاختبار، ويجب أن يطابق الناتج المرجعي نفسه (المخرجات، stderr، رمز الخروج):
+القاموس بكل مساراته (docs/hashmap.md): كل برنامج مرجعي فيه قاموس يُشغَّل، فوق تشغيله المعتاد، بمفتاح الاختبار بقيمتيه، ويجب أن يطابق الناتج المرجعي نفسه (المخرجات، stderr، رمز الخروج):
 
     MEEM_DICT_SMALL=0         جدول التجزئة دائماً، حتى لأصغر قاموس (الشواهد والرصّ في كل قاموس)
-    MEEM_DICT_IMPL=linear     التنفيذ الخطّي المرجعي لكل الأحجام (بحث بالمفاتيح وحذف بالإزاحة، كما قبل المرحلة 5)
+    MEEM_DICT_SMALL=1000000000    بلا جدول أبداً: المسار الخطّي لكل الأحجام (بحث بالمفاتيح وحذف بالإزاحة)
 
 الوضع الافتراضي (عتبة 8) هو ما تشغّله test_golden. البذور العشوائية تُشغَّل بهذه المفاتيح من سطر الأوامر:
     MEEM_DICT_SMALL=0 FUZZ_SEEDS=0-500 python -m unittest my_compiler.tests.test_differential
@@ -16,9 +16,9 @@ from . import test_golden
 
 MODES = (
     ("جدول دائماً", {"MEEM_DICT_SMALL": "0"}),
-    ("خطّي مرجعي", {"MEEM_DICT_IMPL": "linear"}),
+    ("بلا جدول", {"MEEM_DICT_SMALL": "1000000000"}),
 )
-MODE_VARIABLES = ("MEEM_DICT_SMALL", "MEEM_DICT_IMPL")
+MODE_VARIABLES = ("MEEM_DICT_SMALL",)
 
 
 def uses_dict(path):

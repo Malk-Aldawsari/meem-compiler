@@ -16,11 +16,9 @@
 التجزئة حتمية بلا بذرة: القيمة نفسها تعطي التجزئة نفسها في كل تشغيل وعلى كل منصة. لا تقاوم مفاتيح معادية.
 الترتيب المرئي (المرور، الطباعة، النسخ) ترتيب المدخلات، لا علاقة له بالتجزئة.
 
-مفتاحا اختبار، يُقرآن عند الترجمة (للاختبارات وحدها؛ ليسا من واجهة اللغة):
-  MEEM_DICT_SMALL=<ن>    عتبة القاموس الصغير (الافتراضي 8). 0: جدول تجزئة دائماً، حتى لأصغر قاموس.
-  MEEM_DICT_IMPL=linear  التنفيذ الخطّي لكل الأحجام (عتبة لا نهائية): بحث بمقارنة المفاتيح وحذف بالإزاحة، بلا
-                         تجزئة ولا جدول ولا شواهد. هو المرجع الذي يُقارن به الناتج؛ المفتاح يُحذف بعد قبول
-                         المرحلة 5 (والمسار نفسه يبقى: هو القاموس الصغير).
+مفتاح اختبار، يُقرأ عند الترجمة (للاختبارات وحدها؛ ليس من واجهة اللغة):
+  MEEM_DICT_SMALL=<ن>    عتبة القاموس الصغير (الافتراضي 8). 0: جدول تجزئة دائماً، حتى لأصغر قاموس. عدد كبير:
+                         كل قاموس بلا جدول (المسار الخطّي لكل الأحجام)، وهو المرجع الذي يُقارن به الناتج.
 """
 
 import os
@@ -58,13 +56,12 @@ GENERIC_HEADER = ir.LiteralStructType([I8P, I8P, I32, I32, I64.as_pointer(), I32
 
 
 def settings():
-    """(هل التنفيذ خطّي مرجعي، عتبة القاموس الصغير) من مفتاحَي الاختبار."""
-    linear = os.environ.get("MEEM_DICT_IMPL", "").strip().lower() == "linear"
+    """عتبة القاموس الصغير (من مفتاح الاختبار MEEM_DICT_SMALL، أو الافتراضية)."""
     try:
         small = int(os.environ.get("MEEM_DICT_SMALL", SMALL_DEFAULT))
     except ValueError:
         small = SMALL_DEFAULT
-    return linear, max(0, small)
+    return max(0, small)
 
 
 # خطأ يزرعه الاختبار عمداً في عدّ المراجع عند الحذف (tests/test_memory.py)، للتحقق أن الكاشف يلتقطه:
@@ -239,9 +236,7 @@ def build_helpers(cg, key_t, val_t, tag):
     دوال القاموس لزوج (نوع المفتاح، نوع القيمة): new و find و set و lookup و delete. كل دالة تُولَّد عند أول
     طلب لها (helpers["set"])، فالبرنامج لا يدفع زمن ترجمة ما لا يستدعيه.
     """
-    linear, small = settings()
-    if linear:
-        small = 1 << 62             # لا جدول فهارس أبداً
+    small = settings()
     kty, vty = get_llvm_type(key_t), get_llvm_type(val_t)
     hdr = dict_header_type(key_t, val_t)
     hp, kp, vp = hdr.as_pointer(), kty.as_pointer(), vty.as_pointer()
@@ -369,24 +364,22 @@ def build_helpers(cg, key_t, val_t, tag):
             return b.icmp_unsigned("==", b.load(_field(b, h, F_INDEX)), ir.Constant(index_p, None))
 
         def make_room():
-            if not linear:
-                # قاموس صغير يتجاوز العتبة بهذه التوسعة: يصير جدول تجزئة. تُحسب تجزئات مدخلاته (كلها حية:
-                # لا شواهد بلا جدول) قبل أن يبني resize جدول الفهارس منها.
-                def hash_entries():
-                    keys = b.load(_field(b, h, F_KEYS))
-                    cap64 = b.zext(b.load(_field(b, h, F_CAP)), I64)
-                    hashes = b.bitcast(b.call(cg.malloc_fn, [b.mul(cap64, I64(8))]), hashes_p)
-                    b.store(hashes, _field(b, h, F_HASHES))
-                    f.count_loop(b.zext(b.load(_field(b, h, F_USED)), I64),
-                                 lambda i: b.store(emit_hash(cg, b, b.load(b.gep(keys, [i])), key_t), b.gep(hashes, [i])))
+            # قاموس صغير يتجاوز العتبة بهذه التوسعة: يصير جدول تجزئة. تُحسب تجزئات مدخلاته (كلها حية:
+            # لا شواهد بلا جدول) قبل أن يبني resize جدول الفهارس منها.
+            def hash_entries():
+                keys = b.load(_field(b, h, F_KEYS))
+                cap64 = b.zext(b.load(_field(b, h, F_CAP)), I64)
+                hashes = b.bitcast(b.call(cg.malloc_fn, [b.mul(cap64, I64(8))]), hashes_p)
+                b.store(hashes, _field(b, h, F_HASHES))
+                f.count_loop(b.zext(b.load(_field(b, h, F_USED)), I64),
+                             lambda i: b.store(emit_hash(cg, b, b.load(b.gep(keys, [i])), key_t), b.gep(hashes, [i])))
 
-                crossing = b.icmp_unsigned(">", b.mul(b.zext(b.load(_field(b, h, F_CAP)), I64), I64(2)), I64(small))
-                f.if_(b.and_(no_index(), crossing), hash_entries)
+            crossing = b.icmp_unsigned(">", b.mul(b.zext(b.load(_field(b, h, F_CAP)), I64), I64(2)), I64(small))
+            f.if_(b.and_(no_index(), crossing), hash_entries)
             generic = b.bitcast(h, GENERIC_HEADER.as_pointer())
             b.call(resize_fn(cg, small), [generic, cg.sizeof(b, kty), cg.sizeof(b, vty)])
-            if not linear:
-                # الفهارس أُعيد بناؤها (أو أُنشئت): خانة المدخل الجديد وتجزئته تُحسبان من جديد
-                f.if_(b.not_(no_index()), lambda: b.call(locate_fn, [h, key, probe]))
+            # الفهارس أُعيد بناؤها (أو أُنشئت): خانة المدخل الجديد وتجزئته تُحسبان من جديد
+            f.if_(b.not_(no_index()), lambda: b.call(locate_fn, [h, key, probe]))
 
         f.if_(b.icmp_unsigned(">=", b.load(_field(b, h, F_USED)), b.load(_field(b, h, F_CAP))), make_room)
         used = b.load(_field(b, h, F_USED))
@@ -399,14 +392,13 @@ def build_helpers(cg, key_t, val_t, tag):
         cg.emit_retain_slot(b, val_slot, val_t)
         b.store(b.add(used, I32(1)), _field(b, h, F_USED))
         b.store(b.add(b.load(_field(b, h, F_LIVE)), I32(1)), _field(b, h, F_LIVE))
-        if not linear:
-            index = b.load(_field(b, h, F_INDEX))
+        index = b.load(_field(b, h, F_INDEX))
 
-            def enter_index():
-                b.store(b.load(b.gep(probe, [I32(0), I32(1)])), b.gep(b.load(_field(b, h, F_HASHES)), [at]))
-                b.store(used, b.gep(index, [b.load(slot)]))
+        def enter_index():
+            b.store(b.load(b.gep(probe, [I32(0), I32(1)])), b.gep(b.load(_field(b, h, F_HASHES)), [at]))
+            b.store(used, b.gep(index, [b.load(slot)]))
 
-            f.if_(b.icmp_unsigned("!=", index, ir.Constant(index_p, None)), enter_index)
+        f.if_(b.icmp_unsigned("!=", index, ir.Constant(index_p, None)), enter_index)
         b.ret_void()
         return f.fn
 
@@ -443,7 +435,7 @@ def build_helpers(cg, key_t, val_t, tag):
         has_index = b.icmp_unsigned("!=", index, ir.Constant(index_p, None))
 
         def shift():
-            # بلا جدول (قاموس صغير، وهو التنفيذ الخطّي كما كان): ما بعد المحذوف يُزاح مكانه، فلا شواهد
+            # بلا جدول (قاموس صغير): ما بعد المحذوف يُزاح مكانه، فلا شواهد
             memmove = cg.extern("memmove", ir.FunctionType(I8P, [I8P, I8P, I64]))
             following = b.add(entry, I64(1))
             tail = b.sub(b.zext(b.load(_field(b, h, F_USED)), I64), following)
@@ -453,9 +445,6 @@ def build_helpers(cg, key_t, val_t, tag):
             b.store(live, _field(b, h, F_USED))
             b.ret(I1(1))
 
-        if linear:
-            shift()
-            return f.fn
         f.if_(b.not_(has_index), shift)
         # مع الجدول: المدخل يبقى في موضعه شاهداً (لا إزاحة): الحذف ثابت الزمن، وإدراج المفتاح ثانيةً يذهب إلى الآخر
         if planted_fault() != "double":
