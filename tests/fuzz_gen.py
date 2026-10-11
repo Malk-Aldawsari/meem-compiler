@@ -115,8 +115,6 @@ SEPS = [",", " ", "ا", "b", "ab"]
 class Gen:
     def __init__(self, seed):
         self.r = random.Random(seed)
-        self.join_r = random.Random(seed * 2654435761 + 11)     # صيغة الدمج: '+' أو '..'
-        self.plus_joins = self.dots_joins = 0
         self.seed = seed
         self.mem_bug = None         # "مزدوج" / "قراءة" / "كتابة": خطأ ذاكرة مزروع في آخر قسم المؤشرات
         self.vars = {"int": [], "float": [], "bool": [], "str": [], "list": [], "dict": [], "sdict": [],
@@ -240,16 +238,8 @@ class Gen:
         return f"({a} {op} {b})", f"({pa} {pop} {pb})"
 
     def join_text(self, parts):
-        """
-        دمج أجزاء في نص: parts أزواج (تعبير ميم، هل هو نص). نصف المرات بالصيغة الجديدة ('+' على نصوص، وغير
-        النص محوَّل صراحةً بـ نص(...)) ونصفها بالعامل المهجور '..' الذي يحوّل ضمنياً. الصيغتان متكافئتان،
-        والمرجع واحد (cat). الاختيار من مولّد عشوائي خاص كي لا يتغير باقي البرنامج المولَّد للبذرة.
-        """
-        if self.join_r.random() < 0.5:
-            self.plus_joins += 1
-            return "(" + " + ".join(text if is_str else f"نص({text})" for text, is_str in parts) + ")"
-        self.dots_joins += 1
-        return "(" + " .. ".join(text for text, _ in parts) + ")"
+        """دمج أجزاء في نص: parts أزواج (تعبير ميم، هل هو نص). '+' على نصوص، وغير النص محوَّل صراحةً بـ نص(...)."""
+        return "(" + " + ".join(text if is_str else f"نص({text})" for text, is_str in parts) + ")"
 
     def lit_str(self):
         v = self.r.choice(WORDS)

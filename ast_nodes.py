@@ -81,20 +81,6 @@ class UnaryOpNode(ASTNode):
         self.op = op
         self.expr = expr
 
-class ConcatNode(ASTNode):
-    """
-    ا .. ب .. ج  (العامل '..' مهجور؛ انظر language.DEPRECATED_FORMS). للإصلاح الآلي (--fix) تحمل العقدة مواضعها
-    في سطرها: dots أعمدة كل '..'، و spans (بداية، نهاية) كل جزء، و call_arg_of اسم الدالة إن كانت العقدة
-    وسيطاً مباشراً لاستدعاء (لا داخل أقواس ولا داخل تعبير أكبر).
-    """
-    def __init__(self, parts, line=0, column=0, dots=(), spans=()):
-        super().__init__(line, column)
-        self.parts = parts
-        self.dots = list(dots)
-        self.spans = list(spans)
-        self.first_token = None
-        self.call_arg_of = None
-
 class ArrayNode(ASTNode):
     def __init__(self, elements, capacity=None, line=0, column=0):
         super().__init__(line, column)

@@ -82,7 +82,7 @@ class LanguageTableTests(unittest.TestCase):
             self.assertTrue(b["usage"] and b["summary"], f"المدمجة {b['name']} بلا صيغة أو وصف")
         self.assertEqual(described, set(BUILTINS))
         symbols = {op["symbol"] for op in info["operators"]}
-        for symbol in lexer.ASSIGN_OPERATORS + lexer.COMPARE_OPERATORS + (lexer.CONCAT_OPERATOR, "و", "او"):
+        for symbol in lexer.ASSIGN_OPERATORS + lexer.COMPARE_OPERATORS + ("و", "او"):
             self.assertIn(symbol, symbols)
         for op in info["operators"]:
             self.assertTrue(op["description"], f"المعامل {op['symbol']} بلا وصف")
@@ -105,8 +105,8 @@ class LanguageTableTests(unittest.TestCase):
         for b in info["builtins"]:
             expected.add(b["name"])
             expected.update(b["aliases"])
-        # العامل المهجور '..' ما زال في وصف اللغة (المحرر يلوّنه) لكن ملف الاختبار لا يستعمل صيغاً مهجورة
-        expected.update(op["symbol"] for op in info["operators"] if op["symbol"] != "..")
+        expected.update(op["symbol"] for op in info["operators"])
+        self.assertNotIn("..", {op["symbol"] for op in info["operators"]})      # أُلغي في 0.5.0
         expected.add("غير ذلك")
         self.assertEqual(expected - used, set(), "كلمات من اللغة غير مستعملة في programs/كل_اللغة.م")
         self.assertIn("غير ذلك اذا", source)

@@ -23,7 +23,7 @@ import threading
 from llvmlite import ir, binding
 from .ast_nodes import (
     ASTNode, NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
-    VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ConcatNode, ArrayNode,
+    VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ArrayNode,
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode, DerefAssignNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
@@ -183,7 +183,6 @@ OWNERSHIP = {
     UnaryOpNode: "value", BinaryOpNode: "operator",
     StringNode: "static",
     VarNode: "place", IndexNode: "place", GetFieldNode: "place",
-    ConcatNode: "fresh",
     StructInitNode: "view",
     ArrayNode: "literal", ListNode: "literal", DictNode: "literal",
     FuncCallNode: "call",
@@ -1354,12 +1353,9 @@ class CodeGenerator:
 
     def concat_parts(self, node):
         """
-        أجزاء تعبير دمج نصوص بترتيب تقييمها، أو None إن لم يكن التعبير دمجاً. للدمج صيغتان بمسار توليد واحد:
-        '..' (ConcatNode، أجزاؤه كما هي)، و'+' على نصين (BinaryOpNode علّق المحلل نوعه نصاً). سلسلة
-        ا + ب + ج تُبسط إلى أجزائها الثلاثة، فتُبنى في نص واحد كما تُبنى ا .. ب .. ج.
+        أجزاء تعبير دمج نصوص بترتيب تقييمها، أو None إن لم يكن التعبير دمجاً: '+' على نصين (BinaryOpNode علّق
+        المحلل نوعه نصاً). سلسلة ا + ب + ج تُبسط إلى أجزائها الثلاثة، فتُبنى في نص واحد.
         """
-        if isinstance(node, ConcatNode):
-            return list(node.parts)
         if isinstance(node, BinaryOpNode) and node.op == "+" and getattr(node, "sem_type", None) == "str":
             parts = []
             for side in (node.left, node.right):
@@ -1370,7 +1366,7 @@ class CodeGenerator:
 
     def append_in_place(self, node):
         """
-        ن = ن .. ذيل  لمتغير نصي قائم: الذيل يُكتب في نهاية نص المتغير نفسه إن لم يحمله غيره (انظر
+        ن = ن + ذيل  لمتغير نصي قائم: الذيل يُكتب في نهاية نص المتغير نفسه إن لم يحمله غيره (انظر
         runtime_lib._build_str_grow)، فحلقة تبني نصاً بالإلحاق خطّية لا تربيعية. الناتج هو نفسه في كل حال.
         لا يُطبَّق إن ذُكر المتغير في الذيل، أو إن كان في الذيل استدعاء قد يسند إلى المتغير (فالقيمة التي
         يُلحق بها هي قيمته قبل تقييم الذيل). يرجع صواب إن وُلّدت الجملة.
@@ -2684,10 +2680,6 @@ class CodeGenerator:
             l_val, l_type = self.eval_expr(node.left)
             r_val, r_type = self.eval_expr(node.right)
             return self.apply_bin_op(l_val, l_type, r_val, r_type, node.op, node)
-
-        elif isinstance(node, ConcatNode):
-            parts = [self.eval_expr(p) for p in self.concat_parts(node)]
-            return self.emit_to_string(parts, node), "str"
 
         elif isinstance(node, (ArrayNode, ListNode, DictNode)):
             return self.build_literal(node)

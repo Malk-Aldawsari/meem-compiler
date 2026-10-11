@@ -119,12 +119,11 @@ OPERATOR_INFO = {
     "=": ("assignment", "إسناد"), "+=": ("assignment", "زيادة عدد، أو إلحاق نص بنص"), "-=": ("assignment", "إنقاص"),
     "*=": ("assignment", "ضرب وإسناد"), "/=": ("assignment", "قسمة وإسناد"),
     "%=": ("assignment", "باقٍ وإسناد"),
-    "..": ("concat", "دمج القيم في نص (مهجور وسيُلغى: استعمل + على النصوص، والفاصلة داخل اطبع)"),
 }
 
 
 def _operators():
-    symbols = list(lexer.ASSIGN_OPERATORS) + list(lexer.COMPARE_OPERATORS) + [lexer.CONCAT_OPERATOR] + \
+    symbols = list(lexer.ASSIGN_OPERATORS) + list(lexer.COMPARE_OPERATORS) + \
               [s for s in lexer.SINGLE_OPERATORS if s not in ("(", ")")] + ["="]
     out = []
     for symbol in symbols:
@@ -263,9 +262,6 @@ def format_language_text(info):
 #    fix     هل يعيد --fix كتابتها آلياً
 # ===================================================================
 DEPRECATED_FORMS = (
-    {"id": "concat-dots", "title": "عامل الدمج '..' (يُلغى؛ يحل محله '+' على النصوص، والفاصلة داخل اطبع)",
-     "old": "س = \"العدد \" .. 5\nاطبع(\"مج: \" .. 1 + 2)",
-     "new": "س = \"العدد \" + نص(5)\nاطبع(\"مج: \", 1 + 2)", "fix": True},
     {"id": "old-array-definition", "title": "تعريف مصفوفة بالحجم بين قوسين بعد الاسم",
      "old": "م[3] = [1, 2, 3]", "new": "م مصفوفة[عدد, 3] = [1, 2, 3]", "fix": True},
     {"id": "old-array-reassignment", "title": "إعادة إسناد مصفوفة بصيغة تعريفها القديمة",

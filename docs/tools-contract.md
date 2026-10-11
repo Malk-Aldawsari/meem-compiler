@@ -310,9 +310,9 @@ meem --check --json ملف.م --overlay مسار=ملف_المحتوى   # مل�
 
   `fix`: هل يعيد `--fix` كتابتها آلياً. صيغة جديدة تُهجر تُضاف إلى القائمة (إضافة لا كسر)؛ وحين تُحذف صيغة من اللغة
   يخرج معرّفها من القائمة ويصير استعمالها خطأ عادياً بلا `deprecated`.
-- المعرّفات اليوم: `concat-dots` (العامل `..`؛ التفصيل في [strings-and-print.md](strings-and-print.md))،
-  `old-array-definition`، `old-array-reassignment`، `untyped-empty-container`، `untyped-struct-field`،
-  `implicit-zero-field`.
+- المعرّفات اليوم: `old-array-definition`، `old-array-reassignment`، `untyped-empty-container`، `untyped-struct-field`،
+  `implicit-zero-field`. المعرّف `concat-dots` (العامل `..`) خرج من القائمة في 0.5.0: العامل أُلغي واستعماله خطأ
+  لفظي ([strings-and-print.md](strings-and-print.md)).
 - **`--deny-deprecated`** (مع التشغيل ومع `--check`): تشخيصات الصيغ المهجورة تصير `"severity": "error"` ويحتفظ كلٌّ
   بـ`deprecated`، ورمز الخروج 2. التحذيرات الأخرى لا تتأثر.
 

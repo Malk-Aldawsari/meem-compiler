@@ -342,19 +342,6 @@ class ReferenceCountingTests(unittest.TestCase):
         count, out = self.created(program)
         self.assertEqual(out, "اصل1+ذيل\nم2م2!\n")
 
-    def test_plus_on_strings_is_the_same_concatenation_as_two_dots(self):
-        """'+' على نصين يسلك مسار '..': الناتج نفسه، وعدد ما يُنشأ من قيم مُدارة نفسه، ولا شيء يبقى حياً."""
-        template = (
-            'داله ضم(ا نص, ب نص) نص:\n    ارجع ا OP "-" OP ب\n'
-            'س = "ا" OP نص(1)\nص = س\nس = س OP "ب" OP ضم(س, ص)\n'
-            'ن = "" OP نص(0)\nلكل ع في مدى(0, 300):\n    ن = ن OP "ج" OP نص(ع % 7)\n'
-            'اطبع(س, " ", ص, " ", طول(ن), " ", ضم(ن, "") == ن OP "-")\n'
-        )
-        dots = self.created(template.replace("OP", ".."))
-        plus = self.created(template.replace("OP", "+"))
-        self.assertEqual(plus, dots)
-        self.assertEqual(plus[1], "ا1با1-ا1 ا1 601 صواب\n")
-
     def test_compound_append_is_the_in_place_append(self):
         """س += ذيل اختصار لـ س = س + ذيل بالمسار نفسه: خمسمئة إلحاق تكبّر نصاً واحداً، ولا يبقى شيء حياً."""
         loop = 'ن = "" + نص(0)\nلكل ع في مدى(0, 500):\n    ن += "ا"\nاطبع(طول(ن))\n'

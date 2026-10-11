@@ -186,11 +186,10 @@ class CliTests(unittest.TestCase):
         "م[3] = [4, 5, 6]\n"             # 5  old-array-reassignment
         "ق = []\n"                       # 6  untyped-empty-container
         "ن = نقطة(1)\n"                  # 7  implicit-zero-field
-        'اطبع("أ" .. "ب", " ", م, " ", ن.ص, " ", طول(ق))\n'     # 8  concat-dots
+        'اطبع("أ" + "ب", " ", م, " ", ن.ص, " ", طول(ق))\n'
     )
     OLD_FORM_LINES = [(2, "untyped-struct-field"), (3, "untyped-struct-field"), (4, "old-array-definition"),
-                      (5, "old-array-reassignment"), (6, "untyped-empty-container"), (7, "implicit-zero-field"),
-                      (8, "concat-dots")]
+                      (5, "old-array-reassignment"), (6, "untyped-empty-container"), (7, "implicit-zero-field")]
 
     def test_deprecated_forms_are_marked_in_check_json(self):
         old = self.write("مشروع/قديم.م", self.OLD_FORMS)
@@ -199,7 +198,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual((code, result["ok"]), (0, True))
         self.assertEqual([(d["line"], d["deprecated"]) for d in result["diagnostics"]], self.OLD_FORM_LINES)
         self.assertTrue(all(d["severity"] == "warning" for d in result["diagnostics"]))
-        self.assertEqual(result["summary"], {"errors": 0, "warnings": 7, "deprecated": 7})
+        self.assertEqual(result["summary"], {"errors": 0, "warnings": 6, "deprecated": 6})
         # كل صيغة في السجل لها تحذير هنا، وكل معرّف هنا مسجَّل: السجل وما يرصده المحلل متطابقان
         listed = json.loads(self.meem("--list-deprecated", "--json")[1])
         self.assertEqual({d["deprecated"] for d in result["diagnostics"]}, {f["id"] for f in listed["deprecated"]})
@@ -218,7 +217,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual((code, result["ok"]), (2, False))
         self.assertEqual([(d["line"], d["deprecated"], d["severity"]) for d in result["diagnostics"]],
                          [(line, form, "error") for line, form in self.OLD_FORM_LINES])
-        self.assertEqual(result["summary"], {"errors": 7, "warnings": 0, "deprecated": 7})
+        self.assertEqual(result["summary"], {"errors": 6, "warnings": 0, "deprecated": 6})
         code, out, err = self.meem("--deny-deprecated", old)
         self.assertEqual((code, out), (2, ""))                # لم يُنفَّذ شيء
         self.assertIn("تحذير يُعامل كخطأ بسبب الخيار --deny-deprecated", err)

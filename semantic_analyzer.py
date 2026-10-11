@@ -32,7 +32,7 @@ from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
 from .ast_nodes import ASTNode
 from .ast_nodes import (
     NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
-    VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ConcatNode, ArrayNode,
+    VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ArrayNode,
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
@@ -54,7 +54,7 @@ def noun_phrase(n, one, two, few, many):
 # عقد التعابير التي لا فائدة منها كجملة مستقلة
 PURE_EXPRESSION_NODES = (
     NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
-    VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ConcatNode, ArrayNode,
+    VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ArrayNode,
     ListNode, DictNode, GetFieldNode,
 )
 
@@ -83,10 +83,6 @@ class SemanticAnalyzer:
         self.unassigned_reported = set()
         # مواضع الصيغ القديمة مع النوع الذي استُنتج لها؛ يقرؤها fixer.py (الخيار --fix)
         self.fixes = []
-        # إصلاحات '..' (--fix): (الوحدة، السطر، عمود أول '..') -> مجموعة بدائل؛ كل بديل قائمة تعديلات في السطر
-        # ((عمود بداية، عمود نهاية، النص البديل)...) أو نص يشرح لماذا لا تُصلح آلياً. أكثر من بديل للموضع
-        # الواحد (دالة حُلّلت بأنواع مختلفة) يعني أنها لا تُصلح آلياً.
-        self.concat_fixes = {}
         self.struct_defs = []           # (الاسم، تعريفه) لكل هيكل، للفحص الختامي
         self.struct_sites = {}          # اسم الهيكل -> (سطر، عمود) تعريفه الوحيد
         self.forward_structs = set()    # أسماء هياكل المستوى الأعلى التي يجوز ذكرها قبل تعريفها
@@ -222,7 +218,6 @@ class SemanticAnalyzer:
             if isinstance(n, StructDefNode) and all(f.type_expr is not None for f in n.fields)
         }
         if program is None:
-            self.warn_concat_dots(nodes)
             self.analyze_block(nodes)
         else:
             self.program = program
@@ -234,7 +229,6 @@ class SemanticAnalyzer:
             for module in program.modules:
                 self.enter_module(module.key)
                 self.current_scope = self.main_scope
-                self.warn_concat_dots(module.nodes)
                 self.analyze_block(module.nodes)
         self.finalize()
         return self.errors, self.warnings
@@ -1027,70 +1021,6 @@ class SemanticAnalyzer:
                 )
             return expr_type
         return expr_type
-
-    def warn_concat_dots(self, tree):
-        """
-        العامل '..' مهجور (concat-dots): تحذير عند كل ظهور له في الملف، ومنه ما في دوال لم تُستدعَ ولم يُحلَّل
-        جسمها. الرصد نحوي (كل عقدة دمج في الشجرة)؛ والإصلاح الآلي يحتاج الأنواع فيُسجَّل عند التحليل.
-        """
-        if isinstance(tree, (list, tuple)):
-            for item in tree:
-                self.warn_concat_dots(item)
-            return
-        if not isinstance(tree, ASTNode):
-            return
-        if isinstance(tree, ConcatNode) and tree.dots:
-            joined = BUILTINS.get(tree.call_arg_of) if tree.call_arg_of else None
-            if joined is not None and joined.joins_args:
-                hint = f"داخل {tree.call_arg_of} افصل القيم بفاصلة: {tree.call_arg_of}(\"العدد \", 5)"
-            else:
-                hint = "ادمج النصوص بـ '+' وحوّل غير النص صراحةً: \"العدد \" + نص(5)"
-            where = VarNode("..", line=tree.line, column=tree.dots[0])
-            self.warn("العامل '..' مهجور وسيُلغى من اللغة", where, hint=hint + "   (meem --fix يعيد كتابتها)",
-                      length=2, deprecated="concat-dots")
-        for key, value in vars(tree).items():
-            if key != "instances" and isinstance(value, (ASTNode, list, tuple)):
-                self.warn_concat_dots(value)
-
-    def record_concat_fix(self, node, part_types):
-        """ما يكتبه --fix مكان هذا الدمج (انظر concat_fixes)، بحسب موضعه وأنواع أجزائه كما حُلّلت الآن."""
-        if not node.dots or len(node.spans) != len(node.parts):
-            return
-        joined = resolve_builtin(node.call_arg_of, self.current_scope) if node.call_arg_of else None
-        if joined is not None and joined.joins_args:
-            # وسيط مباشر لـ اطبع/اقرأ: الفاصلة تدمج القيم كما يدمجها '..' ولا تحتاج تحويلاً
-            edits = tuple((node.spans[i][1], dots + 2, ",") for i, dots in enumerate(node.dots))
-        elif any(t not in ("str", "int", "float", "bool", "char", "none") for t in part_types):
-            edits = "نوع أحد الأطراف غير معروف هنا، فلا يُعرف هل يلزمه نص(...)"
-        else:
-            # '+' أقوى ربطاً من '..': كل طرف غير نصي يُغلَّف كاملاً بـ نص(...) (الطرف كله، لا أول قيمة فيه)
-            changes = [(dots, dots + 2, "+") for dots in node.dots]
-            for (start, end), part_type in zip(node.spans, part_types):
-                if part_type != "str":
-                    changes += [(start, start, "نص("), (end, end, ")")]
-            edits = tuple(sorted(changes))
-        # المفتاح عمود أول '..': عقدتان متداخلتان قد تبدآن عند العمود نفسه ((ا .. ب) .. ج)
-        key = (self.module.key if self.module is not None else None, node.line, node.dots[0])
-        self.concat_fixes.setdefault(key, set()).add(edits)
-
-    def visit_ConcatNode(self, node):
-        part_types = []
-        for part in node.parts:
-            p_type = self.analyze_value(part)
-            part_types.append(p_type)
-            if is_pointer(p_type) or p_type == "rawptr":
-                self.raise_error(
-                    "لا يمكن دمج مؤشر في نص", part,
-                    hint="ادمج محتوى(المؤشر) لا المؤشر نفسه.",
-                )
-            if is_aggregate_like(p_type):
-                self.raise_error(
-                    f"لا يمكن دمج {type_to_arabic(p_type)} مباشرة مع النصوص",
-                    part,
-                    hint="استخرج عنصراً منها بالفهرس أو الحقل (مثل م[0]) ثم ادمجه، أو اطبعها بـ اطبع(...) مباشرة.",
-                )
-        self.record_concat_fix(node, part_types)
-        return "str"
 
     # -------------------------------------------------------------- الحاويات
 

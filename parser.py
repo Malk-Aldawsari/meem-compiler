@@ -3,12 +3,12 @@
 from .lexer import tokenize, ASSIGN_OPERATORS
 from .tokens import (
     TOKEN_STRING, TOKEN_CHAR, TOKEN_NUMBER, TOKEN_FLOAT,
-    TOKEN_BOOL, TOKEN_NONE, TOKEN_IDENT, TOKEN_OP, TOKEN_PUNCT, TOKEN_CONCAT,
+    TOKEN_BOOL, TOKEN_NONE, TOKEN_IDENT, TOKEN_OP, TOKEN_PUNCT,
     TOKEN_INDENT, TOKEN_DEDENT, TOKEN_NEWLINE
 )
 from .ast_nodes import (
     TypeExpr, NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
-    VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ConcatNode, ArrayNode,
+    VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ArrayNode,
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode, DerefAssignNode,
     GlobalDeclNode, ImportNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
@@ -28,7 +28,6 @@ TOKEN_TYPE_DESC = {
     TOKEN_IDENT: "اسم",
     TOKEN_OP: "عامل أو قوس",
     TOKEN_PUNCT: "رمز",
-    TOKEN_CONCAT: "'..'",
 }
 
 # الجمل المركبة (تنتهي بكتلة) — لا يُفحص ما بعدها على نفس السطر
@@ -651,32 +650,12 @@ class Parser:
         return left
 
     def parse_comparison(self):
-        left = self.parse_concat()
+        left = self.parse_add_sub()
         while self.peek() and self.peek().type == TOKEN_OP and self.peek().value in (">", "<", ">=", "<=", "==", "!="):
             op_tok = self.consume(TOKEN_OP)
-            right = self.parse_concat()
+            right = self.parse_add_sub()
             left = self.binary(left, op_tok, right)
         return left
-
-    def parse_concat(self):
-        first_token = self.pos
-        start = self.peek().column if self.peek() else 0
-        left = self.parse_add_sub()
-        parts = [left]
-        line, col = left.line, left.column
-        spans = [(start, self.tokens[self.pos - 1].end)]
-        dots = []
-        while self.peek() and self.peek().type == TOKEN_CONCAT:
-            dots.append(self.consume(TOKEN_CONCAT).column)
-            start = self.peek().column if self.peek() else 0
-            parts.append(self.parse_add_sub())
-            spans.append((start, self.tokens[self.pos - 1].end))
-
-        if len(parts) == 1:
-            return parts[0]
-        node = ConcatNode(parts, line=line, column=col, dots=dots, spans=spans)
-        node.first_token = first_token
-        return node
 
     def parse_add_sub(self):
         left = self.parse_mul_div()
@@ -732,10 +711,7 @@ class Parser:
                 else:
                     arg_names.append(None)
                     arg_name_positions.append(None)
-                arg_start = self.pos
                 args.append(self.parse_expression())
-                if isinstance(args[-1], ConcatNode) and args[-1].first_token == arg_start and arg_names[-1] is None:
-                    args[-1].call_arg_of = call_name        # وسيط مباشر: ا .. ب هو الوسيط كله
                 if self.is_punct(","):
                     comma_tok = self.consume(TOKEN_PUNCT, ",")
                     if self.is_op(")") or self.is_punct(","):

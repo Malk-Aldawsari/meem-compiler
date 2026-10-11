@@ -3,7 +3,7 @@
 from .tokens import (
     Token, TOKEN_STRING, TOKEN_CHAR, TOKEN_NUMBER,
     TOKEN_FLOAT, TOKEN_BOOL, TOKEN_NONE, TOKEN_IDENT, TOKEN_OP,
-    TOKEN_PUNCT, TOKEN_CONCAT, TOKEN_INDENT, TOKEN_DEDENT, TOKEN_NEWLINE
+    TOKEN_PUNCT, TOKEN_INDENT, TOKEN_DEDENT, TOKEN_NEWLINE
 )
 from .diagnostics import CompilerError, PHASE_LEXICAL
 
@@ -35,7 +35,7 @@ UNSUPPORTED_CHARS = {
 # جداول الرموز: يعمل بها المحلل اللفظي نفسه، ويقرؤها language.py لوصف اللغة للمحرر
 ASSIGN_OPERATORS = ("+=", "-=", "*=", "/=", "%=")
 COMPARE_OPERATORS = ("==", "!=", "<=", ">=")
-CONCAT_OPERATOR = ".."
+REMOVED_CONCAT_OPERATOR = ".."      # أُلغي في 0.5.0: استعماله خطأ لفظي برسالة ترشد إلى البديل
 SINGLE_OPERATORS = ("+", "-", "*", "/", "%", "(", ")", "!", "<", ">")
 PUNCTUATION = ("[", "]", "{", "}", ",", "=", ":", ".")
 # التبويب يساوي هذا العدد من المسافات عند حساب المسافة البادئة
@@ -178,10 +178,13 @@ def tokenize(code):
                 tokens.append(Token(TOKEN_CHAR, raw_content, line=line_num, column=col_num))
                 continue
 
-            if i + 1 < n and line[i:i + 2] == CONCAT_OPERATOR:
-                tokens.append(Token(TOKEN_CONCAT, "..", line=line_num, column=col_num))
-                i += 2
-                continue
+            if i + 1 < n and line[i:i + 2] == REMOVED_CONCAT_OPERATOR:
+                raise lex_error(
+                    "العامل '..' أُلغي من اللغة: استخدم \"+\" بين نصين، أو الفاصلة داخل اطبع",
+                    line_num, col_num,
+                    hint='"العدد " + نص(5)   أو   اطبع("العدد ", 5)',
+                    length=2,
+                )
 
             if i + 1 < n and line[i:i + 2] in COMPARE_OPERATORS:
                 tokens.append(Token(TOKEN_OP, line[i:i + 2], line=line_num, column=col_num))
