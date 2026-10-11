@@ -297,3 +297,73 @@ class TextFromMemory(Internal):
             b.ret(text)
             return f.fn
         return cg.builder.call(_shared(cg, "text_from_memory", build), self.values(cg, node)), "str"
+
+
+@register
+class CheckTextBytes(Internal):
+    names = ("_ذاكرة_فحص_نص",)
+    min_args = max_args = 2
+    wanted = ("rawptr", "int")
+    returns = "int"
+
+    def emit(self, cg, node):
+        def build():
+            """
+            i64(بايتات، عددها): هل هي نص UTF-8 صالح بلا بايت صفري؟ 0 صالح، 1 فيها بايت صفري، 2 ليست UTF-8
+            (بايت بداية غير صالح، تتمة ناقصة، ترميز أطول من اللازم، نصف زوج بديل، أو فوق U+10FFFF).
+            """
+            f = FnBuilder(cg, "_meem_check_text", I64, [I8P, I64])
+            b = f.b
+            data, size = f.args
+            at = f.var(I64, I64(0))
+
+            def byte(offset):
+                return b.zext(b.load(b.gep(data, [offset])), I32)
+
+            def step():
+                i = b.load(at)
+                first = byte(i)
+                f.if_(b.icmp_unsigned("==", first, I32(0)), lambda: b.ret(I64(1)))
+
+                def ascii_byte():
+                    b.store(b.add(i, I64(1)), at)
+
+                is_ascii = b.icmp_unsigned("<", first, I32(0x80))
+                more = f.fn.append_basic_block("multibyte")
+                plain = f.fn.append_basic_block("ascii")
+                after = f.fn.append_basic_block("next")
+                b.cbranch(is_ascii, plain, more)
+                b.position_at_end(plain)
+                ascii_byte()
+                b.branch(after)
+                b.position_at_end(more)
+                two = b.icmp_unsigned("==", b.and_(first, I32(0xE0)), I32(0xC0))
+                three = b.icmp_unsigned("==", b.and_(first, I32(0xF0)), I32(0xE0))
+                four = b.icmp_unsigned("==", b.and_(first, I32(0xF8)), I32(0xF0))
+                extra = b.select(two, I64(1), b.select(three, I64(2), b.select(four, I64(3), I64(0))))
+                f.if_(b.icmp_unsigned("==", extra, I64(0)), lambda: b.ret(I64(2)))
+                f.if_(b.icmp_unsigned(">", b.add(i, extra), b.sub(size, I64(1))), lambda: b.ret(I64(2)))
+                lead_bits = b.select(two, I32(0x1F), b.select(three, I32(0x0F), I32(0x07)))
+                code = f.var(I32, b.and_(first, lead_bits))
+                k = f.var(I64, I64(1))
+
+                def continuation():
+                    nxt = byte(b.add(i, b.load(k)))
+                    f.if_(b.icmp_unsigned("!=", b.and_(nxt, I32(0xC0)), I32(0x80)), lambda: b.ret(I64(2)))
+                    b.store(b.or_(b.shl(b.load(code), I32(6)), b.and_(nxt, I32(0x3F))), code)
+                    b.store(b.add(b.load(k), I64(1)), k)
+
+                f.while_(lambda: b.icmp_unsigned("<=", b.load(k), extra), continuation)
+                point = b.load(code)
+                least = b.select(two, I32(0x80), b.select(three, I32(0x800), I32(0x10000)))
+                bad = b.or_(b.icmp_unsigned("<", point, least), b.icmp_unsigned(">", point, I32(0x10FFFF)))
+                surrogate = b.and_(b.icmp_unsigned(">=", point, I32(0xD800)), b.icmp_unsigned("<=", point, I32(0xDFFF)))
+                f.if_(b.or_(bad, surrogate), lambda: b.ret(I64(2)))
+                b.store(b.add(b.add(i, extra), I64(1)), at)
+                b.branch(after)
+                b.position_at_end(after)
+
+            f.while_(lambda: b.icmp_unsigned("<", b.load(at), size), step)
+            b.ret(I64(0))
+            return f.fn
+        return cg.builder.call(_shared(cg, "check_text", build), self.values(cg, node)), "int"

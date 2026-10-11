@@ -7,6 +7,7 @@
   * تبقى مسموحة مع --no-ffi، ودوالها الداخلية لا تُرى من برنامج المستخدم.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -18,9 +19,16 @@ from .. import build
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MASK = (1 << 64) - 1
+# MEEM_COMMAND: قائمة JSON بأمر مجمّع خارجي (الحزمة المضمَّنة) يُشغَّل به كل شيء بدل مجمّع هذه الشجرة.
+# MEEM_RUN_PREFIX: قائمة JSON بأمر يُشغَّل داخله المجمّع والملف المبني (حاوية توزيعة: [podman, exec, -i, اسم]).
+#   داخل الحاوية يُضبط مجلد العمل ومتغير البيئة بـ ‎/usr/bin/env -C‎، فيلزم أن يُرى المجلد المؤقت فيها بمساره.
+EXTERNAL_COMMAND = json.loads(os.environ["MEEM_COMMAND"]) if os.environ.get("MEEM_COMMAND") else None
+RUN_PREFIX = json.loads(os.environ["MEEM_RUN_PREFIX"]) if os.environ.get("MEEM_RUN_PREFIX") else []
 
 
 def can_build():
+    if EXTERNAL_COMMAND:
+        return True                 # الحزمة فيها سلسلة الربط
     try:
         build.find_linker()
         return True
@@ -91,23 +99,39 @@ class StdModuleTests(unittest.TestCase):
             f.write(source)
         return path
 
+    def launch(self, command, stdin, variables):
+        """يشغّل أمراً في المجلد المؤقت ببيئته: على الجهاز مباشرة، أو داخل حاوية (RUN_PREFIX)."""
+        if RUN_PREFIX:
+            inside = ["/usr/bin/env", "-C", self.tmp.name] + [f"{k}={v}" for k, v in variables.items()]
+            command, env = RUN_PREFIX + inside + command, None
+        else:
+            env = dict(self.env, **variables) if command[0] == sys.executable else \
+                dict({"PATH": "/meem-test-no-such-directory"}, **variables)
+        proc = subprocess.run(command, input=stdin, capture_output=True, cwd=self.tmp.name, env=env, timeout=120)
+        return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+
+    def compiler(self):
+        return EXTERNAL_COMMAND or [sys.executable, "-m", "my_compiler.main"]
+
+    def variables(self):
+        extra = {"متغير_ميم": self.env["متغير_ميم"]} if "متغير_ميم" in self.env else {}
+        if self.env.get("MEEM_RC_REPORT"):
+            extra["MEEM_RC_REPORT"] = self.env["MEEM_RC_REPORT"]
+        return extra
+
     def direct(self, source, *options, args=(), stdin=b""):
         path = self.write(source)
-        command = [sys.executable, "-m", "my_compiler.main", path, "--strict", *options]
+        command = self.compiler() + [path, "--strict", *options]
         if args:
             command += ["--", *args]
-        proc = subprocess.run(command, input=stdin, capture_output=True, cwd=self.tmp.name, env=self.env, timeout=120)
-        return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+        return self.launch(command, stdin, self.variables())
 
     def built(self, source, *options, args=(), stdin=b""):
         path = self.write(source)
         exe = os.path.join(self.tmp.name, "مبني")
-        made = subprocess.run([sys.executable, "-m", "my_compiler.main", "build", path, "-o", exe, "--strict", *options],
-                              capture_output=True, cwd=self.tmp.name, env=self.env, timeout=120)
-        self.assertEqual(made.returncode, 0, made.stderr.decode("utf-8"))
-        proc = subprocess.run([exe, *args], input=stdin, capture_output=True, cwd=self.tmp.name,
-                              env={"PATH": "/meem-test-no-such-directory", "متغير_ميم": "قيمة"}, timeout=60)
-        return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+        code, out, err = self.launch(self.compiler() + ["build", path, "-o", exe, "--strict", *options], b"", {})
+        self.assertEqual(code, 0, err)
+        return self.launch([exe, *args], stdin, {"متغير_ميم": "قيمة"})
 
     def both(self, source, *options, args=(), stdin=b""):
         """يشغّل مباشرةً ومبنياً، يتحقق أن الناتجين واحد، ويرجعه."""
@@ -203,6 +227,33 @@ class StdModuleTests(unittest.TestCase):
                 self.assertEqual((code, out), (3, "قبل\n"))
                 self.assertIn("[خطأ تشغيل]", err)
                 self.assertIn(message, err)
+
+    def test_reading_rejects_bytes_that_are_not_text(self):
+        """بايتات ليست UTF-8 أو بايت صفري: خطأ تشغيل برسالته، لا نص مقطوع ولا معطوب. والصالح يُقرأ كاملاً."""
+        cases = {
+            "صالح.txt": ("عربي ✓ 😀 a\n".encode("utf-8"), None),
+            "فارغ.txt": (b"", None),
+            "صفري.bin": ("قبل".encode("utf-8") + b"\x00" + "بعد".encode("utf-8"), "في الملف بايت صفري"),
+            "لاتيني.txt": ("مرحبا".encode("cp1256"), "الملف ليس بترميز UTF-8"),
+            "تتمة_ناقصة.txt": (b"ab\xd8", "الملف ليس بترميز UTF-8"),
+            "تتمة_بلا_بداية.txt": (b"a\x80b", "الملف ليس بترميز UTF-8"),
+            "اطول_من_اللازم.txt": (b"\xc0\xaf", "الملف ليس بترميز UTF-8"),
+            "اطول3.txt": (b"\xe0\x80\xaf", "الملف ليس بترميز UTF-8"),
+            "بديل.txt": (b"\xed\xa0\x80", "الملف ليس بترميز UTF-8"),
+            "فوق_المدى.txt": (b"\xf4\x90\x80\x80", "الملف ليس بترميز UTF-8"),
+            "بايت_ff.txt": (b"ok\xff", "الملف ليس بترميز UTF-8"),
+        }
+        for name, (content, message) in cases.items():
+            with self.subTest(file=name):
+                with open(os.path.join(self.tmp.name, name), "wb") as f:
+                    f.write(content)
+                code, out, err = self.both(f'استورد ملفات\nن = ملفات.اقرأ_ملف("{name}")\nاطبع(طول(ن))\n')
+                if message is None:
+                    self.assertEqual((code, out, err), (0, f"{len(content.decode('utf-8'))}\n", ""))
+                else:
+                    self.assertEqual((code, out), (3, ""))
+                    self.assertIn(f"ملفات.اقرأ_ملف: {message}", err)
+                    self.assertIn(name, err)
 
     # ------------------------------------------------------------ عشوائي
     def test_random_is_xoshiro256_star_star_seeded_by_splitmix64(self):
