@@ -25,7 +25,9 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.5.0: الصيغ المهجورة، البناء، الفحص الذاتي، حفظ IR، وأخطاء الترجمة النصية على stderr
             "deny-deprecated", "list-deprecated", "build", "self-test", "emit-ir", "errors-on-stderr",
             # 0.5.1: وسائط البرنامج بعد «--»، وأخطاء الاستعمال على stderr
-            "program-args", "usage-on-stderr")
+            "program-args", "usage-on-stderr",
+            # 0.5.2: meem build -O، وقائمة الخيارات
+            "build-opt", "list-options")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في

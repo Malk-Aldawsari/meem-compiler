@@ -164,6 +164,49 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("هدف غير معروف", err)
 
+    def test_build_optimized_gives_the_same_output(self):
+        if self.linker_available() is None:
+            self.skipTest("لا رابط على هذا الجهاز")
+        source = self.write("مشروع/حساب.م", (
+            'داله فيب(ن عدد) عدد:\n    اذا ن < 2:\n        ارجع ن\n    ارجع فيب(ن - 1) + فيب(ن - 2)\n'
+            'ق قاموس[نص, عدد] = {}\nلكل ع في مدى(0, 50):\n    ق["م" + نص(ع)] = فيب(ع % 15)\n'
+            'اطبع(ق["م49"], " ", طول(ق), " ", 7 / 2, " ", 1.0 / 3.0)\nس = [1, 2]\nاطبع(س[5])\n'))
+        direct = self.meem(source)
+        self.assertEqual(direct[0], 3)                      # خطأ الحدود يبقى خطأ تشغيل برسالته
+        results = []
+        for options in ([], ["-O"]):
+            target = self.path("مشروع/حساب_مبني")
+            code, out, _ = self.meem("build", source, "-o", target, "--json", *options)
+            self.assertEqual(code, 0, out)
+            self.assertEqual(json.loads(out)["build"]["optimized"], bool(options))
+            ran = subprocess.run([target], capture_output=True, timeout=60)
+            results.append((ran.returncode, ran.stdout.decode("utf-8"), ran.stderr.decode("utf-8")))
+        self.assertEqual(results[0], direct)
+        self.assertEqual(results[1], direct)
+        code, _, err = self.meem(source, "-O")              # -O خيار بناء
+        self.assertEqual(code, 1)
+        self.assertIn("تأتي مع build", err)
+
+    def test_list_options_is_the_parser_table(self):
+        code, out, err = self.meem("--list-options", "--json")
+        self.assertEqual((code, err), (0, ""))
+        info = json.loads(out)
+        names = [o["name"] for o in info["options"]]
+        self.assertEqual(len(names), len(set(names)))
+        for wanted in ("--check", "--json", "-o", "-O", "--", "--list-options", "--emit-ir", "--overlay"):
+            self.assertIn(wanted, names)
+        by_name = {o["name"]: o for o in info["options"]}
+        self.assertEqual((by_name["-O"]["scope"], by_name["-O"]["since"], by_name["-O"]["takes_value"]), ("build", "0.5.2", False))
+        self.assertTrue(by_name["--emit-ir"]["value_optional"] and by_name["--overlay"]["repeatable"])
+        for option in info["options"]:
+            self.assertTrue(option["description"])
+            self.assertIn(option["scope"], ("run", "build", "check", "tool", "any"))
+        # كل خيار في القائمة يقبله المحلل، وما ليس فيها خطأ استعمال
+        self.assertEqual(self.meem("--خيار-ليس-في-القائمة")[0], 1)
+        self.assertEqual(self.meem("--list-options")[0], 0)
+        code, out, _ = self.meem("--list-keywords", "--json")
+        self.assertTrue({"build-opt", "list-options"} <= set(json.loads(out)["features"]))
+
     def test_build_with_debug_mem_reports_like_the_direct_run(self):
         if self.linker_available() is None:
             self.skipTest("لا رابط على هذا الجهاز")

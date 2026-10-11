@@ -81,6 +81,7 @@ HELP = """meem — مجمّع لغة ميم
 
 خيارات البناء (مع build، ومعها خيارات التشغيل عدا --emit-ir بلا مسار):
   -o ناتج           اسم الملف الناتج (الافتراضي: اسم المصدر بلا امتداده، بجواره)
+  -O                تحسين أقوى للملف المبني (مسار O1 في LLVM، وفيه تضمين الدوال): أسرع تنفيذاً وأطول بناءً
   --static          ربط ساكن: ملف واحد بلا أي اعتماد (الافتراضي مع الرابط المضمَّن حين لا مكتبة C خارجية)
   --dynamic         ربط حركي بمكتبة C للنظام (وهو ما يلزم لبرنامج يستعمل عبر «خارجي» مكتبة C أخرى)
   --emit-obj        التوقف عند الملف الكائني (ناتج.o) بلا ربط
@@ -97,6 +98,7 @@ HELP = """meem — مجمّع لغة ميم
   meem --list-keywords           كلمات اللغة وأنواعها وثوابتها ودوالها المدمجة ومعاملاتها
   meem --list-types              الأنواع وصيغها وأنواع تواقيع الدوال الخارجية
   meem --list-deprecated         الصيغ القديمة التي ما زالت مقبولة بتحذير، وبديل كلٍّ منها
+  meem --list-options            خيارات سطر الأوامر كلها: ما يأخذه كلٌّ منها ومتى أُضيف
   meem --list-modules [ملف.م]    الوحدات التي يجدها «استورد» من مجلد الملف (أو المجلد الحالي)
   meem --list-module اسم|مسار    دوال وحدة وهياكلها وثوابتها العلنية بتواقيعها وتوثيقها
 
@@ -110,21 +112,98 @@ HELP = """meem — مجمّع لغة ميم
 
 USAGE = "خطأ: يرجى تحديد الملف المصدر. مثال:  meem الرئيسي.م\nللمساعدة:  meem --help"
 
-FLAGS = {
-    "--check", "--fix", "--json", "--stdin", "--strict", "--debug", "--debug-mem", "--wrap-overflow",
-    "--check-overflow", "--no-ffi", "--emit-ir", "--full-buffered", "--version", "--help",
-    "--list-keywords", "--list-types", "--list-modules", "--list-module", "--self-test",
-    "--deny-deprecated", "--list-deprecated", "--static", "--dynamic", "--emit-obj",
-}
-VALUE_OPTIONS = {"--overlay", "--target", "--link-arg", "-o"}
-OPTIONAL_VALUE_FLAGS = {"--emit-ir"}       # خيار يُكتب وحده أو بصيغة خيار=قيمة
+# ===================================================================
+#  خيارات سطر الأوامر: مصدرها الواحد. المحلل (parse_args) يقرؤها، و meem --list-options [--json] يعرضها للأدوات.
+#    name      الخيار كما يُكتب
+#    value     ما يأخذه: None (علَم بلا قيمة)، أو وصف القيمة. optional: القيمة اختيارية (بصيغة خيار=قيمة)
+#    scope     أين يعمل: "run" (التشغيل)، "build"، "check"، "tool" (أمر مستقل)، "any"
+#    since     الإصدار الذي أُضيف فيه؛ None لما سبق سجل التغييرات (0.4.0 أو قبله)
+#    repeat    يتكرر في السطر الواحد
+# ===================================================================
+OPTION_LIST_VERSION = 1
+OPTIONS = (
+    {"name": "--check", "value": None, "scope": "tool", "since": None, "description": "فحص الملف دون تنفيذه"},
+    {"name": "--fix", "value": None, "scope": "tool", "since": None,
+     "description": "كتابة نسخة بالصيغ الجديدة (ملف_مصحح.م) بجوار الأصل"},
+    {"name": "--json", "value": None, "scope": "any", "since": None, "description": "خرج منظّم JSON للأمر المرافق"},
+    {"name": "--stdin", "value": None, "scope": "check", "since": None,
+     "description": "قراءة الكود من الإدخال القياسي؛ الملف المذكور يحدد الاسم ومجلد الاستيراد"},
+    {"name": "--overlay", "value": "مسار=ملف", "scope": "check", "since": None, "repeat": True,
+     "description": "محتوى الملف المستورَد «مسار» يُقرأ من «ملف» (نسخة لم تُحفظ بعد)"},
+    {"name": "--strict", "value": None, "scope": "run", "since": None,
+     "description": "كل تحذير خطأ يمنع التنفيذ (عدا التحذيرات الاستشارية)"},
+    {"name": "--deny-deprecated", "value": None, "scope": "run", "since": "0.4.0",
+     "description": "تحذيرات الصيغ المهجورة وحدها تصير أخطاء"},
+    {"name": "--debug-mem", "value": None, "scope": "run", "since": None,
+     "description": "كشف أخطاء الذاكرة وقت التشغيل وتقرير بما لم يُحرَّر"},
+    {"name": "--wrap-overflow", "value": None, "scope": "run", "since": None,
+     "description": "التفاف ناتج + و - و * عند تجاوز 64 بت بدل خطأ التشغيل"},
+    {"name": "--check-overflow", "value": None, "scope": "run", "since": None,
+     "description": "مقبول للتوافق ولا أثر له (كشف التجاوز مفعّل افتراضياً)"},
+    {"name": "--no-ffi", "value": None, "scope": "run", "since": None,
+     "description": "رفض أي تصريح «خارجي» خارج المكتبة القياسية"},
+    {"name": "--emit-ir", "value": "ملف", "optional": True, "scope": "run", "since": None,
+     "description": "حفظ كود LLVM IR في الملف المذكور، أو بجوار المصدر بامتداد .ll"},
+    {"name": "--full-buffered", "value": None, "scope": "run", "since": None,
+     "description": "عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب"},
+    {"name": "--debug", "value": None, "scope": "run", "since": None,
+     "description": "عرض التفاصيل الكاملة عند خطأ داخلي في المجمّع"},
+    {"name": "--", "value": "وسائط...", "scope": "run", "since": "0.5.1",
+     "description": "ما بعده وسائط للبرنامج نفسه (نظام.وسائط)، لا خيارات للمجمّع"},
+    {"name": "-o", "value": "ناتج", "scope": "build", "since": "0.5.0", "description": "اسم الملف الناتج"},
+    {"name": "-O", "value": None, "scope": "build", "since": "0.5.2",
+     "description": "تحسين أقوى للملف المبني (مسار O1): أسرع تنفيذاً وأطول بناءً"},
+    {"name": "--static", "value": None, "scope": "build", "since": "0.5.0", "description": "ربط ساكن: ملف بلا اعتماد"},
+    {"name": "--dynamic", "value": None, "scope": "build", "since": "0.5.0",
+     "description": "ربط حركي بمكتبة C للنظام"},
+    {"name": "--emit-obj", "value": None, "scope": "build", "since": "0.5.0",
+     "description": "التوقف عند الملف الكائني بلا ربط"},
+    {"name": "--target", "value": "هدف", "scope": "build", "since": "0.5.0",
+     "description": "بناء لهدف آخر (x86_64-linux-musl، x86_64-linux-gnu)"},
+    {"name": "--link-arg", "value": "وسيط", "scope": "build", "since": "0.5.0", "repeat": True,
+     "description": "وسيط إضافي للرابط"},
+    {"name": "--version", "value": None, "scope": "tool", "since": None, "description": "رقم الإصدار"},
+    {"name": "--help", "value": None, "scope": "tool", "since": None, "description": "المساعدة"},
+    {"name": "--self-test", "value": None, "scope": "tool", "since": "0.4.0", "description": "فحص ذاتي سريع للتثبيت"},
+    {"name": "--list-keywords", "value": None, "scope": "tool", "since": None,
+     "description": "كلمات اللغة وأنواعها وثوابتها ودوالها المدمجة ومعاملاتها"},
+    {"name": "--list-types", "value": None, "scope": "tool", "since": None,
+     "description": "الأنواع وصيغها وأنواع تواقيع الدوال الخارجية"},
+    {"name": "--list-deprecated", "value": None, "scope": "tool", "since": "0.4.0",
+     "description": "الصيغ القديمة المقبولة بتحذير وبديل كلٍّ منها"},
+    {"name": "--list-modules", "value": None, "scope": "tool", "since": None,
+     "description": "الوحدات التي يجدها «استورد» من مجلد الملف أو المجلد الحالي"},
+    {"name": "--list-module", "value": None, "scope": "tool", "since": None,
+     "description": "واجهة وحدة: دوالها وهياكلها وثوابتها بتواقيعها وتوثيقها (الاسم أو المسار وسيط موضعي)"},
+    {"name": "--list-options", "value": None, "scope": "tool", "since": "0.5.2",
+     "description": "خيارات سطر الأوامر هذه، بما يأخذه كلٌّ منها ومتى أُضيف"},
+)
+PROGRAM_ARGS = "--"         # مفتاح وسائط البرنامج في قيم الخيارات
+FLAGS = {o["name"] for o in OPTIONS if o["value"] is None or o.get("optional")}
+VALUE_OPTIONS = {o["name"] for o in OPTIONS if o["value"] is not None and not o.get("optional")} - {PROGRAM_ARGS}
+OPTIONAL_VALUE_FLAGS = {o["name"] for o in OPTIONS if o.get("optional")}       # خيار يُكتب وحده أو بصيغة خيار=قيمة
+
+
+def describe_options():
+    from .language import TOOLS_CONTRACT_VERSION
+    return {
+        "version": OPTION_LIST_VERSION, "contract": TOOLS_CONTRACT_VERSION,
+        "options": [{"name": o["name"], "takes_value": o["value"] is not None, "value": o["value"],
+                     "value_optional": bool(o.get("optional")), "repeatable": bool(o.get("repeat")),
+                     "scope": o["scope"], "since": o["since"], "description": o["description"]} for o in OPTIONS],
+    }
+
+
+def format_options_text(info):
+    lines = []
+    for o in info["options"]:
+        name = o["name"] + (f"[={o['value']}]" if o["value_optional"] else f" {o['value']}" if o["takes_value"] else "")
+        lines.append(f"  {name:<22} {o['description']}" + (f"  (منذ {o['since']})" if o["since"] else ""))
+    return "\n".join(lines)
 
 
 class UsageError(Exception):
     pass
-
-
-PROGRAM_ARGS = "--"         # مفتاح وسائط البرنامج في قيم الخيارات
 
 
 def parse_args(argv):
@@ -521,15 +600,16 @@ def build_program(program, code_text, source_file, values, args, check_overflow,
     with tempfile.TemporaryDirectory(prefix="meem-build-") as work:
         object_path = (output if output.endswith((".o", ".obj")) else output + ".o") if emit_obj \
             else os.path.join(work, "program.o")
+        optimized = "-O" in args
         libraries, chosen = codegen.build_object(program, object_path, decide, emit_ir_path=ir_path,
-                                                 line_buffered=line_buffered)
+                                                 line_buffered=line_buffered, optimize=1 if optimized else 0)
         if emit_obj:
             return {"output": os.path.abspath(object_path), "object": True, "static": None, "linker": None,
-                    "target": target, "libraries": libraries}
+                    "target": target, "libraries": libraries, "optimized": optimized}
         build.link(chosen, object_path, output, libraries, link_args=values.get("--link-arg", []))
     linker = os.path.join(chosen["linker"], "mold", "mold") if chosen["kind"] == "mold" else chosen["linker"]
     return {"output": os.path.abspath(output), "object": False, "static": chosen["static"],
-            "linker": linker, "target": chosen["target"], "libraries": libraries}
+            "linker": linker, "target": chosen["target"], "libraries": libraries, "optimized": optimized}
 
 
 def run():
@@ -546,8 +626,8 @@ def run():
             if not positional:
                 raise UsageError("build يتطلب ملف المصدر. مثال:  meem build برنامجي.م -o برنامجي")
         elif any(option in values for option in ("-o", "--target", "--link-arg")) or \
-                args & {"--static", "--dynamic", "--emit-obj"}:
-            raise UsageError("خيارات البناء (-o، --static، --dynamic، --emit-obj، --target، --link-arg) تأتي مع build")
+                args & {"--static", "--dynamic", "--emit-obj", "-O"}:
+            raise UsageError("خيارات البناء (-o، -O، --static، --dynamic، --emit-obj، --target، --link-arg) تأتي مع build")
     except UsageError as e:
         print(f"خطأ: {e}\nللمساعدة:  {PROGRAM} --help", file=sys.stderr)
         sys.exit(EXIT_USAGE)
@@ -583,6 +663,11 @@ def run():
     if "--list-types" in args:
         info = describe_types()
         print(json.dumps(info, ensure_ascii=False, indent=2) if as_json else format_types_text(info))
+        sys.exit(EXIT_OK)
+
+    if "--list-options" in args:
+        info = describe_options()
+        print(json.dumps(info, ensure_ascii=False, indent=2) if as_json else format_options_text(info))
         sys.exit(EXIT_OK)
 
     if "--list-deprecated" in args:
