@@ -2109,17 +2109,26 @@ class CodeGenerator:
 
     def eval_container_and_index(self, node):
         """
-        يقيّم الحاوية والفهرس لـ حاوية[فهرس]. الحاوية قد تكون مصفوفة داخل عنصر قائمة (مؤشر إلى
-        مخزن القائمة)؛ فإن كان في الفهرس استدعاء قد يكبّر تلك القائمة نقيّم الفهرس أولاً.
+        يقيّم الحاوية ثم الفهرس لـ حاوية[فهرس]، من اليسار كما في كل اللغة. إن كان في الفهرس استدعاء قد يغيّر
+        ما قُرئت منه الحاوية:
+          * حاوية بمقبض (نص، قائمة، قاموس) قُرئت من موضع: تُمسك حتى نهاية الجملة، فلا تُحرَّر إن أزالها الاستدعاء.
+          * مصفوفة داخل عنصر قائمة أو قيمة قاموس (مؤشر إلى مخزن يتحرك إن كبر): يُصحَّح المؤشر بمقدار تحرّك المخزن.
         """
-        if contains_call(node.index_expr) and not isinstance(node.var_name, str):
-            idx_val, idx_type = self.eval_expr(node.index_expr)
-            container_val, container_type = self.eval_container(node.var_name, node)
-            crossing = self._crossing
-        else:
-            container_val, container_type = self.eval_container(node.var_name, node)
-            crossing = self._crossing
-            idx_val, idx_type = self.eval_expr(node.index_expr)
+        container_val, container_type = self.eval_container(node.var_name, node)
+        crossing = self._crossing
+        guarded = contains_call(node.index_expr) and not isinstance(node.var_name, str)
+        old_base = None
+        if guarded:
+            if container_type == "str" or (isinstance(container_type, tuple) and container_type[0] in ("list", "dict")):
+                if self.has_dangerous_call(node.index_expr):
+                    container_val = self.hold(container_val, container_type)
+            elif crossing is not None:
+                old_base = self.storage_base(crossing)
+        idx_val, idx_type = self.eval_expr(node.index_expr)
+        if old_base is not None:
+            b = self.builder
+            moved = b.sub(self.storage_base(crossing), old_base)
+            container_val = b.inttoptr(b.add(b.ptrtoint(container_val, I64), moved), container_val.type)
         self._crossing = crossing       # عبور مسار الحاوية، لا ما تركه تقييم الفهرس
         return container_val, container_type, idx_val, idx_type
 
