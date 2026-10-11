@@ -1527,18 +1527,33 @@ class CodeGenerator:
             )
             return self.builder.load(out_slot)
 
+        # المقبول: الصيغة العشرية والأسّية (مع فراغات حولها)، و"inf" و"nan" بحروفهما (وإشارة قبل inf).
+        # sscanf تقبل أكثر (الست عشري، "infinity"، "nan(...)")، فتُحصر الحروف أولاً.
+        pool = self.string_pool
         sscanf = self.extern("sscanf", ir.FunctionType(I32, [I8P, I8P], var_arg=True))
+        strspn = self.extern("strspn", ir.FunctionType(I64, [I8P, I8P]))
+        strlen = self.extern("strlen", ir.FunctionType(I64, [I8P]))
         out_slot = self.alloca(DOUBLE, name="parsed_float")
         junk_slot = self.alloca(I8, name="parse_junk")
+        numeric = b.icmp_unsigned("==", b.call(strspn, [digits, pool.get_global_string_ptr(b, "0123456789.+-eE \t\r\n")]),
+                                  b.call(strlen, [digits]))
+        named = I1(0)
+        for word in ("inf", "+inf", "-inf", "nan"):
+            same = b.icmp_signed("==", b.call(self.strcmp, [digits, pool.get_global_string_ptr(b, word)]), I32(0))
+            named = b.or_(named, same)
         # "%c" بعد الرقم يلتقط أي حرف زائد: النص صالح فقط إذا طابق الرقم وحده (مع فراغات حوله)
-        fmt = self.string_pool.get_global_string_ptr(b, "%lf %c")
+        fmt = pool.get_global_string_ptr(b, "%lf %c")
         matched = b.call(sscanf, [digits, fmt, out_slot, junk_slot])
         free_digits()
-        self.emit_runtime_error_if(
-            b.icmp_signed("!=", matched, I32(1)), node,
-            "لا يمكن تحويل النص '%s' إلى كسر", [text],
-        )
-        return self.builder.load(out_slot)
+        valid = b.and_(b.icmp_signed("==", matched, I32(1)), b.or_(numeric, named))
+        self.emit_runtime_error_if(b.not_(valid), node, "لا يمكن تحويل النص '%s' إلى كسر", [text])
+        value = self.builder.load(out_slot)
+        b = self.builder
+        # عدد مكتوب بأرقام وقيمته لا نهاية: تجاوز مدى الكسر ("1e400")
+        infinite = b.fcmp_ordered("==", b.call(self.extern("fabs", ir.FunctionType(DOUBLE, [DOUBLE])), [value]),
+                                  ir.Constant(DOUBLE, float("inf")))
+        self.emit_runtime_error_if(b.and_(numeric, infinite), node, "الكسر في النص '%s' خارج مدى الكسور", [text])
+        return value
 
     # ===================================================================
     #  القواميس: دوال وقت التشغيل المولَّدة لكل زوج (نوع_المفتاح، نوع_القيمة)
@@ -1976,12 +1991,14 @@ class CodeGenerator:
             return self.eval_expr(var)
         return self.eval_expr(var_name)
 
-    def eval_container_and_index(self, node):
+    def eval_container_and_index(self, node, for_read=False):
         """
         يقيّم الحاوية ثم الفهرس لـ حاوية[فهرس]، من اليسار كما في كل اللغة. إن كان في الفهرس استدعاء قد يغيّر
         ما قُرئت منه الحاوية:
           * حاوية بمقبض (نص، قائمة، قاموس) قُرئت من موضع: تُمسك حتى نهاية الجملة، فلا تُحرَّر إن أزالها الاستدعاء.
-          * مصفوفة داخل عنصر قائمة أو قيمة قاموس (مؤشر إلى مخزن يتحرك إن كبر): يُصحَّح المؤشر بمقدار تحرّك المخزن.
+          * مصفوفة داخل عنصر قائمة أو قيمة قاموس (مؤشر إلى مخزن يتحرك إن كبر، ومدخلاته تُرصّ أو تُزاح):
+            للقراءة (for_read) تُنسخ المصفوفة قبل تقييم الفهرس، فالمقروء ما كان فيها قبله دائماً؛ وللكتابة يُصحَّح
+            المؤشر بمقدار تحرّك المخزن (إن أزاح الاستدعاء المدخل نفسه فالموضع غير محدد: docs/semantics.md).
         """
         container_val, container_type = self.eval_container(node.var_name, node)
         crossing = self._crossing
@@ -1991,6 +2008,9 @@ class CodeGenerator:
             if container_type == "str" or (isinstance(container_type, tuple) and container_type[0] in ("list", "dict")):
                 if self.has_dangerous_call(node.index_expr):
                     container_val = self.hold(container_val, container_type)
+            elif crossing is not None and for_read:
+                container_val = self.materialize(container_val, container_type)
+                crossing = None
             elif crossing is not None:
                 old_base = self.storage_base(crossing)
         idx_val, idx_type = self.eval_expr(node.index_expr)
@@ -2526,7 +2546,11 @@ class CodeGenerator:
                 hint=did_you_mean(name, candidates), length=len(name),
             )
 
-        elif isinstance(node, (GetFieldNode, IndexNode)):
+        elif isinstance(node, IndexNode):
+            slot, slot_type = self.index_slot(*self.eval_container_and_index(node, for_read=True), node)
+            return self.value_from_slot(slot, slot_type), slot_type
+
+        elif isinstance(node, GetFieldNode):
             slot, slot_type = self.eval_slot(node)
             return self.value_from_slot(slot, slot_type), slot_type
 

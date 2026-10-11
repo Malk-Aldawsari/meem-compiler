@@ -1585,6 +1585,12 @@ class SemanticAnalyzer:
                     node.expr,
                     hint="'حالات' تعمل مع الأعداد والنصوص والرموز والقيم المنطقية.",
                 )
+            if target_type == "float":
+                self.raise_error(
+                    "لا يمكن استخدام النوع 'كسر' في 'حالات'", node.expr,
+                    hint="مساواة الكسور لا يُعتمد عليها؛ قارن بـ 'اذا' ومدى (مثل: اذا س > 1.4 و س < 1.6). "
+                         "'حالات' تعمل مع الأعداد والنصوص والرموز والقيم المنطقية.",
+                )
         except CompilerError as e:
             self.errors.append(e)
             target_type = UNKNOWN
@@ -1649,6 +1655,16 @@ class SemanticAnalyzer:
                     del self.fixes[fixes_before:]
             return None
         self.warn_builtin_name(name, node, "الهيكل")
+        # الحقول ذات القيمة الافتراضية في آخر الهيكل: ما يُترك عند الإنشاء بالترتيب هو الحقول الأخيرة
+        defaulted = None
+        for field in node.fields:
+            if field.default is not None:
+                defaulted = defaulted or field
+            elif defaulted is not None and field.type_expr is not None:
+                self.report(
+                    f"الحقل '{field.name}' بلا قيمة افتراضية ويأتي بعد الحقل '{defaulted.name}' الذي له قيمة افتراضية",
+                    field, hint="ضع الحقول التي لها قيمة افتراضية في آخر الهيكل، أو أعطِ هذا الحقل قيمة افتراضية.",
+                )
         field_names = [f.name for f in node.fields]
         for i, fname in enumerate(field_names):
             if fname in field_names[:i]:
