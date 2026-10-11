@@ -1209,7 +1209,7 @@ class SemanticAnalyzer:
     def _index_container_error(self, container_type, node):
         hint = None
         if container_type == "str":
-            hint = "النصوص لا تُعدَّل في مكانها؛ أنشئ نصاً جديداً بـ استبدال() أو بـ قص() مع '..'."
+            hint = "النصوص لا تُعدَّل في مكانها؛ أنشئ نصاً جديداً بـ استبدال() أو بـ قص() مع '+'."
         elif is_pointer(container_type):
             self.raise_error(
                 "لا يمكن فهرسة مؤشر", node, hint="الفهرسة لا تفك المؤشر تلقائياً؛ اكتب محتوى(المؤشر)[الفهرس].",

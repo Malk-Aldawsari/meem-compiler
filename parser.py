@@ -804,7 +804,7 @@ class Parser:
             raise self.error(
                 f"تعبير غير مكتمل: متوقع قيمة لكن وُجد {self.describe(tok)}",
                 tok,
-                hint="أكمل التعبير بقيمة أو متغير (مثلاً بعد '=' أو '+' أو '..').",
+                hint="أكمل التعبير بقيمة أو متغير (مثلاً بعد '=' أو '+').",
             )
         else:
             raise self.error(
