@@ -94,6 +94,23 @@ def golden_suite(command, build=False, run_prefix=None, tmpdir=None):
     return proc.returncode == 0, f"{ran.group(1) if ran else '?'} برنامجاً", failed
 
 
+def module_suite(command, run_prefix=None, tmpdir=None):
+    """اختبارات الوحدات القياسية (tests/test_std_modules) بالحزمة نفسها: مباشرةً ومبنيةً؛ يرجع (نجح؟، الخلاصة، الفاشلة)."""
+    env = dict(os.environ, MEEM_COMMAND=json.dumps(command), PYTHONPATH=PROJECT_ROOT, PYTHONDONTWRITEBYTECODE="1")
+    for name in ("MEEM_STDLIB", "MEEM_PATH", "MEEM_BUILD"):
+        env.pop(name, None)
+    if run_prefix:
+        env["MEEM_RUN_PREFIX"] = json.dumps(run_prefix)
+    if tmpdir:
+        env["TMPDIR"] = tmpdir
+    proc = subprocess.run([sys.executable, "-m", "unittest", "my_compiler.tests.test_std_modules"],
+                          capture_output=True, env=env, cwd=PROJECT_ROOT, timeout=3600)
+    text = proc.stderr.decode("utf-8", "replace")
+    ran = re.search(r"Ran (\d+) tests", text)
+    failed = re.findall(r"^(?:FAIL|ERROR): (\S+)", text, re.M)
+    return proc.returncode == 0, f"{ran.group(1) if ran else '?'} اختباراً", failed
+
+
 def empty_sandbox(shared):
     """
     حاوية ليس فيها من النظام **شيء**: لا مكتبة C، لا صدفة، لا بايثون، لا رابط؛ فقط مجلد العمل shared.
@@ -373,6 +390,9 @@ def distro_checks(bundle, image):
             report(ok, f"الناتج ورمز الخروج يطابقان المرجع ({summary})", "، ".join(failed))
             ok, summary, failed = golden_suite(inside + ["/opt/meem/meem"], build=True, run_prefix=inside, tmpdir=shared)
             report(ok, f"كل البرامج المرجعية مبنيةً ومشغَّلةً داخلها تطابق المرجع ({summary})", "، ".join(failed))
+            plain = [engine, "exec", "-i", name]
+            ok, summary, failed = module_suite(["/opt/meem/meem"], run_prefix=plain, tmpdir=shared)
+            report(ok, f"اختبارات الوحدات القياسية داخلها، مباشرةً ومبنيةً ({summary})", "، ".join(failed))
         finally:
             subprocess.run([engine, "rm", "-f", name], capture_output=True)
 
@@ -458,6 +478,10 @@ def main():
                 print("  تُجووز (طُلب)")
             else:
                 build_checks(exe, bundle, work, "--no-sandbox" not in options)
+
+            print("\n5أ) الوحدات القياسية بالحزمة")
+            ok, summary, failed = module_suite([exe])
+            report(ok, f"اختبارات الوحدات القياسية، مباشرةً ومبنيةً ({summary})", "، ".join(failed))
 
             print("\n5ب) الرخص")
             license_checks(bundle)

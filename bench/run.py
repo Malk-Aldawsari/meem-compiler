@@ -7,7 +7,7 @@
     python bench/run.py [--rounds 3] [--only 3] [--quick] [--json ملف]
 
 الأعمدة:
-  مبني          meem build (ساكن، musl)
+  مبني          meem build (ساكن، musl)؛ و«-O» بالخيار -O
   حركي          meem build --dynamic (glibc النظام)
   مباشر         meem برنامج.م (فيه زمن الترجمة)
   بأسلوب C      نسخة البرنامج بمصفوفات ثابتة، مبنيةً (حيث وُجدت)
@@ -38,8 +38,8 @@ BENCHMARKS = [
     ("6", "قاموس: مليون مفتاح", "6_قاموس.م", None, "6_dict"),
     ("7", "قيم مُدارة كثيرة الحركة", "7_مدار.م", None, None),
 ]
-VARIANTS = [("o2ir", "o2ir", []), ("o2ir+native", "o2ir,native", []), ("بلا فحوص", "nobounds", ["--wrap-overflow"]),
-            ("بلا فحوص + o2ir", "nobounds,o2ir", ["--wrap-overflow"]), ("بلا عدّ", "norc", [])]
+VARIANTS = [("بلا فحوص", "nobounds", ["--wrap-overflow"]), ("بلا فحوص -O", "nobounds", ["--wrap-overflow", "-O"]),
+            ("بلا عدّ", "norc", [])]
 
 
 def meem_env(variant=None):
@@ -59,10 +59,14 @@ def build_meem(source, output, options=(), variant=None):
     return time.perf_counter() - started
 
 
+LOADS = []
+
+
 def measure(command, rounds, env=None):
     """يشغّل الأمر rounds مرة: (وسيط الحائط، انحرافه، وسيط المعالج، المخرج، أقصى ذاكرة م.ب)."""
     walls, cpus, output, peak = [], [], None, 0
     for _ in range(rounds):
+        LOADS.append(os.getloadavg()[0])            # حمل الجهاز قبل كل جولة
         started = time.perf_counter()
         proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
                                 env=env, cwd=ROOT)
@@ -94,16 +98,23 @@ def main():
         row = results[key] = {"title": title, "runs": {}}
         runs = row["runs"]
         exe = lambda name: os.path.join(WORK, f"b{key}_{name}")
-        print(f"\n== {key}. {title}", flush=True)
+        print(f"\n== {key}. {title}   (حمل الجهاز الآن {os.getloadavg()[0]:.2f})", flush=True)
+        LOADS.clear()
 
         row["build_seconds"] = build_meem(source, exe("meem"))
         runs["مبني"] = measure([exe("meem")], rounds)
         build_meem(source, exe("dyn"), ["--dynamic"])
         runs["حركي"] = measure([exe("dyn")], rounds)
         runs["مباشر"] = measure([PY, "-m", "my_compiler.main", os.path.join(HERE, source)], rounds, env=meem_env())
+        build_meem(source, exe("opt"), ["-O"])
+        runs["مبني -O"] = measure([exe("opt")], rounds)
+        build_meem(source, exe("optdyn"), ["-O", "--dynamic"])
+        runs["حركي -O"] = measure([exe("optdyn")], rounds)
         if c_style:
             build_meem(c_style, exe("cstyle"))
             runs["بأسلوب C"] = measure([exe("cstyle")], rounds)
+            build_meem(c_style, exe("cstyleopt"), ["-O"])
+            runs["بأسلوب C -O"] = measure([exe("cstyleopt")], rounds)
         if native and gcc:
             subprocess.run([gcc, "-O2", os.path.join(HERE, native + ".c"), "-o", exe("c"), "-lm"], check=True)
             runs["C"] = measure([exe("c")], rounds)
@@ -135,6 +146,8 @@ def main():
             print(f"  {name:<18} {r['wall']:7.3f} ث  ±{r['stdev']:.3f}  معالج {r['cpu']:7.3f}  ×{r['wall'] / base:5.2f}"
                   f"  ذاكرة {r['peak_mb']} م.ب", flush=True)
         print(f"  المخرجات متطابقة: {row['outputs_match']}" + (f"   {row.get('rc_ops', '')}"))
+        row["load"] = [min(LOADS), max(LOADS)] if LOADS else None
+        print(f"  حمل الجهاز قبل الجولات: من {min(LOADS):.2f} إلى {max(LOADS):.2f}")
     if "--json" in args:
         for row in results.values():
             for r in row["runs"].values():
