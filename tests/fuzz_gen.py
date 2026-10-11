@@ -740,6 +740,52 @@ class Gen:
         finally:
             self.r = main_r
 
+    def dict_features(self):
+        """
+        قاموس عبر عتباته: إدراج يتجاوز القاموس الصغير والتوسعات، حذف يترك شواهد، إعادة إدراج (تذهب إلى الآخر)،
+        جولات إدراج وحذف تستدعي الرصّ، ثم مرور وطباعة ونسخ. المرجع قاموس بايثون: ترتيبه ترتيب الإدراج بالقواعد
+        نفسها. القسم يُلحق بآخر البرنامج وله مولّد عشوائي خاص، فلا يغيّر ما تولّده البذور قبله.
+        """
+        main_r, self.r = self.r, random.Random(self.seed * 32452843 + 7)
+        r = self.r
+        try:
+            for _ in range(r.randint(1, 2)):
+                text_keys = r.random() < 0.5
+                d, i, k = self.name("قج"), self.name("عج"), self.name("مج")
+                step = r.choice([1, 1, 3, 16, 64, 1024])        # مضاعفات قوة اثنين: مفاتيح تتصادم خاناتها بلا مازج
+
+                def key(var):
+                    if text_keys:
+                        return self.join_text([('"م"', True), (var, False)]), f'cat("م", {var})'
+                    return f"{var} * {step}", f"{var} * {step}"
+
+                self.emit(0, f"{d} قاموس[{'نص' if text_keys else 'عدد'}, عدد] = {{}}", f"{d} = {{}}")
+                for turn in range(r.randint(2, 5)):
+                    c = 0.0 if turn == 0 else r.random()        # الجولة الأولى إدراج: الحذف بعده يجد ما يحذفه
+                    low = r.randint(0, 20)
+                    high = low + r.choice([1, 3, 7, 8, 9, 15, 16, 17, 33, 70])
+                    lang_key, py_key = key(i)
+                    if c < 0.45:
+                        self.emit(0, f"لكل {i} في مدى({low}, {high}):", f"for {i} in rng({low}, {high}):")
+                        add = r.randint(0, 9)
+                        self.emit(1, f"{d}[{lang_key}] = {i} + {add}", f"{d}[{py_key}] = {i} + {add}")
+                    elif c < 0.85:
+                        every = r.choice([1, 2, 3])
+                        self.emit(0, f"لكل {i} في مدى({low}, {high}):", f"for {i} in rng({low}, {high}):")
+                        self.emit(1, f"اذا {i} % {every} == 0 و يوجد({d}, {lang_key}):",
+                                  f"if {i} % {every} == 0 and {py_key} in {d}:")
+                        self.emit(2, f"احذف({d}, {lang_key})", f"del {d}[{py_key}]")
+                    else:
+                        copy = self.name("نج")
+                        self.emit(0, f"{copy} = نسخ({d})", f"{copy} = deep({d})")
+                        self.emit(0, f"اطبع({copy})", f"out({copy})")
+                    self.emit(0, f"اطبع(طول({d}))", f"out(len({d}))")
+                self.emit(0, f"لكل {k} في {d}:", f"for {k} in list({d}):")
+                self.emit(1, f'اطبع({k}, "=", {d}[{k}])', f'out({k}, "=", {d}[{k}])')
+                self.emit(0, f"اطبع({d})", f"out({d})")
+        finally:
+            self.r = main_r
+
     def pointers(self):
         """
         قسم المؤشرات: خانات أعداد بأسماء متعددة، قائمة مرتبطة، مؤشرات في قائمة، مؤشر إلى قائمة، دوال
@@ -944,6 +990,7 @@ class Gen:
         self.aug_targets()
         self.pointers()
         self.text_features()
+        self.dict_features()
         for kind in self.vars:
             for v in self.vars[kind]:
                 self.emit(0, f"اطبع({v})", f"out({v})")
