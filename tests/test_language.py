@@ -80,7 +80,9 @@ class LanguageTableTests(unittest.TestCase):
             described.add(b["name"])
             described.update(b["aliases"])
             self.assertTrue(b["usage"] and b["summary"], f"المدمجة {b['name']} بلا صيغة أو وصف")
-        self.assertEqual(described, set(BUILTINS))
+        # الدوال الداخلية للمكتبة القياسية (std_intrinsics) لا تظهر في وصف اللغة
+        self.assertEqual(described, {name for name, builtin in BUILTINS.items() if not builtin.internal})
+        self.assertTrue(any(builtin.internal for builtin in BUILTINS.values()))
         symbols = {op["symbol"] for op in info["operators"]}
         for symbol in lexer.ASSIGN_OPERATORS + lexer.COMPARE_OPERATORS + ("و", "او"):
             self.assertIn(symbol, symbols)

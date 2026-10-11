@@ -13,6 +13,7 @@
 """
 
 from .builtin_funcs import BUILTINS
+from . import std_intrinsics       # noqa: F401  (يسجّل انتهى_الدخل والدوال الداخلية)
 from .lang_types import ARABIC_TYPES, EXTERN_TYPES, EXTERN_C_NAMES, type_to_arabic
 from . import lexer
 
@@ -22,7 +23,9 @@ LANGUAGE_INFO_VERSION = 2      # 2: الوحدات (استورد، باسم، خ
 FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-mem", "modules", "list-module",
             "ffi", "no-ffi", "version", "list-modules", "list-types", "overlay",
             # 0.5.0: الصيغ المهجورة، البناء، الفحص الذاتي، حفظ IR، وأخطاء الترجمة النصية على stderr
-            "deny-deprecated", "list-deprecated", "build", "self-test", "emit-ir", "errors-on-stderr")
+            "deny-deprecated", "list-deprecated", "build", "self-test", "emit-ir", "errors-on-stderr",
+            # 0.5.1: وسائط البرنامج بعد «--»، وأخطاء الاستعمال على stderr
+            "program-args", "usage-on-stderr")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في
@@ -141,7 +144,7 @@ def _builtins():
     out = []
     seen = set()
     for builtin in BUILTINS.values():
-        if id(builtin) in seen:
+        if id(builtin) in seen or builtin.internal:
             continue
         seen.add(id(builtin))
         returns = builtin.returns

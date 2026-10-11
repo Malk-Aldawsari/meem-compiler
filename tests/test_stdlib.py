@@ -2,7 +2,7 @@
 """
 المكتبة القياسية (my_compiler/stdlib/):
   * كل تعريف علني له تعليق توثيق (##) وفيه مثال واحد على الأقل بالصيغة  «مثال: تعبير  ←  الناتج»،
-    والأمثلة تُشغَّل ويُقارن ناتجها بالمكتوب، فلا يتقادم التوثيق.
+    والأمثلة تُشغَّل ويُقارن ناتجها بالمكتوب، فلا يتقادم التوثيق. ما لا يُطبع ناتجه يحمل سطر «استعمال:».
   * دوال «رياضيات» تُقارن ببايثون (math) على جدول قيم: الناتج نفسه رقماً برقم.
 اختبارات الحدود والأخطاء في البرامج المرجعية tests/programs/مكتبة/.
 """
@@ -19,6 +19,7 @@ from .. import modules
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 EXAMPLE = "مثال:"
+USAGE = "استعمال:"
 ARROW = "←"
 
 
@@ -68,7 +69,10 @@ class StandardLibraryTests(unittest.TestCase):
                 examples = [d for d in item["doc"] if d.startswith(EXAMPLE)]
                 if item in info["structs"]:
                     continue
-                self.assertTrue(examples, f"{name}.{item['name']} بلا مثال في توثيقه")
+                # دالة لا يُطبع ناتجها (بلا قيمة، أو تحتاج ملفاً، أو تنهي البرنامج) توثَّق بسطر «استعمال:»،
+                # ومثالها المجرَّب في docs/stdlib.md واختباراتها في test_std_modules
+                usage = [d for d in item["doc"] if d.startswith(USAGE)]
+                self.assertTrue(examples or usage, f"{name}.{item['name']} بلا مثال ولا استعمال في توثيقه")
                 for example in examples:
                     expression, arrow, result = example[len(EXAMPLE):].partition(ARROW)
                     self.assertTrue(arrow, f"{name}.{item['name']}: مثال بلا «{ARROW}»: {example}")

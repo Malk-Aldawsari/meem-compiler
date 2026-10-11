@@ -29,6 +29,7 @@ from .lang_types import (
     EXTERN_TYPES,
 )
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
+from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from .ast_nodes import ASTNode
 from .ast_nodes import (
     NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
@@ -415,7 +416,8 @@ class SemanticAnalyzer:
     def callable_names(self):
         """كل ما يُستدعى بأقواس: دوال الملف وهياكله، والمدمجات."""
         scope = self.current_scope
-        names = list(scope.functions.keys()) + list(scope.structs.keys()) + list(BUILTINS.keys())
+        names = list(scope.functions.keys()) + list(scope.structs.keys()) + \
+            [name for name, builtin in BUILTINS.items() if not builtin.internal]
         if self.module is None:
             return names
         # في برنامج متعدد الملفات: أسماء هذا الملف (بلا بادئة وحدة) وما يستورده من أسماء علنية
@@ -2204,6 +2206,11 @@ class SemanticAnalyzer:
     def visit_FuncCallNode(self, node):
         name = node.name
         scope = self.current_scope
+        internal = BUILTINS.get(name)
+        if internal is not None and internal.internal and not (self.module is not None and self.module.is_std):
+            # دالة داخلية للمكتبة القياسية: لبرنامج المستخدم اسم غير معرّف
+            self.raise_error(f"الدالة '{name}' غير معرفة", node, length=len(name),
+                             hint="الأسماء التي تبدأ بشرطة سفلية داخلية للمكتبة القياسية؛ استورد الوحدة واستعمل دوالها.")
         is_builtin = resolve_builtin(name, scope) is not None
         named = next((i for i, n in enumerate(node.arg_names) if n is not None), None)
         if named is not None and (is_builtin or not scope.contains_struct(name)):

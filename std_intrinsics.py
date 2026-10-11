@@ -1,0 +1,299 @@
+# my_compiler/std_intrinsics.py
+"""
+الدوال الداخلية للمكتبة القياسية: ما لا يُكتب بلغة ميم نفسها (وسائط سطر الأوامر، الساعة، عشوائية النظام، مولّد
+الأعداد العشوائية، تنسيق الكسور) يولّده المجمّع هنا، والوحدات القياسية (stdlib/نظام.م، عشوائي.م، رياضيات.م،
+ملفات.م) تستدعيه وتقدّم الواجهة الموثَّقة.
+
+  * كل دالة هنا «داخلية» (internal): اسمها يبدأ بشرطة سفلية، ولا تُرى إلا من ملفات المكتبة القياسية (المحلل الدلالي
+    يعامل استدعاءها من برنامج المستخدم كاسم غير معرّف)، ولا تظهر في --list-keywords.
+  * لا تمرّ بـ FFI: تعمل مع --no-ffi، وتُولَّد في الوحدة نفسها فتعمل في التشغيل المباشر وفي meem build سواء.
+  * ما يعتمد منها على نظام التشغيل يمرّ من طبقة المنصة (target_os.py).
+
+المدمجة العامة الوحيدة هنا: انتهى_الدخل().
+"""
+
+from llvmlite import ir
+
+from .builtin_funcs import Builtin, register
+from .lang_types import type_to_arabic
+from .runtime_lib import FnBuilder, compile_fast, emit_new_list, emit_list_push
+
+I1 = ir.IntType(1)
+I8 = ir.IntType(8)
+I32 = ir.IntType(32)
+I64 = ir.IntType(64)
+I8P = I8.as_pointer()
+DOUBLE = ir.DoubleType()
+VOID = ir.VoidType()
+
+# xoshiro256** (Blackman و Vigna، 2018) بحالة 256 بت؛ البذرة تُمدَّد إلى الحالة بـ splitmix64 كما يوصي مؤلفاها.
+SPLITMIX_GAMMA = 0x9E3779B97F4A7C15
+SPLITMIX_1 = 0xBF58476D1CE4E5B9
+SPLITMIX_2 = 0x94D049BB133111EB
+
+
+def _expect(an, node, arg_types, wanted):
+    for position, (arg, found, want) in enumerate(zip(node.args, arg_types, wanted), 1):
+        if found != want and not (want == "float" and found == "int"):
+            an.raise_error(
+                f"الوسيط رقم {position} لـ '{node.name}' يجب أن يكون '{type_to_arabic(want)}' "
+                f"لا '{type_to_arabic(found)}'", arg)
+
+
+class Internal(Builtin):
+    internal = True
+    fresh = False
+    wanted = ()
+
+    def check(self, an, node, arg_types):
+        _expect(an, node, arg_types, self.wanted)
+
+    def values(self, cg, node):
+        out = []
+        for arg, want in zip(node.args, self.wanted):
+            val, vtype = cg.eval_expr(arg)
+            out.append(cg.coerce(val, vtype, want, arg))
+        return out
+
+
+def _shared(cg, name, build):
+    cache = cg.__dict__.setdefault("_std_shared", {})
+    if name not in cache:
+        cache[name] = build()
+    return cache[name]
+
+
+# ===================================================================
+#  الإدخال
+# ===================================================================
+
+@register
+class InputEnded(Builtin):
+    fresh = False
+    names = ("انتهى_الدخل",)
+    usage = "انتهى_الدخل()"
+    summary = "هل انتهى الإدخال القياسي (فلا سطر آخر تقرؤه اقرأ)؟"
+    min_args = 0
+    max_args = 0
+    returns = "bool"
+
+    def emit(self, cg, node):
+        return cg.builder.call(_shared(cg, "input_ended", lambda: cg.target.build_input_ended(cg)), []), "bool"
+
+
+# ===================================================================
+#  نظام
+# ===================================================================
+
+@register
+class ProgramArguments(Internal):
+    fresh = True
+    names = ("_نظام_وسائط",)
+    min_args = 0
+    max_args = 0
+    returns = ("list", "str")
+
+    def emit(self, cg, node):
+        def build():
+            argc, argv = cg.program_args_globals()
+            list_ty = ir.LiteralStructType([I8P.as_pointer(), I32, I32])
+            f = FnBuilder(cg, "_meem_arguments", list_ty.as_pointer(), [])
+            compile_fast(f.fn)
+            b = f.b
+            count = b.load(argc)
+            capacity = b.select(b.icmp_signed("<", count, I32(4)), I32(4), count)
+            header, _data = emit_new_list(cg, b, I8P, capacity)
+            args = b.load(argv)
+            f.count_loop(b.sext(count, I64), lambda i: emit_list_push(
+                cg, b, f.fn, header, b.call(cg.runtime("str_from_c"), [b.load(b.gep(args, [i]))]), I8P))
+            b.ret(header)
+            return f.fn
+        return cg.builder.call(_shared(cg, "arguments", build), []), ("list", "str")
+
+
+@register
+class Clock(Internal):
+    names = ("_نظام_ساعة",)
+    wanted = ("bool",)
+    returns = "float"
+
+    def emit(self, cg, node):
+        monotonic, = self.values(cg, node)
+        fn = _shared(cg, "clock", lambda: cg.target.build_clock(cg))
+        return cg.builder.call(fn, [monotonic]), "float"
+
+
+def entropy_fn(cg):
+    return _shared(cg, "entropy", lambda: cg.target.build_entropy(cg))
+
+
+# ===================================================================
+#  عشوائي: xoshiro256**
+# ===================================================================
+
+def _rotl(b, x, k):
+    return b.or_(b.shl(x, I64(k)), b.lshr(x, I64(64 - k)))
+
+
+def _random_state(cg):
+    def build():
+        state = ir.GlobalVariable(cg.module, ir.ArrayType(I64, 4), name="_meem_random_state")
+        state.linkage = "internal"
+        state.initializer = ir.Constant(ir.ArrayType(I64, 4), [0, 0, 0, 0])
+        seeded = ir.GlobalVariable(cg.module, I1, name="_meem_random_seeded")
+        seeded.linkage = "internal"
+        seeded.initializer = I1(0)
+        return state, seeded
+    return _shared(cg, "random_state", build)
+
+
+def random_seed_fn(cg):
+    """void(i64): يملأ الحالة من البذرة بأربع خطوات splitmix64."""
+    def build():
+        state, seeded = _random_state(cg)
+        f = FnBuilder(cg, "_meem_random_seed", VOID, [I64])
+        compile_fast(f.fn)
+        b = f.b
+        x = f.var(I64, f.args[0])
+        for index in range(4):
+            b.store(b.add(b.load(x), I64(SPLITMIX_GAMMA)), x)
+            z = b.load(x)
+            z = b.mul(b.xor(z, b.lshr(z, I64(30))), I64(SPLITMIX_1))
+            z = b.mul(b.xor(z, b.lshr(z, I64(27))), I64(SPLITMIX_2))
+            z = b.xor(z, b.lshr(z, I64(31)))
+            b.store(z, b.gep(state, [I32(0), I32(index)]))
+        b.store(I1(1), seeded)
+        b.ret_void()
+        return f.fn
+    return _shared(cg, "random_seed", build)
+
+
+def random_next_fn(cg):
+    """i64(): العدد التالي من xoshiro256**. أول استدعاء بلا بذرة يأخذها من عشوائية النظام."""
+    def build():
+        state, seeded = _random_state(cg)
+        f = FnBuilder(cg, "_meem_random_next", I64, [])
+        b = f.b
+        f.if_(b.not_(b.load(seeded)), lambda: b.call(random_seed_fn(cg), [b.call(entropy_fn(cg), [])]))
+        slots = [b.gep(state, [I32(0), I32(i)]) for i in range(4)]
+        s0, s1, s2, s3 = (b.load(slot) for slot in slots)
+        result = b.mul(_rotl(b, b.mul(s1, I64(5)), 7), I64(9))
+        t = b.shl(s1, I64(17))
+        s2 = b.xor(s2, s0)
+        s3 = b.xor(s3, s1)
+        s1 = b.xor(s1, s2)
+        s0 = b.xor(s0, s3)
+        s2 = b.xor(s2, t)
+        s3 = _rotl(b, s3, 45)
+        for slot, value in zip(slots, (s0, s1, s2, s3)):
+            b.store(value, slot)
+        b.ret(result)
+        return f.fn
+    return _shared(cg, "random_next", build)
+
+
+def random_between_fn(cg):
+    """
+    i64(من، الى): عدد موزَّع بانتظام في [من، الى] (الطرفان منه)، بلا انحياز: يُرفض ما يقع في الباقي غير المكتمل من
+    مدى 64 بت ويُسحب غيره. الحساب بلا إشارة، فيصح لكل مدى ومنه المدى كله.
+    """
+    def build():
+        f = FnBuilder(cg, "_meem_random_between", I64, [I64, I64])
+        b = f.b
+        low, high = f.args
+        span = b.add(b.sub(high, low), I64(1))          # صفر: المدى كله (2^64 قيمة)
+        f.if_(b.icmp_unsigned("==", span, I64(0)), lambda: b.ret(b.call(random_next_fn(cg), [])))
+        threshold = b.urem(b.sub(I64(0), span), span)   # (2^64 - span) mod span
+        drawn = f.var(I64, b.call(random_next_fn(cg), []))
+        f.while_(lambda: b.icmp_unsigned("<", b.load(drawn), threshold),
+                 lambda: b.store(b.call(random_next_fn(cg), []), drawn))
+        b.ret(b.add(low, b.urem(b.load(drawn), span)))
+        return f.fn
+    return _shared(cg, "random_between", build)
+
+
+@register
+class RandomSeed(Internal):
+    names = ("_عشوائي_بذرة",)
+    wanted = ("int",)
+
+    def emit(self, cg, node):
+        cg.builder.call(random_seed_fn(cg), self.values(cg, node))
+        return None, "void"
+
+
+@register
+class RandomBetween(Internal):
+    names = ("_عشوائي_بين",)
+    min_args = max_args = 2
+    wanted = ("int", "int")
+    returns = "int"
+
+    def emit(self, cg, node):
+        return cg.builder.call(random_between_fn(cg), self.values(cg, node)), "int"
+
+
+@register
+class RandomFloat(Internal):
+    names = ("_عشوائي_كسر",)
+    min_args = max_args = 0
+    returns = "float"
+
+    def emit(self, cg, node):
+        # أعلى 53 بتاً مقسومة على 2^53: كسر في [0، 1) بكل دقة الكسر
+        b = cg.builder
+        bits = b.lshr(b.call(random_next_fn(cg), []), I64(11))
+        return b.fmul(b.uitofp(bits, DOUBLE), ir.Constant(DOUBLE, 1.0 / 9007199254740992.0)), "float"
+
+
+# ===================================================================
+#  النصوص
+# ===================================================================
+
+@register
+class FormatFixed(Internal):
+    fresh = True
+    names = ("_نص_نسق",)
+    min_args = max_args = 2
+    wanted = ("float", "int")
+    returns = "str"
+
+    def emit(self, cg, node):
+        def build():
+            f = FnBuilder(cg, "_meem_format_fixed", I8P, [DOUBLE, I32])
+            compile_fast(f.fn)
+            b = f.b
+            value, places = f.args
+            fmt = cg.string_pool.get_global_string_ptr(b, "%.*f")
+            needed = b.call(cg.snprintf, [ir.Constant(I8P, None), I64(0), fmt, places, value])
+            size = b.sext(needed, I64)
+            text = b.call(cg.runtime("str_alloc"), [size])
+            b.call(cg.snprintf, [text, b.add(size, I64(1)), fmt, places, value])
+            b.ret(text)
+            return f.fn
+        value, places = self.values(cg, node)
+        b = cg.builder
+        return b.call(_shared(cg, "format_fixed", build), [value, b.trunc(places, I32)]), "str"
+
+
+@register
+class TextFromMemory(Internal):
+    fresh = True
+    names = ("_نص_من_ذاكرة",)
+    min_args = max_args = 2
+    wanted = ("rawptr", "int")
+    returns = "str"
+
+    def emit(self, cg, node):
+        def build():
+            # نص من أول n بايت عند المؤشر، حتى أول بايت صفري إن وُجد قبلها (النص لا يحوي صفراً)
+            f = FnBuilder(cg, "_meem_text_from_memory", I8P, [I8P, I64])
+            compile_fast(f.fn)
+            b = f.b
+            source, limit = f.args
+            length = b.call(cg.extern("strnlen", ir.FunctionType(I64, [I8P, I64])), [source, limit])
+            text = b.call(cg.runtime("str_alloc"), [length])
+            b.call(cg.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64])), [text, source, length])
+            b.ret(text)
+            return f.fn
+        return cg.builder.call(_shared(cg, "text_from_memory", build), self.values(cg, node)), "str"

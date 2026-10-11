@@ -1,0 +1,282 @@
+# my_compiler/tests/test_std_modules.py
+"""
+الوحدات القياسية «نظام» و«ملفات» و«عشوائي»، و«رياضيات.نسق»، والمدمجة انتهى_الدخل (docs/stdlib.md):
+  * كل برنامج يُشغَّل مباشرةً ثم مبنياً (meem build) ويجب أن يتطابق الناتجان: stdout و stderr ورمز الخروج.
+  * مولّد «عشوائي» يُقارن بتنفيذ مرجعي مستقل لـ xoshiro256** و splitmix64 مكتوب هنا ببايثون.
+  * «نسق» يُقارن بتنسيق بايثون ‎"%.*f"‎ (تقريب القيمة الثنائية إلى الأقرب، والتساوي إلى الزوجي).
+  * تبقى مسموحة مع --no-ffi، ودوالها الداخلية لا تُرى من برنامج المستخدم.
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+from .. import build
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+MASK = (1 << 64) - 1
+
+
+def can_build():
+    try:
+        build.find_linker()
+        return True
+    except build.BuildError:
+        return False
+
+
+def signed(x):
+    return x - (1 << 64) if x >> 63 else x
+
+
+class Xoshiro:
+    """المرجع: xoshiro256** ببذرة تُمدَّد بـ splitmix64 (من وصف مؤلفَيها، لا من كود المجمّع)."""
+
+    def __init__(self, seed):
+        x = seed & MASK
+        self.s = []
+        for _ in range(4):
+            x = (x + 0x9E3779B97F4A7C15) & MASK
+            z = x
+            z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & MASK
+            z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & MASK
+            self.s.append(z ^ (z >> 31))
+
+    @staticmethod
+    def rotl(x, k):
+        return ((x << k) | (x >> (64 - k))) & MASK
+
+    def next(self):
+        s = self.s
+        result = (self.rotl((s[1] * 5) & MASK, 7) * 9) & MASK
+        t = (s[1] << 17) & MASK
+        s[2] ^= s[0]
+        s[3] ^= s[1]
+        s[1] ^= s[2]
+        s[0] ^= s[3]
+        s[2] ^= t
+        s[3] = self.rotl(s[3], 45)
+        return result
+
+    def between(self, low, high):
+        span = (high - low + 1) & MASK
+        if span == 0:
+            return signed(self.next())
+        threshold = ((1 << 64) - span) % span
+        while True:
+            drawn = self.next()
+            if drawn >= threshold:
+                return signed((low + drawn % span) & MASK)
+
+    def fraction(self):
+        return (self.next() >> 11) / 9007199254740992.0
+
+
+class StdModuleTests(unittest.TestCase):
+    maxDiff = None
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
+        for name in ("MEEM_STDLIB", "MEEM_PATH"):
+            self.env.pop(name, None)
+
+    def write(self, source, name="برنامج.م"):
+        path = os.path.join(self.tmp.name, name)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(source)
+        return path
+
+    def direct(self, source, *options, args=(), stdin=b""):
+        path = self.write(source)
+        command = [sys.executable, "-m", "my_compiler.main", path, "--strict", *options]
+        if args:
+            command += ["--", *args]
+        proc = subprocess.run(command, input=stdin, capture_output=True, cwd=self.tmp.name, env=self.env, timeout=120)
+        return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+
+    def built(self, source, *options, args=(), stdin=b""):
+        path = self.write(source)
+        exe = os.path.join(self.tmp.name, "مبني")
+        made = subprocess.run([sys.executable, "-m", "my_compiler.main", "build", path, "-o", exe, "--strict", *options],
+                              capture_output=True, cwd=self.tmp.name, env=self.env, timeout=120)
+        self.assertEqual(made.returncode, 0, made.stderr.decode("utf-8"))
+        proc = subprocess.run([exe, *args], input=stdin, capture_output=True, cwd=self.tmp.name,
+                              env={"PATH": "/meem-test-no-such-directory", "متغير_ميم": "قيمة"}, timeout=60)
+        return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+
+    def both(self, source, *options, args=(), stdin=b""):
+        """يشغّل مباشرةً ومبنياً، يتحقق أن الناتجين واحد، ويرجعه."""
+        self.env["متغير_ميم"] = "قيمة"
+        result = self.direct(source, *options, args=args, stdin=stdin)
+        if can_build():
+            self.assertEqual(self.built(source, *options, args=args, stdin=stdin), result, "الملف المبني يخالف التشغيل المباشر")
+        return result
+
+    # ------------------------------------------------------------ نظام
+    def test_arguments_environment_and_exit_code(self):
+        program = ('استورد نظام\n'
+                   'و = نظام.وسائط()\n'
+                   'اطبع(طول(و), " ", و)\n'
+                   'اطبع(نظام.بيئة("متغير_ميم"), " ", نظام.بيئة("متغير_لا_وجود_له") == لاشيء)\n'
+                   'اطبع("قبل الإنهاء")\n'
+                   'نظام.انهِ(طول(و))\n'
+                   'اطبع("لا يُطبع")\n')
+        self.assertEqual(self.both(program), (0, "0 []\nقيمة صواب\nقبل الإنهاء\n", ""))
+        self.assertEqual(self.both(program, args=["اول", "ثانٍ بفراغ", "--خيار", ""]),
+                         (4, "4 [اول, ثانٍ بفراغ, --خيار, ]\nقيمة صواب\nقبل الإنهاء\n", ""))
+
+    def test_exit_code_out_of_range_is_a_runtime_error(self):
+        code, out, err = self.both('استورد نظام\nنظام.انهِ(256)\n')
+        self.assertEqual((code, out), (3, ""))
+        self.assertIn("نظام.انهِ: رمز الخروج يجب أن يكون بين 0 و255", err)
+
+    def test_clocks(self):
+        program = ('استورد نظام\n'
+                   'بداية = نظام.مؤقت()\n'
+                   'مج = 0\n'
+                   'لكل ع في مدى(0, 3000000):\n    مج += ع % 7\n'
+                   'مدة = نظام.مؤقت() - بداية\n'
+                   'اطبع(مدة > 0.0, " ", مدة < 60.0, " ", مج)\n'
+                   'اطبع(نظام.الوقت())\n')
+        for run in (self.direct, self.built) if can_build() else (self.direct,):
+            before = time.time()
+            code, out, err = run(program)
+            after = time.time()
+            self.assertEqual((code, err), (0, ""))
+            first, second = out.splitlines()
+            self.assertEqual(first, "صواب صواب 8999994")
+            self.assertTrue(before - 1 <= float(second) <= after + 1, second)       # ثوانٍ منذ 1970، بكسورها
+
+    # ------------------------------------------------------------ الإدخال
+    def test_input_ended_tells_an_empty_line_from_the_end(self):
+        program = ('عدد_الاسطر = 0\n'
+                   'طالما !انتهى_الدخل():\n'
+                   '    سطر = اقرأ()\n'
+                   '    عدد_الاسطر += 1\n'
+                   '    اطبع("[", سطر, "]")\n'
+                   'اطبع(عدد_الاسطر, " ", انتهى_الدخل(), " [", اقرأ(), "]")\n')
+        self.assertEqual(self.both(program, stdin="ا\n\nب".encode()), (0, "[ا]\n[]\n[ب]\n3 صواب []\n", ""))
+        self.assertEqual(self.both(program, stdin=b""), (0, "0 صواب []\n", ""))
+        self.assertEqual(self.both(program, stdin=b"\n"), (0, "[]\n1 صواب []\n", ""))
+
+    # ------------------------------------------------------------ ملفات
+    def test_files_round_trip(self):
+        program = ('استورد ملفات\n'
+                   'اطبع(ملفات.يوجد_ملف("جديد.txt"))\n'
+                   'ملفات.اكتب_ملف("جديد.txt", "سطر أول\\n")\n'
+                   'ملفات.الحق_بملف("جديد.txt", "سطر ثانٍ")\n'
+                   'ملفات.الحق_بملف("ملحق.txt", "")\n'
+                   'ن = ملفات.اقرأ_ملف("جديد.txt")\n'
+                   'اطبع(طول(ن), " ", ملفات.يوجد_ملف("جديد.txt"), " ", ملفات.يوجد_ملف("."), " ", طول(ملفات.اقرأ_ملف("ملحق.txt")))\n'
+                   'اطبع(ن)\n'
+                   'ملفات.اكتب_ملف("جديد.txt", "بديل")\n'
+                   'اطبع(ملفات.اقرأ_ملف("جديد.txt"))\n')
+
+        def clean():
+            for name in ("جديد.txt", "ملحق.txt"):
+                if os.path.exists(os.path.join(self.tmp.name, name)):
+                    os.remove(os.path.join(self.tmp.name, name))
+
+        expected = (0, "خطاء\n16 صواب خطاء 0\nسطر أول\nسطر ثانٍ\nبديل\n", "")
+        self.assertEqual(self.direct(program, "--debug-mem"), expected)
+        with open(os.path.join(self.tmp.name, "جديد.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "بديل")
+        clean()
+        if can_build():
+            self.assertEqual(self.built(program), expected)
+
+    def test_file_failures_are_runtime_errors_with_the_path(self):
+        cases = (
+            ('ن = ملفات.اقرأ_ملف("لا_وجود.txt")', "ملفات.اقرأ_ملف: تعذّر فتح الملف للقراءة: لا_وجود.txt"),
+            ('ن = ملفات.اقرأ_ملف(".")', "ملفات.اقرأ_ملف:"),
+            ('ملفات.اكتب_ملف("مجلد_لا_وجود_له/س.txt", "ا")', "ملفات.اكتب_ملف: تعذّر فتح الملف للكتابة: مجلد_لا_وجود_له/س.txt"),
+            ('ملفات.الحق_بملف("مجلد_لا_وجود_له/س.txt", "ا")', "ملفات.الحق_بملف: تعذّر فتح الملف للكتابة: مجلد_لا_وجود_له/س.txt"),
+        )
+        for statement, message in cases:
+            with self.subTest(statement=statement):
+                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\n{statement}\nاطبع("بعد")\n')
+                self.assertEqual((code, out), (3, "قبل\n"))
+                self.assertIn("[خطأ تشغيل]", err)
+                self.assertIn(message, err)
+
+    # ------------------------------------------------------------ عشوائي
+    def test_random_is_xoshiro256_star_star_seeded_by_splitmix64(self):
+        for seed in (0, 42, -1, 9223372036854775807):
+            with self.subTest(seed=seed):
+                program = (f'استورد عشوائي\nعشوائي.بذرة({seed})\n'
+                           'لكل ع في مدى(0, 200):\n'
+                           '    اطبع(عشوائي.صحيح(1, 6), " ", عشوائي.صحيح(-1000000, 1000000), " ", عشوائي.كسر())\n'
+                           'اطبع(عشوائي.صحيح(-9223372036854775807 - 1, 9223372036854775807))\n'
+                           'اطبع(عشوائي.صحيح(0, 9223372036854775807), " ", عشوائي.صحيح(7, 7))\n')
+                reference = Xoshiro(seed)
+                lines = []
+                for _ in range(200):
+                    lines.append(f"{reference.between(1, 6)} {reference.between(-1000000, 1000000)} {reference.fraction()!r}")
+                lines.append(str(reference.between(-(1 << 63), (1 << 63) - 1)))
+                lines.append(f"{reference.between(0, (1 << 63) - 1)} {reference.between(7, 7)}")
+                self.assertEqual(self.both(program), (0, "\n".join(lines) + "\n", ""))
+
+    def test_random_without_a_seed_differs_between_runs_and_stays_in_range(self):
+        program = ('استورد عشوائي\n'
+                   'لكل ع في مدى(0, 2000):\n'
+                   '    ص = عشوائي.صحيح(3, 9)\n    ك = عشوائي.كسر()\n'
+                   '    اذا ص < 3 او ص > 9 او ك < 0.0 او ك >= 1.0:\n        اطبع("خارج المدى")\n'
+                   'اطبع(عشوائي.صحيح(0, 1000000000000))\n')
+        runs = {self.direct(program) for _ in range(3)}
+        self.assertTrue(all(code == 0 and err == "" and "خارج" not in out for code, out, err in runs), runs)
+        self.assertGreater(len(runs), 1, "ثلاثة تشغيلات بلا بذرة أعطت التسلسل نفسه")
+        if can_build():
+            self.assertNotIn("خارج", self.built(program)[1])
+
+    def test_random_bounds_in_the_wrong_order_are_a_runtime_error(self):
+        code, out, err = self.both('استورد عشوائي\nاطبع(عشوائي.صحيح(6, 1))\n')
+        self.assertEqual((code, out), (3, ""))
+        self.assertIn("عشوائي.صحيح: الحد الأدنى أكبر من الحد الأعلى", err)
+
+    # ------------------------------------------------------------ رياضيات.نسق
+    def test_format_matches_exact_decimal_rounding(self):
+        values = ["0.0", "0.5", "1.5", "2.5", "0.125", "0.375", "2.675", "1.005", "-0.0004", "-1234.5678", "1000000000000000000000.0",
+                  "123456789.987654321", "0.1", "9.9999", "0.000001234", "-2.5", "1.0 / 3.0", "2.0 / 3.0"]
+        places = [0, 1, 2, 3, 6, 10, 20]
+        lines = ["استورد رياضيات"]
+        expected = []
+        for text in values:
+            value = eval(text)
+            for count in places:
+                lines.append(f"اطبع(رياضيات.نسق({text}, {count}))")
+                expected.append("%.*f" % (count, value))
+        self.assertEqual(self.both("\n".join(lines) + "\n"), (0, "\n".join(expected) + "\n", ""))
+
+    def test_format_places_out_of_range_are_a_runtime_error(self):
+        for count in (-1, 101):
+            code, _, err = self.both(f'استورد رياضيات\nاطبع(رياضيات.نسق(1.5, {count}))\n')
+            self.assertEqual(code, 3)
+            self.assertIn("رياضيات.نسق: عدد الخانات يجب أن يكون بين 0 و100", err)
+
+    # ------------------------------------------------------------ الحدود
+    def test_modules_work_without_ffi_and_leave_nothing_alive(self):
+        program = ('استورد نظام\nاستورد ملفات\nاستورد عشوائي\nاستورد رياضيات\n'
+                   'عشوائي.بذرة(1)\n'
+                   'ملفات.اكتب_ملف("س.txt", رياضيات.نسق(عشوائي.كسر(), 3) + نص(طول(نظام.وسائط())))\n'
+                   'اطبع(طول(ملفات.اقرأ_ملف("س.txt")), " ", نظام.بيئة("متغير_ميم"))\n')
+        self.env["MEEM_RC_REPORT"] = "1"
+        self.env["متغير_ميم"] = "قيمة"
+        code, out, err = self.direct(program, "--no-ffi", "--debug-mem")
+        self.assertEqual((code, out), (0, "6 قيمة\n"))
+        self.assertRegex(err, r"^\[ذاكرة\] كل القيم المُدارة حُرّرت \(عددها \d+\)\.\n$")
+
+    def test_internal_intrinsics_are_not_visible_to_user_programs(self):
+        for call in ("_نظام_وسائط()", "_عشوائي_بين(1, 2)", '_نص_نسق(1.5, 2)', "_نظام_ساعة(صواب)"):
+            with self.subTest(call=call):
+                code, out, err = self.direct(f"س = {call}\n")
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("غير معرفة", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

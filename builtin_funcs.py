@@ -51,6 +51,7 @@ class Builtin:
     pure = False
     keyword = False
     loop_only = False
+    internal = False      # دالة داخلية للمكتبة القياسية (std_intrinsics.py): لا تُرى من برنامج المستخدم
     joins_args = False
     special = None        # "new" / "deref" / "free": مدمجات المؤشرات التي يعاملها المحلل معاملة خاصة
     # ملكية الناتج (docs/refcount.md، الباب 5): True قيمة جديدة مملوكة، False مستعارة أو بلا قيمة

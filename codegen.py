@@ -36,6 +36,7 @@ from .values import get_llvm_type, StringPool, create_utf8_encode_func, dict_hea
 from .symbol_table import SymbolTable
 from . import target_os
 from . import dict_impl
+from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer, struct_display
 from .builtin_funcs import resolve_builtin, is_range_call
 from .runtime_lib import (
@@ -328,6 +329,7 @@ class CodeGenerator:
         self.current_ret_type = None
         self.current_node = None
         self.dict_helpers = {}
+        self._program_args = None       # (عدد الوسائط، مصفوفتها) إن استعملها البرنامج
         self._read_line_fn = None
         self._externs = {}
         self._runtime_fns = {}
@@ -1291,6 +1293,29 @@ class CodeGenerator:
         if name not in self._externs:
             self._externs[name] = ir.Function(self.module, fn_type, name=name)
         return self._externs[name]
+
+    def extern_global(self, name, ty):
+        """متغير عام من مكتبة C (stdout، stdin) يُصرَّح به عند أول حاجة."""
+        key = ("global", name)
+        if key not in self._externs:
+            self._externs[key] = ir.GlobalVariable(self.module, ty, name=name)
+        return self._externs[key]
+
+    def uses_program_args(self):
+        return self._program_args is not None
+
+    def program_args_globals(self):
+        """
+        (عدد وسائط البرنامج i32، مصفوفتها i8**) لـ نظام.وسائط(). الملف المبني يملؤهما في دالة البدء من argv؛
+        والتشغيل المباشر يكتبهما المجمّع قبل التنفيذ (compile_and_run). يُنشآن عند أول طلب.
+        """
+        if self._program_args is None:
+            argc = ir.GlobalVariable(self.module, I32, name="_meem_argc")
+            argc.initializer = I32(0)
+            argv = ir.GlobalVariable(self.module, I8P.as_pointer(), name="_meem_argv")
+            argv.initializer = ir.Constant(I8P.as_pointer(), None)
+            self._program_args = (argc, argv)
+        return self._program_args
 
     def runtime(self, name):
         """دالة مساعدة من runtime_lib تُولَّد عند أول طلب."""
@@ -3527,8 +3552,8 @@ class CodeGenerator:
             f.write(target_machine.emit_object(backing_mod))
         return libraries, chosen
 
-    def compile_and_run(self, ast_nodes, emit_ir_path=None, line_buffered=True):
-        """يولّد البرنامج ويترجمه في الذاكرة وينفّذه (التشغيل المباشر)."""
+    def compile_and_run(self, ast_nodes, emit_ir_path=None, line_buffered=True, program_args=()):
+        """يولّد البرنامج ويترجمه في الذاكرة وينفّذه (التشغيل المباشر). program_args: ما تعطيه نظام.وسائط()."""
         self.generate(ast_nodes)
         self.check_extern_symbols()
         backing_mod, target_machine = self.finish_module(emit_ir_path)
@@ -3538,6 +3563,13 @@ class CodeGenerator:
 
         if line_buffered and not os.isatty(1):
             line_buffer_c_stdout()
+
+        if self.uses_program_args():
+            # ما يفعله main في الملف المبني: الوسائط نصوص C تبقى حية طوال التنفيذ
+            encoded = [arg.encode("utf-8", "surrogateescape") for arg in program_args]
+            argv = (ctypes.c_char_p * (len(encoded) + 1))(*encoded, None)
+            ctypes.c_int32.from_address(engine.get_global_value_address("_meem_argc")).value = len(encoded)
+            ctypes.c_void_p.from_address(engine.get_global_value_address("_meem_argv")).value = ctypes.addressof(argv)
 
         func_ptr = engine.get_function_address("main")
         cfunc = ctypes.CFUNCTYPE(ctypes.c_int32)(func_ptr)

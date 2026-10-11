@@ -8,6 +8,7 @@ runtime_lib.py) دالة نظام بعينها. منصة جديدة = صنف ج�
   * الكتابة على مجرى الأخطاء بصيغة printf (رسائل أخطاء التشغيل وتقارير الذاكرة).
   * تفريغ مجاري الخرج، وإنهاء العملية برمز.
   * حجم الكتلة المحجوزة الفعلي (سعة النص للإلحاق في المكان).
+  * ما تطلبه المكتبة القياسية من النظام: وسائط البرنامج (في دالة البدء)، الساعتان، عشوائية النظام، ونهاية الإدخال.
 
 المنصة المنفَّذة والمُختبَرة واحدة: POSIX (لينكس؛ وماك بالأسماء نفسها إلا حجم الكتلة، غير مُختبَر). ويندوز موصوف
 هنا بما يلزمه ولم يُنفَّذ (docs/build.md): اختياره خطأ بناء واضح لا كود خاطئ.
@@ -78,8 +79,13 @@ class PosixTarget:
         b = ir.IRBuilder(thunk.append_basic_block("entry"))
         b.ret(b.inttoptr(b.zext(b.call(program, []), I64), void_p))
 
-        main = ir.Function(cg.module, ir.FunctionType(I32, []), name="main")
+        main = ir.Function(cg.module, ir.FunctionType(I32, [I32, I8P.as_pointer()]), name="main")
         b = ir.IRBuilder(main.append_basic_block("entry"))
+        if cg.uses_program_args():
+            # وسائط البرنامج (نظام.وسائط): ما بعد اسم البرنامج
+            argc, argv = cg.program_args_globals()
+            b.store(b.sub(main.args[0], I32(1)), argc)
+            b.store(b.gep(main.args[1], [I32(1)]), argv)
         text = lambda t: cg.string_pool.get_global_string_ptr(b, t)
         null = ir.Constant(I8P, None)
         setlocale = cg.extern("setlocale", ir.FunctionType(I8P, [I32, I8P]))
@@ -94,7 +100,7 @@ class PosixTarget:
                 with b.if_then(plain):
                     b.call(setlocale, [LC_CTYPE, text("C.UTF-8")])
         if line_buffered:
-            stdout = ir.GlobalVariable(cg.module, I8P, name="stdout")
+            stdout = cg.extern_global("stdout", I8P)
             isatty = cg.extern("isatty", ir.FunctionType(I32, [I32]))
             setvbuf = cg.extern("setvbuf", ir.FunctionType(I32, [I8P, I8P, I32, I64]))
             with b.if_then(b.icmp_signed("==", b.call(isatty, [I32(1)]), I32(0))):
@@ -116,11 +122,68 @@ class PosixTarget:
         b.ret(b.trunc(b.ptrtoint(b.load(result), I64), I32))
 
 
+    # ------------------------------------------------------------ ما تطلبه المكتبة القياسية
+    CLOCK_REALTIME, CLOCK_MONOTONIC = 0, 1          # لينكس
+
+    def build_clock(self, cg):
+        """double(i1 رتيبة): الثواني بالكسر. خطاء: الوقت منذ 1970 (ساعة الحائط). صواب: ساعة رتيبة لقياس المدد."""
+        from .runtime_lib import FnBuilder
+        f = FnBuilder(cg, "_meem_clock", ir.DoubleType(), [ir.IntType(1)])
+        b = f.b
+        spec = b.alloca(ir.ArrayType(I64, 2))           # struct timespec: ثوانٍ ثم نانوثوانٍ (64 بت لكلٍّ)
+        clock_gettime = cg.extern("clock_gettime", ir.FunctionType(I32, [I32, I8P]))
+        which = b.select(f.args[0], I32(self.CLOCK_MONOTONIC), I32(self.CLOCK_REALTIME))
+        b.call(clock_gettime, [which, b.bitcast(spec, I8P)])
+        seconds = b.sitofp(b.load(b.gep(spec, [I32(0), I32(0)])), ir.DoubleType())
+        nanos = b.sitofp(b.load(b.gep(spec, [I32(0), I32(1)])), ir.DoubleType())
+        b.ret(b.fadd(seconds, b.fdiv(nanos, ir.Constant(ir.DoubleType(), 1e9))))
+        return f.fn
+
+    def build_entropy(self, cg):
+        """i64(): ثمانية بايتات من مصدر عشوائية النظام (getentropy)؛ إن تعذّر فمن الساعتين."""
+        from .runtime_lib import FnBuilder
+        f = FnBuilder(cg, "_meem_entropy", I64, [])
+        b = f.b
+        slot = f.var(I64, I64(0))
+        getentropy = cg.extern("getentropy", ir.FunctionType(I32, [I8P, I64]))
+        failed = b.icmp_signed("!=", b.call(getentropy, [b.bitcast(slot, I8P), I64(8)]), I32(0))
+
+        def from_clocks():
+            clock = self._shared_clock(cg)
+            wall = b.fptosi(b.fmul(b.call(clock, [ir.IntType(1)(0)]), ir.Constant(ir.DoubleType(), 1e6)), I64)
+            mono = b.fptosi(b.fmul(b.call(clock, [ir.IntType(1)(1)]), ir.Constant(ir.DoubleType(), 1e9)), I64)
+            b.store(b.xor(wall, b.shl(mono, I64(20))), slot)
+
+        f.if_(failed, from_clocks)
+        b.ret(b.load(slot))
+        return f.fn
+
+    def _shared_clock(self, cg):
+        cache = cg.__dict__.setdefault("_std_shared", {})
+        if "clock" not in cache:
+            cache["clock"] = self.build_clock(cg)
+        return cache["clock"]
+
+    def build_input_ended(self, cg):
+        """i1(): هل انتهى الإدخال القياسي؟ يقرأ بايتاً ويعيده إن وُجد (ungetc)، بعد تفريغ ما طُبع."""
+        from .runtime_lib import FnBuilder
+        f = FnBuilder(cg, "_meem_input_ended", ir.IntType(1), [])
+        b = f.b
+        stdin = cg.extern_global("stdin", I8P)
+        self.flush_output(cg, b)
+        got = b.call(cg.extern("getchar", ir.FunctionType(I32, [])), [])
+        f.if_(b.icmp_signed("==", got, I32(-1)), lambda: b.ret(ir.IntType(1)(1)))
+        b.call(cg.extern("ungetc", ir.FunctionType(I32, [I32, I8P])), [got, b.load(stdin)])
+        b.ret(ir.IntType(1)(0))
+        return f.fn
+
+
 class DarwinTarget(PosixTarget):
     """ماك: POSIX نفسه إلا اسم دالة حجم الكتلة وامتداد المكتبات. غير مُختبَر."""
 
     name = "darwin"
     usable_size_name = "malloc_size"
+    CLOCK_MONOTONIC = 6         # ماك
 
 
 class WindowsTarget(PosixTarget):
@@ -131,6 +194,8 @@ class WindowsTarget(PosixTarget):
         setlocale(LC_CTYPE, ".UTF-8")، ومعه SetConsoleOutputCP(65001) لطرفية تعرض العربية.
       * error_printf: لا dprintf؛ fprintf على ‎__acrt_iob_func(2)‎ (مجرى الأخطاء غير مخزَّن أصلاً).
       * usable_size: ‎_msize‎.
+      * build_clock: لا clock_gettime في UCRT؛ GetSystemTimePreciseAsFileTime و QueryPerformanceCounter.
+      * build_entropy: لا getentropy؛ BCryptGenRandom أو rand_s. و build_input_ended: ‎__acrt_iob_func(0)‎.
     والباقي (printf، malloc، exit، fflush) بأسمائه في مكتبة C لويندوز (UCRT).
     """
 
