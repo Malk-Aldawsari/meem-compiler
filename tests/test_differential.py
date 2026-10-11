@@ -8,6 +8,7 @@
 عند الفشل يُحفظ البرنامجان في مجلد مؤقت يُذكر في الرسالة.
 """
 
+import json
 import os
 import re
 import signal
@@ -58,6 +59,8 @@ DEFAULT_SEEDS = (
 
 
 BUILD_MODE = bool(os.environ.get("MEEM_BUILD"))
+# MEEM_COMMAND: قائمة JSON بأمر مجمّع خارجي تُشغَّل به البذور (مثل ["/مسار/الحزمة/meem"])
+EXTERNAL_COMMAND = json.loads(os.environ["MEEM_COMMAND"]) if os.environ.get("MEEM_COMMAND") else None
 
 
 def selected_seeds():
@@ -75,6 +78,12 @@ def run_compiler(source, *options):
             f.write(source)
         # تقرير القيم المُدارة الباقية (مع --debug-mem): شرط «صفر باقٍ» يُفحص على كل بذرة
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT, MEEM_RC_REPORT="1")
+        if EXTERNAL_COMMAND:
+            # MEEM_COMMAND: البذور بمجمّع خارجي (الحزمة المضمَّنة ببايثونها)، ببيئة فارغة وبلا وضع ظل
+            clean = {"PATH": "/meem-test-no-such-directory", "MEEM_RC_REPORT": "1"}
+            proc = subprocess.run(EXTERNAL_COMMAND + [path, *options], stdin=subprocess.DEVNULL, capture_output=True,
+                                  cwd=tmp, env=clean, timeout=60)
+            return proc.stdout.decode("utf-8", "replace"), proc.returncode, proc.stderr.decode("utf-8", "replace"), []
         with shadow.report_file() as report:
             env[shadow.ENV] = report.path
             if BUILD_MODE:
