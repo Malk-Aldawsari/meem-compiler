@@ -550,6 +550,7 @@ def build_box_free(cg, t, name):
     دالة إعادة قائمة أو قاموس بلغ عدّاده الصفر: void(i8*). تتخلى عن كل عنصر (مفتاح وقيمة) ثم تعيد ذاكرة
     البيانات والرأس. تُسجَّل في cg._rc_fns قبل بناء جسمها: نوع قد يحوي نفسه عبر هيكل.
     """
+    from . import dict_impl          # يستورد هذه الوحدة: الاستيراد عند الحاجة
     llvm_ty = get_llvm_type(t)
     free_c = cg.extern("free", ir.FunctionType(VOID, [I8P]))
     body = FnBuilder(cg, name, VOID, [I8P])
@@ -571,16 +572,36 @@ def build_box_free(cg, t, name):
         keys = b.load(b.gep(box, [I32(0), I32(0)]))
         vals = b.load(b.gep(box, [I32(0), I32(1)]))
         if cg.has_managed(key_t) or cg.has_managed(val_t):
-            count = b.zext(b.load(b.gep(box, [I32(0), I32(2)])), I64)
+            # المدخلات الحية وحدها: المحذوف تُخلّي عن مفتاحه وقيمته عند حذفه
+            count = b.zext(dict_impl.used_count(b, box), I64)
 
-            def drop_entry(i):
+            def drop(i):
                 cg._emit_rc("release", b, b.gep(keys, [i]), key_t)
                 cg._emit_rc("release", b, b.gep(vals, [i]), val_t)
 
-            body.count_loop(count, drop_entry)
+            # قاموس بلا تجزئات (صغير) لا محذوف فيه: حلقة بلا فحص، كما كانت
+            hashes = b.load(b.gep(box, [I32(0), I32(dict_impl.F_HASHES)]))
+            plain_bb = body.fn.append_basic_block("plain")
+            checked_bb = body.fn.append_basic_block("checked")
+            freed_bb = body.fn.append_basic_block("entries_done")
+            b.cbranch(b.icmp_unsigned("==", hashes, ir.Constant(hashes.type, None)), plain_bb, checked_bb)
+            b.position_at_end(plain_bb)
+            body.count_loop(count, drop)
+            b.branch(freed_bb)
+            b.position_at_end(checked_bb)
+            body.count_loop(count, lambda i: body.if_(dict_impl.entry_is_owned(b, box, i), lambda: drop(i)))
+            b.branch(freed_bb)
+            b.position_at_end(freed_bb)
         b.call(free_c, [b.bitcast(keys, I8P)])
         b.call(free_c, [b.bitcast(vals, I8P)])
-        arrays = [(0, None), (1, None)]
+        table = b.load(b.gep(box, [I32(0), I32(dict_impl.F_HASHES)]))
+
+        def free_table():
+            b.call(free_c, [b.bitcast(table, I8P)])
+            b.call(free_c, [b.bitcast(b.load(b.gep(box, [I32(0), I32(dict_impl.F_INDEX)])), I8P)])
+
+        body.if_(b.icmp_unsigned("!=", table, ir.Constant(table.type, None)), free_table)
+        arrays = [(0, None), (1, None), (dict_impl.F_HASHES, None), (dict_impl.F_INDEX, None)]
     if cg.debug_mem:
         # الرأس يبقى محجوراً: يُفرَّغ كي لا يُقرأ من بياناته المعادة (قراءة عنصر منه خطأ حدود لا انهيار)
         for index, _ in arrays:
@@ -588,6 +609,8 @@ def build_box_free(cg, t, name):
             b.store(ir.Constant(slot.type.pointee, None), slot)
         count_slot = b.gep(box, [I32(0), I32(1 if t[0] == "list" else 2)])
         b.store(I32(0), count_slot)
+        if t[0] == "dict":
+            b.store(I32(0), b.gep(box, [I32(0), I32(dict_impl.F_USED)]))
     rc_free(cg, b, body.args[0], RC_HEAD_BOX, RC_KIND_LIST if t[0] == "list" else RC_KIND_DICT)
     b.ret_void()
     return body.fn
@@ -773,12 +796,14 @@ def build_copy_fn(cg, t, name):
         leave()
         b.ret(header)
     else:
+        from . import dict_impl
         _, key_t, val_t = t
         rt = cg.dict_runtime(key_t, val_t)
         new_dict = b.call(rt["new"], [])
         keys = b.load(b.gep(src, [I32(0), I32(0)]))
         vals = b.load(b.gep(src, [I32(0), I32(1)]))
-        count64 = b.zext(b.load(b.gep(src, [I32(0), I32(2)])), I64)
+        # المدخلات الحية بترتيبها: النسخة مرصوصة (بلا شواهد) وبترتيب الإدراج نفسه
+        count64 = b.zext(dict_impl.used_count(b, src), I64)
         if needs_deep_copy(cg, val_t):
             tmp = b.alloca(get_llvm_type(val_t))        # خارج الحلقة: موضع النسخة قبل إدراجها
 
@@ -786,11 +811,11 @@ def build_copy_fn(cg, t, name):
                 _copy_slot(cg, b, b.gep(vals, [i]), tmp, val_t)
                 b.call(rt["set"], [new_dict, b.load(b.gep(keys, [i])), b.load(tmp)])
                 cg.emit_release_slot(b, tmp, val_t)     # القاموس أخذ مراجعه؛ مراجع النسخة المؤقتة تزول
-
-            f.count_loop(count64, copy_entry)
         else:
-            f.count_loop(count64, lambda i: b.call(rt["set"], [
-                new_dict, b.load(b.gep(keys, [i])), b.load(b.gep(vals, [i]))]))
+            def copy_entry(i):
+                b.call(rt["set"], [new_dict, b.load(b.gep(keys, [i])), b.load(b.gep(vals, [i]))])
+
+        f.count_loop(count64, lambda i: f.if_(dict_impl.entry_is_live(b, src, i), lambda: copy_entry(i)))
         leave()
         b.ret(new_dict)
     return f.fn

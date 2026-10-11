@@ -399,6 +399,51 @@ class ReferenceCountingTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("قيم مُدارة لم تُحرَّر: 2 من 2 (نصوص 2", err)
 
+    # ------------------------------------------------------------ القاموس: الشواهد وعدّ المراجع
+
+    DICT_CHURN = (
+        'ق قاموس[نص, قائمة[نص]] = {}\n'
+        'لكل ع في مدى(0, 40):\n    ق["م" + نص(ع)] = ["ق" + نص(ع)]\n'
+        'لكل ع في مدى(0, 40, 2):\n    احذف(ق, "م" + نص(ع))\n'
+        'لكل ع في مدى(40, 60):\n    ق["م" + نص(ع)] = ["ج"]\n'       # الرصّ ينقل المدخلات الحية ولا يمسّ عدّاداتها
+        'اطبع(طول(ق), " ", ق["م1"], " ", ق["م59"])\n'
+    )
+
+    def test_deleted_dict_entries_are_released_exactly_once(self):
+        """المحذوف يُتخلى عنه عند حذفه، لا مرة ثانية عند الرصّ ولا عند إعادة القاموس؛ في كل أوضاع القاموس."""
+        counts = set()
+        for mode in ({}, {"MEEM_DICT_SMALL": "0"}, {"MEEM_DICT_IMPL": "linear"}):
+            with self.subTest(mode=mode):
+                saved = {name: os.environ.get(name) for name in mode}
+                os.environ.update(mode)
+                try:
+                    code, out, err, _ = run_source(self.DICT_CHURN, report=True)
+                finally:
+                    for name, value in saved.items():
+                        os.environ.pop(name, None) if value is None else os.environ.__setitem__(name, value)
+                self.assertEqual((code, out), (0, "40 [ق1] [ج]\n"))
+                self.assertRegex(err, r"^\[ذاكرة\] كل القيم المُدارة حُرّرت \(عددها \d+\)\.\n$")
+                counts.add(err)
+        self.assertEqual(len(counts), 1, "عدد القيم المُدارة المنشأة يختلف بين أوضاع القاموس")
+
+    def test_dict_delete_that_forgets_to_release_is_reported_as_a_leak(self):
+        broken = "from my_compiler import dict_impl\ndict_impl.PLANTED_FAULT = 'leak'"
+        code, out, err, _ = run_source(self.DICT_CHURN, report=True, mutate=broken)
+        self.assertEqual((code, out), (0, "40 [ق1] [ج]\n"))
+        # عشرون مفتاحاً محذوفاً: لكلٍّ نص المفتاح وقائمته والنص الذي فيها
+        self.assertIn("قيم مُدارة لم تُحرَّر: 60 من", err)
+
+    def test_dict_free_that_releases_deleted_entries_again_is_caught(self):
+        broken = "from my_compiler import dict_impl\ndict_impl.PLANTED_FAULT = 'double'"
+        # اثنا عشر مفتاحاً: فوق عتبة القاموس الصغير، فالحذف يترك شاهداً
+        program = ('ق قاموس[نص, عدد] = {}\nلكل ع في مدى(0, 12):\n    ق["ا" + نص(ع)] = ع\n'
+                   'احذف(ق, "ا1")\nاطبع(طول(ق))\n')
+        self.assertEqual(run_source(program, "--debug-mem")[:3], (0, "11\n", ""))
+        code, _, err, _ = run_source(program, "--debug-mem", mutate=broken)
+        self.assertEqual(code, 1)
+        self.assertIn(INTERNAL, err)
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -35,6 +35,7 @@ from .diagnostics import (
 from .values import get_llvm_type, StringPool, create_utf8_encode_func, dict_header_type, STRUCT_LLVM_TYPES
 from .symbol_table import SymbolTable
 from . import target_os
+from . import dict_impl
 from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer, struct_display
 from .builtin_funcs import resolve_builtin, is_range_call
 from .runtime_lib import (
@@ -1531,161 +1532,7 @@ class CodeGenerator:
         if cache_key in self.dict_helpers:
             return self.dict_helpers[cache_key]
 
-        kty = get_llvm_type(key_t)
-        vty = get_llvm_type(val_t)
-        hdr = dict_header_type(key_t, val_t)
-        hp = hdr.as_pointer()
-        kp = kty.as_pointer()
-        vp = vty.as_pointer()
-        tag = len(self.dict_helpers)
-
-
-        # ---------------- البحث عن مفتاح: يرجع الفهرس أو -1
-        find_fn = ir.Function(self.module, ir.FunctionType(I64, [hp, kty]), name=f"_dict_find_{tag}")
-        b = ir.IRBuilder(find_fn.append_basic_block("entry"))
-        h, key = find_fn.args
-        keys = b.load(b.gep(h, [I32(0), I32(0)]))
-        cnt = b.zext(b.load(b.gep(h, [I32(0), I32(2)])), I64)
-        idx_slot = b.alloca(I64)
-        b.store(I64(0), idx_slot)
-        cond_bb = find_fn.append_basic_block("cond")
-        body_bb = find_fn.append_basic_block("body")
-        next_bb = find_fn.append_basic_block("next")
-        found_bb = find_fn.append_basic_block("found")
-        nf_bb = find_fn.append_basic_block("notfound")
-        b.branch(cond_bb)
-
-        b.position_at_end(cond_bb)
-        i = b.load(idx_slot)
-        b.cbranch(b.icmp_signed(">=", i, cnt), nf_bb, body_bb)
-
-        b.position_at_end(body_bb)
-        cur = b.load(b.gep(keys, [i]))
-        if key_t == "str":
-            c = b.call(self.strcmp, [cur, key])
-            eq = b.icmp_signed("==", c, I32(0))
-        else:
-            eq = b.icmp_unsigned("==", cur, key)
-        b.cbranch(eq, found_bb, next_bb)
-
-        b.position_at_end(next_bb)
-        b.store(b.add(i, I64(1)), idx_slot)
-        b.branch(cond_bb)
-
-        b.position_at_end(found_bb)
-        b.ret(i)
-        b.position_at_end(nf_bb)
-        b.ret(I64(-1))
-
-        # ---------------- إنشاء قاموس فارغ
-        new_fn = ir.Function(self.module, ir.FunctionType(hp, []), name=f"_dict_new_{tag}")
-        b = ir.IRBuilder(new_fn.append_basic_block("entry"))
-        h = b.bitcast(rc_alloc(self, b, self.sizeof(b, hdr), RC_HEAD_BOX, RC_KIND_DICT), hp)
-        kraw = b.call(self.malloc_fn, [b.mul(self.sizeof(b, kty), I64(8))])
-        vraw = b.call(self.malloc_fn, [b.mul(self.sizeof(b, vty), I64(8))])
-        b.store(b.bitcast(kraw, kp), b.gep(h, [I32(0), I32(0)]))
-        b.store(b.bitcast(vraw, vp), b.gep(h, [I32(0), I32(1)]))
-        b.store(I32(0), b.gep(h, [I32(0), I32(2)]))
-        b.store(I32(8), b.gep(h, [I32(0), I32(3)]))
-        b.ret(h)
-
-        # ---------------- إضافة/تعديل عنصر
-        set_fn = ir.Function(self.module, ir.FunctionType(VOID, [hp, kty, vty]), name=f"_dict_set_{tag}")
-        b = ir.IRBuilder(set_fn.append_basic_block("entry"))
-        h, key, val = set_fn.args
-        upd_bb = set_fn.append_basic_block("update")
-        ins_bb = set_fn.append_basic_block("insert")
-        grow_bb = set_fn.append_basic_block("grow")
-        add_bb = set_fn.append_basic_block("add")
-
-        idx = b.call(find_fn, [h, key])
-        b.cbranch(b.icmp_signed(">=", idx, I64(0)), upd_bb, ins_bb)
-
-        # القاموس يملك مرجعاً لكل مفتاح وقيمة فيه (النص يُشارَك بمرجع، لا يُنسخ)
-        b.position_at_end(upd_bb)
-        vals = b.load(b.gep(h, [I32(0), I32(1)]))
-        target = b.gep(vals, [idx])
-        if self.has_managed(val_t):
-            old = b.alloca(vty)
-            b.store(b.load(target), old)
-            b.store(val, target)
-            self.emit_retain_slot(b, target, val_t)
-            self.emit_release_slot(b, old, val_t)
-        else:
-            b.store(val, target)
-        b.ret_void()
-
-        b.position_at_end(ins_bb)
-        count = b.load(b.gep(h, [I32(0), I32(2)]))
-        cap = b.load(b.gep(h, [I32(0), I32(3)]))
-        b.cbranch(b.icmp_unsigned(">=", count, cap), grow_bb, add_bb)
-
-        b.position_at_end(grow_bb)
-        new_cap = b.mul(cap, I32(2))
-        new_cap64 = b.zext(new_cap, I64)
-        old_keys = b.load(b.gep(h, [I32(0), I32(0)]))
-        old_vals = b.load(b.gep(h, [I32(0), I32(1)]))
-        nk = b.call(self.realloc_fn, [b.bitcast(old_keys, I8P), b.mul(new_cap64, self.sizeof(b, kty))])
-        nv = b.call(self.realloc_fn, [b.bitcast(old_vals, I8P), b.mul(new_cap64, self.sizeof(b, vty))])
-        b.store(b.bitcast(nk, kp), b.gep(h, [I32(0), I32(0)]))
-        b.store(b.bitcast(nv, vp), b.gep(h, [I32(0), I32(1)]))
-        b.store(new_cap, b.gep(h, [I32(0), I32(3)]))
-        b.branch(add_bb)
-
-        b.position_at_end(add_bb)
-        keys2 = b.load(b.gep(h, [I32(0), I32(0)]))
-        vals2 = b.load(b.gep(h, [I32(0), I32(1)]))
-        cnt2 = b.load(b.gep(h, [I32(0), I32(2)]))
-        pos = b.zext(cnt2, I64)
-        b.store(key, b.gep(keys2, [pos]))
-        b.store(val, b.gep(vals2, [pos]))
-        self.emit_retain_slot(b, b.gep(keys2, [pos]), key_t)
-        self.emit_retain_slot(b, b.gep(vals2, [pos]), val_t)
-        b.store(b.add(cnt2, I32(1)), b.gep(h, [I32(0), I32(2)]))
-        b.ret_void()
-
-        # ---------------- مؤشر إلى قيمة مفتاح (أو null)
-        lookup_fn = ir.Function(self.module, ir.FunctionType(vp, [hp, kty]), name=f"_dict_lookup_{tag}")
-        b = ir.IRBuilder(lookup_fn.append_basic_block("entry"))
-        h, key = lookup_fn.args
-        yes_bb = lookup_fn.append_basic_block("yes")
-        no_bb = lookup_fn.append_basic_block("no")
-        idx = b.call(find_fn, [h, key])
-        b.cbranch(b.icmp_signed(">=", idx, I64(0)), yes_bb, no_bb)
-        b.position_at_end(yes_bb)
-        vals = b.load(b.gep(h, [I32(0), I32(1)]))
-        b.ret(b.gep(vals, [idx]))
-        b.position_at_end(no_bb)
-        b.ret(ir.Constant(vp, None))
-
-        # ---------------- حذف مفتاح (مع الحفاظ على ترتيب البقية): يرجع هل كان موجوداً
-        memmove = self.extern("memmove", ir.FunctionType(I8P, [I8P, I8P, I64]))
-        del_fn = compile_fast(ir.Function(self.module, ir.FunctionType(I1, [hp, kty]), name=f"_dict_del_{tag}"))
-        b = ir.IRBuilder(del_fn.append_basic_block("entry"))
-        h, key = del_fn.args
-        yes_bb = del_fn.append_basic_block("yes")
-        no_bb = del_fn.append_basic_block("no")
-        idx = b.call(find_fn, [h, key])
-        b.cbranch(b.icmp_signed(">=", idx, I64(0)), yes_bb, no_bb)
-        b.position_at_end(yes_bb)
-        keys = b.load(b.gep(h, [I32(0), I32(0)]))
-        vals = b.load(b.gep(h, [I32(0), I32(1)]))
-        p_cnt = b.gep(h, [I32(0), I32(2)])
-        cnt = b.load(p_cnt)
-        self.emit_release_slot(b, b.gep(keys, [idx]), key_t)
-        self.emit_release_slot(b, b.gep(vals, [idx]), val_t)
-        nxt = b.add(idx, I64(1))
-        tail = b.sub(b.zext(cnt, I64), nxt)
-        b.call(memmove, [b.bitcast(b.gep(keys, [idx]), I8P), b.bitcast(b.gep(keys, [nxt]), I8P),
-                         b.mul(tail, self.sizeof(b, kty))])
-        b.call(memmove, [b.bitcast(b.gep(vals, [idx]), I8P), b.bitcast(b.gep(vals, [nxt]), I8P),
-                         b.mul(tail, self.sizeof(b, vty))])
-        b.store(b.sub(cnt, I32(1)), p_cnt)
-        b.ret(I1(1))
-        b.position_at_end(no_bb)
-        b.ret(I1(0))
-
-        helpers = {"new": new_fn, "find": find_fn, "set": set_fn, "lookup": lookup_fn, "delete": del_fn}
+        helpers = dict_impl.build_helpers(self, key_t, val_t, len(self.dict_helpers))
         self.dict_helpers[cache_key] = helpers
         return helpers
 
@@ -2878,11 +2725,14 @@ class CodeGenerator:
                 _, key_t, val_t = val_type
                 keys = b.load(b.gep(val, [I32(0), I32(0)]))
                 vals = b.load(b.gep(val, [I32(0), I32(1)]))
-                count_val = b.load(b.gep(val, [I32(0), I32(2)]))
+                count_val = dict_impl.used_count(b, val)
 
                 pfmt("{")
                 i_var = self.alloca(I32, name="d_idx")
                 b.store(I32(0), i_var)
+                first_var = self.alloca(I1, name="d_first")
+                b.store(I1(1), first_var)
+                step_bb = self.current_func.append_basic_block("dict_print_step")
                 loop_bb = self.current_func.append_basic_block("dict_print_loop")
                 body_bb = self.current_func.append_basic_block("dict_print_body")
                 sep_bb = self.current_func.append_basic_block("dict_print_sep")
@@ -2895,7 +2745,10 @@ class CodeGenerator:
                 b.cbranch(b.icmp_unsigned(">=", curr_i, count_val), after_bb, body_bb)
 
                 b.position_at_end(body_bb)
-                b.cbranch(b.icmp_unsigned("==", curr_i, I32(0)), item_bb, sep_bb)
+                shown_bb = self.current_func.append_basic_block("dict_print_live")
+                b.cbranch(dict_impl.entry_is_live(b, val, b.zext(curr_i, I64)), shown_bb, step_bb)   # المحذوف يُتخطى
+                b.position_at_end(shown_bb)
+                b.cbranch(b.load(first_var), item_bb, sep_bb)
 
                 b.position_at_end(sep_bb)
                 pfmt(", ")
@@ -2907,7 +2760,11 @@ class CodeGenerator:
                 self.emit_print_single_inline(self.value_from_slot(k_ptr, key_t), key_t)
                 pfmt(": ")
                 self.emit_print_single_inline(self.value_from_slot(v_ptr, val_t), val_t)
-                b.store(b.add(curr_i, I32(1)), i_var)
+                b.store(I1(0), first_var)
+                b.branch(step_bb)
+
+                b.position_at_end(step_bb)
+                b.store(b.add(b.load(i_var), I32(1)), i_var)
                 b.branch(loop_bb)
 
                 b.position_at_end(after_bb)
@@ -3379,7 +3236,8 @@ class CodeGenerator:
             elif kind == "list":
                 count_val = self.builder.load(self.builder.gep(iter_val, [I32(0), I32(1)]))
             else:
-                count_val = self.builder.load(self.builder.gep(iter_val, [I32(0), I32(2)]))
+                # القاموس: المرور على مدخلاته بترتيب الإدراج (ومنها المحذوفة، وتُتخطى)
+                count_val = dict_impl.used_count(self.builder, iter_val)
 
             idx_var = self.alloca(I32, name="for_idx")
             self.builder.store(I32(0), idx_var)
@@ -3402,13 +3260,19 @@ class CodeGenerator:
             curr_idx = self.builder.load(idx_var)
             cond = self.builder.icmp_unsigned("<", curr_idx, count_val)
             if kind == "dict":
-                # قد يُحذف من القاموس داخل الحلقة: لا نتجاوز عدد عناصره الحالي
-                live_count = self.builder.load(self.builder.gep(iter_val, [I32(0), I32(2)]))
-                cond = self.builder.and_(cond, self.builder.icmp_unsigned("<", curr_idx, live_count))
+                # قد يُحذف من القاموس (أو تُرصّ مدخلاته) داخل الحلقة: لا نتجاوز عدد مدخلاته الحالي
+                used_now = dict_impl.used_count(self.builder, iter_val)
+                cond = self.builder.and_(cond, self.builder.icmp_unsigned("<", curr_idx, used_now))
             self.builder.cbranch(cond, loop_body_bb, loop_after_bb)
 
             self.builder.position_at_end(loop_body_bb)
             curr_idx = self.builder.load(idx_var)
+            if kind == "dict":
+                # مدخل محذوف (شاهد): يُتخطى إلى التالي
+                live_bb = self.current_func.append_basic_block("for_live")
+                is_live = dict_impl.entry_is_live(self.builder, iter_val, self.builder.zext(curr_idx, I64))
+                self.builder.cbranch(is_live, live_bb, loop_step_bb)
+                self.builder.position_at_end(live_bb)
 
             # مؤشر العنصر يُحسب داخل الجسم من الرأس مباشرة كي يبقى صالحاً حتى لو أُعيد تخصيص الذاكرة
             if kind == "array":

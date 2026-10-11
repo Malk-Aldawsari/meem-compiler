@@ -21,13 +21,18 @@ STRUCT_LLVM_TYPES = _StructTypes()
 
 def dict_header_type(key_type, val_type):
     """
-    رأس القاموس في الذاكرة (يُنشأ على الكومة بواسطة malloc):
-        { مؤشر_المفاتيح, مؤشر_القيم, العدد (i32), السعة (i32) }
+    رأس القاموس في الذاكرة (على الكومة)، جدول تجزئة يحفظ ترتيب الإدراج (انظر dict_impl.py):
+        { مفاتيح*، قيم*، الحيّ (i32)، السعة (i32)، تجزئات* (i64)، المستعمل (i32)، فهارس* (i32)، قناع (i32) }
+    «الحيّ» عدد المفاتيح (ما تعطيه طول)؛ «المستعمل» عدد المدخلات ومنها المحذوفة.
     """
     return ir.LiteralStructType([
         get_llvm_type(key_type).as_pointer(),
         get_llvm_type(val_type).as_pointer(),
         ir.IntType(32),
+        ir.IntType(32),
+        ir.IntType(64).as_pointer(),
+        ir.IntType(32),
+        ir.IntType(32).as_pointer(),
         ir.IntType(32),
     ])
 
