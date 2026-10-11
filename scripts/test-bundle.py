@@ -310,7 +310,7 @@ def build_checks(exe, bundle, work, sandbox_wanted):
         report(code == 0 and info["static"] is False and run([zout])[:2] == (0, "صواب\n"),
                "مكتبة C خارج libc (zlib): تُربط حركياً بالنظام", (text + err)[-200:])
         code, text, err = run([exe, "build", zlib, "-o", zout, "--static"], env=dict(CLEAN_ENV, PATH="/sbin:/usr/sbin"))
-        report(code == 2 and "فلا يُربط ساكناً" in text, "--static مع مكتبة خارجية: خطأ ترجمة يشرح")
+        report(code == 2 and "فلا يُربط ساكناً" in err, "--static مع مكتبة خارجية: خطأ ترجمة يشرح")
 
     # كل البرامج المرجعية: تُبنى ثم يُشغَّل الملف
     ok, summary, failed = golden_suite([exe], build=True)

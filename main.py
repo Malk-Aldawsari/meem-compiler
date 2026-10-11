@@ -361,12 +361,12 @@ def fix_file(source_file, code_text):
     try:
         fixed, applied, skipped = fix_source(code_text, source_file)
     except CompilationFailed as e:
-        print(e)
-        print("\nلم يُكتب شيء: --fix يعمل على برنامج بلا أخطاء؛ أصلح الأخطاء أعلاه أولاً.")
+        print(e, file=sys.stderr)
+        print("\nلم يُكتب شيء: --fix يعمل على برنامج بلا أخطاء؛ أصلح الأخطاء أعلاه أولاً.", file=sys.stderr)
         return EXIT_COMPILE_ERROR
     except CompilerError as e:
-        print(e.attach_source(code_text))
-        print("\nلم يُكتب شيء: --fix يعمل على برنامج بلا أخطاء؛ أصلح الخطأ أعلاه أولاً.")
+        print(e.attach_source(code_text), file=sys.stderr)
+        print("\nلم يُكتب شيء: --fix يعمل على برنامج بلا أخطاء؛ أصلح الخطأ أعلاه أولاً.", file=sys.stderr)
         return EXIT_COMPILE_ERROR
 
     name = os.path.basename(source_file)
@@ -410,9 +410,9 @@ def read_source(source_file):
     except UnicodeDecodeError as e:
         line = raw.count(b"\n", 0, e.start) + 1
         print(f"\n[خطأ في الملف] سطر {line} - الملف {os.path.basename(source_file)} ليس بترميز UTF-8 "
-              f"(بايت غير صالح 0x{raw[e.start]:02x} عند الموضع {e.start})")
+              f"(بايت غير صالح 0x{raw[e.start]:02x} عند الموضع {e.start})", file=sys.stderr)
         print("  تلميح: احفظ الملف بترميز UTF-8 من المحرر (الملفات المحفوظة بترميز ويندوز العربي "
-              "Windows-1256 تحتاج تحويلاً).")
+              "Windows-1256 تحتاج تحويلاً).", file=sys.stderr)
         sys.exit(EXIT_COMPILE_ERROR)
 
 
@@ -445,7 +445,7 @@ def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, ov
     if as_json:
         print(json.dumps(diagnostics_json(file_name, errors, warnings, imports, files), ensure_ascii=False))
     elif errors:
-        print(CompilationFailed(errors, warnings))
+        print(CompilationFailed(errors, warnings), file=sys.stderr)
     else:
         if warnings:
             print(format_warnings(warnings), file=sys.stderr)
@@ -607,7 +607,7 @@ def run():
             if as_json:     # الخطأ بالصيغة المنظّمة نفسها، كي لا يحلل المحرر نصاً
                 print(json.dumps(diagnostics_json(positional[0], e.errors, e.warnings), ensure_ascii=False))
             else:
-                print(e)
+                print(e, file=sys.stderr)
             sys.exit(EXIT_COMPILE_ERROR)
         if as_json:
             print(json.dumps(info, ensure_ascii=False, indent=2))
@@ -688,7 +688,7 @@ def run():
             result.update(version=BUILD_JSON_VERSION, build=None)
             print(json.dumps(result, ensure_ascii=False))
             sys.exit(EXIT_COMPILE_ERROR)
-        print(e)
+        print(e, file=sys.stderr)
         sys.exit(EXIT_COMPILE_ERROR)
     except UsageError as e:
         print(f"خطأ: {e}\nللمساعدة:  {PROGRAM} --help")
@@ -700,22 +700,22 @@ def run():
             result.update(version=BUILD_JSON_VERSION, build=None)
             print(json.dumps(result, ensure_ascii=False))
             sys.exit(EXIT_COMPILE_ERROR)
-        print(e)
+        print(e, file=sys.stderr)
         if debug and e.__cause__ is not None:
-            print("\n--- التفاصيل الكاملة للخطأ الأصلي ---")
+            print("\n--- التفاصيل الكاملة للخطأ الأصلي ---", file=sys.stderr)
             traceback.print_exception(type(e.__cause__), e.__cause__, e.__cause__.__traceback__)
         sys.exit(EXIT_INTERNAL_ERROR if e.kind == PHASE_INTERNAL else EXIT_COMPILE_ERROR)
     except RecursionError:
-        print(too_deep_error(code_text))
+        print(too_deep_error(code_text), file=sys.stderr)
         sys.exit(EXIT_COMPILE_ERROR)
     except SyntaxError as e:
-        print(f"\n[خطأ صيغة] {e}")
+        print(f"\n[خطأ صيغة] {e}", file=sys.stderr)
         if debug:
             traceback.print_exc()
         sys.exit(EXIT_COMPILE_ERROR)
     except Exception as e:
-        print(f"\n[خطأ داخلي في المجمّع] {type(e).__name__}: {e}")
-        print("  تلميح: هذا خطأ غير متوقع في المجمّع نفسه؛ شغّل الأمر مع --debug لعرض التفاصيل الكاملة.")
+        print(f"\n[خطأ داخلي في المجمّع] {type(e).__name__}: {e}", file=sys.stderr)
+        print("  تلميح: هذا خطأ غير متوقع في المجمّع نفسه؛ شغّل الأمر مع --debug لعرض التفاصيل الكاملة.", file=sys.stderr)
         if debug:
             traceback.print_exc()
         sys.exit(EXIT_INTERNAL_ERROR)

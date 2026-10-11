@@ -70,10 +70,10 @@ class ToolTests(unittest.TestCase):
 
         code, out, err = run(self.path, "--strict")
         self.assertEqual(code, 2)                       # لم يُنفَّذ شيء
-        self.assertNotIn("[4, 5, 6][1]", out)       # ناتج البرنامج نفسه لا يظهر
-        self.assertIn("[خطأ دلالي]", out)
-        self.assertIn("--strict", out)
-        self.assertNotIn("[تحذير", out + err)
+        self.assertEqual(out, "")                       # ناتج البرنامج نفسه لا يظهر، والخطأ على stderr
+        self.assertIn("[خطأ دلالي]", err)
+        self.assertIn("--strict", err)
+        self.assertNotIn("[تحذير", err)
 
         code, out, _ = run(self.path, "--check", "--json", "--strict")
         self.assertEqual(code, 2)
@@ -121,9 +121,9 @@ class ToolTests(unittest.TestCase):
     def test_fix_refuses_programs_with_errors(self):
         with open(self.path, "w", encoding="utf-8") as f:
             f.write("م[2] = [1, 2]\nاطبع(غير_معرف)\n")
-        code, out, _ = run(self.path, "--fix")
-        self.assertEqual(code, 2)
-        self.assertIn("لم يُكتب شيء", out)
+        code, out, err = run(self.path, "--fix")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("لم يُكتب شيء", err)
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "قديم_مصحح.م")))
 
 

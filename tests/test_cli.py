@@ -157,12 +157,12 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.meem("build")[0], 1)
         self.assertEqual(self.meem(good, "-o", target)[0], 1)                   # خيار بناء بلا build
         self.assertEqual(self.meem("build", good, "--static", "--dynamic")[0], 1)
-        code, out, _ = self.meem("build", good, "-o", good)
+        code, out, err = self.meem("build", good, "-o", good)
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("ملف المصدر نفسه", err)
+        code, _, err = self.meem("build", good, "--target", "لا-هدف")
         self.assertEqual(code, 2)
-        self.assertIn("ملف المصدر نفسه", out)
-        code, out, _ = self.meem("build", good, "--target", "لا-هدف")
-        self.assertEqual(code, 2)
-        self.assertIn("هدف غير معروف", out)
+        self.assertIn("هدف غير معروف", err)
 
     def test_build_with_debug_mem_reports_like_the_direct_run(self):
         if self.linker_available() is None:
@@ -220,8 +220,8 @@ class CliTests(unittest.TestCase):
                          [(line, form, "error") for line, form in self.OLD_FORM_LINES])
         self.assertEqual(result["summary"], {"errors": 7, "warnings": 0, "deprecated": 7})
         code, out, err = self.meem("--deny-deprecated", old)
-        self.assertEqual((code, err), (2, ""))                # لم يُنفَّذ شيء
-        self.assertIn("تحذير يُعامل كخطأ بسبب الخيار --deny-deprecated", out)
+        self.assertEqual((code, out), (2, ""))                # لم يُنفَّذ شيء
+        self.assertIn("تحذير يُعامل كخطأ بسبب الخيار --deny-deprecated", err)
         # تحذير ليس عن صيغة مهجورة يبقى تحذيراً، والبرنامج يعمل
         other = self.write("مشروع/تحذير_آخر.م", 'س = 1\nس + 1\nاطبع("أ" + "ب")\n')
         code, out, err = self.meem("--deny-deprecated", other)

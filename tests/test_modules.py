@@ -58,10 +58,10 @@ class ModuleTests(unittest.TestCase):
         main = self.write("مشروع/رئيسي.م", "استورد وحده\nاطبع(من_اين())\n")
         self.write("مشتركة/وحده.م", self.source("MEEM_PATH"))
 
-        code, out, _ = self.run_compiler(main)
+        code, _, err = self.run_compiler(main)
         self.assertEqual(code, 2)                           # لا شيء في المستويات الثلاثة الأولى ولا MEEM_PATH
-        self.assertIn("الوحدة 'وحده' غير موجودة", out)
-        self.assertIn("مكتبات/وحده.م", out)
+        self.assertIn("الوحدة 'وحده' غير موجودة", err)
+        self.assertIn("مكتبات/وحده.م", err)
 
         code, out, _ = self.run_compiler(main, meem_path=self.shared)
         self.assertEqual((code, out), (0, "MEEM_PATH\n"))
@@ -92,15 +92,15 @@ class ModuleTests(unittest.TestCase):
         main = self.write("مشروع/رئيسي.م", "استورد وحده\nاطبع(من_اين())\n")
         self.write("قياسية/وحده.م", self.source("القياسية"))
         self.write("مشتركة/وحده.م", self.source("MEEM_PATH"))
-        code, out, _ = self.run_compiler(main, meem_path=self.shared)
+        code, _, err = self.run_compiler(main, meem_path=self.shared)
         self.assertEqual(code, 2)
-        self.assertIn("اسم وحدة قياسية، وفي المشروع ملف بالاسم نفسه", out)
+        self.assertIn("اسم وحدة قياسية، وفي المشروع ملف بالاسم نفسه", err)
 
         os.remove(self.path("مشتركة", "وحده.م"))
         self.write("مشروع/مكتبات/وحده.م", self.source("مكتبات"))
-        code, out, _ = self.run_compiler(main)
+        code, _, err = self.run_compiler(main)
         self.assertEqual(code, 2)
-        self.assertIn("مكتبات/وحده.م", out)
+        self.assertIn("مكتبات/وحده.م", err)
 
     def test_library_search_is_relative_to_each_file(self):
         """ملف في مجلد فرعي يستورد جاره باسمه، ومكتبات/ تُحسب من جذر المشروع لا من مجلده."""
@@ -133,10 +133,10 @@ class ModuleTests(unittest.TestCase):
 
     def test_single_file_messages_keep_their_format(self):
         main = self.write("مشروع/وحيد.م", "اطبع(غير_معرف)\n")
-        code, out, _ = self.run_compiler(main)
-        self.assertEqual(code, 2)
-        self.assertIn("[خطأ دلالي] سطر 1:6 - ", out)
-        self.assertNotIn("وحيد.م:", out)
+        code, out, err = self.run_compiler(main)
+        self.assertEqual((code, out), (2, ""))              # خطأ الترجمة على stderr، ولا شيء على stdout
+        self.assertIn("[خطأ دلالي] سطر 1:6 - ", err)
+        self.assertNotIn("وحيد.م:", err)
 
     def test_list_module_describes_public_definitions(self):
         self.write("قياسية/هندسه.م", (
