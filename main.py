@@ -59,6 +59,7 @@ HELP = """meem — مجمّع لغة ميم
 
 الاستعمال:
   meem ملف.م [خيارات]            ترجمة الملف وتشغيله
+  meem ملف.م [خيارات] -- وسائط   ما بعد «--» وسائط للبرنامج نفسه (نظام.وسائط)
   meem --check ملف.م [خيارات]    فحص الملف دون تنفيذه
   meem build ملف.م [-o ناتج]     بناء ملف تنفيذي مستقل يعمل بلا ميم ولا بايثون (خياراته أدناه)
   meem --fix ملف.م               كتابة نسخة بالصيغ الجديدة (ملف_مصحح.م) بجوار الأصل
@@ -123,6 +124,9 @@ class UsageError(Exception):
     pass
 
 
+PROGRAM_ARGS = "--"         # مفتاح وسائط البرنامج في قيم الخيارات
+
+
 def parse_args(argv):
     """يرجع (مجموعة الخيارات، {خيار: [قيمه]}، الوسائط الموضعية). خيار غير معروف خطأ استعمال."""
     flags, values, positional = set(), {}, []
@@ -130,6 +134,10 @@ def parse_args(argv):
     while index < len(argv):
         arg = argv[index]
         index += 1
+        if arg == "--":
+            # ما بعد «--» وسائط للبرنامج نفسه (نظام.وسائط)، لا خيارات للمجمّع
+            values[PROGRAM_ARGS] = list(argv[index:])
+            break
         if arg in ("-h", "-?"):
             arg = "--help"
         if arg.startswith("-o") and len(arg) > 2 and not arg.startswith("--"):
@@ -303,10 +311,10 @@ def self_test():
                 except (OSError, ValueError) as e:
                     problem = f"{type(e).__name__}: {e}"
                 if problem:
-                    print(f"{PROGRAM}: الفحص الذاتي فشل عند «{title}»: {problem}")
+                    print(f"{PROGRAM}: الفحص الذاتي فشل عند «{title}»: {problem}", file=sys.stderr)
                     return EXIT_INTERNAL_ERROR
     except OSError as e:
-        print(f"{PROGRAM}: الفحص الذاتي فشل: تعذّر استعمال المجلد المؤقت ({e})")
+        print(f"{PROGRAM}: الفحص الذاتي فشل: تعذّر استعمال المجلد المؤقت ({e})", file=sys.stderr)
         return EXIT_INTERNAL_ERROR
     elapsed = time.perf_counter() - started
     print(f"{PROGRAM} {build_version()}: الفحص الذاتي نجح ({len(steps)} فحوص في {elapsed:.2f} ث)")
@@ -541,7 +549,7 @@ def run():
                 args & {"--static", "--dynamic", "--emit-obj"}:
             raise UsageError("خيارات البناء (-o، --static، --dynamic، --emit-obj، --target، --link-arg) تأتي مع build")
     except UsageError as e:
-        print(f"خطأ: {e}\nللمساعدة:  {PROGRAM} --help")
+        print(f"خطأ: {e}\nللمساعدة:  {PROGRAM} --help", file=sys.stderr)
         sys.exit(EXIT_USAGE)
     debug = "--debug" in args
     emit_ir = "--emit-ir" in args
@@ -599,7 +607,7 @@ def run():
 
     if "--list-module" in args:
         if not positional:
-            print("خطأ: يرجى تحديد اسم الوحدة أو مسار ملفها. مثال:  meem --list-module رياضيات --json")
+            print("خطأ: يرجى تحديد اسم الوحدة أو مسار ملفها. مثال:  meem --list-module رياضيات --json", file=sys.stderr)
             sys.exit(EXIT_USAGE)
         try:
             info = describe_module(positional[0], os.getcwd())
@@ -626,13 +634,13 @@ def run():
         sys.exit(check_source(sys.stdin.read(), name, as_json, strict, allow_ffi, overlays, deny_deprecated))
 
     if not positional:
-        print(USAGE)
+        print(USAGE, file=sys.stderr)
         sys.exit(EXIT_USAGE)
 
     source_file = positional[0]
 
     if not os.path.exists(source_file):
-        print(f"خطأ: الملف {source_file} غير موجود!")
+        print(f"خطأ: الملف {source_file} غير موجود!", file=sys.stderr)
         sys.exit(EXIT_USAGE)
 
     code_text = read_source(source_file)
@@ -679,7 +687,8 @@ def run():
             ir_path, moved = ir_output_path(source_file, (values.get("--emit-ir") or [None])[0])
             if moved:
                 print(f"ملاحظة: مجلد المصدر لا يُكتب فيه؛ ملف IR في {ir_path}", file=sys.stderr)
-        result_code = codegen.compile_and_run(program, emit_ir_path=ir_path, line_buffered=line_buffered)
+        result_code = codegen.compile_and_run(program, emit_ir_path=ir_path, line_buffered=line_buffered,
+                                              program_args=values.get(PROGRAM_ARGS, ()))
         sys.exit(result_code)
 
     except CompilationFailed as e:
@@ -691,7 +700,7 @@ def run():
         print(e, file=sys.stderr)
         sys.exit(EXIT_COMPILE_ERROR)
     except UsageError as e:
-        print(f"خطأ: {e}\nللمساعدة:  {PROGRAM} --help")
+        print(f"خطأ: {e}\nللمساعدة:  {PROGRAM} --help", file=sys.stderr)
         sys.exit(EXIT_USAGE)
     except CompilerError as e:
         e.attach_source(code_text)

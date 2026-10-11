@@ -94,8 +94,8 @@ class CliTests(unittest.TestCase):
                   "main.self_command = lambda: ([sys.executable, '-c', 'import sys; sys.exit(7)'], {})\n"
                   "sys.argv = ['meem', '--self-test']\nmain.run()\n")
         proc = subprocess.run([sys.executable, "-c", script], capture_output=True, cwd=self.root, env=env, timeout=120)
-        out = proc.stdout.decode("utf-8")
-        self.assertEqual(proc.returncode, 1)
+        out = proc.stderr.decode("utf-8")
+        self.assertEqual((proc.returncode, proc.stdout), (1, b""))          # الفشل تشخيص: على stderr
         self.assertIn("meem: الفحص الذاتي فشل عند «ترجمة برنامج وتشغيله»", out)
         self.assertIn("برمز 7", out)
         self.assertEqual(len(out.strip().splitlines()), 1)
@@ -249,9 +249,11 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.meem("--check", runtime_error)[0], 0)         # خطأ التشغيل لا يُكشف بالفحص
         self.assertEqual(self.meem(self.path("مشروع/لا_وجود.م"))[0], 1)     # ملف غير موجود
         self.assertEqual(self.meem()[0], 1)                                 # بلا ملف
-        code, out, _ = self.meem("--خيار_مجهول", ok)
-        self.assertEqual(code, 1)
-        self.assertIn("خيار غير معروف", out)
+        code, out, err = self.meem("--خيار_مجهول", ok)
+        self.assertEqual((code, out), (1, ""))                              # أخطاء الاستعمال على stderr
+        self.assertIn("خيار غير معروف", err)
+        self.assertEqual(self.meem()[1], "")
+        self.assertIn("يرجى تحديد الملف المصدر", self.meem()[2])
         self.assertEqual(self.meem("--overlay")[0], 1)                      # خيار بلا قيمته
 
     def test_version_and_help(self):
