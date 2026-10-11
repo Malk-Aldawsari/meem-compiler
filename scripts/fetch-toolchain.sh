@@ -11,7 +11,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(dirname "$HERE")"
-DEST="$REPO/build/toolchain"
+DEST="${TOOLCHAIN_DEST:-$REPO/build/toolchain}"
 CACHE="$REPO/build/downloads"
 
 MOLD_VERSION=2.34.1
@@ -42,7 +42,7 @@ fetch "$MOLD_URL" "$CACHE/mold-$MOLD_VERSION.tar.gz" "$MOLD_SHA256"
 fetch "$MUSL_URL" "$CACHE/musl-dev-$MUSL_VERSION.apk" "$MUSL_SHA256"
 fetch "$MUSL_LICENSE_URL" "$CACHE/musl-COPYRIGHT" ""
 
-WORK="$(mktemp -d "$REPO/build/toolchain-XXXXXX")"
+WORK="$(mktemp -d "$CACHE/toolchain-XXXXXX")"
 tar -xzf "$CACHE/mold-$MOLD_VERSION.tar.gz" -C "$WORK"
 mkdir "$WORK/musl"
 tar -xzf "$CACHE/musl-dev-$MUSL_VERSION.apk" -C "$WORK/musl" 2>/dev/null

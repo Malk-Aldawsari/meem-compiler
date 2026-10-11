@@ -14,6 +14,7 @@
 #
 # يلزم للبناء: بايثون 3.10+ مع venv، واتصال بالشبكة أول مرة (pyinstaller و llvmlite من PyPI).
 # متغيرات: PYTHON (المفسّر الذي يُبنى به ويُضمَّن)، LLVMLITE_VERSION و PYINSTALLER_VERSION لتثبيت إصدار بعينه،
+# BUNDLE_WORK و TOOLCHAIN_DEST مجلدا العمل (البناء داخل حاوية يستعمل مجلدين غير مجلدَي الجهاز)،
 # STRIP=0 لترك مكتبة LLVM بلا تجريد، TOOLCHAIN=0 لحزمة بلا سلسلة الربط (meem build يحتاج عندها مجمّع C للنظام).
 # حزمة سابقة بالاسم نفسه في مجلد الخرج تُستبدل.
 # مُختبَر على لينكس x86-64 وحده. خطوات ويندوز وماك في docs/bundle.md، غير مُختبَرة.
@@ -26,7 +27,7 @@ PYTHON="${PYTHON:-python3}"
 LLVMLITE_VERSION="${LLVMLITE_VERSION:-0.49.0}"
 PYINSTALLER_VERSION="${PYINSTALLER_VERSION:-6.22.3}"
 PATCHELF_VERSION="${PATCHELF_VERSION:-0.19.1.0}"
-WORK="$REPO/build/bundle"
+WORK="${BUNDLE_WORK:-$REPO/build/bundle}"
 VENV="$WORK/venv"
 
 case "$(uname -s)" in
@@ -55,7 +56,7 @@ VPY="$VENV/$BIN_DIR/python"
 EXCLUDES=(ssl _ssl _hashlib tkinter _tkinter unittest pydoc pydoc_data doctest test
           sqlite3 _sqlite3 asyncio multiprocessing concurrent email http xml xmlrpc html
           curses _curses readline lzma _lzma bz2 _bz2 decimal _decimal _pydecimal
-          pdb bdb cProfile profile csv _csv logging uuid _uuid ipaddress ftplib smtplib imaplib poplib
+          pdb bdb cProfile profile csv _csv logging uuid _uuid pyexpat plistlib ftplib smtplib imaplib poplib
           distutils setuptools pkg_resources pip numpy)
 EXCLUDE_ARGS=()
 for module in "${EXCLUDES[@]}"; do EXCLUDE_ARGS+=(--exclude-module "$module"); done
@@ -66,8 +67,9 @@ STAGE="$(mktemp -d "$WORK/pyi-XXXXXX")"
 # سلسلة أدوات الربط لـ meem build (لينكس x86-64): تُجلب بإصداراتها المثبَّتة وتُضمَّن كما هي
 TOOLCHAIN_ARGS=()
 if [ "$OS-$ARCH" = "linux-x86_64" ] && [ "${TOOLCHAIN:-1}" = 1 ]; then
-    "$HERE/fetch-toolchain.sh"
-    TOOLCHAIN_ARGS=(--add-data "$REPO/build/toolchain${DATA_SEP}my_compiler/toolchain")
+    TOOLCHAIN_DEST="${TOOLCHAIN_DEST:-$REPO/build/toolchain}"
+    TOOLCHAIN_DEST="$TOOLCHAIN_DEST" "$HERE/fetch-toolchain.sh"
+    TOOLCHAIN_ARGS=(--add-data "$TOOLCHAIN_DEST${DATA_SEP}my_compiler/toolchain")
 fi
 
 # هوية البناء تُضمَّن في الحزمة: meem --version يحملها (0.4.0+35c346d، ومع شجرة معدَّلة ‎.dirty)
@@ -104,8 +106,14 @@ EXE_NAME=meem; [ "$OS" = windows ] && EXE_NAME=meem.exe
 import json, sys
 info = json.load(sys.stdin)
 info.update(platform=sys.argv[1], pyinstaller=sys.argv[2], built=sys.argv[3])
+if sys.argv[4]:
+    info["glibc"] = sys.argv[4]
+if sys.argv[5]:
+    info["built_on"] = sys.argv[5]
 print(json.dumps(info, ensure_ascii=False, indent=2))
 ' "$OS-$ARCH" "$PYINSTALLER_VERSION" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    "$([ "$OS" = linux ] && "$VPY" "$HERE/glibc_floor.py" "$STAGE/dist/meem" || true)" \
+    "$( . /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-}" || true)" \
     > "$STAGE/dist/meem/bundle-info.json"
 
 # الحزمة السابقة بالاسم نفسه تُستبدل

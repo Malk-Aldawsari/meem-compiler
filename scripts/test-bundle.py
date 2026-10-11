@@ -3,7 +3,7 @@
 """
 اختبار قبول الحزمة المضمَّنة: يثبت أنها قائمة بذاتها وتطابق مجمّع هذه الشجرة.
 
-    python scripts/test-bundle.py <مجلد الحزمة> [--readonly] [--no-sandbox] [--no-timing]
+    python scripts/test-bundle.py <مجلد الحزمة> [--readonly] [--no-sandbox] [--no-timing] [--image=صورة ...]
 
 ما يفعله، وكله ببيئة فارغة (لا PATH نافع، لا PYTHONPATH، لا HOME) ومن مجلد عمل محايد:
   1. الفحص الذاتي (meem --self-test).
@@ -17,6 +17,9 @@
      والتشغيل في حاوية فارغة تماماً. (يُتجاوز بـ --no-build.)
   5ب. الرخص: لكل مكتبة مضمَّنة فعلاً سطر في NOTICE يشير إلى ملف رخصة، وكل ملف يشير إليه NOTICE موجود وغير
      فارغ، ورخص بايثون و llvmlite و LLVM و PyInstaller حاضرة.
+  5ج. أدنى إصدار glibc تطلبه ملفات الحزمة يطابق المعلَن في bundle-info.json.
+  5د. لكل --image=صورة (مثل docker.io/library/debian:12-slim): الفحص الذاتي وكل البرامج المرجعية، تشغيلاً وبناءً،
+     داخل حاوية تلك التوزيعة (podman أو docker). هذا إثبات أن الحزمة تعمل على توزيعة بعينها.
   6. لم يُكتب شيء داخل مجلد الحزمة: قائمة ملفاتها (الحجم وزمن التعديل) قبل وبعد متطابقة.
   7. الأزمنة: بدء «مرحبا» و --check لملف متوسط ولملف يستورد وحدة، للحزمة ولمجمّع هذه الشجرة.
 
@@ -339,6 +342,55 @@ def best_time(command, env, cwd, reps=9):
     return best
 
 
+def distro_checks(bundle, image):
+    """
+    الحزمة داخل حاوية توزيعة بعينها (podman أو docker): الفحص الذاتي، كل البرامج المرجعية، ثم كلها مبنيةً بـ
+    meem build داخلها ومشغَّلةً فيها. الحاوية صورة التوزيعة كما هي: لا بايثون فيها ولا مجمّع C.
+    """
+    engine = shutil.which("podman") or shutil.which("docker")
+    if not engine:
+        print("  تُجووز (لا podman ولا docker)")
+        return
+    name = f"meem-bundle-test-{os.getpid()}"
+    with tempfile.TemporaryDirectory(prefix="meem-distro-") as shared:
+        os.chmod(shared, 0o777)
+        started = subprocess.run(
+            [engine, "run", "-d", "--rm", "--name", name, "-v", f"{bundle}:/opt/meem:ro", "-v", f"{PROGRAMS}:{PROGRAMS}:ro",
+             "-v", f"{shared}:{shared}", image, "sleep", "86400"], capture_output=True)
+        if started.returncode != 0:
+            report(False, f"تشغيل حاوية {image}", started.stderr.decode("utf-8", "replace").strip()[-200:])
+            return
+        inside = [engine, "exec", "-i", "-w", shared, "-e", f"PATH={CLEAN_ENV['PATH']}", "-e", f"TMPDIR={shared}", name]
+        try:
+            env = dict(os.environ)
+            code, out, err = run([engine, "exec", name, "sh", "-c", "ldd --version | head -n 1; "
+                                  "command -v python3 gcc cc ld >/dev/null && echo أدوات"], env=env)
+            libc = out.strip().splitlines()[0] if out.strip() else "?"
+            report("أدوات" not in out, f"الصورة {image}: {libc}؛ لا بايثون ولا مجمّع C ولا رابط فيها")
+            code, out, err = run(inside + ["/opt/meem/meem", "--self-test"], env=env)
+            report(code == 0, "meem --self-test", (out + err).strip()[-200:])
+            ok, summary, failed = golden_suite(inside + ["/opt/meem/meem"], tmpdir=shared)
+            report(ok, f"الناتج ورمز الخروج يطابقان المرجع ({summary})", "، ".join(failed))
+            ok, summary, failed = golden_suite(inside + ["/opt/meem/meem"], build=True, run_prefix=inside, tmpdir=shared)
+            report(ok, f"كل البرامج المرجعية مبنيةً ومشغَّلةً داخلها تطابق المرجع ({summary})", "، ".join(failed))
+        finally:
+            subprocess.run([engine, "rm", "-f", name], capture_output=True)
+
+
+def glibc_check(bundle):
+    sys.path.insert(0, HERE)
+    from glibc_floor import bundle_floor
+    top, by_version = bundle_floor(bundle)
+    found = f"{top[0]}.{top[1]}" if top else None
+    try:
+        with open(os.path.join(bundle, "bundle-info.json"), encoding="utf-8") as f:
+            declared = json.load(f).get("glibc")
+    except (OSError, ValueError):
+        declared = None
+    report(found is not None and declared == found, f"أدنى glibc تطلبه ملفات الحزمة: {found} (المعلَن في bundle-info.json: {declared})",
+           by_version.get(top, "") if top else "")
+
+
 def timings(exe, work):
     hello = os.path.join(work, "مرحبا.م")
     medium = os.path.join(PROGRAMS, "كل_اللغة.م")
@@ -362,7 +414,8 @@ def timings(exe, work):
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    options = {a for a in sys.argv[1:] if a.startswith("--")}
+    images = [a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--image=")]
+    options = {a for a in sys.argv[1:] if a.startswith("--") and not a.startswith("--image=")}
     if len(args) != 1:
         sys.exit(__doc__)
     bundle = os.path.abspath(args[0])
@@ -408,6 +461,12 @@ def main():
 
             print("\n5ب) الرخص")
             license_checks(bundle)
+
+            print("\n5ج) أدنى إصدار لمكتبة C")
+            glibc_check(bundle)
+            for image in images:
+                print(f"\n5د) داخل حاوية التوزيعة {image}")
+                distro_checks(bundle, image)
 
             print("\n6) لا كتابة داخل مجلد الحزمة")
             after = listing(bundle)
