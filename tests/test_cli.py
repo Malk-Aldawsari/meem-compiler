@@ -174,18 +174,61 @@ class CliTests(unittest.TestCase):
         direct = self.meem(source)
         self.assertEqual(direct[0], 3)                      # خطأ الحدود يبقى خطأ تشغيل برسالته
         results = []
-        for options in ([], ["-O"]):
+        for options in (["-O0"], [], ["--cpu=native"]):
             target = self.path("مشروع/حساب_مبني")
             code, out, _ = self.meem("build", source, "-o", target, "--json", *options)
             self.assertEqual(code, 0, out)
-            self.assertEqual(json.loads(out)["build"]["optimized"], bool(options))
+            self.assertEqual(json.loads(out)["build"]["optimized"], options != ["-O0"])     # O2 افتراضياً منذ 0.6.0
             ran = subprocess.run([target], capture_output=True, timeout=60)
             results.append((ran.returncode, ran.stdout.decode("utf-8"), ran.stderr.decode("utf-8")))
-        self.assertEqual(results[0], direct)
-        self.assertEqual(results[1], direct)
-        code, _, err = self.meem(source, "-O")              # -O خيار بناء
+        for result in results:
+            self.assertEqual(result, direct)
+        code, _, err = self.meem(source, "-O0")             # -O0 خيار بناء
         self.assertEqual(code, 1)
         self.assertIn("تأتي مع build", err)
+
+    # ------------------------------------------------------------ الترميز
+    BAD_SOURCE = 'س = "'.encode("utf-8") + "مرحبا".encode("cp1256") + '"\nاطبع(س)\n'.encode("utf-8")
+
+    def run_bytes(self, args, stdin=b""):
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
+        proc = subprocess.run([sys.executable, "-m", "my_compiler.main", *args], input=stdin, capture_output=True,
+                              cwd=self.root, env=env, timeout=60)
+        return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+
+    def assert_encoding_diagnostic(self, out, name):
+        result = json.loads(out)                            # سطر JSON صالح، لا تتبّع بايثون
+        self.assertEqual((result["ok"], result["summary"]["errors"]), (False, 1))
+        diagnostic = result["diagnostics"][0]
+        self.assertEqual((diagnostic["phase"], diagnostic["severity"], diagnostic["line"], diagnostic["column"]),
+                         ("lexical", "error", 1, 6))
+        self.assertIn(f"الملف {name} ليس بترميز UTF-8", diagnostic["message"])
+        self.assertIn("Windows-1256", diagnostic["hint"])
+
+    def test_check_json_on_a_file_that_is_not_utf8_prints_a_json_diagnostic(self):
+        path = self.path("مشروع/بترميز_اخر.م")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(self.BAD_SOURCE)
+        code, out, err = self.run_bytes(["--check", "--json", path])
+        self.assertEqual((code, err), (2, ""))
+        self.assert_encoding_diagnostic(out, "بترميز_اخر.م")
+        code, out, err = self.run_bytes(["--check", path])  # النص: على stderr كما كان
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("ليس بترميز UTF-8", err)
+
+    def test_check_stdin_with_bytes_that_are_not_utf8_ends_cleanly(self):
+        code, out, err = self.run_bytes(["--check", "--json", "--stdin", "محرر.م"], stdin=self.BAD_SOURCE)
+        self.assertEqual((code, err), (2, ""))
+        self.assertNotIn("Traceback", out + err)
+        self.assert_encoding_diagnostic(out, "محرر.م")
+        code, out, err = self.run_bytes(["--check", "--stdin", "محرر.م"], stdin=self.BAD_SOURCE)
+        self.assertEqual((code, out), (2, ""))
+        self.assertNotIn("Traceback", err)
+        self.assertIn("ليس بترميز UTF-8", err)
+        # والمدخل السليم بعده يعمل كما كان
+        code, out, _ = self.run_bytes(["--check", "--json", "--stdin", "محرر.م"], stdin="اطبع(1)\n".encode("utf-8"))
+        self.assertEqual((code, json.loads(out)["ok"]), (0, True))
 
     def test_list_options_is_the_parser_table(self):
         code, out, err = self.meem("--list-options", "--json")

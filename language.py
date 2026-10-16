@@ -27,7 +27,9 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.5.1: وسائط البرنامج بعد «--»، وأخطاء الاستعمال على stderr
             "program-args", "usage-on-stderr",
             # 0.5.2: meem build -O، وقائمة الخيارات
-            "build-opt", "list-options")
+            "build-opt", "list-options",
+            # 0.6.0: البناء محسَّن افتراضياً (-O0 يوقفه)، و --cpu=native، وحارس المكدس بدل عدّاد العودية
+            "build-o0", "cpu-native", "stack-guard")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في

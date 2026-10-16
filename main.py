@@ -8,7 +8,7 @@ from .modules import load_program, describe_module, list_modules
 from .semantic_analyzer import SemanticAnalyzer
 from .codegen import CodeGenerator
 from .diagnostics import (
-    CompilerError, CompilationFailed, format_warnings, dedupe_diagnostics, PHASE_INTERNAL,
+    CompilerError, CompilationFailed, format_warnings, dedupe_diagnostics, PHASE_INTERNAL, PHASE_LEXICAL,
     SEVERITY_ERROR, diagnostic_order,
 )
 from .language import (
@@ -81,7 +81,8 @@ HELP = """meem — مجمّع لغة ميم
 
 خيارات البناء (مع build، ومعها خيارات التشغيل عدا --emit-ir بلا مسار):
   -o ناتج           اسم الملف الناتج (الافتراضي: اسم المصدر بلا امتداده، بجواره)
-  -O                تحسين أقوى للملف المبني (مسار O1 في LLVM، وفيه تضمين الدوال): أسرع تنفيذاً وأطول بناءً
+  -O0               بناء بلا تحسين O2 (البناء محسَّن افتراضياً): أسرع بناءً وأبطأ تنفيذاً
+  --cpu=native      تعليمات معالج هذا الجهاز: أسرع، وقد لا يعمل الملف على معالج أقدم
   --static          ربط ساكن: ملف واحد بلا أي اعتماد (الافتراضي مع الرابط المضمَّن حين لا مكتبة C خارجية)
   --dynamic         ربط حركي بمكتبة C للنظام (وهو ما يلزم لبرنامج يستعمل عبر «خارجي» مكتبة C أخرى)
   --emit-obj        التوقف عند الملف الكائني (ناتج.o) بلا ربط
@@ -152,7 +153,11 @@ OPTIONS = (
      "description": "ما بعده وسائط للبرنامج نفسه (نظام.وسائط)، لا خيارات للمجمّع"},
     {"name": "-o", "value": "ناتج", "scope": "build", "since": "0.5.0", "description": "اسم الملف الناتج"},
     {"name": "-O", "value": None, "scope": "build", "since": "0.5.2",
-     "description": "تحسين أقوى للملف المبني (مسار O1): أسرع تنفيذاً وأطول بناءً"},
+     "description": "مقبول للتوافق ولا أثر له: البناء محسَّن افتراضياً (O2) منذ 0.6.0"},
+    {"name": "-O0", "value": None, "scope": "build", "since": "0.6.0",
+     "description": "بناء بلا تحسين O2: أسرع بناءً وأبطأ تنفيذاً (تحسين التشغيل المباشر الخفيف نفسه)"},
+    {"name": "--cpu=native", "value": None, "scope": "build", "since": "0.6.0",
+     "description": "تعليمات معالج هذا الجهاز: أسرع، وقد لا يعمل الملف على معالج أقدم (للبناء المحلي)"},
     {"name": "--static", "value": None, "scope": "build", "since": "0.5.0", "description": "ربط ساكن: ملف بلا اعتماد"},
     {"name": "--dynamic", "value": None, "scope": "build", "since": "0.5.0",
      "description": "ربط حركي بمكتبة C للنظام"},
@@ -488,19 +493,37 @@ def too_deep_error(code_text):
     )
 
 
-def read_source(source_file):
-    """يقرأ الملف المصدر؛ ملف ليس بترميز UTF-8 رسالة عربية واضحة لا تتبّع بايثون."""
-    with open(source_file, "rb") as f:
-        raw = f.read()
+ENCODING_HINT = ("احفظ الملف بترميز UTF-8 من المحرر (الملفات المحفوظة بترميز ويندوز العربي "
+                 "Windows-1256 تحتاج تحويلاً).")
+
+
+def decode_source(raw, name, as_json=False):
+    """
+    نص المصدر من بايتاته. ليس UTF-8: رسالة عربية واضحة لا تتبّع بايثون، ورمز الخروج 2. مع --json: سطر JSON صالح
+    فيه التشخيص (phase: lexical، بسطر البايت وعموده) بصيغة --check --json نفسها.
+    """
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError as e:
         line = raw.count(b"\n", 0, e.start) + 1
-        print(f"\n[خطأ في الملف] سطر {line} - الملف {os.path.basename(source_file)} ليس بترميز UTF-8 "
-              f"(بايت غير صالح 0x{raw[e.start]:02x} عند الموضع {e.start})", file=sys.stderr)
-        print("  تلميح: احفظ الملف بترميز UTF-8 من المحرر (الملفات المحفوظة بترميز ويندوز العربي "
-              "Windows-1256 تحتاج تحويلاً).", file=sys.stderr)
+        line_start = raw.rfind(b"\n", 0, e.start) + 1
+        column = len(raw[line_start:e.start].decode("utf-8", "replace")) + 1
+        shown = os.path.basename(name) if name else "<stdin>"
+        message = f"الملف {shown} ليس بترميز UTF-8 (بايت غير صالح 0x{raw[e.start]:02x} عند الموضع {e.start})"
+        if as_json:
+            error = CompilerError(message, line, column, raw.decode("utf-8", "replace"), kind=PHASE_LEXICAL,
+                                  hint=ENCODING_HINT)
+            print(json.dumps(diagnostics_json(name, [error], []), ensure_ascii=False))
+        else:
+            print(f"\n[خطأ في الملف] سطر {line} - {message}", file=sys.stderr)
+            print(f"  تلميح: {ENCODING_HINT}", file=sys.stderr)
         sys.exit(EXIT_COMPILE_ERROR)
+
+
+def read_source(source_file, as_json=False):
+    """يقرأ الملف المصدر (انظر decode_source)."""
+    with open(source_file, "rb") as f:
+        return decode_source(f.read(), source_file, as_json)
 
 
 def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, overlays=None, deny_deprecated=False):
@@ -600,9 +623,10 @@ def build_program(program, code_text, source_file, values, args, check_overflow,
     with tempfile.TemporaryDirectory(prefix="meem-build-") as work:
         object_path = (output if output.endswith((".o", ".obj")) else output + ".o") if emit_obj \
             else os.path.join(work, "program.o")
-        optimized = "-O" in args
+        optimized = "-O0" not in args
         libraries, chosen = codegen.build_object(program, object_path, decide, emit_ir_path=ir_path,
-                                                 line_buffered=line_buffered, optimize=1 if optimized else 0)
+                                                 line_buffered=line_buffered, optimize=2 if optimized else 0,
+                                                 native_cpu="--cpu=native" in args)
         if emit_obj:
             return {"output": os.path.abspath(object_path), "object": True, "static": None, "linker": None,
                     "target": target, "libraries": libraries, "optimized": optimized}
@@ -626,8 +650,9 @@ def run():
             if not positional:
                 raise UsageError("build يتطلب ملف المصدر. مثال:  meem build برنامجي.م -o برنامجي")
         elif any(option in values for option in ("-o", "--target", "--link-arg")) or \
-                args & {"--static", "--dynamic", "--emit-obj", "-O"}:
-            raise UsageError("خيارات البناء (-o، -O، --static، --dynamic، --emit-obj، --target، --link-arg) تأتي مع build")
+                args & {"--static", "--dynamic", "--emit-obj", "-O", "-O0", "--cpu=native"}:
+            raise UsageError("خيارات البناء (-o، -O0، --cpu=native، --static، --dynamic، --emit-obj، --target، --link-arg) "
+                             "تأتي مع build")
     except UsageError as e:
         print(f"خطأ: {e}\nللمساعدة:  {PROGRAM} --help", file=sys.stderr)
         sys.exit(EXIT_USAGE)
@@ -716,7 +741,9 @@ def run():
 
     if "--check" in args and "--stdin" in args:
         name = positional[0] if positional else "<stdin>"
-        sys.exit(check_source(sys.stdin.read(), name, as_json, strict, allow_ffi, overlays, deny_deprecated))
+        # بايتات لا نص: مدخل ليس UTF-8 خطأ نظيف لا انهيار (decode_source)
+        code_text = decode_source(sys.stdin.buffer.read(), name, as_json)
+        sys.exit(check_source(code_text, name, as_json, strict, allow_ffi, overlays, deny_deprecated))
 
     if not positional:
         print(USAGE, file=sys.stderr)
@@ -728,7 +755,7 @@ def run():
         print(f"خطأ: الملف {source_file} غير موجود!", file=sys.stderr)
         sys.exit(EXIT_USAGE)
 
-    code_text = read_source(source_file)
+    code_text = read_source(source_file, as_json=as_json and ("--check" in args or building))
 
     if "--fix" in args:
         sys.exit(fix_file(source_file, code_text))
