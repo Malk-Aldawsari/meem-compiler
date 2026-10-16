@@ -37,8 +37,29 @@ from .ast_nodes import (
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
-    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode
+    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode
 )
+
+
+def mentioned_names(node):
+    """أسماء المتغيرات المذكورة في جملة أو تعبير (لتحذيرَي خاتمه)."""
+    names = set()
+
+    def walk(value):
+        if isinstance(value, VarNode):
+            names.add(value.name)
+        if isinstance(value, ASTNode):
+            for key, child in vars(value).items():
+                if not key.startswith("sem_"):
+                    walk(child)
+        elif isinstance(value, (list, tuple)):
+            for child in value:
+                walk(child)
+
+    walk(node)
+    if isinstance(node, (AssignNode, IndexAssignNode)):
+        names.add(node.var_name)        # الهدف اسم لا عقدة
+    return names
 
 
 def noun_phrase(n, one, two, few, many):
@@ -81,6 +102,8 @@ class SemanticAnalyzer:
         # التحليل. التعريف يُسجَّل في النطاق عند أول إسناد ولو كان في فرع قد لا يُنفَّذ؛ هذه المجموعات
         # تميّز «معرّف» عن «أُسند له فعلاً في كل المسارات المؤدية إلى هنا».
         self.assigned_stack = [set()]
+        # خاتمه: لكل كتلة جارية في الدالة الحالية (أو المستوى الأعلى) قائمة (أسماء ما ذُكر فيها، عقدتها)
+        self.defer_frames = []
         self.unassigned_reported = set()
         # مواضع الصيغ القديمة مع النوع الذي استُنتج لها؛ يقرؤها fixer.py (الخيار --fix)
         self.fixes = []
@@ -252,6 +275,13 @@ class SemanticAnalyzer:
         return None
 
     def analyze_block(self, stmts):
+        self.defer_frames.append([])
+        try:
+            return self._analyze_block(stmts)
+        finally:
+            self.defer_frames.pop()
+
+    def _analyze_block(self, stmts):
         res = None
         terminated_by = None
         warned = False
@@ -1102,6 +1132,12 @@ class SemanticAnalyzer:
         self.current_scope.define(node.var_name, Symbol(node.var_name, var_type, is_const=True))
 
     def visit_AssignNode(self, node):
+        if self.deferred_mention(node.var_name):
+            self.warn(
+                f"إسناد جديد إلى '{node.var_name}' بعد ذكره في 'خاتمه': الخاتمة ستعمل على القيمة الجديدة لا القديمة",
+                node, hint="الخاتمة تُقيَّم عند الخروج من الكتلة بقيم المتغيرات حينها. ضع القيمة الجديدة في متغير آخر.",
+                length=len(node.var_name),
+            )
         declared, type_error = None, None
         if node.expected_type:
             declared, type_error = self.try_resolve_declared(node.expected_type, node)
@@ -2148,6 +2184,34 @@ class SemanticAnalyzer:
                     return True
         return False
 
+    def visit_DeferNode(self, node):
+        """
+        خاتمه جملة: الجملة تُحلَّل هنا في موضعها (أنواعها وأسماؤها كما هي الآن)، وتُنفَّذ عند الخروج من الكتلة.
+        إسنادها لا يُعدّ إسناداً في هذا الموضع (لا يحدث إلا عند الخروج).
+        """
+        stmt = node.stmt
+        if isinstance(stmt, AssignNode) and self.current_scope.lookup(stmt.var_name) is None:
+            self.raise_error(
+                f"المتغير '{stmt.var_name}' غير معرّف: الإسناد في 'خاتمه' لا يعرّف متغيراً جديداً", stmt,
+                hint=f"عرّفه قبلها:  {stmt.var_name} = ...   ثم  خاتمه {stmt.var_name} = ...", length=len(stmt.var_name),
+            )
+        before = set(self.assigned)
+        try:
+            self.analyze_statement(stmt)
+        finally:
+            self.assigned = before
+        self.defer_frames[-1].append((mentioned_names(stmt), node))
+        return None
+
+    def refers_to_memory(self, name):
+        """قيمة المتغير تشير إلى ذاكرة قد تحررها الخاتمة أو تغيّرها (لا عدد ولا كسر ولا منطقي ولا رمز ولا نص)."""
+        symbol = self.current_scope.lookup(name)
+        return symbol is not None and symbol.type not in ("int", "float", "bool", "char", "str", UNKNOWN)
+
+    def deferred_mention(self, name):
+        """هل الاسم مذكور في خاتمه سابقة لم تُنفَّذ بعد (في كتلة جارية من الدالة الحالية)؟"""
+        return any(name in names for frame in self.defer_frames for names, _ in frame)
+
     def visit_ReturnNode(self, node):
         func = self.current_func
         if func is None:
@@ -2158,6 +2222,13 @@ class SemanticAnalyzer:
                 hint="لإنهاء البرنامج يكفي أن تنتهي الجمل؛ 'ارجع' خاصة بالدوال.", length=len("ارجع"),
             )
         ret = func["ret_type"]
+        if (isinstance(node.value_expr, VarNode) and self.deferred_mention(node.value_expr.name)
+                and self.refers_to_memory(node.value_expr.name)):
+            self.warn(
+                f"'{node.value_expr.name}' مذكور في 'خاتمه' تُنفَّذ بعد هذا الإرجاع: قد يرجع ما حرّرته", node.value_expr,
+                hint="قيمة 'ارجع' تُحسب أولاً ثم تُنفَّذ الخاتمة. أرجع نسخة، أو اترك التحرير لمن يستدعي الدالة.",
+                length=len(node.value_expr.name),
+            )
         if node.value_expr is None:
             if ret not in ("void", UNKNOWN):
                 self.raise_error(
@@ -2467,7 +2538,8 @@ class SemanticAnalyzer:
 
     def analyze_function_body(self, info, param_types):
         fnode = info["node"]
-        saved = (self.current_scope, self.current_func, self.loop_depth, self.in_loop)
+        saved = (self.current_scope, self.current_func, self.loop_depth, self.in_loop, self.defer_frames)
+        self.defer_frames = []          # خاتمه المستدعي لا تخص جسم الدالة
         # جسم الدالة يُحلَّل في سياق ملفها: نصه، ونطاقه الأعلى، وما استورده هو
         caller_module = self.enter_module(info.get("module"))
         # الأب هو النطاق العام: الدوال ترى المتغيرات العامة المعرّفة قبل استدعائها
@@ -2494,7 +2566,7 @@ class SemanticAnalyzer:
         finally:
             self.assigned_stack.pop()
             self.enter_module(caller_module)
-            self.current_scope, self.current_func, self.loop_depth, self.in_loop = saved
+            self.current_scope, self.current_func, self.loop_depth, self.in_loop, self.defer_frames = saved
             self.current_func_ret_type = self.current_func["ret_type"] if self.current_func else None
 
     # --------------------------------------------------------------- الختام

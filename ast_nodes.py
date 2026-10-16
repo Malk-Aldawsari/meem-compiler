@@ -260,6 +260,12 @@ class ReturnNode(ASTNode):
         super().__init__(line, column)
         self.value_expr = value_expr
 
+class DeferNode(ASTNode):
+    """خاتمه جملة: استدعاء أو إسناد يُؤجَّل إلى الخروج من الكتلة (نهايتها، أو ارجع وتوقف وتجاوز)، بعكس الترتيب."""
+    def __init__(self, stmt, line=0, column=0):
+        super().__init__(line, column)
+        self.stmt = stmt
+
 class FuncCallNode(ASTNode):
     def __init__(self, name, args, line=0, column=0, arg_names=None, arg_name_positions=None):
         super().__init__(line, column)

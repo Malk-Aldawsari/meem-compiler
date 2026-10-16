@@ -12,7 +12,7 @@ from .ast_nodes import (
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode, DerefAssignNode,
     GlobalDeclNode, ImportNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
-    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode
+    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
 from .builtin_funcs import BUILTINS, is_keyword_builtin
@@ -32,6 +32,8 @@ TOKEN_TYPE_DESC = {
 
 # الجمل المركبة (تنتهي بكتلة) — لا يُفحص ما بعدها على نفس السطر
 COMPOUND_STATEMENTS = (FuncDefNode, StructDefNode, IfNode, SwitchNode, WhileNode, ForInNode)
+# ما يُكتب بعد «خاتمه»: استدعاء أو إسناد (لا جملة تحكم ولا تعريف ولا خاتمه أخرى)
+DEFERRABLE_STATEMENTS = (FuncCallNode, AssignNode, AugAssignNode, IndexAssignNode, SetFieldNode, DerefAssignNode)
 
 MAX_SYNTAX_ERRORS = 20
 # حدود صريحة للتعقيد (المحلل والمراحل التالية عودية): تجاوزها خطأ نحوي واضح لا خطأ داخلي
@@ -419,6 +421,18 @@ class Parser:
             finally:
                 self.enclosing_function = None
             return FuncDefNode(func_name_tok.value, params, ret_type, body, line=t_func.line, column=t_func.column)
+
+        # خاتمه جملة: استدعاء أو إسناد يُؤجَّل إلى الخروج من الكتلة
+        if tok.type == TOKEN_IDENT and tok.value == "خاتمه":
+            t_defer = self.consume(TOKEN_IDENT, "خاتمه")
+            defer_hint = "الصيغة:  خاتمه حرر(م)   أو   خاتمه س = 0   (جملة واحدة على السطر نفسه)"
+            nxt = self.peek()
+            if nxt is None or nxt.type in (TOKEN_NEWLINE, TOKEN_DEDENT):
+                raise self.error("متوقع استدعاء أو إسناد بعد 'خاتمه'", t_defer, hint=defer_hint)
+            stmt = self._parse_statement()
+            if not isinstance(stmt, DEFERRABLE_STATEMENTS):
+                raise self.error("بعد 'خاتمه' جملة بسيطة واحدة: استدعاء دالة أو إسناد", t_defer, hint=defer_hint)
+            return DeferNode(stmt, line=t_defer.line, column=t_defer.column)
 
         # أمر الإرجاع
         if tok.type == TOKEN_IDENT and tok.value == "ارجع":

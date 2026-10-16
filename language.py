@@ -29,7 +29,9 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.5.2: meem build -O، وقائمة الخيارات
             "build-opt", "list-options",
             # 0.6.0: البناء محسَّن افتراضياً (-O0 يوقفه)، و --cpu=native، وحارس المكدس بدل عدّاد العودية
-            "build-o0", "cpu-native", "stack-guard")
+            "build-o0", "cpu-native", "stack-guard",
+            # 0.7.0 (المرحلة 1): خاتمه
+            "defer")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في
@@ -40,7 +42,7 @@ TOOLS_CONTRACT_VERSION = 1
 KEYWORD_ROLES = {
     "اذا": "if", "حالات": "switch", "حاله": "case", "_": "default_case",
     "طالما": "while", "لكل": "for", "في": "for_in",
-    "توقف": "break", "تجاوز": "continue", "ارجع": "return",
+    "توقف": "break", "تجاوز": "continue", "ارجع": "return", "خاتمه": "defer",
     "داله": "function_definition", "هيكل": "struct_definition", "ثابت": "constant_declaration",
     "عام": "global_declaration", "استورد": "import", "باسم": "alias", "خاص": "private_modifier",
     "خارجي": "extern_declaration", "و": "and", "او": "or",
@@ -70,6 +72,8 @@ KEYWORDS = [
     Keyword("توقف", "jump", "الخروج من الحلقة الحالية"),
     Keyword("تجاوز", "jump", "الانتقال إلى الدورة التالية من الحلقة"),
     Keyword("ارجع", "jump", "إرجاع قيمة من الدالة:  ارجع القيمة"),
+    Keyword("خاتمه", "jump",
+            "تأجيل استدعاء أو إسناد إلى الخروج من الكتلة (نهايتها أو ارجع أو توقف أو تجاوز):  خاتمه حرر(م)"),
     Keyword("داله", "definition", "تعريف دالة:  داله الاسم(المعامل النوع, ...) نوع_الإرجاع:", opens_block=True),
     Keyword("هيكل", "definition", "تعريف هيكل:  هيكل الاسم:  ثم حقل في كل سطر:  اسم_الحقل النوع [= قيمة افتراضية]", opens_block=True),
     Keyword("ثابت", "declaration", "تعريف ثابت لا يتغير:  ثابت الاسم = القيمة"),

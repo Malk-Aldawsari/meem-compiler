@@ -27,7 +27,7 @@ from .ast_nodes import (
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode, DerefAssignNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
-    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, ImportNode, StructFieldNode,
+    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, ImportNode, StructFieldNode, DeferNode,
 )
 from .diagnostics import (
     CompilerError, PHASE_CODEGEN, PHASE_INTERNAL, MAX_SNIPPET_WIDTH, did_you_mean, display_names,
@@ -193,7 +193,7 @@ OWNERSHIP = {
 STATEMENT_NODES = (
     AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode, DerefAssignNode, SetFieldNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode, CaseNode, SwitchNode,
-    StructDefNode, StructFieldNode, FuncDefNode, ReturnNode, ExternFuncNode, ImportNode,
+    StructDefNode, StructFieldNode, FuncDefNode, ReturnNode, ExternFuncNode, ImportNode, DeferNode,
 )
 # أصناف القيم التي يُعدّ لها
 MANAGED_KINDS = ("str", "list", "dict")
@@ -213,6 +213,7 @@ class Frame:
         self.last_temp = None       # آخر مؤقت مملوك سُجّل: (القيمة، تعليمة حفظه، قائمته، مفتاح موضعه)
         self.conditional = 0        # عمق التقييم المشروط داخل تعبير (الطرف الأيمن لـ و/او، أنماط حالات)
         self.loop_depths = {}       # كتلة الخروج من الحلقة -> عدد إطارات المؤقتات عند دخول جسمها
+        self.defer_depths = {}      # كتلة الخروج من الحلقة -> عدد إطارات خاتمه عند دخول جسمها
         self.exit_bb = None
         self.ret_slot = None
 
@@ -326,6 +327,8 @@ class CodeGenerator:
 
         self.str_counter = 0
         self.loop_stack = []
+        # خاتمه: لكل كتلة جارية في الدالة قيد التوليد (أو المستوى الأعلى) قائمة جملها المؤجَّلة
+        self.defer_frames = []
         self.current_ret_type = None
         self.current_node = None
         self.dict_helpers = {}
@@ -1898,7 +1901,7 @@ class CodeGenerator:
             }
 
             saved = (self.builder, self.alloca_builder, self.current_func,
-                     self.symbol_table, self.loop_stack, self.current_ret_type, self.frame)
+                     self.symbol_table, self.loop_stack, self.current_ret_type, self.frame, self.defer_frames)
 
             alloca_bb = llvm_func.append_basic_block("allocas")
             body_bb = llvm_func.append_basic_block("entry")
@@ -1909,6 +1912,7 @@ class CodeGenerator:
             caller_module = self.enter_module(func_data.get("module"))
             self.symbol_table = SymbolTable(parent=self.main_table)
             self.loop_stack = []
+            self.defer_frames = []
             self.current_ret_type = ret_type_info
             frame = self.frame = Frame()
             frame.exit_bb = llvm_func.append_basic_block("exit")
@@ -1933,10 +1937,7 @@ class CodeGenerator:
                     f"لا نسخة محلَّلة للدالة '{func_name}' بالأنواع "
                     f"({'، '.join(type_to_arabic(t) for t in arg_types)})", node, kind=PHASE_INTERNAL,
                 )
-            for stmt in body:
-                r = self.execute_statement(stmt)
-                if r == "RETURN":
-                    break
+            self.execute_block(body)
 
             if not self.builder.block.is_terminated:
                 if isinstance(llvm_ret_type, ir.VoidType):
@@ -1961,7 +1962,7 @@ class CodeGenerator:
             self.alloca_builder.branch(body_bb)
 
             (self.builder, self.alloca_builder, self.current_func,
-             self.symbol_table, self.loop_stack, self.current_ret_type, self.frame) = saved
+             self.symbol_table, self.loop_stack, self.current_ret_type, self.frame, self.defer_frames) = saved
             self.enter_module(caller_module)
 
         compiled_info = func_data["compiled_versions"][version_key]
@@ -2907,6 +2908,32 @@ class CodeGenerator:
     def push_loop(self, continue_bb, break_bb):
         self.loop_stack.append((continue_bb, break_bb))
         self.frame.loop_depths[break_bb] = len(self.frame.temp_frames)
+        self.frame.defer_depths[break_bb] = len(self.defer_frames)
+
+    # ---------------------------------------------------------------- خاتمه
+    def execute_block(self, stmts):
+        """
+        جمل كتلة (جسم دالة أو حلقة أو فرع) حتى أول جملة تنهيها. ما أُجِّل فيها بـ«خاتمه» يُولَّد عند نهايتها بعكس
+        ترتيبه؛ ومخارجها الأخرى (ارجع، توقف، تجاوز) تولّده بنفسها قبل القفز (emit_defers).
+        """
+        self.defer_frames.append([])
+        try:
+            result = None
+            for stmt in stmts:
+                result = self.execute_statement(stmt)
+                if result in ("RETURN", "BREAK", "CONTINUE"):
+                    break
+            if result not in ("RETURN", "BREAK", "CONTINUE") and not self.builder.block.is_terminated:
+                self.emit_defers(len(self.defer_frames) - 1)
+            return result
+        finally:
+            self.defer_frames.pop()
+
+    def emit_defers(self, down_to):
+        """يولّد المؤجَّل في الكتل الجارية من الأعمق حتى الكتلة رقم down_to (شاملة)، كلٌّ بعكس ترتيبه."""
+        for pending in reversed(self.defer_frames[down_to:]):
+            for stmt in reversed(pending):
+                self.execute_statement(stmt)
 
     def eval_condition(self, expr, what):
         cond_val, cond_type = self.eval_expr(expr)
@@ -2924,6 +2951,7 @@ class CodeGenerator:
             if not self.loop_stack:
                 raise self.error("'توقف' خارج حلقة", node)
             continue_bb, break_bb = self.loop_stack[-1]
+            self.emit_defers(self.frame.defer_depths[break_bb])
             self.flush_frames(self.frame.loop_depths[break_bb])
             self.builder.branch(break_bb)
             return "BREAK"
@@ -2932,6 +2960,7 @@ class CodeGenerator:
             if not self.loop_stack:
                 raise self.error("'تجاوز' خارج حلقة", node)
             continue_bb, break_bb = self.loop_stack[-1]
+            self.emit_defers(self.frame.defer_depths[break_bb])
             self.flush_frames(self.frame.loop_depths[break_bb])
             self.builder.branch(continue_bb)
             return "CONTINUE"
@@ -2972,12 +3001,17 @@ class CodeGenerator:
                 raise self.error(
                     f"يجب أن تُرجع الدالة قيمة من النوع '{type_to_arabic(self.current_ret_type)}'", node,
                 )
+            # القيمة حُسبت وحُفظت أولاً، ثم خاتمات الكتل كلها حتى جسم الدالة
+            self.emit_defers(0)
             self.flush_frames()
             self.builder.branch(self.frame.exit_bb)
             return "RETURN"
 
         elif isinstance(node, (FuncCallNode, StructInitNode)):
             self.eval_expr(node)
+
+        elif isinstance(node, DeferNode):
+            self.defer_frames[-1].append(node.stmt)
 
         elif isinstance(node, StructDefNode):
             # مع الحقول نطاق التعريف: القيم الافتراضية تُقيَّم فيه لا في نطاق موضع الإنشاء
@@ -3019,25 +3053,14 @@ class CodeGenerator:
                 self.builder.cbranch(cond_val, then_bb, merge_bb)
 
             self.builder.position_at_end(then_bb)
-            then_ret = False
-            for stmt in node.body:
-                r = self.execute_statement(stmt)
-                if r in ("RETURN", "BREAK", "CONTINUE"):
-                    if r == "RETURN":
-                        then_ret = True
-                    break
+            then_ret = self.execute_block(node.body) == "RETURN"
             if not self.builder.block.is_terminated:
                 self.builder.branch(merge_bb)
 
             else_ret = False
             if else_bb:
                 self.builder.position_at_end(else_bb)
-                for stmt in node.else_body:
-                    r = self.execute_statement(stmt)
-                    if r in ("RETURN", "BREAK", "CONTINUE"):
-                        if r == "RETURN":
-                            else_ret = True
-                        break
+                else_ret = self.execute_block(node.else_body) == "RETURN"
                 if not self.builder.block.is_terminated:
                     self.builder.branch(merge_bb)
 
@@ -3104,10 +3127,7 @@ class CodeGenerator:
                 body_bb = case_bodies[idx]
                 self.builder.position_at_end(body_bb)
 
-                for stmt in case.body:
-                    r = self.execute_statement(stmt)
-                    if r in ("RETURN", "BREAK", "CONTINUE"):
-                        break
+                self.execute_block(case.body)
 
                 if not self.builder.block.is_terminated:
                     self.builder.branch(end_bb)
@@ -3248,10 +3268,7 @@ class CodeGenerator:
             self.builder.position_at_end(loop_body_bb)
             self.push_loop(loop_cond_bb, loop_after_bb)
 
-            for stmt in node.body:
-                r = self.execute_statement(stmt)
-                if r in ("RETURN", "BREAK", "CONTINUE"):
-                    break
+            self.execute_block(node.body)
 
             self.loop_stack.pop()
 
@@ -3336,10 +3353,7 @@ class CodeGenerator:
 
             self.push_loop(loop_step_bb, loop_after_bb)
 
-            for stmt in node.body:
-                r = self.execute_statement(stmt)
-                if r in ("RETURN", "BREAK", "CONTINUE"):
-                    break
+            self.execute_block(node.body)
 
             self.loop_stack.pop()
 
@@ -3378,10 +3392,7 @@ class CodeGenerator:
         b.position_at_end(body_bb)
         b.store(b.call(self.runtime("utf8_decode"), [at]), item_alloc)
         self.push_loop(step_bb, after_bb)
-        for stmt in node.body:
-            r = self.execute_statement(stmt)
-            if r in ("RETURN", "BREAK", "CONTINUE"):
-                break
+        self.execute_block(node.body)
         self.loop_stack.pop()
         if not self.builder.block.is_terminated:
             self.builder.branch(step_bb)
@@ -3448,10 +3459,7 @@ class CodeGenerator:
         self.builder.position_at_end(loop_body_bb)
         self.builder.store(current, item_alloc)
         self.push_loop(loop_step_bb, loop_after_bb)
-        for stmt in node.body:
-            r = self.execute_statement(stmt)
-            if r in ("RETURN", "BREAK", "CONTINUE"):
-                break
+        self.execute_block(node.body)
         self.loop_stack.pop()
         if not self.builder.block.is_terminated:
             self.builder.branch(loop_step_bb)
@@ -3475,8 +3483,16 @@ class CodeGenerator:
         for module in program.modules:
             self.enter_module(module.key)
             self.symbol_table = self.main_table
-            for node in module.nodes:
-                self.execute_statement(node)
+            self.execute_top_level(module.nodes)
+
+    def execute_top_level(self, nodes):
+        """جمل المستوى الأعلى لملف: كتلة كغيرها، فخاتماتها تُنفَّذ عند نهاية جمله (نهاية البرنامج للملف الرئيسي)."""
+        self.defer_frames = [[]]
+        for node in nodes:
+            self.execute_statement(node)
+        if not self.builder.block.is_terminated:
+            self.emit_defers(0)
+        self.defer_frames = []
 
     def generate(self, ast_nodes):
         """يولّد IR البرنامج كله في self.module. ast_nodes: جمل برنامج من ملف واحد، أو modules.Program."""
@@ -3486,8 +3502,7 @@ class CodeGenerator:
             if hasattr(ast_nodes, "modules"):
                 self.execute_program(ast_nodes)
             else:
-                for node in ast_nodes:
-                    self.execute_statement(node)
+                self.execute_top_level(ast_nodes)
         finally:
             if self.shadow_path:
                 self.shadow_write()     # يُكتب التقرير ولو أوقف خطأٌ التوليد (الاختلاف قد يكون سببه)
