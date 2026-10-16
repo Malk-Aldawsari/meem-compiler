@@ -13,6 +13,7 @@
 """
 
 from .builtin_funcs import BUILTINS
+from . import lowlevel             # noqa: F401  (يسجّل مدمجات الطبقة المنخفضة؛ قبل ما يليه كالمحلل والمولّد)
 from . import std_intrinsics       # noqa: F401  (يسجّل انتهى_الدخل والدوال الداخلية)
 from . import allocators           # noqa: F401  (يسجّل ساحة وكاشف واعد)
 from .lang_types import ARABIC_TYPES, EXTERN_TYPES, EXTERN_C_NAMES, type_to_arabic
@@ -32,7 +33,9 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.6.0: البناء محسَّن افتراضياً (-O0 يوقفه)، و --cpu=native، وحارس المكدس بدل عدّاد العودية
             "build-o0", "cpu-native", "stack-guard",
             # 0.7.0 (المرحلة 1): خاتمه
-            "defer", "allocators")
+            "defer", "allocators",
+            # 0.7.0 (المرحلة 2): الطبقة المنخفضة
+            "unsafe", "no-unsafe", "low-level")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في
@@ -43,6 +46,7 @@ TOOLS_CONTRACT_VERSION = 1
 KEYWORD_ROLES = {
     "اذا": "if", "حالات": "switch", "حاله": "case", "_": "default_case",
     "طالما": "while", "لكل": "for", "في": "for_in",
+    "خطر": "unsafe", "بلا_فحص": "unchecked",
     "توقف": "break", "تجاوز": "continue", "ارجع": "return", "خاتمه": "defer",
     "داله": "function_definition", "هيكل": "struct_definition", "ثابت": "constant_declaration",
     "عام": "global_declaration", "استورد": "import", "باسم": "alias", "خاص": "private_modifier",
@@ -75,6 +79,9 @@ KEYWORDS = [
     Keyword("ارجع", "jump", "إرجاع قيمة من الدالة:  ارجع القيمة"),
     Keyword("خاتمه", "jump",
             "تأجيل استدعاء أو إسناد إلى الخروج من الكتلة (نهايتها أو ارجع أو توقف أو تجاوز):  خاتمه حرر(م)"),
+    Keyword("بلا_فحص", "control", "داخل خطر: فهرسة بلا فحص حدود، وكتابة تُقطع بلا فحص مدى:  بلا_فحص ك[ف] = قيمة",
+            contextual=True),
+    Keyword("خطر", "definition", "منطقة الطبقة المنخفضة:  خطر:  ثم كتلة، أو  خطر داله الاسم(...) النوع:", opens_block=True),
     Keyword("داله", "definition", "تعريف دالة:  داله الاسم(المعامل النوع, ...) نوع_الإرجاع:", opens_block=True),
     Keyword("هيكل", "definition", "تعريف هيكل:  هيكل الاسم:  ثم حقل في كل سطر:  اسم_الحقل النوع [= قيمة افتراضية]", opens_block=True),
     Keyword("ثابت", "declaration", "تعريف ثابت لا يتغير:  ثابت الاسم = القيمة"),

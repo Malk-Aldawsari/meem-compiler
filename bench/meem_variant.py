@@ -6,10 +6,11 @@
     MEEM_VARIANT=o2ir,native python bench/meem_variant.py build برنامج.م -o ناتج
 
   o2ir      تحسينات LLVM على مستوى IR (مسار O2 الكامل) قبل توليد الكود. المجمّع اليوم لا يشغّلها.
-  o1ir      المسار O1.
+  o1ir      المسار O1.   o3ir  المسار O3.
   mem2reg   SROA وحدها (ترقية المتغيرات من الذاكرة إلى مسجِّلات) ثم تبسيط.
   native    توليد الكود لمعالج هذا الجهاز وميزاته (المجمّع اليوم يولّد لـ x86-64 العام).
   nobounds  بلا فحص حدود الفهرسة.
+  nodepth   بلا عدّاد عمق العودية ولا فحصه.
   norc      بلا عدّ مرجعي: لا زيادة ولا نقصان (فلا تحرير: كل قيمة مُدارة تتسرّب). «نسخة افتراضية بلا عدّ».
   countrc   يعدّ عمليات الزيادة والنقصان المنفَّذة فعلاً ويطبعها على stderr عند نهاية الملف المبني.
 """
@@ -25,7 +26,7 @@ VARIANT = set(filter(None, os.environ.get("MEEM_VARIANT", "").split(",")))
 I64 = ir.IntType(64)
 I32 = ir.IntType(32)
 
-if VARIANT & {"o2ir", "o1ir", "mem2reg", "native"}:
+if VARIANT & {"o3ir", "o2ir", "o1ir", "mem2reg", "native"}:
     original_parse = binding.parse_assembly
     original_machine = binding.Target.create_target_machine
 
@@ -46,7 +47,7 @@ if VARIANT & {"o2ir", "o1ir", "mem2reg", "native"}:
             passes.add_instruction_combine_pass()
             passes.add_simplify_cfg_pass()
             passes.run(module, binding.create_pass_builder(machine, binding.create_pipeline_tuning_options(speed_level=1)))
-        level = 2 if "o2ir" in VARIANT else 1 if "o1ir" in VARIANT else None
+        level = 3 if "o3ir" in VARIANT else 2 if "o2ir" in VARIANT else 1 if "o1ir" in VARIANT else None
         if level:
             builder = binding.create_pass_builder(machine, binding.create_pipeline_tuning_options(speed_level=level))
             builder.getModulePassManager().run(module, builder)
@@ -54,6 +55,18 @@ if VARIANT & {"o2ir", "o1ir", "mem2reg", "native"}:
 
     binding.Target.create_target_machine = create_target_machine
     binding.parse_assembly = parse_assembly
+
+if "nodepth" in VARIANT:
+    # بلا عدّاد عمق العودية: تُحذف كتاباته من IR النصي ويصير ثابتاً صفراً، فتُطوى قراءاته وفحصه
+    import re
+    previous_parse = binding.parse_assembly
+
+    def parse_without_depth(text, *args, **kwargs):
+        text = re.sub(r'^\s*store i64 [^\n]*, i64\* @"_call_depth"\n', "", text, flags=re.M)
+        text = text.replace('@"_call_depth" = internal global i64 0', '@"_call_depth" = internal constant i64 0')
+        return previous_parse(text, *args, **kwargs)
+
+    binding.parse_assembly = parse_without_depth
 
 if "nobounds" in VARIANT:
     codegen.CodeGenerator.emit_bounds_check = lambda self, idx_val, count_i64, node: None

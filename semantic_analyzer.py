@@ -26,19 +26,21 @@ from .lang_types import (
     ARABIC_TYPES, UNKNOWN, DICT_KEY_TYPES, CONTAINER_KINDS,
     TYPE_SYNONYMS, type_to_arabic, is_numeric, is_aggregate_like, is_assignable,
     is_kind_spec, is_concrete, spec_matches, index_assign_is_array_form, type_to_source, is_pointer,
-    EXTERN_TYPES,
+    EXTERN_TYPES, SIZED_TYPES, SIZED_ALIASES, is_sized, is_slice, value_type,
 )
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
+from . import lowlevel              # noqa: F401  (يسجّل مدمجات الطبقة المنخفضة)
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from .allocators import ALLOCATOR_CONSTANTS, is_default_allocator, require_allocator
-from .ast_nodes import ASTNode
+from .ast_nodes import ASTNode, TypeExpr
 from .ast_nodes import (
     NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ArrayNode,
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
-    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, DefaultAllocatorNode
+    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, DefaultAllocatorNode, UnsafeBlockNode,
+    UncheckedNode
 )
 
 
@@ -115,6 +117,12 @@ class SemanticAnalyzer:
         self.struct_table = {}          # اسم الهيكل -> تخطيطه؛ يُعلَّق على كل تعريف ليقرأه المولّد
         # برنامج متعدد الملفات (modules.Program): لكل وحدة نطاقها الأعلى ونصها. None لبرنامج من ملف واحد
         self.allow_ffi = True           # --no-ffi: تصريح «خارجي» خارج المكتبة القياسية خطأ
+        # الطبقة المنخفضة (docs/low-level.md)
+        self.allow_unsafe = True        # --no-unsafe: «خطر» خارج المكتبة القياسية خطأ
+        self.advise_manual = False      # --strict: تحذير استشاري عند جديد/حرر/محتوى واستدعاء «خارجي» في برنامج المستخدم
+        self.unsafe_depth = 0           # > 0 داخل كتلة خطر أو جسم دالة خطر
+        self.unsafe_sites = {"block": set(), "function": set()}     # مواضعها في برنامج المستخدم (للخلاصة)
+        self.element_context = 0        # > 0 أثناء حلّ نوع العنصر في مؤشر[...] و شريحة[...] (تُقبل أنواع الحجم الثابت)
         # هل تُفحص الدوال التي لم تُستدعَ في الوحدات المستوردة؟ الفحص (--check) نعم؛ التشغيل العادي يفحص
         # الملف الرئيسي كاملاً والمستدعى فقط من الوحدات (زمن الاستيراد)
         self.check_unused_in_imports = True
@@ -370,6 +378,12 @@ class SemanticAnalyzer:
                     node,
                     hint="استخدم اطبع(...) لعرض القيمة، أو أسندها إلى متغير.",
                 )
+            if getattr(node, "unchecked", None) is not None:
+                # بلا_فحص قبل جملة إسناد إلى عنصر: كالصيغة داخل التعبير، في منطقة خطر وحدها
+                self.require_unsafe("الفهرسة 'بلا_فحص'", node, length=len("بلا_فحص"))
+                if not isinstance(node, (IndexAssignNode, AugAssignNode)):
+                    self.raise_error("'بلا_فحص' تسبق إسناداً إلى عنصر: بلا_فحص حاوية[فهرس] = قيمة", node,
+                                     length=len("بلا_فحص"))
             result = self.analyze(node)
             if self.is_new_call(node):
                 self.warn(
@@ -596,8 +610,23 @@ class SemanticAnalyzer:
         args = getattr(type_name, "args", ())
         if args:
             return self.resolve_container_type(type_name, node, column)
+        sized = SIZED_ALIASES.get(type_name, type_name)
+        if sized in SIZED_TYPES:
+            if not self.element_context:
+                self.raise_error(
+                    f"النوع '{type_name}' نوع عناصر بحجم ثابت: يُكتب داخل مؤشر[...] أو شريحة[...] فقط", node,
+                    hint=f"المتغير نوعه '{type_to_arabic(SIZED_TYPES[sized][0])}'؛ والحجم الثابت للتخزين في كتلة: "
+                         f"احجز({type_name}, العدد)، شريحة[{type_name}].",
+                    length=len(type_name), column=column,
+                )
+            return ("sized", sized)
         if type_name in ARABIC_TYPES:
             internal = ARABIC_TYPES[type_name]
+            if internal == "slice":
+                self.raise_error(
+                    "النوع 'شريحة' يتطلب نوع عناصرها", node,
+                    hint="اكتب شريحة[عدد] أو شريحة[بايت] أو شريحة[اسم_هيكل].", length=len(type_name), column=column,
+                )
             if internal in ("dict", "list", "array"):
                 return ("kind", internal)
             if internal == "ptr":
@@ -630,7 +659,8 @@ class SemanticAnalyzer:
         base = texpr.base
         kind = ARABIC_TYPES.get(base)
         forms = {"list": "قائمة[نوع_العناصر]", "dict": "قاموس[نوع_المفتاح, نوع_القيمة]",
-                 "array": "مصفوفة[نوع_العناصر, الحجم]", "ptr": "مؤشر[نوع_ما_يشير_إليه]"}
+                 "array": "مصفوفة[نوع_العناصر, الحجم]", "ptr": "مؤشر[نوع_ما_يشير_إليه]",
+                 "slice": "شريحة[نوع_العناصر]"}
         if kind not in forms:
             self.raise_error(
                 f"النوع '{base}' لا يأخذ أنواع عناصر بين قوسين", node,
@@ -663,7 +693,11 @@ class SemanticAnalyzer:
             if len(args) != 1 or isinstance(args[0], int):
                 bad_form()
             arg = args[0]
-            pointee = self.resolve_declared(arg, node)
+            self.element_context += 1
+            try:
+                pointee = self.resolve_declared(arg, node)
+            finally:
+                self.element_context -= 1
             arg_column = getattr(arg, "column", column)
             if pointee in ("void", "none"):
                 self.raise_error(
@@ -680,6 +714,16 @@ class SemanticAnalyzer:
                     hint=hint, length=len(str(arg)), column=arg_column,
                 )
             return ("ptr", pointee)
+        if kind == "slice":
+            if len(args) != 1 or isinstance(args[0], int):
+                bad_form()
+            self.element_context += 1
+            try:
+                elem = element(args[0])
+            finally:
+                self.element_context -= 1
+            self.require_raw_element(elem, node, f"عناصر '{texpr}'", column=getattr(args[0], "column", column))
+            return ("slice", elem)
         if kind == "list":
             if len(args) != 1:
                 bad_form()
@@ -1302,6 +1346,9 @@ class SemanticAnalyzer:
         if container_type == UNKNOWN or idx_type == UNKNOWN:
             return UNKNOWN
 
+        low = self.index_low_level(container_type, idx_type, node)
+        if low is not None:
+            return low
         if isinstance(container_type, tuple):
             kind = container_type[0]
             if kind in ("array", "list"):
@@ -1372,6 +1419,13 @@ class SemanticAnalyzer:
         if UNKNOWN in (container_type, idx_type, val_type):
             return None
 
+        low = self.index_low_level(container_type, idx_type, node, writing=True)
+        if low is not None:
+            self.check_assignable(
+                low, val_type, node.value_expr,
+                f"نوع القيمة '{type_to_arabic(val_type)}' لا يطابق نوع العناصر '{type_to_arabic(container_type[1])}'",
+            )
+            return None
         if isinstance(container_type, tuple):
             kind = container_type[0]
             if kind in ("array", "list"):
@@ -1554,6 +1608,95 @@ class SemanticAnalyzer:
         self.analyze_branches(branches, may_skip=not node.else_body)
         return None
 
+    # ------------------------------------------------------ الطبقة المنخفضة: المنطقة الخطرة
+
+    def in_std_module(self):
+        return self.module is not None and self.module.is_std
+
+    def unsafe_error(self, message, node, code, hint=None, length=None):
+        """خطأ من أخطاء المنطقة الخطرة: يحمل معرّفاً ثابتاً (الحقل unsafe في --check --json)."""
+        error = self.make_error(message, node, hint, length)
+        error.unsafe = code
+        return error
+
+    def require_unsafe(self, what, node, length=None):
+        if self.unsafe_depth == 0:
+            raise self.unsafe_error(
+                f"{what} لا تُكتب إلا داخل منطقة 'خطر'", node, "unsafe-required",
+                hint="ضعها في كتلة  خطر:  أو في دالة معرَّفة بـ  خطر داله ...", length=length,
+            )
+
+    def forbid_when_no_unsafe(self, what, node, length=None):
+        if not self.allow_unsafe and not self.in_std_module():
+            raise self.unsafe_error(
+                f"{what} ممنوعة بالخيار --no-unsafe", node, "unsafe-disabled",
+                hint="هذا التشغيل لا يقبل الذاكرة اليدوية؛ استعمل القوائم والقواميس والوحدات القياسية.", length=length,
+            )
+
+    def note_unsafe_site(self, kind, node):
+        if not self.in_std_module():
+            self.unsafe_sites[kind].add((self.file_label(), getattr(node, "line", 0), getattr(node, "column", 0)))
+
+    def require_raw_element(self, t, node, what, column=None):
+        """القيم المُدارة ممنوعة في الذاكرة الخام (docs/low-level.md، القسم 4)."""
+        if t != UNKNOWN and self.type_has_managed(t):
+            error = self.make_error(
+                f"{what} لا تكون من النوع '{type_to_arabic(t)}': فيه قيمة مُدارة (نص أو قائمة أو قاموس)", node,
+                hint="الذاكرة الخام لا تعدّ المراجع. خزّن فيها أعداداً وكسوراً وهياكل منها؛ وللقيم المُدارة استعمل "
+                     "قائمة، أو خانة جديد(...) لكل قيمة.", column=column,
+            )
+            error.unsafe = "unsafe-managed"
+            raise error
+
+    def type_argument(self, arg, call):
+        """وسيط هو نوع مكتوب (احجز(عدد, 10)، حوّل(م, مؤشر[بايت])): يُحل نوعاً، ولا يُحلَّل تعبيراً."""
+        def written(node):
+            if isinstance(node, VarNode):
+                return TypeExpr(node.name, (), line=node.line, column=node.column)
+            if isinstance(node, IndexNode) and isinstance(node.var_name, str):
+                return TypeExpr(node.var_name, (written(node.index_expr),), line=node.line,
+                                column=max(1, node.column - len(node.var_name)))
+            self.raise_error(
+                f"الوسيط هنا نوع مكتوب (عدد، بايت، اسم هيكل، مؤشر[...]، شريحة[...]) لا قيمة", node,
+                hint=f"الصيغة: {BUILTINS[call.name].usage}",
+            )
+        texpr = written(arg)
+        self.element_context += 1
+        try:
+            resolved = self.resolve_declared(texpr, arg, column=texpr.column)
+        finally:
+            self.element_context -= 1
+        if not is_concrete(resolved) or resolved in ("void", "none"):
+            self.raise_error(f"النوع '{texpr}' غير محدد بالكامل أو لا يصلح هنا", arg, length=len(texpr))
+        arg.sem_type_arg = resolved
+        return resolved
+
+    def visit_UnsafeBlockNode(self, node):
+        self.forbid_when_no_unsafe("المنطقة 'خطر'", node, length=3)
+        self.note_unsafe_site("block", node)
+        self.unsafe_depth += 1
+        try:
+            return self.analyze_block(node.body)
+        finally:
+            self.unsafe_depth -= 1
+
+    def visit_UncheckedNode(self, node):
+        self.require_unsafe("الفهرسة 'بلا_فحص'", node, length=len("بلا_فحص"))
+        if not isinstance(node.expr, IndexNode):
+            self.raise_error("'بلا_فحص' تسبق فهرسة: بلا_فحص حاوية[فهرس]", node, length=len("بلا_فحص"))
+        return self.analyze_value(node.expr)
+
+    def index_low_level(self, container_type, idx_type, node, writing=False):
+        """نوع قيمة حاوية[فهرس] لمؤشر (كتلة احجز) أو شريحة؛ None لغيرهما."""
+        if not (is_pointer(container_type) or is_slice(container_type)):
+            return None
+        if is_pointer(container_type):
+            self.require_unsafe("فهرسة المؤشر م[ف]", node)
+        if idx_type != "int":
+            self.raise_error(
+                f"الفهرس يجب أن يكون عدداً صحيحاً لكن وُجد '{type_to_arabic(idx_type)}'", node.index_expr)
+        return value_type(container_type[1])
+
     def visit_WhileNode(self, node):
         self.check_condition(node.condition, "شرط 'طالما'")
         old_in_loop = self.in_loop
@@ -1587,6 +1730,8 @@ class SemanticAnalyzer:
         if iter_type != UNKNOWN:
             if isinstance(iter_type, tuple) and iter_type[0] in ("array", "list"):
                 elem_type = iter_type[1]
+            elif is_slice(iter_type):
+                elem_type = value_type(iter_type[1])
             elif isinstance(iter_type, tuple) and iter_type[0] == "dict":
                 elem_type = iter_type[1]
             elif iter_type == "str":
@@ -2079,6 +2224,9 @@ class SemanticAnalyzer:
         if scope.contains_struct(node.name):
             self.report(f"الاسم '{node.name}' مستخدم لهيكل بالفعل", node, length=len(node.name))
         self.warn_builtin_name(node.name, node, "الدالة")
+        if node.unsafe:
+            self.forbid_when_no_unsafe("الدالة الخطرة 'خطر داله'", node, length=3)
+            self.note_unsafe_site("function", node)
 
         param_specs = []
         seen = []
@@ -2409,7 +2557,7 @@ class SemanticAnalyzer:
 
     def warn_builtin_name(self, name, node, what):
         builtin = BUILTINS.get(name)
-        if builtin is None:
+        if builtin is None or builtin.quiet_shadow:
             return
         if builtin.keyword:
             self.warn(
@@ -2432,7 +2580,18 @@ class SemanticAnalyzer:
         else:
             arg_types = []
             for i, a in enumerate(node.args):
-                arg_types.append(self.analyze_expected(a, builtin.expected_arg(i, arg_types)))
+                if i in builtin.type_args:
+                    arg_types.append(("type", self.type_argument(a, node)))
+                else:
+                    arg_types.append(self.analyze_expected(a, builtin.expected_arg(i, arg_types)))
+        # --no-unsafe يمنع «خطر» وحدها: جديد وحرر ومحتوى عمليات عادية بالمخصص (docs/manual-memory.md، القسم 3)
+        if builtin.special in ("new", "deref", "free") and not self.in_std_module():
+            if self.advise_manual:
+                self.warn(
+                    f"'{name}' ذاكرة يدوية: التحرير المزدوج والاستعمال بعد التحرير لا يُكشفان إلا مع --debug-mem", node,
+                    hint="تحذير استشاري مع --strict: لا يمنع التنفيذ.", length=len(name),
+                )
+                self.warnings[-1].advisory = True
 
         count = len(node.args)
         lo, hi = builtin.min_args, builtin.max_args
@@ -2490,6 +2649,8 @@ class SemanticAnalyzer:
             node.arg_names.append(None)
             if getattr(node, "arg_name_positions", None) is not None:
                 node.arg_name_positions.append(None)
+        if fnode.unsafe:
+            self.require_unsafe(f"استدعاء الدالة الخطرة '{name}'", node, length=len(name))
 
         specs = list(info["param_specs"]) + [None] * len(node.args)
         arg_types = [self.analyze_expected(a, spec) for a, spec in zip(node.args, specs)]
@@ -2588,6 +2749,7 @@ class SemanticAnalyzer:
         fnode = info["node"]
         saved = (self.current_scope, self.current_func, self.loop_depth, self.in_loop, self.defer_frames)
         self.defer_frames = []          # خاتمه المستدعي لا تخص جسم الدالة
+        saved_unsafe, self.unsafe_depth = self.unsafe_depth, 1 if fnode.unsafe else 0
         # جسم الدالة يُحلَّل في سياق ملفها: نصه، ونطاقه الأعلى، وما استورده هو
         caller_module = self.enter_module(info.get("module"))
         # الأب هو النطاق العام: الدوال ترى المتغيرات العامة المعرّفة قبل استدعائها
@@ -2615,6 +2777,7 @@ class SemanticAnalyzer:
             self.assigned_stack.pop()
             self.enter_module(caller_module)
             self.current_scope, self.current_func, self.loop_depth, self.in_loop, self.defer_frames = saved
+            self.unsafe_depth = saved_unsafe
             self.current_func_ret_type = self.current_func["ret_type"] if self.current_func else None
 
     # --------------------------------------------------------------- الختام

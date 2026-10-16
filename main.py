@@ -143,6 +143,8 @@ OPTIONS = (
      "description": "مقبول للتوافق ولا أثر له (كشف التجاوز مفعّل افتراضياً)"},
     {"name": "--no-ffi", "value": None, "scope": "run", "since": None,
      "description": "رفض أي تصريح «خارجي» خارج المكتبة القياسية"},
+    {"name": "--no-unsafe", "value": None, "scope": "run", "since": "0.7.0",
+     "description": "رفض المنطقة «خطر» (الطبقة المنخفضة) خارج المكتبة القياسية، للملعب"},
     {"name": "--emit-ir", "value": "ملف", "optional": True, "scope": "run", "since": None,
      "description": "حفظ كود LLVM IR في الملف المذكور، أو بجوار المصدر بامتداد .ll"},
     {"name": "--full-buffered", "value": None, "scope": "run", "since": None,
@@ -526,7 +528,8 @@ def read_source(source_file, as_json=False):
         return decode_source(f.read(), source_file, as_json)
 
 
-def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, overlays=None, deny_deprecated=False):
+def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, overlays=None, deny_deprecated=False,
+                 allow_unsafe=True):
     """--check: يحلل الكود دون توليد كود أو تنفيذ، ويرجع رمز الخروج."""
     errors, warnings = [], []
     imports, files = [], []
@@ -535,6 +538,7 @@ def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, ov
         imports, files = program.describe_imports()
         analyzer = SemanticAnalyzer(code_text)
         analyzer.allow_ffi = allow_ffi
+        analyzer.allow_unsafe = allow_unsafe
         errors, warnings = analyzer.analyze_program(program)
     except CompilationFailed as e:
         errors, warnings = e.errors, e.warnings
@@ -663,6 +667,7 @@ def run():
     check_overflow = "--wrap-overflow" not in args
     debug_mem = "--debug-mem" in args
     allow_ffi = "--no-ffi" not in args
+    allow_unsafe = "--no-unsafe" not in args
     as_json = "--json" in args
     strict = "--strict" in args
     deny_deprecated = "--deny-deprecated" in args
@@ -743,7 +748,7 @@ def run():
         name = positional[0] if positional else "<stdin>"
         # بايتات لا نص: مدخل ليس UTF-8 خطأ نظيف لا انهيار (decode_source)
         code_text = decode_source(sys.stdin.buffer.read(), name, as_json)
-        sys.exit(check_source(code_text, name, as_json, strict, allow_ffi, overlays, deny_deprecated))
+        sys.exit(check_source(code_text, name, as_json, strict, allow_ffi, overlays, deny_deprecated, allow_unsafe))
 
     if not positional:
         print(USAGE, file=sys.stderr)
@@ -761,7 +766,7 @@ def run():
         sys.exit(fix_file(source_file, code_text))
 
     if "--check" in args:
-        sys.exit(check_source(code_text, source_file, as_json, strict, allow_ffi, overlays, deny_deprecated))
+        sys.exit(check_source(code_text, source_file, as_json, strict, allow_ffi, overlays, deny_deprecated, allow_unsafe))
 
     try:
         # 1 + 2. التحليل اللفظي والنحوي للملف وكل ما يستورده، وحلّ الأسماء بين الوحدات
@@ -770,6 +775,7 @@ def run():
         # 3. التحليل الدلالي وفحص الأنواع (يجمع كل الأخطاء ثم يعرضها معاً)
         analyzer = SemanticAnalyzer(code_text)
         analyzer.allow_ffi = allow_ffi
+        analyzer.allow_unsafe = allow_unsafe
         # التشغيل يفحص الملف الرئيسي كاملاً والمستدعى فقط من الوحدات المستوردة؛ --check يفحص كل شيء
         analyzer.check_unused_in_imports = False
         errors, warnings = analyzer.analyze_program(program)

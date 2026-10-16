@@ -65,6 +65,15 @@ def get_llvm_type(vtype):
         if kind == 'ptr':
             # مؤشر إلى خانة على الكومة فيها قيمة من النوع المشار إليه (بنوع تخزينه)
             return get_llvm_type(vtype[1]).as_pointer()
+        if kind == 'slice':
+            # شريحة: { مؤشر العناصر، عددها i64، مالك الكتلة i8* } بالقيمة. المالك بداية الكتلة التي أُخذت منها
+            # (أو فارغ لذاكرة من C): وضع الكشف يعرف به إن حُرّرت الكتلة؛ ولا يُقرأ في الوضع العادي.
+            return ir.LiteralStructType([get_llvm_type(vtype[1]).as_pointer(), ir.IntType(64),
+                                         ir.IntType(8).as_pointer()])
+        if kind == 'sized':
+            from .lang_types import SIZED_TYPES
+            base, bits, _signed = SIZED_TYPES[vtype[1]]
+            return ir.FloatType() if base == "float" else ir.IntType(bits)
         raise TypeError(f"نوع بيانات مركّب غير مدعوم: {kind}")
 
     if vtype == 'int':

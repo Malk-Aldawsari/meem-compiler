@@ -169,6 +169,20 @@ class ForInNode(ASTNode):
         self.iterable_expr = iterable_expr
         self.body = body
 
+class UnsafeBlockNode(ASTNode):
+    """خطر: ثم كتلة. المنطقة التي تُقبل فيها عمليات الطبقة المنخفضة (docs/low-level.md). لا تنشئ نطاقاً."""
+    def __init__(self, body, line=0, column=0):
+        super().__init__(line, column)
+        self.body = body
+
+
+class UncheckedNode(ASTNode):
+    """بلا_فحص حاوية[فهرس]: فهرسة بلا فحص حدود (داخل منطقة خطر وحدها)."""
+    def __init__(self, expr, line=0, column=0):
+        super().__init__(line, column)
+        self.expr = expr
+
+
 class WhileNode(ASTNode):
     def __init__(self, condition, body, line=0, column=0):
         super().__init__(line, column)
@@ -235,6 +249,7 @@ class FuncDefNode(ASTNode):
         self.params = params
         self.return_type = return_type
         self.body = body
+        self.unsafe = False         # خطر داله: جسمها منطقة خطرة، واستدعاؤها من منطقة خطرة فقط
         # يملؤه المحلل الدلالي للدوال التي ترجع حاوية أو هيكلاً:
         # (أنواع الوسائط) -> النوع الدقيق المُرجَع، ويقرؤه مولّد الكود
         self.return_types = {}

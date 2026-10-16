@@ -125,10 +125,14 @@ class AllocatorRuntime:
         return self.fns[name]
 
     def _tracked(self, b, state):
-        """هل تُكتب رؤوس كتل هذا المخصص؟ دائماً في وضع الكشف، وللكاشف وحده في غيره."""
+        """
+        هل تُكتب رؤوس كتل هذا المخصص؟ للكاشف دائماً، ولغيره في وضع الكشف، إلا المخزن الثابت: سعته يحددها البرنامج،
+        والرأس (64 بايتاً لكل كتلة) يغيّرها، فيفشل في وضع الكشف ما ينجح في غيره.
+        """
+        kind = b.load(field(b, state, 0))
         if self.debug:
-            return ir.Constant(ir.IntType(1), 1)
-        return b.icmp_unsigned("==", b.load(field(b, state, 0)), I64(KIND_DETECTOR))
+            return b.icmp_unsigned("!=", kind, I64(KIND_FIXED))
+        return b.icmp_unsigned("==", kind, I64(KIND_DETECTOR))
 
     def _calloc(self):
         return self.cg.extern("calloc", ir.FunctionType(I8P, [I64, I64]))
@@ -142,12 +146,26 @@ class AllocatorRuntime:
         size = b.and_(b.add(n, I64(15)), I64(~15))
         size = b.select(b.icmp_unsigned("==", size, I64(0)), I64(16), size)
         kind = b.load(field(b, state, 0))
-        system_bb, arena_bb, detector_bb, fail_bb = (fn.append_basic_block(x) for x in
-                                                     ("system", "arena", "detector", "fail"))
+        system_bb, arena_bb, detector_bb, fixed_bb, fail_bb = (fn.append_basic_block(x) for x in
+                                                               ("system", "arena", "detector", "fixed", "fail"))
         switch = b.switch(kind, fail_bb)
         switch.add_case(I64(KIND_SYSTEM), system_bb)
         switch.add_case(I64(KIND_ARENA), arena_bb)
         switch.add_case(I64(KIND_DETECTOR), detector_bb)
+        switch.add_case(I64(KIND_FIXED), fixed_bb)
+
+        # المخزن الثابت: بالتتابع من البايتات المعطاة بمحاذاة 16، ولاشيء حين تمتلئ؛ وما يُعطى يُصفَّر
+        b.position_at_end(fixed_bb)
+        base = b.ptrtoint(b.load(field(b, state, 2)), I64)
+        start = b.and_(b.add(b.add(base, b.load(field(b, state, 3))), I64(15)), I64(~15))
+        end = b.add(start, size)
+        room_bb = fn.append_basic_block("room")
+        b.cbranch(b.icmp_unsigned(">", end, b.add(base, b.load(field(b, state, 4)))), fail_bb, room_bb)
+        b.position_at_end(room_bb)
+        b.store(b.sub(end, base), field(b, state, 3))
+        given = b.inttoptr(start, I8P)
+        b.call(self.cg.extern("memset", ir.FunctionType(I8P, [I8P, I32, I64])), [given, I32(0), size])
+        b.ret(given)
 
         b.position_at_end(system_bb)
         b.ret(b.call(self._calloc(), [I64(1), size]))
@@ -519,6 +537,23 @@ class AllocatorRuntime:
                                  "نفدت الذاكرة: تعذّر إنشاء المخصص")
         return state
 
+    def create_fixed(self, node):
+        """مخزن_ثابت(شريحة[بايت]): مخصص يحجز من بايتات الشريحة وحدها، بلا نظام."""
+        cg = self.cg
+        piece, _ = cg.eval_expr(node.args[0])
+        b = cg.builder
+        data = b.bitcast(b.load(b.gep(piece, [I32(0), I32(0)])), I8P)
+        length = b.load(b.gep(piece, [I32(0), I32(1)]))
+        state_raw = b.call(self.function("new"), [I64(KIND_FIXED), ir.Constant(I8P, None),
+                                                  I32(getattr(node, "line", 0)), cg.file_ptr()])
+        cg.emit_runtime_error_if(b.icmp_unsigned("==", state_raw, ir.Constant(I8P, None)), node,
+                                 "نفدت الذاكرة: تعذّر إنشاء المخصص")
+        b = cg.builder
+        state = as_state(b, state_raw)
+        b.store(data, field(b, state, 2))
+        b.store(length, field(b, state, 4))
+        return state_raw
+
     def allocate(self, allocator, size, node):
         """حجز size بايتاً مصفَّرة من مخصص (قيمته i8*)، مع خطأ تشغيل عند الفشل."""
         cg = self.cg
@@ -550,12 +585,13 @@ def is_default_allocator(node):
 def require_allocator(an, arg_type, node, what):
     if arg_type != "allocator":
         an.raise_error(f"{what} مخصص (من النوع 'مخصص') لا '{type_to_arabic(arg_type)}'", node,
-                       hint="المخصصات: النظام، الافتراضي، ساحة(الاصل)، كاشف(الاصل).")
+                       hint="المخصصات: النظام، الافتراضي، ساحة(الاصل)، كاشف(الاصل)، مخزن_ثابت(شريحة).")
 
 
 @register
 class Arena(Builtin):
     fresh = False
+    quiet_shadow = True
     names = ("ساحة",)
     usage = "ساحة(الاصل)"
     summary = "مخصص يأخذ كتلاً من أصله ويحجز منها بالتتابع؛ اعد(س) يعيدها كلها دفعة واحدة (حرر وحده لا يعيد شيئاً)"
@@ -572,6 +608,7 @@ class Arena(Builtin):
 @register
 class Detector(Builtin):
     fresh = False
+    quiet_shadow = True
     names = ("كاشف",)
     usage = "كاشف(الاصل)"
     summary = ("مخصص يلفّ أصله ويسجّل كل كتلة: يكشف التحرير المزدوج والتحرير بمخصص آخر، ويبلّغ عمّا لم يُحرَّر "
@@ -587,8 +624,29 @@ class Detector(Builtin):
 
 
 @register
+class FixedBuffer(Builtin):
+    fresh = False
+    quiet_shadow = True
+    names = ("مخزن_ثابت",)
+    usage = "مخزن_ثابت(شريحة_بايتات)"
+    summary = ("مخصص يحجز بالتتابع من بايتات شريحة معطاة، بلا نظام؛ الحجز منه بعد امتلائه خطأ تشغيل (أو لاشيء مع "
+               "حاول_احجز). حرر به لا يعيد شيئاً")
+    returns = "allocator"
+    min_args = max_args = 1
+
+    def check(self, an, node, arg_types):
+        if arg_types[0] != ("slice", ("sized", "طبيعي8")):
+            an.raise_error(f"'مخزن_ثابت' يأخذ شريحة[بايت] لا '{type_to_arabic(arg_types[0])}'", node.args[0],
+                           hint="مثل:  خطر:  ش = شريحة(احجز(بايت, 4096), 4096)   ثم  م = مخزن_ثابت(ش)")
+
+    def emit(self, cg, node):
+        return cg.allocators().create_fixed(node), "allocator"
+
+
+@register
 class Release(Builtin):
     fresh = False
+    quiet_shadow = True
     names = ("اعد",)
     usage = "اعد(المخصص)"
     summary = "ينهي ساحة (يعيد كل كتلها إلى أصلها) أو كاشفاً (يبلّغ عمّا لم يُحرَّر)؛ لا يُستعمل المخصص بعدها"

@@ -28,7 +28,7 @@ from .ast_nodes import (
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, ImportNode, StructFieldNode, DeferNode,
-    DefaultAllocatorNode,
+    DefaultAllocatorNode, UnsafeBlockNode, UncheckedNode,
 )
 from .diagnostics import (
     CompilerError, PHASE_CODEGEN, PHASE_INTERNAL, MAX_SNIPPET_WIDTH, did_you_mean, display_names,
@@ -36,10 +36,11 @@ from .diagnostics import (
 from .values import get_llvm_type, StringPool, create_utf8_encode_func, dict_header_type, STRUCT_LLVM_TYPES
 from .symbol_table import SymbolTable
 from . import target_os
+from . import lowlevel              # noqa: F401  (يسجّل مدمجات الطبقة المنخفضة)
 from . import dict_impl
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from . import allocators
-from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer, struct_display
+from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer, struct_display, SIZED_TYPES, is_sized, value_type
 from .builtin_funcs import resolve_builtin, is_range_call
 from .runtime_lib import (
     RUNTIME_BUILDERS, FLOAT_TEXT_SIZE, PARSE_INVALID, PARSE_OVERFLOW, build_copy_fn, emit_new_list,
@@ -188,7 +189,7 @@ OWNERSHIP = {
     DefaultAllocatorNode: "value",
     UnaryOpNode: "value", BinaryOpNode: "operator",
     StringNode: "static",
-    VarNode: "place", IndexNode: "place", GetFieldNode: "place",
+    VarNode: "place", IndexNode: "place", GetFieldNode: "place", UncheckedNode: "place",
     StructInitNode: "view",
     ArrayNode: "literal", ListNode: "literal", DictNode: "literal",
     FuncCallNode: "call",
@@ -196,7 +197,7 @@ OWNERSHIP = {
 STATEMENT_NODES = (
     AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode, DerefAssignNode, SetFieldNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode, CaseNode, SwitchNode,
-    StructDefNode, StructFieldNode, FuncDefNode, ReturnNode, ExternFuncNode, ImportNode, DeferNode,
+    StructDefNode, StructFieldNode, FuncDefNode, ReturnNode, ExternFuncNode, ImportNode, DeferNode, UnsafeBlockNode,
 )
 # أصناف القيم التي يُعدّ لها
 MANAGED_KINDS = ("str", "list", "dict")
@@ -336,6 +337,7 @@ class CodeGenerator:
         self.current_ret_type = None
         self.current_node = None
         self.dict_helpers = {}
+        self._unchecked = False         # داخل بلا_فحص: فهرسة الشريحة بلا فحص حدود
         self._program_args = None       # (عدد الوسائط، مصفوفتها) إن استعملها البرنامج
         self._read_line_fn = None
         self._externs = {}
@@ -604,7 +606,140 @@ class CodeGenerator:
 
     @staticmethod
     def is_aggregate(t):
-        return isinstance(t, tuple) and t[0] in ("array", "struct")
+        return isinstance(t, tuple) and t[0] in ("array", "struct", "slice")
+
+    # ---------------------------------------------------------------- الطبقة المنخفضة: عناصر الذاكرة الخام
+    def load_element(self, slot, storage_t):
+        """قيمة عنصر من موضعه في كتلة أو شريحة: (القيمة، نوعها في اللغة). عنصر بحجم ثابت يُمدَّد إلى عدد أو كسر."""
+        b = self.builder
+        if is_sized(storage_t):
+            base, bits, signed = SIZED_TYPES[storage_t[1]]
+            raw = b.load(slot)
+            if base == "float":
+                return b.fpext(raw, DOUBLE), "float"
+            if bits == 64:
+                if not signed and not self._unchecked:
+                    self.emit_runtime_error_if(
+                        b.icmp_signed("<", raw, I64(0)), None,
+                        f"القيمة في '{storage_t[1]}' أكبر من أن تتسع في عدد (أكبر من 9223372036854775807)")
+                return raw, "int"
+            return (b.sext(raw, I64) if signed else b.zext(raw, I64)), "int"
+        return self.value_from_slot(slot, storage_t), storage_t
+
+    def store_element(self, val, vtype, slot, storage_t, node, unchecked=False):
+        """يكتب قيمة في عنصر كتلة أو شريحة. عنصر بحجم ثابت: يُفحص المدى (إلا مع بلا_فحص: يُقطع) ثم يُضيَّق."""
+        b = self.builder
+        if is_sized(storage_t):
+            base, bits, signed = SIZED_TYPES[storage_t[1]]
+            if base == "float":
+                b.store(b.fptrunc(self.coerce(val, vtype, "float", node), ir.FloatType()), slot)
+                return
+            if bits == 64:
+                if not signed and not unchecked:
+                    self.emit_runtime_error_if(b.icmp_signed("<", val, I64(0)), node,
+                                               f"القيمة %lld سالبة: لا تُكتب في '{storage_t[1]}'", [val])
+                self.builder.store(val, slot)
+                return
+            if not unchecked:
+                low, high = (-(1 << (bits - 1)), (1 << (bits - 1)) - 1) if signed else (0, (1 << bits) - 1)
+                outside = b.or_(b.icmp_signed("<", val, I64(low)), b.icmp_signed(">", val, I64(high)))
+                self.emit_runtime_error_if(
+                    outside, node, f"القيمة %lld خارج مدى '{storage_t[1]}' (من {low} إلى {high})", [val])
+                b = self.builder
+            b.store(b.trunc(val, ir.IntType(bits)), slot)
+            return
+        # لا قيم مُدارة في الذاكرة الخام: كتابة بلا عدّ
+        self.store_typed(self.coerce(val, vtype, storage_t, node), storage_t, slot)
+
+    def execute_slice_loop(self, node, slice_ptr, slice_type):
+        """لكل ع في شريحة: يمرّ على عناصرها بترتيبها. الطول يُقرأ مرة عند البدء (الشريحة قيمة لا تتغير)."""
+        b = self.builder
+        fixed = self.materialize(slice_ptr, slice_type)
+        if self.debug_mem:
+            self.check_slice_owner(fixed, node)
+            b = self.builder
+        data = b.load(b.gep(fixed, [I32(0), I32(0)]))
+        length = b.load(b.gep(fixed, [I32(0), I32(1)]))
+        elem_type = self.sem(node, "sem_item_type")
+        idx_var = self.alloca(I64, name="slice_idx")
+        b.store(I64(0), idx_var)
+        item_alloc = self.new_var_slot(get_llvm_type(elem_type), node.item_name)
+        self.register_slot(item_alloc, elem_type)
+        self.symbol_table.set(node.item_name, item_alloc, elem_type)
+        cond_bb = self.current_func.append_basic_block("slice_cond")
+        body_bb = self.current_func.append_basic_block("slice_body")
+        step_bb = self.current_func.append_basic_block("slice_step")
+        after_bb = self.current_func.append_basic_block("slice_after")
+        b.branch(cond_bb)
+        b.position_at_end(cond_bb)
+        b.cbranch(b.icmp_signed("<", b.load(idx_var), length), body_bb, after_bb)
+        b.position_at_end(body_bb)
+        value, value_t = self.load_element(b.gep(data, [b.load(idx_var)]), slice_type[1])
+        self.assign(self.coerce(value, value_t, elem_type, node), elem_type, item_alloc)
+        self.push_loop(step_bb, after_bb)
+        for stmt in node.body:
+            r = self.execute_statement(stmt)
+            if r in ("RETURN", "BREAK", "CONTINUE"):
+                break
+        self.loop_stack.pop()
+        if not self.builder.block.is_terminated:
+            self.builder.branch(step_bb)
+        b = self.builder
+        b.position_at_end(step_bb)
+        b.store(b.add(b.load(idx_var), I64(1)), idx_var)
+        b.branch(cond_bb)
+        b.position_at_end(after_bb)
+        return None
+
+    def block_bytes(self, ptr):
+        """وضع الكشف: حجم الكتلة (بايتات) المسجَّل في رأسها."""
+        b = self.builder
+        return b.load(b.gep(self.mem_header(ptr), [I32(0), I32(6)]))
+
+    def low_level_slot(self, container_val, container_type, idx_val, node):
+        """موضع العنصر رقم idx في كتلة (مؤشر) أو شريحة، ونوع تخزينه."""
+        b = self.builder
+        unchecked = self._unchecked
+        elem_t = container_type[1]
+        elem_ty = get_llvm_type(elem_t)
+        self._crossing = None
+        if container_type[0] == "ptr":
+            self.require_pointer(container_val, node)
+            b = self.builder
+            if self.debug_mem:
+                # الكتلة مسجَّل حجمها: الفهرس خارجها خطأ تشغيل في وضع الكشف (ولا فحص في الوضع العادي)
+                count = b.sdiv(self.block_bytes(container_val), self.sizeof(b, elem_ty))
+                bad = b.or_(b.icmp_signed("<", idx_val, I64(0)), b.icmp_signed(">=", idx_val, count))
+                self.emit_runtime_error_if(bad, node, "الفهرس %lld خارج الكتلة (عدد عناصرها %lld)", [idx_val, count])
+                b = self.builder
+            return b.gep(container_val, [idx_val]), elem_t
+        data = b.load(b.gep(container_val, [I32(0), I32(0)]))
+        length = b.load(b.gep(container_val, [I32(0), I32(1)]))
+        if self.debug_mem:
+            self.check_slice_owner(container_val, node)
+            b = self.builder
+        if not unchecked:
+            bad = b.or_(b.icmp_signed("<", idx_val, I64(0)), b.icmp_signed(">=", idx_val, length))
+            self.emit_runtime_error_if(bad, node, "الفهرس %lld خارج حدود الشريحة (طولها %lld)", [idx_val, length])
+            b = self.builder
+        return b.gep(data, [idx_val]), elem_t
+
+    def check_slice_owner(self, slice_ptr, node):
+        """وضع الكشف: شريحة أُخذت من كتلة حُرّرت (أو ساحة أُعيدت) لا تُستعمل."""
+        b = self.builder
+        owner = b.load(b.gep(slice_ptr, [I32(0), I32(2)]))
+        check_bb = self.current_func.append_basic_block("slice_owner")
+        after_bb = self.current_func.append_basic_block("slice_ok")
+        b.cbranch(b.icmp_unsigned("!=", owner, ir.Constant(I8P, None)), check_bb, after_bb)
+        b.position_at_end(check_bb)
+        header = self.mem_header(owner)
+        self.emit_runtime_error_if(
+            self.mem_is_freed(header), node,
+            "استعمال شريحة بعد تحرير كتلتها: " + self.mem_history_text().replace("الخانة", "الكتلة"),
+            lambda: self.mem_lines(header),
+        )
+        self.builder.branch(after_bb)
+        self.builder.position_at_end(after_bb)
 
     def coerce(self, val, from_t, to_t, node=None):
         if from_t == to_t:
@@ -2035,6 +2170,8 @@ class CodeGenerator:
         return container_val, container_type, idx_val, idx_type
 
     def emit_bounds_check(self, idx_val, count_i64, node):
+        if self._unchecked:
+            return                      # بلا_فحص (داخل منطقة خطر): الفهرس على عاتق كاتبه
         b = self.builder
         bad = b.or_(b.icmp_signed("<", idx_val, I64(0)), b.icmp_signed(">=", idx_val, count_i64))
         self.emit_runtime_error_if(bad, node, "الفهرس %lld خارج الحدود (الحجم %lld)", [idx_val, count_i64])
@@ -2138,11 +2275,35 @@ class CodeGenerator:
         key = (self.file_label or "", getattr(node, "line", 0), type_to_arabic(pointer_type))
         site = self._mem_sites.get(key)
         if site is None:
-            counter = ir.GlobalVariable(self.module, I64, name=self.module.get_unique_name("_mem_site"))
-            counter.linkage = "internal"
-            counter.initializer = I64(0)
-            site = self._mem_sites[key] = {"counter": counter, "cell_ty": cell_ty}
+            # زوج: عدد الحيّ من هذا الموضع، ثم بايتاته (الكتل تختلف أحجامها فلا تُحسب البايتات من العدد)
+            pair_ty = ir.ArrayType(I64, 2)
+            pair = ir.GlobalVariable(self.module, pair_ty, name=self.module.get_unique_name("_mem_site"))
+            pair.linkage = "internal"
+            pair.initializer = ir.Constant(pair_ty, [0, 0])
+            site = self._mem_sites[key] = {"counter": pair.gep([I32(0), I32(0)]), "bytes": pair.gep([I32(0), I32(1)]),
+                                           "cell_ty": cell_ty}
         return site
+
+    def mem_register(self, raw, size, node, pointer_type, cell_ty):
+        """
+        وضع الكشف: يملأ رأس خانة أو كتلة حُجزت للتو (raw: بدايتها مع الرأس؛ size: بايتات ما يراه البرنامج) ويعدّها
+        في موضع إنشائها. يرجع عنوان ما يراه البرنامج (i8*). الحجم في الرأس: به تُفحص حدود م[ف] وطول الشريحة.
+        """
+        b = self.builder
+        site = self.mem_site(node, pointer_type, cell_ty)
+        header = b.bitcast(raw, self.MEM_HEADER.as_pointer())
+        b.store(I64(self.MEM_LIVE), b.gep(header, [I32(0), I32(0)]))
+        b.store(site["counter"], b.gep(header, [I32(0), I32(1)]))
+        b.store(I32(getattr(node, "line", 0)), b.gep(header, [I32(0), I32(2)]))
+        b.store(I32(0), b.gep(header, [I32(0), I32(3)]))
+        b.store(self.file_ptr(), b.gep(header, [I32(0), I32(4)]))
+        b.store(size, b.gep(header, [I32(0), I32(6)]))
+        b.store(ir.Constant(I8P, None), b.gep(header, [I32(0), I32(7)]))     # بلا مخصص مالك
+        b.store(ir.Constant(I8P, None), b.gep(header, [I32(0), I32(8)]))
+        b.store(b.add(b.load(site["counter"]), I64(1)), site["counter"])
+        b.store(b.add(b.load(site["bytes"]), size), site["bytes"])
+        b.store(b.add(b.load(self.mem_total()), I64(1)), self.mem_total())
+        return b.gep(raw, [I64(self.MEM_HEADER_BYTES)])
 
     def mem_total(self):
         if self._mem_total is None:
@@ -2163,7 +2324,7 @@ class CodeGenerator:
         total_live, total_bytes = I64(0), I64(0)
         for _key, site, count in live:
             total_live = b.add(total_live, count)
-            total_bytes = b.add(total_bytes, b.mul(count, self.sizeof(b, site["cell_ty"])))
+            total_bytes = b.add(total_bytes, b.load(site["bytes"]))
         clean_bb = self.current_func.append_basic_block("mem_clean")
         leak_bb = self.current_func.append_basic_block("mem_leak")
         done_bb = self.current_func.append_basic_block("mem_done")
@@ -2218,20 +2379,8 @@ class CodeGenerator:
             self.init_slot(val, pointee, cell)
             return cell, pointer_type
         if self.debug_mem:
-            site = self.mem_site(node, pointer_type, cell_ty)
             raw = b.call(self.malloc_fn, [b.add(size, I64(self.MEM_HEADER_BYTES))])
-            header = b.bitcast(raw, self.MEM_HEADER.as_pointer())
-            b.store(I64(self.MEM_LIVE), b.gep(header, [I32(0), I32(0)]))
-            b.store(site["counter"], b.gep(header, [I32(0), I32(1)]))
-            b.store(I32(getattr(node, "line", 0)), b.gep(header, [I32(0), I32(2)]))
-            b.store(I32(0), b.gep(header, [I32(0), I32(3)]))
-            b.store(b.add(b.load(site["counter"]), I64(1)), site["counter"])
-            b.store(b.add(b.load(self.mem_total()), I64(1)), self.mem_total())
-            b.store(self.file_ptr(), b.gep(header, [I32(0), I32(4)]))
-            b.store(size, b.gep(header, [I32(0), I32(6)]))
-            b.store(ir.Constant(I8P, None), b.gep(header, [I32(0), I32(7)]))
-            b.store(ir.Constant(I8P, None), b.gep(header, [I32(0), I32(8)]))
-            cell = b.bitcast(b.gep(raw, [I64(self.MEM_HEADER_BYTES)]), cell_ty.as_pointer(), name="cell")
+            cell = b.bitcast(self.mem_register(raw, size, node, pointer_type, cell_ty), cell_ty.as_pointer(), name="cell")
         else:
             cell = b.bitcast(b.call(self.malloc_fn, [size]), cell_ty.as_pointer(), name="cell")
         self.init_slot(val, pointee, cell)          # الخانة تملك ما فيها (docs/pointers.md، القسم 9)
@@ -2290,16 +2439,8 @@ class CodeGenerator:
             b.store(self.file_ptr(), b.gep(header, [I32(0), I32(5)]))
             counter = b.load(b.gep(header, [I32(0), I32(1)]))
             b.store(b.sub(b.load(counter), I64(1)), counter)
-            if self._allocators is not None:
-                # كتلة من الافتراضي (كاشف في وضع الكشف): بايتاته تلي عدد كتله الحية
-                bytes_bb = self.current_func.append_basic_block("free_bytes")
-                after_bb = self.current_func.append_basic_block("free_after")
-                b.cbranch(b.icmp_unsigned("!=", owner, ir.Constant(I8P, None)), bytes_bb, after_bb)
-                b.position_at_end(bytes_bb)
-                held = b.gep(counter, [I64(1)])
-                b.store(b.sub(b.load(held), b.load(b.gep(header, [I32(0), I32(6)]))), held)
-                b.branch(after_bb)
-                b.position_at_end(after_bb)
+            held = b.gep(counter, [I64(1)])                 # بايتات الموضع تلي عدده (mem_site)
+            b.store(b.sub(b.load(held), b.load(b.gep(header, [I32(0), I32(6)]))), held)
         else:
             self.emit_drop(ptr, ptr_type[1])
             b.call(self.extern("free", ir.FunctionType(VOID, [I8P])), [b.bitcast(ptr, I8P)])
@@ -2316,6 +2457,8 @@ class CodeGenerator:
             raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم الفهرسة", node)
         kind = container_type[0]
 
+        if kind in ("ptr", "slice"):
+            return self.low_level_slot(container_val, container_type, idx_val, node)
         if kind == "dict":
             self._crossing = (container_val, "dict")
             return self.dict_lookup_slot(container_val, container_type, idx_val, idx_type, node)
@@ -2604,8 +2747,18 @@ class CodeGenerator:
             )
 
         elif isinstance(node, IndexNode):
-            slot, slot_type = self.index_slot(*self.eval_container_and_index(node, for_read=True), node)
+            located = self.eval_container_and_index(node, for_read=True)
+            slot, slot_type = self.index_slot(*located, node)
+            if isinstance(located[1], tuple) and located[1][0] in ("ptr", "slice"):
+                return self.load_element(slot, slot_type)
             return self.value_from_slot(slot, slot_type), slot_type
+
+        elif isinstance(node, UncheckedNode):
+            saved, self._unchecked = self._unchecked, True
+            try:
+                return self.eval_expr(node.expr)
+            finally:
+                self._unchecked = saved
 
         elif isinstance(node, GetFieldNode):
             slot, slot_type = self.eval_slot(node)
@@ -3225,7 +3378,10 @@ class CodeGenerator:
             if contains_call(node.target):
                 val = self.materialize(val, val_type)
             slot, slot_type = self.deref_slot(node.target)
-            self.assign(self.coerce(val, val_type, slot_type, node), slot_type, slot)
+            if is_sized(slot_type):
+                self.store_element(val, val_type, slot, slot_type, node)
+            else:
+                self.assign(self.coerce(val, val_type, slot_type, node), slot_type, slot)
 
         elif isinstance(node, IndexAssignNode):
             # اسم[حجم] = [عناصر]: الصيغة القديمة لتعريف مصفوفة إن لم يكن الاسم حاوية يُسند إلى عنصرها
@@ -3243,13 +3399,23 @@ class CodeGenerator:
                 raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم تعيين الفهرس", node)
             kind = container_type[0]
 
-            if kind == "dict":
+            if kind in ("ptr", "slice"):
+                unchecked = getattr(node, "unchecked", None) is not None
+                saved, self._unchecked = self._unchecked, unchecked
+                try:
+                    slot, storage_t = self.low_level_slot(container_val, container_type, idx_val, node)
+                finally:
+                    self._unchecked = saved
+                self.store_element(val, val_type, slot, storage_t, node, unchecked=unchecked)
+            elif kind == "dict":
                 self.dict_set(container_val, container_type, idx_val, idx_type, val, val_type, node)
             else:
                 if idx_type != "int":
                     raise self.error(f"فهرس القائمة أو المصفوفة يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
                 elem_type = container_type[1]
                 val = self.coerce(val, val_type, elem_type, node)
+                # بلا_فحص قبل الجملة (في خطر): لا فحص حدود لهذا الإسناد
+                saved_unchecked, self._unchecked = self._unchecked, getattr(node, "unchecked", None) is not None
                 if kind == "array":
                     self.emit_bounds_check(idx_val, I64(container_type[2]), node)
                     elem_ptr = self.builder.gep(container_val, [I32(0), idx_val])
@@ -3262,6 +3428,7 @@ class CodeGenerator:
                     elem_ptr = self.builder.gep(data_ptr, [idx_val])
                 else:
                     raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم تعيين الفهرس", node)
+                self._unchecked = saved_unchecked
                 self.assign(val, elem_type, elem_ptr)
 
         elif isinstance(node, AugAssignNode):
@@ -3277,8 +3444,29 @@ class CodeGenerator:
                     and self.emit_append(target, [node.value_expr], node)):
                 return None             # نص += ذيل: الإلحاق في المكان، كما في ن = ن + ذيل
             dict_target = None
+            if isinstance(target, FuncCallNode) and is_sized(self.sem(target.args[0])[1] if is_pointer(getattr(target.args[0], "sem_type", None)) else None):
+                # محتوى(م) += قيمة  لمؤشر إلى عنصر بحجم ثابت
+                slot, storage_t = self.deref_slot(target)
+                current, current_type = self.load_element(slot, storage_t)
+                val, val_type = self.eval_expr(node.value_expr)
+                res, res_type = self.apply_bin_op(current, current_type, val, val_type, node.op, node)
+                self.store_element(res, res_type, slot, storage_t, node)
+                return None
             if isinstance(target, IndexNode):
                 located = self.eval_container_and_index(target)
+                if isinstance(located[1], tuple) and located[1][0] in ("ptr", "slice"):
+                    # عنصر كتلة أو شريحة: الذاكرة الخام لا تتحرك، والعنصر قد يكون بحجم ثابت
+                    unchecked = getattr(node, "unchecked", None) is not None
+                    saved, self._unchecked = self._unchecked, unchecked
+                    try:
+                        slot, storage_t = self.index_slot(*located, target)
+                    finally:
+                        self._unchecked = saved
+                    current, current_type = self.load_element(slot, storage_t)
+                    val, val_type = self.eval_expr(node.value_expr)
+                    res, res_type = self.apply_bin_op(current, current_type, val, val_type, node.op, node)
+                    self.store_element(res, res_type, slot, storage_t, node, unchecked=unchecked)
+                    return None
                 slot, slot_type = self.index_slot(*located, target)
                 if isinstance(located[1], tuple) and located[1][0] == "dict":
                     dict_target = located
@@ -3309,6 +3497,14 @@ class CodeGenerator:
                     moved = b.sub(self.storage_base(crossing), old_base)
                     slot = b.inttoptr(b.add(b.ptrtoint(slot, I64), moved), slot.type)
                 self.assign(res, slot_type, slot)
+
+        elif isinstance(node, UnsafeBlockNode):
+            # خطر: لا نطاق ولا كود خاص؛ المنطقة قيد يفحصه المحلل الدلالي
+            for stmt in node.body:
+                r = self.execute_statement(stmt)
+                if r in ("RETURN", "BREAK", "CONTINUE"):
+                    return r
+            return None
 
         elif isinstance(node, WhileNode):
             loop_cond_bb = self.current_func.append_basic_block("while_cond")
@@ -3341,6 +3537,8 @@ class CodeGenerator:
             if iter_type == "str":
                 # النص يبقى حياً طوال الحلقة ولو أسند جسمها إلى المتغير الذي جاء منه
                 return self.execute_string_loop(node, self.hold(iter_val, iter_type))
+            if isinstance(iter_type, tuple) and iter_type[0] == "slice":
+                return self.execute_slice_loop(node, iter_val, iter_type)
             if not (isinstance(iter_type, tuple) and iter_type[0] in ("array", "list", "dict")):
                 raise self.error(
                     f"لا يمكن التكرار على النوع '{type_to_arabic(iter_type)}'", node.iterable_expr,

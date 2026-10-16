@@ -9,6 +9,8 @@
     ("array", نوع_العنصر, الحجم)، ("list", نوع_العنصر)،
     ("dict", نوع_المفتاح, نوع_القيمة)، ("struct", الاسم)، ("ptr", نوع_ما_يشير_إليه).
   * ("kind", صنف[, اسم_الهيكل]) مواصفة نوع معلن بلا تفاصيل (مثل: ق قائمة = ...).
+  * الطبقة المنخفضة: ("slice", نوع_العنصر) شريحة (مؤشر وطول، بالقيمة، لا تملك)، و ("sized", الاسم) نوع عنصر
+    بحجم ثابت (عدد32، بايت...) لا يظهر إلا داخل ("ptr", ...) و ("slice", ...).
 
 يستورد منه المحلل الدلالي ومولّد الكود معاً كي لا تتكرر الجداول بينهما.
 """
@@ -27,7 +29,32 @@ ARABIC_TYPES = {
     "مؤشر": "ptr",
     "مؤشر_خام": "rawptr",
     "مخصص": "allocator",        # 0.7.0: مقبض مخصص (allocators.py)
+    "شريحة": "slice",
 }
+
+# أنواع عناصر بحجم ثابت (الطبقة المنخفضة، docs/low-level.md): تُكتب نوعَ عنصر في مؤشر[...] و شريحة[...] فقط.
+# القيمة في اللغة «عدد» أو «كسر»: القراءة تمدّد إليه، والكتابة تفحص المدى. الاسم -> (نوع القيمة، البتات، بإشارة؟)
+SIZED_TYPES = {
+    "عدد8": ("int", 8, True), "عدد16": ("int", 16, True), "عدد32": ("int", 32, True),
+    "طبيعي8": ("int", 8, False), "طبيعي16": ("int", 16, False), "طبيعي32": ("int", 32, False),
+    # طبيعي64 (القرار 12): قراءة قيمة فوق 2^63-1 خطأ تشغيل (لا تتسع في عدد) إلا في بلا_فحص، والكتابة تفحص أنها غير سالبة
+    "طبيعي64": ("int", 64, False),
+    "كسر32": ("float", 32, True),
+}
+SIZED_ALIASES = {"بايت": "طبيعي8"}
+
+
+def is_sized(t):
+    return isinstance(t, tuple) and bool(t) and t[0] == "sized"
+
+
+def value_type(t):
+    """نوع القيمة كما تراها اللغة لعنصر مخزَّن بالنوع t (عنصر بحجم ثابت قيمته عدد أو كسر)."""
+    return SIZED_TYPES[t[1]][0] if is_sized(t) else t
+
+
+def is_slice(t):
+    return isinstance(t, tuple) and bool(t) and t[0] == "slice"
 
 # أنواع تُكتب في تواقيع الدوال الخارجية (خارجي) فقط: حجم القيمة في C. القيمة في اللغة «عدد» أو «كسر» أو «نص»،
 # وتُفحص وتُحوَّل عند الاستدعاء. الاسم -> (نوع اللغة، وصف نوع C)
@@ -106,6 +133,10 @@ def type_to_arabic(t):
             return f"قاموس[{type_to_arabic(t[1])}, {type_to_arabic(t[2])}]"
         if t[0] == "ptr":
             return f"مؤشر[{type_to_arabic(t[1])}]"
+        if t[0] == "slice":
+            return f"شريحة[{type_to_arabic(t[1])}]"
+        if t[0] == "sized":
+            return t[1]
         if t[0] == "kind":
             if t[1] == "struct":
                 return f"هيكل {struct_display(t[2])}"
@@ -119,7 +150,7 @@ def is_numeric(t):
 
 def is_aggregate_like(t):
     """قوائم/مصفوفات/قواميس/هياكل (أي أي نوع مركّب)."""
-    return isinstance(t, tuple) and t[0] in ("array", "list", "dict", "struct")
+    return isinstance(t, tuple) and t[0] in ("array", "list", "dict", "struct", "slice")
 
 
 def is_assignable(target, value):
@@ -155,7 +186,9 @@ def type_to_source(t):
         if t[0] == "kind":
             return struct_display(t[2]) if t[1] == "struct" else INTERNAL_TO_ARABIC.get(t[1])
         parts = [str(x) if isinstance(x, int) else type_to_source(x) for x in t[1:]]
-        if t[0] in ("list", "dict", "array", "ptr") and all(parts):
+        if t[0] == "sized":
+            return t[1]
+        if t[0] in ("list", "dict", "array", "ptr", "slice") and all(parts):
             return f"{INTERNAL_TO_ARABIC[t[0]]}[{', '.join(parts)}]"
     return None
 
@@ -169,7 +202,7 @@ def is_concrete(t):
     """نوع محدد بالكامل: لا مواصفة 'kind' بداخله ولا نوع مجهول."""
     if t == UNKNOWN or is_kind_spec(t):
         return False
-    if isinstance(t, tuple) and t and t[0] in ("list", "dict", "array", "ptr"):
+    if isinstance(t, tuple) and t and t[0] in ("list", "dict", "array", "ptr", "slice"):
         return all(is_concrete(x) for x in t[1:] if not isinstance(x, int))
     return True
 
@@ -189,7 +222,7 @@ def spec_matches(spec, actual):
         return actual[0] == spec[1]
     if is_pointer(spec) and actual == "none":
         return True                # لاشيء يطابق أي مؤشر
-    if isinstance(spec, tuple) and spec and spec[0] in ("list", "dict", "array", "ptr"):
+    if isinstance(spec, tuple) and spec and spec[0] in ("list", "dict", "array", "ptr", "slice"):
         if not isinstance(actual, tuple) or actual[0] != spec[0] or len(actual) != len(spec):
             return False
         return all(

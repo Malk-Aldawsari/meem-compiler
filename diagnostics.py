@@ -98,6 +98,7 @@ class CompilerError(Exception):
         self.notes = [display_names(note) for note in notes] if notes else []
         self.advisory = False           # تحذير استشاري: يبقى تحذيراً حتى مع --strict
         self.deprecated = None          # معرّف الصيغة المهجورة (language.DEPRECATED_FORMS) إن كان التحذير عنها
+        self.unsafe = None              # معرّف خطأ المنطقة الخطرة (docs/low-level.md): unsafe-required ...
         super().__init__(self.format_error())
 
     @property
@@ -121,7 +122,7 @@ class CompilerError(Exception):
         """الصيغة المنظّمة للتشخيص (--json): السطر والعمود يبدآن من 1، والطول بعدد الأحرف."""
         lines = self.source_code.splitlines() if self.source_code else []
         source_line = lines[self.line - 1] if 1 <= self.line <= len(lines) else None
-        return {
+        result = {
             "file": self.file,
             "severity": "warning" if self.is_warning else "error",
             "phase": PHASE_CODES.get(self.kind, "internal"),
@@ -137,6 +138,10 @@ class CompilerError(Exception):
             "source_line": source_line,
             "deprecated": self.deprecated,
         }
+        if self.unsafe is not None:
+            # معرّف خطأ المنطقة الخطرة (منذ 0.7.0): يُذكر حين يوجد فقط، فلا يتغير خرج تشخيص قائم
+            result["unsafe"] = self.unsafe
+        return result
 
     def format_error(self) -> str:
         label = f"[{self.severity} {self.kind}]"
