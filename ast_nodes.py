@@ -260,6 +260,10 @@ class ReturnNode(ASTNode):
         super().__init__(line, column)
         self.value_expr = value_expr
 
+class DefaultAllocatorNode(ASTNode):
+    """المخصص الافتراضي في موضع وسيط مخصص متروك (آخر المعاملات): يضيفه المحلل الدلالي، لا يُكتب في المصدر."""
+
+
 class DeferNode(ASTNode):
     """خاتمه جملة: استدعاء أو إسناد يُؤجَّل إلى الخروج من الكتلة (نهايتها، أو ارجع وتوقف وتجاوز)، بعكس الترتيب."""
     def __init__(self, stmt, line=0, column=0):

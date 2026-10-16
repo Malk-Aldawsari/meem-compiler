@@ -30,6 +30,7 @@ from .lang_types import (
 )
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
+from .allocators import ALLOCATOR_CONSTANTS, is_default_allocator, require_allocator
 from .ast_nodes import ASTNode
 from .ast_nodes import (
     NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
@@ -37,7 +38,7 @@ from .ast_nodes import (
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode,
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
-    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode
+    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, DefaultAllocatorNode
 )
 
 
@@ -917,8 +918,45 @@ class SemanticAnalyzer:
             if symbol is None:
                 self.raise_error(f"الثابت '{node.name}' غير معرَّف في وحدته", node, length=len(node.name))
             return symbol.type
+        if node.name in ALLOCATOR_CONSTANTS and self.current_scope.lookup(node.name) is None \
+                and self.imported_constant(node.name, node) is None:
+            # النظام والافتراضي: مخصصان مدمجان (اسم يعرّفه البرنامج يحجبهما)
+            node.sem_allocator_const = node.name
+            return "allocator"
         symbol = self.lookup_variable(node.name, node)
         return symbol.type
+
+    def visit_DefaultAllocatorNode(self, node):
+        return "allocator"
+
+    def type_has_managed(self, t, _seen=None):
+        """هل في قيمة من هذا النوع نص أو قائمة أو قاموس (مباشرة أو في حقل هيكل أو عنصر مصفوفة)؟"""
+        if t == "str" or (isinstance(t, tuple) and t and t[0] in ("list", "dict")):
+            return True
+        if isinstance(t, tuple) and t and t[0] == "array":
+            return self.type_has_managed(t[1], _seen)
+        if isinstance(t, tuple) and t and t[0] == "struct":
+            _seen = set() if _seen is None else _seen
+            if t[1] in _seen:
+                return False
+            _seen.add(t[1])
+            try:
+                fields = self.current_scope.get_struct(t[1])["fields"]
+            except Exception:
+                return False
+            return any(self.type_has_managed(f["type"], _seen) for f in fields)
+        return False
+
+    def check_explicit_allocator(self, node, pointee, verb):
+        """جديد(قيمة, م) و حرر(ص, م) بمخصص غير الافتراضي: الخانة لا تحمل قيمة مُدارة (العدّ لا يعرف المخصص)."""
+        if len(node.args) < 2 or is_default_allocator(node.args[1]):
+            return
+        if pointee != UNKNOWN and self.type_has_managed(pointee):
+            self.raise_error(
+                f"لا {verb} بمخصص صريح لخانة من النوع '{type_to_arabic(pointee)}': فيها قيمة مُدارة (نص أو قائمة "
+                "أو قاموس)", node.args[1],
+                hint="القيم المُدارة تُحجز من الافتراضي حتى يكتمل ترحيلها إلى المخصصات (0.7.0). اترك وسيط المخصص.",
+            )
 
     # ------------------------------------------------------------------ العمليات
 
@@ -1408,6 +1446,8 @@ class SemanticAnalyzer:
     def analyze_new(self, node, expected_pointee=None):
         """جديد(قيمة): نوعها مؤشر[نوع القيمة]، والسياق يكمّله (عدد حيث يُنتظر كسر، [] و لاشيء بنوعها)."""
         val_type = self.analyze_expected(node.args[0], expected_pointee)
+        if len(node.args) == 2:
+            require_allocator(self, self.analyze_value(node.args[1]), node.args[1], "الوسيط الثاني لـ 'جديد'")
         if val_type == UNKNOWN:
             return UNKNOWN
         if val_type == "void":
@@ -1421,10 +1461,12 @@ class SemanticAnalyzer:
                 "لا يمكن إنشاء مؤشر إلى 'لاشيء' دون نوع", node.args[0],
                 hint="صرّح بنوع المؤشر ليُعرف نوع الخانة، مثل: م مؤشر[مؤشر[عدد]] = جديد(لاشيء)   أو   م مؤشر[نص] = جديد(لاشيء)",
             )
+        self.check_explicit_allocator(node, pointee, "حجز")
         return ("ptr", pointee)
 
     def is_new_call(self, node):
-        if not (isinstance(node, FuncCallNode) and len(node.args) == 1 and node.arg_names[0] is None):
+        if not (isinstance(node, FuncCallNode) and len(node.args) in (1, 2)
+                and all(name is None for name in node.arg_names)):
             return False
         builtin = resolve_builtin(node.name, self.current_scope)
         return builtin is not None and builtin.special == "new"
@@ -2442,6 +2484,12 @@ class SemanticAnalyzer:
             return self.analyze_extern_call(node, info)
         fnode = info["node"]
         params = fnode.params
+        if (len(node.args) == len(params) - 1 and info["param_specs"] and info["param_specs"][-1] == "allocator"):
+            # معامل المخصص الأخير متروك: يُمرَّر الافتراضي (القرار 1 في docs/manual-memory.md)
+            node.args.append(DefaultAllocatorNode(line=node.line, column=node.column))
+            node.arg_names.append(None)
+            if getattr(node, "arg_name_positions", None) is not None:
+                node.arg_name_positions.append(None)
 
         specs = list(info["param_specs"]) + [None] * len(node.args)
         arg_types = [self.analyze_expected(a, spec) for a, spec in zip(node.args, specs)]

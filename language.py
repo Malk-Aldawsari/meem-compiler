@@ -14,6 +14,7 @@
 
 from .builtin_funcs import BUILTINS
 from . import std_intrinsics       # noqa: F401  (يسجّل انتهى_الدخل والدوال الداخلية)
+from . import allocators           # noqa: F401  (يسجّل ساحة وكاشف واعد)
 from .lang_types import ARABIC_TYPES, EXTERN_TYPES, EXTERN_C_NAMES, type_to_arabic
 from . import lexer
 
@@ -31,7 +32,7 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.6.0: البناء محسَّن افتراضياً (-O0 يوقفه)، و --cpu=native، وحارس المكدس بدل عدّاد العودية
             "build-o0", "cpu-native", "stack-guard",
             # 0.7.0 (المرحلة 1): خاتمه
-            "defer")
+            "defer", "allocators")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في
@@ -105,6 +106,11 @@ CONSTANTS = [
     {"word": "خطاء", "type": "منطقي", "description": "القيمة المنطقية الخاطئة"},
     {"word": "لاشيء", "type": "لاشيء", "description": "غياب القيمة"},
 ]
+ALLOCATOR_CONSTANT_INFO = [
+    {"word": "النظام", "type": "مخصص", "description": "مخصص النظام (malloc/free) — منذ 0.7.0"},
+    {"word": "الافتراضي", "type": "مخصص",
+     "description": "المخصص الافتراضي للبرنامج: النظام، وكاشف حوله مع --debug-mem — منذ 0.7.0"},
+]
 
 TYPE_DESCRIPTIONS = {
     "مؤشر_خام": "مؤشر من مكتبة C (void *): يُخزَّن ويُمرَّر ويُقارن بـ لاشيء، ولا يُفك ولا يُحرَّر بـ حرر",
@@ -120,6 +126,8 @@ TYPE_DESCRIPTIONS = {
     "مصفوفة": "مصفوفة ثابتة الحجم، تُنسخ عند الإسناد:  الاسم مصفوفة[نوع_العناصر, الحجم] = [عناصر]",
     "مؤشر": "مؤشر إلى خانة على الكومة تُنشأ بـ جديد(قيمة) وتُحرَّر بـ حرر(م) يدوياً؛ يُقرأ ما فيها بـ محتوى(م)، "
             "وقيمته لاشيء حين لا يشير إلى شيء:  الاسم مؤشر[نوع_ما_يشير_إليه] = جديد(قيمة)",
+    "مخصص": "مخصص ذاكرة يُمرَّر صراحة لما يحجز (منذ 0.7.0): النظام، الافتراضي، ساحة(الاصل)، كاشف(الاصل)؛ "
+            "معامل مخصص آخرَ المعاملات يجوز تركه فيُمرَّر الافتراضي",
 }
 
 OPERATOR_INFO = {
@@ -200,7 +208,8 @@ def describe_language():
         ],
         # أنواع تواقيع الدوال الخارجية (خارجي) وما يقابلها في C
         "extern_types": [{"word": word, "c_type": EXTERN_C_NAMES[word]} for word in EXTERN_TYPES],
-        "constants": [dict(item) for item in CONSTANTS],
+        # والمخصصان المدمجان (يحلّهما المحلل الدلالي اسمين، لا المحلل اللفظي: اسم يعرّفه البرنامج يحجبهما)
+        "constants": [dict(item) for item in CONSTANTS + ALLOCATOR_CONSTANT_INFO],
         "builtins": _builtins(),
         "operators": _operators(),
         "punctuation": [s for s in lexer.PUNCTUATION if s != "="] + ["(", ")"],

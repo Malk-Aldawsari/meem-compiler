@@ -28,6 +28,7 @@ from .ast_nodes import (
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, ImportNode, StructFieldNode, DeferNode,
+    DefaultAllocatorNode,
 )
 from .diagnostics import (
     CompilerError, PHASE_CODEGEN, PHASE_INTERNAL, MAX_SNIPPET_WIDTH, did_you_mean, display_names,
@@ -37,6 +38,7 @@ from .symbol_table import SymbolTable
 from . import target_os
 from . import dict_impl
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
+from . import allocators
 from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer, struct_display
 from .builtin_funcs import resolve_builtin, is_range_call
 from .runtime_lib import (
@@ -183,6 +185,7 @@ def contains_call(node):
 # ===================================================================
 OWNERSHIP = {
     NumberNode: "value", FloatNode: "value", CharNode: "value", BoolNode: "value", NoneNode: "value",
+    DefaultAllocatorNode: "value",
     UnaryOpNode: "value", BinaryOpNode: "operator",
     StringNode: "static",
     VarNode: "place", IndexNode: "place", GetFieldNode: "place",
@@ -283,6 +286,7 @@ class CodeGenerator:
         self.debug_mem = debug_mem
         self._mem_sites = {}            # (سطر جديد، نوع المؤشر) -> عدّاد الخانات الحية من هذا الموضع
         self._mem_total = None
+        self._allocators = None         # allocators.AllocatorRuntime عند أول استعمال لمخصص
         self._rc_debug = None
         # --debug-mem يبلّغ عند النهاية عمّا بقي حياً من القيم المُدارة (نص، قائمة، قاموس) بموضع إنشائه، ولا
         # يطبع شيئاً إن حُرّرت كلها. MEEM_RC_REPORT يطبع سطر «حُرّرت كلها» أيضاً (للاختبارات).
@@ -1332,6 +1336,12 @@ class CodeGenerator:
             self._program_args = (argc, argv)
         return self._program_args
 
+    def allocators(self):
+        """وقت تشغيل المخصصات (allocators.py): حالات النظام والافتراضي ودوال الحجز والتحرير، عند أول حاجة."""
+        if self._allocators is None:
+            self._allocators = allocators.AllocatorRuntime(self)
+        return self._allocators
+
     def runtime(self, name):
         """دالة مساعدة من runtime_lib تُولَّد عند أول طلب."""
         if name not in self._runtime_fns:
@@ -2091,11 +2101,13 @@ class CodeGenerator:
         return ptr
 
     # ---------------------------------------------------------------- --debug-mem
-    # رأس الخانة في وضع الكشف، قبل ما يراه البرنامج مباشرة (48 بايت، فيبقى المحتوى مُحاذى):
-    #   { الحالة i64، عدّاد موضع الإنشاء i64*، سطر الإنشاء i32، سطر التحرير i32، حشو i64 }
-    #   ثم ملف الإنشاء وملف التحرير (i8*، لبرنامج متعدد الملفات) وحشو i64
-    MEM_HEADER = ir.LiteralStructType([I64, I64.as_pointer(), I32, I32, I8P, I8P, I64])
-    MEM_HEADER_BYTES = 48
+    # رأس الخانة في وضع الكشف، قبل ما يراه البرنامج مباشرة (64 بايتاً، فيبقى المحتوى مُحاذى):
+    #   { الحالة i64، عدّاد موضع الإنشاء i64*، سطر الإنشاء i32، سطر التحرير i32، ملف الإنشاء i8*،
+    #     ملف التحرير i8* (لبرنامج متعدد الملفات)، حجم ما يراه البرنامج i64، المخصص المالك i8*، التالي i8* }
+    # المالك والتالي لكتل المخصصات (allocators.py): خانة جديد() بلا مخصص مالكها لاشيء. والعدّاد لكتلة مخصص
+    # يشير إلى عدد كتله الحية، وتليه بايتاتها.
+    MEM_HEADER = ir.LiteralStructType([I64, I64.as_pointer(), I32, I32, I8P, I8P, I64, I8P, I8P])
+    MEM_HEADER_BYTES = 64
     MEM_LIVE = 0x4C495645           # خانة حية
     MEM_FREED = 0x46524545          # خانة محرَّرة (ذاكرتها محجورة لا تُعاد، فيبقى رأسها مقروءاً)
 
@@ -2198,6 +2210,13 @@ class CodeGenerator:
         b = self.builder
         cell_ty = get_llvm_type(pointee)
         size = self.sizeof(b, cell_ty)
+        if len(node.args) > 1 and not allocators.is_default_allocator(node.args[1]):
+            # جديد(قيمة, م) بمخصص صريح: الخانة منه (المحلل منع القيم المُدارة فيها)
+            allocator, _ = self.eval_expr(node.args[1])
+            raw = self.allocators().allocate(allocator, size, node)
+            cell = self.builder.bitcast(raw, cell_ty.as_pointer(), name="cell")
+            self.init_slot(val, pointee, cell)
+            return cell, pointer_type
         if self.debug_mem:
             site = self.mem_site(node, pointer_type, cell_ty)
             raw = b.call(self.malloc_fn, [b.add(size, I64(self.MEM_HEADER_BYTES))])
@@ -2209,6 +2228,9 @@ class CodeGenerator:
             b.store(b.add(b.load(site["counter"]), I64(1)), site["counter"])
             b.store(b.add(b.load(self.mem_total()), I64(1)), self.mem_total())
             b.store(self.file_ptr(), b.gep(header, [I32(0), I32(4)]))
+            b.store(size, b.gep(header, [I32(0), I32(6)]))
+            b.store(ir.Constant(I8P, None), b.gep(header, [I32(0), I32(7)]))
+            b.store(ir.Constant(I8P, None), b.gep(header, [I32(0), I32(8)]))
             cell = b.bitcast(b.gep(raw, [I64(self.MEM_HEADER_BYTES)]), cell_ty.as_pointer(), name="cell")
         else:
             cell = b.bitcast(b.call(self.malloc_fn, [size]), cell_ty.as_pointer(), name="cell")
@@ -2238,6 +2260,13 @@ class CodeGenerator:
         is_null = b.icmp_unsigned("==", ptr, ir.Constant(ptr.type, None))
         self.emit_runtime_error_if(is_null, node, "تحرير مؤشر قيمته لاشيء (هل حُرّر من قبل؟)")
         b = self.builder
+        if len(node.args) > 1 and not allocators.is_default_allocator(node.args[1]):
+            # حرر(ص, م) بمخصص صريح (المحلل منع القيم المُدارة في خانته: لا شيء يُتخلى عنه)
+            allocator, _ = self.eval_expr(node.args[1])
+            self.allocators().free(allocator, ptr, node)
+            if slot is not None:
+                self.builder.store(ir.Constant(ptr.type, None), slot)
+            return
         if self.debug_mem:
             header = self.mem_header(ptr)
             self.emit_runtime_error_if(
@@ -2246,6 +2275,14 @@ class CodeGenerator:
                 lambda: self.mem_lines(header),
             )
             b = self.builder
+            owner = b.load(b.gep(header, [I32(0), I32(7)]))
+            if self._allocators is not None:
+                # كتلة من مخصص صريح لا تُحرَّر بالافتراضي
+                foreign = b.and_(b.icmp_unsigned("!=", owner, ir.Constant(I8P, None)),
+                                 b.icmp_unsigned("!=", owner, self._allocators.default_value()))
+                self.emit_runtime_error_if(
+                    foreign, node, "تحرير بالمخصص الافتراضي لخانة حُجزت من مخصص آخر: حرّرها به، حرر(المؤشر, المخصص)")
+                b = self.builder
             self.emit_drop(ptr, ptr_type[1])
             # الذاكرة لا تُعاد (حجر): العنوان لا يُعطى لخانة أخرى، ورأسها يبقى شاهداً على تحريرها
             b.store(I64(self.MEM_FREED), b.gep(header, [I32(0), I32(0)]))
@@ -2253,6 +2290,16 @@ class CodeGenerator:
             b.store(self.file_ptr(), b.gep(header, [I32(0), I32(5)]))
             counter = b.load(b.gep(header, [I32(0), I32(1)]))
             b.store(b.sub(b.load(counter), I64(1)), counter)
+            if self._allocators is not None:
+                # كتلة من الافتراضي (كاشف في وضع الكشف): بايتاته تلي عدد كتله الحية
+                bytes_bb = self.current_func.append_basic_block("free_bytes")
+                after_bb = self.current_func.append_basic_block("free_after")
+                b.cbranch(b.icmp_unsigned("!=", owner, ir.Constant(I8P, None)), bytes_bb, after_bb)
+                b.position_at_end(bytes_bb)
+                held = b.gep(counter, [I64(1)])
+                b.store(b.sub(b.load(held), b.load(b.gep(header, [I32(0), I32(6)]))), held)
+                b.branch(after_bb)
+                b.position_at_end(after_bb)
         else:
             self.emit_drop(ptr, ptr_type[1])
             b.call(self.extern("free", ir.FunctionType(VOID, [I8P])), [b.bitcast(ptr, I8P)])
@@ -2485,7 +2532,14 @@ class CodeGenerator:
         elif isinstance(node, NoneNode):
             return ir.Constant(I8P, None), "none"
 
+        elif isinstance(node, DefaultAllocatorNode):
+            return self.allocators().default_value(), "allocator"
+
         elif isinstance(node, VarNode):
+            constant = getattr(node, "sem_allocator_const", None)
+            if constant is not None:
+                runtime = self.allocators()
+                return (runtime.default_value() if constant == "الافتراضي" else runtime.system_value()), "allocator"
             info = self.lookup_var(node.name, node)
             if self.is_aggregate(info["type"]):
                 return info["ptr"], info["type"]
@@ -2757,6 +2811,8 @@ class CodeGenerator:
             pfmt(f"لاشيء{nl}")
         elif val_type == "void":
             raise self.error("لا يمكن طباعة قيمة من النوع 'فراغ'", hint="الدالة المستدعاة لا تُرجع قيمة.")
+        elif val_type == "allocator":
+            pfmt(f"<مخصص>{nl}")
         elif is_pointer(val_type) or val_type == "rawptr":
             # العنوان لا يُطبع (غير حتمي) والطباعة لا تتبع المؤشر: نص ثابت
             is_null = b.icmp_unsigned("==", val, ir.Constant(val.type, None))
@@ -3498,6 +3554,10 @@ class CodeGenerator:
         """يولّد IR البرنامج كله في self.module. ast_nodes: جمل برنامج من ملف واحد، أو modules.Program."""
         self.global_decl_names = global_declared_names(
             [module.nodes for module in ast_nodes.modules] if hasattr(ast_nodes, "modules") else ast_nodes)
+        if self.debug_mem:
+            # حرر بالافتراضي يفحص مالك الكتلة في وضع الكشف: حالات المخصصات تلزم قبل أول حرر (لا تطبع شيئاً
+            # لبرنامج لا يستعمل المخصصات)
+            self.allocators()
         try:
             if hasattr(ast_nodes, "modules"):
                 self.execute_program(ast_nodes)
@@ -3510,6 +3570,9 @@ class CodeGenerator:
         if not self.builder.block.is_terminated:
             if self.debug_mem:
                 self.emit_mem_report()
+            if self._allocators is not None:
+                self.target.flush_output(self, self.builder)
+                self.builder.call(self._allocators.function("report"), [])
             if self.rc_report:
                 # العامّات لا تُحرَّر عند النهاية إلا هنا: ليكون «صفر باقٍ» شرطاً يُفحص
                 for slot, vtype in self.global_slots.values():

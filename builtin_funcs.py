@@ -532,10 +532,11 @@ def _require_pointer(an, node, t, what):
 class New(Builtin):
     fresh = False
     names = ("جديد",)
-    usage = "جديد(القيمة)"
-    summary = "يحجز خانة جديدة على الكومة فيها القيمة ويرجع مؤشراً إليها"
+    usage = "جديد(القيمة[, المخصص])"
+    summary = "يحجز خانة جديدة على الكومة فيها القيمة ويرجع مؤشراً إليها (من المخصص إن مُرّر، وإلا من الافتراضي)"
     returns_label = "مؤشر[نوع القيمة]"
     returns = UNKNOWN
+    max_args = 2
     special = "new"         # نوع النتيجة يقرره المحلل (semantic_analyzer.analyze_new)
 
     def emit(self, cg, node):
@@ -568,12 +569,17 @@ class Free(Builtin):
     fresh = False
     releases = True
     names = ("حرر",)
-    usage = "حرر(المؤشر)"
-    summary = "يحرر الخانة التي يشير إليها المؤشر ويجعل المؤشر لاشيء"
+    usage = "حرر(المؤشر[, المخصص])"
+    summary = "يحرر الخانة التي يشير إليها المؤشر ويجعل المؤشر لاشيء (بالمخصص الذي حجزها؛ المتروك الافتراضي)"
+    max_args = 2
     special = "free"
 
     def check(self, an, node, arg_types):
         _require_pointer(an, node, arg_types[0], "حرر")
+        if len(arg_types) == 2:
+            from .allocators import require_allocator
+            require_allocator(an, arg_types[1], node.args[1], "الوسيط الثاني لـ 'حرر'")
+            an.check_explicit_allocator(node, arg_types[0][1], "تحرير")
         target = node.args[0]
         # حرر يفرّغ وسيطه إن كان موضعاً يُسند إليه (متغير، حقل، عنصر، محتوى(...))؛ وإلا يحرر فقط
         node.sem_free_nulls = isinstance(target, (VarNode, GetFieldNode, IndexNode)) or an.is_deref_call(target)

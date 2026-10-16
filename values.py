@@ -81,6 +81,8 @@ def get_llvm_type(vtype):
         return ir.PointerType(ir.IntType(8))
     elif vtype == 'rawptr':
         return ir.PointerType(ir.IntType(8))        # مؤشر C خام (void *): معتم، لا يُفك
+    elif vtype == 'allocator':
+        return ir.PointerType(ir.IntType(8))        # مقبض مخصص: مؤشر إلى حالته (allocators.STATE)
     elif vtype == 'void':
         return ir.VoidType()
 
