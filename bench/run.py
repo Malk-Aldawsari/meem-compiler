@@ -7,7 +7,7 @@
     python bench/run.py [--rounds 3] [--only 3] [--quick] [--json ملف]
 
 الأعمدة:
-  مبني          meem build (ساكن، musl)؛ و«-O» بالخيار -O
+  مبني          meem build (ساكن، musl، O2 افتراضياً)؛ و«-O0» بلا O2، و«native» بـ --cpu=native
   حركي          meem build --dynamic (glibc النظام)
   مباشر         meem برنامج.م (فيه زمن الترجمة)
   بأسلوب C      نسخة البرنامج بمصفوفات ثابتة، مبنيةً (حيث وُجدت)
@@ -38,8 +38,7 @@ BENCHMARKS = [
     ("6", "قاموس: مليون مفتاح", "6_قاموس.م", None, "6_dict"),
     ("7", "قيم مُدارة كثيرة الحركة", "7_مدار.م", None, None),
 ]
-VARIANTS = [("بلا فحوص", "nobounds", ["--wrap-overflow"]), ("بلا فحوص -O", "nobounds", ["--wrap-overflow", "-O"]),
-            ("بلا عدّ", "norc", [])]
+VARIANTS = [("بلا فحوص", "nobounds", ["--wrap-overflow"]), ("بلا عدّ", "norc", [])]
 
 
 def meem_env(variant=None):
@@ -106,15 +105,15 @@ def main():
         build_meem(source, exe("dyn"), ["--dynamic"])
         runs["حركي"] = measure([exe("dyn")], rounds)
         runs["مباشر"] = measure([PY, "-m", "my_compiler.main", os.path.join(HERE, source)], rounds, env=meem_env())
-        build_meem(source, exe("opt"), ["-O"])
-        runs["مبني -O"] = measure([exe("opt")], rounds)
-        build_meem(source, exe("optdyn"), ["-O", "--dynamic"])
-        runs["حركي -O"] = measure([exe("optdyn")], rounds)
+        build_meem(source, exe("opt"), ["-O0"])
+        runs["مبني -O0"] = measure([exe("opt")], rounds)
+        build_meem(source, exe("native"), ["--cpu=native"])
+        runs["مبني native"] = measure([exe("native")], rounds)
         if c_style:
             build_meem(c_style, exe("cstyle"))
             runs["بأسلوب C"] = measure([exe("cstyle")], rounds)
-            build_meem(c_style, exe("cstyleopt"), ["-O"])
-            runs["بأسلوب C -O"] = measure([exe("cstyleopt")], rounds)
+            build_meem(c_style, exe("cstyleopt"), ["-O0"])
+            runs["بأسلوب C -O0"] = measure([exe("cstyleopt")], rounds)
         if native and gcc:
             subprocess.run([gcc, "-O2", os.path.join(HERE, native + ".c"), "-o", exe("c"), "-lm"], check=True)
             runs["C"] = measure([exe("c")], rounds)
