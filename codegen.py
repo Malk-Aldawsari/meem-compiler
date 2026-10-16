@@ -48,9 +48,9 @@ from .runtime_lib import (
     needs_deep_copy,
 )
 
-# أقصى عدد من استدعاءات الدوال المتداخلة قبل خطأ «تجاوز عمق العودية» (بدل انهيار المكدس)
+# أقصى عمق تداخل يتبعه نسخ() قبل خطأ «بنية دائرية» (عمق العودية نفسه يحرسه حارس المكدس)
 MAX_CALL_DEPTH = 100000
-# حجم مكدس الخيط الذي يُنفَّذ فيه البرنامج: يتسع لـ MAX_CALL_DEPTH إطاراً بهامش واسع
+# حجم مكدس الخيط الذي يُنفَّذ فيه البرنامج (target_os)
 PROGRAM_STACK_BYTES = target_os.PROGRAM_STACK_BYTES
 INT64_MIN = -(2 ** 63)
 # فوق هذا العدد من الكتل الأساسية في البرنامج يُترجم بمستوى التحسين 0 (انظر compile_and_run)
@@ -248,7 +248,7 @@ def line_buffer_c_stdout():
 
 def run_with_big_stack(cfunc):
     """
-    ينفّذ البرنامج في خيط بمكدس كبير، كي يبلغ حارس عمق العودية حدّه (MAX_CALL_DEPTH) قبل أن
+    ينفّذ البرنامج في خيط بمكدس كبير (عودية عميقة؛ وامتلاؤه يلتقطه حارس المكدس) قبل أن
     يمتلئ المكدس. إن رفض النظام هذا الحجم يُنفَّذ في الخيط الحالي كما كان.
     """
     try:
@@ -347,10 +347,6 @@ class CodeGenerator:
         self.shadow_path = os.environ.get(SHADOW_REPORT_ENV)
         self.shadow_findings = {}       # (السطر، العمود، نوع العقدة، الصنف) -> وصف
         self.shadow_checked = 0
-        # عدّاد الاستدعاءات المتداخلة الجارية (حارس عمق العودية)
-        self.call_depth = ir.GlobalVariable(self.module, I64, name="_call_depth")
-        self.call_depth.linkage = "internal"
-        self.call_depth.initializer = I64(0)
 
         # ---- دوال C الخارجية
         self.printf = ir.Function(self.module, ir.FunctionType(I32, [I8P], var_arg=True), name="printf")
@@ -1972,18 +1968,10 @@ class CodeGenerator:
         llvm_func = compiled_info["llvm_func"]
         ret_type = compiled_info["ret_type"]
 
-        # حارس عمق العودية: عدّاد الاستدعاءات المتداخلة يزيد قبل الاستدعاء ويعود بعده
-        b = self.builder
-        depth = b.add(b.load(self.call_depth), I64(1))
-        b.store(depth, self.call_depth)
-        self.emit_runtime_error_if(
-            b.icmp_signed(">", depth, I64(MAX_CALL_DEPTH)), node,
-            f"تجاوز عمق العودية: أكثر من {MAX_CALL_DEPTH} استدعاء متداخل عند استدعاء '{func_name}' "
-            "(هل للدالة حالة توقف؟)",
-        )
+        # لا عدّاد لعمق العودية: امتلاء المكدس يلتقطه حارس المكدس (target_os.build_stack_guard). والنداء
+        # «notail»: التحسين لا يحوّل العودية الذيلية حلقة، فالعودية بلا توقف خطأ تشغيل في كل وضع، لا حلقة لا تنتهي
         self.record_user_site(node, func_data.get("module"))
-        call_res = self.builder.call(llvm_func, arg_vals)
-        self.builder.store(self.builder.sub(self.builder.load(self.call_depth), I64(1)), self.call_depth)
+        call_res = self.builder.call(llvm_func, arg_vals, tail="notail")
         if self.is_aggregate(ret_type):
             tmp = self.alloca(get_llvm_type(ret_type), name="ret_tmp")
             self.builder.store(call_res, tmp)
@@ -3513,6 +3501,8 @@ class CodeGenerator:
                     self.emit_release_slot(self.builder, slot, vtype)
                 self.emit_rc_report()
             self.builder.ret(I32(0))
+        # أول ما تفعله دالة البرنامج، في خيطها: حارس المكدس
+        self.alloca_builder.call(self.target.build_stack_guard(self), [])
         self.alloca_builder.branch(self.main_body_bb)
 
     def optimize_module(self, backing_mod, target_machine, level):
@@ -3520,11 +3510,13 @@ class CodeGenerator:
         تحسينات LLVM على مستوى IR قبل توليد الكود (القياس في docs/performance.md):
           * دائماً (المستوى 0، التشغيل المباشر والبناء): تضمين النداءات المعلَّمة، ثم SROA (المتغيرات من الذاكرة
             إلى مسجِّلات) وتبسيط خفيف. يسرّع الكود المولَّد **ويقصّر** زمن الترجمة (مولّد الكود يستلم تعليمات أقل).
-          * المستوى 1 (meem build -O): مسار O1 الكامل، وفيه تضمين الدوال الصغيرة. أسرع تنفيذاً وأطول ترجمةً.
+          * المستوى 2 (meem build، الافتراضي منذ 0.6.0): مسار O2 الكامل، وفيه تضمين الدوال. أسرع تنفيذاً وأطول ترجمةً.
+            و meem build -O0 يعود إلى المستوى 0.
         برنامج ضخم جداً (يُولَّد كوده بالمستوى 0) لا يُحسَّن: زمن ترجمته هو الأولى.
         """
         if level >= 1:
-            builder = binding.create_pass_builder(target_machine, binding.create_pipeline_tuning_options(speed_level=1))
+            builder = binding.create_pass_builder(target_machine,
+                                                  binding.create_pipeline_tuning_options(speed_level=level))
             builder.getModulePassManager().run(backing_mod, builder)
             return
         passes = binding.create_new_module_pass_manager()
@@ -3537,7 +3529,8 @@ class CodeGenerator:
         tuning = binding.create_pipeline_tuning_options(speed_level=1)
         passes.run(backing_mod, binding.create_pass_builder(target_machine, tuning))
 
-    def finish_module(self, emit_ir_path=None, triple=None, reloc="default", module_asm=None, optimize=0):
+    def finish_module(self, emit_ir_path=None, triple=None, reloc="default", module_asm=None, optimize=0,
+                      native_cpu=False):
         """
         يتحقق من IR المولَّد ويجهّزه للترجمة: يرجع (وحدة LLVM، آلة الهدف). triple: هدف غير هذا الجهاز
         (للبناء المتقاطع)؛ reloc: نموذج إعادة التموضع ("pic" لملف كائني يُربط في ملف تنفيذي).
@@ -3573,7 +3566,13 @@ class CodeGenerator:
         opt_level = 0 if block_count > FAST_COMPILE_BLOCK_THRESHOLD else 2
         # -1: بلا تحسين IR (التضمين المعلَّم وحده)، للبرنامج الضخم
         ir_optimization = -1 if opt_level == 0 else optimize
-        target_machine = target.create_target_machine(opt=opt_level, reloc=reloc)
+        if native_cpu:
+            # --cpu=native: تعليمات معالج هذا الجهاز (الملف قد لا يعمل على معالج أقدم)
+            target_machine = target.create_target_machine(
+                opt=opt_level, reloc=reloc, cpu=binding.get_host_cpu_name(),
+                features=binding.get_host_cpu_features().flatten())
+        else:
+            target_machine = target.create_target_machine(opt=opt_level, reloc=reloc)
         try:
             backing_mod = binding.parse_assembly(ir_text)
             backing_mod.verify()
@@ -3589,7 +3588,8 @@ class CodeGenerator:
 
         return backing_mod, target_machine
 
-    def build_object(self, ast_nodes, object_path, decide, emit_ir_path=None, line_buffered=True, optimize=0):
+    def build_object(self, ast_nodes, object_path, decide, emit_ir_path=None, line_buffered=True, optimize=2,
+                     native_cpu=False):
         """
         يترجم البرنامج إلى ملف كائني يُربط في ملف تنفيذي مستقل (meem build). decide(مكتبات C التي تطلبها
         تصريحات «خارجي» المستدعاة) يرجع قرار الربط (build.plan): هدف غير هذا الجهاز، وهل يحمل الملف الكائني
@@ -3605,7 +3605,7 @@ class CodeGenerator:
         self.check_extern_symbols()             # الرمز المفقود خطأ ترجمة بموضعه في المصدر، لا خطأ ربط
         backing_mod, target_machine = self.finish_module(
             emit_ir_path, triple=chosen.get("triple"), reloc="pic", module_asm=chosen.get("module_asm"),
-            optimize=optimize)
+            optimize=optimize, native_cpu=native_cpu)
         with open(object_path, "wb") as f:
             f.write(target_machine.emit_object(backing_mod))
         return libraries, chosen

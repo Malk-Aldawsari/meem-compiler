@@ -8,6 +8,7 @@ runtime_lib.py) دالة نظام بعينها. منصة جديدة = صنف ج�
   * الكتابة على مجرى الأخطاء بصيغة printf (رسائل أخطاء التشغيل وتقارير الذاكرة).
   * تفريغ مجاري الخرج، وإنهاء العملية برمز.
   * حجم الكتلة المحجوزة الفعلي (سعة النص للإلحاق في المكان).
+  * حارس المكدس: صفحة حارسة ومعالج إشارة على مكدس بديل (تجاوز عمق العودية خطأ تشغيل برمز 3).
   * ما تطلبه المكتبة القياسية من النظام: وسائط البرنامج (في دالة البدء)، الساعتان، عشوائية النظام، ونهاية الإدخال.
 
 المنصة المنفَّذة والمُختبَرة واحدة: POSIX (لينكس؛ وماك بالأسماء نفسها إلا حجم الكتلة، غير مُختبَر). ويندوز موصوف
@@ -27,8 +28,12 @@ I32 = ir.IntType(32)
 I64 = ir.IntType(64)
 VOID = ir.VoidType()
 
-# حجم مكدس خيط البرنامج: يبلغ حارس عمق العودية حدّه قبل أن يمتلئ (كما في التشغيل المباشر)
-PROGRAM_STACK_BYTES = 1 << 30
+# حجم مكدس خيط البرنامج (التشغيل المباشر والملف المبني). عودية بلا توقف تملؤه فتبلغ الصفحة الحارسة تحته، ومعالج
+# الإشارة (build_stack_guard) يطبع «تجاوز عمق العودية» ويخرج برمز 3. الحجم يتسع لملايين الاستدعاءات المتداخلة،
+# ولا يُستهلك منه إلا ما يُلمس (عودية بلا توقف تلمسه كله قبل الخطأ)
+PROGRAM_STACK_BYTES = 256 << 20
+SIGNAL_STACK_BYTES = 64 << 10
+STACK_OVERFLOW_MESSAGE = "[خطأ تشغيل] تجاوز عمق العودية: امتلأ مكدس البرنامج (هل للدالة حالة توقف؟)\n"
 
 
 class PosixTarget:
@@ -122,6 +127,81 @@ class PosixTarget:
         b.ret(b.trunc(b.ptrtoint(b.load(result), I64), I32))
 
 
+    # ------------------------------------------------------------ حارس المكدس
+    SIGSEGV, SIGBUS = 11, 7
+    SA_SIGINFO, SA_ONSTACK = 0x4, 0x08000000
+    SIGINFO_ADDR_OFFSET = 16            # siginfo_t.si_addr على لينكس x86-64
+    SIGACTION_FLAGS_OFFSET = 136        # struct sigaction: المعالج (8) ثم القناع (128) ثم الأعلام (glibc و musl)
+
+    def build_stack_guard(self, cg):
+        """
+        void(): يُستدعى أول دالة البرنامج، في الخيط الذي تعمل فيه. يحجز مكدساً بديلاً للإشارات (sigaltstack)، ويقرأ
+        حدّ مكدس الخيط الأدنى (pthread_getattr_np)، ويثبّت معالجاً لـ SIGSEGV و SIGBUS: عنوان الخطأ قرب ذلك الحدّ
+        (الصفحة الحارسة تحت المكدس) يعني امتلاء المكدس: تُفرَّغ المخرجات، وتُطبع الرسالة، والخروج برمز 3. غير ذلك
+        (خطأ ذاكرة آخر، من C مثلاً): يعود السلوك الافتراضي فيتعطل البرنامج كما كان.
+        """
+        from .runtime_lib import FnBuilder
+        i8p = I8P
+        low_bound = ir.GlobalVariable(cg.module, I64, name="_meem_stack_low")
+        low_bound.linkage = "internal"
+        low_bound.initializer = I64(0)
+
+        handler = FnBuilder(cg, "_meem_stack_overflow", VOID, [I32, i8p, i8p])
+        b = handler.b
+        signal, info, _context = handler.args
+        address = b.load(b.bitcast(b.gep(info, [I64(self.SIGINFO_ADDR_OFFSET)]), I64.as_pointer()))
+        low = b.load(low_bound)
+        near = b.and_(b.icmp_unsigned("!=", low, I64(0)),
+                      b.and_(b.icmp_unsigned(">=", address, b.sub(low, I64(64 << 20))),
+                             b.icmp_unsigned("<", address, b.add(low, I64(64 << 10)))))
+
+        def overflow():
+            message = STACK_OVERFLOW_MESSAGE.encode("utf-8")
+            text = cg.string_pool.get_global_string_ptr(b, STACK_OVERFLOW_MESSAGE)
+            self.flush_output(cg, b)
+            b.call(cg.extern("write", ir.FunctionType(I64, [I32, i8p, I64])), [I32(2), text, I64(len(message))])
+            b.call(cg.extern("_exit", ir.FunctionType(VOID, [I32])), [I32(3)])
+            b.unreachable()
+
+        handler.if_(near, overflow)
+        # ليس امتلاء المكدس: السلوك الافتراضي للإشارة، فيعيد التنفيذ الخطأ نفسه ويتعطل البرنامج كما كان
+        b.call(cg.extern("signal", ir.FunctionType(i8p, [I32, i8p])), [signal, ir.Constant(i8p, None)])
+        b.ret_void()
+
+        init = FnBuilder(cg, "_meem_stack_guard", VOID, [])
+        b = init.b
+        alt = b.call(cg.malloc_fn, [I64(SIGNAL_STACK_BYTES)])
+        stack = b.alloca(ir.ArrayType(I64, 3))                 # stack_t: { ss_sp، ss_flags (int + حشو)، ss_size }
+        b.store(b.ptrtoint(alt, I64), b.gep(stack, [I32(0), I32(0)]))
+        b.store(I64(0), b.gep(stack, [I32(0), I32(1)]))
+        b.store(I64(SIGNAL_STACK_BYTES), b.gep(stack, [I32(0), I32(2)]))
+        b.call(cg.extern("sigaltstack", ir.FunctionType(I32, [i8p, i8p])), [b.bitcast(stack, i8p), ir.Constant(i8p, None)])
+        attr = b.alloca(ir.ArrayType(I64, 16))                 # pthread_attr_t (56 بايتاً في glibc و musl)
+        attr_p = b.bitcast(attr, i8p)
+        this = b.call(cg.extern("pthread_self", ir.FunctionType(I64, [])), [])
+        got = b.call(cg.extern("pthread_getattr_np", ir.FunctionType(I32, [I64, i8p])), [this, attr_p])
+
+        def remember_bounds():
+            base = b.alloca(i8p)
+            size = b.alloca(I64)
+            b.call(cg.extern("pthread_attr_getstack", ir.FunctionType(I32, [i8p, i8p.as_pointer(), I64.as_pointer()])),
+                   [attr_p, base, size])
+            b.store(b.ptrtoint(b.load(base), I64), low_bound)
+            b.call(cg.extern("pthread_attr_destroy", ir.FunctionType(I32, [i8p])), [attr_p])
+
+        init.if_(b.icmp_signed("==", got, I32(0)), remember_bounds)
+        action = b.alloca(ir.ArrayType(I64, 32))               # struct sigaction (152 بايتاً)، مصفَّرة
+        action_p = b.bitcast(action, i8p)
+        b.call(cg.extern("memset", ir.FunctionType(i8p, [i8p, I32, I64])), [action_p, I32(0), I64(256)])
+        b.store(b.bitcast(handler.fn, i8p), b.bitcast(action_p, i8p.as_pointer()))
+        flags = b.bitcast(b.gep(action_p, [I64(self.SIGACTION_FLAGS_OFFSET)]), I32.as_pointer())
+        b.store(I32(self.SA_SIGINFO | self.SA_ONSTACK), flags)
+        sigaction = cg.extern("sigaction", ir.FunctionType(I32, [I32, i8p, i8p]))
+        for number in (self.SIGSEGV, self.SIGBUS):
+            b.call(sigaction, [I32(number), action_p, ir.Constant(i8p, None)])
+        b.ret_void()
+        return init.fn
+
     # ------------------------------------------------------------ ما تطلبه المكتبة القياسية
     CLOCK_REALTIME, CLOCK_MONOTONIC = 0, 1          # لينكس
 
@@ -183,6 +263,7 @@ class DarwinTarget(PosixTarget):
 
     name = "darwin"
     usable_size_name = "malloc_size"
+    # ماك: تخطيط sigaction و siginfo يختلف؛ حارس المكدس غير مُختبَر هناك
     CLOCK_MONOTONIC = 6         # ماك
 
 
@@ -195,6 +276,8 @@ class WindowsTarget(PosixTarget):
       * error_printf: لا dprintf؛ fprintf على ‎__acrt_iob_func(2)‎ (مجرى الأخطاء غير مخزَّن أصلاً).
       * usable_size: ‎_msize‎.
       * build_clock: لا clock_gettime في UCRT؛ GetSystemTimePreciseAsFileTime و QueryPerformanceCounter.
+      * build_stack_guard: لا إشارات POSIX؛ SetThreadStackGuarantee و AddVectoredExceptionHandler
+        (EXCEPTION_STACK_OVERFLOW).
       * build_entropy: لا getentropy؛ BCryptGenRandom أو rand_s. و build_input_ended: ‎__acrt_iob_func(0)‎.
     والباقي (printf، malloc، exit، fflush) بأسمائه في مكتبة C لويندوز (UCRT).
     """
@@ -204,6 +287,9 @@ class WindowsTarget(PosixTarget):
 
     def emit_startup(self, cg, program, line_buffered=True):
         raise NotImplementedError("دالة البدء لويندوز غير منفَّذة (انظر target_os.WindowsTarget و docs/build.md)")
+
+    def build_stack_guard(self, cg):
+        raise NotImplementedError("حارس المكدس لويندوز غير منفَّذ: AddVectoredExceptionHandler و SetThreadStackGuarantee")
 
 
 def for_platform(platform=None):
