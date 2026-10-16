@@ -2,8 +2,9 @@
 """
 مدمجات الطبقة المنخفضة (docs/low-level.md): ذاكرة خام يحجزها البرنامج ويحررها بيده، داخل منطقة «خطر».
 
-    احجز(نوع, عدد[, م])     كتلة من «عدد» عنصراً متجاوراً مصفَّراً: مؤشر[نوع]، من المخصص م (المتروك الافتراضي).
-                            تُحرَّر بـ حرر بالمخصص نفسه. حاول_احجز مثلها ترجع لاشيء عند الفشل. (في خطر)
+    احجز(نوع, عدد[, م])     كتلة من «عدد» عنصراً متجاوراً مصفَّراً: شريحة[نوع] بفحص حدود، من المخصص م (المتروك
+                            الافتراضي). تُحرَّر بـ حرر(ش[, م]). حاول_احجز مثلها ترجع شريحة فارغة (لاشيء) عند الفشل.
+    احجز_خام(نوع, عدد[, م]) الكتلة نفسها مؤشراً مؤشر[نوع]، فهرسته بلا فحص. (في خطر)
     م[ف]                    العنصر رقم ف من الكتلة، بلا فحص حدود في الوضع العادي. (في خطر؛ في المحلل والمولّد)
     شريحة(م, طول)           شريحة[نوع]: مؤشر وطول، بالقيمة، لا تملك. فهرستها بفحص حدود في أي مكان. (في خطر)
     شريحة_خام(خ, نوع, طول)  شريحة فوق ذاكرة جاءت من C (مؤشر_خام). (في خطر)
@@ -18,9 +19,9 @@
 from llvmlite import ir
 
 from .builtin_funcs import Builtin, register
-from .lang_types import UNKNOWN, type_to_arabic, is_pointer, is_slice
+from .lang_types import UNKNOWN, type_to_arabic, is_pointer, is_slice, SIZED_TYPES
 from .values import get_llvm_type
-from .allocators import is_default_allocator, require_allocator
+from .allocators import is_default_allocator, require_allocator, STATE, KIND_FIXED
 
 I1 = ir.IntType(1)
 I8 = ir.IntType(8)
@@ -45,23 +46,81 @@ def new_slice(cg, slice_type, data, length, owner):
     return slot
 
 
-@register
-class Reserve(Builtin):
+def allocate_block(cg, node, elem_t, attempt):
+    """
+    كتلة من عناصر مصفَّرة لـ احجز وأخواتها: (مؤشر أولها، مالكها i8*، عددها). من المخصص إن مُرّر وإلا من الافتراضي.
+    attempt: لاشيء (مؤشر فارغ) عند الفشل بدل خطأ التشغيل. المالك ما يُحرَّر به: بداية الكتلة كما رجعت من الحجز.
+    """
+    elem_ty = get_llvm_type(elem_t)
+    count, _ = cg.eval_expr(node.args[1])
+    explicit = len(node.args) == 3 and not is_default_allocator(node.args[2])
+    allocator = cg.eval_expr(node.args[2])[0] if explicit else None
+    b = cg.builder
+    size = cg.sizeof(b, elem_ty)
+    limit = b.sdiv(I64(MAX_BLOCK_BYTES), size)
+    bad = b.or_(b.icmp_signed("<", count, I64(0)), b.icmp_signed(">", count, limit))
+    cg.emit_runtime_error_if(bad, node, "عدد عناصر الكتلة %lld غير صالح (سالب أو أكبر من الممكن)", [count])
+    b = cg.builder
+    total = b.mul(count, size)
+    null = ir.Constant(I8P, None)
+    if explicit:
+        runtime = cg.allocators()
+        runtime.require_live(allocator, node, "حجز")
+        b = cg.builder
+        raw = b.call(runtime.function("alloc"), [allocator, total, I32(getattr(node, "line", 0)), cg.file_ptr()])
+        if not attempt:
+            cg.emit_runtime_error_if(b.icmp_unsigned("==", raw, null), node,
+                                     "نفدت الذاكرة: تعذّر حجز كتلة من %lld عنصراً", [count])
+        b = cg.builder
+        owner = raw
+        if cg.debug_mem:
+            # كتل المخزن الثابت بلا رأس كشف: شريحتها بلا مالك يُفحص (allocators.AllocatorRuntime._tracked)
+            kind = b.load(b.gep(b.bitcast(allocator, STATE.as_pointer()), [I32(0), I32(0)]))
+            owner = b.select(b.icmp_unsigned("==", kind, I64(KIND_FIXED)), null, raw)
+        return b.bitcast(raw, elem_ty.as_pointer(), name="block"), owner, count
+    calloc = cg.extern("calloc", ir.FunctionType(I8P, [I64, I64]))
+    if cg.debug_mem:
+        raw = b.call(calloc, [b.add(total, I64(cg.MEM_HEADER_BYTES)), I64(1)])
+    else:
+        # عنصر واحد على الأقل: كتلة بلا عناصر لها عنوان يُحرَّر كغيرها
+        raw = b.call(calloc, [b.select(b.icmp_signed("==", total, I64(0)), I64(1), total), I64(1)])
+    failed = b.icmp_unsigned("==", raw, null)
+    if attempt:
+        fail_bb = cg.current_func.append_basic_block("reserve_fail")
+        ok_bb = cg.current_func.append_basic_block("reserve_ok")
+        done_bb = cg.current_func.append_basic_block("reserve_done")
+        b.cbranch(failed, fail_bb, ok_bb)
+        b.position_at_end(fail_bb)
+        b.branch(done_bb)
+        b.position_at_end(ok_bb)
+    else:
+        cg.emit_runtime_error_if(failed, node, "نفدت الذاكرة: تعذّر حجز كتلة من %lld عنصراً", [count])
+    b = cg.builder
+    if cg.debug_mem:
+        raw = cg.mem_register(raw, total, node, ("ptr", elem_t), elem_ty)
+    if attempt:
+        here = b.block
+        b.branch(done_bb)
+        b.position_at_end(done_bb)
+        phi = b.phi(I8P)
+        phi.add_incoming(null, fail_bb)
+        phi.add_incoming(raw, here)
+        raw = phi
+    return b.bitcast(raw, elem_ty.as_pointer(), name="block"), raw, count
+
+
+class _ReserveBase(Builtin):
     fresh = False
-    quiet_shadow = True
-    names = ("احجز",)
-    usage = "احجز(نوع, عدد[, المخصص])"
-    summary = ("يحجز كتلة من عناصر متجاورة مصفَّرة ويرجع مؤشراً إلى أولها (داخل خطر؛ من المخصص إن مُرّر وإلا من "
-               "الافتراضي، وتُحرَّر بـ حرر بالمخصص نفسه)")
-    returns_label = "مؤشر[النوع]"
     min_args = 2
     max_args = 3
     returns = UNKNOWN
     type_args = (0,)
-    attempt = False         # حاول_احجز: لاشيء عند الفشل بدل خطأ التشغيل
+    attempt = False         # حاول_احجز: شريحة فارغة (لاشيء) عند الفشل بدل خطأ التشغيل
+    raw = False             # احجز_خام: مؤشر داخل خطر بدل الشريحة
 
     def check(self, an, node, arg_types):
-        an.require_unsafe(f"'{node.name}'", node, length=len(node.name))
+        if self.raw:
+            an.require_unsafe(f"'{node.name}'", node, length=len(node.name))
         an.require_raw_element(typed(arg_types[0]), node.args[0], "عناصر الكتلة")
         if arg_types[1] != "int":
             an.raise_error(f"عدد العناصر في '{node.name}' عدد صحيح لا '{type_to_arabic(arg_types[1])}'", node.args[1])
@@ -69,75 +128,49 @@ class Reserve(Builtin):
             require_allocator(an, arg_types[2], node.args[2], f"الوسيط الثالث لـ '{node.name}'")
 
     def result_type(self, arg_types):
-        return ("ptr", typed(arg_types[0]))
+        return ("ptr" if self.raw else "slice", typed(arg_types[0]))
 
     def emit(self, cg, node):
-        pointer_type = ("ptr", node.args[0].sem_type_arg)
-        elem_ty = get_llvm_type(pointer_type[1])
-        count, _ = cg.eval_expr(node.args[1])
-        explicit = len(node.args) == 3 and not is_default_allocator(node.args[2])
-        allocator = cg.eval_expr(node.args[2])[0] if explicit else None
+        elem_t = node.args[0].sem_type_arg
+        block, owner, count = allocate_block(cg, node, elem_t, self.attempt)
+        if self.raw:
+            return block, ("ptr", elem_t)
         b = cg.builder
-        size = cg.sizeof(b, elem_ty)
-        limit = b.sdiv(I64(MAX_BLOCK_BYTES), size)
-        bad = b.or_(b.icmp_signed("<", count, I64(0)), b.icmp_signed(">", count, limit))
-        cg.emit_runtime_error_if(bad, node, "عدد عناصر الكتلة %lld غير صالح (سالب أو أكبر من الممكن)", [count])
-        b = cg.builder
-        total = b.mul(count, size)
-        null = ir.Constant(I8P, None)
-        if explicit:
-            runtime = cg.allocators()
-            runtime.require_live(allocator, node, "حجز")
-            b = cg.builder
-            raw = b.call(runtime.function("alloc"), [allocator, total, I32(getattr(node, "line", 0)), cg.file_ptr()])
-            if not self.attempt:
-                cg.emit_runtime_error_if(b.icmp_unsigned("==", raw, null), node,
-                                         "نفدت الذاكرة: تعذّر حجز كتلة من %lld عنصراً", [count])
-            return cg.builder.bitcast(raw, elem_ty.as_pointer(), name="block"), pointer_type
-        calloc = cg.extern("calloc", ir.FunctionType(I8P, [I64, I64]))
-        if cg.debug_mem:
-            raw = b.call(calloc, [b.add(total, I64(cg.MEM_HEADER_BYTES)), I64(1)])
-        else:
-            # عنصر واحد على الأقل: كتلة بلا عناصر لها عنوان يُحرَّر كغيرها
-            raw = b.call(calloc, [b.select(b.icmp_signed("==", total, I64(0)), I64(1), total), I64(1)])
-        failed = b.icmp_unsigned("==", raw, null)
         if self.attempt:
-            fail_bb = cg.current_func.append_basic_block("reserve_fail")
-            ok_bb = cg.current_func.append_basic_block("reserve_ok")
-            done_bb = cg.current_func.append_basic_block("reserve_done")
-            b.cbranch(failed, fail_bb, ok_bb)
-            b.position_at_end(fail_bb)
-            b.branch(done_bb)
-            b.position_at_end(ok_bb)
-        else:
-            cg.emit_runtime_error_if(failed, node, "نفدت الذاكرة: تعذّر حجز كتلة من %lld عنصراً", [count])
-        b = cg.builder
-        if cg.debug_mem:
-            raw = cg.mem_register(raw, total, node, pointer_type, elem_ty)
-        block = b.bitcast(raw, elem_ty.as_pointer(), name="block")
-        if self.attempt:
-            here = b.block
-            b.branch(done_bb)
-            b.position_at_end(done_bb)
-            phi = b.phi(block.type)
-            phi.add_incoming(ir.Constant(block.type, None), fail_bb)
-            phi.add_incoming(block, here)
-            return phi, pointer_type
-        return block, pointer_type
+            count = b.select(b.icmp_unsigned("==", owner, ir.Constant(I8P, None)), I64(0), count)
+        return new_slice(cg, ("slice", elem_t), block, count, owner), ("slice", elem_t)
 
 
 @register
-class TryReserve(Reserve):
+class Reserve(_ReserveBase):
+    names = ("احجز",)
+    usage = "احجز(نوع, عدد[, المخصص])"
+    summary = ("يحجز كتلة من عناصر متجاورة مصفَّرة ويرجع شريحة عليها (فهرستها بفحص حدود)؛ من المخصص إن مُرّر وإلا "
+               "من الافتراضي، وتُحرَّر بـ حرر(الشريحة[, المخصص])")
+    returns_label = "شريحة[النوع]"
+
+
+@register
+class TryReserve(_ReserveBase):
     names = ("حاول_احجز",)
     usage = "حاول_احجز(نوع, عدد[, المخصص])"
-    summary = "مثل احجز، لكنه يرجع لاشيء إن تعذّر الحجز بدل خطأ التشغيل (داخل خطر)"
+    summary = "مثل احجز، لكنه يرجع شريحة فارغة تساوي لاشيء إن تعذّر الحجز بدل خطأ التشغيل"
+    returns_label = "شريحة[النوع]"
     attempt = True
+
+
+@register
+class RawReserve(_ReserveBase):
+    names = ("احجز_خام",)
+    usage = "احجز_خام(نوع, عدد[, المخصص])"
+    summary = ("يحجز كتلة ويرجع مؤشراً إلى أولها، فهرسته بلا فحص حدود (داخل خطر)؛ تُحرَّر بـ حرر(المؤشر[, المخصص])")
+    returns_label = "مؤشر[النوع]"
+    raw = True
 
 
 @register
 class TypeSize(Builtin):
     fresh = False
-    quiet_shadow = True
     names = ("حجم_النوع",)
     usage = "حجم_النوع(نوع)"
     summary = "عدد البايتات التي يأخذها عنصر من هذا النوع في كتلة أو شريحة"
@@ -152,7 +185,6 @@ class TypeSize(Builtin):
 @register
 class MakeSlice(Builtin):
     fresh = False
-    quiet_shadow = True
     names = ("شريحة",)
     usage = "شريحة(مؤشر, الطول)"
     summary = "شريحة فوق كتلة: مؤشر وطول، لا تملك الكتلة؛ فهرستها بفحص حدود (تُنشأ داخل خطر)"
@@ -166,7 +198,7 @@ class MakeSlice(Builtin):
         if not is_pointer(arg_types[0]):
             an.raise_error(
                 f"'شريحة' تأخذ مؤشراً إلى كتلة لكن وُجد '{type_to_arabic(arg_types[0])}'", node.args[0],
-                hint="الصيغة: شريحة(احجز(عدد, 100), 100). ولذاكرة من C: شريحة_خام(المؤشر, النوع, الطول).")
+                hint="الصيغة: شريحة(احجز_خام(عدد, 100), 100)؛ واحجز(عدد, 100) يرجع شريحة مباشرة. ولذاكرة من C: شريحة_خام(المؤشر, النوع, الطول).")
         if arg_types[1] != "int":
             an.raise_error(f"طول الشريحة عدد صحيح لا '{type_to_arabic(arg_types[1])}'", node.args[1])
 
@@ -193,7 +225,6 @@ class MakeSlice(Builtin):
 @register
 class RawSlice(Builtin):
     fresh = False
-    quiet_shadow = True
     names = ("شريحة_خام",)
     usage = "شريحة_خام(مؤشر_خام, نوع, الطول)"
     summary = "شريحة فوق ذاكرة جاءت من مكتبة C (داخل خطر؛ الطول على مسؤولية كاتبها)"
@@ -230,7 +261,6 @@ class RawSlice(Builtin):
 @register
 class SubSlice(Builtin):
     fresh = False
-    quiet_shadow = True
     names = ("قطعة",)
     usage = "قطعة(شريحة, من, الى)"
     summary = "جزء من شريحة: من الفهرس «من» إلى ما قبل «الى»، على الذاكرة نفسها (بفحص الحدود)"
@@ -267,7 +297,6 @@ class SubSlice(Builtin):
 @register
 class Reinterpret(Builtin):
     fresh = False
-    quiet_shadow = True
     names = ("حوّل", "حول")
     usage = "حوّل(قيمة, نوع)"
     summary = "يعيد تفسير مؤشر أو شريحة بنوع آخر: مؤشر[ا] إلى مؤشر[ب] أو مؤشر_خام، شريحة[ا] إلى شريحة[ب] (داخل خطر)"
@@ -310,3 +339,76 @@ class Reinterpret(Builtin):
         b = cg.builder
         data = b.bitcast(b.load(b.gep(value, [I32(0), I32(0)])), get_llvm_type(target[1]).as_pointer())
         return new_slice(cg, target, data, b.sdiv(total, new_size), b.load(b.gep(value, [I32(0), I32(2)]))), target
+
+
+# ---------------------------------------------------------------- التحويل إلى الأنواع ثابتة الحجم (القرار 10)
+class SizedConversion(Builtin):
+    """
+    عدد8(س)، طبيعي32(س)، كسر32(س) ...: القيمة كما يخزّنها النوع، والناتج عدد (أو كسر). خارج مدى النوع خطأ تشغيل؛
+    وداخل بلا_فحص تلتف (تُقطع بتاتها إلى عرض النوع ثم تُمدَّد).
+    """
+    fresh = False
+    min_args = max_args = 1
+    pure = True
+    sized = None
+
+    def check(self, an, node, arg_types):
+        base = SIZED_TYPES[self.sized][0]
+        allowed = ("int", "float") if base == "float" else ("int",)
+        if arg_types[0] not in allowed:
+            an.raise_error(f"'{node.name}' تحوّل {'عدداً' if base == 'int' else 'عدداً أو كسراً'} لا "
+                           f"'{type_to_arabic(arg_types[0])}'", node.args[0],
+                           hint="لتحويل كسر إلى عدد صحيح: عدد(س) أولاً." if arg_types[0] == "float" else None)
+
+    def emit(self, cg, node):
+        base, bits, signed = SIZED_TYPES[self.sized]
+        unchecked = cg._unchecked
+        cg._unchecked = False                   # بلا_فحص تخص التحويل نفسه لا ما في وسيطه
+        try:
+            value, value_t = cg.eval_expr(node.args[0])
+        finally:
+            cg._unchecked = unchecked
+        b = cg.builder
+        if base == "float":
+            value = cg.coerce(value, value_t, "float", node)
+            narrow = b.fptrunc(value, ir.FloatType())
+            if not unchecked:
+                inf = b.fcmp_unordered("==", b.call(cg.extern("llvm.fabs.f32", ir.FunctionType(
+                    ir.FloatType(), [ir.FloatType()])), [narrow]), ir.Constant(ir.FloatType(), float("inf")))
+                finite = b.fcmp_ordered("!=", b.call(cg.extern("llvm.fabs.f64", ir.FunctionType(
+                    ir.DoubleType(), [ir.DoubleType()])), [value]), ir.Constant(ir.DoubleType(), float("inf")))
+                cg.emit_runtime_error_if(b.and_(inf, finite), node, f"القيمة أكبر من مدى '{self.sized}'")
+                b = cg.builder
+            return b.fpext(narrow, ir.DoubleType()), "float"
+        if bits == 64:
+            if not signed and not unchecked:
+                cg.emit_runtime_error_if(b.icmp_signed("<", value, I64(0)), node,
+                                         f"القيمة %lld سالبة: خارج مدى '{self.sized}'", [value])
+            return value, "int"
+        if not unchecked:
+            low, high = (-(1 << (bits - 1)), (1 << (bits - 1)) - 1) if signed else (0, (1 << bits) - 1)
+            outside = b.or_(b.icmp_signed("<", value, I64(low)), b.icmp_signed(">", value, I64(high)))
+            cg.emit_runtime_error_if(outside, node, f"القيمة %lld خارج مدى '{self.sized}' (من {low} إلى {high})",
+                                     [value])
+            return value, "int"
+        narrow = b.trunc(value, ir.IntType(bits))
+        return (b.sext(narrow, I64) if signed else b.zext(narrow, I64)), "int"
+
+
+def _register_conversions():
+    from .lang_types import SIZED_ALIASES
+    names = {name: [name] for name in SIZED_TYPES}
+    for alias, target in SIZED_ALIASES.items():
+        names[target].append(alias)
+    for name, written in names.items():
+        base = SIZED_TYPES[name][0]
+        register(type(f"To_{len(written)}_{name}", (SizedConversion,), {
+            "names": tuple(written), "sized": name,
+            "usage": f"{name}(قيمة)",
+            "summary": (f"القيمة كما يخزّنها '{name}'، ناتجها {'كسر' if base == 'float' else 'عدد'}؛ خارج مداه خطأ "
+                        "تشغيل، وداخل بلا_فحص تلتف"),
+            "returns": base,
+        }))
+
+
+_register_conversions()

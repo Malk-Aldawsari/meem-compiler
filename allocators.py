@@ -591,7 +591,6 @@ def require_allocator(an, arg_type, node, what):
 @register
 class Arena(Builtin):
     fresh = False
-    quiet_shadow = True
     names = ("ساحة",)
     usage = "ساحة(الاصل)"
     summary = "مخصص يأخذ كتلاً من أصله ويحجز منها بالتتابع؛ اعد(س) يعيدها كلها دفعة واحدة (حرر وحده لا يعيد شيئاً)"
@@ -608,7 +607,6 @@ class Arena(Builtin):
 @register
 class Detector(Builtin):
     fresh = False
-    quiet_shadow = True
     names = ("كاشف",)
     usage = "كاشف(الاصل)"
     summary = ("مخصص يلفّ أصله ويسجّل كل كتلة: يكشف التحرير المزدوج والتحرير بمخصص آخر، ويبلّغ عمّا لم يُحرَّر "
@@ -626,7 +624,6 @@ class Detector(Builtin):
 @register
 class FixedBuffer(Builtin):
     fresh = False
-    quiet_shadow = True
     names = ("مخزن_ثابت",)
     usage = "مخزن_ثابت(شريحة_بايتات)"
     summary = ("مخصص يحجز بالتتابع من بايتات شريحة معطاة، بلا نظام؛ الحجز منه بعد امتلائه خطأ تشغيل (أو لاشيء مع "
@@ -637,7 +634,7 @@ class FixedBuffer(Builtin):
     def check(self, an, node, arg_types):
         if arg_types[0] != ("slice", ("sized", "طبيعي8")):
             an.raise_error(f"'مخزن_ثابت' يأخذ شريحة[بايت] لا '{type_to_arabic(arg_types[0])}'", node.args[0],
-                           hint="مثل:  خطر:  ش = شريحة(احجز(بايت, 4096), 4096)   ثم  م = مخزن_ثابت(ش)")
+                           hint="مثل:  م = مخزن_ثابت(احجز(بايت, 4096))")
 
     def emit(self, cg, node):
         return cg.allocators().create_fixed(node), "allocator"
@@ -646,7 +643,6 @@ class FixedBuffer(Builtin):
 @register
 class Release(Builtin):
     fresh = False
-    quiet_shadow = True
     names = ("اعد",)
     usage = "اعد(المخصص)"
     summary = "ينهي ساحة (يعيد كل كتلها إلى أصلها) أو كاشفاً (يبلّغ عمّا لم يُحرَّر)؛ لا يُستعمل المخصص بعدها"

@@ -53,9 +53,6 @@ class Builtin:
     loop_only = False
     internal = False      # دالة داخلية للمكتبة القياسية (std_intrinsics.py): لا تُرى من برنامج المستخدم
     type_args = ()        # مواضع وسائط هي أنواع مكتوبة لا قيم (احجز(عدد, 10)): يحلّها المحلل نوعاً
-    # مدمجة جديدة (0.7.0): تعريف المستخدم باسمها يحجبها بلا تحذير، فلا يتغير خرج برنامج قائم عرّف الاسم
-    # (مثل «خارجي داله احجز(...) باسم "malloc"»)
-    quiet_shadow = False
     joins_args = False
     special = None        # "new" / "deref" / "free": مدمجات المؤشرات التي يعاملها المحلل معاملة خاصة
     # ملكية الناتج (docs/refcount.md، الباب 5): True قيمة جديدة مملوكة، False مستعارة أو بلا قيمة
@@ -582,7 +579,9 @@ class Free(Builtin):
     special = "free"
 
     def check(self, an, node, arg_types):
-        _require_pointer(an, node, arg_types[0], "حرر")
+        from .lang_types import is_slice
+        if not is_slice(arg_types[0]):           # شريحة من احجز تُحرَّر كالمؤشر (كتلتها)
+            _require_pointer(an, node, arg_types[0], "حرر")
         if len(arg_types) == 2:
             from .allocators import require_allocator
             require_allocator(an, arg_types[1], node.args[1], "الوسيط الثاني لـ 'حرر'")

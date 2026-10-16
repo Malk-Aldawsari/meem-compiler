@@ -40,7 +40,7 @@ from . import lowlevel              # noqa: F401  (يسجّل مدمجات ال�
 from . import dict_impl
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from . import allocators
-from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer, struct_display, SIZED_TYPES, is_sized, value_type
+from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer, struct_display, SIZED_TYPES, is_sized, value_type, is_slice
 from .builtin_funcs import resolve_builtin, is_range_call
 from .runtime_lib import (
     RUNTIME_BUILDERS, FLOAT_TEXT_SIZE, PARSE_INVALID, PARSE_OVERFLOW, build_copy_fn, emit_new_list,
@@ -1778,6 +1778,9 @@ class CodeGenerator:
                 return v
             if isinstance(t, tuple) and t[0] in ("dict", "ptr"):
                 return self.builder.bitcast(v, I8P)
+            if isinstance(t, tuple) and t[0] == "slice":
+                # شريحة فارغة بلا بيانات (حاول_احجز فشلت، أو حُرّرت) تساوي لاشيء
+                return self.builder.bitcast(self.builder.load(self.builder.gep(v, [I32(0), I32(0)])), I8P)
             return None
 
         lp, rp = as_i8p(lv, lt), as_i8p(rv, rt)
@@ -2408,7 +2411,22 @@ class CodeGenerator:
         target = node.args[0]
         b = self.builder
         slot = None
-        if getattr(node, "sem_free_nulls", False):
+        piece = None
+        if is_slice(self.sem(target)):
+            # شريحة من احجز: تُحرَّر كتلتها (مالكها)، والشريحة تُفرَّغ في موضعها
+            piece, piece_type = self.eval_expr(target)
+            b = self.builder
+            owner = b.load(b.gep(piece, [I32(0), I32(2)]))
+            data = b.bitcast(b.load(b.gep(piece, [I32(0), I32(0)])), I8P)
+            self.emit_runtime_error_if(b.icmp_unsigned("==", owner, ir.Constant(I8P, None)), node,
+                                       "تحرير شريحة لا تملك كتلة (فارغة، أو حُرّرت من قبل، أو من شريحة_خام)")
+            b = self.builder
+            self.emit_runtime_error_if(b.icmp_unsigned("!=", data, owner), node,
+                                       "تحرير جزء من كتلة: حرّر الشريحة التي أرجعها احجز كاملة")
+            b = self.builder
+            ptr_type = ("ptr", piece_type[1])
+            ptr = b.bitcast(owner, get_llvm_type(ptr_type))
+        elif getattr(node, "sem_free_nulls", False):
             slot, ptr_type = self.eval_slot(target)
             ptr = self.builder.load(slot)
         else:
@@ -2425,6 +2443,8 @@ class CodeGenerator:
             self.allocators().free(allocator, ptr, node)
             if slot is not None:
                 self.builder.store(ir.Constant(ptr.type, None), slot)
+            if piece is not None:
+                self.empty_slice(piece)
             return
         if self.debug_mem:
             header = self.mem_header(ptr)
@@ -2456,6 +2476,15 @@ class CodeGenerator:
             b.call(self.extern("free", ir.FunctionType(VOID, [I8P])), [b.bitcast(ptr, I8P)])
         if slot is not None:
             b.store(ir.Constant(ptr.type, None), slot)
+        if piece is not None:
+            self.empty_slice(piece)
+
+    def empty_slice(self, piece):
+        """الشريحة بعد تحرير كتلتها: فارغة بلا مالك (تساوي لاشيء)."""
+        b = self.builder
+        for index in range(3):
+            field = b.gep(piece, [I32(0), I32(index)])
+            b.store(ir.Constant(field.type.pointee, None), field)
 
     def index_slot(self, container_val, container_type, idx_val, idx_type, node):
         """موضع حاوية[فهرس] بعد تقييم الطرفين، مع فحص الحدود أو وجود المفتاح وقت التشغيل."""
@@ -2743,6 +2772,10 @@ class CodeGenerator:
                             self.symbol_table = here
                     else:
                         f_val, f_type = I64(0), "int"       # الصيغة القديمة: حقل عددي بلا قيمة
+                    if is_sized(field_types[idx]):
+                        self.store_element(f_val, f_type, b.gep(struct_ptr, [I32(0), I32(idx)]), field_types[idx], node)
+                        b = self.builder
+                        continue
                     f_val = self.coerce(f_val, f_type, field_types[idx], node)
                     self.store_typed(f_val, field_types[idx], b.gep(struct_ptr, [I32(0), I32(idx)]))
                 return struct_ptr, struct_type_info
@@ -2772,6 +2805,8 @@ class CodeGenerator:
 
         elif isinstance(node, GetFieldNode):
             slot, slot_type = self.eval_slot(node)
+            if is_sized(slot_type):
+                return self.load_element(slot, slot_type)       # حقل بحجم ثابت: يُمدَّد إلى عدد أو كسر
             return self.value_from_slot(slot, slot_type), slot_type
 
         elif isinstance(node, UnaryOpNode):
@@ -2843,7 +2878,10 @@ class CodeGenerator:
                 f_type = field_types[idx]
                 pfmt(f"{f_name}: ")
                 f_ptr = self.builder.gep(val, [I32(0), I32(idx)])
-                self.emit_print_single_inline(self.value_from_slot(f_ptr, f_type), f_type)
+                if is_sized(f_type):
+                    self.emit_print_single_inline(*self.load_element(f_ptr, f_type))
+                else:
+                    self.emit_print_single_inline(self.value_from_slot(f_ptr, f_type), f_type)
                 if idx < len(field_names) - 1:
                     pfmt(", ")
             pfmt(" }")
@@ -3256,9 +3294,12 @@ class CodeGenerator:
                 )
             field_idx = field_names.index(node.field_name)
             field_type = field_types[field_idx]
-            val = self.coerce(val, val_type, field_type, node)
-
             f_ptr = self.builder.gep(obj_ptr, [I32(0), I32(field_idx)])
+            if is_sized(field_type):
+                # حقل بحجم ثابت: الكتابة تفحص المدى
+                self.store_element(val, val_type, f_ptr, field_type, node)
+                return None
+            val = self.coerce(val, val_type, field_type, node)
             self.assign(val, field_type, f_ptr)
 
         elif isinstance(node, IfNode):
@@ -3484,6 +3525,13 @@ class CodeGenerator:
                     dict_target = located
             else:
                 slot, slot_type = self.eval_slot(target)
+            if is_sized(slot_type):
+                # حقل بحجم ثابت (ه.حقل += قيمة): يُقرأ عدداً، والكتابة تفحص المدى (والهيكل لا يتحرك أثناء الجملة)
+                current, current_type = self.load_element(slot, slot_type)
+                val, val_type = self.eval_expr(node.value_expr)
+                res, res_type = self.apply_bin_op(current, current_type, val, val_type, node.op, node)
+                self.store_element(res, res_type, slot, slot_type, node)
+                return None
             crossing = self._crossing
             current = self.builder.load(slot)
             # الطرف الأيمن إن كان فيه استدعاء قد يكبّر الحاوية التي فيها الموضع فيتحرك مخزنها
@@ -3511,12 +3559,8 @@ class CodeGenerator:
                 self.assign(res, slot_type, slot)
 
         elif isinstance(node, UnsafeBlockNode):
-            # خطر: لا نطاق ولا كود خاص؛ المنطقة قيد يفحصه المحلل الدلالي
-            for stmt in node.body:
-                r = self.execute_statement(stmt)
-                if r in ("RETURN", "BREAK", "CONTINUE"):
-                    return r
-            return None
+            # خطر: لا نطاق للمتغيرات ولا كود خاص (المنطقة قيد يفحصه المحلل الدلالي)؛ وهي كتلة لـ خاتمه كغيرها
+            return self.execute_block(node.body)
 
         elif isinstance(node, WhileNode):
             loop_cond_bb = self.current_func.append_basic_block("while_cond")

@@ -44,6 +44,10 @@ from .ast_nodes import (
 )
 
 
+# دوال التحويل إلى الأنواع ثابتة الحجم (عدد8(س) ...): تقبل بلا_فحص قبلها
+SIZED_CONVERSIONS = set(SIZED_TYPES) | set(SIZED_ALIASES)
+
+
 def mentioned_names(node):
     """أسماء المتغيرات المذكورة في جملة أو تعبير (لتحذيرَي خاتمه)."""
     names = set()
@@ -1702,9 +1706,12 @@ class SemanticAnalyzer:
             self.unsafe_depth -= 1
 
     def visit_UncheckedNode(self, node):
-        self.require_unsafe("الفهرسة 'بلا_فحص'", node, length=len("بلا_فحص"))
-        if not isinstance(node.expr, IndexNode):
-            self.raise_error("'بلا_فحص' تسبق فهرسة: بلا_فحص حاوية[فهرس]", node, length=len("بلا_فحص"))
+        self.require_unsafe("'بلا_فحص'", node, length=len("بلا_فحص"))
+        conversion = (isinstance(node.expr, FuncCallNode) and node.expr.name in SIZED_CONVERSIONS
+                      and resolve_builtin(node.expr.name, self.current_scope) is not None)
+        if not (isinstance(node.expr, IndexNode) or conversion):
+            self.raise_error("'بلا_فحص' تسبق فهرسة أو تحويلاً إلى نوع ثابت الحجم: بلا_فحص حاوية[فهرس]، "
+                             "بلا_فحص عدد8(س)", node, length=len("بلا_فحص"))
         return self.analyze_value(node.expr)
 
     def index_low_level(self, container_type, idx_type, node, writing=False):
@@ -1943,10 +1950,12 @@ class SemanticAnalyzer:
 
         self.check_field_references(struct_name, field.type_expr, field, by_value=True)
         self.defining_struct = struct_name
+        self.element_context += 1           # الحقول تقبل الأنواع ثابتة الحجم (القرار 12)
         try:
             ftype = self.resolve_declared(field.type_expr, field)
         finally:
             self.defining_struct = None
+            self.element_context -= 1
         if ftype in ("void", "none"):
             self.raise_error(
                 f"لا يمكن أن يكون الحقل '{field.name}' من النوع '{type_to_arabic(ftype)}'", field,
@@ -1963,9 +1972,9 @@ class SemanticAnalyzer:
                 hint=hint, column=field.type_expr.column, length=len(str(field.type_expr)),
             )
         if field.default is not None:
-            val_type = self.analyze_expected(field.default, ftype)
+            val_type = self.analyze_expected(field.default, value_type(ftype))
             self.check_assignable(
-                ftype, val_type, field.default,
+                value_type(ftype), val_type, field.default,
                 f"القيمة الافتراضية للحقل '{field.name}' من النوع '{type_to_arabic(val_type)}' "
                 f"لكن الحقل من النوع '{type_to_arabic(ftype)}'",
             )
@@ -2115,7 +2124,7 @@ class SemanticAnalyzer:
         arg_field = {pos: index for index, pos in enumerate(field_arg) if pos is not None}
         for pos, arg in enumerate(args):
             field = fields[arg_field[pos]]
-            ftype = field["type"]
+            ftype = field["type"] if field["type"] is None else value_type(field["type"])
             val_type = self.analyze_expected(arg, ftype if ftype not in (None, UNKNOWN) else None)
             if ftype is None:
                 # الصيغة القديمة بلا قيمة افتراضية: نوع الحقل هو نوع أول قيمة تُمرَّر له
@@ -2210,7 +2219,7 @@ class SemanticAnalyzer:
         if obj_type == UNKNOWN:
             return UNKNOWN
         t = self._struct_field(node, obj_type)
-        return t
+        return value_type(t)                 # حقل بحجم ثابت يُقرأ عدداً أو كسراً
 
     def visit_SetFieldNode(self, node):
         obj_type = self.analyze_value(node.obj_expr)
@@ -2219,11 +2228,11 @@ class SemanticAnalyzer:
         if isinstance(struct_type, tuple) and struct_type[0] == "struct":
             names, types = self.struct_layout(struct_type)
             if node.field_name in names:
-                field_hint = types[names.index(node.field_name)]
+                field_hint = value_type(types[names.index(node.field_name)])
         val_type = self.analyze_expected(node.value_expr, field_hint)
         if UNKNOWN in (obj_type, val_type):
             return None
-        field_type = self._struct_field(node, obj_type)
+        field_type = value_type(self._struct_field(node, obj_type))
         self.check_assignable(
             field_type, val_type, node.value_expr,
             f"نوع القيمة '{type_to_arabic(val_type)}' لا يطابق نوع الحقل '{node.field_name}' "
@@ -2578,7 +2587,7 @@ class SemanticAnalyzer:
 
     def warn_builtin_name(self, name, node, what):
         builtin = BUILTINS.get(name)
-        if builtin is None or builtin.quiet_shadow:
+        if builtin is None:
             return
         if builtin.keyword:
             self.warn(
