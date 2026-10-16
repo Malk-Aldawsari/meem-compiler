@@ -25,10 +25,6 @@ UNSUPPORTED_CHARS = {
     "?": "علامة '?' غير مدعومة في الكود.",
     "@": "الرمز '@' غير مدعوم في الكود.",
     "$": "الرمز '$' غير مدعوم في الكود.",
-    "~": "الرمز '~' غير مدعوم في الكود.",
-    "^": "الرمز '^' غير مدعوم في الكود.",
-    "&": "استخدم 'و' بدلاً من '&' للعملية المنطقية.",
-    "|": "استخدم 'او' بدلاً من '|' للعملية المنطقية.",
     "\\": "الشرطة المائلة العكسية '\\' لا تُستخدم إلا داخل النصوص.",
 }
 
@@ -37,6 +33,9 @@ ASSIGN_OPERATORS = ("+=", "-=", "*=", "/=", "%=")
 COMPARE_OPERATORS = ("==", "!=", "<=", ">=")
 REMOVED_CONCAT_OPERATOR = ".."      # أُلغي في 0.5.0: استعماله خطأ لفظي برسالة ترشد إلى البديل
 SINGLE_OPERATORS = ("+", "-", "*", "/", "%", "(", ")", "!", "<", ">")
+# عمليات البتات (0.7.0، القرار 6): على عدد بالمتمم الثنائي في 64 بتاً، وتلتف دائماً
+BIT_OPERATORS = ("&", "|", "^", "~")
+SHIFT_OPERATORS = ("<<", ">>")
 PUNCTUATION = ("[", "]", "{", "}", ",", "=", ":", ".")
 # التبويب يساوي هذا العدد من المسافات عند حساب المسافة البادئة
 TAB_WIDTH = 4
@@ -45,7 +44,7 @@ TAB_WIDTH = 4
 IDENT_STOP = (
     '"', "'", "+", "-", "*", "/", "(", ")", "[", "]", "{", "}",
     ",", "=", ":", "!", "<", ">", "#", ".", "%",
-) + tuple(UNSUPPORTED_CHARS.keys())
+) + BIT_OPERATORS + tuple(UNSUPPORTED_CHARS.keys())
 
 
 def unescape(text):
@@ -186,7 +185,7 @@ def tokenize(code):
                     length=2,
                 )
 
-            if i + 1 < n and line[i:i + 2] in COMPARE_OPERATORS:
+            if i + 1 < n and line[i:i + 2] in SHIFT_OPERATORS + COMPARE_OPERATORS:
                 tokens.append(Token(TOKEN_OP, line[i:i + 2], line=line_num, column=col_num))
                 i += 2
                 continue
@@ -196,7 +195,7 @@ def tokenize(code):
                 i += 2
                 continue
 
-            if ch in SINGLE_OPERATORS:
+            if ch in SINGLE_OPERATORS or ch in BIT_OPERATORS:
                 tokens.append(Token(TOKEN_OP, ch, line=line_num, column=col_num))
                 i += 1
                 continue

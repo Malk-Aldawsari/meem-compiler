@@ -1023,6 +1023,20 @@ class SemanticAnalyzer:
                 )
             return "bool"
 
+        if op in ("&", "|", "^", "<<", ">>"):
+            if UNKNOWN in (left_type, right_type):
+                return "int"
+            if left_type != "int" or right_type != "int":
+                bad = left_type if left_type != "int" else right_type
+                logical = {"&": "و", "|": "او"}.get(op)
+                self.raise_error(
+                    f"عملية البتات '{op}' على الأعداد الصحيحة فقط لكن وُجد النوع '{type_to_arabic(bad)}'", node,
+                    hint=(f"للعملية المنطقية استخدم '{logical}'." if logical and "bool" in (left_type, right_type)
+                          else "عمليات البتات على عدد (64 بتاً بالمتمم الثنائي)."),
+                    length=oplen,
+                )
+            return "int"
+
         if op in (">", "<", ">=", "<=", "==", "!="):
             if UNKNOWN in (left_type, right_type):
                 return "bool"
@@ -1119,7 +1133,14 @@ class SemanticAnalyzer:
     def visit_UnaryOpNode(self, node):
         expr_type = self.analyze_value(node.expr)
         if expr_type == UNKNOWN:
-            return UNKNOWN if node.op == "-" else "bool"
+            return {"-": UNKNOWN, "~": "int"}.get(node.op, "bool")
+        if node.op == "~":
+            if expr_type != "int":
+                self.raise_error(
+                    f"نفي البتات '~' على الأعداد الصحيحة فقط لكن وُجد النوع '{type_to_arabic(expr_type)}'", node,
+                    hint="للنفي المنطقي استخدم '!'." if expr_type == "bool" else None,
+                )
+            return "int"
         if node.op == "!":
             if expr_type != "bool":
                 self.raise_error(

@@ -35,7 +35,7 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.7.0 (المرحلة 1): خاتمه
             "defer", "allocators",
             # 0.7.0 (المرحلة 2): الطبقة المنخفضة
-            "unsafe", "no-unsafe", "low-level")
+            "unsafe", "no-unsafe", "low-level", "bit-operators")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في
@@ -147,12 +147,17 @@ OPERATOR_INFO = {
     "=": ("assignment", "إسناد"), "+=": ("assignment", "زيادة عدد، أو إلحاق نص بنص"), "-=": ("assignment", "إنقاص"),
     "*=": ("assignment", "ضرب وإسناد"), "/=": ("assignment", "قسمة وإسناد"),
     "%=": ("assignment", "باقٍ وإسناد"),
+    # عمليات البتات (0.7.0): على عدد بالمتمم الثنائي، تلتف دائماً؛ أسبقيتها فوق المقارنة وتحت الجمع
+    "&": ("bitwise", "و البتات"), "|": ("bitwise", "أو البتات"), "^": ("bitwise", "أو الحصرية للبتات"),
+    "~": ("bitwise", "نفي البتات"), "<<": ("bitwise", "إزاحة يساراً (مقدارها من 0 إلى 63، وما خرج يسقط)"),
+    ">>": ("bitwise", "إزاحة يميناً حسابية تحفظ الإشارة (مقدارها من 0 إلى 63)"),
 }
 
 
 def _operators():
     symbols = list(lexer.ASSIGN_OPERATORS) + list(lexer.COMPARE_OPERATORS) + \
-              [s for s in lexer.SINGLE_OPERATORS if s not in ("(", ")")] + ["="]
+              [s for s in lexer.SINGLE_OPERATORS if s not in ("(", ")")] + ["="] + \
+              list(lexer.BIT_OPERATORS) + list(lexer.SHIFT_OPERATORS)
     out = []
     for symbol in symbols:
         kind, description = OPERATOR_INFO.get(symbol, ("other", ""))

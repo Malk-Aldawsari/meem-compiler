@@ -1824,6 +1824,16 @@ class CodeGenerator:
         if left_type == "int" and right_type == "int":
             if op in ("+", "-", "*"):
                 return self.int_arith(op, left_val, right_val, node), "int"
+            if op in ("&", "|", "^"):
+                # عمليات البتات تلتف دائماً (القرار 10): لا فحص تجاوز
+                return {"&": b.and_, "|": b.or_, "^": b.xor}[op](left_val, right_val, name="bit_tmp"), "int"
+            if op in ("<<", ">>"):
+                outside = b.icmp_unsigned(">", right_val, I64(63))     # السالب كبير بلا إشارة
+                self.emit_runtime_error_if(outside, node, "مقدار الإزاحة %lld خارج المدى من 0 إلى 63", [right_val])
+                b = self.builder
+                # << يُسقط ما خرج من البتات، و >> حسابي يحفظ الإشارة (كما في بايثون)
+                return (b.shl(left_val, right_val, name="shl_tmp") if op == "<<"
+                        else b.ashr(left_val, right_val, name="shr_tmp")), "int"
             elif op in ("/", "%"):
                 is_zero = b.icmp_signed("==", right_val, I64(0))
                 self.emit_runtime_error_if(
@@ -2768,6 +2778,8 @@ class CodeGenerator:
             val, vtype = self.eval_expr(node.expr)
             if node.op == "!" and vtype == "bool":
                 return b.not_(val, name="not_tmp"), "bool"
+            elif node.op == "~" and vtype == "int":
+                return b.not_(val, name="bitnot_tmp"), "int"
             elif node.op == "-":
                 if vtype == "int":
                     return self.int_arith("-", I64(0), val, node), "int"

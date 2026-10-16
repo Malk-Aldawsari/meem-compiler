@@ -685,12 +685,33 @@ class Parser:
         return left
 
     def parse_comparison(self):
-        left = self.parse_add_sub()
+        left = self.parse_bit_or()
         while self.peek() and self.peek().type == TOKEN_OP and self.peek().value in (">", "<", ">=", "<=", "==", "!="):
             op_tok = self.consume(TOKEN_OP)
-            right = self.parse_add_sub()
+            right = self.parse_bit_or()
             left = self.binary(left, op_tok, right)
         return left
+
+    # عمليات البتات بين المقارنة والجمع، بأسبقية بايثون: | ثم ^ ثم & ثم الإزاحة (القرار 6)
+    def _binary_level(self, operators, next_level):
+        left = next_level()
+        while self.peek() and self.peek().type == TOKEN_OP and self.peek().value in operators:
+            op_tok = self.consume(TOKEN_OP)
+            right = next_level()
+            left = self.binary(left, op_tok, right)
+        return left
+
+    def parse_bit_or(self):
+        return self._binary_level(("|",), self.parse_bit_xor)
+
+    def parse_bit_xor(self):
+        return self._binary_level(("^",), self.parse_bit_and)
+
+    def parse_bit_and(self):
+        return self._binary_level(("&",), self.parse_shift)
+
+    def parse_shift(self):
+        return self._binary_level(("<<", ">>"), self.parse_add_sub)
 
     def parse_add_sub(self):
         left = self.parse_mul_div()
@@ -715,7 +736,7 @@ class Parser:
             if nxt is not None and nxt.type == TOKEN_IDENT:
                 t_unchecked = self.consume(TOKEN_IDENT, "بلا_فحص")
                 return UncheckedNode(self.parse_unary(), line=t_unchecked.line, column=t_unchecked.column)
-        if tok and tok.type == TOKEN_OP and tok.value in ("!", "-"):
+        if tok and tok.type == TOKEN_OP and tok.value in ("!", "-", "~"):
             op_tok = self.consume(TOKEN_OP)
             self.expression_depth += 1
             try:
