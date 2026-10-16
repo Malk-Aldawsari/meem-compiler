@@ -98,6 +98,7 @@ class CompilerError(Exception):
         self.notes = [display_names(note) for note in notes] if notes else []
         self.advisory = False           # تحذير استشاري: يبقى تحذيراً حتى مع --strict
         self.deprecated = None          # معرّف الصيغة المهجورة (language.DEPRECATED_FORMS) إن كان التحذير عنها
+        self.unsafe = None              # معرّف خطأ المنطقة الخطرة (docs/low-level.md): unsafe-required ...
         super().__init__(self.format_error())
 
     @property
@@ -136,6 +137,7 @@ class CompilerError(Exception):
             "path": self.path,
             "source_line": source_line,
             "deprecated": self.deprecated,
+            "unsafe": self.unsafe,
         }
 
     def format_error(self) -> str:

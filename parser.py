@@ -12,7 +12,7 @@ from .ast_nodes import (
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode, DerefAssignNode,
     GlobalDeclNode, ImportNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
-    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode
+    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, UnsafeBlockNode, UncheckedNode
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
 from .builtin_funcs import BUILTINS, is_keyword_builtin
@@ -31,7 +31,7 @@ TOKEN_TYPE_DESC = {
 }
 
 # الجمل المركبة (تنتهي بكتلة) — لا يُفحص ما بعدها على نفس السطر
-COMPOUND_STATEMENTS = (FuncDefNode, StructDefNode, IfNode, SwitchNode, WhileNode, ForInNode)
+COMPOUND_STATEMENTS = (FuncDefNode, StructDefNode, IfNode, SwitchNode, WhileNode, ForInNode, UnsafeBlockNode)
 
 MAX_SYNTAX_ERRORS = 20
 # حدود صريحة للتعقيد (المحلل والمراحل التالية عودية): تجاوزها خطأ نحوي واضح لا خطأ داخلي
@@ -332,10 +332,31 @@ class Parser:
         # خاص داله ... / خاص هيكل ... / خاص ثابت ...  (كلمة سياقية: تبقى اسماً عادياً في غير هذا الموضع)
         if tok.type == TOKEN_IDENT and tok.value == "خاص":
             nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
-            if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value in ("داله", "هيكل", "ثابت", "خارجي"):
+            if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value in ("داله", "هيكل", "ثابت", "خارجي", "خطر"):
                 self.consume(TOKEN_IDENT, "خاص")
                 node = self._parse_statement()
                 node.private = True
+                return node
+
+        # خطر:  (كتلة)   أو   خطر داله ...   — المنطقة الخطرة (docs/low-level.md). «خطر» كلمة محجوزة.
+        if tok.type == TOKEN_IDENT and tok.value == "خطر":
+            t_unsafe = self.consume(TOKEN_IDENT, "خطر")
+            nxt = self.peek()
+            if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value == "داله":
+                node = self._parse_statement()
+                node.unsafe = True
+                return node
+            self.consume(TOKEN_PUNCT, ":", hint="الصيغة:  خطر:  ثم الكتلة في السطور التالية، أو  خطر داله الاسم(...) النوع:")
+            body = self.parse_block("المنطقة 'خطر'")
+            return UnsafeBlockNode(body, line=t_unsafe.line, column=t_unsafe.column)
+
+        # بلا_فحص حاوية[فهرس] = قيمة  (كلمة سياقية: قبل اسم فقط)
+        if tok.type == TOKEN_IDENT and tok.value == "بلا_فحص":
+            nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+            if nxt is not None and nxt.type == TOKEN_IDENT:
+                t_unchecked = self.consume(TOKEN_IDENT, "بلا_فحص")
+                node = self._parse_statement()
+                node.unchecked = t_unchecked
                 return node
 
         # تعريف ثابت
@@ -675,6 +696,11 @@ class Parser:
 
     def parse_unary(self):
         tok = self.peek()
+        if tok and tok.type == TOKEN_IDENT and tok.value == "بلا_فحص":
+            nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+            if nxt is not None and nxt.type == TOKEN_IDENT:
+                t_unchecked = self.consume(TOKEN_IDENT, "بلا_فحص")
+                return UncheckedNode(self.parse_unary(), line=t_unchecked.line, column=t_unchecked.column)
         if tok and tok.type == TOKEN_OP and tok.value in ("!", "-"):
             op_tok = self.consume(TOKEN_OP)
             self.expression_depth += 1

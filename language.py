@@ -38,6 +38,7 @@ TOOLS_CONTRACT_VERSION = 1
 KEYWORD_ROLES = {
     "اذا": "if", "حالات": "switch", "حاله": "case", "_": "default_case",
     "طالما": "while", "لكل": "for", "في": "for_in",
+    "خطر": "unsafe",
     "توقف": "break", "تجاوز": "continue", "ارجع": "return",
     "داله": "function_definition", "هيكل": "struct_definition", "ثابت": "constant_declaration",
     "عام": "global_declaration", "استورد": "import", "باسم": "alias", "خاص": "private_modifier",
@@ -68,6 +69,7 @@ KEYWORDS = [
     Keyword("توقف", "jump", "الخروج من الحلقة الحالية"),
     Keyword("تجاوز", "jump", "الانتقال إلى الدورة التالية من الحلقة"),
     Keyword("ارجع", "jump", "إرجاع قيمة من الدالة:  ارجع القيمة"),
+    Keyword("خطر", "definition", "منطقة الطبقة المنخفضة:  خطر:  ثم كتلة، أو  خطر داله الاسم(...) النوع:", opens_block=True),
     Keyword("داله", "definition", "تعريف دالة:  داله الاسم(المعامل النوع, ...) نوع_الإرجاع:", opens_block=True),
     Keyword("هيكل", "definition", "تعريف هيكل:  هيكل الاسم:  ثم حقل في كل سطر:  اسم_الحقل النوع [= قيمة افتراضية]", opens_block=True),
     Keyword("ثابت", "declaration", "تعريف ثابت لا يتغير:  ثابت الاسم = القيمة"),

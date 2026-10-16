@@ -52,6 +52,7 @@ class Builtin:
     keyword = False
     loop_only = False
     internal = False      # دالة داخلية للمكتبة القياسية (std_intrinsics.py): لا تُرى من برنامج المستخدم
+    type_args = ()        # مواضع وسائط هي أنواع مكتوبة لا قيم (احجز(عدد, 10)): يحلّها المحلل نوعاً
     joins_args = False
     special = None        # "new" / "deref" / "free": مدمجات المؤشرات التي يعاملها المحلل معاملة خاصة
     # ملكية الناتج (docs/refcount.md، الباب 5): True قيمة جديدة مملوكة، False مستعارة أو بلا قيمة
@@ -147,7 +148,7 @@ class Length(Builtin):
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
-        if not ((isinstance(t, tuple) and t[0] in CONTAINER_KINDS) or t == "str"):
+        if not ((isinstance(t, tuple) and t[0] in CONTAINER_KINDS + ("slice",)) or t == "str"):
             an.raise_error(
                 f"دالة 'طول' تعمل فقط مع القوائم والمصفوفات والقواميس والنصوص لكن وُجد النوع '{type_to_arabic(t)}'",
                 node,
@@ -169,6 +170,8 @@ class Length(Builtin):
             if kind == "dict":
                 p_count = b.gep(arg_val, [I32(0), I32(2)])
                 return b.zext(b.load(p_count), I64, name="dict_len"), "int"
+            if kind == "slice":
+                return b.load(b.gep(arg_val, [I32(0), I32(1)]), name="slice_len"), "int"
         raise cg.error(f"دالة 'طول' لا تعمل مع النوع '{type_to_arabic(arg_type)}'", node)
 
 
@@ -556,11 +559,12 @@ class Deref(Builtin):
         _require_pointer(an, node, arg_types[0], "محتوى")
 
     def result_type(self, arg_types):
-        return arg_types[0][1]
+        from .lang_types import value_type
+        return value_type(arg_types[0][1])
 
     def emit(self, cg, node):
         slot, pointee = cg.deref_slot(node)
-        return cg.value_from_slot(slot, pointee), pointee
+        return cg.load_element(slot, pointee)
 
 
 @register
