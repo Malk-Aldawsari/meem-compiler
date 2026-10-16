@@ -209,6 +209,9 @@ meem --check --json ملف.م --overlay مسار=ملف_المحتوى   # مل�
 | `program-args` | `meem ملف.م -- وسائط`: ما بعد `--` يصل البرنامج في `نظام.وسائط()` (منذ 0.5.1) |
 | `build-opt` | `meem build -O`، والحقل `build.optimized` في خرج البناء (منذ 0.5.2) |
 | `list-options` | `meem --list-options [--json]` (منذ 0.5.2) |
+| `build-o0` | `meem build` محسَّن افتراضياً (O2) و`-O0` يوقفه (منذ 0.6.0). بغيابه: البناء بلا O2 إلا مع `-O` |
+| `cpu-native` | `meem build --cpu=native` (منذ 0.6.0) |
+| `stack-guard` | تجاوز عمق العودية يلتقطه حارس المكدس: رسالة بلا سطر ولا اسم دالة (منذ 0.6.0) |
 
 إضافة اسم ليست كسراً؛ الأسماء لا تُحذف ولا يتغير معناها ضمن رقم `contract` واحد.
 
@@ -289,6 +292,21 @@ meem --check --json ملف.م --overlay مسار=ملف_المحتوى   # مل�
 - **عند الخطأ** (وحدة غير موجودة، خطأ نحوي فيها): رمز الخروج 2، والخرج **بصيغة `--check --json` نفسها**
   (`ok: false` و`diagnostics`)، لا نص حر. ميّز الحالتين بوجود `diagnostics`.
 
+## ملف ليس بترميز UTF-8
+
+`--check --json` (ومعه `--stdin`) على مصدر ليس UTF-8 يطبع **سطر JSON صالحاً** برمز الخروج 2 (منذ 0.6.0؛ قبلها نصاً
+على stderr، ومع `--stdin` انهياراً). التشخيص الوحيد فيه:
+
+| الحقل | القيمة |
+|---|---|
+| `phase` | `lexical` |
+| `line`، `column` | سطر أول بايت غير صالح وعموده (بعدد الأحرف قبله في سطره) |
+| `message` | `الملف <الاسم> ليس بترميز UTF-8 (بايت غير صالح 0xNN عند الموضع N)`؛ مع `--stdin` الاسم هو المذكور في الأمر |
+| `hint` | تحويل الملف إلى UTF-8 (وذكر Windows-1256) |
+| `source_line` | السطر بعد استبدال البايتات غير الصالحة بـ`�` |
+
+وبلا `--json` رسالة نصية على stderr، والرمز 2. ملف **مستورَد** ليس UTF-8 تشخيص `semantic` على سطر `استورد`، كما كان.
+
 ## البناء: `meem build ملف.م [-o ناتج] --json`
 
 سطر JSON واحد على stdout، بصيغة `--check --json` نفسها (`ok`، `diagnostics`، `imports`، `files`...) ومعها:
@@ -308,7 +326,7 @@ meem --check --json ملف.م --overlay مسار=ملف_المحتوى   # مل�
 | `build.linker` | مسار الرابط الذي استُعمل (المضمَّن في الحزمة، أو مجمّع C للنظام) |
 | `build.target` | `x86_64-linux-musl` أو `x86_64-linux-gnu`، أو `null` مع مجمّع C للنظام |
 | `build.libraries` | مكتبات C التي طلبتها تصريحات `خارجي` المستدعاة |
-| `build.optimized` | صواب إن بُني بـ`-O` (منذ 0.5.2) |
+| `build.optimized` | صواب إن بُني بمسار O2 (الافتراضي منذ 0.6.0)، وخطاء مع `-O0`. (في 0.5.2: صواب مع `-O`) |
 
 - `version` هنا نسخة خرج البناء (اليوم 1)، لا نسخة `--check --json`.
 - رمز الخروج: 0 بُني الملف، 2 خطأ ترجمة أو ربط (`ok: false`، `build: null`، ولا ملف)، 1 خطأ استعمال (نص لا JSON).
@@ -324,8 +342,8 @@ meem --check --json ملف.م --overlay مسار=ملف_المحتوى   # مل�
 ```
 {"version": 1, "contract": 1,
  "options": [
-   {"name": "-O", "takes_value": false, "value": null, "value_optional": false, "repeatable": false,
-    "scope": "build", "since": "0.5.2", "description": "تحسين أقوى للملف المبني (مسار O1): أسرع تنفيذاً وأطول بناءً"},
+   {"name": "-O0", "takes_value": false, "value": null, "value_optional": false, "repeatable": false,
+    "scope": "build", "since": "0.6.0", "description": "بناء بلا تحسين O2: أسرع بناءً وأبطأ تنفيذاً ..."},
    {"name": "--overlay", "takes_value": true, "value": "مسار=ملف", "value_optional": false, "repeatable": true,
     "scope": "check", "since": null, "description": "..."}, ...]}
 ```
