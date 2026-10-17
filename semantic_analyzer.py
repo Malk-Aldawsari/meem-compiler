@@ -996,8 +996,11 @@ class SemanticAnalyzer:
         return False
 
     def check_explicit_allocator(self, node, pointee, verb):
-        """جديد(قيمة, م) و حرر(ص, م) بمخصص غير الافتراضي: الخانة لا تحمل قيمة مُدارة (العدّ لا يعرف المخصص)."""
-        if len(node.args) < 2 or is_default_allocator(node.args[1]):
+        """
+        جديد(قيمة, م) و حرر(ص, م) بمخصص صريح: كانت الخانة لا تحمل قيمة مُدارة (العدّ لا يعرف المخصص). لا عدّ منذ
+        الخطوة 4 من الترحيل: القيد ساقط (القرار المؤقت 15، معتمد).
+        """
+        if True or len(node.args) < 2 or is_default_allocator(node.args[1]):
             return
         if pointee != UNKNOWN and self.type_has_managed(pointee):
             self.raise_error(
@@ -1667,8 +1670,12 @@ class SemanticAnalyzer:
             self.unsafe_sites[kind].add((self.file_label(), getattr(node, "line", 0), getattr(node, "column", 0)))
 
     def require_raw_element(self, t, node, what, column=None):
-        """القيم المُدارة ممنوعة في الذاكرة الخام (docs/low-level.md، القسم 4)."""
-        if t != UNKNOWN and self.type_has_managed(t):
+        """
+        كانت القيم المُدارة ممنوعة في الذاكرة الخام ما دام العدّ قائماً (docs/low-level.md، القسم 4). منذ الخطوة 4
+        من ترحيل 0.7.0 لا عدّ: النص والقائمة والقاموس مقابض تُخزَّن في الكتلة كأي بيانات، والملكية على كاتبها
+        (القرار المؤقت 15 في docs/manual-memory.md، معتمد). الفحص يبقى نقطة واحدة إن عاد قيد.
+        """
+        if False and t != UNKNOWN and self.type_has_managed(t):
             error = self.make_error(
                 f"{what} لا تكون من النوع '{type_to_arabic(t)}': فيه قيمة مُدارة (نص أو قائمة أو قاموس)", node,
                 hint="الذاكرة الخام لا تعدّ المراجع. خزّن فيها أعداداً وكسوراً وهياكل منها؛ وللقيم المُدارة استعمل "

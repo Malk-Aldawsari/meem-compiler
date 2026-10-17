@@ -15,7 +15,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(_
 DOCS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs")
 PAIR = re.compile(r"```ميم\n(.*?)```\s*\n\s*```الناتج\n(.*?)```", re.S)
 # صفحات يقرؤها الموقع حرفياً: يجب أن يكون فيها أمثلة مجرَّبة
-EXAMPLE_PAGES = ("strings-and-print.md", "semantics.md", "stdlib.md", "allocators.md")
+EXAMPLE_PAGES = ("strings-and-print.md", "semantics.md", "stdlib.md", "allocators.md", "memory.md")
 
 
 class DocumentationExampleTests(unittest.TestCase):
