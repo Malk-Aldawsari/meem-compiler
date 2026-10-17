@@ -222,6 +222,8 @@ class StructDefNode(ASTNode):
         super().__init__(line, column)
         self.struct_name = struct_name
         self.fields = fields            # قائمة StructFieldNode
+        self.c_layout = False           # هيكل_سي: تخطيط C، وحقوله أنواع C فقط
+        self.packed = False             # هيكل_سي معبّأ: بلا حشو
 
 class StructInitNode(ASTNode):
     def __init__(self, struct_name, args, line=0, column=0):

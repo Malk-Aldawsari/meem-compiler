@@ -120,6 +120,7 @@ class SemanticAnalyzer:
         self.forward_structs = set()    # أسماء هياكل المستوى الأعلى التي يجوز ذكرها قبل تعريفها
         self.defining_struct = None     # الهيكل الذي يُحلَّل نوع أحد حقوله الآن
         self.struct_table = {}          # اسم الهيكل -> تخطيطه؛ يُعلَّق على كل تعريف ليقرأه المولّد
+        self.c_structs = {}             # هيكل_سي: اسمه -> معبّأ؟ (يُعلَّق مع جدول الهياكل)
         # برنامج متعدد الملفات (modules.Program): لكل وحدة نطاقها الأعلى ونصها. None لبرنامج من ملف واحد
         self.allow_ffi = True           # --no-ffi: تصريح «خارجي» خارج المكتبة القياسية خطأ
         # الطبقة المنخفضة (docs/low-level.md)
@@ -1448,7 +1449,7 @@ class SemanticAnalyzer:
                         node.index_expr,
                     )
                 self._check_array_bounds(container_type, node.index_expr)
-                return container_type[1]
+                return value_type(container_type[1])
             elif kind == "dict":
                 key_type, val_type = container_type[1], container_type[2]
                 if idx_type != key_type:
@@ -1501,7 +1502,7 @@ class SemanticAnalyzer:
         slot_type = None
         if isinstance(container_type, tuple) and container_type:
             if container_type[0] in ("list", "array"):
-                slot_type = container_type[1]
+                slot_type = value_type(container_type[1])
             elif container_type[0] == "dict":
                 slot_type = container_type[2]
         val_type = self.analyze_expected(node.value_expr, slot_type)
@@ -1526,7 +1527,7 @@ class SemanticAnalyzer:
                     )
                 self._check_array_bounds(container_type, node.index_expr)
                 self.check_assignable(
-                    container_type[1], val_type, node.value_expr,
+                    value_type(container_type[1]), val_type, node.value_expr,
                     f"نوع القيمة '{type_to_arabic(val_type)}' لا يطابق نوع عناصر القائمة '{type_to_arabic(container_type[1])}'",
                     holder=("list",),
                 )
@@ -1831,7 +1832,7 @@ class SemanticAnalyzer:
         elem_type = "int" if is_range else UNKNOWN
         if iter_type != UNKNOWN:
             if isinstance(iter_type, tuple) and iter_type[0] in ("array", "list"):
-                elem_type = iter_type[1]
+                elem_type = value_type(iter_type[1])        # مصفوفة[طبيعي8, ن]: العنصر يُقرأ عدداً
             elif is_slice(iter_type):
                 elem_type = value_type(iter_type[1])
             elif isinstance(iter_type, tuple) and iter_type[0] == "dict":
@@ -2000,6 +2001,8 @@ class SemanticAnalyzer:
                 "module": self.module.key if self.module is not None else None}
         scope.define_struct(name, sdef)
         self.struct_defs.append((name, sdef))
+        if node.c_layout:
+            self.c_structs[name] = node.packed      # قبل حقوله: مؤشر[الاسم] نفسه حقل C
         for field in node.fields:
             try:
                 ftype = self.struct_field_type(name, field)
@@ -2007,8 +2010,34 @@ class SemanticAnalyzer:
                 self.errors.append(e)
                 ftype = UNKNOWN
             sdef["fields"].append({"name": field.name, "type": ftype, "default": field.default, "node": field})
+            if node.c_layout and field.type_expr is None:
+                self.report(f"الحقل '{field.name}' في هيكل_سي '{name}' بلا نوع", field,
+                            hint=f"حقول هيكل_سي تُكتب بأنواعها:  {field.name} عدد32", length=len(field.name))
+            elif node.c_layout and ftype not in (None, UNKNOWN):
+                self.check_c_field(name, field, ftype)
         self.finish_struct_type(name, sdef)
         return None
+
+    def is_c_type(self, t):
+        """نوع له تخطيط C: الأحجام الثابتة، عدد (int64_t)، كسر (double)، المؤشرات، مصفوفة منها، هيكل_سي."""
+        if t in ("int", "float", "rawptr") or is_sized(t):
+            return True
+        if is_pointer(t):
+            return self.is_c_type(t[1])
+        if isinstance(t, tuple) and t[0] == "array":
+            return self.is_c_type(t[1])
+        return isinstance(t, tuple) and t[0] == "struct" and t[1] in self.c_structs
+
+    def check_c_field(self, struct_name, field, ftype):
+        if not self.is_c_type(ftype):
+            self.report(
+                f"الحقل '{field.name}' في هيكل_سي '{struct_name}' من النوع '{type_to_arabic(ftype)}': لا تخطيط له في C",
+                field,
+                hint="حقول هيكل_سي أنواع C: عدد8..عدد32 وطبيعي8..طبيعي64 وعدد (int64_t) وكسر وكسر32، ومؤشر[...] "
+                     "ومؤشر_خام، ومصفوفة منها، وهيكل_سي آخر. النص والقائمة والقاموس والمنطقي لا تُوضع فيه.",
+                column=field.type_expr.column if field.type_expr is not None else None,
+                length=len(str(field.type_expr)) if field.type_expr is not None else None,
+            )
 
     def struct_field_type(self, struct_name, field):
         """نوع حقل من تعريفه: المكتوب، أو (في الصيغة القديمة) نوع قيمته الافتراضية، أو None إن لم يُعرف بعد."""
@@ -2111,6 +2140,7 @@ class SemanticAnalyzer:
                 def_node.sem_struct = layout
                 # جدول كل الهياكل (يكتمل بنهاية التحليل): تعريف قد يذكر هيكلاً يأتي بعده
                 def_node.sem_struct_table = self.struct_table
+                def_node.sem_c_structs = self.c_structs
 
     def struct_layout(self, struct_type):
         """(أسماء الحقول، أنواعها) لنوع هيكل، من سجل الهياكل."""
@@ -2404,6 +2434,17 @@ class SemanticAnalyzer:
         def c_type(texpr, what, is_return):
             text = str(texpr)
             entry = None if getattr(texpr, "args", ()) else EXTERN_TYPES.get(text)
+            if entry is None and getattr(texpr, "base", None) == "مؤشر":
+                # مؤشر[هيكل_سي] ومؤشر[عدد32]...: العنوان يمرّ كما هو (C تقرأ وتكتب بتخطيطه)
+                self.element_context += 1
+                try:
+                    target = self.resolve_declared(texpr, node)
+                except CompilerError:
+                    target = None
+                finally:
+                    self.element_context -= 1
+                if target is not None and is_pointer(target) and self.is_c_type(target[1]):
+                    entry = (target, {"c": "ptr", "type": target})
             bad = None
             if entry is None:
                 bad = "لا يُمرَّر إلى C"
@@ -2416,7 +2457,8 @@ class SemanticAnalyzer:
             if bad:
                 self.raise_error(
                     f"النوع '{text}' في {what} للدالة الخارجية '{name}': {bad}", node,
-                    hint="أنواع تواقيع الدوال الخارجية: " + "، ".join(EXTERN_TYPES),
+                    hint="أنواع تواقيع الدوال الخارجية: " + "، ".join(EXTERN_TYPES)
+                         + "، ومؤشر[نوع C] (هيكل_سي، عدد32...)",
                     length=len(text), column=getattr(texpr, "column", None),
                 )
             return entry

@@ -335,7 +335,7 @@ class Parser:
         # خاص داله ... / خاص هيكل ... / خاص ثابت ...  (كلمة سياقية: تبقى اسماً عادياً في غير هذا الموضع)
         if tok.type == TOKEN_IDENT and tok.value == "خاص":
             nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
-            if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value in ("داله", "هيكل", "ثابت", "خارجي", "خطر"):
+            if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value in ("داله", "هيكل", "هيكل_سي", "ثابت", "خارجي", "خطر"):
                 self.consume(TOKEN_IDENT, "خاص")
                 node = self._parse_statement()
                 node.private = True
@@ -473,11 +473,22 @@ class Parser:
             return ReturnNode(expr, line=t_ret.line, column=t_ret.column)
 
         # تعريف هيكل
-        if tok.type == TOKEN_IDENT and tok.value == "هيكل":
-            t_struct = self.consume(TOKEN_IDENT, "هيكل")
+        # هيكل_سي [معبّأ] الاسم: هيكل بتخطيط C (docs/low-level.md)
+        # (كلمة سياقية: تبقى اسماً عادياً إلا وبعدها اسم)
+        nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+        if tok.type == TOKEN_IDENT and (tok.value == "هيكل" or (
+                tok.value == "هيكل_سي" and nxt is not None and nxt.type == TOKEN_IDENT)):
+            t_struct = self.consume(TOKEN_IDENT, tok.value)
+            c_layout = tok.value == "هيكل_سي"
+            packed = False
+            after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+            if (c_layout and self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "معبّأ"
+                    and after is not None and after.type == TOKEN_IDENT):
+                self.consume(TOKEN_IDENT, "معبّأ")
+                packed = True
             struct_name_tok = self.consume(
-                TOKEN_IDENT, what="اسم الهيكل بعد 'هيكل'",
-                hint="الصيغة: هيكل الاسم:",
+                TOKEN_IDENT, what=f"اسم الهيكل بعد '{tok.value}'",
+                hint="الصيغة: هيكل_سي الاسم:   أو   هيكل_سي معبّأ الاسم:" if c_layout else "الصيغة: هيكل الاسم:",
             )
             self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الهيكل؟")
 
@@ -494,7 +505,9 @@ class Parser:
                 if self.peek() and self.peek().type == TOKEN_DEDENT:
                     self.consume(TOKEN_DEDENT)
 
-            return StructDefNode(struct_name_tok.value, fields, line=t_struct.line, column=t_struct.column)
+            struct = StructDefNode(struct_name_tok.value, fields, line=t_struct.line, column=t_struct.column)
+            struct.c_layout, struct.packed = c_layout, packed
+            return struct
 
         # شرط اذا / غير ذلك
         if tok.type == TOKEN_IDENT and tok.value in ("اذا", "إذا"):

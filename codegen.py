@@ -809,6 +809,17 @@ class CodeGenerator:
             return ir.Constant(get_llvm_type(to_t), None)      # لاشيء: المؤشر الفارغ بنوع المؤشر
         if from_t == "str" and to_t == "none":
             return self.builder.extract_value(val, 0)
+        if (isinstance(from_t, tuple) and isinstance(to_t, tuple) and from_t[0] == to_t[0] == "array"
+                and is_sized(to_t[1]) and from_t[2] == to_t[2]):
+            # مصفوفة أعداد إلى مصفوفة بحجم ثابت: عنصراً عنصراً، والكتابة تفحص المدى
+            b = self.builder
+            out = self.alloca(get_llvm_type(to_t), name="sized_array")
+            for i in range(to_t[2]):
+                item = self.value_from_slot(b.gep(val, [I32(0), I32(i)]), from_t[1])
+                self.store_element(item, from_t[1], self.builder.gep(out, [I32(0), I32(i)]), to_t[1], node,
+                                   unchecked=self._unchecked)
+                b = self.builder
+            return out
         raise self.error(
             f"لا يمكن تحويل النوع '{type_to_arabic(from_t)}' إلى '{type_to_arabic(to_t)}'", node,
         )
@@ -942,9 +953,12 @@ class CodeGenerator:
         for name, layout in getattr(node, "sem_struct_table", {}).items():
             if name not in self.structs:
                 self.structs[name] = layout
+        packed = getattr(node, "sem_c_structs", {})
         for name in list(self.structs):
             llvm_ty = STRUCT_LLVM_TYPES[name]
             if llvm_ty.is_opaque:
+                # هيكل_سي: حقول LLVM بترتيبها ومحاذاة المنصة هي تخطيط C نفسه؛ والمعبّأ بلا حشو
+                llvm_ty.packed = packed.get(name, False)
                 llvm_ty.set_body(*[get_llvm_type(t) for t in self.structs[name][1]])
 
     def struct_layout(self, struct_type):
@@ -1666,6 +1680,8 @@ class CodeGenerator:
         kind = spec["c"]
         if kind == "int":
             return self.C_INT[spec["bits"]]
+        if kind == "ptr":
+            return I8P          # مؤشر[ن] يمرّ عنواناً (ABI C واحد)؛ التصريح بـ i8* كي لا يتعارض مع ما يصرّح به المجمّع
         return {"double": DOUBLE, "float": ir.FloatType(), "bool": I8, "char32": I32,
                 "str": I8P, "rawptr": I8P, "void": VOID}[kind]
 
@@ -1701,6 +1717,8 @@ class CodeGenerator:
                 val = b.fptrunc(val, ir.FloatType())
             elif kind == "bool":
                 val = b.zext(val, I8)
+            elif kind == "ptr":
+                val = b.bitcast(val, I8P)
             if kind == "str":
                 # C قد تحتفظ بعنوان البايتات: مخزن النص لا يُلحق به في مكانه بعد اليوم
                 self.builder.call(self.runtime("str_foreign"), [val])
@@ -1734,6 +1752,8 @@ class CodeGenerator:
             result = b.fpext(result, DOUBLE)
         elif kind == "bool":
             result = b.icmp_unsigned("!=", result, I8(0))
+        elif kind == "ptr":
+            result = b.bitcast(result, get_llvm_type(ret_type))
         elif kind == "str":
             # نص C يُنسخ فوراً إلى نص للغة (NULL يصير لاشيء)؛ والمملوك يُحرَّر أصله بعد النسخ
             is_null = b.icmp_unsigned("==", result, ir.Constant(I8P, None))
@@ -2558,7 +2578,7 @@ class CodeGenerator:
         elif isinstance(node, IndexNode):
             located = self.eval_container_and_index(node, for_read=True)
             slot, slot_type = self.index_slot(*located, node)
-            if isinstance(located[1], tuple) and located[1][0] in ("ptr", "slice"):
+            if (isinstance(located[1], tuple) and located[1][0] in ("ptr", "slice")) or is_sized(slot_type):
                 return self.load_element(slot, slot_type)
             return self.value_from_slot(slot, slot_type), slot_type
 
@@ -2859,7 +2879,7 @@ class CodeGenerator:
                 count = val_type[2]
                 for i in range(count):
                     elem_ptr = b.gep(val, [I32(0), I32(i)])
-                    self.emit_print_single_inline(self.value_from_slot(elem_ptr, elem_type), elem_type)
+                    self.emit_print_single_inline(*self.load_element(elem_ptr, elem_type))
                     if i < count - 1:
                         pfmt(", ")
 
@@ -3212,7 +3232,8 @@ class CodeGenerator:
                 if idx_type != "int":
                     raise self.error(f"فهرس القائمة أو المصفوفة يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
                 elem_type = container_type[1]
-                val = self.coerce(val, val_type, elem_type, node)
+                if not is_sized(elem_type):
+                    val = self.coerce(val, val_type, elem_type, node)
                 # بلا_فحص قبل الجملة (في خطر): لا فحص حدود لهذا الإسناد
                 saved_unchecked, self._unchecked = self._unchecked, getattr(node, "unchecked", None) is not None
                 if kind == "array":
@@ -3228,7 +3249,11 @@ class CodeGenerator:
                 else:
                     raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم تعيين الفهرس", node)
                 self._unchecked = saved_unchecked
-                self.assign(val, elem_type, elem_ptr)
+                if is_sized(elem_type):
+                    self.store_element(val, val_type, elem_ptr, elem_type, node,
+                                       unchecked=getattr(node, "unchecked", None) is not None)
+                else:
+                    self.assign(val, elem_type, elem_ptr)
 
         elif isinstance(node, AugAssignNode):
             # الترتيب كما في بايثون: يُحدَّد الموضع (المتغير، أو الحاوية والفهرس مع فحص الحدود أو
@@ -3348,6 +3373,8 @@ class CodeGenerator:
                 # مصفوفة مأخوذة من داخل حاوية قد يكبّرها جسم الحلقة: نمرّ على نسخة ثابتة منها
                 iter_val = self.materialize(iter_val, iter_type)
             kind, elem_type = iter_type[0], iter_type[1]   # للقاموس: العنصر هو المفتاح
+            storage_t = elem_type                           # مصفوفة[طبيعي8, ن]: العنصر يُخزَّن بحجمه ويُقرأ عدداً
+            elem_type = value_type(elem_type)
             elem_llvm_ty = get_llvm_type(elem_type)
 
             if kind == "array":
@@ -3399,7 +3426,7 @@ class CodeGenerator:
                 data_ptr = self.builder.load(self.builder.gep(iter_val, [I32(0), I32(0)]))
                 elem_ptr = self.builder.gep(data_ptr, [curr_idx])
 
-            self.assign(self.value_from_slot(elem_ptr, elem_type), elem_type, item_alloc)
+            self.assign(self.load_element(elem_ptr, storage_t)[0], elem_type, item_alloc)
 
             self.push_loop(loop_step_bb, loop_after_bb)
 
@@ -3642,6 +3669,9 @@ class CodeGenerator:
             target_machine = target.create_target_machine(opt=opt_level, reloc=reloc)
         try:
             backing_mod = binding.parse_assembly(ir_text)
+            # تخطيط بيانات الهدف (محاذاة i64 ثمانية في x86-64): بدونه يطوي المحسّن sizeof والإزاحات بتخطيط LLVM
+            # الافتراضي (محاذاة i64 أربعة)، فلا يطابق هيكل_سي تخطيط C
+            backing_mod.data_layout = str(target_machine.target_data)
             backing_mod.verify()
             self.optimize_module(backing_mod, target_machine, ir_optimization)
         except RuntimeError as e:

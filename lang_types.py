@@ -169,6 +169,9 @@ def is_assignable(target, value):
         return True            # لاشيء هو المؤشر الفارغ لأي مؤشر[ن]
     if target == "rawptr" and value == "none":
         return True            # ومؤشر C الخام الفارغ
+    if (isinstance(target, tuple) and isinstance(value, tuple) and target[0] == value[0] == "array"
+            and is_sized(target[1]) and target[2] == value[2] and is_assignable(value_type(target[1]), value[1])):
+        return True            # مصفوفة[طبيعي8, 3] من [4, 5, 6]: كل عنصر يُفحص مداه عند الكتابة
     return False
 
 

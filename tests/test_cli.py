@@ -100,6 +100,45 @@ class CliTests(unittest.TestCase):
         self.assertIn("برمز 7", out)
         self.assertEqual(len(out.strip().splitlines()), 1)
 
+    # --------------------------------------------------------- هيكل_سي يطابق مجمّع C للنظام
+
+    def test_c_struct_sizes_match_the_system_c_compiler(self):
+        """حجم_النوع على هيكل_سي يساوي sizeof في C (الحشو والمحاذاة والتداخل والمعبّأ)."""
+        import shutil
+        cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+        if cc is None:
+            self.skipTest("لا مجمّع C على هذا الجهاز")
+        # (اسم، حقول ميم، حقول C، معبّأ؟)
+        cases = [
+            ("ا", ["س عدد8"], "int8_t s;", False),
+            ("ب", ["س عدد8", "ص عدد"], "int8_t s; int64_t p;", False),
+            ("ج", ["س عدد16", "ص عدد8", "ع عدد32"], "int16_t s; int8_t p; int32_t e;", False),
+            ("د", ["س كسر32", "ص كسر", "ع طبيعي8"], "float s; double p; uint8_t e;", False),
+            ("ه", ["س مصفوفة[طبيعي8, 5]", "ص عدد32"], "uint8_t s[5]; int32_t p;", False),
+            ("و", ["س طبيعي8", "ص ب", "ع طبيعي16"], "uint8_t s; struct b p; uint16_t e;", False),
+            ("ز", ["س مؤشر_خام", "ص طبيعي8", "ع مؤشر[ز]"], "void *s; uint8_t p; struct z *e;", False),
+            ("ح", ["س مصفوفة[ج, 3]", "ص عدد8"], "struct j s[3]; int8_t p;", False),
+            ("ط", ["س طبيعي8", "ص عدد", "ع عدد16"], "uint8_t s; int64_t p; int16_t e;", True),
+            ("ي", ["س طبيعي64", "ص طبيعي32", "ع ط"], "uint64_t s; uint32_t p; struct t e;", False),
+        ]
+        latin = {"ا": "a", "ب": "b", "ج": "j", "د": "d", "ه": "h", "و": "w", "ز": "z", "ح": "hh", "ط": "t", "ي": "y"}
+        meem_src, c_src, names = [], ["#include <stdio.h>", "#include <stdint.h>"], []
+        for name, fields, c_fields, packed in cases:
+            meem_src.append(("هيكل_سي معبّأ " if packed else "هيكل_سي ") + name + ":")
+            meem_src += ["    " + f for f in fields]
+            attr = " __attribute__((packed))" if packed else ""
+            c_src.append(f"struct{attr} {latin[name]} {{ {c_fields} }};")
+            names.append(name)
+        meem_src.append("اطبع(" + ', " ", '.join(f"حجم_النوع({n})" for n in names) + ")")
+        c_src.append("int main(void) { printf(\"" + " ".join(["%zu"] * len(names)) + "\\n\", "
+                     + ", ".join(f"sizeof(struct {latin[n]})" for n in names) + "); return 0; }")
+        source = self.write("احجام.م", "\n".join(meem_src) + "\n")
+        c_file = self.write("sizes.c", "\n".join(c_src) + "\n")
+        exe = self.path("sizes")
+        subprocess.run([cc, c_file, "-o", exe], check=True, capture_output=True, timeout=60)
+        expected = subprocess.run([exe], check=True, capture_output=True, timeout=10).stdout.decode()
+        self.assertEqual(self.meem(source), (0, expected, ""))
+
     # --------------------------------------------------------- meem build
 
     def linker_available(self):
@@ -452,7 +491,7 @@ class CliTests(unittest.TestCase):
                          ("function_definition", "import", "extern_declaration", "global_declaration", "alias"))
         self.assertTrue(all(kw["role"] for kw in info["keywords"] + info["compound_keywords"]))
         contextual = {kw["word"] for kw in info["keywords"] if kw["contextual"]}
-        self.assertEqual(contextual, {"عام", "باسم", "خاص", "بلا_فحص", "بلا_افتراضي"})
+        self.assertEqual(contextual, {"عام", "باسم", "خاص", "بلا_فحص", "بلا_افتراضي", "هيكل_سي", "معبّأ"})
         self.assertIn("خارجي", roles)                                       # كلمة محجوزة
         self.assertIn("مؤشر_خام", [t["word"] for t in info["types"]])
         self.assertIn("عدد32", [t["word"] for t in info["extern_types"]])
