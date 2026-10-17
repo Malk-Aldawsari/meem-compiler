@@ -16,7 +16,8 @@ from llvmlite import ir
 
 from .builtin_funcs import Builtin, register
 from .lang_types import type_to_arabic
-from .runtime_lib import FnBuilder, compile_fast, emit_new_list, emit_list_push
+from .runtime_lib import FnBuilder, compile_fast, emit_new_list, emit_list_push, fresh_str
+from .values import STR_TYPE
 
 I1 = ir.IntType(1)
 I8 = ir.IntType(8)
@@ -96,16 +97,17 @@ class ProgramArguments(Internal):
     def emit(self, cg, node):
         def build():
             argc, argv = cg.program_args_globals()
-            list_ty = ir.LiteralStructType([I8P.as_pointer(), I32, I32])
+            list_ty = ir.LiteralStructType([STR_TYPE.as_pointer(), I32, I32])
             f = FnBuilder(cg, "_meem_arguments", list_ty.as_pointer(), [])
             compile_fast(f.fn)
             b = f.b
             count = b.load(argc)
             capacity = b.select(b.icmp_signed("<", count, I32(4)), I32(4), count)
-            header, _data = emit_new_list(cg, b, I8P, capacity)
+            header, _data = emit_new_list(cg, b, STR_TYPE, capacity)
             args = b.load(argv)
             f.count_loop(b.sext(count, I64), lambda i: emit_list_push(
-                cg, b, f.fn, header, b.call(cg.runtime("str_from_c"), [b.load(b.gep(args, [i]))]), I8P))
+                cg, b, f.fn, header, fresh_str(b, b.call(cg.runtime("str_from_c"), [b.load(b.gep(args, [i]))])),
+                STR_TYPE))
             b.ret(header)
             return f.fn
         return cg.builder.call(_shared(cg, "arguments", build), []), ("list", "str")
@@ -273,7 +275,7 @@ class FormatFixed(Internal):
             return f.fn
         value, places = self.values(cg, node)
         b = cg.builder
-        return b.call(_shared(cg, "format_fixed", build), [value, b.trunc(places, I32)]), "str"
+        return cg.fresh_str(b.call(_shared(cg, "format_fixed", build), [value, b.trunc(places, I32)])), "str"
 
 
 @register
@@ -296,7 +298,7 @@ class TextFromMemory(Internal):
             b.call(cg.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64])), [text, source, length])
             b.ret(text)
             return f.fn
-        return cg.builder.call(_shared(cg, "text_from_memory", build), self.values(cg, node)), "str"
+        return cg.fresh_str(cg.builder.call(_shared(cg, "text_from_memory", build), self.values(cg, node))), "str"
 
 
 @register

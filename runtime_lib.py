@@ -9,7 +9,7 @@
 
 from llvmlite import ir
 
-from .values import get_llvm_type
+from .values import get_llvm_type, STR_TYPE
 
 I1 = ir.IntType(1)
 I8 = ir.IntType(8)
@@ -232,15 +232,125 @@ def _build_rc_report_sites(cg):
     return f.fn
 
 
+# ===================================================================
+#  مخزن النص (0.7.0): النص قيمة { البايتات، الطول، المالك } لا تملك (values.STR_TYPE)؛ والمخزن الذي فيه
+#  البايتات يُحجز من المخصص الافتراضي:
+#      [السعة i64] [المستعمل i64] [البايتات... ثم صفر منهٍ]
+#      ^ المالك (ما حجزه المخصص)         ^ أول البايتات
+#  الصفر المنهي بعد المستعمل دائماً، فالنص الذي ينتهي حيث ينتهي المستعمل نص C صالح بلا نسخ (str_cstr).
+#  الإلحاق في المكان آمن بلا عدّ: يكتب بعد المستعمل فقط، ولا يُلحق إلا نص تنتهي بايتاته حيث ينتهي المستعمل؛
+#  وكل نص آخر في المخزن نفسه يرى بايتاته كما كانت (لا يُكتب داخل ما يراه).
+# ===================================================================
+
+STR_BUF_HEAD = 16
+
+
+def str_cap_slot(b, owner):
+    return b.bitcast(owner, I64.as_pointer())
+
+
+def str_used_slot(b, owner):
+    return b.bitcast(b.gep(owner, [I64(8)]), I64.as_pointer())
+
+
+def str_buffer(cg, b, cap):
+    """مخزن نص جديد بسعة cap بايتاً من المخصص الافتراضي: يرجع المالك (المستعمل صفر)."""
+    size = b.add(cap, I64(STR_BUF_HEAD + 1))
+    if cg.debug_mem:
+        # الموضع في التقرير: سطر الجملة الجارية وملفها (يسجّلهما وضع الكشف عند كل جملة)
+        runtime = cg.allocators()
+        where = cg.rc_debug_globals()
+        owner = b.call(runtime.function("alloc"), [runtime.default_value(), size, b.load(where["line"]),
+                                                   b.load(where["file"])])
+    else:
+        owner = b.call(cg.malloc_fn, [size])
+    b.store(cap, str_cap_slot(b, owner))
+    b.store(I64(0), str_used_slot(b, owner))
+    return owner
+
+
 def _build_str_alloc(cg):
-    """نص جديد طوله n بايت (المحتوى يكتبه المستدعي)؛ الطول في الرأس والصفر المنهي في مكانه."""
+    """بايتات نص جديد طوله n (المحتوى يكتبه المستدعي): يرجع أول البايتات، والصفر المنهي في مكانه."""
     f = FnBuilder(cg, "_str_alloc", I8P, [I64])
     b = f.b
     n = f.args[0]
-    text = rc_alloc(cg, b, b.add(n, I64(1)), RC_HEAD_STR, RC_KIND_STR)
-    b.store(n, str_len_slot(b, text))
+    owner = str_buffer(cg, b, n)
+    b.store(n, str_used_slot(b, owner))
+    text = b.gep(owner, [I64(STR_BUF_HEAD)])
     b.store(I8(0), b.gep(text, [n]))
     b.ret(text)
+    return f.fn
+
+
+def make_str(b, data, length, owner):
+    value = b.insert_value(ir.Constant(STR_TYPE, None), data, 0)
+    value = b.insert_value(value, length, 1)
+    return b.insert_value(value, owner, 2)
+
+
+def fresh_str(b, text):
+    """قيمة النص لبايتات رجعت من _str_alloc (أو ما يبني عليها): طولها المستعمل ومالكها مخزنها."""
+    owner = b.gep(text, [I64(-STR_BUF_HEAD)])
+    return make_str(b, text, b.load(str_used_slot(b, owner)), owner)
+
+
+def _build_str_cstr(cg):
+    """
+    نص C منتهٍ بصفر لقيمة نص: بايتاتها نفسها إن تلاها صفر (النص الحرفيّ، والمخزن الذي ينتهي فيه)، وإلا نسخة.
+    قراءة البايت بعد الطول آمنة: كل نص بايتاته في نص حرفيّ أو مخزن نص أو نص C، وكلها تنتهي بصفر بعد ما يُرى منها.
+    """
+    f = FnBuilder(cg, "_str_cstr", I8P, [I8P, I64])
+    b = f.b
+    data, n = f.args
+    f.if_(b.icmp_unsigned("==", data, ir.Constant(I8P, None)), lambda: b.ret(data))
+    f.if_(b.icmp_unsigned("==", b.load(b.gep(data, [n])), I8(0)), lambda: b.ret(data))
+    b.ret(_copy_bytes(cg, b, data, n))
+    return f.fn
+
+
+def _build_str_freeze(cg):
+    """
+    نص مُرِّر لدالة C قد تحتفظ بعنوان بايتاته (putenv): مخزنه لا يُلحق به في مكانه بعد اليوم (السعة تصير المستعمل)،
+    فلا يُكتب فوق صفره المنهي ولا بعده. الإلحاق التالي ينسخ.
+    """
+    f = FnBuilder(cg, "_str_foreign", VOID, [STR_TYPE])
+    b = f.b
+    owner = b.extract_value(f.args[0], 2)
+    f.if_(b.icmp_unsigned("!=", owner, ir.Constant(I8P, None)),
+          lambda: b.store(b.load(str_used_slot(b, owner)), str_cap_slot(b, owner)))
+    b.ret_void()
+    return f.fn
+
+
+def _build_str_append(cg):
+    """
+    مكان لـ extra بايتاً بعد نص (ن += ذيل): يرجع النص الأطول (البايتات الجديدة يكتبها المستدعي ثم الصفر). في
+    المكان إن انتهت بايتاته حيث ينتهي المستعمل من مخزنه واتسعت السعة؛ وإلا مخزن جديد بضعف الطول المطلوب (فالإلحاق
+    المتكرر خطّي)، والقديم يبقى لمن يراه.
+    """
+    f = FnBuilder(cg, "_str_append", STR_TYPE, [STR_TYPE, I64])
+    b = f.b
+    s, extra = f.args
+    data, n, owner = b.extract_value(s, 0), b.extract_value(s, 1), b.extract_value(s, 2)
+    total = b.add(n, extra)
+
+    def in_place():
+        used = b.load(str_used_slot(b, owner))
+        at_end = b.icmp_unsigned("==", b.gep(data, [n]), b.gep(owner, [b.add(used, I64(STR_BUF_HEAD))]))
+        fits = b.icmp_unsigned("<=", b.add(used, extra), b.load(str_cap_slot(b, owner)))
+
+        def grow_here():
+            b.store(b.add(used, extra), str_used_slot(b, owner))
+            b.ret(make_str(b, data, total, owner))
+        f.if_(b.and_(at_end, fits), grow_here)
+    f.if_(b.icmp_unsigned("!=", owner, ir.Constant(I8P, None)), in_place)
+    doubled = b.mul(total, I64(2))
+    cap = b.select(b.icmp_unsigned("<", doubled, I64(32)), I64(32), doubled)
+    fresh = str_buffer(cg, b, cap)
+    b.store(total, str_used_slot(b, fresh))
+    text = b.gep(fresh, [I64(STR_BUF_HEAD)])
+    f.if_(b.icmp_unsigned("!=", data, ir.Constant(I8P, None)), lambda: b.call(_c(cg, "memcpy"), [text, data, n]))
+    b.ret(make_str(b, text, total, fresh))
     return f.fn
 
 
@@ -542,7 +652,8 @@ def box_free_key(cg, t):
     """
     if t[0] == "list":
         return t if cg.has_managed(t[1]) else ("list", "int")
-    return t if cg.has_managed(t[1]) or cg.has_managed(t[2]) else ("dict", "int", "int")
+    # قاموس مفاتيحه نصوص يعيد نسخ مفاتيحه (القرار 3)، فدالته لنوعه
+    return t if cg.has_managed(t[1]) or cg.has_managed(t[2]) or t[1] == "str" else ("dict", "int", "int")
 
 
 def build_box_free(cg, t, name):
@@ -571,11 +682,13 @@ def build_box_free(cg, t, name):
         _, key_t, val_t = t
         keys = b.load(b.gep(box, [I32(0), I32(0)]))
         vals = b.load(b.gep(box, [I32(0), I32(1)]))
-        if cg.has_managed(key_t) or cg.has_managed(val_t):
+        if cg.has_managed(key_t) or cg.has_managed(val_t) or key_t == "str":
             # المدخلات الحية وحدها: المحذوف تُخلّي عن مفتاحه وقيمته عند حذفه
             count = b.zext(dict_impl.used_count(b, box), I64)
 
             def drop(i):
+                if key_t == "str":
+                    cg.str_free_buffer(b, b.load(b.gep(keys, [i])))   # نسخ المفاتيح النصية (القرار 3)
                 cg._emit_rc("release", b, b.gep(keys, [i]), key_t)
                 cg._emit_rc("release", b, b.gep(vals, [i]), val_t)
 
@@ -991,7 +1104,7 @@ def _build_str_split(cg):
     s, sep = f.args
     strstr = _c(cg, "strstr")
     sep_len = b.call(_c(cg, "strlen"), [sep])
-    result, _ = emit_new_list(cg, b, I8P, I32(4))
+    result, _ = emit_new_list(cg, b, STR_TYPE, I32(4))
     pos = f.var(I8P, s)
     hit = f.var(I8P, ir.Constant(I8P, None))
 
@@ -1002,11 +1115,11 @@ def _build_str_split(cg):
 
     def body():
         piece = _copy_bytes(cg, b, b.load(pos), _ptr_diff(b, b.load(hit), b.load(pos)))
-        emit_list_push(cg, b, f.fn, result, piece, I8P)
+        emit_list_push(cg, b, f.fn, result, fresh_str(b, piece), STR_TYPE)
         b.store(b.gep(b.load(hit), [sep_len]), pos)
 
     f.while_(find_next, body)
-    emit_list_push(cg, b, f.fn, result, b.call(cg.runtime("str_from_c"), [b.load(pos)]), I8P)
+    emit_list_push(cg, b, f.fn, result, fresh_str(b, b.call(cg.runtime("str_from_c"), [b.load(pos)])), STR_TYPE)
     b.ret(result)
     return f.fn
 
@@ -1023,8 +1136,17 @@ def _build_str_join(cg):
     sep_len = b.call(strlen, [sep])
 
     total = f.var(I64, I64(0))
-    f.count_loop(count, lambda i: b.store(
-        b.add(b.load(total), b.call(strlen, [b.load(b.gep(data, [i]))])), total))
+    # العنصر لاشيء يُدمج «لاشيء» كما في الدمج بـ +
+    none_text = cg.string_pool.get_global_string_ptr(b, "لاشيء")
+
+    def piece(i):
+        item = b.load(b.gep(data, [i]))
+        text = b.extract_value(item, 0)
+        missing = b.icmp_unsigned("==", text, ir.Constant(I8P, None))
+        return (b.select(missing, none_text, text),
+                b.select(missing, I64(len("لاشيء".encode("utf-8"))), b.extract_value(item, 1)))
+
+    f.count_loop(count, lambda i: b.store(b.add(b.load(total), piece(i)[1]), total))
     gaps = b.select(b.icmp_signed(">", count, I64(0)), b.sub(count, I64(1)), I64(0))
     buf = b.call(cg.runtime("str_alloc"), [b.add(b.load(total), b.mul(gaps, sep_len))])
     out = f.var(I8P, buf)
@@ -1035,8 +1157,7 @@ def _build_str_join(cg):
 
     def body(i):
         f.if_(b.icmp_signed(">", i, I64(0)), lambda: append(sep, sep_len))
-        item = b.load(b.gep(data, [i]))
-        append(item, b.call(strlen, [item]))
+        append(*piece(i))
 
     f.count_loop(count, body)
     b.store(I8(0), b.load(out))
@@ -1329,6 +1450,9 @@ RUNTIME_BUILDERS = {
     "rc_alloc": _build_rc_alloc,
     "rc_report_sites": _build_rc_report_sites,
     "str_alloc": _build_str_alloc,
+    "str_cstr": _build_str_cstr,
+    "str_append": _build_str_append,
+    "str_foreign": _build_str_freeze,
     "str_from_c": _build_str_from_c,
     "str_check": _build_str_check,
     "str_retain": _build_str_retain,
@@ -1337,7 +1461,6 @@ RUNTIME_BUILDERS = {
     "box_retain": _build_box_retain,
     "str_assign": _build_str_assign,
     "str_drop": _build_str_drop,
-    "str_foreign": _build_str_foreign,
     "str_grow": _build_str_grow,
     "str_move": _build_str_move,
     "box_dead": _build_box_dead,

@@ -1290,6 +1290,9 @@ class SemanticAnalyzer:
             )
             if symbol.type == "none" and val_type == "str":
                 symbol.type = "str"
+                # موضع المتغير يُنشأ عند تعريفه: نوعه نص (قيمة النص غير المؤشر منذ 0.7.0)
+                if getattr(symbol, "def_node", None) is not None:
+                    symbol.def_node.sem_var_type = "str"
         else:
             if node.expected_type:
                 var_type = self.apply_declared(declared, val_type, node.value_expr)
@@ -1298,6 +1301,7 @@ class SemanticAnalyzer:
             self.warn_shadowed_global(node)
             symbol = Symbol(node.var_name, var_type)
             symbol.def_line = node.line
+            symbol.def_node = node
             self.current_scope.define(node.var_name, symbol)
         return None
 

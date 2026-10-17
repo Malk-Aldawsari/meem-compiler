@@ -158,8 +158,8 @@ class Length(Builtin):
         b = cg.builder
         arg_val, arg_type = cg.eval_expr(node.args[0])
         if arg_type == "str":
-            cg.require_str(arg_val, node.args[0])
-            return cg.builder.call(cg.get_utf8_len_fn(), [arg_val]), "int"
+            text = cg.require_str(arg_val, node.args[0])
+            return cg.builder.call(cg.get_utf8_len_fn(), [text]), "int"
         if isinstance(arg_type, tuple):
             kind = arg_type[0]
             if kind == "array":
@@ -293,11 +293,12 @@ class Read(Builtin):
             if len(parts) == 1 and parts[0][1] == "str":
                 prompt = parts[0][0]
             else:
-                prompt = cg.own_temp(cg.emit_to_string(parts, node), "str")     # نص مؤقت: يُتخلى عنه بنهاية الجملة
-            b.call(cg.printf, [cg.string_pool.get_global_string_ptr(b, "%s"), prompt])
+                prompt = cg.emit_to_string(parts, node)
+            text, length = cg.printable_str(prompt)
+            b.call(cg.printf, [cg.string_pool.get_global_string_ptr(b, "%.*s"), b.trunc(length, I32), text])
         # نُفرغ المخرجات أولاً كي تظهر الرسالة (وكل ما طُبع قبلها) قبل انتظار الإدخال
         cg.target.flush_output(cg, b)
-        return b.call(cg.get_read_line_fn(), []), "str"
+        return cg.fresh_str(b.call(cg.get_read_line_fn(), [])), "str"
 
 
 @register
@@ -513,7 +514,8 @@ class Fatal(Builtin):
 
     def emit(self, cg, node):
         message, _ = cg.eval_expr(node.args[0])
-        cg.emit_runtime_error(node, "%s", [cg.printable_str(message)])
+        cg.emit_runtime_error(node, "%.*s", lambda: [cg.builder.trunc(cg.printable_str(message)[1], I32),
+                                                     cg.printable_str(message)[0]])
         return None, "void"
 
 
@@ -524,8 +526,8 @@ class Fatal(Builtin):
 def _require_pointer(an, node, t, what):
     if not is_pointer(t):
         hint = "المؤشر يُنشأ بـ جديد(قيمة)، ونوعه مؤشر[نوع القيمة]."
-        if what == "حرر" and (is_aggregate_like(t) or t == "str"):
-            hint = "القوائم والقواميس والنصوص والهياكل لا تُحرَّر يدوياً؛ 'حرر' لخانات 'جديد' فقط."
+        if what == "حرر" and is_aggregate_like(t):
+            hint = "القوائم والقواميس والهياكل لا تُحرَّر يدوياً؛ 'حرر' لخانات 'جديد' وكتل 'احجز' والنصوص."
         an.raise_error(
             f"'{what}' تتطلب مؤشراً لكن الوسيط من النوع '{type_to_arabic(t)}'", node.args[0], hint=hint,
         )
@@ -580,12 +582,14 @@ class Free(Builtin):
 
     def check(self, an, node, arg_types):
         from .lang_types import is_slice
-        if not is_slice(arg_types[0]):           # شريحة من احجز تُحرَّر كالمؤشر (كتلتها)
+        # شريحة من احجز تُحرَّر كالمؤشر (كتلتها)، والنص يعيد مخزنه (0.7.0)
+        if not is_slice(arg_types[0]) and arg_types[0] != "str":
             _require_pointer(an, node, arg_types[0], "حرر")
         if len(arg_types) == 2:
             from .allocators import require_allocator
             require_allocator(an, arg_types[1], node.args[1], "الوسيط الثاني لـ 'حرر'")
-            an.check_explicit_allocator(node, arg_types[0][1], "تحرير")
+            if arg_types[0] != "str":
+                an.check_explicit_allocator(node, arg_types[0][1], "تحرير")
         target = node.args[0]
         # حرر يفرّغ وسيطه إن كان موضعاً يُسند إليه (متغير، حقل، عنصر، محتوى(...))؛ وإلا يحرر فقط
         node.sem_free_nulls = isinstance(target, (VarNode, GetFieldNode, IndexNode)) or an.is_deref_call(target)
@@ -654,7 +658,7 @@ class Slice(Builtin):
             end, _ = cg.eval_expr(node.args[2])
         else:
             end = I64(2**63 - 1)        # حتى نهاية النص
-        return cg.builder.call(cg.runtime("str_slice"), [text, start, end]), "str"
+        return cg.fresh_str(cg.builder.call(cg.runtime("str_slice"), [text, start, end])), "str"
 
 
 @register
@@ -704,7 +708,7 @@ class Join(Builtin):
     def emit(self, cg, node):
         items, _ = cg.eval_expr(node.args[0])
         sep = cg.require_str(cg.eval_expr(node.args[1])[0], node.args[1])
-        return cg.builder.call(cg.runtime("str_join"), [items, sep]), "str"
+        return cg.fresh_str(cg.builder.call(cg.runtime("str_join"), [items, sep])), "str"
 
 
 @register
@@ -725,7 +729,7 @@ class Replace(Builtin):
     def emit(self, cg, node):
         text, old, new = _eval_strings(cg, node, 3)
         _emit_not_empty(cg, old, node.args[1], "النص المطلوب استبداله في 'استبدال' لا يمكن أن يكون فارغاً")
-        return cg.builder.call(cg.runtime("str_replace"), [text, old, new]), "str"
+        return cg.fresh_str(cg.builder.call(cg.runtime("str_replace"), [text, old, new])), "str"
 
 
 class _CaseConversion(Builtin):
@@ -739,7 +743,7 @@ class _CaseConversion(Builtin):
 
     def emit(self, cg, node):
         text = _eval_strings(cg, node, 1)[0]
-        return cg.builder.call(cg.runtime(self.runtime_name), [text]), "str"
+        return cg.fresh_str(cg.builder.call(cg.runtime(self.runtime_name), [text])), "str"
 
 
 @register

@@ -1,11 +1,12 @@
 # my_compiler/tests/test_memory.py
 """
-إدارة الذاكرة للقيم المُدارة (نص، قائمة، قاموس) — المرحلة 4، docs/refcount.md.
+إدارة الذاكرة — النموذج الانتقالي في 0.7.0 (docs/manual-memory.md، docs/migration-log.md):
 
-  * الملكية (4ج): جدول تصنيف عقد التعابير كامل، وبرامج tests/programs/ذاكرة تنتهي بلا قيمة مُدارة حية
-    («صفر باقٍ») وبلا خطأ داخلي من حارس العدّادات في وضع الكشف.
-  * جرد مصادر النصوص: كل قيمة نص تمرّ بدالة الإنشاء الواحدة (رأس فيه العدّاد والطول). في --debug-mem
-    يُفحص رأس كل نص يحسبه تعبير؛ اختبار «الخطأ المزروع» يثبت أن الفحص يلتقط مصدراً يتجاوز الدالة.
+  * النص شريحة لا تملك (الخطوة 3): لا عدّ له. مخزنه من المخصص الافتراضي، ويعود بـ حرر(نص) أو عند الخروج؛
+    ومع --debug-mem ما لم يُحرَّر منه سطر «معلومة» (القرار 5). الإلحاق في المكان آمن بلا عدّ، ونص مُرِّر لـ C
+    لا يُلحق به في مكانه.
+  * القائمة والقاموس ما زالا بالعدّ حتى ترحيلهما: جدول تصنيف عقد التعابير كامل، وبرامج tests/programs تنتهي بلا
+    قائمة ولا قاموس حيّ («صفر باقٍ») وبلا خطأ داخلي من حارس العدّادات في وضع الكشف.
 """
 
 import os
@@ -75,14 +76,33 @@ def run_source(source, *options, stdin=b"", mutate=None, report=False):
     return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8"), ir_text
 
 
-class StringSourceInventoryTests(unittest.TestCase):
-    def test_every_string_source_carries_a_header(self):
+DEFAULT_INFO = re.compile(r"\[ذاكرة\] معلومة: كتل لم تُحرَّر من الافتراضي: (\d+) \((\d+) بايت\)[^\n]*\n(  [^\n]*\n)*")
+
+
+def default_blocks(err):
+    """عدد ما لم يُحرَّر من الافتراضي في تقرير --debug-mem (سطر «معلومة»)، أو صفر."""
+    found = DEFAULT_INFO.search(err)
+    return int(found.group(1)) if found else 0
+
+
+def without_default_info(err):
+    """التقرير بلا سطر «معلومة» الافتراضي وما تحته (ما يبقى: الخانات والقيم المُدارة والإنذارات)."""
+    return DEFAULT_INFO.sub("", err)
+
+
+class StringValueTests(unittest.TestCase):
+    """النص شريحة لا تملك (0.7.0): كل مصدر للنصوص يعمل كما كان، ووضع الكشف لا يغيّر الناتج."""
+
+    def test_every_string_source_works_the_same_with_and_without_debug_mem(self):
         plain = run_source(ALL_STRING_SOURCES, stdin="سطر مُدخل\n".encode("utf-8"))
         checked = run_source(ALL_STRING_SOURCES, "--debug-mem", stdin="سطر مُدخل\n".encode("utf-8"))
         self.assertEqual((plain[0], plain[2]), (0, ""))
         self.assertNotIn(INTERNAL, checked[2])
         self.assertEqual(checked[:2], plain[:2])
         self.assertIn("حرفيّ|حرفيّ و121.5صوابح|رفي|ا-ب-ج|ا+ب+ج|سطر مُدخل|حرفيّ|ا+ب+ج|سطر مُدخل|ج", plain[1])
+        # ما لم يُحرَّر من النصوص معلومة وحدها: لا خانة ولا قيمة مُدارة باقية
+        self.assertEqual(without_default_info(checked[2]), "")
+        self.assertGreater(default_blocks(checked[2]), 0)
 
     def test_generated_code_never_calls_strdup_itself(self):
         source = ALL_STRING_SOURCES.replace('خارجي داله انسخ_سي(ن نص) نص_مملوك باسم "strdup"\n', "").replace(
@@ -90,39 +110,28 @@ class StringSourceInventoryTests(unittest.TestCase):
         code, _, err, ir_text = run_source(source, "--emit-ir", stdin=b"x\n")
         self.assertEqual((code, err), (0, ""))
         self.assertNotIn("strdup", ir_text)
-        # الحرفيّ ثابت برأس خالد، لا نسخة على الكومة
-        self.assertIn("@\"str_lit_0\" = internal global {i64, i64, [", ir_text)
+        # الحرفيّ بايتات ثابتة في الصورة، لا نسخة على الكومة ولا رأس
+        self.assertIn('@"str_lit_0" = internal constant [', ir_text)
 
-    def test_debug_check_catches_a_source_that_skips_the_creation_function(self):
-        program = 'س = "مرحبا بالعالم"\nاطبع(قص(س, 0, 3))\n'
-        self.assertEqual(run_source(program, "--debug-mem")[:2], (0, "مرح\n"))
-        literal_from_pool = ("codegen.CodeGenerator.str_literal = "
-                             "lambda self, text: self.string_pool.get_global_string_ptr(self.builder, text)")
-        code, _, err, _ = run_source(program, "--debug-mem", mutate=literal_from_pool)
-        self.assertEqual(code, 1)
-        self.assertIn(INTERNAL + "] سطر 1: نص بلا رأس", err)
-        raw_slice = (
-            "def raw(cg, b, src, n):\n"
-            "    buf = b.call(cg.malloc_fn, [b.add(n, runtime_lib.I64(1))])\n"
-            "    b.call(runtime_lib._c(cg, 'memcpy'), [buf, src, n])\n"
-            "    b.store(runtime_lib.I8(0), b.gep(buf, [n]))\n"
-            "    return buf\n"
-            "runtime_lib._copy_bytes = raw")
-        code, _, err, _ = run_source(program, "--debug-mem", mutate=raw_slice)
-        self.assertEqual(code, 1)
-        self.assertIn(INTERNAL + "] سطر 2: نص بلا رأس", err)
+    def test_freeing_a_string_returns_its_buffer(self):
+        loop = 'مج = 0\nلكل ع في مدى(0, 1000):\n    ن = نص(ع) + "-"\n    مج += طول(ن)\n{free}اطبع(مج)\n'
+        kept = run_source(loop.format(free=""), "--debug-mem")
+        freed = run_source(loop.format(free="    حرر(ن)\n"), "--debug-mem")
+        self.assertEqual((kept[:2], freed[:2]), ((0, "3890\n"), (0, "3890\n")))
+        self.assertEqual(default_blocks(kept[2]), 1000)          # مخزن واحد لكل دمج (نص(ع) يُكتب فيه مباشرة)
+        self.assertEqual(default_blocks(freed[2]), 0)
+        self.assertEqual(run_source(loop.format(free="    حرر(ن)\n"))[1:3], ("3890\n", ""))
 
-    def test_stored_length_is_checked_against_content(self):
-        wrong_length = (
-            "def copy(cg, b, src, n):\n"
-            "    buf = b.call(cg.runtime('str_alloc'), [b.add(n, runtime_lib.I64(2))])\n"
-            "    b.call(runtime_lib._c(cg, 'memcpy'), [buf, src, n])\n"
-            "    b.store(runtime_lib.I8(0), b.gep(buf, [n]))\n"
-            "    return buf\n"
-            "runtime_lib._copy_bytes = copy")
-        code, _, err, _ = run_source('اطبع(قص("مرحبا", 0, 2))\n', "--debug-mem", mutate=wrong_length)
-        self.assertEqual(code, 1)
-        self.assertIn("طول النص المخزَّن لا يطابق محتواه", err)
+    def test_freeing_a_string_without_its_own_buffer_is_a_runtime_error(self):
+        for program, message in (
+                ('س = "حرفيّ"\nحرر(س)\n', "تحرير نص لا يملك مخزناً"),
+                ('س = "ا" + نص(1)\nحرر(س)\nحرر(س)\n', "تحرير نص لا يملك مخزناً"),     # صار لاشيء بعد الأول
+                ('س = "ا" + نص(1)\nب = س\nحرر(س)\nحرر(ب)\n', "تحرير مزدوج")):
+            with self.subTest(program=program):
+                options = ("--debug-mem",) if message == "تحرير مزدوج" else ()
+                code, _, err, _ = run_source(program, *options)
+                self.assertEqual(code, 3, err)
+                self.assertIn(message, err)
 
 
 class ManagedValueDetectorTests(unittest.TestCase):
@@ -153,15 +162,15 @@ class ManagedValueDetectorTests(unittest.TestCase):
         # ما بقي حياً يُبلَّغ عنه مع --debug-mem دائماً؛ وسطر «حُرّرت كلها» مع MEEM_RC_REPORT وحده
         self.assertEqual(run_source(self.PROGRAM, "--debug-mem")[2], run_source(self.PROGRAM, report=True)[2])
         self.assertEqual(run_source(self.PROGRAM)[1:3], ("211\n", ""))
-        clean = 'ق = [1, 2]\nن = "ا" + نص(طول(ق))\nاطبع(ن)\n'
+        clean = 'ق = [1, 2]\nن = "ا" + نص(طول(ق))\nاطبع(ن)\nحرر(ن)\n'
         self.assertEqual(run_source(clean, "--debug-mem")[1:3], ("ا2\n", ""))
 
     def test_program_without_managed_values_reports_nothing(self):
         self.assertEqual(run_source("س = 5\nاطبع(س * 2)\n", report=True)[1:3], ("10\n", ""))
 
     def test_all_freed_is_one_line(self):
-        code, out, err, _ = run_source('ق = [1, 2]\nن = "ا" + نص(طول(ق))\nاطبع(ن)\n', report=True)
-        self.assertEqual((code, out, err), (0, "ا2\n", "[ذاكرة] كل القيم المُدارة حُرّرت (عددها 3).\n"))
+        code, out, err, _ = run_source('ق = [1, 2]\nن = "ا" + نص(طول(ق))\nاطبع(ن)\nحرر(ن)\n', report=True)
+        self.assertEqual((code, out, err), (0, "ا2\n", "[ذاكرة] كل القيم المُدارة حُرّرت (عددها 1).\n"))
 
 
 class OwnershipTableTests(unittest.TestCase):
@@ -264,7 +273,7 @@ class ReferenceCountingTests(unittest.TestCase):
                    'ن = عقدة("ا" + نص(1))\nاضف(ن.ابناء, ن)\nاطبع(طول(ن.ابناء))\n')
         code, out, err, _ = run_source(program, report=True)
         self.assertEqual((code, out), (0, "1\n"))
-        self.assertIn("قيم مُدارة لم تُحرَّر: 2 من 3 (نصوص 1، قوائم 1، قواميس 0)", err)
+        self.assertIn("قيم مُدارة لم تُحرَّر: 1 من 1 (نصوص 0، قوائم 1، قواميس 0)", err)
         self.assertIn("سطر 4: قائمة × 1", err)
 
     def test_deeply_nested_containers_are_freed_without_recursion(self):
@@ -275,81 +284,84 @@ class ReferenceCountingTests(unittest.TestCase):
         code, out, err, _ = run_source(program)
         self.assertEqual((code, out, err), (0, "تم\n", ""))
 
-    # ------------------------------------------------------------ الإلحاق في المكان (4هـ)
+    # ------------------------------------------------------------ الإلحاق في المكان (بلا عدّ، 0.7.0)
 
-    CREATED = re.compile(r"كل القيم المُدارة حُرّرت \(عددها (\d+)\)")
-
-    def created(self, program):
-        code, out, err, _ = run_source(program, report=True)
+    def buffers(self, program):
+        """(عدد مخازن النصوص التي بقيت من الافتراضي، الناتج) مع --debug-mem: كل مخزن أُنشئ يبقى ما لم يُحرَّر."""
+        code, out, err, _ = run_source(program, "--debug-mem")
         self.assertEqual(code, 0, err)
-        return int(self.CREATED.search(err).group(1)), out
+        self.assertNotIn(INTERNAL, err)
+        return default_blocks(err), out
 
     def test_append_reuses_the_string_when_nothing_else_holds_it(self):
         loop = 'ن = "" + نص(0)\nلكل ع في مدى(0, 500):\n    ن = ن + "ا"\nاطبع(طول(ن))\n'
-        count, out = self.created(loop)
+        count, out = self.buffers(loop)
         self.assertEqual(out, "501\n")
-        self.assertEqual(count, 2)                  # نص(0) ثم نص واحد كبر في مكانه، لا خمسمئة نسخة
+        self.assertLess(count, 12)                  # المخزن يتضاعف عند الامتلاء: مخازن قليلة، لا خمسمئة نسخة
 
     def test_append_copies_when_the_string_has_another_holder(self):
-        shared = 'ن = "ا" + نص(1)\nب = ن\nن = ن + "ج"\nاطبع(ب, " ", ن)\n'
-        count, out = self.created(shared)
-        self.assertEqual(out, "ا1 ا1ج\n")           # الحامل الآخر لا يرى الإلحاق
-        self.assertEqual(count, 3)                  # نص(1)، ثم «ا1»، ثم نسخة جديدة للإلحاق
+        # الإلحاق في المكان لا يمسّ ما يراه نص آخر في المخزن نفسه؛ ونص لا ينتهي حيث ينتهي المخزن ينسخ
+        shared = 'ن = "ا" + نص(1)\nب = ن\nن = ن + "ج"\nب = ب + "د"\nاطبع(ب, " ", ن)\n'
+        count, out = self.buffers(shared)
+        self.assertEqual(out, "ا1د ا1ج\n")
+        self.assertEqual(count, 3)                  # «ا1» (نص(1) يُكتب فيه مباشرة)، المخزن الأكبر لـ ن، ثم نسخة لـ ب
 
     def test_append_never_touches_a_string_that_was_passed_to_c(self):
         """
-        مؤشر داخلي عند C: نص مُرِّر لدالة C قد تحتفظ بعنوان بايتاته، فلا يُوسَّع في مكانه بعدها (لا تتغير
-        بايتاته ولا تُنقل): الإلحاق ينشئ نصاً جديداً كما لو كان للنص حامل آخر.
+        نص مُرِّر لدالة C قد تحتفظ بعنوان بايتاته: لا يُلحق به في مكانه بعدها (لا يُكتب فوق صفره المنهي): الإلحاق
+        ينشئ مخزناً جديداً كما لو كان للنص حامل آخر.
         """
-        plain = 'س = "ا" + نص(1)\nس = س + "ب"\nاطبع(س)\n'
+        plain = 'س = "ا" + نص(1)\nس = س + "ب"\nس = س + "ج"\nاطبع(س)\n'
         passed = ('خارجي داله طول_سي(ن نص) حجم باسم "strlen"\n'
-                  'س = "ا" + نص(1)\nاطبع(طول_سي(س))\nس = س + "ب"\nاطبع(س)\n')
-        plain_count, plain_out = self.created(plain)
-        passed_count, passed_out = self.created(passed)
-        self.assertEqual((plain_out, passed_out), ("ا1ب\n", "3\nا1ب\n"))
+                  'س = "ا" + نص(1)\nس = س + "ب"\nاطبع(طول_سي(س))\nس = س + "ج"\nاطبع(س)\n')
+        plain_count, plain_out = self.buffers(plain)
+        passed_count, passed_out = self.buffers(passed)
+        self.assertEqual((plain_out, passed_out), ("ا1بج\n", "5\nا1بج\n"))
         self.assertEqual(passed_count, plain_count + 1)
 
     PUTENV = (
         'خارجي داله ضع_في_البيئة(ن نص) عدد32 باسم "putenv"\n'
         'خارجي داله بيئة(اسم نص) نص باسم "getenv"\n'
         'س = "MEEM_INTERIOR_TEST=" + "قيمة" + نص(1)\n'
+        'س = س + "!"\n'                       # مخزن بسعة فائضة: الإلحاق التالي يصلح في مكانه لولا التجميد
         'ضع_في_البيئة(س)\n'               # putenv تحتفظ بالمؤشر نفسه: البيئة تشير إلى بايتات س
         'س = س + "+ملحق"\n'
         'اطبع(بيئة("MEEM_INTERIOR_TEST"), " | ", س)\n'
     )
 
     def test_c_keeps_seeing_the_bytes_it_was_given(self):
-        # في وضع الكشف ذاكرة النص القديم محجورة لا تُعاد، فما تراه C محدَّد: القيمة كما أُعطيتها
-        code, out, err, _ = run_source(self.PUTENV, "--debug-mem")
-        self.assertEqual((code, out), (0, "قيمة1 | MEEM_INTERIOR_TEST=قيمة1+ملحق\n"), err)
+        for options in ((), ("--debug-mem",)):
+            with self.subTest(options=options):
+                code, out, err, _ = run_source(self.PUTENV, *options)
+                self.assertEqual((code, out), (0, "قيمة1! | MEEM_INTERIOR_TEST=قيمة1!+ملحق\n"), err)
 
     def test_without_the_mark_c_would_see_the_appended_bytes(self):
-        # الخطأ المزروع: التعليم معطَّل، فيُلحق في المكان وتتغير البايتات التي تحتفظ بها C
+        # الخطأ المزروع: التجميد معطَّل، فيُلحق في المكان وتتغير البايتات التي تحتفظ بها C
         unmarked = ("def no_mark(cg):\n"
-                    "    f = runtime_lib.FnBuilder(cg, '_str_foreign', runtime_lib.VOID, [runtime_lib.I8P])\n"
+                    "    f = runtime_lib.FnBuilder(cg, '_str_foreign', runtime_lib.VOID, [runtime_lib.STR_TYPE])\n"
                     "    f.b.ret_void()\n"
                     "    return f.fn\n"
                     "runtime_lib.RUNTIME_BUILDERS['str_foreign'] = no_mark")
-        code, out, _, _ = run_source(self.PUTENV, "--debug-mem", mutate=unmarked)
+        code, out, _, _ = run_source(self.PUTENV, mutate=unmarked)
         self.assertEqual(code, 0)
-        self.assertNotEqual(out, "قيمة1 | MEEM_INTERIOR_TEST=قيمة1+ملحق\n")
+        self.assertNotEqual(out, "قيمة1! | MEEM_INTERIOR_TEST=قيمة1!+ملحق\n")
 
     def test_append_reads_the_variable_before_a_call_that_reassigns_it(self):
         program = ('ن = "اصل" + نص(1)\n'
                    'داله يغيّر() نص:\n    عام ن\n    ن = "تغيّر"\n    ارجع "+ذيل"\n'
                    'ن = ن + يغيّر()\nاطبع(ن)\n'
                    'م = "م" + نص(2)\nم = م + م + "!"\nاطبع(م)\n')
-        count, out = self.created(program)
+        _count, out = self.buffers(program)
         self.assertEqual(out, "اصل1+ذيل\nم2م2!\n")
 
     def test_compound_append_is_the_in_place_append(self):
-        """س += ذيل اختصار لـ س = س + ذيل بالمسار نفسه: خمسمئة إلحاق تكبّر نصاً واحداً، ولا يبقى شيء حياً."""
+        """س += ذيل اختصار لـ س = س + ذيل بالمسار نفسه: خمسمئة إلحاق في مخازن قليلة."""
         loop = 'ن = "" + نص(0)\nلكل ع في مدى(0, 500):\n    ن += "ا"\nاطبع(طول(ن))\n'
         long_form = loop.replace('ن += "ا"', 'ن = ن + "ا"')
-        self.assertEqual(self.created(loop), self.created(long_form))
-        self.assertEqual(self.created(loop), (2, "501\n"))
+        self.assertEqual(self.buffers(loop), self.buffers(long_form))
+        self.assertEqual(self.buffers(loop)[1], "501\n")
 
-    def test_compound_append_everywhere_leaves_nothing_alive(self):
+    def test_compound_append_everywhere_leaves_no_managed_value_alive(self):
         program = (
             'هيكل بطاقة:\n    اسم نص\n'
             'عام_ن = "ع" + نص(0)\n'
@@ -364,40 +376,32 @@ class ReferenceCountingTests(unittest.TestCase):
             'اطبع(ب, " ", ن, " ", عام_ن, " ", ق, " ", د, " ", بط.اسم, " ", محتوى(خ), " ", محلي(ب))\n'
             'حرر(خ)\n'
         )
-        count, out = self.created(program)
-        self.assertEqual(out, "ا1 ا1با1ب ع0+ذيل [x11, y] {م: قيمة2!} اسم3-x11 خانة4+ ا1!ا1!\n")
-
-    def test_plus_appends_in_place_like_two_dots(self):
-        loop = 'ن = "" + نص(0)\nلكل ع في مدى(0, 500):\n    ن = ن + "ا"\nاطبع(طول(ن))\n'
-        count, out = self.created(loop)
-        self.assertEqual((out, count), ("501\n", 2))
-
-    def test_released_string_is_really_freed(self):
-        # مئة ألف نص مؤقت: الحيّ عند النهاية صفر، وما أُنشئ مئات الآلاف
-        program = 'مج = 0\nلكل ع في مدى(0, 100000):\n    ن = نص(ع) + "-"\n    مج += طول(ن)\nاطبع(مج)\n'
         code, out, err, _ = run_source(program, report=True)
-        self.assertEqual((code, out), (0, "588890\n"))
-        self.assertRegex(err, r"كل القيم المُدارة حُرّرت \(عددها 200000\)")
+        self.assertEqual((code, out), (0, "ا1 ا1با1ب ع0+ذيل [x11, y] {م: قيمة2!} اسم3-x11 خانة4+ ا1!ا1!\n"), err)
+        self.assertRegex(without_default_info(err), r"^\[ذاكرة\] كل الخانات حُرّرت \(عددها 1\)\.\n"
+                                                    r"\[ذاكرة\] كل القيم المُدارة حُرّرت \(عددها \d+\)\.\n$")
 
     def test_over_release_is_caught_in_debug_mode(self):
-        # خطأ مزروع: الإسناد لا يأخذ مرجعاً لما يخزّنه، فيُتخلى عن النص مرتين
+        # خطأ مزروع: الإسناد لا يأخذ مرجعاً لما يخزّنه، فيُتخلى عن القائمة مرتين
         broken = (
             "def assign(self, val, vtype, ptr):\n"
             "    old = self.builder.load(ptr)\n"
             "    self.store_typed(val, vtype, ptr)\n"
-            "    self.builder.call(self.runtime('str_release'), [old])\n"
+            "    if self.has_managed(vtype) and not self.is_aggregate(vtype):\n"
+            "        self.builder.call(self.runtime('box_release'),\n"
+            "                          [self.builder.bitcast(old, codegen.I8P), self.box_free_fn(vtype)])\n"
             "codegen.CodeGenerator.assign = assign")
-        program = 'س = "ا" + نص(1)\nص = س\nس = "ب" + نص(2)\nاطبع(ص)\n'
-        self.assertEqual(run_source(program, "--debug-mem")[:2], (0, "ا1\n"))
+        program = 'س = [1] + []\nص = س\nس = [2]\nاطبع(ص)\n'.replace(" + []", "")
+        self.assertEqual(run_source(program, "--debug-mem")[:2], (0, "[1]\n"))
         code, _, err, _ = run_source(program, "--debug-mem", mutate=broken)
         self.assertEqual(code, 1)
         self.assertIn(INTERNAL, err)
 
     def test_missing_release_is_reported_as_a_leak(self):
         broken = "codegen.CodeGenerator.flush_temps = lambda self, temps, clear=True: temps.clear() if clear else None"
-        code, _, err, _ = run_source('اطبع(طول("ا" + نص(1)))\n', report=True, mutate=broken)
+        code, _, err, _ = run_source('اطبع(طول(نسخ([1, 2])))\n', report=True, mutate=broken)
         self.assertEqual(code, 0)
-        self.assertIn("قيم مُدارة لم تُحرَّر: 2 من 2 (نصوص 2", err)
+        self.assertIn("قيم مُدارة لم تُحرَّر: 2 من 2 (نصوص 0، قوائم 2", err)
 
     # ------------------------------------------------------------ القاموس: الشواهد وعدّ المراجع
 
@@ -422,6 +426,7 @@ class ReferenceCountingTests(unittest.TestCase):
                     for name, value in saved.items():
                         os.environ.pop(name, None) if value is None else os.environ.__setitem__(name, value)
                 self.assertEqual((code, out), (0, "40 [ق1] [ج]\n"))
+                err = without_default_info(err)          # مفاتيح نصية مؤقتة من الافتراضي: معلومة لا تُعدّ
                 self.assertRegex(err, r"^\[ذاكرة\] كل القيم المُدارة حُرّرت \(عددها \d+\)\.\n$")
                 counts.add(err)
         self.assertEqual(len(counts), 1, "عدد القيم المُدارة المنشأة يختلف بين أوضاع القاموس")
@@ -430,16 +435,18 @@ class ReferenceCountingTests(unittest.TestCase):
         broken = "from my_compiler import dict_impl\ndict_impl.PLANTED_FAULT = 'leak'"
         code, out, err, _ = run_source(self.DICT_CHURN, report=True, mutate=broken)
         self.assertEqual((code, out), (0, "40 [ق1] [ج]\n"))
-        # عشرون مفتاحاً محذوفاً: لكلٍّ نص المفتاح وقائمته والنص الذي فيها
-        self.assertIn("قيم مُدارة لم تُحرَّر: 60 من", err)
+        # عشرون مفتاحاً محذوفاً: لكلٍّ قائمته (النصوص لا تُعدّ منذ 0.7.0)
+        self.assertIn("قيم مُدارة لم تُحرَّر: 20 من", err)
 
     def test_dict_free_that_releases_deleted_entries_again_is_caught(self):
         broken = "from my_compiler import dict_impl\ndict_impl.PLANTED_FAULT = 'double'"
         # اثنا عشر مفتاحاً: فوق عتبة القاموس الصغير، فالحذف يترك شاهداً
         program = ('ق قاموس[نص, عدد] = {}\nلكل ع في مدى(0, 12):\n    ق["ا" + نص(ع)] = ع\n'
                    'احذف(ق, "ا1")\nاطبع(طول(ق))\n')
-        self.assertEqual(run_source(program, "--debug-mem")[:3], (0, "11\n", ""))
-        code, _, err, _ = run_source(program, "--debug-mem", mutate=broken)
+        clean = run_source(program, "--debug-mem")
+        self.assertEqual((clean[:2], without_default_info(clean[2])), ((0, "11\n"), ""))
+        # القاموس يُعاد عند النهاية (التقرير): المحذوف تُعاد نسخة مفتاحه مرة ثانية فيكشفها وضع الكشف
+        code, _, err, _ = run_source(program, report=True, mutate=broken)
         self.assertEqual(code, 1)
         self.assertIn(INTERNAL, err)
 
@@ -475,7 +482,7 @@ class ReferenceCountingTests(unittest.TestCase):
                     for name, value in saved.items():
                         os.environ.pop(name, None) if value is None else os.environ.__setitem__(name, value)
                 self.assertEqual((code, out), (0, "10 36 36\n10\n"))
-                self.assertRegex(err, r"^\[ذاكرة\] كل القيم المُدارة حُرّرت \(عددها \d+\)\.\n$")
+                self.assertRegex(without_default_info(err), r"^\[ذاكرة\] كل القيم المُدارة حُرّرت \(عددها \d+\)\.\n$")
 
 
 if __name__ == "__main__":

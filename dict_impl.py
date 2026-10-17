@@ -121,7 +121,7 @@ def hash_str_fn(cg):
 
 def emit_hash(cg, b, key, key_t):
     if key_t == "str":
-        return b.call(hash_str_fn(cg), [key])
+        return b.call(hash_str_fn(cg), [cg.str_cstr(key, b)])
     wide = key if key.type == I64 else b.zext(key, I64)
     return b.call(hash_int_fn(cg), [wide])
 
@@ -244,7 +244,7 @@ def build_helpers(cg, key_t, val_t, tag):
 
     def key_equal(b, stored, key):
         if key_t == "str":
-            return b.icmp_signed("==", b.call(cg.strcmp, [stored, key]), I32(0))
+            return b.icmp_signed("==", b.call(cg.strcmp, [cg.str_cstr(stored, b), cg.str_cstr(key, b)]), I32(0))
         return b.icmp_unsigned("==", stored, key)
 
     # ---------------- موضع مفتاح: رقم مدخله أو -1. مع جدول الفهارس يكتب في probe زوجاً: [0] الخانة التي انتهى عندها
@@ -386,6 +386,9 @@ def build_helpers(cg, key_t, val_t, tag):
         at = b.zext(used, I64)
         key_slot = b.gep(b.load(_field(b, h, F_KEYS)), [at])
         val_slot = b.gep(b.load(_field(b, h, F_VALS)), [at])
+        if key_t == "str":
+            # القاموس ينسخ مفتاحه النصي (القرار 3): لا يتبع عمر نص قد يحرره صاحبه
+            key = cg.fresh_str(b.call(cg.runtime("str_dup"), [cg.str_cstr(key, b)]), b)
         b.store(key, key_slot)
         b.store(val, val_slot)
         cg.emit_retain_slot(b, key_slot, key_t)
@@ -426,6 +429,8 @@ def build_helpers(cg, key_t, val_t, tag):
         f.if_(b.icmp_signed("<", entry, I64(0)), lambda: b.ret(I1(0)))
         keys = b.load(_field(b, h, F_KEYS))
         vals = b.load(_field(b, h, F_VALS))
+        if key_t == "str":
+            cg.str_free_buffer(b, b.load(b.gep(keys, [entry])))     # نسخة القاموس من المفتاح
         if planted_fault() != "leak":
             cg.emit_release_slot(b, b.gep(keys, [entry]), key_t)
             cg.emit_release_slot(b, b.gep(vals, [entry]), val_t)

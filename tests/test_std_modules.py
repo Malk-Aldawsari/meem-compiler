@@ -16,6 +16,7 @@ import time
 import unittest
 
 from .. import build
+from .test_memory import without_default_info
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MASK = (1 << 64) - 1
@@ -207,7 +208,9 @@ class StdModuleTests(unittest.TestCase):
                     os.remove(os.path.join(self.tmp.name, name))
 
         expected = (0, "خطاء\n16 صواب خطاء 0\nسطر أول\nسطر ثانٍ\nبديل\n", "")
-        self.assertEqual(self.direct(program, "--debug-mem"), expected)
+        code, out, err = self.direct(program, "--debug-mem")
+        # النصوص التي قرأتها الوحدة من الافتراضي ولم تُحرَّر: معلومة، لا خانة ولا قيمة مُدارة باقية (0.7.0)
+        self.assertEqual((code, out, without_default_info(err)), expected)
         with open(os.path.join(self.tmp.name, "جديد.txt"), encoding="utf-8") as f:
             self.assertEqual(f.read(), "بديل")
         clean()
@@ -319,7 +322,7 @@ class StdModuleTests(unittest.TestCase):
         self.env["متغير_ميم"] = "قيمة"
         code, out, err = self.direct(program, "--no-ffi", "--debug-mem")
         self.assertEqual((code, out), (0, "6 قيمة\n"))
-        self.assertRegex(err, r"^\[ذاكرة\] كل القيم المُدارة حُرّرت \(عددها \d+\)\.\n$")
+        self.assertRegex(without_default_info(err), r"^\[ذاكرة\] كل القيم المُدارة حُرّرت \(عددها \d+\)\.\n$")
 
     def test_internal_intrinsics_are_not_visible_to_user_programs(self):
         for call in ("_نظام_وسائط()", "_عشوائي_بين(1, 2)", '_نص_نسق(1.5, 2)', "_نظام_ساعة(صواب)"):

@@ -2,6 +2,9 @@
 
 import llvmlite.ir as ir
 
+# قيمة النص (انظر get_llvm_type): { i8* البايتات، i64 الطول بالبايتات، i8* المالك }
+STR_TYPE = ir.LiteralStructType([ir.IntType(8).as_pointer(), ir.IntType(64), ir.IntType(8).as_pointer()])
+
 I32 = ir.IntType(32)
 
 
@@ -81,7 +84,9 @@ def get_llvm_type(vtype):
     elif vtype == 'float':
         return ir.DoubleType()
     elif vtype == 'str':
-        return ir.PointerType(ir.IntType(8))
+        # النص شريحة لا تملك (0.7.0، docs/manual-memory.md): { البايتات، طولها، المالك } بالقيمة. المالك بداية مخزن
+        # النص الذي فيه البايتات (رأسه { السعة، المستعمل }) أو لاشيء لنص حرفيّ ونص لا يُلحق به في مكانه.
+        return STR_TYPE
     elif vtype == 'bool':
         return ir.IntType(1)
     elif vtype == 'char':

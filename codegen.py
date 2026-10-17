@@ -33,7 +33,7 @@ from .ast_nodes import (
 from .diagnostics import (
     CompilerError, PHASE_CODEGEN, PHASE_INTERNAL, MAX_SNIPPET_WIDTH, did_you_mean, display_names,
 )
-from .values import get_llvm_type, StringPool, create_utf8_encode_func, dict_header_type, STRUCT_LLVM_TYPES
+from .values import get_llvm_type, StringPool, create_utf8_encode_func, dict_header_type, STRUCT_LLVM_TYPES, STR_TYPE
 from .symbol_table import SymbolTable
 from . import target_os
 from . import lowlevel              # noqa: F401  (يسجّل مدمجات الطبقة المنخفضة)
@@ -41,14 +41,14 @@ from . import dict_impl
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from . import allocators
 from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer, struct_display, SIZED_TYPES, is_sized, value_type, is_slice
-from .builtin_funcs import resolve_builtin, is_range_call
+from .builtin_funcs import resolve_builtin, is_range_call, BUILTINS
 from .runtime_lib import (
     RUNTIME_BUILDERS, FLOAT_TEXT_SIZE, PARSE_INVALID, PARSE_OVERFLOW, build_copy_fn, emit_new_list,
     RC_IMMORTAL, RC_HEAD_STR, RC_HEAD_BOX, RC_KIND_STR, RC_KIND_LIST, RC_KIND_DICT, RC_KIND_NAMES,
     RC_DEBUG, RC_DEBUG_BYTES, RC_MAGIC_LIVE, RC_MAGIC_DEAD, rc_alloc, rc_slot, str_len_slot, str_byte_len,
     rc_debug_header, FnBuilder, compile_fast, build_box_free, box_free_key, emit_str_retain, emit_str_release, emit_box_retain,
     emit_box_release,
-    needs_deep_copy,
+    needs_deep_copy, make_str, fresh_str, STR_BUF_HEAD, _rc_internal_error,
 )
 
 # أقصى عمق تداخل يتبعه نسخ() قبل خطأ «بنية دائرية» (عمق العودية نفسه يحرسه حارس المكدس)
@@ -200,7 +200,8 @@ STATEMENT_NODES = (
     StructDefNode, StructFieldNode, FuncDefNode, ReturnNode, ExternFuncNode, ImportNode, DeferNode, UnsafeBlockNode,
 )
 # أصناف القيم التي يُعدّ لها
-MANAGED_KINDS = ("str", "list", "dict")
+# النص لا يُعدّ منذ 0.7.0 (شريحة لا تملك، values.STR_TYPE)؛ القائمة والقاموس حتى ترحيلهما
+MANAGED_KINDS = ("list", "dict")
 
 
 class Frame:
@@ -593,12 +594,62 @@ class CodeGenerator:
         self.emit_runtime_error_if(I1(1), node, message, args)
 
     def require_str(self, val, node):
-        """النص لاشيء (مؤشر فارغ) لا يصلح لدوال النصوص والمقارنة: خطأ تشغيل بدل الانهيار."""
-        is_null = self.builder.icmp_unsigned("==", val, ir.Constant(I8P, None))
+        """
+        النص لاشيء لا يصلح لدوال النصوص والمقارنة: خطأ تشغيل بدل الانهيار. يرجع نص C منتهياً بصفر (i8*) لدوال
+        وقت التشغيل التي تعمل على نصوص C (str_cstr: بايتات النص نفسها في الغالب، أو نسخة).
+        """
+        is_null = self.builder.icmp_unsigned("==", self.builder.extract_value(val, 0), ir.Constant(I8P, None))
         self.emit_runtime_error_if(
             is_null, node, "لا يمكن استخدام نص قيمته لاشيء هنا (تحقق منه أولاً: س != لاشيء)",
         )
-        return val
+        return self.str_cstr(val)
+
+    # ---------------------------------------------------------------- قيمة النص (0.7.0)
+    STR_NULL = ir.Constant(STR_TYPE, None)          # النص لاشيء: { لاشيء، 0، لاشيء }
+
+    def str_cstr(self, val, b=None):
+        """نص C لقيمة نص (لاشيء يبقى مؤشراً فارغاً)."""
+        b = b or self.builder
+        return b.call(self.runtime("str_cstr"), [b.extract_value(val, 0), b.extract_value(val, 1)])
+
+    def fresh_str(self, text, b=None):
+        """قيمة النص لبايتات مخزن جديد رجعت من _str_alloc (أو دالة تبني عليها)؛ المؤشر الفارغ يصير لاشيء."""
+        b = b or self.builder
+        null = ir.Constant(I8P, None)
+        # الفرع الفارغ لا يُقرأ رأسه: نص لاشيء من مؤشر فارغ، وإلا القيمة من رأس المخزن
+        start_bb = b.block
+        fn = start_bb.function
+        known_bb, done_bb = fn.append_basic_block("str_fresh"), fn.append_basic_block("str_fresh_done")
+        b.cbranch(b.icmp_unsigned("==", text, null), done_bb, known_bb)
+        b.position_at_end(known_bb)
+        value = fresh_str(b, text)
+        after_bb = b.block
+        b.branch(done_bb)
+        b.position_at_end(done_bb)
+        phi = b.phi(STR_TYPE, name="text")
+        phi.add_incoming(self.STR_NULL, start_bb)
+        phi.add_incoming(value, after_bb)
+        return phi
+
+    def str_free_buffer(self, b, val):
+        """يعيد مخزن نص إلى المخصص الافتراضي إن كان له مخزن (القاموس ونسخ مفاتيحه، وحرر(نص))."""
+        owner = b.extract_value(val, 2)
+        fn = b.block.function
+        free_bb, done_bb = fn.append_basic_block("str_free"), fn.append_basic_block("str_free_done")
+        b.cbranch(b.icmp_unsigned("==", owner, ir.Constant(I8P, None)), done_bb, free_bb)
+        b.position_at_end(free_bb)
+        if self.debug_mem:
+            # مخزن داخلي (نسخة مفتاح القاموس) يُحرَّر مرتين: خطأ في المجمّع نفسه، يكشفه وضع الكشف
+            runtime = self.allocators()
+            status = b.call(runtime.function("free"), [runtime.default_value(), owner, I32(0), ir.Constant(I8P, None)])
+            bad_bb = fn.append_basic_block("str_free_bad")
+            b.cbranch(b.icmp_unsigned("!=", status, I32(0)), bad_bb, done_bb)
+            b.position_at_end(bad_bb)
+            _rc_internal_error(self, b, "مخزن نص داخلي يُحرَّر مرتين أو بمخصص آخر")
+        else:
+            b.call(self.extern("free", ir.FunctionType(VOID, [I8P])), [owner])
+            b.branch(done_bb)
+        b.position_at_end(done_bb)
 
     # ===================================================================
     #  أدوات الأنواع والتخزين
@@ -747,13 +798,13 @@ class CodeGenerator:
         if from_t == "int" and to_t == "float":
             return self.builder.sitofp(val, DOUBLE)
         if from_t == "none" and to_t == "str":
-            return val
+            return self.STR_NULL
         if from_t == "none" and to_t == "rawptr":
             return val
         if from_t == "none" and is_pointer(to_t):
             return ir.Constant(get_llvm_type(to_t), None)      # لاشيء: المؤشر الفارغ بنوع المؤشر
         if from_t == "str" and to_t == "none":
-            return val
+            return self.builder.extract_value(val, 0)
         raise self.error(
             f"لا يمكن تحويل النوع '{type_to_arabic(from_t)}' إلى '{type_to_arabic(to_t)}'", node,
         )
@@ -908,6 +959,8 @@ class CodeGenerator:
         يسجّل قيمة مملوكة (+1) في مؤقتات الجملة الجارية: يُتخلى عنها عند نهايتها. موضعها مصفَّر عند
         دخول الدالة وبعد كل تخلٍّ، فمسار لم يُنشئها لا يتخلى عن شيء. يرجع القيمة (للمركّبة: موضعها).
         """
+        if not self.has_managed(vtype):
+            return val                  # لا عدّ لهذا النوع (النص منذ 0.7.0): لا مؤقت يُتخلى عنه
         frame = self.frame
         if not frame.temp_frames:
             frame.temp_frames.append([])
@@ -1261,15 +1314,16 @@ class CodeGenerator:
         """
         literal = self._str_literals.get(text)
         if literal is None:
+            # بايتات ثابتة منتهية بصفر، والقيمة { البايتات، طولها، لاشيء }: النص الحرفيّ لا يُلحق به ولا يُحرَّر
             encoded = text.encode("utf-8")
             body_ty = ir.ArrayType(I8, len(encoded) + 1)
-            literal_ty = ir.LiteralStructType([I64, I64, body_ty])
-            literal = ir.GlobalVariable(self.module, literal_ty, name=f"str_lit_{len(self._str_literals)}")
-            literal.linkage = "internal"     # ليس ثابتاً: عدّاده يُزاد ويُنقص (ولا يبلغ الصفر)
-            literal.initializer = ir.Constant(literal_ty, [
-                I64(len(encoded)), I64(RC_IMMORTAL), ir.Constant(body_ty, bytearray(encoded + b"\0"))])
-            self._str_literals[text] = literal
-        return literal.gep([I32(0), I32(2), I32(0)])
+            body = ir.GlobalVariable(self.module, body_ty, name=f"str_lit_{len(self._str_literals)}")
+            body.linkage = "internal"
+            body.global_constant = True
+            body.initializer = ir.Constant(body_ty, bytearray(encoded + b"\0"))
+            literal = self._str_literals[text] = ir.Constant(STR_TYPE, [
+                body.gep([I32(0), I32(0)]), I64(len(encoded)), ir.Constant(I8P, None)])
+        return literal
 
     def rc_debug_globals(self):
         """
@@ -1389,10 +1443,15 @@ class CodeGenerator:
         return ptr
 
     def printable_str(self, val):
-        """النص لاشيء يُعرض «لاشيء» في الطباعة والدمج (بدل ما تطبعه مكتبة C لمؤشر فارغ)."""
+        """
+        (بايتات النص، طولها) للطباعة والدمج: النص لاشيء يُعرض «لاشيء» (بدل ما تطبعه مكتبة C لمؤشر فارغ).
+        """
         b = self.builder
         none_text = self.string_pool.get_global_string_ptr(b, "لاشيء")
-        return b.select(b.icmp_unsigned("==", val, ir.Constant(I8P, None)), none_text, val)
+        data = b.extract_value(val, 0)
+        missing = b.icmp_unsigned("==", data, ir.Constant(I8P, None))
+        return (b.select(missing, none_text, data),
+                b.select(missing, I64(len("لاشيء".encode("utf-8"))), b.extract_value(val, 1)))
 
     def text_pieces(self, parts, node):
         """
@@ -1405,7 +1464,7 @@ class CodeGenerator:
         pieces = []
         for val, vtype in parts:
             if vtype == "str":
-                pieces.append((self.printable_str(val), b.call(self.runtime("str_piece_len"), [val])))
+                pieces.append(self.printable_str(val))
             elif vtype == "int":
                 buf = b.bitcast(self.alloca(ir.ArrayType(I8, 24), name="int_text"), I8P)
                 pieces.append((buf, b.call(self.runtime("int_text"), [val, buf])))
@@ -1436,7 +1495,7 @@ class CodeGenerator:
         pieces, total = self.text_pieces(parts, node)
         buf_ptr = self.builder.call(self.runtime("str_alloc"), [total])
         self.write_pieces(buf_ptr, pieces)
-        return buf_ptr
+        return make_str(self.builder, buf_ptr, total, self.builder.gep(buf_ptr, [I64(-STR_BUF_HEAD)]))
 
     # ===================================================================
     #  الإدخال وتحويل النصوص إلى أعداد
@@ -1538,6 +1597,17 @@ class CodeGenerator:
             return tmp
         return b.call(self.copy_fn(t), [val])
 
+    def concat_part(self, part):
+        """
+        قيمة جزء في دمج نصوص: نص(قيمة مفردة) يُكتب في الدمج مباشرة (عدد، كسر، منطقي، رمز، لاشيء)، بلا مخزن
+        مؤقت لا يُحرَّر (منذ 0.7.0 لا عدّ يعيده).
+        """
+        if (isinstance(part, FuncCallNode) and len(part.args) == 1 and part.qualifier is None
+                and resolve_builtin(part.name, self.symbol_table) is BUILTINS.get("نص")
+                and getattr(part.args[0], "sem_type", None) in ("int", "float", "bool", "char", "none")):
+            return self.eval_expr(part.args[0])
+        return self.eval_expr(part)
+
     def concat_parts(self, node):
         """
         أجزاء تعبير دمج نصوص بترتيب تقييمها، أو None إن لم يكن التعبير دمجاً: '+' على نصين (BinaryOpNode علّق
@@ -1591,10 +1661,17 @@ class CodeGenerator:
 
         if mentions(rest) or (self.has_dangerous_call(rest) and not self.is_private_local(first)):
             return False
-        parts = [self.eval_expr(part) for part in rest]
+        parts = [self.concat_part(part) for part in rest]
         pieces, tail = self.text_pieces(parts, node)
-        target = self.builder.call(self.runtime("str_grow"), [info["ptr"], tail])
-        self.write_pieces(target, pieces)
+        b = self.builder
+        current = b.load(info["ptr"])
+        current = b.select(b.icmp_unsigned("==", b.extract_value(current, 0), ir.Constant(I8P, None)),
+                           self.str_literal(""), current)      # لاشيء يُلحق به كنص فارغ (كما في +)
+        start = b.extract_value(current, 1)
+        longer = b.call(self.runtime("str_append"), [current, tail])
+        data = b.extract_value(longer, 0)
+        self.write_pieces(b.gep(data, [start]), pieces)
+        b.store(longer, info["ptr"])
         return True
 
     def non_null_str(self, val):
@@ -1744,7 +1821,9 @@ class CodeGenerator:
     def dict_key(self, key, key_type, key_t, node):
         """مفتاح جاهز لدوال القاموس: محوَّل إلى نوع المفاتيح، ومفحوص أنه ليس نصاً لاشيء."""
         key = self.coerce(key, key_type, key_t, node)
-        return self.require_str(key, node) if key_t == "str" else key
+        if key_t == "str":
+            self.require_str(key, node)         # فحص لاشيء؛ القاموس يأخذ قيمة النص نفسها
+        return key
 
     def dict_lookup_slot(self, hdr, dict_type, key, key_type, node):
         """يرجع (مؤشر إلى القيمة، نوعها) مع فحص وجود المفتاح وقت التشغيل."""
@@ -1758,7 +1837,7 @@ class CodeGenerator:
 
     def emit_missing_key_error(self, missing, key, key_t, node):
         if key_t == "str":
-            self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", [key])
+            self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", lambda: [self.str_cstr(key)])
         elif key_t == "int":
             self.emit_runtime_error_if(missing, node, "المفتاح %lld غير موجود في القاموس", [key])
         elif key_t == "char":
@@ -1772,7 +1851,9 @@ class CodeGenerator:
 
     def none_compare(self, lv, lt, rv, rt, op):
         def as_i8p(v, t):
-            if t in ("str", "none"):
+            if t == "str":
+                return self.builder.extract_value(v, 0)
+            if t == "none":
                 return v
             if t == "rawptr":
                 return v
@@ -1815,10 +1896,10 @@ class CodeGenerator:
 
         if left_type == "str" and right_type == "str" and op in ("==", "!=", "<", ">", "<=", ">="):
             # الترتيب بترتيب بايتات UTF-8، وهو ترتيب نقاط الترميز نفسه (لا ترتيب معجمي عربي)
-            self.require_str(left_val, node)
-            self.require_str(right_val, node)
+            left_text = self.require_str(left_val, node)
+            right_text = self.require_str(right_val, node)
             b = self.builder
-            cmp_res = b.call(self.strcmp, [left_val, right_val])
+            cmp_res = b.call(self.strcmp, [left_text, right_text])
             return b.icmp_signed(op, cmp_res, I32(0), name="strcmp_tmp"), "bool"
 
         if left_type == right_type and left_type in ("char", "bool") and op in (">", "<", ">=", "<=", "==", "!="):
@@ -1943,11 +2024,13 @@ class CodeGenerator:
                 val = b.fptrunc(val, ir.FloatType())
             elif kind == "bool":
                 val = b.zext(val, I8)
-            elif kind == "str" and not spec.get("nullable"):
-                val = self.require_str(val, node)
             if kind == "str":
-                # C قد تحتفظ بعنوان البايتات: النص لا يُوسَّع في مكانه بعد اليوم
+                # C قد تحتفظ بعنوان البايتات: مخزن النص لا يُلحق به في مكانه بعد اليوم
                 self.builder.call(self.runtime("str_foreign"), [val])
+            if kind == "str" and not spec.get("nullable"):
+                val = self.require_str(val, node)
+            elif kind == "str":
+                val = self.str_cstr(val)            # لاشيء يُمرَّر مؤشراً فارغاً
             args.append(val)
 
         ret = signature["ret"]
@@ -1990,7 +2073,7 @@ class CodeGenerator:
             phi = b.phi(I8P, name="ffi_text")
             phi.add_incoming(ir.Constant(I8P, None), start_bb)
             phi.add_incoming(copied, copy_bb)
-            result = phi
+            result = self.fresh_str(phi)
         return result, ret_type
 
     def check_extern_symbols(self):
@@ -2412,6 +2495,9 @@ class CodeGenerator:
         b = self.builder
         slot = None
         piece = None
+        if self.sem(target) == "str":
+            self.emit_free_str(node)
+            return
         if is_slice(self.sem(target)):
             # شريحة من احجز: تُحرَّر كتلتها (مالكها)، والشريحة تُفرَّغ في موضعها
             piece, piece_type = self.eval_expr(target)
@@ -2478,6 +2564,40 @@ class CodeGenerator:
             b.store(ir.Constant(ptr.type, None), slot)
         if piece is not None:
             self.empty_slice(piece)
+
+    def emit_free_str(self, node):
+        """
+        حرر(نص[, م]): يعيد مخزن النص إلى مخصصه، والنص يصير لاشيء. نص لا مخزن له (حرفيّ، أو جزء لا يبدأ عند أول مخزنه)
+        خطأ تشغيل. نصوص أخرى في المخزن نفسه (ما أُلحق به في مكانه) تصير على ذاكرة محرَّرة: على كاتبها.
+        """
+        target = node.args[0]
+        b = self.builder
+        if getattr(node, "sem_free_nulls", False):
+            slot, _ = self.eval_slot(target)
+            text = self.builder.load(slot)
+        else:
+            slot = None
+            text, _ = self.eval_expr(target)
+        b = self.builder
+        owner = b.extract_value(text, 2)
+        self.emit_runtime_error_if(b.icmp_unsigned("==", owner, ir.Constant(I8P, None)), node,
+                                   "تحرير نص لا يملك مخزناً (نص حرفيّ، أو لاشيء، أو حُرّر من قبل)")
+        b = self.builder
+        start = b.gep(owner, [I64(STR_BUF_HEAD)])
+        self.emit_runtime_error_if(b.icmp_unsigned("!=", b.extract_value(text, 0), start), node,
+                                   "تحرير جزء من نص: حرّر النص الذي بدأ به المخزن")
+        b = self.builder
+        if len(node.args) > 1 and not allocators.is_default_allocator(node.args[1]):
+            allocator, _ = self.eval_expr(node.args[1])
+            self.allocators().free(allocator, owner, node)
+        elif self.debug_mem:
+            # وضع الكشف: التحرير المزدوج (نص آخر في المخزن نفسه حُرّر) خطأ تشغيل
+            runtime = self.allocators()
+            runtime.free(runtime.default_value(), owner, node)
+        else:
+            self.str_free_buffer(self.builder, text)
+        if slot is not None:
+            self.builder.store(self.STR_NULL, slot)
 
     def empty_slice(self, piece):
         """الشريحة بعد تحرير كتلتها: فارغة بلا مالك (تساوي لاشيء)."""
@@ -2623,9 +2743,6 @@ class CodeGenerator:
                 self._crossing = None       # قيمة ليست موضعاً داخل حاوية
             if self.shadow_path:
                 self.shadow_check(node, res[1])
-            if self.debug_mem and res[1] == "str":
-                # كل قيمة نص يحسبها تعبير تحمل رأساً صحيحاً (جرد مصادر النصوص، docs/refcount.md)
-                self.builder.call(self.runtime("str_check"), [res[0], I32(getattr(node, "line", 0) or 0)])
             res = self.settle_ownership(node, res)
         except CompilerError:
             raise
@@ -2830,7 +2947,7 @@ class CodeGenerator:
             parts = self.concat_parts(node)
             if parts is not None:
                 # '+' على نصين: مسار الدمج نفسه الذي يسلكه '..'
-                return self.emit_to_string([self.eval_expr(p) for p in parts], node), "str"
+                return self.emit_to_string([self.concat_part(p) for p in parts], node), "str"
             l_val, l_type = self.eval_expr(node.left)
             r_val, r_type = self.eval_expr(node.right)
             return self.apply_bin_op(l_val, l_type, r_val, r_type, node.op, node)
@@ -3001,7 +3118,8 @@ class CodeGenerator:
             b.call(self.printf, [pool.get_global_string_ptr(b, fmt)] + list(args))
 
         if val_type == "str":
-            pfmt(f"%s{nl}", self.printable_str(val))
+            text, length = self.printable_str(val)
+            pfmt(f"%.*s{nl}", b.trunc(length, I32), text)
         elif val_type == "int":
             pfmt(f"%lld{nl}", val)
         elif val_type == "float":
@@ -3539,10 +3657,8 @@ class CodeGenerator:
             old_base = self.storage_base(crossing) if may_move and dict_target is None else None
             if slot_type == "str":
                 # نص += نص (حيث لا يصلح الإلحاق في المكان): دمج في نص جديد يأخذه الموضع، كما في س = س + ذيل
-                if self.has_dangerous_call(node.value_expr):
-                    current = self.hold(current, "str")     # الطرف الأيمن قد يزيل النص من موضعه
                 val, val_type = self.eval_expr(node.value_expr)
-                res = self.own_temp(self.emit_to_string([(current, "str"), (val, val_type)], node), "str")
+                res = self.emit_to_string([(current, "str"), (val, val_type)], node)
             else:
                 val, val_type = self.eval_expr(node.value_expr)
                 res, res_type = self.apply_bin_op(current, slot_type, val, val_type, node.op, node)
@@ -3824,14 +3940,15 @@ class CodeGenerator:
         if not self.builder.block.is_terminated:
             if self.debug_mem:
                 self.emit_mem_report()
-            if self._allocators is not None:
-                self.target.flush_output(self, self.builder)
-                self.builder.call(self._allocators.function("report"), [])
             if self.rc_report:
                 # العامّات لا تُحرَّر عند النهاية إلا هنا: ليكون «صفر باقٍ» شرطاً يُفحص
                 for slot, vtype in self.global_slots.values():
                     self.emit_release_slot(self.builder, slot, vtype)
                 self.emit_rc_report()
+            if self._allocators is not None:
+                # بعد إعادة العامّات (MEEM_RC_REPORT): ما تعيده معها (نسخ مفاتيح القاموس) لا يُعدّ باقياً
+                self.target.flush_output(self, self.builder)
+                self.builder.call(self._allocators.function("report"), [])
             self.builder.ret(I32(0))
         # أول ما تفعله دالة البرنامج، في خيطها: حارس المكدس
         self.alloca_builder.call(self.target.build_stack_guard(self), [])
