@@ -118,6 +118,30 @@ class ToolTests(unittest.TestCase):
             checked += 1
         self.assertGreaterEqual(checked, 10)
 
+    def test_fix_renames_names_that_became_keywords_in_0_7(self):
+        """برنامج من 0.6.0 يسمّي متغيراً «خاتمه» ودالة «خطر»: لا يُحلَّل في 0.7.0، و--fix يعيد تسميتهما ويعمل."""
+        old = ('داله خطر(ن عدد) منطقي:\n    ارجع ن > 10\nخاتمه = "تمت"\n'
+               'اذا خطر(20):\n    اطبع(خاتمه, " خاتمه")\n')
+        modern = 'ق = [1]\nخاتمه حرر(ق)\nخطر:\n    اطبع(1)\n'
+        with tempfile.TemporaryDirectory() as tmp:
+            source = os.path.join(tmp, "قديم.م")
+            with open(source, "w", encoding="utf-8") as f:
+                f.write(old)
+            self.assertEqual(run(source)[0], 2)
+            code, out, _ = run(source, "--fix")
+            self.assertEqual(code, 0, out)
+            with open(os.path.join(tmp, "قديم_مصحح.م"), encoding="utf-8") as f:
+                fixed = f.read()
+            self.assertEqual(fixed, old.replace("خطر(", "خطر_(").replace('خاتمه = ', 'خاتمه_ = ')
+                             .replace("اطبع(خاتمه,", "اطبع(خاتمه_,"))
+            self.assertEqual(run(os.path.join(tmp, "قديم_مصحح.م"))[:2], (0, "تمت خاتمه\n"))
+            # الكلمة في صيغتها لا تُمسّ
+            with open(source, "w", encoding="utf-8") as f:
+                f.write(modern)
+            code, out, _ = run(source, "--fix")
+            self.assertEqual(code, 0)
+            self.assertIn("لا حاجة لإصلاح", out)
+
     def test_fix_refuses_programs_with_errors(self):
         with open(self.path, "w", encoding="utf-8") as f:
             f.write("م[2] = [1, 2]\nاطبع(غير_معرف)\n")

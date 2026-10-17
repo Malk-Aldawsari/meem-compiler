@@ -7,6 +7,11 @@
   * إعادة إسنادها بالصيغة نفسها:  م[3] = [4, 5, 6]      ←  م = [4, 5, 6]
   * حاوية فارغة بلا نوع عناصر:   س = []  /  س قائمة = []  ←  س قائمة[عدد] = []   (ومثلها {})
   * حقل هيكل بلا نوع:            س = 0  /  س            ←  س عدد = 0  /  س عدد
+  * اسم صار كلمة محجوزة في 0.7.0 (خاتمه، خطر) لمتغير أو دالة أو معامل: يُعاد تسميته بشرطة في آخره (خاتمه_)، في كل
+    مواضعه. يسبق الإصلاحات الأخرى: البرنامج بالاسم القديم لا يُحلَّل نحوياً.
+
+ترحيل 0.7.0 (docs/migration-log.md): البرنامج القديم يعمل بلا تعديل، يحجز من المخصص الافتراضي ويعيد ذاكرته عند
+الخروج؛ --fix لا يضيف حرر ولا خاتمه (أين تُعاد الذاكرة قرار لا يُخمَّن)، ولا يختار مخصصاً صريحاً.
 
 الأنواع المكتوبة هي ما استنتجه المحلل الدلالي للبرنامج كما هو، فالبرنامج المصحَّح يطابق الأصل.
 الإصلاح سطري: ما لا يطابق هذه الأشكال البسيطة (مثل [] داخل تعبير) يُترك ويُذكر في التقرير.
@@ -45,11 +50,77 @@ def _analyze(code_text, path):
     return analyzer, program.main.key, errors, warnings
 
 
+# كلمات حُجزت في 0.7.0: صيغتها (بعدها) كما يقرؤها المحلل النحوي، وما عداها استعمال لها اسماً
+NEW_KEYWORDS = ("خاتمه", "خطر")
+_NAME_FOLLOWERS = ("=", "+=", "-=", "*=", "/=", "%=", "(", "[", ".", ",", ")", "]", "}", ":")
+
+
+def _keyword_use(tokens, i):
+    """هل الرمز رقم i (خاتمه أو خطر) مستعمل كلمةً في صيغتها، لا اسماً؟"""
+    from .tokens import TOKEN_IDENT, TOKEN_NEWLINE, TOKEN_INDENT, TOKEN_DEDENT
+    tok = tokens[i]
+    prev = tokens[i - 1] if i > 0 else None
+    nxt = tokens[i + 1] if i + 1 < len(tokens) else None
+    at_start = prev is None or prev.type in (TOKEN_NEWLINE, TOKEN_INDENT, TOKEN_DEDENT) or (
+        prev.type == TOKEN_IDENT and prev.value == "خاص")
+    if not at_start or nxt is None:
+        return False
+    if tok.value == "خطر":
+        return (nxt.value == ":") or (nxt.type == TOKEN_IDENT and nxt.value == "داله")
+    # خاتمه: تتبعها جملة (اسم يبدأ استدعاءً أو إسناداً)، لا علامة إسناد أو قوس أو نهاية سطر
+    return nxt.type == TOKEN_IDENT and nxt.value not in _NAME_FOLLOWERS
+
+
+def rename_new_keywords(code_text):
+    """
+    (النص، ما أُصلح): كل استعمال لـ خاتمه أو خطر اسماً يُعاد تسميته (الاسم وبعده شرطة سفلية، أو أكثر إن كان
+    الاسم الجديد مستعملاً). على رموز المحلل اللفظي، فالنصوص والتعليقات لا تُمسّ.
+    """
+    from .tokens import TOKEN_IDENT
+    try:
+        tokens = lexer.tokenize(code_text)
+    except CompilerError:
+        return code_text, []
+    used = {t.value for t in tokens if t.type == TOKEN_IDENT}
+    targets = {}
+    for i, tok in enumerate(tokens):
+        if tok.type == TOKEN_IDENT and tok.value in NEW_KEYWORDS and not _keyword_use(tokens, i):
+            if tok.value not in targets:
+                new = tok.value + "_"
+                while new in used:
+                    new += "_"
+                targets[tok.value] = new
+    if not targets:
+        return code_text, []
+    lines = code_text.split("\n")
+    edits = {}
+    for i, tok in enumerate(tokens):
+        if tok.type == TOKEN_IDENT and tok.value in targets and not _keyword_use(tokens, i):
+            edits.setdefault(tok.line, []).append(tok)
+    applied = []
+    for line_no, toks in sorted(edits.items()):
+        text = lines[line_no - 1]
+        for tok in sorted(toks, key=lambda t: t.column, reverse=True):
+            start = tok.column - 1
+            if text[start:start + len(tok.value)] == tok.value:
+                text = text[:start] + targets[tok.value] + text[start + len(tok.value):]
+        applied.append(f"سطر {line_no}: {lines[line_no - 1].strip()}   ←   {text.strip()}   "
+                       f"(كلمة محجوزة منذ 0.7.0)")
+        lines[line_no - 1] = text
+    return "\n".join(lines), applied
+
+
 def fix_source(code_text, path=None):
     """
     يرجع (النص المصحَّح، ما أُصلح، ما تُرك). كل عنصر في القائمتين نص وصفي يبدأ برقم السطر.
     يرفع CompilationFailed إن كان في البرنامج أخطاء (يُصلح البرنامج السليم فقط).
     """
+    code_text, renamed = rename_new_keywords(code_text)
+    fixed, applied, skipped = _fix_old_forms(code_text, path)
+    return fixed, renamed + applied, skipped
+
+
+def _fix_old_forms(code_text, path):
     analyzer, main_key, errors, warnings = _analyze(code_text, path)
     if errors:
         raise CompilationFailed(errors, warnings)
