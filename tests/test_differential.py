@@ -112,7 +112,6 @@ def run_compiler(source, *options):
 WRAP_SEEDS = (1, 15, 21, 35, 42, 49)
 
 MEM_REPORT = re.compile(r"\[ذاكرة\] (?:خانات لم تُحرَّر: (\d+) من (\d+)|كل الخانات حُرّرت \(عددها (\d+)\)|(لم تُنشأ أي خانة))")
-RC_LEAK = re.compile(r"\[ذاكرة\] قيم مُدارة لم تُحرَّر: (\d+) من (\d+) \(([^)]*)\)")
 RC_INTERNAL = "خطأ داخلي في إدارة الذاكرة"
 MEM_ERRORS = {"استعمال": "استعمال مؤشر بعد تحريره", "مزدوج": "تحرير مزدوج"}
 
@@ -136,11 +135,10 @@ def memory_mismatch(seed, mem_bug=None):
     if (out, code) != (expected_out, expected_code):
         return f"الناتج أو رمز الخروج يخالف المرجع ({code} والمتوقع {expected_code})"
     if code == 0:
-        # «صفر باقٍ»: برنامج حرّر كل خاناته لا يبقى فيه نص ولا قائمة ولا قاموس (المولّد لا يبني دورات).
-        # خانة تركها البرنامج تُبقي ما فيها حياً، فلا يُفحص الشرط معها.
-        leak = RC_LEAK.search(err)
-        if leak and memory["live"] == 0:
-            return f"قيم مُدارة لم تُحرَّر: {leak.group(1)} من {leak.group(2)} ({leak.group(3)})"
+        # لا عدّ منذ 0.7.0: ما لم يُحرَّر من الافتراضي معلومة. والساحة العامة تُعاد بخاتمتها، فلا إنذار من مخصص
+        # صريح (كتلها لم تبقَ عند أصلها) في أي بذرة
+        if "[ذاكرة] إنذار" in err:
+            return "إنذار من مخصص صريح: " + next(line for line in err.splitlines() if "[ذاكرة] إنذار" in line)
         m = MEM_REPORT.search(err)
         if m is None:
             live, total = 0, 0          # برنامج لم يحجز أي خانة: لا تقرير

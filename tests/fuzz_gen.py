@@ -115,6 +115,8 @@ SEPS = [",", " ", "ا", "b", "ab"]
 class Gen:
     def __init__(self, seed):
         self.r = random.Random(seed)
+        # الحجز من الساحة العامة (0.7.0): قرار من مولّد مستقل، فبقية البرنامج لكل بذرة كما كان
+        self.ar = random.Random(seed * 7919 + 1)
         self.seed = seed
         self.mem_bug = None         # "مزدوج" / "قراءة" / "كتابة": خطأ ذاكرة مزروع في آخر قسم المؤشرات
         self.vars = {"int": [], "float": [], "bool": [], "str": [], "list": [], "dict": [], "sdict": [],
@@ -237,6 +239,12 @@ class Gen:
         op, pop = r.choice([("و", "and"), ("او", "or")])
         return f"({a} {op} {b})", f"({pa} {pop} {pb})"
 
+    ARENA = "ساحه_عامه"
+
+    def arena(self, chance=0.25):
+        """«, ساحه_عامه» أحياناً: القيمة الجديدة تُحجز من الساحة العامة (تعيش حتى الخروج) بدل الافتراضي."""
+        return f", {self.ARENA}" if self.ar.random() < chance else ""
+
     def join_text(self, parts):
         """دمج أجزاء في نص: parts أزواج (تعبير ميم، هل هو نص). '+' على نصوص، وغير النص محوَّل صراحةً بـ نص(...)."""
         return "(" + " + ".join(text if is_str else f"نص({text})" for text, is_str in parts) + ")"
@@ -260,30 +268,35 @@ class Gen:
             makers = [r.choice([self.str_e, self.str_e, self.int_e, self.bool_e, self.float_e]) for _ in range(r.randint(2, 3))]
             parts = [make(d - 1) for make in makers]
             texts = [(a, make == self.str_e) for (a, _), make in zip(parts, makers)]
+            in_arena = self.arena()
+            if in_arena:
+                return ("دمج_نصوص(" + ", ".join(a for a, _ in texts) + in_arena + ")",
+                        "cat(" + ", ".join(p for _, p in parts) + ")")
             return self.join_text(texts), "cat(" + ", ".join(p for _, p in parts) + ")"
         if c < 0.58:
             a, pa = self.int_e(d - 1)
-            return f"نص({a})", f"fmt({pa})"
+            return f"نص({a}{self.arena()})", f"fmt({pa})"
         if c < 0.72:
             s, ps = self.str_e(d - 1)
             a, pa = self.int_e(1)
             if r.random() < 0.5:
-                return f"قص({s}, {a})", f"cut({ps}, {pa})"
+                return f"قص({s}, {a}{self.arena()})", f"cut({ps}, {pa})"
             b, pb = self.int_e(1)
-            return f"قص({s}, {a}, {b})", f"cut({ps}, {pa}, {pb})"
+            return f"قص({s}, {a}, {b}{self.arena()})", f"cut({ps}, {pa}, {pb})"
         if c < 0.82:
             s, ps = self.str_e(d - 1)
             old = r.choice([w for w in WORDS + SEPS if w])
             new = r.choice(WORDS)
-            return f'استبدال({s}, "{old}", "{new}")', f"{ps}.replace({old!r}, {new!r})"
+            return f'استبدال({s}, "{old}", "{new}"{self.arena()})', f"{ps}.replace({old!r}, {new!r})"
         if c < 0.9:
             s, ps = self.str_e(d - 1)
             f, pf = r.choice([("حروف_كبيرة", "up"), ("حروف_صغيرة", "low")])
-            return f"{f}({s})", f"{pf}({ps})"
+            return f"{f}({s}{self.arena()})", f"{pf}({ps})"
         s, ps = self.str_e(d - 1)
         sep = r.choice(SEPS)
         joiner = r.choice(SEPS + ["-", ""])
-        return f'دمج(تقسيم({s}, "{sep}"), "{joiner}")', f"{joiner!r}.join({ps}.split({sep!r}))"
+        return (f'دمج(تقسيم({s}, "{sep}"{self.arena()}), "{joiner}"{self.arena()})',
+                f"{joiner!r}.join({ps}.split({sep!r}))")
 
     def expr(self, kind, d=2):
         return {"int": self.int_e, "float": self.float_e, "bool": self.bool_e, "str": self.str_e}[kind](d)
@@ -367,10 +380,13 @@ class Gen:
                 if self.r.random() < 0.5:
                     self.emit(ind, f"{v} = {src}", f"{v} = {src}")
                 else:
-                    self.emit(ind, f"{v} = نسخ({src})", f"{v} = deep({src})")
+                    self.emit(ind, f"{v} = نسخ({src}{self.arena()})", f"{v} = deep({src})")
             else:
                 items = [self.int_e(1) for _ in range(self.r.randint(1, 4))]
-                self.emit(ind, f"{v} = [{', '.join(a for a, _ in items)}]", f"{v} = [{', '.join(p for _, p in items)}]")
+                literal = f"[{', '.join(a for a, _ in items)}]"
+                if self.arena(0.3):
+                    literal = f"قائمة_من({literal}, {self.ARENA})"      # تكبر من الساحة
+                self.emit(ind, f"{v} = {literal}", f"{v} = [{', '.join(p for _, p in items)}]")
         elif kind == "dict":
             v = self.name("د")
             if self.r.random() < 0.3:
@@ -378,7 +394,10 @@ class Gen:
                 self.vars[kind].append(v)
                 return
             items = [(self.int_e(1), self.int_e(1)) for _ in range(self.r.randint(1, 3))]
-            self.emit(ind, f"{v} = {{{', '.join(f'{k}: {x}' for (k, _), (x, _) in items)}}}",
+            literal = f"{{{', '.join(f'{k}: {x}' for (k, _), (x, _) in items)}}}"
+            if self.arena(0.3):
+                literal = f"نسخ({literal}, {self.ARENA})"        # قاموس يكبر من الساحة
+            self.emit(ind, f"{v} = {literal}",
                       f"{v} = {{{', '.join(f'{pk}: {px}' for (_, pk), (_, px) in items)}}}")
         else:
             v = self.name("ذ")
@@ -969,6 +988,10 @@ class Gen:
             self.r = main_r
 
     def program(self):
+        # الساحة العامة (0.7.0): تُعاد عند نهاية البرنامج، فما يُحجز منها يعيش حتى الخروج
+        for line in (f"{self.ARENA} = ساحة(النظام)", f"خاتمه اعد({self.ARENA})"):
+            self.lang.append(line)
+            self.py.append("")
         # الهيكل يُعرَّف في لغتنا فقط؛ المرجع يستعمل الصنف St من المقدمة
         for line in ("هيكل سجل:", "    عدده عدد = 0", '    اسمه نص = "بلا"'):
             self.lang.append(line)
