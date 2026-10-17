@@ -19,8 +19,9 @@ _meem_free (يرجع رمزاً: 0 تم، 1 تحرير مزدوج، 2 مخصص �
 الكتلة: دائماً في الكاشف، ولكل المخصصات مع --debug-mem. في وضع الكشف لا تُعاد ذاكرة إلى النظام (حجر)، فالرأس
 يبقى شاهداً على تحرير الكتلة.
 
-قرارات مؤقتة (docs/manual-memory.md، القسم 9): حالة المخصص نفسها تُحجز بـ calloc ولا تُحرَّر (عشرات البايتات
-لكل ساحة أو كاشف)؛ والكاشف في التشغيل العادي يحجر ما يُحرَّر ولا يعيده إلى أصله.
+قرارات مؤقتة (docs/manual-memory.md، القسم 9): حالة المخصص تُحجز بـ calloc؛ حالة الساحة والمخزن الثابت تعود مع
+اعد في التشغيل العادي، وتبقى محجورة مع --debug-mem (فاستعمالها بعد اعد خطأ يُكشف)، وحالة الكاشف تبقى (سجل التقرير)؛
+والكاشف في التشغيل العادي يحجر ما يُحرَّر ولا يعيده إلى أصله.
 """
 
 from llvmlite import ir
@@ -45,7 +46,7 @@ FLAG_DEFAULT = 1                # المخصص الافتراضي للبرنام
 STATE = ir.LiteralStructType([I64, I8P, I8P, I64, I64, I64, I64, I8P, I8P, I32, I32, I8P])
 STATE_BYTES = 88
 ARENA_CHUNK_HEAD = 16           # كتلة الساحة: { التالية i8*، سعتها i64 } ثم ما يُحجز منها
-ARENA_FIRST_CHUNK = 4096
+ARENA_FIRST_CHUNK = 512          # ساحة قصيرة العمر (لكل دورة) لا تصفّر أكثر مما تحتاج؛ الكتل تتضاعف
 ARENA_MAX_CHUNK = 1 << 26
 REPORT_MAX_BLOCKS = 10          # أول ما يُعرض من الكتل التي لم تُحرَّر، بموضع حجزها
 
@@ -418,6 +419,18 @@ class AllocatorRuntime:
         b.branch(done_bb)
 
         b.position_at_end(done_bb)
+        if not self.debug:
+            # التشغيل العادي: حالة الساحة والمخزن الثابت تعود مع اعد (ساحة لكل دورة لا تسرّب حالتها؛ القياس في
+            # docs/migration-log.md). الحجز منها بعد اعد سلوك غير معرَّف هنا، ويكشفه --debug-mem حيث تبقى الحالة
+            # محجورة. الكاشف يبقى: هو في سجل التقرير.
+            free_bb, keep_bb = fn.append_basic_block("state_free"), fn.append_basic_block("state_keep")
+            kind_now = b.load(field(b, state, 0))
+            b.cbranch(b.or_(b.icmp_unsigned("==", kind_now, I64(KIND_ARENA)),
+                            b.icmp_unsigned("==", kind_now, I64(KIND_FIXED))), free_bb, keep_bb)
+            b.position_at_end(free_bb)
+            b.call(cg.extern("free", ir.FunctionType(VOID, [I8P])), [state_raw])
+            b.ret(I32(FREE_OK))
+            b.position_at_end(keep_bb)
         b.store(I64(KIND_DEAD), field(b, state, 0))
         b.store(ir.Constant(I8P, None), field(b, state, 2))
         b.ret(I32(FREE_OK))
