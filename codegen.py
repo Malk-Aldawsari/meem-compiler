@@ -2891,14 +2891,16 @@ class CodeGenerator:
                     if i < count - 1:
                         pfmt(", ")
 
-            elif kind == "list":
+            elif kind in ("list", "slice"):
+                # الشريحة: { العناصر، عددها i64، المالك }، وعناصرها قد تكون بحجم ثابت (تُمدَّد عند القراءة)
+                index_ty = I64 if kind == "slice" else I32
                 p_data = b.gep(val, [I32(0), I32(0)])
                 p_count = b.gep(val, [I32(0), I32(1)])
                 data_ptr = b.load(p_data)
                 count_val = b.load(p_count)
 
-                i_var = self.alloca(I32, name="p_idx")
-                b.store(I32(0), i_var)
+                i_var = self.alloca(index_ty, name="p_idx")
+                b.store(index_ty(0), i_var)
                 loop_bb = self.current_func.append_basic_block("list_print_loop")
                 body_bb = self.current_func.append_basic_block("list_print_body")
                 sep_bb = self.current_func.append_basic_block("list_print_sep")
@@ -2911,7 +2913,7 @@ class CodeGenerator:
                 b.cbranch(b.icmp_unsigned(">=", curr_i, count_val), after_bb, body_bb)
 
                 b.position_at_end(body_bb)
-                b.cbranch(b.icmp_unsigned("==", curr_i, I32(0)), item_bb, sep_bb)
+                b.cbranch(b.icmp_unsigned("==", curr_i, index_ty(0)), item_bb, sep_bb)
 
                 b.position_at_end(sep_bb)
                 pfmt(", ")
@@ -2919,8 +2921,8 @@ class CodeGenerator:
 
                 b.position_at_end(item_bb)
                 elem_ptr = b.gep(data_ptr, [curr_i])
-                self.emit_print_single_inline(self.value_from_slot(elem_ptr, elem_type), elem_type)
-                b.store(b.add(curr_i, I32(1)), i_var)
+                self.emit_print_single_inline(*self.load_element(elem_ptr, elem_type))
+                b.store(b.add(curr_i, index_ty(1)), i_var)
                 b.branch(loop_bb)
 
                 b.position_at_end(after_bb)
