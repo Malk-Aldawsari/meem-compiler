@@ -101,19 +101,18 @@ def hash_int_fn(cg):
 
 
 def hash_str_fn(cg):
-    """FNV-1a 64 بت على بايتات النص حتى نهايته، ثم المازج."""
+    """FNV-1a 64 بت على بايتات النص (بطولها)، ثم المازج."""
     def build():
-        f = FnBuilder(cg, "_meem_hash_str", I64, [I8P])
+        f = FnBuilder(cg, "_meem_hash_str", I64, [I8P, I64])
         b = f.b
         acc = f.var(I64, I64(FNV_OFFSET))
-        at = f.var(I8P, f.args[0])
+        data, n = f.args
 
-        def step():
-            byte = b.zext(b.load(b.load(at)), I64)
+        def step(i):
+            byte = b.zext(b.load(b.gep(data, [i])), I64)
             b.store(b.mul(b.xor(b.load(acc), byte), I64(FNV_PRIME)), acc)
-            b.store(b.gep(b.load(at), [I64(1)]), at)
 
-        f.while_(lambda: b.icmp_unsigned("!=", b.load(b.load(at)), I8(0)), step)
+        f.count_loop(n, step)
         b.ret(_mix(b, b.load(acc)))
         return f.fn
     return _shared(cg, "hash_str", build)
@@ -121,7 +120,7 @@ def hash_str_fn(cg):
 
 def emit_hash(cg, b, key, key_t):
     if key_t == "str":
-        return b.call(hash_str_fn(cg), [cg.str_cstr(key, b)])
+        return b.call(hash_str_fn(cg), [b.extract_value(key, 0), b.extract_value(key, 1)])
     wide = key if key.type == I64 else b.zext(key, I64)
     return b.call(hash_int_fn(cg), [wide])
 
@@ -251,7 +250,28 @@ def build_helpers(cg, key_t, val_t, tag):
 
     def key_equal(b, stored, key):
         if key_t == "str":
-            return b.icmp_signed("==", b.call(cg.strcmp, [cg.str_cstr(stored, b), cg.str_cstr(key, b)]), I32(0))
+            # الطول أولاً، ثم البايتات (بلا تحويل إلى نص C ولا نسخ): أرخص مقارنة في البحث الخطّي والسبر
+            n = b.extract_value(key, 1)
+            # الطول، ثم البايت الأول بلا نداء (أغلب المفاتيح المختلفة تختلف فيه؛ الطول صفر يكفيه الطول)
+            first = lambda value: b.load(b.extract_value(value, 0))
+            same_len = b.and_(b.icmp_unsigned("==", b.extract_value(stored, 1), n),
+                              b.or_(b.icmp_unsigned("==", n, I64(0)),
+                                    b.icmp_unsigned("==", first(stored), first(key))))
+            fn = b.block.function
+            cmp_bb, done_bb = fn.append_basic_block("key_bytes"), fn.append_basic_block("key_equal")
+            start_bb = b.block
+            b.cbranch(same_len, cmp_bb, done_bb)
+            b.position_at_end(cmp_bb)
+            memcmp = cg.extern("memcmp", ir.FunctionType(I32, [I8P, I8P, I64]))
+            bytes_equal = b.icmp_signed("==", b.call(memcmp, [b.extract_value(stored, 0), b.extract_value(key, 0),
+                                                              b.extract_value(key, 1)]), I32(0))
+            cmp_end = b.block
+            b.branch(done_bb)
+            b.position_at_end(done_bb)
+            result = b.phi(I1)
+            result.add_incoming(I1(0), start_bb)
+            result.add_incoming(bytes_equal, cmp_end)
+            return result
         return b.icmp_unsigned("==", stored, key)
 
     # ---------------- موضع مفتاح: رقم مدخله أو -1. مع جدول الفهارس يكتب في probe زوجاً: [0] الخانة التي انتهى عندها
