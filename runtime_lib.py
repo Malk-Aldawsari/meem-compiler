@@ -679,25 +679,26 @@ def box_free_key(cg, t):
 
 def build_box_free(cg, t, name):
     """
-    دالة إعادة قائمة أو قاموس بلغ عدّاده الصفر: void(i8*). تتخلى عن كل عنصر (مفتاح وقيمة) ثم تعيد ذاكرة
-    البيانات والرأس. تُسجَّل في cg._rc_fns قبل بناء جسمها: نوع قد يحوي نفسه عبر هيكل.
+    دالة إعادة قائمة أو قاموس (حرر(ق) منذ 0.7.0): void(i8*). تعيد ذاكرة البيانات والرأس إلى مخصص الحاوية؛
+    العناصر لا تُتبع (القائمة لا تحرر ما فيها)، إلا نسخ القاموس من مفاتيحه النصية فهي له. تُسجَّل في cg._rc_fns
+    قبل بناء جسمها: نوع قد يحوي نفسه عبر هيكل.
     """
     from . import dict_impl          # يستورد هذه الوحدة: الاستيراد عند الحاجة
     llvm_ty = get_llvm_type(t)
-    free_c = cg.extern("free", ir.FunctionType(VOID, [I8P]))
     body = FnBuilder(cg, name, VOID, [I8P])
     compile_fast(body.fn)
     cg._rc_fns[("free", t)] = body.fn
 
     b = body.b
     box = b.bitcast(body.args[0], llvm_ty)
+    allocator = box_allocator(b, box)
     if t[0] == "list":
         elem_t = t[1]
         data = b.load(b.gep(box, [I32(0), I32(0)]))
         if cg.has_managed(elem_t):
             count = b.zext(b.load(b.gep(box, [I32(0), I32(1)])), I64)
             body.count_loop(count, lambda i: cg._emit_rc("release", b, b.gep(data, [i]), elem_t))
-        b.call(free_c, [b.bitcast(data, I8P)])
+        mem_free(cg, b, allocator, data)
         arrays = [(0, None)]
     else:
         _, key_t, val_t = t
@@ -726,13 +727,13 @@ def build_box_free(cg, t, name):
             body.count_loop(count, lambda i: body.if_(dict_impl.entry_is_owned(b, box, i), lambda: drop(i)))
             b.branch(freed_bb)
             b.position_at_end(freed_bb)
-        b.call(free_c, [b.bitcast(keys, I8P)])
-        b.call(free_c, [b.bitcast(vals, I8P)])
+        mem_free(cg, b, allocator, keys)
+        mem_free(cg, b, allocator, vals)
         table = b.load(b.gep(box, [I32(0), I32(dict_impl.F_HASHES)]))
 
         def free_table():
-            b.call(free_c, [b.bitcast(table, I8P)])
-            b.call(free_c, [b.bitcast(b.load(b.gep(box, [I32(0), I32(dict_impl.F_INDEX)])), I8P)])
+            mem_free(cg, b, allocator, table)
+            mem_free(cg, b, allocator, b.load(b.gep(box, [I32(0), I32(dict_impl.F_INDEX)])))
 
         body.if_(b.icmp_unsigned("!=", table, ir.Constant(table.type, None)), free_table)
         arrays = [(0, None), (1, None), (dict_impl.F_HASHES, None), (dict_impl.F_INDEX, None)]
@@ -745,7 +746,7 @@ def build_box_free(cg, t, name):
         b.store(I32(0), count_slot)
         if t[0] == "dict":
             b.store(I32(0), b.gep(box, [I32(0), I32(dict_impl.F_USED)]))
-    rc_free(cg, b, body.args[0], RC_HEAD_BOX, RC_KIND_LIST if t[0] == "list" else RC_KIND_DICT)
+    mem_free(cg, b, allocator, b.gep(body.args[0], [I64(-8)]))
     b.ret_void()
     return body.fn
 
@@ -804,14 +805,137 @@ def _build_str_check(cg):
 
 
 # ===================================================================
+#  ذاكرة الحاويات (0.7.0، الخطوة 4): القائمة والقاموس بلا عدّ. الحاوية تعرف مخصصها: في البايتات الثمانية قبل
+#  رأسها (حيث كان عدّادها) مقبض المخصص الذي حُجزت منه، ومنه تُحجز بياناتها وتكبر وتُعاد (حرر(ق)).
+#      [المخصص i8*] [الرأس: بيانات*، عدد، سعة]          (القاموس: رأسه في values.dict_header_type)
+#                   ^ قيمة الحاوية
+# ===================================================================
+
+def box_allocator(b, box):
+    return b.load(b.bitcast(b.gep(b.bitcast(box, I8P), [I64(-8)]), I8P.as_pointer()))
+
+
+def current_allocator(cg, b):
+    """المخصص لحاوية أو نص جديد: «المخصص الجاري» إن ضبطه مدمج بمخصص صريح، وإلا الافتراضي."""
+    current = b.load(cg.string_allocator_global())
+    return b.select(b.icmp_unsigned("==", current, ir.Constant(I8P, None)), cg.allocators().default_value(), current)
+
+
+def box_alloc(cg, b, body_bytes):
+    """رأس حاوية جديد (body_bytes) من المخصص الجاري، ومقبض المخصص قبله: يرجع الرأس (i8*)."""
+    allocator = current_allocator(cg, b)
+    raw = b.call(cg.runtime("mem_alloc"), [allocator, b.add(body_bytes, I64(8))])
+    b.store(allocator, b.bitcast(raw, I8P.as_pointer()))
+    return b.gep(raw, [I64(8)])
+
+
+def mem_alloc(cg, b, allocator, n):
+    return b.call(cg.runtime("mem_alloc"), [allocator, n])
+
+
+def mem_realloc(cg, b, allocator, p, old_n, new_n):
+    return b.call(cg.runtime("mem_realloc"), [allocator, b.bitcast(p, I8P), old_n, new_n])
+
+
+def mem_free(cg, b, allocator, p):
+    b.call(cg.runtime("mem_free"), [allocator, b.bitcast(p, I8P)])
+
+
+def _out_of_memory(cg, b):
+    cg.target.flush_output(cg, b)
+    cg.target.error_printf(cg, b, [cg.string_pool.get_global_string_ptr(
+        b, "[خطأ تشغيل] نفدت الذاكرة: تعذّر حجز ذاكرة حاوية\n")])
+    cg.target.exit_process(cg, b, I32(3))
+    b.unreachable()
+
+
+def _system_fast_path(cg, b, allocator):
+    """مخصص النظام في التشغيل العادي: malloc وrealloc وfree مباشرة (بلا تصفير ولا نسخ)."""
+    if cg.debug_mem:
+        return ir.Constant(ir.IntType(1), 0)
+    kind = b.load(b.bitcast(allocator, I64.as_pointer()))
+    from .allocators import KIND_SYSTEM
+    return b.icmp_unsigned("==", kind, I64(KIND_SYSTEM))
+
+
+def _build_mem_alloc(cg):
+    f = FnBuilder(cg, "_mem_alloc", I8P, [I8P, I64])
+    b = f.b
+    allocator, n = f.args
+    fast_bb, slow_bb, check_bb = (f.fn.append_basic_block(x) for x in ("fast", "slow", "check"))
+    b.cbranch(_system_fast_path(cg, b, allocator), fast_bb, slow_bb)
+    b.position_at_end(fast_bb)
+    fast = b.call(cg.malloc_fn, [b.select(b.icmp_unsigned("==", n, I64(0)), I64(1), n)])
+    b.branch(check_bb)
+    b.position_at_end(slow_bb)
+    if cg.debug_mem:
+        where = cg.rc_debug_globals()
+        line, file_name = b.load(where["line"]), b.load(where["file"])
+    else:
+        # سطر المدمجة التي ضبطت المخصص الجاري (cg.with_string_allocator): موضع الكتلة في تقرير الكاشف
+        cg.string_allocator_global()
+        line, file_name = b.load(cg._str_allocator_line), b.load(cg._str_allocator_file)
+    slow = b.call(cg.allocators().function("alloc"), [allocator, n, line, file_name])
+    slow_end = b.block
+    b.branch(check_bb)
+    b.position_at_end(check_bb)
+    got = b.phi(I8P)
+    got.add_incoming(fast, fast_bb)
+    got.add_incoming(slow, slow_end)
+    f.if_(b.icmp_unsigned("==", got, ir.Constant(I8P, None)), lambda: _out_of_memory(cg, b))
+    b.ret(got)
+    return f.fn
+
+
+def _build_mem_realloc(cg):
+    f = FnBuilder(cg, "_mem_realloc", I8P, [I8P, I8P, I64, I64])
+    b = f.b
+    allocator, p, old_n, new_n = f.args
+
+    def fast():
+        moved = b.call(cg.realloc_fn, [p, new_n])
+        f.if_(b.icmp_unsigned("==", moved, ir.Constant(I8P, None)), lambda: _out_of_memory(cg, b))
+        b.ret(moved)
+    f.if_(_system_fast_path(cg, b, allocator), fast)
+    fresh = b.call(cg.runtime("mem_alloc"), [allocator, new_n])
+    keep = b.select(b.icmp_unsigned("<", old_n, new_n), old_n, new_n)
+
+    def copy_old():
+        b.call(_c(cg, "memcpy"), [fresh, p, keep])
+        b.call(cg.runtime("mem_free"), [allocator, p])
+    f.if_(b.icmp_unsigned("!=", p, ir.Constant(I8P, None)), copy_old)
+    b.ret(fresh)
+    return f.fn
+
+
+def _build_mem_free(cg):
+    f = FnBuilder(cg, "_mem_free", VOID, [I8P, I8P])
+    b = f.b
+    allocator, p = f.args
+    f.if_(b.icmp_unsigned("==", p, ir.Constant(I8P, None)), lambda: b.ret_void())
+
+    def fast():
+        b.call(cg.extern("free", ir.FunctionType(VOID, [I8P])), [p])
+        b.ret_void()
+    f.if_(_system_fast_path(cg, b, allocator), fast)
+    status = b.call(cg.allocators().function("free"), [allocator, p, I32(0), ir.Constant(I8P, None)])
+    if cg.debug_mem:
+        # مخزن حاوية يُعاد مرتين أو بمخصص آخر: خطأ في المجمّع (المستخدم يحرر الحاوية لا مخازنها)
+        f.if_(b.icmp_unsigned("!=", status, I32(0)),
+              lambda: _rc_internal_error(cg, b, "مخزن حاوية يُعاد مرتين أو بمخصص آخر"))
+    b.ret_void()
+    return f.fn
+
+
+# ===================================================================
 #  القوائم
 # ===================================================================
 
 def emit_new_list(cg, b, elem_llvm_ty, capacity):
     """ينشئ رأس قائمة فارغة على الكومة بسعة معيّنة (i32) ويرجع (الرأس، مؤشر البيانات)."""
     header_ty = ir.LiteralStructType([elem_llvm_ty.as_pointer(), I32, I32])
-    header = b.bitcast(rc_alloc(cg, b, cg.sizeof(b, header_ty), RC_HEAD_BOX, RC_KIND_LIST), header_ty.as_pointer())
-    raw = b.call(cg.malloc_fn, [b.mul(cg.sizeof(b, elem_llvm_ty), b.zext(capacity, I64))])
+    header = b.bitcast(box_alloc(cg, b, cg.sizeof(b, header_ty)), header_ty.as_pointer())
+    raw = mem_alloc(cg, b, box_allocator(b, header), b.mul(cg.sizeof(b, elem_llvm_ty), b.zext(capacity, I64)))
     data = b.bitcast(raw, elem_llvm_ty.as_pointer())
     b.store(data, b.gep(header, [I32(0), I32(0)]))
     b.store(I32(0), b.gep(header, [I32(0), I32(1)]))
@@ -835,7 +959,8 @@ def emit_list_push(cg, b, fn, header, value, elem_llvm_ty):
     # سعة صفرية ممكنة لقائمة لم تُهيَّأ؛ نضمن سعة موجبة دائماً
     new_cap = b.select(b.icmp_unsigned("==", cap, I32(0)), I32(4), b.mul(cap, I32(2)))
     new_bytes = b.mul(b.zext(new_cap, I64), cg.sizeof(b, elem_llvm_ty))
-    new_raw = b.call(cg.realloc_fn, [b.bitcast(b.load(p_data), I8P), new_bytes])
+    new_raw = mem_realloc(cg, b, box_allocator(b, header), b.load(p_data),
+                          b.mul(b.zext(cap, I64), cg.sizeof(b, elem_llvm_ty)), new_bytes)
     b.store(b.bitcast(new_raw, elem_llvm_ty.as_pointer()), p_data)
     b.store(new_cap, p_cap)
     b.branch(put_bb)
@@ -1469,6 +1594,9 @@ RUNTIME_BUILDERS = {
     "str_piece_len": _build_str_piece_len,
     "int_text": _build_int_text,
     "rc_alloc": _build_rc_alloc,
+    "mem_alloc": _build_mem_alloc,
+    "mem_realloc": _build_mem_realloc,
+    "mem_free": _build_mem_free,
     "rc_report_sites": _build_rc_report_sites,
     "str_alloc": _build_str_alloc,
     "str_cstr": _build_str_cstr,

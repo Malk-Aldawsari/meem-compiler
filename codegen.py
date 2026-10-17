@@ -48,7 +48,7 @@ from .runtime_lib import (
     RC_DEBUG, RC_DEBUG_BYTES, RC_MAGIC_LIVE, RC_MAGIC_DEAD, rc_alloc, rc_slot, str_len_slot, str_byte_len,
     rc_debug_header, FnBuilder, compile_fast, build_box_free, box_free_key, emit_str_retain, emit_str_release, emit_box_retain,
     emit_box_release,
-    needs_deep_copy, make_str, fresh_str, STR_BUF_HEAD, _rc_internal_error,
+    needs_deep_copy, make_str, fresh_str, STR_BUF_HEAD, _rc_internal_error, box_allocator,
 )
 
 # أقصى عمق تداخل يتبعه نسخ() قبل خطأ «بنية دائرية» (عمق العودية نفسه يحرسه حارس المكدس)
@@ -200,8 +200,9 @@ STATEMENT_NODES = (
     StructDefNode, StructFieldNode, FuncDefNode, ReturnNode, ExternFuncNode, ImportNode, DeferNode, UnsafeBlockNode,
 )
 # أصناف القيم التي يُعدّ لها
-# النص لا يُعدّ منذ 0.7.0 (شريحة لا تملك، values.STR_TYPE)؛ القائمة والقاموس حتى ترحيلهما
-MANAGED_KINDS = ("list", "dict")
+# لا عدّ مراجع منذ 0.7.0 (الخطوة 4): النص شريحة لا تملك، والقائمة والقاموس يعرفان مخصصهما ويُعادان بـ حرر.
+# آلية العدّ باقية في الكود حتى خطوة حذفها (docs/migration-log.md) ولا يصل إليها شيء.
+MANAGED_KINDS = ()
 
 
 class Frame:
@@ -1902,7 +1903,7 @@ class CodeGenerator:
                 return v
             if t == "rawptr":
                 return v
-            if isinstance(t, tuple) and t[0] in ("dict", "ptr"):
+            if isinstance(t, tuple) and t[0] in ("dict", "ptr", "list"):
                 return self.builder.bitcast(v, I8P)
             if isinstance(t, tuple) and t[0] == "slice":
                 # شريحة فارغة بلا بيانات (حاول_احجز فشلت، أو حُرّرت) تساوي لاشيء
@@ -2543,6 +2544,9 @@ class CodeGenerator:
         if self.sem(target) == "str":
             self.emit_free_str(node)
             return
+        if isinstance(self.sem(target), tuple) and self.sem(target)[0] in ("list", "dict"):
+            self.emit_free_container(node)
+            return
         if is_slice(self.sem(target)):
             # شريحة من احجز: تُحرَّر كتلتها (مالكها)، والشريحة تُفرَّغ في موضعها
             piece, piece_type = self.eval_expr(target)
@@ -2609,6 +2613,35 @@ class CodeGenerator:
             b.store(ir.Constant(ptr.type, None), slot)
         if piece is not None:
             self.empty_slice(piece)
+
+    def emit_free_container(self, node):
+        """
+        حرر(ق[, م]): يعيد بيانات القائمة أو القاموس ورأسه إلى مخصصه، والمتغير يصير لاشيء. لا يتبع ما في الحاوية
+        (قائمة قوائم تبقى قوائمها). مخصص صريح غير الذي حجزها خطأ تشغيل.
+        """
+        target = node.args[0]
+        if getattr(node, "sem_free_nulls", False):
+            slot, ctype = self.eval_slot(target)
+            box = self.builder.load(slot)
+        else:
+            slot = None
+            box, ctype = self.eval_expr(target)
+        b = self.builder
+        self.emit_runtime_error_if(b.icmp_unsigned("==", box, ir.Constant(box.type, None)), node,
+                                   "تحرير حاوية قيمتها لاشيء (هل حُرّرت من قبل؟)")
+        b = self.builder
+        if len(node.args) > 1 and not allocators.is_default_allocator(node.args[1]):
+            allocator, _ = self.eval_expr(node.args[1])
+            self.emit_runtime_error_if(b.icmp_unsigned("!=", box_allocator(self.builder, box), allocator), node,
+                                       "تحرير حاوية بمخصص غير الذي حجزها")
+        if self.debug_mem:
+            # رأس الحاوية حُجز متتبَّعاً: حاوية حُرّرت عبر اسم آخر تحريرٌ مزدوج من المستخدم (لا خطأ داخلي)
+            raw = self.builder.gep(self.builder.bitcast(box, I8P), [I64(-8)])
+            self.emit_runtime_error_if(self.mem_is_freed(self.mem_header(raw)), node,
+                                       "تحرير مزدوج: الحاوية حُرّرت من قبل (عبر اسم آخر يحملها)")
+        self.builder.call(self.box_free_fn(ctype), [self.builder.bitcast(box, I8P)])
+        if slot is not None:
+            self.builder.store(ir.Constant(box.type, None), slot)
 
     def emit_free_str(self, node):
         """

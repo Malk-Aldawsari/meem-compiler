@@ -322,7 +322,7 @@ class StdModuleTests(unittest.TestCase):
         self.env["متغير_ميم"] = "قيمة"
         code, out, err = self.direct(program, "--no-ffi", "--debug-mem")
         self.assertEqual((code, out), (0, "6 قيمة\n"))
-        self.assertRegex(without_default_info(err), r"^\[ذاكرة\] كل القيم المُدارة حُرّرت \(عددها \d+\)\.\n$")
+        self.assertEqual(without_default_info(err), "")   # لا خانة ولا إنذار؛ ما بقي من الافتراضي معلومة
 
     def test_internal_intrinsics_are_not_visible_to_user_programs(self):
         for call in ("_نظام_وسائط()", "_عشوائي_بين(1, 2)", '_نص_نسق(1.5, 2)', "_نظام_ساعة(صواب)"):

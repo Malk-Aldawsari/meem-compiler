@@ -5,8 +5,9 @@
   * النص شريحة لا تملك (الخطوة 3): لا عدّ له. مخزنه من المخصص الافتراضي، ويعود بـ حرر(نص) أو عند الخروج؛
     ومع --debug-mem ما لم يُحرَّر منه سطر «معلومة» (القرار 5). الإلحاق في المكان آمن بلا عدّ، ونص مُرِّر لـ C
     لا يُلحق به في مكانه.
-  * القائمة والقاموس ما زالا بالعدّ حتى ترحيلهما: جدول تصنيف عقد التعابير كامل، وبرامج tests/programs تنتهي بلا
-    قائمة ولا قاموس حيّ («صفر باقٍ») وبلا خطأ داخلي من حارس العدّادات في وضع الكشف.
+  * القائمة والقاموس بلا عدّ (الخطوة 4): يعرفان مخصصهما ويُعادان بـ حرر أو عند الخروج. كل برنامج مرجعي يعطي
+    الناتج نفسه ورمز الخروج نفسه مع --debug-mem وبدونه، بلا خطأ داخلي. وأخطاء مزروعة في إعادة الحاويات يكشفها
+    وضع الكشف. (جدول تصنيف الملكية باقٍ حتى حذف آلية العدّ.)
 """
 
 import os
@@ -135,9 +136,9 @@ class StringValueTests(unittest.TestCase):
 
 
 class ManagedValueDetectorTests(unittest.TestCase):
-    """الكاشف: يعدّ كل قيمة مُدارة أُنشئت، ويذكر ما بقي حياً عند النهاية بموضع إنشائه."""
+    """تقرير --debug-mem: الخانات بمواضعها، وما لم يُحرَّر من الافتراضي (نصوص وحاويات) معلومة بمواضعها."""
 
-    # خانة لم تُحرَّر تُبقي القائمة والقاموس اللذين فيها حيّين
+    # خانة لم تُحرَّر، وقائمة وقاموس فيها، وقائمة مؤقتة
     PROGRAM = (
         'هيكل علبة:\n'
         '    ق قائمة[عدد]\n'
@@ -150,27 +151,25 @@ class ManagedValueDetectorTests(unittest.TestCase):
     def test_report_counts_live_values_by_kind_and_site(self):
         code, out, err, _ = run_source(self.PROGRAM, report=True)
         self.assertEqual((code, out), (0, "211\n"))
-        self.assertEqual(err, (
-            "[ذاكرة] خانات لم تُحرَّر: 1 من 1 (16 بايت)\n"
-            "  سطر 4: مؤشر[هيكل علبة] × 1\n"
-            "[ذاكرة] قيم مُدارة لم تُحرَّر: 2 من 3 (نصوص 0، قوائم 1، قواميس 1)\n"
-            "  سطر 4: قاموس × 1\n"
-            "  سطر 4: قائمة × 1\n"
-        ))
+        self.assertTrue(err.startswith("[ذاكرة] خانات لم تُحرَّر: 1 من 1 (16 بايت)\n"
+                                       "  سطر 4: مؤشر[هيكل علبة] × 1\n"), err)
+        # القائمتان والقاموس: رأس وبيانات لكل قائمة، ورأس ومفاتيح وقيم للقاموس، بسطر إنشائها
+        self.assertEqual(default_blocks(err), 7, err)
+        self.assertIn("  سطر 5: ", err)
+        self.assertIn("  سطر 4: ", err)
 
     def test_debug_mem_reports_leaks_and_is_silent_when_all_is_freed(self):
-        # ما بقي حياً يُبلَّغ عنه مع --debug-mem دائماً؛ وسطر «حُرّرت كلها» مع MEEM_RC_REPORT وحده
         self.assertEqual(run_source(self.PROGRAM, "--debug-mem")[2], run_source(self.PROGRAM, report=True)[2])
         self.assertEqual(run_source(self.PROGRAM)[1:3], ("211\n", ""))
-        clean = 'ق = [1, 2]\nن = "ا" + نص(طول(ق))\nاطبع(ن)\nحرر(ن)\n'
+        clean = 'ق = [1, 2]\nن = "ا" + نص(طول(ق))\nاطبع(ن)\nحرر(ن)\nحرر(ق)\n'
         self.assertEqual(run_source(clean, "--debug-mem")[1:3], ("ا2\n", ""))
 
     def test_program_without_managed_values_reports_nothing(self):
         self.assertEqual(run_source("س = 5\nاطبع(س * 2)\n", report=True)[1:3], ("10\n", ""))
 
-    def test_all_freed_is_one_line(self):
-        code, out, err, _ = run_source('ق = [1, 2]\nن = "ا" + نص(طول(ق))\nاطبع(ن)\nحرر(ن)\n', report=True)
-        self.assertEqual((code, out, err), (0, "ا2\n", "[ذاكرة] كل القيم المُدارة حُرّرت (عددها 1).\n"))
+    def test_all_freed_reports_nothing(self):
+        code, out, err, _ = run_source('ق = [1, 2]\nن = "ا" + نص(طول(ق))\nاطبع(ن)\nحرر(ن)\nحرر(ق)\n', report=True)
+        self.assertEqual((code, out, err), (0, "ا2\n", ""))
 
 
 class OwnershipTableTests(unittest.TestCase):
@@ -195,25 +194,11 @@ class OwnershipTableTests(unittest.TestCase):
         self.assertIn("بلا تصنيف ملكية", out + err)
 
 
-ALL_FREED = "[ذاكرة] كل القيم المُدارة حُرّرت"
-LEAKED = re.compile(r"\[ذاكرة\] قيم مُدارة لم تُحرَّر: (\d+) من (\d+)")
 EXIT_LINE = re.compile(r"--- exit: (-?\d+) ---")
 
 
-def expected_leaks(path):
-    """
-    الباقي المتوقع من القيم المُدارة عند نهاية برنامج مرجعي: صفر، إلا برنامجاً يبني دورة عمداً أو يترك خانة
-    بلا تحرير (فما فيها يبقى حياً)؛ عدده في ملف بجواره امتداده ‎.leaks
-    """
-    leaks_path = os.path.splitext(path)[0] + ".leaks"
-    if not os.path.exists(leaks_path):
-        return 0
-    with open(leaks_path, encoding="utf-8") as f:
-        return int(f.read().strip())
-
-
-def run_reported(path):
-    """برنامج مرجعي بخياراته وإدخاله، مع --debug-mem وتقرير القيم المُدارة: (رمز الخروج، stderr)."""
+def run_program(path, debug):
+    """برنامج مرجعي بخياراته وإدخاله، مع --debug-mem أو بدونه: (رمز الخروج، stdout، stderr)."""
     base = os.path.splitext(path)[0]
     stdin_data = b""
     if os.path.exists(base + ".in"):
@@ -223,66 +208,79 @@ def run_reported(path):
     if os.path.exists(base + ".args"):
         with open(base + ".args", encoding="utf-8") as f:
             options = [line.strip() for line in f if line.strip()]
-    if "--debug-mem" not in options:
+    if debug and "--debug-mem" not in options:
         options = options + ["--debug-mem"]
-    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT, **{REPORT_ENV: "1"})
+    if not debug:
+        options = [o for o in options if o != "--debug-mem"]
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
+    env.pop(REPORT_ENV, None)
     proc = subprocess.run([sys.executable, "-m", "my_compiler.main", path] + options, input=stdin_data,
                           capture_output=True, cwd=PROJECT_ROOT, env=env, timeout=300)
-    return proc.returncode, proc.stderr.decode("utf-8", errors="replace")
+    return proc.returncode, proc.stdout.decode("utf-8", errors="replace"), proc.stderr.decode("utf-8", errors="replace")
 
 
-class NothingLeftAliveTests(unittest.TestCase):
+class DebugModeAgreesTests(unittest.TestCase):
     """
-    شرط الإغلاق (docs/refcount.md، الباب 7): كل برنامج مرجعي ينتهي طبيعياً لا يبقى فيه نص ولا قائمة ولا
-    قاموس حياً، إلا العدد المعلَّم في ملف ‎.leaks بجواره. وحارس العدّادات في وضع الكشف لا يشتكي في أي برنامج.
+    بديل «صفر باقٍ» (حين كان العدّ): كل برنامج مرجعي يعطي مع --debug-mem الناتج نفسه ورمز الخروج نفسه، بلا خطأ داخلي
+    من الكاشف. وضع الكشف لا يغيّر ما يفعله البرنامج؛ يضيف التقرير على stderr وحده. (برنامج يقف بخطأ يكشفه وضع
+    الكشف وحده، كالاستعمال بعد التحرير، رمزه في وضع الكشف هو المسجَّل في ملفه.)
     """
 
 
-def _make_leak_test(path):
+def _make_agree_test(path):
     def test(self):
         with open(os.path.splitext(path)[0] + ".out", encoding="utf-8") as f:
             golden_exit = int(EXIT_LINE.search(f.read()).group(1))
-        code, err = run_reported(path)
+        code, out, err = run_program(path, debug=True)
         self.assertNotIn(INTERNAL, err)
         self.assertEqual(code, golden_exit, err)
         if code != 0:
-            return          # خطأ ترجمة أو تشغيل: لا تقرير (الخروج فوري بلا تحرير)
-        leaked = LEAKED.search(err)
-        self.assertEqual(int(leaked.group(1)) if leaked else 0, expected_leaks(path), err)
+            return          # خطأ ترجمة أو تشغيل: الناتج حتى موضع الخطأ
+        plain_code, plain_out, _ = run_program(path, debug=False)
+        self.assertEqual((plain_code, plain_out), (code, out))
     return test
 
 
 for _path in test_golden.discover_programs():
     _rel = os.path.splitext(os.path.relpath(_path, test_golden.PROGRAMS_DIR))[0]
-    setattr(NothingLeftAliveTests, "test_" + _rel.replace(os.sep, "__"), _make_leak_test(_path))
+    setattr(DebugModeAgreesTests, "test_" + _rel.replace(os.sep, "__"), _make_agree_test(_path))
 
 
 class ReferenceCountingTests(unittest.TestCase):
-    def test_every_leaks_file_belongs_to_a_program_that_really_leaks(self):
-        marked = []
-        for root, _dirs, files in os.walk(test_golden.PROGRAMS_DIR):
-            marked += [os.path.join(root, name) for name in files if name.endswith(".leaks")]
-        self.assertTrue(marked)
-        for leaks_path in marked:
-            program = os.path.splitext(leaks_path)[0] + ".م"
-            self.assertTrue(os.path.exists(program), leaks_path)
-            self.assertGreater(expected_leaks(program), 0, leaks_path)
+    """(الاسم باقٍ للتاريخ) الذاكرة بلا عدّ: الحاويات والنصوص، والإلحاق، والقاموس، وأخطاء مزروعة يكشفها وضع الكشف."""
 
-    def test_a_cycle_through_lists_leaks_and_is_reported_with_its_site(self):
+    def test_a_cycle_through_lists_is_harmless(self):
+        # بلا عدّ لا تسرّب الدورة شيئاً لا يتسرّبه غيرها: ما لم يُحرَّر يعود عند الخروج، والتقرير يذكره معلومة
         program = ('هيكل عقدة:\n    اسم نص\n    ابناء قائمة[عقدة] = []\n'
                    'ن = عقدة("ا" + نص(1))\nاضف(ن.ابناء, ن)\nاطبع(طول(ن.ابناء))\n')
         code, out, err, _ = run_source(program, report=True)
         self.assertEqual((code, out), (0, "1\n"))
-        self.assertIn("قيم مُدارة لم تُحرَّر: 1 من 1 (نصوص 0، قوائم 1، قواميس 0)", err)
-        self.assertIn("سطر 4: قائمة × 1", err)
+        self.assertEqual(without_default_info(err), "")
+        self.assertGreater(default_blocks(err), 0)
 
-    def test_deeply_nested_containers_are_freed_without_recursion(self):
-        # خمسة ملايين عقدة متداخلة: التخلي العودي يتجاوز أي مكدس؛ قائمة العمل لا تتأثر بالعمق
-        program = ('هيكل حلقه:\n    رقم عدد\n    التالي قائمة[حلقه] = []\n'
-                   'راس = حلقه(0)\nلكل ع في مدى(1, 5000000):\n    راس = حلقه(ع, [راس])\n'
-                   'راس = حلقه(-1)\nاطبع("تم")\n')
-        code, out, err, _ = run_source(program)
-        self.assertEqual((code, out, err), (0, "تم\n", ""))
+    def test_freeing_an_outer_list_does_not_follow_into_inner_lists(self):
+        # حرر لا يتبع: القوائم الداخلية تبقى صالحة بعد تحرير الخارجية
+        program = ('داخلية = [1, 2]\nخارجية = [داخلية, [3]]\nحرر(خارجية)\nاضف(داخلية, 9)\nاطبع(داخلية)\n'
+                   'حرر(داخلية)\n')
+        code, out, err, _ = run_source(program, "--debug-mem")
+        self.assertEqual((code, out), (0, "[1, 2, 9]\n"), err)
+        self.assertEqual(default_blocks(err), 2)                # [3] وحدها: رأسها وبياناتها
+
+    def test_freed_container_memory_goes_back(self):
+        loop = 'مج = 0\nلكل ع في مدى(0, 1000):\n    ق = [ع, ع]\n    مج += ق[1]\n{free}اطبع(مج)\n'
+        kept = run_source(loop.format(free=""), "--debug-mem")
+        freed = run_source(loop.format(free="    حرر(ق)\n"), "--debug-mem")
+        self.assertEqual((kept[:2], freed[:2]), ((0, "499500\n"), (0, "499500\n")))
+        self.assertEqual((default_blocks(kept[2]), default_blocks(freed[2])), (2000, 0))
+
+    def test_double_free_of_a_container_is_a_runtime_error(self):
+        program = 'ق = [1]\nب = ق\nحرر(ق)\nحرر(ب)\n'
+        code, _, err, _ = run_source(program, "--debug-mem")
+        self.assertEqual(code, 3, err)
+        self.assertIn("تحرير مزدوج: الحاوية حُرّرت من قبل", err)
+        code, _, err, _ = run_source('ق = [1]\nحرر(ق)\nحرر(ق)\n')
+        self.assertEqual(code, 3)
+        self.assertIn("تحرير حاوية قيمتها لاشيء", err)
 
     # ------------------------------------------------------------ الإلحاق في المكان (بلا عدّ، 0.7.0)
 
@@ -361,7 +359,7 @@ class ReferenceCountingTests(unittest.TestCase):
         self.assertEqual(self.buffers(loop), self.buffers(long_form))
         self.assertEqual(self.buffers(loop)[1], "501\n")
 
-    def test_compound_append_everywhere_leaves_no_managed_value_alive(self):
+    def test_compound_append_everywhere_is_correct(self):
         program = (
             'هيكل بطاقة:\n    اسم نص\n'
             'عام_ن = "ع" + نص(0)\n'
@@ -378,79 +376,91 @@ class ReferenceCountingTests(unittest.TestCase):
         )
         code, out, err, _ = run_source(program, report=True)
         self.assertEqual((code, out), (0, "ا1 ا1با1ب ع0+ذيل [x11, y] {م: قيمة2!} اسم3-x11 خانة4+ ا1!ا1!\n"), err)
-        self.assertRegex(without_default_info(err), r"^\[ذاكرة\] كل الخانات حُرّرت \(عددها 1\)\.\n"
-                                                    r"\[ذاكرة\] كل القيم المُدارة حُرّرت \(عددها \d+\)\.\n$")
+        self.assertEqual(without_default_info(err), "[ذاكرة] كل الخانات حُرّرت (عددها 1).\n")
 
-    def test_over_release_is_caught_in_debug_mode(self):
-        # خطأ مزروع: الإسناد لا يأخذ مرجعاً لما يخزّنه، فيُتخلى عن القائمة مرتين
-        broken = (
-            "def assign(self, val, vtype, ptr):\n"
-            "    old = self.builder.load(ptr)\n"
-            "    self.store_typed(val, vtype, ptr)\n"
-            "    if self.has_managed(vtype) and not self.is_aggregate(vtype):\n"
-            "        self.builder.call(self.runtime('box_release'),\n"
-            "                          [self.builder.bitcast(old, codegen.I8P), self.box_free_fn(vtype)])\n"
-            "codegen.CodeGenerator.assign = assign")
-        program = 'س = [1] + []\nص = س\nس = [2]\nاطبع(ص)\n'.replace(" + []", "")
-        self.assertEqual(run_source(program, "--debug-mem")[:2], (0, "[1]\n"))
+    def test_container_buffer_freed_twice_is_caught_in_debug_mode(self):
+        # خطأ مزروع: إعادة الحاوية تعيد بياناتها مرتين
+        broken = ("old = runtime_lib.mem_free\n"
+                  "def twice(cg, b, allocator, p):\n"
+                  "    old(cg, b, allocator, p)\n"
+                  "    old(cg, b, allocator, p)\n"
+                  "runtime_lib.mem_free = twice")
+        program = 'ق = [1, 2]\nاطبع(ق)\nحرر(ق)\n'
+        self.assertEqual(run_source(program, "--debug-mem")[:3], (0, "[1, 2]\n", ""))
         code, _, err, _ = run_source(program, "--debug-mem", mutate=broken)
         self.assertEqual(code, 1)
         self.assertIn(INTERNAL, err)
 
-    def test_missing_release_is_reported_as_a_leak(self):
-        broken = "codegen.CodeGenerator.flush_temps = lambda self, temps, clear=True: temps.clear() if clear else None"
-        code, _, err, _ = run_source('اطبع(طول(نسخ([1, 2])))\n', report=True, mutate=broken)
-        self.assertEqual(code, 0)
-        self.assertIn("قيم مُدارة لم تُحرَّر: 2 من 2 (نصوص 0، قوائم 2", err)
+    def test_missing_free_is_reported(self):
+        # خطأ مزروع: إعادة الحاوية تنسى بياناتها، فيبقى مخزن واحد بعد حرر
+        broken = ("old = runtime_lib.mem_free\n"
+                  "calls = []\n"
+                  "def forgetful(cg, b, allocator, p):\n"
+                  "    calls.append(1)\n"
+                  "    if len(calls) > 1:\n"
+                  "        old(cg, b, allocator, p)\n"
+                  "runtime_lib.mem_free = forgetful")
+        program = 'ق = [1, 2]\nاطبع(ق)\nحرر(ق)\n'
+        code, out, err, _ = run_source(program, "--debug-mem", mutate=broken)
+        self.assertEqual((code, out), (0, "[1, 2]\n"))
+        self.assertEqual(default_blocks(err), 1)
 
-    # ------------------------------------------------------------ القاموس: الشواهد وعدّ المراجع
+    # ------------------------------------------------------------ القاموس: الشواهد ونسخ المفاتيح
 
     DICT_CHURN = (
         'ق قاموس[نص, قائمة[نص]] = {}\n'
-        'لكل ع في مدى(0, 40):\n    ق["م" + نص(ع)] = ["ق" + نص(ع)]\n'
-        'لكل ع في مدى(0, 40, 2):\n    احذف(ق, "م" + نص(ع))\n'
-        'لكل ع في مدى(40, 60):\n    ق["م" + نص(ع)] = ["ج"]\n'       # الرصّ ينقل المدخلات الحية ولا يمسّ عدّاداتها
+        'لكل ع في مدى(0, 40):\n    مفتاح = "م" + نص(ع)\n    ق[مفتاح] = ["ق" + نص(ع)]\n    حرر(مفتاح)\n'
+        'لكل ع في مدى(0, 40, 2):\n    مفتاح = "م" + نص(ع)\n    احذف(ق, مفتاح)\n    حرر(مفتاح)\n'
+        'لكل ع في مدى(40, 60):\n    مفتاح = "م" + نص(ع)\n    ق[مفتاح] = ["ج"]\n    حرر(مفتاح)\n'
         'اطبع(طول(ق), " ", ق["م1"], " ", ق["م59"])\n'
+        'حرر(ق)\n'
     )
 
-    def test_deleted_dict_entries_are_released_exactly_once(self):
-        """المحذوف يُتخلى عنه عند حذفه، لا مرة ثانية عند الرصّ ولا عند إعادة القاموس؛ في كل أوضاع القاموس."""
-        counts = set()
+    def run_modes(self, program, mutate=None):
+        results = []
         for mode in ({}, {"MEEM_DICT_SMALL": "0"}, {"MEEM_DICT_SMALL": "1000000000"}):
             with self.subTest(mode=mode):
                 saved = {name: os.environ.get(name) for name in mode}
                 os.environ.update(mode)
                 try:
-                    code, out, err, _ = run_source(self.DICT_CHURN, report=True)
+                    results.append(run_source(program, "--debug-mem", mutate=mutate))
                 finally:
                     for name, value in saved.items():
                         os.environ.pop(name, None) if value is None else os.environ.__setitem__(name, value)
-                self.assertEqual((code, out), (0, "40 [ق1] [ج]\n"))
-                err = without_default_info(err)          # مفاتيح نصية مؤقتة من الافتراضي: معلومة لا تُعدّ
-                self.assertRegex(err, r"^\[ذاكرة\] كل القيم المُدارة حُرّرت \(عددها \d+\)\.\n$")
-                counts.add(err)
-        self.assertEqual(len(counts), 1, "عدد القيم المُدارة المنشأة يختلف بين أوضاع القاموس")
+        return results
 
-    def test_dict_delete_that_forgets_to_release_is_reported_as_a_leak(self):
+    def test_deleted_dict_entries_give_back_their_key_copies_exactly_once(self):
+        """
+        المحذوف تُعاد نسخة مفتاحه عند حذفه، لا مرة ثانية عند الرصّ ولا عند إعادة القاموس؛ في كل أوضاع القاموس.
+        الباقي من الافتراضي: القوائم داخل القاموس ونصوصها (حرر لا يتبع)، والعدد واحد في الأوضاع كلها.
+        """
+        counts = set()
+        for code, out, err, _ in self.run_modes(self.DICT_CHURN):
+            self.assertEqual((code, out), (0, "40 [ق1] [ج]\n"), err)
+            self.assertNotIn(INTERNAL, err)
+            self.assertEqual(without_default_info(err), "")
+            counts.add(default_blocks(err))
+        self.assertEqual(len(counts), 1, "عدد ما يبقى يختلف بين أوضاع القاموس")
+
+    def test_dict_delete_that_forgets_its_key_copy_is_reported(self):
         broken = "from my_compiler import dict_impl\ndict_impl.PLANTED_FAULT = 'leak'"
-        code, out, err, _ = run_source(self.DICT_CHURN, report=True, mutate=broken)
+        (clean,) = self.run_modes(self.DICT_CHURN)[:1]
+        code, out, err, _ = run_source(self.DICT_CHURN, "--debug-mem", mutate=broken)
         self.assertEqual((code, out), (0, "40 [ق1] [ج]\n"))
-        # عشرون مفتاحاً محذوفاً: لكلٍّ قائمته (النصوص لا تُعدّ منذ 0.7.0)
-        self.assertIn("قيم مُدارة لم تُحرَّر: 20 من", err)
+        # عشرون مفتاحاً محذوفاً: لكلٍّ نسخة لم تُعد
+        self.assertEqual(default_blocks(err), default_blocks(clean[2]) + 20)
 
-    def test_dict_free_that_releases_deleted_entries_again_is_caught(self):
+    def test_dict_free_that_frees_deleted_entries_again_is_caught(self):
         broken = "from my_compiler import dict_impl\ndict_impl.PLANTED_FAULT = 'double'"
         # اثنا عشر مفتاحاً: فوق عتبة القاموس الصغير، فالحذف يترك شاهداً
         program = ('ق قاموس[نص, عدد] = {}\nلكل ع في مدى(0, 12):\n    ق["ا" + نص(ع)] = ع\n'
-                   'احذف(ق, "ا1")\nاطبع(طول(ق))\n')
+                   'احذف(ق, "ا1")\nاطبع(طول(ق))\nحرر(ق)\n')
         clean = run_source(program, "--debug-mem")
         self.assertEqual((clean[:2], without_default_info(clean[2])), ((0, "11\n"), ""))
-        # القاموس يُعاد عند النهاية (التقرير): المحذوف تُعاد نسخة مفتاحه مرة ثانية فيكشفها وضع الكشف
-        code, _, err, _ = run_source(program, report=True, mutate=broken)
+        # إعادة القاموس تعيد نسخة مفتاح المحذوف مرة ثانية فيكشفها وضع الكشف
+        code, _, err, _ = run_source(program, "--debug-mem", mutate=broken)
         self.assertEqual(code, 1)
         self.assertIn(INTERNAL, err)
-
-
 
     def test_array_inside_a_dict_value_survives_compaction_during_index_evaluation(self):
         """
@@ -482,7 +492,8 @@ class ReferenceCountingTests(unittest.TestCase):
                     for name, value in saved.items():
                         os.environ.pop(name, None) if value is None else os.environ.__setitem__(name, value)
                 self.assertEqual((code, out), (0, "10 36 36\n10\n"))
-                self.assertRegex(without_default_info(err), r"^\[ذاكرة\] كل القيم المُدارة حُرّرت \(عددها \d+\)\.\n$")
+                self.assertNotIn(INTERNAL, err)
+                self.assertEqual(without_default_info(err), "")
 
 
 if __name__ == "__main__":

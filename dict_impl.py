@@ -26,7 +26,7 @@ import os
 from llvmlite import ir
 
 from .values import get_llvm_type, dict_header_type
-from .runtime_lib import FnBuilder, compile_fast, rc_alloc, RC_HEAD_BOX, RC_KIND_DICT
+from .runtime_lib import FnBuilder, compile_fast, box_alloc, box_allocator, mem_alloc, mem_realloc
 
 I1 = ir.IntType(1)
 I8 = ir.IntType(8)
@@ -199,15 +199,18 @@ def resize_fn(cg, small):
         f.if_(b.icmp_unsigned(">", dead, I64(0)), compact)
 
         def grow():
-            new_cap = b.mul(b.load(cap), I64(2))
+            old_cap = b.load(cap)
+            new_cap = b.mul(old_cap, I64(2))
             b.store(new_cap, cap)
+            allocator = box_allocator(b, h)
             for index, size in ((F_KEYS, key_size), (F_VALS, val_size)):
                 slot = _field(b, h, index)
-                b.store(b.call(cg.realloc_fn, [b.load(slot), b.mul(new_cap, size)]), slot)
+                b.store(mem_realloc(cg, b, allocator, b.load(slot), b.mul(old_cap, size), b.mul(new_cap, size)), slot)
             slot = _field(b, h, F_HASHES)
 
             def grow_hashes():          # قاموس بلا جدول لا تجزئات له
-                moved = b.call(cg.realloc_fn, [b.bitcast(b.load(slot), I8P), b.mul(new_cap, I64(8))])
+                moved = mem_realloc(cg, b, box_allocator(b, h), b.load(slot), b.mul(old_cap, I64(8)),
+                                    b.mul(new_cap, I64(8)))
                 b.store(b.bitcast(moved, I64.as_pointer()), slot)
 
             f.if_(b.icmp_unsigned("!=", b.load(slot), ir.Constant(I64.as_pointer(), None)), grow_hashes)
@@ -218,7 +221,11 @@ def resize_fn(cg, small):
         def reindex():
             size = b.mul(b.load(cap), I64(2))
             slot = _field(b, h, F_INDEX)
-            moved = b.call(cg.realloc_fn, [b.bitcast(b.load(slot), I8P), b.mul(size, I64(4))])
+            # الجدول القديم (إن وُجد) حجمه من قناعه
+            old_index = b.load(slot)
+            old_bytes = b.select(b.icmp_unsigned("==", old_index, ir.Constant(old_index.type, None)), I64(0),
+                                 b.mul(b.add(b.zext(b.load(_field(b, h, F_MASK)), I64), I64(1)), I64(4)))
+            moved = mem_realloc(cg, b, box_allocator(b, h), old_index, old_bytes, b.mul(size, I64(4)))
             index = b.bitcast(moved, I32.as_pointer())
             b.store(index, slot)
             mask = b.sub(size, I64(1))
@@ -313,20 +320,21 @@ def build_helpers(cg, key_t, val_t, tag):
     def build_new():
         f = FnBuilder(cg, f"_dict_new_{tag}", hp, [])
         b = f.b
-        h = b.bitcast(rc_alloc(cg, b, cg.sizeof(b, hdr), RC_HEAD_BOX, RC_KIND_DICT), hp)
+        h = b.bitcast(box_alloc(cg, b, cg.sizeof(b, hdr)), hp)
+        allocator = box_allocator(b, h)
         cap = I64(INITIAL_CAPACITY)
-        b.store(b.bitcast(b.call(cg.malloc_fn, [b.mul(cg.sizeof(b, kty), cap)]), kp), _field(b, h, F_KEYS))
-        b.store(b.bitcast(b.call(cg.malloc_fn, [b.mul(cg.sizeof(b, vty), cap)]), vp), _field(b, h, F_VALS))
+        b.store(b.bitcast(mem_alloc(cg, b, allocator, b.mul(cg.sizeof(b, kty), cap)), kp), _field(b, h, F_KEYS))
+        b.store(b.bitcast(mem_alloc(cg, b, allocator, b.mul(cg.sizeof(b, vty), cap)), vp), _field(b, h, F_VALS))
         b.store(I32(0), _field(b, h, F_LIVE))
         b.store(I32(INITIAL_CAPACITY), _field(b, h, F_CAP))
         b.store(I32(0), _field(b, h, F_USED))
         if INITIAL_CAPACITY > small:
             size = INITIAL_CAPACITY * 2
-            raw = b.call(cg.malloc_fn, [I64(size * 4)])
+            raw = mem_alloc(cg, b, allocator, I64(size * 4))
             b.call(cg.extern("memset", ir.FunctionType(I8P, [I8P, I32, I64])), [raw, I32(255), I64(size * 4)])
             b.store(b.bitcast(raw, index_p), _field(b, h, F_INDEX))
             b.store(I32(size - 1), _field(b, h, F_MASK))
-            b.store(b.bitcast(b.call(cg.malloc_fn, [b.mul(I64(8), cap)]), hashes_p), _field(b, h, F_HASHES))
+            b.store(b.bitcast(mem_alloc(cg, b, allocator, b.mul(I64(8), cap)), hashes_p), _field(b, h, F_HASHES))
         else:
             # قاموس صغير: لا جدول ولا تجزئات (التنفيذ الخطّي كما كان، بلا كلفة إضافية)
             b.store(ir.Constant(index_p, None), _field(b, h, F_INDEX))
@@ -369,7 +377,7 @@ def build_helpers(cg, key_t, val_t, tag):
             def hash_entries():
                 keys = b.load(_field(b, h, F_KEYS))
                 cap64 = b.zext(b.load(_field(b, h, F_CAP)), I64)
-                hashes = b.bitcast(b.call(cg.malloc_fn, [b.mul(cap64, I64(8))]), hashes_p)
+                hashes = b.bitcast(mem_alloc(cg, b, box_allocator(b, h), b.mul(cap64, I64(8))), hashes_p)
                 b.store(hashes, _field(b, h, F_HASHES))
                 f.count_loop(b.zext(b.load(_field(b, h, F_USED)), I64),
                              lambda i: b.store(emit_hash(cg, b, b.load(b.gep(keys, [i])), key_t), b.gep(hashes, [i])))
@@ -429,7 +437,7 @@ def build_helpers(cg, key_t, val_t, tag):
         f.if_(b.icmp_signed("<", entry, I64(0)), lambda: b.ret(I1(0)))
         keys = b.load(_field(b, h, F_KEYS))
         vals = b.load(_field(b, h, F_VALS))
-        if key_t == "str":
+        if key_t == "str" and planted_fault() != "leak":
             cg.str_free_buffer(b, b.load(b.gep(keys, [entry])))     # نسخة القاموس من المفتاح
         if planted_fault() != "leak":
             cg.emit_release_slot(b, b.gep(keys, [entry]), key_t)

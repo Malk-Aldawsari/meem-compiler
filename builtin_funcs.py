@@ -249,7 +249,9 @@ class Append(Builtin):
         b.position_at_end(realloc_bb)
         new_cap = b.mul(cap_val, I32(2))
         mem_bytes = b.mul(b.zext(new_cap, I64), cg.sizeof(b, elem_llvm_ty))
-        new_raw_mem = b.call(cg.realloc_fn, [b.bitcast(data_ptr, I8P), mem_bytes])
+        from .runtime_lib import mem_realloc, box_allocator
+        new_raw_mem = mem_realloc(cg, b, box_allocator(b, list_ptr), data_ptr,
+                                  b.mul(b.zext(cap_val, I64), cg.sizeof(b, elem_llvm_ty)), mem_bytes)
         b.store(b.bitcast(new_raw_mem, elem_llvm_ty.as_pointer()), p_data)
         b.store(new_cap, p_cap)
         b.branch(append_bb)
@@ -482,11 +484,13 @@ class DictDelete(Builtin):
 class Copy(Builtin):
     fresh = True
     names = ("نسخ",)
-    usage = "نسخ(القيمة)"
-    summary = "نسخة عميقة مستقلة من قائمة أو قاموس أو هيكل أو مصفوفة (بكل ما بداخلها من حاويات)"
+    usage = "نسخ(القيمة[, المخصص])"
+    summary = ("نسخة عميقة مستقلة من قائمة أو قاموس أو هيكل أو مصفوفة (بكل ما بداخلها من حاويات)، من المخصص إن مُرّر "
+               "وإلا من الافتراضي؛ النصوص فيها مشتركة لا تُنسخ")
     returns_label = "نوع الوسيط نفسه"
     returns = UNKNOWN
     pure = True
+    takes_allocator = True
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
@@ -503,7 +507,46 @@ class Copy(Builtin):
         val, t = cg.eval_expr(node.args[0])
         if not is_aggregate_like(t):
             raise cg.error(f"'نسخ' لا تعمل مع النوع '{type_to_arabic(t)}'", node)
-        return cg.emit_deep_copy(val, t, node), t
+        return cg.with_string_allocator(node, lambda: cg.emit_deep_copy(val, t, node)), t
+
+
+@register
+class ListFrom(Builtin):
+    fresh = True
+    names = ("قائمة_من",)
+    usage = "قائمة_من(القائمة, المخصص)"
+    summary = ("قائمة جديدة من المخصص بعناصر القائمة نفسها (نسخة مستوى واحد: الحاويات والنصوص فيها مشتركة)؛ تكبر من "
+               "مخصصها وتُحرَّر بـ حرر (0.7.0)")
+    returns_label = "نوع القائمة نفسه"
+    min_args = max_args = 1
+    returns = UNKNOWN
+    pure = True
+    takes_allocator = True
+
+    def check(self, an, node, arg_types):
+        if not (isinstance(arg_types[0], tuple) and arg_types[0][0] == "list"):
+            an.raise_error(f"'قائمة_من' تأخذ قائمة لا '{type_to_arabic(arg_types[0])}'", node.args[0],
+                           hint="مثل: قائمة_من([1, 2, 3], س)؛ وللقاموس: نسخ(القاموس, س).")
+
+    def result_type(self, arg_types):
+        return arg_types[0]
+
+    def emit(self, cg, node):
+        from .runtime_lib import emit_new_list
+        source, t = cg.eval_expr(node.args[0])
+
+        def build():
+            b = cg.builder
+            elem_ty = get_llvm_type(t[1])
+            count = b.load(b.gep(source, [I32(0), I32(1)]))
+            capacity = b.select(b.icmp_unsigned("<", count, I32(4)), I32(4), count)
+            header, data = emit_new_list(cg, b, elem_ty, capacity)
+            memcpy = cg.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64]))
+            b.call(memcpy, [b.bitcast(data, I8P), b.bitcast(b.load(b.gep(source, [I32(0), I32(0)])), I8P),
+                            b.mul(b.zext(count, I64), cg.sizeof(b, elem_ty))])
+            b.store(count, b.gep(header, [I32(0), I32(1)]))
+            return b.bitcast(header, get_llvm_type(t))
+        return cg.with_string_allocator(node, build), t
 
 
 @register
@@ -531,7 +574,7 @@ def _require_pointer(an, node, t, what):
     if not is_pointer(t):
         hint = "المؤشر يُنشأ بـ جديد(قيمة)، ونوعه مؤشر[نوع القيمة]."
         if what == "حرر" and is_aggregate_like(t):
-            hint = "القوائم والقواميس والهياكل لا تُحرَّر يدوياً؛ 'حرر' لخانات 'جديد' وكتل 'احجز' والنصوص."
+            hint = "الهياكل والمصفوفات قيم لا تُحرَّر؛ 'حرر' لخانات 'جديد' وكتل 'احجز' والنصوص والقوائم والقواميس."
         an.raise_error(
             f"'{what}' تتطلب مؤشراً لكن الوسيط من النوع '{type_to_arabic(t)}'", node.args[0], hint=hint,
         )
@@ -586,13 +629,14 @@ class Free(Builtin):
 
     def check(self, an, node, arg_types):
         from .lang_types import is_slice
-        # شريحة من احجز تُحرَّر كالمؤشر (كتلتها)، والنص يعيد مخزنه (0.7.0)
-        if not is_slice(arg_types[0]) and arg_types[0] != "str":
+        # شريحة من احجز تُحرَّر كالمؤشر (كتلتها)، والنص يعيد مخزنه، والقائمة والقاموس ذاكرتهما (0.7.0)
+        container = isinstance(arg_types[0], tuple) and arg_types[0][0] in ("list", "dict")
+        if not is_slice(arg_types[0]) and arg_types[0] != "str" and not container:
             _require_pointer(an, node, arg_types[0], "حرر")
         if len(arg_types) == 2:
             from .allocators import require_allocator
             require_allocator(an, arg_types[1], node.args[1], "الوسيط الثاني لـ 'حرر'")
-            if arg_types[0] != "str":
+            if arg_types[0] != "str" and not container:
                 an.check_explicit_allocator(node, arg_types[0][1], "تحرير")
         target = node.args[0]
         # حرر يفرّغ وسيطه إن كان موضعاً يُسند إليه (متغير، حقل، عنصر، محتوى(...))؛ وإلا يحرر فقط
