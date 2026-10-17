@@ -135,6 +135,21 @@ class Parser:
             قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]   قائمة[قائمة[كسر]]
         """
         name_tok = self.consume(TOKEN_IDENT, what=what, hint=hint)
+        if name_tok.value == "داله" and self.is_op("("):
+            # نوع الدالة: داله(نوع, ...) نوع_الإرجاع  (مؤشر دالة)
+            fn_hint = "نوع الدالة يُكتب: داله(عدد, نص) كسر   (أنواع المعاملات بلا أسماء، ثم نوع الإرجاع)"
+            self.consume(TOKEN_OP, "(")
+            params = []
+            if not self.is_op(")"):
+                while True:
+                    params.append(self.parse_type("نوع معامل في نوع الدالة", fn_hint))
+                    if self.is_punct(","):
+                        self.consume(TOKEN_PUNCT, ",")
+                    else:
+                        break
+            self.consume(TOKEN_OP, ")", hint=fn_hint)
+            ret = self.parse_type("نوع إرجاع الدالة بعد ')'", fn_hint)
+            return TypeExpr("داله", params + [ret], line=name_tok.line, column=name_tok.column, function=True)
         qualifier = None
         after_dot = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
         if self.is_punct(".") and after_dot is not None and after_dot.type == TOKEN_IDENT:
@@ -613,7 +628,8 @@ class Parser:
         # تعريف بنوع صريح:  الاسم النوع = القيمة   (النوع قد يكون قائمة[عدد] ونحوه)
         if isinstance(expr, VarNode) and self.peek() and self.peek().type == TOKEN_IDENT:
             after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
-            if after is not None and after.type == TOKEN_PUNCT and after.value in ("=", "[", "."):
+            fn_type = self.peek().value == "داله" and after is not None and after.type == TOKEN_OP and after.value == "("
+            if fn_type or (after is not None and after.type == TOKEN_PUNCT and after.value in ("=", "[", ".")):
                 declared = self.parse_type(f"نوع المتغير '{expr.name}'")
                 self.consume(TOKEN_PUNCT, "=", hint=f"الصيغة: {expr.name} {declared} = القيمة")
                 val_expr = self.parse_expression()

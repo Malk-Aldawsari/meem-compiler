@@ -26,6 +26,7 @@ from .lang_types import (
     ARABIC_TYPES, UNKNOWN, DICT_KEY_TYPES, CONTAINER_KINDS,
     TYPE_SYNONYMS, type_to_arabic, is_numeric, is_aggregate_like, is_assignable,
     is_kind_spec, is_concrete, spec_matches, index_assign_is_array_form, type_to_source, is_pointer,
+    is_function_type,
     EXTERN_TYPES, SIZED_TYPES, SIZED_ALIASES, is_sized, is_slice, value_type, C_STRING,
 )
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
@@ -670,8 +671,28 @@ class SemanticAnalyzer:
             )
         self.raise_error(f"نوع غير معروف '{type_name}'", node, hint=hint, length=len(type_name), column=column)
 
+    def resolve_function_type(self, texpr, node, column):
+        """داله(عدد, نص) كسر: نوع مؤشر دالة. المعاملات أنواع قيم كاملة، والإرجاع مثلها أو فراغ."""
+        *params, ret = texpr.args
+        resolved = []
+        for p in params:
+            t = self.resolve_declared(p, node)
+            if t in ("void", "none") or not is_concrete(t):
+                self.raise_error(f"نوع المعامل '{p}' في '{texpr}' غير صالح", node,
+                                 hint="أنواع معاملات الدالة كاملة: عدد، قائمة[نص]، اسم_هيكل...",
+                                 length=len(str(p)), column=getattr(p, "column", column))
+            resolved.append(t)
+        r = self.resolve_declared(ret, node)
+        if r == "none" or not is_concrete(r):
+            self.raise_error(f"نوع الإرجاع '{ret}' في '{texpr}' غير صالح", node,
+                             hint="نوع الإرجاع كامل، أو فراغ لدالة لا ترجع قيمة.",
+                             length=len(str(ret)), column=getattr(ret, "column", column))
+        return ("func", tuple(resolved), r)
+
     def resolve_container_type(self, texpr, node, column):
         """قائمة[نوع]، قاموس[نوع_المفتاح, نوع_القيمة]، مصفوفة[نوع, الحجم]."""
+        if getattr(texpr, "function", False):
+            return self.resolve_function_type(texpr, node, column)
         base = texpr.base
         kind = ARABIC_TYPES.get(base)
         forms = {"list": "قائمة[نوع_العناصر]", "dict": "قاموس[نوع_المفتاح, نوع_القيمة]",
@@ -986,6 +1007,9 @@ class SemanticAnalyzer:
                 self.no_default_error("'الافتراضي' مذكور", node, hint="مرّر مخصصاً صريحاً (معاملاً، أو النظام، أو ساحة).",
                                       length=len(node.name))
             return "allocator"
+        if (self.current_scope.lookup(node.name) is None and self.current_scope.contains_function(node.name)
+                and self.imported_constant(node.name, node) is None):
+            return self.function_value(node)
         symbol = self.lookup_variable(node.name, node)
         return symbol.type
 
@@ -2436,6 +2460,21 @@ class SemanticAnalyzer:
         def c_type(texpr, what, is_return):
             text = str(texpr)
             entry = None if getattr(texpr, "args", ()) else EXTERN_TYPES.get(text)
+            if getattr(texpr, "function", False) and not is_return:
+                # استدعاء عكسي: داله(أنواع C) نوع_C — يُمرَّر إليه اسم دالة ميم مباشرة (مولّد الكود يلفّها بتوقيع C)
+                *cparams, cret = texpr.args
+                pspecs = [c_type(p, f"معامل الدالة المُمرَّرة في {what}", is_return=False) for p in cparams]
+                rspec = c_type(cret, f"إرجاع الدالة المُمرَّرة في {what}", is_return=True)
+                for (_, spec), written in zip(pspecs + [rspec], list(cparams) + [cret]):
+                    if spec["c"] == "str" or (spec.get("nullable") or spec.get("owned")):
+                        self.raise_error(
+                            f"النوع '{written}' في دالة تُمرَّر إلى C غير مدعوم", node,
+                            hint="أنواع الاستدعاء العكسي: الأعداد بأحجامها، كسر، كسر32، منطقي، مؤشر_خام، نص_سي، "
+                                 "مؤشر[نوع C]، وفراغ للإرجاع. النص يُمرَّر نص_سي.",
+                            length=len(str(written)), column=getattr(written, "column", None))
+                lang = ("func", tuple(t for t, _ in pspecs), rspec[0])
+                entry = (lang, {"c": "fn", "params": [dict(sp, written=str(w)) for (_, sp), w in zip(pspecs, cparams)],
+                                "ret": dict(rspec[1], written=str(cret)), "type": lang})
             if entry is None and getattr(texpr, "base", None) == "مؤشر":
                 # مؤشر[هيكل_سي] ومؤشر[عدد32]...: العنوان يمرّ كما هو (C تقرأ وتكتب بتخطيطه)
                 self.element_context += 1
@@ -2500,6 +2539,10 @@ class SemanticAnalyzer:
                 length=len(name),
             )
         for (pname, ptype), spec, at, arg in zip(fnode.params, specs, arg_types, node.args):
+            if is_function_type(spec) and getattr(arg, "sem_function", None) is None:
+                self.raise_error(
+                    f"المعامل '{pname}' في الدالة الخارجية '{name}' دالة تستدعيها C: مرّر اسم دالة معرَّفة مباشرة",
+                    arg, hint="المجمّع يولّد غلافاً بتوقيع C لكل دالة تُمرَّر باسمها؛ متغير يحمل دالة لا يُلفّ.")
             if at != UNKNOWN and not is_assignable(spec, at):
                 hint = "لا يوجد تحويل تلقائي من كسر إلى عدد." if (spec == "int" and at == "float") else None
                 self.raise_error(
@@ -2659,6 +2702,11 @@ class SemanticAnalyzer:
         if scope.contains_function(name):
             t = self.analyze_call(node)
             return t
+
+        symbol = scope.lookup(name)
+        if symbol is not None and is_function_type(symbol.type):
+            self.lookup_variable(name, node)
+            return self.analyze_indirect_call(node, symbol.type)
 
         for a in node.args:
             self.analyze_value(a)
@@ -2858,18 +2906,7 @@ class SemanticAnalyzer:
         key = tuple(resolved)
         # الشجرة المنوَّعة: نسخة الدالة التي يستدعيها هذا الموضع (أنواع معاملاتها بعد التحويل)
         node.sem_instance = key
-        if key not in info["instances"]:
-            info["instances"][key] = "analyzing"
-            errors_before = len(self.errors)
-            self.analyze_function_body(info, resolved)
-            self.blame_call_site(info, node, errors_before)
-            info["instances"][key] = "done"
-            if (isinstance(ret_spec, tuple) and key not in fnode.return_types
-                    and len(self.errors) == errors_before):
-                self.report(
-                    f"الدالة '{name}' معلنة بنوع الإرجاع '{type_to_arabic(ret_spec)}' لكنها لا تُرجع أي قيمة",
-                    fnode, hint="أضف 'ارجع القيمة' داخل الدالة.", length=len(name),
-                )
+        self.instantiate(info, key, node)
         if not isinstance(ret_spec, tuple):
             return ret_spec
 
@@ -2883,6 +2920,68 @@ class SemanticAnalyzer:
                 )
             return UNKNOWN
         return concrete
+
+    def instantiate(self, info, key, node):
+        """يحلّل نسخة الدالة لهذه الأنواع إن لم تُحلَّل بعد (لاستدعاء، أو لأخذ الدالة قيمة)."""
+        fnode, ret_spec, name = info["node"], info["ret_type"], info["node"].name
+        if key in info["instances"]:
+            return
+        info["instances"][key] = "analyzing"
+        errors_before = len(self.errors)
+        self.analyze_function_body(info, list(key))
+        self.blame_call_site(info, node, errors_before)
+        info["instances"][key] = "done"
+        if (isinstance(ret_spec, tuple) and key not in fnode.return_types
+                and len(self.errors) == errors_before):
+            self.report(
+                f"الدالة '{name}' معلنة بنوع الإرجاع '{type_to_arabic(ret_spec)}' لكنها لا تُرجع أي قيمة",
+                fnode, hint="أضف 'ارجع القيمة' داخل الدالة.", length=len(name),
+            )
+
+    def function_value(self, node):
+        """اسم دالة بلا أقواس: مؤشر دالة بنوع توقيعها المعلن (docs/low-level.md)."""
+        name = node.name
+        info = self.current_scope.get_function(name)
+        if info.get("extern"):
+            self.raise_error(
+                f"الدالة الخارجية '{name}' لا تُؤخذ قيمة", node, length=len(name),
+                hint=f"عرّف دالة ميم تستدعيها، وخذ تلك قيمة:  داله غلاف(...) ...:  ارجع {name}(...)",
+            )
+        fnode = info["node"]
+        if fnode.unsafe:
+            self.require_unsafe(f"أخذ الدالة الخطرة '{name}' قيمة", node, length=len(name))
+        specs, ret = tuple(info["param_specs"]), info["ret_type"]
+        if UNKNOWN in specs or ret == UNKNOWN:
+            return UNKNOWN
+        if not all(is_concrete(t) for t in specs) or not is_concrete(ret):
+            self.raise_error(
+                f"الدالة '{name}' لا تُؤخذ قيمة: أنواع معاملاتها أو إرجاعها غير محددة بالكامل", node,
+                hint="مؤشر الدالة نسخة واحدة بأنواع ثابتة: اكتب الأنواع كاملة (قائمة[عدد] لا قائمة).",
+                length=len(name),
+            )
+        self.instantiate(info, specs, node)
+        node.sem_function = (name, specs)
+        return ("func", specs, ret)
+
+    def analyze_indirect_call(self, node, ftype):
+        """استدعاء عبر متغير من نوع داله(...)."""
+        name = node.name
+        params, ret = ftype[1], ftype[2]
+        arg_types = [self.analyze_expected(a, p) for a, p in zip(node.args, list(params) + [None] * len(node.args))]
+        if len(node.args) != len(params):
+            need = ("لا يتطلب أي وسيط" if not params else
+                    "يتطلب " + noun_phrase(len(params), "وسيطاً واحداً", "وسيطين", "وسطاء", "وسيطاً"))
+            got = ("لم يُمرَّر أي وسيط" if not node.args else
+                   "مُرّر " + noun_phrase(len(node.args), "وسيط واحد", "وسيطان", "وسطاء", "وسيطاً"))
+            self.raise_error(f"'{name}' من النوع '{type_to_arabic(ftype)}' {need} لكن {got}", node,
+                             length=len(name))
+        for position, (p, at, arg) in enumerate(zip(params, arg_types, node.args), 1):
+            if at != UNKNOWN and not is_assignable(p, at) and not spec_matches(p, at):
+                self.raise_error(
+                    f"الوسيط رقم {position} لـ '{name}' يجب أن يكون من النوع '{type_to_arabic(p)}' "
+                    f"لكن مُرّر '{type_to_arabic(at)}'", arg)
+        node.sem_indirect = ftype
+        return ret
 
     def blame_call_site(self, info, call, errors_before):
         """

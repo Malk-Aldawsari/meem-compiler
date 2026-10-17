@@ -73,6 +73,11 @@ def get_llvm_type(vtype):
             # (أو فارغ لذاكرة من C): وضع الكشف يعرف به إن حُرّرت الكتلة؛ ولا يُقرأ في الوضع العادي.
             return ir.LiteralStructType([get_llvm_type(vtype[1]).as_pointer(), ir.IntType(64),
                                          ir.IntType(8).as_pointer()])
+        if kind == 'func':
+            # مؤشر دالة ميم: بتوقيع نسختها (الهياكل والمصفوفات والشرائح معاملاتٍ بمؤشر، كما في codegen.param_llvm_type)
+            params = [get_llvm_type(p).as_pointer() if isinstance(p, tuple) and p[0] in ('array', 'struct', 'slice')
+                      else get_llvm_type(p) for p in vtype[1]]
+            return ir.FunctionType(get_llvm_type(vtype[2]), params).as_pointer()
         if kind == 'sized':
             from .lang_types import SIZED_TYPES
             base, bits, _signed = SIZED_TYPES[vtype[1]]

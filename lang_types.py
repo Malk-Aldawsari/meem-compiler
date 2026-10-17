@@ -141,6 +141,8 @@ def type_to_arabic(t):
             return f"شريحة[{type_to_arabic(t[1])}]"
         if t[0] == "sized":
             return t[1]
+        if t[0] == "func":
+            return f"داله({', '.join(type_to_arabic(p) for p in t[1])}) {type_to_arabic(t[2])}"
         if t[0] == "kind":
             if t[1] == "struct":
                 return f"هيكل {struct_display(t[2])}"
@@ -192,6 +194,10 @@ def type_to_source(t):
             return struct_display(t[1])
         if t[0] == "kind":
             return struct_display(t[2]) if t[1] == "struct" else INTERNAL_TO_ARABIC.get(t[1])
+        if t[0] == "func":
+            params = [type_to_source(p) for p in t[1]]
+            ret = type_to_source(t[2])
+            return f"داله({', '.join(params)}) {ret}" if all(params) and ret else None
         parts = [str(x) if isinstance(x, int) else type_to_source(x) for x in t[1:]]
         if t[0] == "sized":
             return t[1]
@@ -211,7 +217,14 @@ def is_concrete(t):
         return False
     if isinstance(t, tuple) and t and t[0] in ("list", "dict", "array", "ptr", "slice"):
         return all(is_concrete(x) for x in t[1:] if not isinstance(x, int))
+    if is_function_type(t):
+        return all(is_concrete(p) for p in t[1]) and is_concrete(t[2])
     return True
+
+
+def is_function_type(t):
+    """مؤشر دالة: ("func", أنواع المعاملات، نوع الإرجاع)."""
+    return isinstance(t, tuple) and bool(t) and t[0] == "func"
 
 
 def spec_matches(spec, actual):

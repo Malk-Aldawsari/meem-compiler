@@ -1583,7 +1583,8 @@ class CodeGenerator:
         if (left_type == "none" or right_type == "none") and op in ("==", "!="):
             return self.none_compare(left_val, left_type, right_val, right_type, op)
 
-        if (is_pointer(left_type) or left_type == "rawptr") and left_type == right_type and op in ("==", "!="):
+        if ((is_pointer(left_type) or left_type == "rawptr" or (isinstance(left_type, tuple) and left_type[0] == "func"))
+                and left_type == right_type and op in ("==", "!=")):
             # مقارنة بالهوية: هل هما الخانة نفسها؟
             return b.icmp_unsigned(op, left_val, right_val, name="ptr_cmp_tmp"), "bool"
 
@@ -1682,10 +1683,74 @@ class CodeGenerator:
         kind = spec["c"]
         if kind == "int":
             return self.C_INT[spec["bits"]]
+        if kind == "fn":
+            return ir.FunctionType(self.c_llvm_type(spec["ret"]), [self.c_llvm_type(p) for p in spec["params"]]).as_pointer()
         if kind == "ptr":
             return I8P          # مؤشر[ن] يمرّ عنواناً (ABI C واحد)؛ التصريح بـ i8* كي لا يتعارض مع ما يصرّح به المجمّع
         return {"double": DOUBLE, "float": ir.FloatType(), "bool": I8, "char32": I32,
                 "str": I8P, "rawptr": I8P, "void": VOID}[kind]
+
+    def c_callback(self, func_name, key, spec, node):
+        """
+        غلاف بتوقيع C لدالة ميم تُمرَّر إلى خارجي (استدعاء عكسي): يحوّل قيم C إلى أنواع اللغة، ويستدعي النسخة،
+        ويحوّل الناتج إلى نوع C (العدد الأصغر من 64 بت يُفحص مداه: خارجه خطأ تشغيل عند سطر الاستدعاء).
+        """
+        lang = spec["type"]
+        cache = self.__dict__.setdefault("_c_callbacks", {})
+        sig = (func_name, key, tuple(repr(sorted(p.items())) for p in spec["params"]), repr(sorted(spec["ret"].items())))
+        if sig in cache:
+            return cache[sig]
+        fn_type = self.c_llvm_type(spec).pointee
+        self.str_counter += 1
+        thunk = ir.Function(self.module, fn_type, name=f"c_callback_{func_name}_{self.str_counter}")
+        thunk.linkage = "internal"
+        cache[sig] = thunk
+        saved = (self.builder, self.alloca_builder, self.current_func)
+        alloca_bb, body_bb = thunk.append_basic_block("allocas"), thunk.append_basic_block("entry")
+        self.alloca_builder, self.builder, self.current_func = ir.IRBuilder(alloca_bb), ir.IRBuilder(body_bb), thunk
+        try:
+            b = self.builder
+            vals = []
+            for raw, pspec, ltype in zip(thunk.args, spec["params"], lang[1]):
+                kind = pspec["c"]
+                if kind == "int" and pspec["bits"] < 64:
+                    raw = b.sext(raw, I64) if pspec["signed"] else b.zext(raw, I64)
+                elif kind == "float":
+                    raw = b.fpext(raw, DOUBLE)
+                elif kind == "bool":
+                    raw = b.icmp_unsigned("!=", raw, I8(0))
+                elif kind == "ptr":
+                    raw = b.bitcast(raw, get_llvm_type(ltype))
+                vals.append(raw)
+            llvm_func, _ = self.function_instance(func_name, key, lang[2], node)
+            b = self.builder
+            result = b.call(llvm_func, vals)
+            ret = spec["ret"]
+            kind = ret["c"]
+            if kind == "void":
+                b.ret_void()
+            else:
+                if kind == "int" and (ret["bits"] < 64 or not ret["signed"]):
+                    low, high = ((-(1 << (ret["bits"] - 1)), (1 << (ret["bits"] - 1)) - 1) if ret["signed"]
+                                 else (0, min((1 << ret["bits"]) - 1, (1 << 63) - 1)))
+                    self.emit_runtime_error_if(
+                        b.or_(b.icmp_signed("<", result, I64(low)), b.icmp_signed(">", result, I64(high))), node,
+                        f"القيمة %lld التي أرجعتها الدالة '{display_names(func_name)}' خارج مدى '{ret['written']}' "
+                        "الذي تنتظره C", [result])
+                    b = self.builder
+                    if ret["bits"] < 64:
+                        result = b.trunc(result, self.C_INT[ret["bits"]])
+                elif kind == "float":
+                    result = b.fptrunc(result, ir.FloatType())
+                elif kind == "bool":
+                    result = b.zext(result, I8)
+                elif kind == "ptr":
+                    result = b.bitcast(result, I8P)
+                b.ret(result)
+            self.alloca_builder.branch(body_bb)
+        finally:
+            self.builder, self.alloca_builder, self.current_func = saved
+        return thunk
 
     def call_extern(self, node, fnode):
         """
@@ -1721,6 +1786,9 @@ class CodeGenerator:
                 val = b.zext(val, I8)
             elif kind == "ptr":
                 val = b.bitcast(val, I8P)
+            elif kind == "fn":
+                arg = node.args[len(args)]
+                val = self.c_callback(arg.sem_function[0], arg.sem_function[1], spec, node)
             if kind == "str":
                 # C قد تحتفظ بعنوان البايتات: مخزن النص لا يُلحق به في مكانه بعد اليوم
                 self.builder.call(self.runtime("str_foreign"), [val])
@@ -1820,6 +1888,24 @@ class CodeGenerator:
 
     def compile_and_call_function(self, func_name, arg_vals, arg_types, ret_type_info, node=None):
         func_data = self.symbol_table.get_function(func_name)
+        llvm_func, ret_type = self.function_instance(func_name, arg_types, ret_type_info, node)
+        # لا عدّاد لعمق العودية: امتلاء المكدس يلتقطه حارس المكدس (target_os.build_stack_guard). والنداء
+        # «notail»: التحسين لا يحوّل العودية الذيلية حلقة، فالعودية بلا توقف خطأ تشغيل في كل وضع، لا حلقة لا تنتهي
+        self.record_user_site(node, func_data.get("module"))
+        return self.call_value(llvm_func, arg_vals, ret_type)
+
+    def call_value(self, callee, arg_vals, ret_type):
+        """نداء دالة ميم (باسمها أو بمؤشرها): الهيكل والمصفوفة المرجَعان بالقيمة يُوضعان في موضع مؤقت."""
+        call_res = self.builder.call(callee, arg_vals, tail="notail")
+        if self.is_aggregate(ret_type):
+            tmp = self.alloca(get_llvm_type(ret_type), name="ret_tmp")
+            self.builder.store(call_res, tmp)
+            return tmp, ret_type
+        return call_res, ret_type
+
+    def function_instance(self, func_name, arg_types, ret_type_info, node=None):
+        """نسخة الدالة لهذه الأنواع (تُولَّد عند أول طلب): (دالة LLVM، نوع ما ترجعه)."""
+        func_data = self.symbol_table.get_function(func_name)
         func_def_node = func_data["node"]
         version_key = tuple(arg_types)
 
@@ -1899,18 +1985,7 @@ class CodeGenerator:
             self.enter_module(caller_module)
 
         compiled_info = func_data["compiled_versions"][version_key]
-        llvm_func = compiled_info["llvm_func"]
-        ret_type = compiled_info["ret_type"]
-
-        # لا عدّاد لعمق العودية: امتلاء المكدس يلتقطه حارس المكدس (target_os.build_stack_guard). والنداء
-        # «notail»: التحسين لا يحوّل العودية الذيلية حلقة، فالعودية بلا توقف خطأ تشغيل في كل وضع، لا حلقة لا تنتهي
-        self.record_user_site(node, func_data.get("module"))
-        call_res = self.builder.call(llvm_func, arg_vals, tail="notail")
-        if self.is_aggregate(ret_type):
-            tmp = self.alloca(get_llvm_type(ret_type), name="ret_tmp")
-            self.builder.store(call_res, tmp)
-            return tmp, ret_type
-        return call_res, ret_type
+        return compiled_info["llvm_func"], compiled_info["ret_type"]
 
     # ===================================================================
     #  التعابير
@@ -2516,6 +2591,12 @@ class CodeGenerator:
             if constant is not None:
                 runtime = self.allocators()
                 return (runtime.default_value() if constant == "الافتراضي" else runtime.system_value()), "allocator"
+            function = getattr(node, "sem_function", None)
+            if function is not None:
+                # اسم دالة بلا أقواس: مؤشر إلى نسختها بأنواع معاملاتها المعلنة
+                fn_type = self.sem(node)
+                llvm_func, _ = self.function_instance(function[0], function[1], fn_type[2], node)
+                return llvm_func, fn_type
             info = self.lookup_var(node.name, node)
             if self.is_aggregate(info["type"]):
                 return info["ptr"], info["type"]
@@ -2576,6 +2657,14 @@ class CodeGenerator:
 
             elif self.symbol_table.contains_function(name):
                 return self.call_function(node)
+
+            indirect = getattr(node, "sem_indirect", None)
+            if indirect is not None:
+                # استدعاء عبر متغير من نوع داله(...): القيم تُحوَّل إلى أنواع المعاملات كالاستدعاء المباشر
+                callee = self.builder.load(self.lookup_var(name, node)["ptr"], name=f"load_{name}")
+                arg_vals = [self.coerce(v, t, target, node)
+                            for (v, t), target in zip(self.eval_all(node.args), indirect[1])]
+                return self.call_value(callee, arg_vals, indirect[2])
 
             candidates = list(self.symbol_table.functions.keys()) + list(self.symbol_table.structs.keys())
             raise self.error(
@@ -2814,6 +2903,8 @@ class CodeGenerator:
             raise self.error("لا يمكن طباعة قيمة من النوع 'فراغ'", hint="الدالة المستدعاة لا تُرجع قيمة.")
         elif val_type == "allocator":
             pfmt(f"<مخصص>{nl}")
+        elif isinstance(val_type, tuple) and val_type[0] == "func":
+            pfmt(f"%s{nl}", pool.get_global_string_ptr(b, "<داله>"))
         elif is_pointer(val_type) or val_type == "rawptr":
             # العنوان لا يُطبع (غير حتمي) والطباعة لا تتبع المؤشر: نص ثابت
             is_null = b.icmp_unsigned("==", val, ir.Constant(val.type, None))

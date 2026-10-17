@@ -37,7 +37,7 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.7.0 (المرحلة 2): الطبقة المنخفضة
             "unsafe", "no-unsafe", "low-level", "bit-operators", "no-default-allocator",
             # بعد 0.7.0: طبقة C (القرار 5)
-            "c-struct", "c-string")
+            "c-struct", "c-string", "function-pointer")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في
@@ -226,6 +226,7 @@ def describe_language():
             {"form": "قاموس[نوع_المفتاح, نوع_القيمة]", "example": "اعمار قاموس[نص, عدد] = {}"},
             {"form": "مصفوفة[نوع_العناصر, الحجم]", "example": "جدول مصفوفة[عدد, 3] = [1, 2, 3]"},
             {"form": "مؤشر[نوع_ما_يشير_إليه]", "example": "م مؤشر[عدد] = جديد(42)"},
+            {"form": "داله(أنواع_المعاملات) نوع_الإرجاع", "example": "ف داله(عدد) عدد = ضاعف"},
         ],
         # أنواع تواقيع الدوال الخارجية (خارجي) وما يقابلها في C
         "extern_types": [{"word": word, "c_type": EXTERN_C_NAMES[word]} for word in EXTERN_TYPES],

@@ -575,7 +575,7 @@ class Resolver:
         elif not texpr.args and base not in ARABIC_TYPES:
             base = self.type_name(base, node, texpr.column)
         args = [a if isinstance(a, int) else self.type_expr(a, node) for a in texpr.args]
-        return TypeExpr(base, args, line=texpr.line, column=texpr.column)
+        return TypeExpr(base, args, line=texpr.line, column=texpr.column, function=getattr(texpr, "function", False))
 
     def type_name(self, name, node, column):
         """اسم هيكل في موضع نوع: بقاعدة الدوال نفسها، مقصوراً على الهياكل."""

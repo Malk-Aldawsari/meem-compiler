@@ -14,9 +14,14 @@ class TypeExpr(str):
       base : الاسم قبل الأقواس (قائمة)
       args : وسائط النوع، كل منها TypeExpr أو عدد صحيح (حجم المصفوفة)
     """
-    def __new__(cls, base, args=(), line=0, column=0, qualifier=None):
-        text = base if not args else f"{base}[{', '.join(str(a) for a in args)}]"
+    def __new__(cls, base, args=(), line=0, column=0, qualifier=None, function=False):
+        if function:
+            # نوع الدالة: داله(عدد, نص) كسر — الوسائط أنواع المعاملات ثم نوع الإرجاع
+            text = f"{base}({', '.join(str(a) for a in args[:-1])}) {args[-1]}"
+        else:
+            text = base if not args else f"{base}[{', '.join(str(a) for a in args)}]"
         self = super().__new__(cls, text)
+        self.function = function
         self.base = base
         self.qualifier = qualifier      # الوحدة في نوع مؤهَّل (مكتبه.نقطة)؛ يحلّه محمِّل الوحدات
         self.args = tuple(args)
