@@ -12,7 +12,8 @@ from .ast_nodes import (
     ListNode, DictNode, AssignNode, ConstAssignNode, IndexAssignNode, AugAssignNode, DerefAssignNode,
     GlobalDeclNode, ImportNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
-    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, UnsafeBlockNode, UncheckedNode
+    FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, UnsafeBlockNode, UncheckedNode,
+    NoDefaultNode,
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
 from .builtin_funcs import BUILTINS, is_keyword_builtin
@@ -442,6 +443,13 @@ class Parser:
             finally:
                 self.enclosing_function = None
             return FuncDefNode(func_name_tok.value, params, ret_type, body, line=t_func.line, column=t_func.column)
+
+        # بلا_افتراضي وحدها في سطر: ترويسة الوحدة (كلمة سياقية: اسم عادي في غير هذه الصيغة)
+        if tok.type == TOKEN_IDENT and tok.value == "بلا_افتراضي":
+            nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+            if nxt is None or nxt.type in (TOKEN_NEWLINE, TOKEN_DEDENT):
+                t_mode = self.consume(TOKEN_IDENT, "بلا_افتراضي")
+                return NoDefaultNode(line=t_mode.line, column=t_mode.column)
 
         # خاتمه جملة: استدعاء أو إسناد يُؤجَّل إلى الخروج من الكتلة
         if tok.type == TOKEN_IDENT and tok.value == "خاتمه":

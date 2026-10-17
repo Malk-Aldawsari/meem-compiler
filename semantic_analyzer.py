@@ -40,6 +40,7 @@ from .ast_nodes import (
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, DefaultAllocatorNode, UnsafeBlockNode,
+    NoDefaultNode,
     UncheckedNode
 )
 
@@ -132,6 +133,10 @@ class SemanticAnalyzer:
         self.check_unused_in_imports = True
         self.program = None
         self.module = None
+        # بلا_افتراضي (docs/manual-memory.md، القسم 2.11): الوحدات التي تبدأ بالترويسة، والعلَم للبرنامج كله
+        self.no_default_flag = False            # --no-default-allocator: كل وحدة غير المكتبة القياسية
+        self.no_default_keys = set()            # مفاتيح الوحدات بالترويسة (None لبرنامج من ملف واحد)
+        self.no_default_headers = set()         # id ترويسة في أول ملفها (غيرها خطأ)
         self.contexts = {}              # مفتاح الوحدة -> {"module", "scope", "assigned"}
 
     # ------------------------------------------------------------ الأخطاء
@@ -249,6 +254,10 @@ class SemanticAnalyzer:
         """
         program = nodes if hasattr(nodes, "modules") else None
         all_nodes = program.all_nodes() if program is not None else nodes
+        for key, module_nodes in ([(m.key, m.nodes) for m in program.modules] if program is not None else [(None, nodes)]):
+            if module_nodes and isinstance(module_nodes[0], NoDefaultNode):
+                self.no_default_keys.add(key)
+                self.no_default_headers.add(id(module_nodes[0]))
         # هياكل المستوى الأعلى المكتوبة أنواع حقولها كلها: يجوز لهيكل قبلها أن يذكرها عبر قائمة أو قاموس
         self.forward_structs = {
             n.struct_name for n in all_nodes
@@ -774,10 +783,10 @@ class SemanticAnalyzer:
         """
         if isinstance(expected, tuple) and expected and not is_kind_spec(expected):
             if isinstance(expr, ListNode) and expected[0] in ("list", "array"):
-                expr.sem_type = self.list_literal(expr, expected)
+                expr.sem_type = self.check_literal_allocation(expr, self.list_literal(expr, expected))
                 return expr.sem_type
             if isinstance(expr, DictNode) and expected[0] == "dict":
-                expr.sem_type = self.dict_literal(expr, expected)
+                expr.sem_type = self.check_literal_allocation(expr, self.dict_literal(expr, expected))
                 return expr.sem_type
             if expected[0] == "ptr" and self.is_new_call(expr):
                 result = self.analyze_new(expr, expected[1])
@@ -970,12 +979,57 @@ class SemanticAnalyzer:
                 and self.imported_constant(node.name, node) is None:
             # النظام والافتراضي: مخصصان مدمجان (اسم يعرّفه البرنامج يحجبهما)
             node.sem_allocator_const = node.name
+            if node.name == "الافتراضي":
+                self.no_default_error("'الافتراضي' مذكور", node, hint="مرّر مخصصاً صريحاً (معاملاً، أو النظام، أو ساحة).",
+                                      length=len(node.name))
             return "allocator"
         symbol = self.lookup_variable(node.name, node)
         return symbol.type
 
     def visit_DefaultAllocatorNode(self, node):
         return "allocator"
+
+    # ---------------------------------------------------------------- بلا_افتراضي
+    def no_default(self):
+        """هل الوحدة الجارية في وضع بلا_افتراضي؟"""
+        key = self.module.key if self.module is not None else None
+        if key in self.no_default_keys:
+            return True
+        return self.no_default_flag and not (self.module is not None and self.module.is_std)
+
+    def no_default_error(self, what, node, hint, length=None):
+        if self.no_default():
+            self.raise_error(f"{what}: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)", node,
+                             hint=hint, length=length)
+
+    @staticmethod
+    def constant_text(node):
+        """هل الدمج كله نصوص حرفية (يُطوى وقت الترجمة، القرار 2)؟"""
+        if isinstance(node, StringNode):
+            return True
+        return (isinstance(node, BinaryOpNode) and node.op == "+"
+                and SemanticAnalyzer.constant_text(node.left) and SemanticAnalyzer.constant_text(node.right))
+
+    def visit_NoDefaultNode(self, node):
+        if id(node) not in self.no_default_headers:
+            self.raise_error("'بلا_افتراضي' ترويسة تُكتب في أول الملف قبل أي جملة", node,
+                             hint="انقلها إلى السطر الأول من الملف (بعد التعليقات).", length=len("بلا_افتراضي"))
+        return None
+
+    def mark_built_in_allocator(self, node):
+        """القيمة الحرفية وما فيها من حرفيّات تُبنى في مخصص قائمة_من أو نسخ مباشرة: تُقبل في وضع بلا_افتراضي."""
+        if isinstance(node, (ListNode, DictNode)):
+            node.sem_in_allocator = True
+            for child in (node.elements if isinstance(node, ListNode) else list(node.keys) + list(node.values)):
+                self.mark_built_in_allocator(child)
+
+    def check_literal_allocation(self, node, literal_type):
+        if (isinstance(literal_type, tuple) and literal_type[0] in ("list", "dict")
+                and not getattr(node, "sem_in_allocator", False)):
+            form = "قائمة_من([...], م)" if literal_type[0] == "list" else "نسخ({...}, م)"
+            self.no_default_error("قيمة حرفية تحجز من الافتراضي", node,
+                                  hint=f"اكتبها {form} بمخصص صريح، فتُبنى فيه مباشرة.")
+        return literal_type
 
     def type_has_managed(self, t, _seen=None):
         """هل في قيمة من هذا النوع نص أو قائمة أو قاموس (مباشرة أو في حقل هيكل أو عنصر مصفوفة)؟"""
@@ -1103,6 +1157,10 @@ class SemanticAnalyzer:
         if op == "+" and "str" in (left_type, right_type):
             # '+' على نصين يدمجهما في نص جديد. لا تحويل ضمنياً: نص مع أي نوع آخر خطأ، والتحويل صريح.
             if left_type == right_type:
+                if not self.constant_text(node):
+                    self.no_default_error("'+' على نصين غير ثابتين يحجز من الافتراضي", node,
+                                          hint="ادمجهما بمخصص صريح: دمج_نصوص(ا, ب, م)؛ والثابتان يُطويان.",
+                                          length=1)
                 return "str"
             other = right_type if left_type == "str" else left_type
             if other in ("int", "float", "bool", "char"):
@@ -1210,10 +1268,10 @@ class SemanticAnalyzer:
         return arr_type
 
     def visit_ListNode(self, node):
-        return self.list_literal(node)
+        return self.check_literal_allocation(node, self.list_literal(node))
 
     def visit_DictNode(self, node):
-        return self.dict_literal(node)
+        return self.check_literal_allocation(node, self.dict_literal(node))
 
     # ----------------------------------------------------------- الإسناد
 
@@ -1531,6 +1589,9 @@ class SemanticAnalyzer:
 
     def analyze_new(self, node, expected_pointee=None):
         """جديد(قيمة): نوعها مؤشر[نوع القيمة]، والسياق يكمّله (عدد حيث يُنتظر كسر، [] و لاشيء بنوعها)."""
+        if len(node.args) == 1:
+            self.no_default_error("'جديد' بلا مخصص تحجز من الافتراضي", node, hint="جديد(القيمة, م).",
+                                  length=len(node.name))
         val_type = self.analyze_expected(node.args[0], expected_pointee)
         if len(node.args) == 2:
             require_allocator(self, self.analyze_value(node.args[1]), node.args[1], "الوسيط الثاني لـ 'جديد'")
@@ -1582,6 +1643,8 @@ class SemanticAnalyzer:
         if node.op == "+" and "str" in (target_type, val_type):
             # نص += نص: اختصار لـ س = س + ذيل. نص مع نوع آخر خطأ كما في '+'، بلا تحويل ضمني.
             if target_type == val_type:
+                self.no_default_error("'+=' على نص يحجز من الافتراضي", node,
+                                      hint="ابنِ النص بمخصص صريح: س = دمج_نصوص(س, ذيل, م).", length=2)
                 return None
             if target_type == "str" and val_type in ("int", "float", "bool", "char"):
                 hint = "حوّل القيمة صراحةً ليصير الطرفان نصين: س += نص(5)"
@@ -2540,6 +2603,8 @@ class SemanticAnalyzer:
                 hint="مرّر الوسائط بالترتيب، أو استخدم '==' إن قصدت المقارنة.",
                 length=len(node.arg_names[named]),
             )
+        if is_builtin and name in ("قائمة_من", "نسخ") and len(node.args) == 2:
+            self.mark_built_in_allocator(node.args[0])
         if is_builtin:
             if self.is_new_call(node):
                 return self.analyze_new(node)
@@ -2640,6 +2705,11 @@ class SemanticAnalyzer:
             node.sem_allocator_last = True
             arg_types = arg_types[:-1]
             count -= 1
+        elif builtin.takes_allocator or (getattr(builtin, "type_args", ()) == (0,) and builtin.max_args == 3
+                                         and name in ("احجز", "حاول_احجز", "احجز_خام") and count == 2) \
+                or (builtin.special == "free" and count == 1):
+            self.no_default_error(f"'{name}' بلا مخصص تحجز من الافتراضي (أو تحرر إليه)", node,
+                                  hint=f"مرّر المخصص آخر الوسائط: {name}(..., م).", length=len(name))
         lo, hi = builtin.min_args, builtin.max_args
         if count < lo or (hi is not None and count > hi):
             if hi is None:
@@ -2691,6 +2761,8 @@ class SemanticAnalyzer:
         params = fnode.params
         if (len(node.args) == len(params) - 1 and info["param_specs"] and info["param_specs"][-1] == "allocator"):
             # معامل المخصص الأخير متروك: يُمرَّر الافتراضي (القرار 1 في docs/manual-memory.md)
+            self.no_default_error(f"وسيط المخصص الأخير لـ '{name}' متروك", node,
+                                  hint=f"مرّر المخصص آخر الوسائط: {name}(..., م).", length=len(name))
             node.args.append(DefaultAllocatorNode(line=node.line, column=node.column))
             node.arg_names.append(None)
             if getattr(node, "arg_name_positions", None) is not None:

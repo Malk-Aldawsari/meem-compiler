@@ -110,6 +110,8 @@ class LanguageTableTests(unittest.TestCase):
         expected.update(op["symbol"] for op in info["operators"])
         self.assertNotIn("..", {op["symbol"] for op in info["operators"]})      # أُلغي في 0.5.0
         expected.add("غير ذلك")
+        # ترويسة الوحدة لا تُكتب إلا في أول ملف وتغيّر قواعده كلها: تُختبر في programs/ميزات/بلا_افتراضي.م
+        expected.discard("بلا_افتراضي")
         self.assertEqual(expected - used, set(), "كلمات من اللغة غير مستعملة في programs/كل_اللغة.م")
         self.assertIn("غير ذلك اذا", source)
 

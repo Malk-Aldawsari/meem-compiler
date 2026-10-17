@@ -28,7 +28,7 @@ from .ast_nodes import (
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, ImportNode, StructFieldNode, DeferNode,
-    DefaultAllocatorNode, UnsafeBlockNode, UncheckedNode,
+    DefaultAllocatorNode, UnsafeBlockNode, UncheckedNode, NoDefaultNode,
 )
 from .diagnostics import (
     CompilerError, PHASE_CODEGEN, PHASE_INTERNAL, MAX_SNIPPET_WIDTH, did_you_mean, display_names,
@@ -3019,6 +3019,9 @@ class CodeGenerator:
 
         elif isinstance(node, DeferNode):
             self.defer_frames[-1].append(node.stmt)
+
+        elif isinstance(node, NoDefaultNode):
+            pass                        # ترويسة يفحصها المحلل الدلالي وحده
 
         elif isinstance(node, StructDefNode):
             # مع الحقول نطاق التعريف: القيم الافتراضية تُقيَّم فيه لا في نطاق موضع الإنشاء

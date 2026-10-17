@@ -35,7 +35,7 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.7.0 (المرحلة 1): خاتمه
             "defer", "allocators",
             # 0.7.0 (المرحلة 2): الطبقة المنخفضة
-            "unsafe", "no-unsafe", "low-level", "bit-operators")
+            "unsafe", "no-unsafe", "low-level", "bit-operators", "no-default-allocator")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في
@@ -46,7 +46,7 @@ TOOLS_CONTRACT_VERSION = 1
 KEYWORD_ROLES = {
     "اذا": "if", "حالات": "switch", "حاله": "case", "_": "default_case",
     "طالما": "while", "لكل": "for", "في": "for_in",
-    "خطر": "unsafe", "بلا_فحص": "unchecked",
+    "خطر": "unsafe", "بلا_فحص": "unchecked", "بلا_افتراضي": "no_default",
     "توقف": "break", "تجاوز": "continue", "ارجع": "return", "خاتمه": "defer",
     "داله": "function_definition", "هيكل": "struct_definition", "ثابت": "constant_declaration",
     "عام": "global_declaration", "استورد": "import", "باسم": "alias", "خاص": "private_modifier",
@@ -81,6 +81,9 @@ KEYWORDS = [
             "تأجيل استدعاء أو إسناد إلى الخروج من الكتلة (نهايتها أو ارجع أو توقف أو تجاوز):  خاتمه حرر(م)"),
     Keyword("بلا_فحص", "control", "داخل خطر: فهرسة بلا فحص حدود، وكتابة تُقطع بلا فحص مدى:  بلا_فحص ك[ف] = قيمة",
             contextual=True),
+    Keyword("بلا_افتراضي", "declaration",
+            "ترويسة في أول الوحدة: كل حجز فيها يذكر مخصصه (لا الافتراضي، ولا وسيط مخصص متروك، ولا + على نصين متغيرين، "
+            "ولا [...] و{} إلا داخل قائمة_من ونسخ بمخصص)", contextual=True),
     Keyword("خطر", "definition", "منطقة الطبقة المنخفضة:  خطر:  ثم كتلة، أو  خطر داله الاسم(...) النوع:", opens_block=True),
     Keyword("داله", "definition", "تعريف دالة:  داله الاسم(المعامل النوع, ...) نوع_الإرجاع:", opens_block=True),
     Keyword("هيكل", "definition", "تعريف هيكل:  هيكل الاسم:  ثم حقل في كل سطر:  اسم_الحقل النوع [= قيمة افتراضية]", opens_block=True),

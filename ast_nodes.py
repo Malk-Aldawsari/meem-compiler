@@ -275,6 +275,10 @@ class ReturnNode(ASTNode):
         super().__init__(line, column)
         self.value_expr = value_expr
 
+class NoDefaultNode(ASTNode):
+    """بلا_افتراضي: ترويسة في أول الوحدة؛ لا حجز من المخصص الافتراضي فيها (docs/manual-memory.md، القسم 2.11)."""
+
+
 class DefaultAllocatorNode(ASTNode):
     """المخصص الافتراضي في موضع وسيط مخصص متروك (آخر المعاملات): يضيفه المحلل الدلالي، لا يُكتب في المصدر."""
 
