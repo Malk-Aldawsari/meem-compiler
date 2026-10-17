@@ -1,9 +1,14 @@
 # my_compiler/tests/test_docs.py
 """
-أمثلة docs/ تُشغَّل: كل كتلة ```ميم تتبعها كتلة ```الناتج تُترجم وتُنفَّذ (بلا أي صيغة مهجورة: --deny-deprecated)
-ويُقارن ما تطبعه على stdout بالمكتوب. الموقع ينقل هذه الصفحات حرفياً، فمثال لا يعمل يُفشل الاختبار.
+أمثلة docs/ والكتاب المرجعي docs/handbook/ تُشغَّل: كل كتلة ```ميم تتبعها كتلة ```الناتج تُترجم وتُنفَّذ (بلا أي صيغة
+مهجورة: --deny-deprecated) ويُقارن ما تطبعه على stdout بالمكتوب برمز خروج 0؛ وكل كتلة ```ميم تتبعها ```خطأ يُقارن رمز
+خروجها وstdout وstderr كلها. الموقع ينقل هذه الصفحات حرفياً، فمثال لا يعمل يُفشل الاختبار.
+
+والصفحات المولَّدة من الكود (scripts/gen_handbook.py) يجب أن تطابق ما يولّده الآن، والبيان
+docs/handbook/examples/manifest.json يجب أن يطابق ما تطبعه أمثلته فعلاً.
 """
 
+import json
 import os
 import re
 import subprocess
@@ -12,33 +17,131 @@ import tempfile
 import unittest
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DOCS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs")
-PAIR = re.compile(r"```ميم\n(.*?)```\s*\n\s*```الناتج\n(.*?)```", re.S)
+PACKAGE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DOCS = os.path.join(PACKAGE, "docs")
+HANDBOOK = os.path.join(DOCS, "handbook")
+PAIR = re.compile(r"```ميم\n(.*?)```\s*\n\s*```(الناتج|خطأ)\n(.*?)```", re.S)
 # صفحات يقرؤها الموقع حرفياً: يجب أن يكون فيها أمثلة مجرَّبة
 EXAMPLE_PAGES = ("strings-and-print.md", "semantics.md", "stdlib.md", "allocators.md", "memory.md")
 
 
+def doc_pages():
+    for root, dirs, files in os.walk(DOCS):
+        dirs.sort()
+        for name in sorted(files):
+            if name.endswith(".md"):
+                yield os.path.relpath(os.path.join(root, name), DOCS)
+
+
+def run_example(source, flags=("--deny-deprecated",)):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "مثال.م")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(source)
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
+        env.pop("MEEM_PATH", None)
+        proc = subprocess.run(
+            [sys.executable, "-m", "my_compiler.main", path, *flags],
+            stdin=subprocess.DEVNULL, capture_output=True, cwd=tmp, env=env, timeout=60)
+    return proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8"), proc.returncode
+
+
+def generator():
+    sys.path.insert(0, PROJECT_ROOT)
+    from my_compiler.scripts import gen_handbook
+    return gen_handbook
+
+
 class DocumentationExampleTests(unittest.TestCase):
+    maxDiff = None
+
     def test_every_example_runs_and_prints_what_the_page_says(self):
-        for name in sorted(os.listdir(DOCS)):
-            if not name.endswith(".md"):
-                continue
+        gen = generator()
+        observed = {}
+        for name in doc_pages():
             with open(os.path.join(DOCS, name), encoding="utf-8") as f:
                 pairs = PAIR.findall(f.read())
             if name in EXAMPLE_PAGES:
                 self.assertTrue(pairs, f"{name}: لا أمثلة مجرَّبة فيها")
-            for index, (source, expected) in enumerate(pairs, 1):
+            for index, (source, kind, expected) in enumerate(pairs, 1):
                 with self.subTest(page=name, example=index):
-                    with tempfile.TemporaryDirectory() as tmp:
-                        path = os.path.join(tmp, "مثال.م")
-                        with open(path, "w", encoding="utf-8") as f:
-                            f.write(source)
-                        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
-                        proc = subprocess.run(
-                            [sys.executable, "-m", "my_compiler.main", path, "--deny-deprecated"],
-                            stdin=subprocess.DEVNULL, capture_output=True, cwd=tmp, env=env, timeout=60)
-                    self.assertEqual((proc.returncode, proc.stdout.decode("utf-8")), (0, expected),
-                                     proc.stderr.decode("utf-8"))
+                    out, err, code = run_example(source)
+                    observed[f"docs/{name}#{index}"] = (out, err, code)
+                    if kind == "الناتج":
+                        self.assertEqual((code, out), (0, expected), err)
+                    else:
+                        want_code, want_out, want_err = gen.parse_error_body(expected)
+                        self.assertEqual((code, out, err), (want_code, want_out, want_err))
+        with open(os.path.join(HANDBOOK, "examples", "manifest.json"), encoding="utf-8") as f:
+            manifest = json.load(f)
+        listed = set()
+        for item in manifest["examples"]:
+            with self.subTest(manifest=item["path"]):
+                listed.add(item["path"])
+                if item["path"].startswith("docs/"):
+                    self.assertIn(item["path"], observed, "مثال في البيان لا في الصفحات")
+                    got = observed[item["path"]]
+                else:
+                    with open(os.path.join(PACKAGE, item["path"]), encoding="utf-8") as f:
+                        got = run_example(f.read(), item["flags"])
+                self.assertEqual((item["stdout"], item["stderr"], item["exit"]), got)
+        handbook_examples = {k for k in observed if k.startswith("docs/handbook/")}
+        self.assertEqual(handbook_examples - listed, set(), "أمثلة في الكتاب غائبة عن البيان: شغّل gen_handbook")
+
+    def test_generated_handbook_pages_are_current(self):
+        """الصفحات المولَّدة من الكود مطابقة لما يولّده scripts/gen_handbook.py الآن (شغّله بعد تغيير المصدر)."""
+        for rel, text in generator().generated().items():
+            with self.subTest(page=rel):
+                with open(os.path.join(HANDBOOK, rel), encoding="utf-8") as f:
+                    self.assertEqual(f.read(), text, f"{rel} قديمة: شغّل .env/bin/python -m my_compiler.scripts.gen_handbook")
+
+
+def validate(value, schema, where="$"):
+    """تحقق مصغَّر من JSON Schema بما يستعمله check-json.schema.json وحده: type وenum وrequired وproperties وitems."""
+    kinds = schema.get("type")
+    if kinds is not None:
+        kinds = [kinds] if isinstance(kinds, str) else kinds
+        python = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
+        ok = any((k == "integer" and isinstance(value, int) and not isinstance(value, bool))
+                 or (k != "integer" and isinstance(value, python[k])) for k in kinds)
+        if not ok:
+            return [f"{where}: النوع {type(value).__name__} لا {kinds}"]
+    problems = []
+    if "enum" in schema and value not in schema["enum"]:
+        problems.append(f"{where}: {value!r} ليست من {schema['enum']}")
+    if isinstance(value, dict):
+        problems += [f"{where}: الحقل '{k}' ناقص" for k in schema.get("required", []) if k not in value]
+        for key, sub in schema.get("properties", {}).items():
+            if key in value:
+                problems += validate(value[key], sub, f"{where}.{key}")
+    if isinstance(value, list) and "items" in schema:
+        for i, item in enumerate(value):
+            problems += validate(item, schema["items"], f"{where}[{i}]")
+    return problems
+
+
+class CheckJsonSchemaTests(unittest.TestCase):
+    def test_check_json_output_matches_the_published_schema(self):
+        with open(os.path.join(HANDBOOK, "tools", "check-json.schema.json"), encoding="utf-8") as f:
+            schema = json.load(f)
+        programs = {
+            "سليم.م": "استورد رياضيات\nاطبع(رياضيات.جذر(4.0))\n",
+            "اخطاء.م": "س = 1\nس = \"ا\"\nداله ف(ا عدد) عدد:\n    اذا ا > 0:\n        ارجع 1\nم = احجز_خام(عدد, 1)\n",
+            "نحوي.م": "اذا صواب\n",
+            "مكرر.م": "داله ف() فراغ:\n    اطبع(1)\nداله ف() فراغ:\n    اطبع(2)\n",
+        }
+        for name, source in programs.items():
+            with self.subTest(program=name):
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = os.path.join(tmp, name)
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(source)
+                    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
+                    proc = subprocess.run([sys.executable, "-m", "my_compiler.main", "--check", "--json", path],
+                                          capture_output=True, cwd=tmp, env=env, timeout=60)
+                report = json.loads(proc.stdout.decode("utf-8"))
+                self.assertEqual(validate(report, schema), [])
+                self.assertEqual(proc.returncode, 0 if report["ok"] else 2)
 
 
 if __name__ == "__main__":

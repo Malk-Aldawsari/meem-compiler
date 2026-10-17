@@ -1,0 +1,472 @@
+# my_compiler/scripts/gen_handbook.py
+"""
+يولّد صفحات الكتاب المرجعي التي مصدرها الكود نفسه (docs/handbook/README.md):
+
+  stdlib/builtins.md       المدمجات: الصيغة والوصف من builtin_funcs.BUILTINS، ومثال مشغَّل لكل منها (BUILTIN_EXAMPLES)
+  stdlib/<وحدة>.md          كل وحدة قياسية من meem --list-module --json، وأمثلة «مثال: تعبير ← ناتج» في توثيقها مشغَّلة
+  errors/catalog.md        كل رسالة خطأ وتحذير في مصادر المجمّع والمكتبة، بمرحلتها ورمز خروجها وموضعها، ومثال يسببها
+                           من البرامج المرجعية إن وُجد
+  tools/options.md         خيارات سطر الأوامر من meem --list-options --json
+  examples/manifest.json   كل مثال مشغَّل في الكتاب وفي examples/: ناتجه ورمز خروجه والإصدار الذي يعمل فيه
+
+الاستعمال (من مجلد lang):  .env/bin/python -m my_compiler.scripts.gen_handbook
+tests/test_docs.py يشغّل كل مثال ويقارنه، ويتحقق أن الصفحات المولَّدة والبيان مطابقة لما يولّده هذا الملف الآن.
+"""
+
+import ast
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT = os.path.dirname(ROOT)
+HANDBOOK = os.path.join(ROOT, "docs", "handbook")
+RELEASE = os.path.join(ROOT, "dist", "meem-linux-x86_64", "meem")
+RELEASE_VERSION = "0.7.0"
+DEV_VERSION = "0.7.0-dev"
+PAIR = re.compile(r"```ميم\n(.*?)```\s*\n\s*```(الناتج|خطأ)\n(.*?)```", re.S)
+
+sys.path.insert(0, PROJECT)
+from my_compiler import language                          # noqa: E402  (يسجّل كل المدمجات)
+from my_compiler.builtin_funcs import BUILTINS             # noqa: E402
+
+# مثال لكل مدمجة: مصدر يُشغَّل ويُسجَّل ناتجه
+BUILTIN_EXAMPLES = {
+    "اطبع": 'اطبع("س = ", 3, " ", [1, 2], " ", صواب)',
+    "طول": 'اطبع(طول("مرحبا"), " ", طول([1, 2, 3]), " ", طول({"ا": 1}))',
+    "اضف": 'ق = [1]\nاضف(ق, 2)\nاطبع(ق)',
+    "اقرأ": 'س = اقرأ()\nاطبع("[", س, "]")',
+    "عدد": 'اطبع(عدد("42") + 1, " ", عدد(3.9), " ", عدد(-3.9))',
+    "كسر": 'اطبع(كسر("2.5") * 2, " ", كسر(3))',
+    "نص": 'اطبع(نص(12) + نص(0.5) + نص(صواب))',
+    "يوجد": 'ق = {"ا": 1}\nاطبع(يوجد(ق, "ا"), " ", يوجد(ق, "ب"))',
+    "احذف": 'ق = {"ا": 1, "ب": 2}\nاحذف(ق, "ا")\nل = [10, 20, 30]\nاحذف(ل, 1)\nاطبع(ق, " ", ل)',
+    "نسخ": 'ا = [[1], [2]]\nب = نسخ(ا)\nاضف(ب[0], 9)\nاطبع(ا, " ", ب)',
+    "قائمة_من": 'ساحه = ساحة(الافتراضي)\nق = قائمة_من([1, 2, 3], ساحه)\nاطبع(ق)\nاعد(ساحه)',
+    "خطا_قاتل": 'اطبع("قبل")\nخطا_قاتل("توقف هنا")',
+    "جديد": 'م = جديد(41)\nاطبع(محتوى(م) + 1)\nحرر(م)',
+    "محتوى": 'م = جديد("نص")\nاطبع(محتوى(م))\nحرر(م)',
+    "حرر": 'م = جديد(1)\nحرر(م)\nاطبع(م == لاشيء)',
+    "قص": 'اطبع(قص("مرحبا بالعالم", 0, 5), "|", قص("مرحبا", 2))',
+    "تقسيم": 'اطبع(تقسيم("ا,ب,,ج", ","))',
+    "دمج": 'اطبع(دمج(["ا", "ب", "ج"], " - "))',
+    "استبدال": 'اطبع(استبدال("قطة وقطة", "قطة", "كلب"))',
+    "حروف_كبيرة": 'اطبع(حروف_كبيرة("Meem ميم"))',
+    "حروف_صغيرة": 'اطبع(حروف_صغيرة("MEEM ميم"))',
+    "دمج_نصوص": 'ن = دمج_نصوص("س = ", 3, "، ص = ", 4.5)\nاطبع(ن)',
+    "جزء": 'ن = "مرحبا بالعالم"\nاطبع(جزء(ن, 6), "|", جزء(ن, 0, 5))',
+    "مدى": 'لكل ع في مدى(0, 3):\n    اطبع(ع)',
+    "ساحة": 'ساحه = ساحة(الافتراضي)\nخاتمه اعد(ساحه)\nق = تقسيم("ا ب ج", " ", ساحه)\nاطبع(ق)',
+    "كاشف": 'ك = كاشف(الافتراضي)\nم = جديد(1, ك)\nحرر(م, ك)\nاعد(ك)\nاطبع("لا تسريب")',
+    "مخزن_ثابت": 'خطر:\n    خام = احجز(بايت, 256)\n    م = مخزن_ثابت(خام)\n    خ = جديد(7, م)\n    اطبع(محتوى(خ))\n    اعد(م)\n    حرر(خام)',
+    "اعد": 'ساحه = ساحة(الافتراضي)\nق = قائمة_من([1, 2], ساحه)\nاطبع(طول(ق))\nاعد(ساحه)',
+    "احجز": 'ش = احجز(عدد32, 3)\nش[0] = 7\nاطبع(ش, " ", طول(ش))\nحرر(ش)',
+    "حاول_احجز": 'ش = حاول_احجز(عدد, 4)\nاطبع(ش == لاشيء, " ", طول(ش))\nحرر(ش)',
+    "احجز_خام": 'خطر:\n    م = احجز_خام(عدد, 2)\n    م[1] = 5\n    اطبع(م[0] + م[1])\n    حرر(م)',
+    "حجم_النوع": 'اطبع(حجم_النوع(عدد), " ", حجم_النوع(عدد32), " ", حجم_النوع(بايت))',
+    "نص_سي": 'خ = نص_سي("ميم")\nخطر:\n    اطبع(من_نص_سي(خ), " ", خ[0])\nحرر(خ)',
+    "من_نص_سي": 'خ = نص_سي("سي")\nخطر:\n    اطبع(طول(من_نص_سي(خ)))\nحرر(خ)',
+    "شريحة": 'خطر:\n    م = احجز_خام(عدد, 3)\n    ش = شريحة(م, 3)\n    ش[2] = 9\n    اطبع(ش)\n    حرر(م)',
+    "شريحة_خام": 'خارجي داله نسخة(ن نص) مؤشر_خام باسم "strdup"\nخارجي داله احرر_c(م مؤشر_خام) فراغ باسم "free"\nخام = نسخة("abc")\nخطر:\n    ش = شريحة_خام(خام, بايت, 3)\n    اطبع(ش)\nاحرر_c(خام)',
+    "قطعة": 'ش = احجز(عدد, 5)\nش[3] = 3\nاطبع(قطعة(ش, 2, 4))\nحرر(ش)',
+    "حوّل": 'خطر:\n    م = احجز_خام(طبيعي8, 8)\n    م[0] = 1\n    ع = حوّل(م, مؤشر[عدد])\n    اطبع(ع[0])\n    حرر(م)',
+    "عدد8": 'اطبع(عدد8(100), " ", طبيعي8(255))',
+    "عدد16": 'اطبع(عدد16(-30000))',
+    "عدد32": 'اطبع(عدد32(2000000000))',
+    "طبيعي8": 'خطر:\n    اطبع(بلا_فحص طبيعي8(256 + 7))',
+    "طبيعي16": 'اطبع(طبيعي16(65535))',
+    "طبيعي32": 'اطبع(طبيعي32(4000000000))',
+    "طبيعي64": 'اطبع(طبيعي64(9223372036854775807))',
+    "كسر32": 'اطبع(كسر32(0.1))',
+    "انتهى_الدخل": 'اسطر = 0\nطالما صواب:\n    اذا انتهى_الدخل():\n        توقف\n    س = اقرأ()\n    اسطر += 1\nاطبع("اسطر: ", اسطر)',
+    "بحث": 'اطبع(بحث("مرحبا بالعالم", "بال"), " ", بحث([5, 7, 9], 9), " ", بحث([1], 4))',
+    "يحوي": 'اطبع(يحوي("ميم", "ي"), " ", يحوي([1, 2], 3), " ", يحوي({"ا": 1}, "ا"))',
+    "قص_الفراغات": 'اطبع("[", قص_الفراغات("  نص  \\n"), "]")',
+    "يبدأ_بـ": 'اطبع(يبدأ_بـ("مرحبا", "مر"), " ", يبدأ_بـ("مرحبا", "حبا"))',
+    "ينتهي_بـ": 'اطبع(ينتهي_بـ("ملف.txt", ".txt"), " ", ينتهي_بـ("ملف.txt", ".م"))',
+    "ادرج": 'ق = [1, 3]\nادرج(ق, 1, 2)\nادرج(ق, 3, 4)\nاطبع(ق)',
+    "رتب": 'ق = [3, 1, 2]\nرتب(ق)\nن = ["ب", "ا"]\nرتب(ن)\nاطبع(ق, " ", ن)',
+    "اعكس": 'ق = [1, 2, 3]\nاعكس(ق)\nاطبع(ق)',
+    "مفاتيح": 'ق = {"ا": 1, "ب": 2}\nاطبع(مفاتيح(ق))',
+    "قيم": 'ق = {"ا": 1, "ب": 2}\nاطبع(قيم(ق))',
+}
+# الأمثلة تُشغَّل بإدخال فارغ (كما في tests/test_docs.py): اقرأ ترجع نصاً فارغاً، وانتهى_الدخل صواب
+STDIN_FOR = {}
+
+
+EXAMPLE_FLAGS = ("--debug-mem", "--strict")      # كما يشغّل tests/test_examples.py أمثلة examples/
+
+
+def run(source, meem=None, stdin="", flags=("--deny-deprecated",)):
+    """(stdout، stderr، رمز الخروج) لمصدر في مجلد مؤقت؛ بالمجمّع الجاري أو بحزمة."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "مثال.م")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(source)
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT)
+        env.pop("MEEM_PATH", None)
+        command = ([meem, path] if meem else [sys.executable, "-m", "my_compiler.main", path]) + list(flags)
+        proc = subprocess.run(command, input=stdin.encode("utf-8"), capture_output=True, cwd=tmp, env=env, timeout=60)
+        return proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8"), proc.returncode
+
+
+def example_block(source, stdin=""):
+    out, err, code = run(source, stdin=stdin)
+    if code == 0 and not err:
+        return f"```ميم\n{source}\n```\n\n```الناتج\n{out}```\n"
+    return f"```ميم\n{source}\n```\n\n```خطأ\n{error_body(code, out, err)}```\n"
+
+
+def error_body(code, out, err):
+    """كتلة ```خطأ: رمز الخروج ثم stdout ثم stderr كما هما (tests/test_docs.py يقرؤها بـ parse_error_body)."""
+    return f"رمز الخروج: {code}\n--- stdout ---\n{out}--- stderr ---\n{err}"
+
+
+def parse_error_body(body):
+    head, rest = body.split("\n", 1)
+    code = int(head.split(":")[1])
+    out, err = rest[len("--- stdout ---\n"):].split("--- stderr ---\n", 1)
+    return code, out, err
+
+
+# ------------------------------------------------------------------ المدمجات
+
+def builtins_page(catalog):
+    lines = ["# المدمجات", "",
+             "**مولَّدة** من `builtin_funcs.BUILTINS` بـ`scripts/gen_handbook.py`؛ لا تُحرَّر باليد. المدمجة لا تحتاج استيراداً.",
+             "كل مثال يُشغَّل في `tests/test_docs.py`. الأخطاء المذكورة لكل مدمجة هي رسائل مصدرها (الفهرس:",
+             "[../errors/catalog.md](../errors/catalog.md)).", ""]
+    seen = set()
+    for name, b in sorted(BUILTINS.items(), key=lambda kv: kv[0]):
+        if b.internal or id(b) in seen or name != b.names[0]:
+            continue
+        seen.add(id(b))
+        lines += [f"## `{name}`", "", f"**الصيغة:** `{b.usage}`" if b.usage else "", ""]
+        if len(b.names) > 1:
+            lines += ["صيغ أخرى للاسم: " + "، ".join(f"`{n}`" for n in b.names[1:]), ""]
+        lines += [b.summary, ""]
+        if getattr(b, "takes_allocator", False):
+            lines += ["المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.", ""]
+        errors = sorted({e["message"] for e in catalog if e["owner"] == type(b).__name__})
+        if errors:
+            lines += ["**أخطاؤها:**", ""] + [f"- {m}" for m in errors] + [""]
+        source = BUILTIN_EXAMPLES.get(name)
+        if source:
+            lines += [example_block(source, STDIN_FOR.get(name, ""))]
+        else:
+            lines += ["(لا مثال بعد)", ""]
+    return "\n".join(lines).rstrip() + "\n"
+
+
+# ------------------------------------------------------------------ الوحدات القياسية
+
+def module_info(name):
+    proc = subprocess.run([sys.executable, "-m", "my_compiler.main", "--list-module", name, "--json"],
+                          capture_output=True, cwd=PROJECT, env=dict(os.environ, PYTHONPATH=PROJECT), timeout=60)
+    return json.loads(proc.stdout.decode("utf-8"))
+
+
+def module_page(name):
+    info = module_info(name)
+    lines = [f"# الوحدة `{name}`", "",
+             f"**مولَّدة** من توثيق `stdlib/{name}.م` (`meem --list-module {name} --json`). تُستورد بـ`استورد {name}`",
+             f"وتُستدعى دوالها `{name}.دالة(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).", ""]
+    for fn in info.get("functions", []):
+        lines += [f"## `{fn['name']}`", "", f"**التوقيع:** `{fn['usage']}`" + (f" ← `{fn['returns']}`" if fn.get("returns") else ""), ""]
+        examples = []
+        for doc in fn.get("doc", []):
+            m = re.match(r"\s*مثال:\s*(.+?)\s+←\s+(.+)$", doc)
+            if m:
+                examples.append((m.group(1), m.group(2)))
+            else:
+                lines.append(doc)
+        lines.append("")
+        if fn["params"] and fn["params"][-1]["type"] == "مخصص":
+            lines += ["المخصص الأخير اختياري: إن تُرك فالافتراضي.", ""]
+        for expr, result in examples:
+            source = f"استورد {name}\nاطبع({name}.{expr})" if expr.split("(")[0] == fn["name"] else \
+                f"استورد {name}\nاطبع({expr})"
+            lines.append(example_block(source))
+    for const in info.get("constants", []):
+        lines += [f"## `{const['name']}` (ثابت)", "", f"النوع: `{const.get('type')}`. " + " ".join(const.get("doc", [])), ""]
+    for struct in info.get("structs", []):
+        fields = "، ".join(f"`{f['name']} {f['type']}`" for f in struct.get("fields", []))
+        lines += [f"## `{struct['name']}` (هيكل)", "", fields, ""] + list(struct.get("doc", [])) + [""]
+    return "\n".join(lines).rstrip() + "\n"
+
+
+# ------------------------------------------------------------------ فهرس الأخطاء
+
+SOURCES = ("lexer.py", "parser.py", "semantic_analyzer.py", "builtin_funcs.py", "lowlevel.py", "allocators.py",
+           "collection_builtins.py", "std_intrinsics.py", "modules.py", "codegen.py", "runtime_lib.py", "dict_impl.py",
+           "target_os.py", "main.py")
+COMPILE_CALLS = {"raise_error", "report", "make_error", "no_default_error", "error"}
+WARN_CALLS = {"warn"}
+RUNTIME_CALLS = {"emit_runtime_error_if": 2, "emit_runtime_error": 1}
+PHASE_OF = {"lexer.py": "لفظي", "parser.py": "نحوي", "codegen.py": "توليد الكود", "main.py": "سطر الأوامر"}
+
+
+def template(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        parts = []
+        for value in node.values:
+            parts.append(value.value if isinstance(value, ast.Constant) else "…")
+        return "".join(parts)
+    return None
+
+
+def scan_python():
+    found = []
+    for name in SOURCES:
+        path = os.path.join(ROOT, name)
+        tree = ast.parse(open(path, encoding="utf-8").read())
+        owners, funcs = {}, {}
+        for cls in ast.walk(tree):
+            if isinstance(cls, ast.ClassDef):
+                for child in ast.walk(cls):
+                    owners[id(child)] = cls.name
+        # الدالة المحيطة (الأعمق): الموضع في الفهرس «الملف (الدالة)» لا رقم السطر، كي لا يتغير مع كل تعديل
+        def mark(node, name):
+            for child in ast.iter_child_nodes(node):
+                inner = child.name if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) else name
+                funcs[id(child)] = inner
+                mark(child, inner)
+        mark(tree, None)
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "lex_error"
+                    and node.args and template(node.args[0])):
+                found.append((template(node.args[0]), "لفظي", 2, name, funcs.get(id(node)), None))
+                continue
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+                continue
+            attr = node.func.attr
+            if attr in RUNTIME_CALLS:
+                index = RUNTIME_CALLS[attr]
+                if len(node.args) > index and template(node.args[index]):
+                    found.append((template(node.args[index]), "تشغيل", 3, name, funcs.get(id(node)), owners.get(id(node))))
+                continue
+            if attr in COMPILE_CALLS | WARN_CALLS and node.args and template(node.args[0]):
+                if name == "main.py" and attr != "error":
+                    continue
+                warn = attr in WARN_CALLS
+                phase = "تحذير" if warn else PHASE_OF.get(name, "دلالي")
+                code = 0 if warn else (1 if name == "main.py" else 2)
+                found.append((template(node.args[0]), phase, code, name, funcs.get(id(node)), owners.get(id(node))))
+    return found
+
+
+def scan_stdlib():
+    found = []
+    for name in sorted(os.listdir(os.path.join(ROOT, "stdlib"))):
+        path = os.path.join(ROOT, "stdlib", name)
+        for lineno, line in enumerate(open(path, encoding="utf-8"), 1):
+            for m in re.finditer(r'خطا_قاتل\("([^"]*)"(?:\s*\+\s*[^)]*)?\)', line):
+                text = m.group(1) + ("…" if "+" in m.group(0) else "")
+                found.append((text, "تشغيل", 3, f"stdlib/{name}", None, None))
+    return found
+
+
+def reference_outputs():
+    texts = []
+    base = os.path.join(ROOT, "tests", "programs")
+    for root, _dirs, files in os.walk(base):
+        for f in sorted(files):
+            if f.endswith(".out"):
+                with open(os.path.join(root, f), encoding="utf-8") as fh:
+                    texts.append((os.path.relpath(os.path.join(root, f[:-4] + ".م"), ROOT), fh.read()))
+    return texts
+
+
+def build_catalog():
+    outputs = reference_outputs()
+    entries, seen = [], set()
+    for text, phase, code, source, line, owner in scan_python() + scan_stdlib():
+        text = " ".join(text.split())
+        if not text or text in ("…",) or (text, phase) in seen:
+            continue
+        seen.add((text, phase))
+        pattern = re.compile(re.escape(text).replace("…", ".+?").replace("%lld", "-?[0-9]+").replace("%s", ".+?")
+                             .replace("%d", "[0-9]+"))
+        example = next((path for path, out in outputs if pattern.search(out)), None)
+        ident = f"M{hashlib.sha1((phase + text).encode('utf-8')).hexdigest()[:6].upper()}"
+        entries.append({"id": ident, "message": text, "phase": phase, "exit": code, "source": f"{source} ({line})" if line else source,
+                        "owner": owner, "example": example})
+    order = {"لفظي": 0, "نحوي": 1, "دلالي": 2, "تحذير": 3, "توليد الكود": 4, "تشغيل": 5, "سطر الأوامر": 6}
+    entries.sort(key=lambda e: (order.get(e["phase"], 9), e["message"]))
+    return entries
+
+
+def catalog_page(entries):
+    lines = ["# فهرس رسائل الأخطاء والتحذيرات", "",
+             "**مولَّد** من مصادر المجمّع والمكتبة القياسية بـ`scripts/gen_handbook.py` (كل نداء يبلّغ رسالة ثابتة النص؛ `…`",
+             "موضع جزء متغير). لا يُحرَّر باليد.", "",
+             "- **المعرّف** مشتق من نص الرسالة ومرحلتها (أول ستة أرقام ست عشرية من SHA-1). **مؤقت**: المجمّع لا يعطي الرسائل",
+             "  معرّفات بعد، وتغيير نص الرسالة يغيّره. المعرّفات الثابتة في التشخيص (`--check --json`) **مخطط**",
+             "  ([../../v1-readiness.md](../../v1-readiness.md)).",
+             "- **رمز الخروج:** 2 لأخطاء الترجمة (لا يُنفَّذ شيء)، 3 لأخطاء التشغيل، 1 لسطر الأوامر، 0 للتحذير (يصير 2 مع",
+             "  `--strict` إلا الاستشاري). ([cli.md](../../cli.md))",
+             "- **مثال يسببها:** أول برنامج مرجعي في `tests/programs/` يطبعها؛ «—» حين لا برنامج يطبعها بعد. الأخطاء الشائعة",
+             "  بسببها وإصلاحها مشغَّلين في [common.md](common.md).",
+             "- رسائل `توليد الكود` غير رمز خارجي مفقود شبكة أمان: لا يبلغها برنامج يمرّ من الفحص الدلالي.", ""]
+    phase = None
+    for e in entries:
+        if e["phase"] != phase:
+            phase = e["phase"]
+            lines += ["", f"## {phase}", "", "| المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |", "|---|---|---|---|---|"]
+        message = e["message"].replace("|", "\\|")
+        example = f"`{e['example']}`" if e["example"] else "—"
+        lines.append(f"| `{e['id']}` | {message} | {e['exit']} | `{e['source']}` | {example} |")
+    covered = sum(1 for e in entries if e["example"])
+    lines += ["", f"الرسائل: {len(entries)}، ولها مثال من البرامج المرجعية: {covered}."]
+    return "\n".join(lines) + "\n"
+
+
+# ------------------------------------------------------------------ المفردات
+
+def lexicon_page():
+    d = language.describe_language()
+    esc = lambda t: str(t).replace("|", "\\|")
+    lines = ["# المفردات", "",
+             "**مولَّدة** من `language.describe_language()` (ما يطبعه `meem --list-keywords --json`)؛ والاختبار",
+             "`tests/test_language.py` يتحقق أنها تطابق ما يعرفه المحلل اللفظي والنحوي.", "",
+             f"- امتداد الملفات: `{d['file_extension']}`. التعليق: `{d['comment']}` إلى آخر السطر.",
+             f"- الكتل بالمسافة البادئة بعد `:`، لا بأقواس: المستوى {d['indent']['unit']} مسافات، والجدولة تُعدّ "
+             f"{d['indent']['tab_width']}.",
+             f"- النص بين `\"` و`\"`، والرمز (حرف واحد) بين `'` و`'`. الصيغ داخل النص: `\\n` `\\t` `\\\\` `\\'` `\\\"` `\\0`"
+             " (`lexer._ESCAPES`)؛ لا `\\r` ولا `\\x` بعد.",
+             "- الاسم تتابع أحرف (ومنها الأرقام و`_` والكشيدة) ينتهي عند مسافة أو أحد هذه: "
+             + " ".join(f"`{c}`" for c in d["identifier_stop_chars"]) + "." if d.get("identifier_stop_chars") else "", "",
+             "## الكلمات المفتاحية", "",
+             "«سياقية» تبقى اسماً عادياً خارج صيغتها؛ وغيرها محجوز.", "",
+             "| الكلمة | صيغ أخرى | الصنف | سياقية | الوصف |", "|---|---|---|---|---|"]
+    for k in d["keywords"]:
+        lines.append(f"| `{k['word']}` | {'، '.join(k['aliases']) or '—'} | {k['kind']} | {'نعم' if k['contextual'] else '—'} "
+                     f"| {esc(k['description'])} |")
+    for c in d["compound_keywords"]:
+        lines.append(f"| `{c['words']}` | — | {c['kind']} | — | {esc(c['description'])} |")
+    lines += ["", "## القيم الثابتة", "", "| الاسم | النوع | الوصف |", "|---|---|---|"]
+    lines += [f"| `{c['word']}` | {c['type']} | {esc(c['description'])} |" for c in d["constants"]]
+    lines += ["", "## الأنواع", "", "| النوع | الوصف |", "|---|---|"]
+    lines += [f"| `{t['word']}` | {esc(t['description'])} |" for t in d["types"]]
+    lines += ["", "صيغ الأنواع المركّبة:", "", "| الصيغة | مثال |", "|---|---|"]
+    lines += [f"| `{f['form']}` | `{f['example']}` |" for f in d["type_forms"]]
+    lines += ["", "أنواع تواقيع `خارجي` وما يقابلها في C:", "", "| النوع | C |", "|---|---|"]
+    lines += [f"| `{t['word']}` | {esc(t['c_type'])} |" for t in d["extern_types"]]
+    lines += ["", "## المعاملات", "", "| الرمز | الصنف | الوصف |", "|---|---|---|"]
+    lines += [f"| `{esc(o['symbol'])}` | {o['kind']} | {esc(o['description'])} |" for o in d["operators"]]
+    lines += ["", "علامات الترقيم: " + " ".join(f"`{p}`" for p in d["punctuation"]) + "."]
+    lines += ["", "المدمجات في [../stdlib/builtins.md](../stdlib/builtins.md)."]
+    return "\n".join(lines) + "\n"
+
+
+# ------------------------------------------------------------------ الخيارات
+
+def options_page():
+    proc = subprocess.run([sys.executable, "-m", "my_compiler.main", "--list-options", "--json"], capture_output=True,
+                          cwd=PROJECT, env=dict(os.environ, PYTHONPATH=PROJECT), timeout=60)
+    info = json.loads(proc.stdout.decode("utf-8"))
+    lines = ["# خيارات سطر الأوامر", "",
+             "**مولَّدة** من `meem --list-options --json` (العقد " + str(info.get("contract")) + ")؛ الشرح في",
+             "[../../cli.md](../../cli.md) و[../../tools-contract.md](../../tools-contract.md).", "",
+             "| الخيار | القيمة | النطاق | منذ | الوصف |", "|---|---|---|---|---|"]
+    for o in info["options"]:
+        value = o.get("value") or ("—" if not o.get("takes_value") else "قيمة")
+        lines.append(f"| `{o['name']}` | {value} | {o.get('scope')} | {o.get('since') or '—'} | "
+                     f"{o.get('description', '').replace('|', '\\|')} |")
+    return "\n".join(lines) + "\n"
+
+
+# ------------------------------------------------------------------ البيان
+
+def manifest(pages):
+    items = []
+    for page in sorted(pages):
+        with open(os.path.join(HANDBOOK, page), encoding="utf-8") as f:
+            text = f.read()
+        title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), page)
+        topic = page.split("/")[0] if "/" in page else "عام"
+        for index, (source, kind, expected) in enumerate(PAIR.findall(text), 1):
+            items.append(_entry(f"docs/handbook/{page}#{index}", title, topic, source, ("--deny-deprecated",)))
+    examples = os.path.join(ROOT, "examples")
+    for root, _dirs, files in os.walk(examples):
+        for f in sorted(files):
+            if f.endswith(".م"):
+                path = os.path.join(root, f)
+                with open(path, encoding="utf-8") as fh:
+                    source = fh.read()
+                items.append(_entry(os.path.relpath(path, ROOT), f[:-2], os.path.basename(root), source, EXAMPLE_FLAGS))
+    return items
+
+
+def _tags(source):
+    words = ("خاتمه", "ساحة", "حرر", "خطر", "خارجي", "هيكل_سي", "هيكل", "داله", "استورد", "لكل", "طالما", "قاموس",
+             "مؤشر", "شريحة", "بلا_افتراضي")
+    return [w for w in words if w in source]
+
+
+def _entry(path, title, topic, source, flags):
+    out, err, code = run(source, flags=flags)
+    version = DEV_VERSION
+    if os.path.exists(RELEASE) and run(source, meem=RELEASE, flags=flags) == (out, err, code):
+        version = RELEASE_VERSION
+    return {"path": path, "title": title, "topic": topic, "tags": _tags(source), "flags": list(flags), "stdout": out,
+            "stderr": err, "exit": code, "version": version}
+
+
+def generated():
+    """الصفحات المولَّدة: {المسار داخل الكتاب: النص}."""
+    catalog = build_catalog()
+    pages = {"stdlib/builtins.md": builtins_page(catalog), "errors/catalog.md": catalog_page(catalog),
+             "tools/options.md": options_page(), "language/01-lexicon.md": lexicon_page()}
+    for name in sorted(os.listdir(os.path.join(ROOT, "stdlib"))):
+        if name.endswith(".م"):
+            pages[f"stdlib/{name[:-2]}.md"] = module_page(name[:-2])
+    return pages
+
+
+def main(argv):
+    pages = generated()
+    for rel, text in pages.items():
+        path = os.path.join(HANDBOOK, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+    md = []
+    for root, _dirs, files in os.walk(HANDBOOK):
+        md += [os.path.relpath(os.path.join(root, f), HANDBOOK) for f in files if f.endswith(".md")]
+    data = {"generated_by": "scripts/gen_handbook.py", "release": RELEASE_VERSION, "development": DEV_VERSION,
+            "examples": manifest(md)}
+    os.makedirs(os.path.join(HANDBOOK, "examples"), exist_ok=True)
+    with open(os.path.join(HANDBOOK, "examples", "manifest.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    print(f"{len(pages)} صفحة مولَّدة، و{len(data['examples'])} مثالاً في البيان")
+
+
+if __name__ == "__main__":
+    main(sys.argv)
+
+
+def fill_placeholders(path):
+    """
+    صفحة يدوية: كل ```الناتج فيها «؟؟» وحدها تُملأ بما يطبعه المثال فعلاً (أو تصير ```خطأ). أداة كتابة لا تُستدعى في
+    الاختبار؛ ما تكتبه يُراجَع باليد ثم يتحقق منه tests/test_docs.py.
+    """
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+
+    def fill(m):
+        source = m.group(1)
+        if m.group(3).strip() != "؟؟":
+            return m.group(0)
+        return example_block(source.rstrip("\n"))
+
+    text = PAIR.sub(fill, text)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
