@@ -37,7 +37,7 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.7.0 (المرحلة 2): الطبقة المنخفضة
             "unsafe", "no-unsafe", "low-level", "bit-operators", "no-default-allocator",
             # بعد 0.7.0: طبقة C (القرار 5)
-            "c-struct")
+            "c-struct", "c-string")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في

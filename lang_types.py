@@ -43,6 +43,9 @@ SIZED_TYPES = {
 }
 SIZED_ALIASES = {"بايت": "طبيعي8"}
 
+# نص_سي: اسم آخر لـ مؤشر[طبيعي8] (char * في C): بايتات منتهية بصفر بلا طول. يُبنى بـ نص_سي(ن[, م]) ويُقرأ بـ من_نص_سي
+C_STRING = ("ptr", ("sized", "طبيعي8"))
+
 
 def is_sized(t):
     return isinstance(t, tuple) and bool(t) and t[0] == "sized"
@@ -75,6 +78,7 @@ EXTERN_TYPES = {
     "نص_او_لاشيء": ("str", {"c": "str", "nullable": True}),
     "نص_مملوك": ("str", {"c": "str", "owned": True}),
     "مؤشر_خام": ("rawptr", {"c": "rawptr"}),
+    "نص_سي": (C_STRING, {"c": "ptr", "type": C_STRING}),
     "فراغ": ("void", {"c": "void"}),
 }
 EXTERN_C_NAMES = {
@@ -82,7 +86,7 @@ EXTERN_C_NAMES = {
     "طبيعي32": "uint32_t", "طبيعي16": "uint16_t", "طبيعي8": "uint8_t", "حجم": "size_t",
     "كسر": "double", "كسر32": "float", "منطقي": "bool", "رمز": "uint32_t (نقطة ترميز)",
     "نص": "const char * (UTF-8، يُنسخ عند الإرجاع)", "نص_او_لاشيء": "const char * يقبل NULL (معامل)",
-    "نص_مملوك": "char * يُنسخ ثم يُحرَّر بـ free (إرجاع)", "مؤشر_خام": "void *", "فراغ": "void (إرجاع)",
+    "نص_مملوك": "char * يُنسخ ثم يُحرَّر بـ free (إرجاع)", "مؤشر_خام": "void *", "نص_سي": "char * منتهٍ بصفر، يمرّ كما هو (لا نسخ)", "فراغ": "void (إرجاع)",
 }
 
 INTERNAL_TO_ARABIC = {v: k for k, v in ARABIC_TYPES.items()}

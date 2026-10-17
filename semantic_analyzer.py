@@ -26,7 +26,7 @@ from .lang_types import (
     ARABIC_TYPES, UNKNOWN, DICT_KEY_TYPES, CONTAINER_KINDS,
     TYPE_SYNONYMS, type_to_arabic, is_numeric, is_aggregate_like, is_assignable,
     is_kind_spec, is_concrete, spec_matches, index_assign_is_array_form, type_to_source, is_pointer,
-    EXTERN_TYPES, SIZED_TYPES, SIZED_ALIASES, is_sized, is_slice, value_type,
+    EXTERN_TYPES, SIZED_TYPES, SIZED_ALIASES, is_sized, is_slice, value_type, C_STRING,
 )
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
 from . import lowlevel              # noqa: F401  (يسجّل مدمجات الطبقة المنخفضة)
@@ -624,6 +624,8 @@ class SemanticAnalyzer:
         args = getattr(type_name, "args", ())
         if args:
             return self.resolve_container_type(type_name, node, column)
+        if type_name == "نص_سي":
+            return C_STRING
         sized = SIZED_ALIASES.get(type_name, type_name)
         if sized in SIZED_TYPES:
             if not self.element_context:
@@ -2034,7 +2036,7 @@ class SemanticAnalyzer:
                 f"الحقل '{field.name}' في هيكل_سي '{struct_name}' من النوع '{type_to_arabic(ftype)}': لا تخطيط له في C",
                 field,
                 hint="حقول هيكل_سي أنواع C: عدد8..عدد32 وطبيعي8..طبيعي64 وعدد (int64_t) وكسر وكسر32، ومؤشر[...] "
-                     "ومؤشر_خام، ومصفوفة منها، وهيكل_سي آخر. النص والقائمة والقاموس والمنطقي لا تُوضع فيه.",
+                     "ومؤشر_خام ونص_سي، ومصفوفة منها، وهيكل_سي آخر. النص والقائمة والقاموس والمنطقي لا تُوضع فيه.",
                 column=field.type_expr.column if field.type_expr is not None else None,
                 length=len(str(field.type_expr)) if field.type_expr is not None else None,
             )

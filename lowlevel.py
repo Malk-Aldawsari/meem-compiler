@@ -19,7 +19,8 @@
 from llvmlite import ir
 
 from .builtin_funcs import Builtin, register
-from .lang_types import UNKNOWN, type_to_arabic, is_pointer, is_slice, SIZED_TYPES
+from .lang_types import UNKNOWN, type_to_arabic, is_pointer, is_slice, SIZED_TYPES, C_STRING
+from .values import STR_TYPE
 from .values import get_llvm_type
 from .allocators import is_default_allocator, require_allocator, STATE, KIND_FIXED
 
@@ -46,15 +47,17 @@ def new_slice(cg, slice_type, data, length, owner):
     return slot
 
 
-def allocate_block(cg, node, elem_t, attempt):
+def allocate_block(cg, node, elem_t, attempt, count=None, allocator_arg=2):
     """
     كتلة من عناصر مصفَّرة لـ احجز وأخواتها: (مؤشر أولها، مالكها i8*، عددها). من المخصص إن مُرّر وإلا من الافتراضي.
     attempt: لاشيء (مؤشر فارغ) عند الفشل بدل خطأ التشغيل. المالك ما يُحرَّر به: بداية الكتلة كما رجعت من الحجز.
+    count: العدد محسوباً (وإلا الوسيط الثاني)، و allocator_arg: موضع وسيط المخصص إن وُجد.
     """
     elem_ty = get_llvm_type(elem_t)
-    count, _ = cg.eval_expr(node.args[1])
-    explicit = len(node.args) == 3 and not is_default_allocator(node.args[2])
-    allocator = cg.eval_expr(node.args[2])[0] if explicit else None
+    if count is None:
+        count, _ = cg.eval_expr(node.args[1])
+    explicit = len(node.args) > allocator_arg and not is_default_allocator(node.args[allocator_arg])
+    allocator = cg.eval_expr(node.args[allocator_arg])[0] if explicit else None
     b = cg.builder
     size = cg.sizeof(b, elem_ty)
     limit = b.sdiv(I64(MAX_BLOCK_BYTES), size)
@@ -181,6 +184,73 @@ class TypeSize(Builtin):
 
 
 @register
+class ToCString(Builtin):
+    names = ("نص_سي",)
+    usage = "نص_سي(النص[, المخصص])"
+    summary = ("نسخة من النص منتهية بصفر لدوال C (char *، النوع نص_سي)، تُحجز من المخصص إن مُرّر وإلا من الافتراضي؛ "
+               "تُحرَّر بـ حرر(خ[, المخصص])")
+    returns = C_STRING
+    returns_label = "نص_سي"
+    takes_allocator = True
+
+    def check(self, an, node, arg_types):
+        if arg_types[0] != "str":
+            an.raise_error(f"'نص_سي' تأخذ نصاً لكن وُجد '{type_to_arabic(arg_types[0])}'", node.args[0],
+                           hint="نص_سي(ن) ينسخ بايتات النص ويضيف صفراً في آخرها.")
+
+    def emit(self, cg, node):
+        text, _ = cg.eval_expr(node.args[0])
+        b = cg.builder
+        data, length = b.extract_value(text, 0), b.extract_value(text, 1)
+        cg.emit_runtime_error_if(b.icmp_unsigned("==", data, ir.Constant(I8P, None)), node.args[0],
+                                 "'نص_سي' على نص قيمته لاشيء (تحقق منه أولاً: س != لاشيء)")
+        b = cg.builder
+        allocator_arg = 1 if getattr(node, "sem_allocator_last", False) else len(node.args)
+        block, _owner, _ = allocate_block(cg, node, ("sized", "طبيعي8"), False, count=b.add(length, I64(1)),
+                                          allocator_arg=allocator_arg)
+        b = cg.builder
+        memcpy = cg.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64]))
+        b.call(memcpy, [block, data, length])
+        b.store(I8(0), b.gep(block, [length]))
+        return block, C_STRING
+
+
+@register
+class FromCString(Builtin):
+    names = ("من_نص_سي",)
+    usage = "من_نص_سي(خ)"
+    summary = ("نص يعرض بايتات نص_سي بلا نسخ، طوله حتى أول صفر (داخل خطر)؛ يبقى صالحاً ما بقيت الذاكرة. "
+               "نص_سي قيمته لاشيء يعطي لاشيء")
+    returns = "str"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        an.require_unsafe("'من_نص_سي'", node, length=len(node.name))
+        if arg_types[0] != C_STRING:
+            an.raise_error(f"'من_نص_سي' تأخذ نص_سي (مؤشر[طبيعي8]) لكن وُجد '{type_to_arabic(arg_types[0])}'",
+                           node.args[0], hint="لمؤشر_خام من C: من_نص_سي(حوّل(خ, نص_سي)).")
+
+    def emit(self, cg, node):
+        ptr, _ = cg.eval_expr(node.args[0])
+        b = cg.builder
+        data = b.bitcast(ptr, I8P)
+        fn = b.block.function
+        start_bb = b.block
+        known_bb, done_bb = fn.append_basic_block("cstr_view"), fn.append_basic_block("cstr_view_done")
+        b.cbranch(b.icmp_unsigned("==", data, ir.Constant(I8P, None)), done_bb, known_bb)
+        b.position_at_end(known_bb)
+        length = b.call(cg.extern("strlen", ir.FunctionType(I64, [I8P])), [data])
+        # عرض بلا مالك: لا يُلحق به في مكانه ولا يُحرَّر بـ حرر
+        view = b.insert_value(b.insert_value(ir.Constant(STR_TYPE, None), data, 0), length, 1)
+        b.branch(done_bb)
+        b.position_at_end(done_bb)
+        phi = b.phi(STR_TYPE, name="cstr_text")
+        phi.add_incoming(ir.Constant(STR_TYPE, None), start_bb)
+        phi.add_incoming(view, known_bb)
+        return phi, "str"
+
+
+@register
 class MakeSlice(Builtin):
     names = ("شريحة",)
     usage = "شريحة(مؤشر, الطول)"
@@ -304,11 +374,12 @@ class Reinterpret(Builtin):
         an.require_unsafe("'حوّل'", node, length=len(node.name))
         source, target = arg_types[0], typed(arg_types[1])
         allowed = ((is_pointer(source) and (is_pointer(target) or target == "rawptr"))
+                   or (source == "rawptr" and is_pointer(target))      # void * من C إلى مؤشر[ن] (ونص_سي)
                    or (is_slice(source) and is_slice(target)))
         if not allowed:
             an.raise_error(
                 f"لا تحويل من '{type_to_arabic(source)}' إلى '{type_to_arabic(target)}'", node,
-                hint="المتاح: مؤشر[ا] إلى مؤشر[ب]، مؤشر[ن] إلى مؤشر_خام، شريحة[ا] إلى شريحة[ب]. ولذاكرة من C: "
+                hint="المتاح: مؤشر[ا] إلى مؤشر[ب]، مؤشر[ن] إلى مؤشر_خام وعكسه، شريحة[ا] إلى شريحة[ب]. ولذاكرة من C: "
                      "شريحة_خام(المؤشر, النوع, الطول). ولتحويل القيم: عدد(...)، كسر(...)، نص(...).",
                 length=len(node.name))
         if is_pointer(target):
@@ -321,7 +392,7 @@ class Reinterpret(Builtin):
         value, source = cg.eval_expr(node.args[0])
         target = node.args[1].sem_type_arg
         b = cg.builder
-        if is_pointer(source):
+        if is_pointer(source) or source == "rawptr":
             return b.bitcast(value, get_llvm_type(target)), target
         # شريحة إلى شريحة: البايتات نفسها بطول يُحسب من حجم العنصر الجديد (يجب أن تنقسم عليه)
         old_size = cg.sizeof(b, get_llvm_type(source[1]))

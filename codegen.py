@@ -765,6 +765,8 @@ class CodeGenerator:
                 # الكتلة مسجَّل حجمها: الفهرس خارجها خطأ تشغيل في وضع الكشف (ولا فحص في الوضع العادي)
                 count = b.sdiv(self.block_bytes(container_val), self.sizeof(b, elem_ty))
                 bad = b.or_(b.icmp_signed("<", idx_val, I64(0)), b.icmp_signed(">=", idx_val, count))
+                # ذاكرة بلا رأس كشف (من C، أو من مخزن_ثابت): لا حجم مسجَّل يُفحص به
+                bad = b.and_(bad, self.mem_tracked(self.mem_header(container_val)))
                 self.emit_runtime_error_if(bad, node, "الفهرس %lld خارج الكتلة (عدد عناصرها %lld)", [idx_val, count])
                 b = self.builder
             return b.gep(container_val, [idx_val]), elem_t
@@ -2037,6 +2039,12 @@ class CodeGenerator:
         b = self.builder
         raw = b.gep(b.bitcast(ptr, I8P), [I64(-self.MEM_HEADER_BYTES)])
         return b.bitcast(raw, self.MEM_HEADER.as_pointer())
+
+    def mem_tracked(self, header):
+        """رأس كشف حقيقي (حالته حية أو محرَّرة)؛ وإلا ذاكرة لم يحجزها الكاشف (من C، أو مخزن_ثابت)."""
+        b = self.builder
+        state = b.load(b.gep(header, [I32(0), I32(0)]))
+        return b.or_(b.icmp_unsigned("==", state, I64(self.MEM_LIVE)), b.icmp_unsigned("==", state, I64(self.MEM_FREED)))
 
     def mem_is_freed(self, header):
         b = self.builder
