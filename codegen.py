@@ -4050,8 +4050,9 @@ class CodeGenerator:
         if not self.builder.block.is_terminated:
             if self.debug_mem:
                 self.emit_mem_report()
-            if self.rc_report:
-                # العامّات لا تُحرَّر عند النهاية إلا هنا: ليكون «صفر باقٍ» شرطاً يُفحص
+            if self.rc_report and MANAGED_KINDS:
+                # (نموذج العدّ، حتى 0.6.0) العامّات تُحرَّر عند النهاية هنا ليكون «صفر باقٍ» شرطاً يُفحص، ثم تقرير
+                # القيم المُدارة. منذ 0.7.0 لا قيم مُدارة: لا تقرير ولا شيء من آلية العدّ يُولَّد
                 for slot, vtype in self.global_slots.values():
                     self.emit_release_slot(self.builder, slot, vtype)
                 self.emit_rc_report()
