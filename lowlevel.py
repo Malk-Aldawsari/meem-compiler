@@ -110,7 +110,6 @@ def allocate_block(cg, node, elem_t, attempt):
 
 
 class _ReserveBase(Builtin):
-    fresh = False
     min_args = 2
     max_args = 3
     returns = UNKNOWN
@@ -170,7 +169,6 @@ class RawReserve(_ReserveBase):
 
 @register
 class TypeSize(Builtin):
-    fresh = False
     names = ("حجم_النوع",)
     usage = "حجم_النوع(نوع)"
     summary = "عدد البايتات التي يأخذها عنصر من هذا النوع في كتلة أو شريحة"
@@ -184,7 +182,6 @@ class TypeSize(Builtin):
 
 @register
 class MakeSlice(Builtin):
-    fresh = False
     names = ("شريحة",)
     usage = "شريحة(مؤشر, الطول)"
     summary = "شريحة فوق كتلة: مؤشر وطول، لا تملك الكتلة؛ فهرستها بفحص حدود (تُنشأ داخل خطر)"
@@ -224,7 +221,6 @@ class MakeSlice(Builtin):
 
 @register
 class RawSlice(Builtin):
-    fresh = False
     names = ("شريحة_خام",)
     usage = "شريحة_خام(مؤشر_خام, نوع, الطول)"
     summary = "شريحة فوق ذاكرة جاءت من مكتبة C (داخل خطر؛ الطول على مسؤولية كاتبها)"
@@ -260,7 +256,6 @@ class RawSlice(Builtin):
 
 @register
 class SubSlice(Builtin):
-    fresh = False
     names = ("قطعة",)
     usage = "قطعة(شريحة, من, الى)"
     summary = "جزء من شريحة: من الفهرس «من» إلى ما قبل «الى»، على الذاكرة نفسها (بفحص الحدود)"
@@ -296,7 +291,6 @@ class SubSlice(Builtin):
 
 @register
 class Reinterpret(Builtin):
-    fresh = False
     names = ("حوّل", "حول")
     usage = "حوّل(قيمة, نوع)"
     summary = "يعيد تفسير مؤشر أو شريحة بنوع آخر: مؤشر[ا] إلى مؤشر[ب] أو مؤشر_خام، شريحة[ا] إلى شريحة[ب] (داخل خطر)"
@@ -347,7 +341,6 @@ class SizedConversion(Builtin):
     عدد8(س)، طبيعي32(س)، كسر32(س) ...: القيمة كما يخزّنها النوع، والناتج عدد (أو كسر). خارج مدى النوع خطأ تشغيل؛
     وداخل بلا_فحص تلتف (تُقطع بتاتها إلى عرض النوع ثم تُمدَّد).
     """
-    fresh = False
     min_args = max_args = 1
     pure = True
     sized = None

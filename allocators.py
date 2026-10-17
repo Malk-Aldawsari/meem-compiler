@@ -603,7 +603,6 @@ def require_allocator(an, arg_type, node, what):
 
 @register
 class Arena(Builtin):
-    fresh = False
     names = ("ساحة",)
     usage = "ساحة(الاصل)"
     summary = "مخصص يأخذ كتلاً من أصله ويحجز منها بالتتابع؛ اعد(س) يعيدها كلها دفعة واحدة (حرر وحده لا يعيد شيئاً)"
@@ -619,7 +618,6 @@ class Arena(Builtin):
 
 @register
 class Detector(Builtin):
-    fresh = False
     names = ("كاشف",)
     usage = "كاشف(الاصل)"
     summary = ("مخصص يلفّ أصله ويسجّل كل كتلة: يكشف التحرير المزدوج والتحرير بمخصص آخر، ويبلّغ عمّا لم يُحرَّر "
@@ -636,7 +634,6 @@ class Detector(Builtin):
 
 @register
 class FixedBuffer(Builtin):
-    fresh = False
     names = ("مخزن_ثابت",)
     usage = "مخزن_ثابت(شريحة_بايتات)"
     summary = ("مخصص يحجز بالتتابع من بايتات شريحة معطاة، بلا نظام؛ الحجز منه بعد امتلائه خطأ تشغيل (أو لاشيء مع "
@@ -655,7 +652,6 @@ class FixedBuffer(Builtin):
 
 @register
 class Release(Builtin):
-    fresh = False
     names = ("اعد",)
     usage = "اعد(المخصص)"
     summary = "ينهي ساحة (يعيد كل كتلها إلى أصلها) أو كاشفاً (يبلّغ عمّا لم يُحرَّر)؛ لا يُستعمل المخصص بعدها"

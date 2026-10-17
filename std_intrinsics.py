@@ -43,7 +43,6 @@ def _expect(an, node, arg_types, wanted):
 
 class Internal(Builtin):
     internal = True
-    fresh = False
     wanted = ()
 
     def check(self, an, node, arg_types):
@@ -70,7 +69,6 @@ def _shared(cg, name, build):
 
 @register
 class InputEnded(Builtin):
-    fresh = False
     names = ("انتهى_الدخل",)
     usage = "انتهى_الدخل()"
     summary = "هل انتهى الإدخال القياسي (فلا سطر آخر تقرؤه اقرأ)؟"
@@ -88,7 +86,6 @@ class InputEnded(Builtin):
 
 @register
 class ProgramArguments(Internal):
-    fresh = True
     names = ("_نظام_وسائط",)
     min_args = 0
     max_args = 0
@@ -260,7 +257,6 @@ class RandomFloat(Internal):
 
 @register
 class FormatFixed(Internal):
-    fresh = True
     names = ("_نص_نسق",)
     min_args = max_args = 2
     wanted = ("float", "int")
@@ -288,7 +284,6 @@ class FormatFixed(Internal):
 
 @register
 class TextFromMemory(Internal):
-    fresh = True
     names = ("_نص_من_ذاكرة",)
     min_args = max_args = 2
     wanted = ("rawptr", "int")

@@ -351,19 +351,12 @@ def build_helpers(cg, key_t, val_t, tag):
         h, key, val = f.args
         probe = b.alloca(PROBE)
         slot = b.gep(probe, [I32(0), I32(0)])
-        old = b.alloca(vty) if cg.has_managed(val_t) else None
         entry = b.call(locate_fn, [h, key, probe])
 
         def update():
-            # القاموس يملك مرجعاً لكل مفتاح وقيمة فيه (النص يُشارَك بمرجع، لا يُنسخ). موضع المفتاح لا يتغير.
+            # مفتاح موجود: القيمة تُستبدل في موضعها (موضع المفتاح ونسخته لا يتغيران)
             target = b.gep(b.load(_field(b, h, F_VALS)), [entry])
-            if old is not None:
-                b.store(b.load(target), old)
-                b.store(val, target)
-                cg.emit_retain_slot(b, target, val_t)
-                cg.emit_release_slot(b, old, val_t)
-            else:
-                b.store(val, target)
+            b.store(val, target)
             b.ret_void()
 
         f.if_(b.icmp_signed(">=", entry, I64(0)), update)
@@ -403,8 +396,6 @@ def build_helpers(cg, key_t, val_t, tag):
             b.store(outer, current)
         b.store(key, key_slot)
         b.store(val, val_slot)
-        cg.emit_retain_slot(b, key_slot, key_t)
-        cg.emit_retain_slot(b, val_slot, val_t)
         b.store(b.add(used, I32(1)), _field(b, h, F_USED))
         b.store(b.add(b.load(_field(b, h, F_LIVE)), I32(1)), _field(b, h, F_LIVE))
         index = b.load(_field(b, h, F_INDEX))
@@ -443,9 +434,6 @@ def build_helpers(cg, key_t, val_t, tag):
         vals = b.load(_field(b, h, F_VALS))
         if key_t == "str" and planted_fault() != "leak":
             cg.str_free_buffer(b, b.load(b.gep(keys, [entry])), box_allocator(b, h))     # نسخة القاموس من المفتاح
-        if planted_fault() != "leak":
-            cg.emit_release_slot(b, b.gep(keys, [entry]), key_t)
-            cg.emit_release_slot(b, b.gep(vals, [entry]), val_t)
         live = b.sub(b.load(_field(b, h, F_LIVE)), I32(1))
         b.store(live, _field(b, h, F_LIVE))
         index = b.load(_field(b, h, F_INDEX))

@@ -17,7 +17,7 @@ import sys
 import tempfile
 import unittest
 
-from .. import ast_nodes, builtin_funcs, codegen
+from .. import codegen
 from . import test_golden
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -174,8 +174,8 @@ class ManagedValueDetectorTests(unittest.TestCase):
 
 class NoReferenceCountingTests(unittest.TestCase):
     """
-    الإثبات الآلي قبل حذف آلية العدّ (docs/migration-log.md): مع MEEM_FORBID_RC=1 كل مدخل إليها خطأ داخلي. المجموعة
-    كلها تُشغَّل به (python -m my_compiler.tests مع المتغير)؛ وهذا الاختبار يثبت أن الحارس يلتقط اعتماداً مزروعاً.
+    الإثبات الآلي قبل حذف آلية العدّ وبعده (docs/migration-log.md): مع MEEM_FORBID_RC=1 طلب أي دالة من دوال العدّ
+    خطأ داخلي. المجموعة كلها تُشغَّل به؛ وهذا الاختبار يثبت أن الحارس يلتقط اعتماداً مزروعاً.
     """
 
     def test_guard_catches_a_planted_dependency(self):
@@ -184,33 +184,17 @@ class NoReferenceCountingTests(unittest.TestCase):
         os.environ["MEEM_FORBID_RC"] = "1"
         try:
             self.assertEqual(run_source(program)[:3], (0, "[1, 2]\n", ""))
-            code, out, err, _ = run_source(program, mutate='codegen.MANAGED_KINDS = ("list",)')
+            # اعتماد مزروع: المولّد يطلب دالة من دوال العدّ (حُذفت الآلية؛ الحارس يلتقط الطلب قبل البحث عنها)
+            plant = ("old = codegen.CodeGenerator.generate\n"
+                     "def generate(self, nodes):\n"
+                     "    self.runtime('str_retain')\n"
+                     "    return old(self, nodes)\n"
+                     "codegen.CodeGenerator.generate = generate")
+            code, out, err, _ = run_source(program, mutate=plant)
         finally:
             os.environ.pop("MEEM_FORBID_RC") if saved is None else os.environ.__setitem__("MEEM_FORBID_RC", saved)
         self.assertEqual(code, 1, err)
         self.assertIn("آلية العدّ المرجعي استُعملت", out + err)
-
-
-class OwnershipTableTests(unittest.TestCase):
-    """صفة الملكية تُحسب في المولّد من جدول واحد: نوع عقدة أو مدمجة بلا تصنيف يُفشل الاختبار."""
-
-    def test_every_node_type_is_classified(self):
-        nodes = {cls for cls in vars(ast_nodes).values()
-                 if isinstance(cls, type) and issubclass(cls, ast_nodes.ASTNode) and cls is not ast_nodes.ASTNode}
-        classified = set(codegen.OWNERSHIP) | set(codegen.STATEMENT_NODES)
-        self.assertEqual(nodes - classified, set(), "أنواع عقد بلا تصنيف ملكية في codegen.OWNERSHIP")
-        self.assertEqual(set(codegen.OWNERSHIP) & set(codegen.STATEMENT_NODES), set())
-        kinds = {"value", "static", "place", "fresh", "view", "literal", "operator", "call"}
-        self.assertEqual(set(codegen.OWNERSHIP.values()) - kinds, set())
-
-    def test_every_builtin_declares_the_ownership_of_its_result(self):
-        for name, builtin in builtin_funcs.BUILTINS.items():
-            self.assertIn(builtin.fresh, (True, False), f"المدمجة '{name}' لم تصرّح بـ fresh")
-
-    def test_unclassified_node_type_is_an_internal_error(self):
-        code, out, err, _ = run_source('اطبع("ا" + "ب")\n', mutate="del codegen.OWNERSHIP[codegen.BinaryOpNode]")
-        self.assertEqual(code, 1)
-        self.assertIn("بلا تصنيف ملكية", out + err)
 
 
 EXIT_LINE = re.compile(r"--- exit: (-?\d+) ---")

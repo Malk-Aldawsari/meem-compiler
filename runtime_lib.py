@@ -100,139 +100,6 @@ def _ptr_diff(b, hi, lo):
 
 
 # ===================================================================
-#  القيم المُدارة (نص، قائمة، قاموس): رأس قبل ما يراه البرنامج (انظر docs/refcount.md، الباب 4)
-#
-#      [رأس الكشف 48 بايت، في --debug-mem وحده] [طول البايتات i64، للنص وحده] [العدّاد i64] [الجسم...]
-#                                                                                          ^ القيمة
-#  العدّاد دائماً في البايتات الثمانية قبل الجسم. النص الحرفيّ خالد: رأسه ثابت في الصورة وعدّاده
-#  RC_IMMORTAL: عدد كبير لا يبلغ الصفر مهما زاد ونقص، فلا يُحرَّر ولا يُوسَّع في مكانه، ولا رأس كشف له.
-#  (عدّاده يُزاد ويُنقص كغيره: المسار السريع بلا فحص خاص به؛ فرأسه قابل للكتابة.)
-# ===================================================================
-
-RC_IMMORTAL = 1 << 62                  # عدّاد النص الحرفيّ عند البدء
-RC_IMMORTAL_FLOOR = 1 << 61            # كل عدّاد فوقه نص حرفيّ (2^61 تخلياً لا تقع)
-RC_HEAD_STR = 16                       # طول + عدّاد
-RC_HEAD_BOX = 8                        # عدّاد (قائمة، قاموس)
-RC_KIND_STR, RC_KIND_LIST, RC_KIND_DICT = 1, 2, 3
-RC_KIND_NAMES = {RC_KIND_STR: "نص", RC_KIND_LIST: "قائمة", RC_KIND_DICT: "قاموس"}
-
-# رأس الكشف: { الرقم السحري i64، السابق i8*، التالي i8*، ملف الإنشاء i8*، سطر الإنشاء i32، الصنف i32، حشو i64 }
-RC_DEBUG = ir.LiteralStructType([I64, I8P, I8P, I8P, I32, I32, I64])
-RC_DEBUG_BYTES = 48
-RC_MAGIC_LIVE = 0x4D414E4147454421     # قيمة مُدارة حية
-RC_MAGIC_DEAD = 0x4D414E4147454458     # قيمة حُرّرت (ذاكرتها محجورة في وضع الكشف)
-
-
-def rc_slot(b, value):
-    """موضع عدّاد قيمة مُدارة (مؤشرها إلى جسمها)."""
-    return b.bitcast(b.gep(b.bitcast(value, I8P), [I64(-8)]), I64.as_pointer())
-
-
-def str_len_slot(b, text):
-    """موضع طول النص بالبايتات (بلا الصفر المنهي)."""
-    return b.bitcast(b.gep(text, [I64(-RC_HEAD_STR)]), I64.as_pointer())
-
-
-# البت الأعلى من خانة الطول: النص مُرِّر لدالة C (قد تحتفظ بعنوان بايتاته)، فلا يُوسَّع في مكانه أبداً
-STR_FOREIGN = 1 << 63
-STR_LEN_MASK = STR_FOREIGN - 1
-
-
-def str_byte_len(b, text):
-    return b.and_(b.load(str_len_slot(b, text)), I64(STR_LEN_MASK))
-
-
-def rc_debug_header(b, value, head_bytes):
-    raw = b.gep(b.bitcast(value, I8P), [I64(-(head_bytes + RC_DEBUG_BYTES))])
-    return b.bitcast(raw, RC_DEBUG.as_pointer())
-
-
-def _build_rc_alloc(cg):
-    """
-    دالة الإنشاء الواحدة لكل قيمة مُدارة: (حجم الجسم، حجم الرأس، الصنف) -> مؤشر الجسم، وعدّاده 1.
-    لا موضع آخر في الكود المولَّد يحجز نصاً أو رأس قائمة أو قاموس.
-    """
-    f = FnBuilder(cg, "_rc_alloc", I8P, [I64, I64, I32])
-    b = f.b
-    body, head, kind = f.args
-    prefix = RC_DEBUG_BYTES if cg.debug_mem else 0
-    raw = b.call(cg.malloc_fn, [b.add(b.add(body, head), I64(prefix))])
-    if cg.debug_mem:
-        cg.rc_debug_register(b, b.bitcast(raw, RC_DEBUG.as_pointer()), kind)
-    value = b.gep(raw, [b.add(head, I64(prefix))])
-    b.store(I64(1), rc_slot(b, value))
-    b.ret(value)
-    return f.fn
-
-
-def rc_alloc(cg, b, body_bytes, head_bytes, kind):
-    return b.call(cg.runtime("rc_alloc"), [body_bytes, I64(head_bytes), I32(kind)])
-
-
-def _build_rc_report_sites(cg):
-    """
-    يطبع مواضع إنشاء القيم المُدارة الباقية، الأحدث أولاً: القيم المتتالية من الموضع والصنف نفسيهما
-    سطر واحد بعددها، وعشرة أسطر على الأكثر.
-    """
-    f = FnBuilder(cg, "_rc_report_sites", VOID, [RC_DEBUG.as_pointer(), I64])
-    compile_fast(f.fn)
-    b = f.b
-    head, live = f.args
-    text = lambda t: cg.string_pool.get_global_string_ptr(b, t)
-    null = ir.Constant(RC_DEBUG.as_pointer(), None)
-    cur = f.var(RC_DEBUG.as_pointer(), head)
-    lines = f.var(I64, I64(0))
-    listed = f.var(I64, I64(0))
-    run = f.var(I64, I64(0))
-    limit = I64(10)
-    field = lambda header, index: b.load(b.gep(header, [I32(0), I32(index)]))
-    following = lambda header: b.bitcast(field(header, 2), RC_DEBUG.as_pointer())
-
-    def more():
-        return b.and_(b.icmp_unsigned("!=", b.load(cur), null), b.icmp_signed("<", b.load(lines), limit))
-
-    def show():
-        first = b.load(cur)
-        b.store(I64(0), run)
-
-        def same_site():
-            here = b.load(cur)
-            alive = b.icmp_unsigned("!=", here, null)
-            # الحقول تُقرأ فقط إن بقيت قيمة: المقارنة على الأولى نفسها حين تنتهي القائمة
-            probe = b.select(alive, here, first)
-            same = b.and_(b.icmp_signed("==", field(probe, 4), field(first, 4)),
-                          b.and_(b.icmp_signed("==", field(probe, 5), field(first, 5)),
-                                 b.icmp_unsigned("==", field(probe, 3), field(first, 3))))
-            return b.and_(alive, same)
-
-        def advance():
-            b.store(b.add(b.load(run), I64(1)), run)
-            b.store(following(b.load(cur)), cur)
-
-        f.while_(same_site, advance)
-        kind = field(first, 5)
-        name = b.select(b.icmp_signed("==", kind, I32(RC_KIND_STR)), text(RC_KIND_NAMES[RC_KIND_STR]),
-                        b.select(b.icmp_signed("==", kind, I32(RC_KIND_LIST)), text(RC_KIND_NAMES[RC_KIND_LIST]),
-                                 text(RC_KIND_NAMES[RC_KIND_DICT])))
-        file_name = field(first, 3)
-        with b.if_else(b.icmp_unsigned("!=", file_name, ir.Constant(I8P, None))) as (with_file, without):
-            with with_file:
-                cg.target.error_printf(cg, b, [text("  %s، سطر %d: %s × %lld\n"),
-                                       file_name, field(first, 4), name, b.load(run)])
-            with without:
-                cg.target.error_printf(cg, b, [text("  سطر %d: %s × %lld\n"), field(first, 4), name, b.load(run)])
-        b.store(b.add(b.load(lines), I64(1)), lines)
-        b.store(b.add(b.load(listed), b.load(run)), listed)
-
-    f.while_(more, show)
-    rest = b.sub(live, b.load(listed))
-    f.if_(b.icmp_signed(">", rest, I64(0)),
-          lambda: cg.target.error_printf(cg, b, [text("  … و%lld أخرى\n"), rest]))
-    b.ret_void()
-    return f.fn
-
-
-# ===================================================================
 #  مخزن النص (0.7.0): النص قيمة { البايتات، الطول، المالك } لا تملك (values.STR_TYPE)؛ والمخزن الذي فيه
 #  البايتات يُحجز من المخصص الافتراضي:
 #      [السعة i64] [المستعمل i64] [البايتات... ثم صفر منهٍ]
@@ -384,297 +251,16 @@ def _rc_internal_error(cg, b, message):
     b.unreachable()
 
 
-def _rc_debug_guard(cg, b, value, head_bytes, what):
-    """وضع الكشف: القيمة التي يُمسّ عدّادها يجب أن تكون حية (رأسها سليم وعدّادها موجب)."""
-    magic = b.load(b.gep(rc_debug_header(b, value, head_bytes), [I32(0), I32(0)]))
-    with b.if_then(b.icmp_unsigned("==", magic, I64(RC_MAGIC_DEAD))):
-        _rc_internal_error(cg, b, f"{what} بعد تحريره (عدّاد المراجع نقص أكثر مما زاد)")
-    with b.if_then(b.icmp_unsigned("!=", magic, I64(RC_MAGIC_LIVE))):
-        _rc_internal_error(cg, b, f"{what} بلا رأس")
-    with b.if_then(b.icmp_signed("<=", b.load(rc_slot(b, value)), I64(0))):
-        _rc_internal_error(cg, b, f"{what} عدّاده غير موجب")
-
-
-def emit_str_retain(cg, b, s):
-    """المسار السريع لمرجع جديد لنص، مضمَّناً حيث يقف b: فحص لاشيء ثم زيادة."""
-    with b.if_then(b.icmp_unsigned("!=", s, ir.Constant(I8P, None))):
-        slot = rc_slot(b, s)
-        count = b.load(slot)
-        if cg.debug_mem:
-            with b.if_then(b.icmp_signed("<", count, I64(RC_IMMORTAL_FLOOR))):
-                _rc_debug_guard(cg, b, s, RC_HEAD_STR, "نص يُستعمل")
-        b.store(b.add(count, I64(1)), slot)
-
-
-def emit_str_release(cg, b, s):
-    """المسار السريع لزوال مرجع لنص، مضمَّناً حيث يقف b؛ عند الصفر نداء لدالة الإعادة (المسار البطيء)."""
-    with b.if_then(b.icmp_unsigned("!=", s, ir.Constant(I8P, None))):
-        slot = rc_slot(b, s)
-        count = b.load(slot)
-        if cg.debug_mem:
-            with b.if_then(b.icmp_signed("<", count, I64(RC_IMMORTAL_FLOOR))):
-                _rc_debug_guard(cg, b, s, RC_HEAD_STR, "نص يُتخلى عنه")
-        left = b.sub(count, I64(1))
-        b.store(left, slot)
-        with b.if_then(b.icmp_signed("<=", left, I64(0))):
-            b.call(cg.runtime("str_free"), [s])
-
-
-def emit_box_retain(cg, b, box):
-    """المسار السريع لمرجع جديد لقائمة أو قاموس (المؤشر إلى رأسه، i8*)، مضمَّناً حيث يقف b."""
-    with b.if_then(b.icmp_unsigned("!=", box, ir.Constant(I8P, None))):
-        if cg.debug_mem:
-            _rc_debug_guard(cg, b, box, RC_HEAD_BOX, "حاوية تُستعمل")
-        slot = rc_slot(b, box)
-        b.store(b.add(b.load(slot), I64(1)), slot)
-
-
-def emit_box_release(cg, b, box, free_fn):
-    """المسار السريع لزوال مرجع لحاوية؛ عند الصفر تُسلَّم لقائمة العمل مع دالة إعادتها (المسار البطيء)."""
-    with b.if_then(b.icmp_unsigned("!=", box, ir.Constant(I8P, None))):
-        if cg.debug_mem:
-            _rc_debug_guard(cg, b, box, RC_HEAD_BOX, "حاوية يُتخلى عنها")
-        slot = rc_slot(b, box)
-        left = b.sub(b.load(slot), I64(1))
-        b.store(left, slot)
-        with b.if_then(b.icmp_signed("<=", left, I64(0))):
-            b.call(cg.runtime("box_dead"), [box, free_fn])
-
-
-def _build_str_free(cg):
-    """يعيد ذاكرة نص بلغ عدّاده الصفر (في وضع الكشف تُحجر ويُعلَّم رأسه)."""
-    f = FnBuilder(cg, "_str_free", VOID, [I8P])
-    compile_fast(f.fn)
-    rc_free(cg, f.b, f.args[0], RC_HEAD_STR, RC_KIND_STR)
-    f.b.ret_void()
-    return f.fn
-
-
-def _build_str_retain(cg):
-    """مرجع جديد لنص: عدّاده يزيد."""
-    f = FnBuilder(cg, "_str_retain", VOID, [I8P])
-    emit_str_retain(cg, f.b, f.args[0])
-    f.b.ret_void()
-    return f.fn
-
-
-def _build_str_release(cg):
-    """زوال مرجع لنص: عدّاده ينقص، وعند الصفر تُعاد ذاكرته."""
-    f = FnBuilder(cg, "_str_release", VOID, [I8P])
-    emit_str_release(cg, f.b, f.args[0])
-    f.b.ret_void()
-    return f.fn
-
-
-def rc_free(cg, b, value, head_bytes, kind):
-    """يعيد ذاكرة قيمة مُدارة بلغ عدّادها الصفر (المحتوى تخلى عنه المستدعي قبل ذلك)."""
-    if cg.debug_mem:
-        cg.rc_debug_retire(b, rc_debug_header(b, value, head_bytes), I32(kind))
-        return
-    raw = b.gep(b.bitcast(value, I8P), [I64(-head_bytes)])
-    b.call(cg.extern("free", ir.FunctionType(VOID, [I8P])), [raw])
-
-
 # الدوال المشتركة التالية نداء واحد لكل إسناد أو تخلٍّ، والمسار السريع للعدّاد مضمَّن فيها (لا نداء داخل نداء)
-
-def _build_str_assign(cg):
-    """إسناد نص إلى موضع قائم: مرجع للجديد ثم تخلٍّ عن القديم (بهذا الترتيب، فيصح إسناد الموضع إلى نفسه)."""
-    f = FnBuilder(cg, "_str_assign", VOID, [I8P.as_pointer(), I8P])
-    b = f.b
-    slot, value = f.args
-    emit_str_retain(cg, b, value)
-    old = b.load(slot)
-    b.store(value, slot)
-    emit_str_release(cg, b, old)
-    b.ret_void()
-    return f.fn
-
-
-def _build_str_move(cg):
-    """إسناد نص مملوك (+1) إلى موضع قائم: الموضع يأخذ مرجعه نفسه (نقل بلا زيادة)، ثم تخلٍّ عن القديم."""
-    f = FnBuilder(cg, "_str_move", VOID, [I8P.as_pointer(), I8P])
-    b = f.b
-    slot, value = f.args
-    old = b.load(slot)
-    b.store(value, slot)
-    emit_str_release(cg, b, old)
-    b.ret_void()
-    return f.fn
-
-
-def _build_str_foreign(cg):
-    """
-    يعلّم نصاً بأنه مُرِّر لدالة C. C قد تحتفظ بعنوان بايتاته (مؤشر داخلي)، والإلحاق في المكان يغيّر تلك
-    البايتات أو ينقلها؛ فالنص المعلَّم يُعامل في الإلحاق كأي نص له حامل آخر: نسخة جديدة والأصل كما هو.
-    """
-    f = FnBuilder(cg, "_str_foreign", VOID, [I8P])
-    b = f.b
-    s = f.args[0]
-    f.if_(b.icmp_unsigned("==", s, ir.Constant(I8P, None)), b.ret_void)
-    slot = str_len_slot(b, s)
-    b.store(b.or_(b.load(slot), I64(STR_FOREIGN)), slot)
-    b.ret_void()
-    return f.fn
-
-
-def usable_size_fn(cg):
-    """دالة مكتبة C التي تعطي الحجم الفعلي لكتلة محجوزة (سعة النص للإلحاق في المكان)."""
-    return cg.target.usable_size(cg)
-
-
-def _build_str_grow(cg):
-    """
-    الإلحاق في المكان لـ  ن = ن .. ذيل : (موضع المتغير، طول الذيل بالبايتات) -> أين يُكتب الذيل.
-    إن كان النص في الموضع لا يحمله غير هذا الموضع (عدّاده 1، ولم يُمرَّر لدالة C) وُسِّع هو نفسه: في مكانه
-    إن اتسعت كتلته، وإلا بـ realloc إلى ضعف حجمها (فتكرار الإلحاق خطّي لا تربيعي). وإلا نص جديد فيه نسخة
-    القديم ويُتخلى عن القديم. في الحالتين الموضع يحمل النص الناتج وطوله محدَّث، والمستدعي يكتب الذيل وصفره.
-    """
-    f = FnBuilder(cg, "_str_grow", I8P, [I8P.as_pointer(), I64])
-    b = f.b
-    slot, tail = f.args
-    s = b.load(slot)
-    null = ir.Constant(I8P, None)
-    memcpy = _c(cg, "memcpy")
-    prefix = RC_DEBUG_BYTES if cg.debug_mem else 0
-    head = RC_HEAD_STR + prefix
-
-    def fresh(old_bytes, old_len):
-        text = b.call(cg.runtime("str_alloc"), [b.add(old_len, tail)])
-        b.call(memcpy, [text, old_bytes, old_len])
-        b.store(text, slot)
-        emit_str_release(cg, b, s)
-        b.ret(b.gep(text, [old_len]))
-
-    # نص لاشيء يُعرض «لاشيء» في الدمج
-    none_text = cg.string_pool.get_global_string_ptr(b, "لاشيء")
-    f.if_(b.icmp_unsigned("==", s, null), lambda: fresh(none_text, I64(len("لاشيء".encode("utf-8")))))
-
-    raw_len = b.load(str_len_slot(b, s))
-    length = b.and_(raw_len, I64(STR_LEN_MASK))
-    unique = b.and_(b.icmp_signed("==", b.load(rc_slot(b, s)), I64(1)), b.icmp_signed(">=", raw_len, I64(0)))
-    f.if_(b.not_(unique), lambda: fresh(s, length))
-
-    raw = b.gep(s, [I64(-head)])
-    needed = b.add(b.add(length, tail), I64(head + 1))
-    usable = b.call(usable_size_fn(cg), [raw])
-    current = f.var(I8P, s)
-
-    def enlarge():
-        doubled = b.mul(usable, I64(2))
-        new_size = b.select(b.icmp_unsigned(">", needed, doubled), needed, doubled)
-        moved = b.call(cg.realloc_fn, [raw, new_size])
-        if cg.debug_mem:
-            cg.rc_debug_relink(b, b.bitcast(moved, RC_DEBUG.as_pointer()))
-        text = b.gep(moved, [I64(head)])
-        b.store(text, current)
-        b.store(text, slot)
-
-    f.if_(b.icmp_unsigned("<", usable, needed), enlarge)
-    text = b.load(current)
-    b.store(b.add(length, tail), str_len_slot(b, text))
-    b.ret(b.gep(text, [length]))
-    return f.fn
-
-
-def _build_str_drop(cg):
-    """التخلي عن نص في موضع مؤقت وتصفير الموضع."""
-    f = FnBuilder(cg, "_str_drop", VOID, [I8P.as_pointer()])
-    b = f.b
-    slot = f.args[0]
-    old = b.load(slot)
-    b.store(ir.Constant(I8P, None), slot)
-    emit_str_release(cg, b, old)
-    b.ret_void()
-    return f.fn
-
-
-def _build_box_retain(cg):
-    """مرجع جديد لقائمة أو قاموس (المؤشر إلى رأسه): عدّاده يزيد. لاشيء (متغير لم يُسند) لا يُمسّ."""
-    f = FnBuilder(cg, "_box_retain", VOID, [I8P])
-    emit_box_retain(cg, f.b, f.args[0])
-    f.b.ret_void()
-    return f.fn
-
-
-# دالة تُعيد ذاكرة حاوية بلغ عدّادها الصفر بعد التخلي عن عناصرها: void(i8*)
-BOX_FREE = ir.FunctionType(VOID, [I8P])
-# قائمة العمل: حاويات بلغ عدّادها الصفر أثناء إعادة حاوية أخرى. { أزواج (حاوية، دالتها)*، العدد، السعة }
-RC_PENDING = ir.LiteralStructType([I8P.as_pointer(), I64, I64])
-
-
-def _build_box_dead(cg):
-    """
-    حاوية بلغ عدّادها الصفر: تُعاد هي وما تملكه **بلا عودية**. إن كانت إعادةٌ جارية (هذه الحاوية عنصر في
-    حاوية تُعاد الآن) تُؤجَّل في قائمة عمل على الكومة، والإعادة الخارجية تفرغ القائمة في حلقة. فسلسلة
-    حاويات متداخلة بأي عمق لا تستهلك المكدس (docs/refcount.md، 5.7).
-    """
-    f = FnBuilder(cg, "_box_dead", VOID, [I8P, BOX_FREE.as_pointer()])
-    compile_fast(f.fn)
-    b = f.b
-    box, free_fn = f.args
-
-    def gvar(name, ty):
-        g = ir.GlobalVariable(cg.module, ty, name=name)
-        g.linkage = "internal"
-        g.initializer = ir.Constant(ty, None)
-        return g
-
-    draining = gvar("_rc_draining", I1)
-    pending = gvar("_rc_pending", RC_PENDING)
-    p_items, p_count, p_cap = (b.gep(pending, [I32(0), I32(i)]) for i in range(3))
-    as_raw = lambda fn: b.bitcast(fn, I8P)
-
-    def defer():
-        count, cap = b.load(p_count), b.load(p_cap)
-
-        def grow():
-            new_cap = b.select(b.icmp_signed("==", cap, I64(0)), I64(64), b.mul(cap, I64(2)))
-            raw = b.call(cg.realloc_fn, [b.bitcast(b.load(p_items), I8P), b.mul(new_cap, I64(16))])
-            b.store(b.bitcast(raw, I8P.as_pointer()), p_items)
-            b.store(new_cap, p_cap)
-
-        f.if_(b.icmp_signed(">=", count, cap), grow)
-        items = b.load(p_items)
-        b.store(box, b.gep(items, [b.mul(count, I64(2))]))
-        b.store(as_raw(free_fn), b.gep(items, [b.add(b.mul(count, I64(2)), I64(1))]))
-        b.store(b.add(count, I64(1)), p_count)
-        b.ret_void()
-
-    f.if_(b.load(draining), defer)
-    b.store(I1(1), draining)
-    b.call(free_fn, [box])
-
-    def drain():
-        last = b.sub(b.load(p_count), I64(1))
-        b.store(last, p_count)
-        items = b.load(p_items)
-        dead = b.load(b.gep(items, [b.mul(last, I64(2))]))
-        fn = b.bitcast(b.load(b.gep(items, [b.add(b.mul(last, I64(2)), I64(1))])), BOX_FREE.as_pointer())
-        b.call(fn, [dead])
-
-    f.while_(lambda: b.icmp_signed(">", b.load(p_count), I64(0)), drain)
-    b.store(I1(0), draining)
-    b.ret_void()
-    return f.fn
-
-
-def _build_box_release(cg):
-    """زوال مرجع لقائمة أو قاموس: (الحاوية، دالة إعادتها). دالة واحدة لكل أنواع الحاويات."""
-    f = FnBuilder(cg, "_box_release", VOID, [I8P, BOX_FREE.as_pointer()])
-    emit_box_release(cg, f.b, f.args[0], f.args[1])
-    f.b.ret_void()
-    return f.fn
-
 
 def box_free_key(cg, t):
     """
-    مفتاح دالة الإعادة لنوع حاوية. الحاويات التي لا قيمة مُدارة في عناصرها (قائمة أعداد، قاموس عدد إلى كسر...)
-    تشترك في دالة واحدة لكل صنف: الإعادة لا تمسّ العناصر، وموضع البيانات في الرأس واحد لكل الأنواع.
+    مفتاح دالة الإعادة لنوع حاوية: الإعادة لا تمسّ العناصر، وموضع البيانات في الرأس واحد لكل الأنواع، فالقوائم
+    كلها تشترك في دالة، والقواميس كذلك، إلا القاموس الذي مفاتيحه نصوص: يعيد نسخ مفاتيحه (القرار 3).
     """
     if t[0] == "list":
-        return t if cg.has_managed(t[1]) else ("list", "int")
-    # قاموس مفاتيحه نصوص يعيد نسخ مفاتيحه (القرار 3)، فدالته لنوعه
-    return t if cg.has_managed(t[1]) or cg.has_managed(t[2]) or t[1] == "str" else ("dict", "int", "int")
+        return ("list", "int")
+    return t if t[1] == "str" else ("dict", "int", "int")
 
 
 def build_box_free(cg, t, name):
@@ -695,24 +281,18 @@ def build_box_free(cg, t, name):
     if t[0] == "list":
         elem_t = t[1]
         data = b.load(b.gep(box, [I32(0), I32(0)]))
-        if cg.has_managed(elem_t):
-            count = b.zext(b.load(b.gep(box, [I32(0), I32(1)])), I64)
-            body.count_loop(count, lambda i: cg._emit_rc("release", b, b.gep(data, [i]), elem_t))
         mem_free(cg, b, allocator, data)
         arrays = [(0, None)]
     else:
         _, key_t, val_t = t
         keys = b.load(b.gep(box, [I32(0), I32(0)]))
         vals = b.load(b.gep(box, [I32(0), I32(1)]))
-        if cg.has_managed(key_t) or cg.has_managed(val_t) or key_t == "str":
-            # المدخلات الحية وحدها: المحذوف تُخلّي عن مفتاحه وقيمته عند حذفه
+        if key_t == "str":
+            # المدخلات الحية وحدها: المحذوف أُعيدت نسخة مفتاحه عند حذفه
             count = b.zext(dict_impl.used_count(b, box), I64)
 
             def drop(i):
-                if key_t == "str":
-                    cg.str_free_buffer(b, b.load(b.gep(keys, [i])), allocator)   # نسخ المفاتيح (القرار 3)
-                cg._emit_rc("release", b, b.gep(keys, [i]), key_t)
-                cg._emit_rc("release", b, b.gep(vals, [i]), val_t)
+                cg.str_free_buffer(b, b.load(b.gep(keys, [i])), allocator)   # نسخ المفاتيح (القرار 3)
 
             # قاموس بلا تجزئات (صغير) لا محذوف فيه: حلقة بلا فحص، كما كانت
             hashes = b.load(b.gep(box, [I32(0), I32(dict_impl.F_HASHES)]))
@@ -765,42 +345,6 @@ def _build_str_from_c(cg):
     s = f.args[0]
     f.if_(b.icmp_unsigned("==", s, ir.Constant(I8P, None)), lambda: b.ret(s))
     b.ret(_copy_bytes(cg, b, s, b.call(_c(cg, "strlen"), [s])))
-    return f.fn
-
-
-def _build_str_check(cg):
-    """
-    وضع الكشف: يتحقق أن قيمة نص تحمل رأساً صحيحاً (أُنشئت بدالة الإنشاء أو حرفيّة) وأن الطول المخزَّن
-    يطابق محتواها. نص بلا رأس يعني مصدراً للنصوص لم يمرّ بدالة الإنشاء: خطأ في المجمّع.
-    """
-    f = FnBuilder(cg, "_str_check", VOID, [I8P, I32])
-    compile_fast(f.fn)
-    b = f.b
-    s, line = f.args
-    f.if_(b.icmp_unsigned("==", s, ir.Constant(I8P, None)), b.ret_void)
-    text = lambda t: cg.string_pool.get_global_string_ptr(b, t)
-
-    def fail(message):
-        def emit():
-            cg.target.flush_output(cg, b)
-            cg.target.error_printf(cg, b, [text("[خطأ داخلي في إدارة الذاكرة] سطر %d: " + message + "\n"), line])
-            cg.target.exit_process(cg, b, I32(1))
-            b.unreachable()
-        return emit
-
-    immortal = b.icmp_signed(">=", b.load(rc_slot(b, s)), I64(RC_IMMORTAL_FLOOR))
-    checked = f.fn.append_basic_block("has_header")
-    heap = f.fn.append_basic_block("heap")
-    b.cbranch(immortal, checked, heap)
-    b.position_at_end(heap)
-    magic = b.load(b.gep(rc_debug_header(b, s, RC_HEAD_STR), [I32(0), I32(0)]))
-    f.if_(b.icmp_unsigned("==", magic, I64(RC_MAGIC_DEAD)), fail("استعمال نص بعد تحريره"))
-    f.if_(b.icmp_unsigned("!=", magic, I64(RC_MAGIC_LIVE)), fail("نص بلا رأس (لم يُنشأ بدالة الإنشاء)"))
-    b.branch(checked)
-    b.position_at_end(checked)
-    f.if_(b.icmp_signed("!=", str_byte_len(b, s), b.call(_c(cg, "strlen"), [s])),
-          fail("طول النص المخزَّن لا يطابق محتواه"))
-    b.ret_void()
     return f.fn
 
 
@@ -994,8 +538,7 @@ def _copy_slot(cg, b, src_ptr, dst_ptr, t):
     elif needs_deep_copy(cg, t):
         b.call(cg.copy_fn(t), [src_ptr, dst_ptr])
     else:
-        b.store(b.load(src_ptr), dst_ptr)
-        cg.emit_retain_slot(b, dst_ptr, t)      # النسخة تملك مراجعها إلى القيم المُدارة (نصوص)
+        b.store(b.load(src_ptr), dst_ptr)        # النصوص تُشارك (لا عدّ)
 
 
 def build_copy_fn(cg, t, name):
@@ -1050,8 +593,6 @@ def build_copy_fn(cg, t, name):
         else:
             b.call(_c(cg, "memcpy"), [b.bitcast(data, I8P), b.bitcast(src_data, I8P),
                                       b.mul(count64, cg.sizeof(b, elem_ty))])
-            if cg.has_managed(elem_t):
-                f.count_loop(count64, lambda i: cg.emit_retain_slot(b, b.gep(data, [i]), elem_t))
         leave()
         b.ret(header)
     else:
@@ -1069,7 +610,6 @@ def build_copy_fn(cg, t, name):
             def copy_entry(i):
                 _copy_slot(cg, b, b.gep(vals, [i]), tmp, val_t)
                 b.call(rt["set"], [new_dict, b.load(b.gep(keys, [i])), b.load(tmp)])
-                cg.emit_release_slot(b, tmp, val_t)     # القاموس أخذ مراجعه؛ مراجع النسخة المؤقتة تزول
         else:
             def copy_entry(i):
                 b.call(rt["set"], [new_dict, b.load(b.gep(keys, [i])), b.load(b.gep(vals, [i]))])
@@ -1544,16 +1084,6 @@ def _build_latin_digits(cg):
     return f.fn
 
 
-def _build_str_piece_len(cg):
-    """طول نص بالبايتات كما يُدمج: من رأسه، ولاشيء بطول ما يُعرض به («لاشيء»)."""
-    f = FnBuilder(cg, "_str_piece_len", I64, [I8P])
-    b = f.b
-    s = f.args[0]
-    f.if_(b.icmp_unsigned("==", s, ir.Constant(I8P, None)), lambda: b.ret(I64(len("لاشيء".encode("utf-8")))))
-    b.ret(str_byte_len(b, s))
-    return f.fn
-
-
 def _build_int_text(cg):
     """
     يكتب عدداً صحيحاً بأرقامه العشرية في مخزن (24 بايتاً تكفي) ويرجع عدد البايتات، بلا صفر منهٍ. ما تكتبه
@@ -1591,29 +1121,15 @@ def _build_int_text(cg):
 
 
 RUNTIME_BUILDERS = {
-    "str_piece_len": _build_str_piece_len,
     "int_text": _build_int_text,
-    "rc_alloc": _build_rc_alloc,
     "mem_alloc": _build_mem_alloc,
     "mem_realloc": _build_mem_realloc,
     "mem_free": _build_mem_free,
-    "rc_report_sites": _build_rc_report_sites,
     "str_alloc": _build_str_alloc,
     "str_cstr": _build_str_cstr,
     "str_append": _build_str_append,
     "str_foreign": _build_str_freeze,
     "str_from_c": _build_str_from_c,
-    "str_check": _build_str_check,
-    "str_retain": _build_str_retain,
-    "str_release": _build_str_release,
-    "str_free": _build_str_free,
-    "box_retain": _build_box_retain,
-    "str_assign": _build_str_assign,
-    "str_drop": _build_str_drop,
-    "str_grow": _build_str_grow,
-    "str_move": _build_str_move,
-    "box_dead": _build_box_dead,
-    "box_release": _build_box_release,
     "latin_digits": _build_latin_digits,
     "str_dup": _build_str_dup,
     "fmt_double": _build_fmt_double,

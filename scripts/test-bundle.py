@@ -12,7 +12,7 @@
   3. البرامج نفسها مرة ثانية داخل حاوية (bwrap) ليس فيها من النظام إلا مكتبة C (وبيانات لغتها C.UTF-8): لا بايثون ولا llvmlite
      ولا أي ملف آخر. هذا اختبار الاستقلال الحقيقي. (يُتجاوز بـ --no-sandbox أو إن لم يوجد bwrap.)
   4. ما لا تغطيه البرامج المرجعية: المكدس الكبير، --emit-ir بصوره، --overlay، --debug-mem، متغيرات البيئة
-     MEEM_PATH و MEEM_STDLIB و MEEM_RC_REPORT، وأوامر الأدوات.
+     MEEM_PATH و MEEM_STDLIB، وتقرير --debug-mem، وأوامر الأدوات.
   5. meem build: ملف ساكن مستقل يطابق التشغيل المباشر؛ كل البرامج المرجعية مبنيةً؛ والبناء داخل حاوية بلا gcc
      والتشغيل في حاوية فارغة تماماً. (يُتجاوز بـ --no-build.)
   5ب. الرخص: لكل مكتبة مضمَّنة فعلاً سطر في NOTICE يشير إلى ملف رخصة، وكل ملف يشير إليه NOTICE موجود وغير
@@ -205,10 +205,13 @@ def feature_checks(exe, bundle, work):
     bundled = (code, out) == (0, "4.0\n")
     code, out, err = run([exe, math_user], env=dict(CLEAN_ENV, MEEM_STDLIB=os.path.join(work, "قياسية_بديلة")))
     report(bundled and (code, out) == (0, "99.0\n"), "MEEM_STDLIB (والمكتبة المرفقة بدونه)", err.strip()[-200:])
+    # تقرير الكاشف (0.7.0): ما لم يُحرَّر من الافتراضي معلومة، ولا شيء حين يُحرَّر كل ما حُجز
     leak = write("تقرير.م", 'ق = [1, 2]\nاطبع(طول(ق))\n')
-    code, out, err = run([exe, leak, "--debug-mem"], env=dict(CLEAN_ENV, MEEM_RC_REPORT="1"))
-    silent = run([exe, leak, "--debug-mem"])[2]
-    report(code == 0 and "[ذاكرة]" in err and silent == "", "MEEM_RC_REPORT", err.strip()[-200:])
+    code, out, err = run([exe, leak, "--debug-mem"])
+    freed = write("محرَّر.م", 'ق = [1, 2]\nاطبع(طول(ق))\nحرر(ق)\n')
+    silent = run([exe, freed, "--debug-mem"])[2]
+    report(code == 0 and "[ذاكرة] معلومة" in err and silent == "", "تقرير --debug-mem: معلومة لما بقي، وصمت لما حُرّر",
+           err.strip()[-200:])
 
     # أوامر الأدوات
     code, out, _ = run([exe, "--version", "--json"])
