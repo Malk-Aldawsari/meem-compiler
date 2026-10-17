@@ -118,6 +118,8 @@ class StdModuleTests(unittest.TestCase):
         extra = {"متغير_ميم": self.env["متغير_ميم"]} if "متغير_ميم" in self.env else {}
         if self.env.get("MEEM_RC_REPORT"):
             extra["MEEM_RC_REPORT"] = self.env["MEEM_RC_REPORT"]
+        if self.env.get("TZ"):
+            extra["TZ"] = self.env["TZ"]
         return extra
 
     def direct(self, source, *options, args=(), stdin=b""):
@@ -313,6 +315,66 @@ class StdModuleTests(unittest.TestCase):
             self.assertIn("رياضيات.نسق: عدد الخانات يجب أن يكون بين 0 و100", err)
 
     # ------------------------------------------------------------ الحدود
+    def test_lines_directories_and_deleting_files(self):
+        """اقرأ_سطور، سرد_مجلد (مرتّباً بلا . و..)، انشئ_مجلد، احذف_ملف (بعد 0.7.0)."""
+        program = ('استورد ملفات\n'
+                   'ملفات.اكتب_ملف("س.txt", "اول\\nثان\\n\\nاخير")\n'
+                   'ملفات.اكتب_ملف("فارغ.txt", "")\n'
+                   'اطبع(ملفات.اقرأ_سطور("س.txt"), " ", ملفات.اقرأ_سطور("فارغ.txt"))\n'
+                   'ملفات.انشئ_مجلد("د")\n'
+                   'ملفات.اكتب_ملف("د/ب.txt", "ب")\n'
+                   'ملفات.اكتب_ملف("د/ا.txt", "ا")\n'
+                   'ملفات.انشئ_مجلد("د/ج")\n'
+                   'اطبع(ملفات.سرد_مجلد("د"))\n'
+                   'ملفات.احذف_ملف("د/ب.txt")\n'
+                   'اطبع(ملفات.سرد_مجلد("د"), " ", ملفات.يوجد_ملف("د/ب.txt"))\n')
+        expected = (0, "[اول, ثان, , اخير] []\n[ا.txt, ب.txt, ج]\n[ا.txt, ج] خطاء\n", "")
+
+        def clean():
+            import shutil
+            for name in ("س.txt", "فارغ.txt", "د"):
+                path = os.path.join(self.tmp.name, name)
+                if os.path.isdir(path):
+                    shutil.rmtree(path)
+                elif os.path.exists(path):
+                    os.remove(path)
+
+        code, out, err = self.direct(program, "--debug-mem")
+        self.assertEqual((code, out, without_default_info(err)), expected)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.tmp.name, "د"))), ["ا.txt", "ج"])
+        clean()
+        if can_build():
+            self.assertEqual(self.built(program), expected)
+
+    def test_directory_and_delete_failures_are_runtime_errors_with_the_path(self):
+        cases = (
+            ('ق = ملفات.سرد_مجلد("لا_وجود")', "ملفات.سرد_مجلد: تعذّر فتح المجلد: لا_وجود"),
+            ('ملفات.انشئ_مجلد("لا_وجود/فرعي")', "ملفات.انشئ_مجلد: تعذّر إنشاء المجلد"),
+            ('ملفات.احذف_ملف("لا_وجود.txt")', "ملفات.احذف_ملف: تعذّر حذف الملف"),
+            ('ق = ملفات.اقرأ_سطور("لا_وجود.txt")', "ملفات.اقرأ_ملف: تعذّر فتح الملف للقراءة: لا_وجود.txt"),
+        )
+        for statement, message in cases:
+            with self.subTest(statement=statement):
+                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\n{statement}\nاطبع("بعد")\n')
+                self.assertEqual((code, out), (3, "قبل\n"))
+                self.assertIn(message, err)
+
+    def test_date_is_the_local_calendar_time(self):
+        """التاريخ() بتوقيت TZ: يطابق ما يحسبه بايثون للحظة نفسها (بفرق ثانية على الأكثر)."""
+        import datetime
+        program = ('استورد نظام\n'
+                   'ت = نظام.التاريخ()\n'
+                   'اطبع(ت.سنة, " ", ت.شهر, " ", ت.يوم, " ", ت.ساعة, " ", ت.دقيقة, " ", ت.ثانية)\n')
+        for zone, offset in (("UTC", 0), ("UTC-3", 3)):
+            with self.subTest(zone=zone):
+                self.env["TZ"] = zone
+                before = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=offset)
+                code, out, err = self.direct(program)
+                after = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=offset)
+                self.assertEqual((code, err), (0, ""))
+                got = datetime.datetime(*map(int, out.split()), tzinfo=datetime.timezone.utc)
+                self.assertTrue(before.replace(microsecond=0) <= got <= after, (before, got, after))
+
     def test_modules_work_without_ffi_and_leave_nothing_alive(self):
         program = ('استورد نظام\nاستورد ملفات\nاستورد عشوائي\nاستورد رياضيات\n'
                    'عشوائي.بذرة(1)\n'

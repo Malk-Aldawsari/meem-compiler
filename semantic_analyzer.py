@@ -2768,6 +2768,10 @@ class SemanticAnalyzer:
                 f"{what} '{name}' {verb} الدالة المدمجة بالاسم نفسه", node,
                 hint=f"بعد هذا التعريف لن تكون الدالة المدمجة '{name}' متاحة.",
             )
+            if getattr(builtin, "shadow_advisory", False):
+                # مدمجة أُضيفت بعد 0.7.0: برنامج كان صحيحاً مع --strict يبقى صحيحاً (التحذير استشاري)
+                self.warnings[-1].advisory = True
+                self.warnings[-1].hint += " (تحذير استشاري مع --strict: المدمجة أحدث من برنامجك، ولا يمنع التنفيذ.)"
 
     def analyze_builtin(self, node, in_loop_header=False):
         """فحص موحّد لاستدعاء دالة مدمجة: عدد الوسائط ثم أنواعها (حسب الجدول)."""

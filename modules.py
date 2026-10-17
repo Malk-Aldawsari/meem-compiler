@@ -626,6 +626,12 @@ class Resolver:
 
         if isinstance(node, FuncCallNode):
             qualifier = getattr(node, "qualifier", None)
+            builtin = BUILTINS.get(node.name) if qualifier is None else None
+            for position in getattr(builtin, "type_args", ()):
+                # وسيط نوع لمدمجة (احجز(نقطة, 3)، حجم_النوع(نقطة)): اسم هيكل يُحَل كما في مواضع الأنواع
+                arg = node.args[position] if position < len(node.args) else None
+                if isinstance(arg, VarNode):
+                    arg.name = self.type_name(arg.name, arg, arg.column)
             if qualifier is not None:
                 if qualifier not in self.aliases:
                     self.error(
@@ -644,7 +650,10 @@ class Resolver:
             else:
                 node.name = self.callable_name(node.name, node)
         elif isinstance(node, ExternFuncNode):
-            node.name = self.module.internal(node.name)     # أنواع توقيعه أنواع C، لا هياكل تُحَل
+            node.name = self.module.internal(node.name)
+            # أنواع توقيعه أنواع C؛ والهياكل فيها (مؤشر[هيكل_سي]) تُحَل كما في الدوال
+            node.params = [(pname, self.type_expr(ptype, node)) for pname, ptype in node.params]
+            node.return_type = self.type_expr(node.return_type, node)
         elif isinstance(node, FuncDefNode):
             node.name = self.module.internal(node.name)
             node.params = [(pname, self.type_expr(ptype, node)) for pname, ptype in node.params]

@@ -400,3 +400,16 @@ class CheckTextBytes(Internal):
             b.ret(I64(0))
             return f.fn
         return cg.builder.call(_shared(cg, "check_text", build), self.values(cg, node)), "int"
+
+
+@register
+class PointerOffset(Internal):
+    names = ("_مؤشر_ازاحة",)
+    min_args = max_args = 2
+    wanted = ("rawptr", "int")
+    returns = "rawptr"
+
+    def emit(self, cg, node):
+        """مؤشر C بعد ن بايتاً (لحقل في هيكل من C لا يُعرف عنوانه بغيره، مثل d_name في dirent)."""
+        raw, offset = self.values(cg, node)
+        return cg.builder.gep(raw, [offset]), "rawptr"

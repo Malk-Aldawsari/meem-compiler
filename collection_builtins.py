@@ -1,0 +1,630 @@
+# my_compiler/collection_builtins.py
+"""
+الدوال الرئيسية للنصوص والقوائم والقواميس (بعد 0.7.0، أمر المالك د). مدمجات لا وحدة: دوال القوائم تأخذ معاملاً
+بنوع العنصر، وهذا لا يُكتب بلغة ميم اليوم (docs/stdlib-design.md، القسم د).
+
+    بحث(ن, جزء)            موضع أول ظهور (بعدد الأحرف)، أو -1.       بحث(ق, قيمة): فهرس أول عنصر يساويها، أو -1
+    يحوي(ن, جزء)           هل يظهر الجزء في النص؟   يحوي(ق, قيمة) في القائمة؟   يحوي(قاموس, مفتاح) كـ يوجد
+    قص_الفراغات(ن)         عرض بلا فراغات ASCII في طرفيه (لا حجز)
+    يبدأ_بـ(ن, بادئة)  ينتهي_بـ(ن, لاحقة)
+    ادرج(ق, موضع, قيمة)    يدرج قبل الموضع (0 إلى الطول)
+    احذف(ق, موضع)          يحذف العنصر (احذف على القاموس في builtin_funcs: تُوسَّع هنا)
+    رتب(ق)                  ترتيب تصاعدي في المكان: أعداد، كسور (ليس_عدداً في الآخر)، نصوص (بترتيب نقاط الترميز)
+    اعكس(ق)                 عكس في المكان
+    مفاتيح(ق[, م])  قيم(ق[, م])   قائمة جديدة بترتيب الإدراج، من المخصص؛ المفاتيح النصية تُنسخ إليه
+
+لا تحرير ضمني: احذف من قائمة لا يعيد ذاكرة ما في العنصر (كـ حرر، لا يتبع).
+"""
+
+from llvmlite import ir
+
+from .builtin_funcs import Builtin, register, BUILTINS
+from .lang_types import UNKNOWN, type_to_arabic, is_assignable
+from .values import get_llvm_type, STR_TYPE
+from .runtime_lib import FnBuilder, compile_fast, emit_new_list, emit_list_push, make_str, fresh_str
+from . import dict_impl
+
+I1 = ir.IntType(1)
+I8 = ir.IntType(8)
+I32 = ir.IntType(32)
+I64 = ir.IntType(64)
+I8P = I8.as_pointer()
+DOUBLE = ir.DoubleType()
+VOID = ir.VoidType()
+
+SEARCHABLE = ("int", "float", "bool", "char", "str")       # عناصر يُبحث عنها بالمساواة
+SORTABLE = ("int", "float", "str")
+
+
+def _is_list(t):
+    return isinstance(t, tuple) and bool(t) and t[0] == "list"
+
+
+def _is_dict(t):
+    return isinstance(t, tuple) and bool(t) and t[0] == "dict"
+
+
+def _c_fn(cg, name, fn_type):
+    """دالة C بالتوقيع المطلوب، ولو صرّح بها برنامج المستخدم بتوقيع آخر قبلنا."""
+    fn = cg.extern(name, fn_type)
+    return fn if fn.function_type == fn_type else cg.builder.bitcast(fn, fn_type.as_pointer())
+
+
+def _shared(cg, key, build):
+    cache = cg.__dict__.setdefault("_collection_fns", {})
+    if key not in cache:
+        cache[key] = build()
+    return cache[key]
+
+
+def _text(cg, arg):
+    """(البايتات، الطول) لنص؛ النص لاشيء خطأ تشغيل."""
+    value, _ = cg.eval_expr(arg)
+    b = cg.builder
+    data = b.extract_value(value, 0)
+    cg.emit_runtime_error_if(b.icmp_unsigned("==", data, ir.Constant(I8P, None)), arg,
+                             "لا يمكن استخدام نص قيمته لاشيء هنا (تحقق منه أولاً: س != لاشيء)")
+    return value, data, cg.builder.extract_value(value, 1)
+
+
+def _require_text(an, node, position, t):
+    if t not in ("str", UNKNOWN):
+        an.raise_error(f"الوسيط رقم {position} لـ '{node.name}' يجب أن يكون نصاً لكن وُجد النوع '{type_to_arabic(t)}'",
+                       node.args[position - 1])
+
+
+def _require_index(an, node, position, t):
+    if t not in ("int", UNKNOWN):
+        an.raise_error(f"الموضع في '{node.name}' عدد صحيح لا '{type_to_arabic(t)}'", node.args[position - 1])
+
+
+# ------------------------------------------------------------------ دوال وقت التشغيل
+
+def _utf8_count_fn(cg):
+    """عدد الأحرف (نقاط الترميز) في n بايت: البايتات التي ليست تتمة (10xxxxxx)."""
+    def build():
+        f = FnBuilder(cg, "_utf8_count", I64, [I8P, I64])
+        b = f.b
+        p, n = f.args
+        count = f.var(I64, I64(0))
+
+        def body(i):
+            byte = b.load(b.gep(p, [i]))
+            lead = b.icmp_unsigned("!=", b.and_(byte, I8(0xC0)), I8(0x80))
+            b.store(b.add(b.load(count), b.zext(lead, I64)), count)
+
+        f.count_loop(n, body)
+        b.ret(b.load(count))
+        compile_fast(f.fn)
+        return f.fn
+    return _shared(cg, "utf8_count", build)
+
+
+def _memmem(cg):
+    return _c_fn(cg, "memmem", ir.FunctionType(I8P, [I8P, I64, I8P, I64]))
+
+
+def _memcmp(cg):
+    return _c_fn(cg, "memcmp", ir.FunctionType(I32, [I8P, I8P, I64]))
+
+
+def _memmove(cg):
+    return _c_fn(cg, "memmove", ir.FunctionType(I8P, [I8P, I8P, I64]))
+
+
+def _text_offset(cg, hay, hay_len, needle, needle_len):
+    """إزاحة أول ظهور بالبايتات، أو -1."""
+    b = cg.builder
+    found = b.call(_memmem(cg), [hay, hay_len, needle, needle_len])
+    missing = b.icmp_unsigned("==", found, ir.Constant(I8P, None))
+    offset = b.sub(b.ptrtoint(found, I64), b.ptrtoint(hay, I64))
+    return b.select(missing, I64(-1), offset)
+
+
+def _equal_fn(cg, elem_t):
+    """دالة مساواة عنصرين (بقيمتيهما) لنوع يُبحث عنه: i1."""
+    def build():
+        ty = get_llvm_type(elem_t)
+        f = FnBuilder(cg, f"_eq_{SEARCHABLE.index(elem_t)}", I1, [ty, ty])
+        b = f.b
+        x, y = f.args
+        if elem_t == "float":
+            b.ret(b.fcmp_ordered("==", x, y))
+        elif elem_t != "str":
+            b.ret(b.icmp_unsigned("==", x, y))
+        else:
+            xd, yd = b.extract_value(x, 0), b.extract_value(y, 0)
+            xn, yn = b.extract_value(x, 1), b.extract_value(y, 1)
+            null = ir.Constant(I8P, None)
+            same_null = b.icmp_unsigned("==", b.icmp_unsigned("==", xd, null), b.icmp_unsigned("==", yd, null))
+            f.if_(b.not_(b.and_(same_null, b.icmp_unsigned("==", xn, yn))), lambda: b.ret(I1(0)))
+            f.if_(b.icmp_unsigned("==", xd, null), lambda: b.ret(I1(1)))
+            b.ret(b.icmp_signed("==", b.call(_memcmp(cg), [xd, yd, xn]), I32(0)))
+        return f.fn
+    return _shared(cg, ("eq", elem_t), build)
+
+
+def _list_find_fn(cg, elem_t):
+    """فهرس أول عنصر يساوي القيمة في القائمة، أو -1."""
+    def build():
+        ty = get_llvm_type(elem_t)
+        list_ty = get_llvm_type(("list", elem_t))
+        f = FnBuilder(cg, f"_list_find_{SEARCHABLE.index(elem_t)}", I64, [list_ty, ty])
+        b = f.b
+        header, value = f.args
+        data = b.load(b.gep(header, [I32(0), I32(0)]))
+        count = b.zext(b.load(b.gep(header, [I32(0), I32(1)])), I64)
+        eq = _equal_fn(cg, elem_t)
+
+        def body(i):
+            f.if_(b.call(eq, [b.load(b.gep(data, [i])), value]), lambda: b.ret(i))
+
+        f.count_loop(count, body)
+        b.ret(I64(-1))
+        return f.fn
+    return _shared(cg, ("find", elem_t), build)
+
+
+def _compare_fn(cg, elem_t):
+    """مقارن qsort: int (i8*, i8*). الكسر: ليس_عدداً بعد كل عدد؛ النص: بايتاته (ترتيب نقاط الترميز) ثم طوله."""
+    def build():
+        ty = get_llvm_type(elem_t)
+        f = FnBuilder(cg, f"_cmp_{SORTABLE.index(elem_t)}", I32, [I8P, I8P])
+        b = f.b
+        x = b.load(b.bitcast(f.args[0], ty.as_pointer()))
+        y = b.load(b.bitcast(f.args[1], ty.as_pointer()))
+        if elem_t == "int":
+            b.ret(b.sub(b.zext(b.icmp_signed(">", x, y), I32), b.zext(b.icmp_signed("<", x, y), I32)))
+        elif elem_t == "float":
+            f.if_(b.fcmp_ordered("<", x, y), lambda: b.ret(I32(-1)))
+            f.if_(b.fcmp_ordered(">", x, y), lambda: b.ret(I32(1)))
+            nan_x = b.zext(b.fcmp_unordered("uno", x, x), I32)
+            nan_y = b.zext(b.fcmp_unordered("uno", y, y), I32)
+            b.ret(b.sub(nan_x, nan_y))
+        else:
+            xn, yn = b.extract_value(x, 1), b.extract_value(y, 1)
+            shorter = b.select(b.icmp_unsigned("<", xn, yn), xn, yn)
+            null = ir.Constant(I8P, None)
+            xd, yd = b.extract_value(x, 0), b.extract_value(y, 0)
+            # لاشيء قبل كل نص
+            f.if_(b.icmp_unsigned("==", xd, null),
+                  lambda: b.ret(b.select(b.icmp_unsigned("==", yd, null), I32(0), I32(-1))))
+            f.if_(b.icmp_unsigned("==", yd, null), lambda: b.ret(I32(1)))
+            diff = b.call(_memcmp(cg), [xd, yd, shorter])
+            f.if_(b.icmp_signed("!=", diff, I32(0)), lambda: b.ret(diff))
+            b.ret(b.sub(b.zext(b.icmp_unsigned(">", xn, yn), I32), b.zext(b.icmp_unsigned("<", xn, yn), I32)))
+        return f.fn
+    return _shared(cg, ("cmp", elem_t), build)
+
+
+def _trim_fns(cg):
+    """(أول بايت ليس فراغاً، ونهاية آخر بايت ليس فراغاً): فراغات ASCII (مسافة \\t \\n \\v \\f \\r)."""
+    def is_space(b, byte):
+        return b.or_(b.icmp_unsigned("==", byte, I8(32)),
+                     b.and_(b.icmp_unsigned(">=", byte, I8(9)), b.icmp_unsigned("<=", byte, I8(13))))
+
+    def build_lead():
+        f = FnBuilder(cg, "_str_trim_lead", I64, [I8P, I64])
+        b = f.b
+        p, n = f.args
+        i = f.var(I64, I64(0))
+        f.while_(lambda: b.and_(b.icmp_signed("<", b.load(i), n), is_space(b, b.load(b.gep(p, [b.load(i)])))),
+                 lambda: b.store(b.add(b.load(i), I64(1)), i))
+        b.ret(b.load(i))
+        return f.fn
+
+    def build_trail():
+        f = FnBuilder(cg, "_str_trim_trail", I64, [I8P, I64, I64])
+        b = f.b
+        p, start, n = f.args
+        end = f.var(I64, n)
+        f.while_(lambda: b.and_(b.icmp_signed(">", b.load(end), start),
+                                is_space(b, b.load(b.gep(p, [b.sub(b.load(end), I64(1))])))),
+                 lambda: b.store(b.sub(b.load(end), I64(1)), end))
+        b.ret(b.load(end))
+        return f.fn
+    return _shared(cg, "trim_lead", build_lead), _shared(cg, "trim_trail", build_trail)
+
+
+def _list_parts(cg, header):
+    b = cg.builder
+    return (b.gep(header, [I32(0), I32(0)]), b.gep(header, [I32(0), I32(1)]))
+
+
+def _storable(cg, val, vtype, elem_t, node):
+    """القيمة جاهزة لتُكتب في عنصر: تحويل عدد إلى كسر، والهيكل والمصفوفة يُقرآن من موضعهما."""
+    val = cg.coerce(val, vtype, elem_t, node)
+    return cg.builder.load(val) if cg.is_aggregate(elem_t) else val
+
+
+# ------------------------------------------------------------------ النصوص والبحث
+
+@register
+class Find(Builtin):
+    names = ("بحث",)
+    usage = "بحث(النص, الجزء)   أو   بحث(القائمة, القيمة)"
+    summary = ("موضع أول ظهور للجزء في النص (بعدد الأحرف، من 0)، أو فهرس أول عنصر يساوي القيمة في القائمة؛ "
+               "-1 إن لم يوجد")
+    min_args = max_args = 2
+    returns = "int"
+    pure = True
+
+    def expected_arg(self, index, previous_types):
+        if index == 1 and previous_types and _is_list(previous_types[0]):
+            return previous_types[0][1]
+        return None
+
+    def check(self, an, node, arg_types):
+        _check_container_search(an, node, arg_types, allow_dict=False)
+
+    def emit(self, cg, node):
+        if _is_list(cg.sem(node.args[0])):
+            return _emit_list_find(cg, node), "int"
+        _, hay, hay_len = _text(cg, node.args[0])
+        _, needle, needle_len = _text(cg, node.args[1])
+        b = cg.builder
+        offset = _text_offset(cg, hay, hay_len, needle, needle_len)
+        chars = b.call(_utf8_count_fn(cg), [hay, b.select(b.icmp_signed("<", offset, I64(0)), I64(0), offset)])
+        return b.select(b.icmp_signed("<", offset, I64(0)), I64(-1), chars), "int"
+
+
+def _check_container_search(an, node, arg_types, allow_dict):
+    container, wanted = arg_types
+    if UNKNOWN in (container, wanted):
+        return
+    if container == "str":
+        _require_text(an, node, 2, wanted)
+        return
+    if allow_dict and _is_dict(container):
+        if not is_assignable(container[1], wanted):
+            an.raise_error(f"مفتاح القاموس من النوع '{type_to_arabic(container[1])}' لا '{type_to_arabic(wanted)}'",
+                           node.args[1])
+        return
+    if not _is_list(container):
+        what = "نصاً أو قائمة أو قاموساً" if allow_dict else "نصاً أو قائمة"
+        an.raise_error(f"'{node.name}' تأخذ {what} لكن وُجد النوع '{type_to_arabic(container)}'", node.args[0])
+    if container[1] not in SEARCHABLE:
+        an.raise_error(
+            f"'{node.name}' على قائمة عناصرها '{type_to_arabic(container[1])}' غير مدعومة", node.args[0],
+            hint="البحث بالمساواة في قوائم الأعداد والكسور والنصوص والرموز والمنطقي؛ لغيرها اكتب حلقة.")
+    if not is_assignable(container[1], wanted):
+        an.raise_error(f"القيمة من النوع '{type_to_arabic(wanted)}' والقائمة عناصرها "
+                       f"'{type_to_arabic(container[1])}'", node.args[1])
+
+
+def _emit_list_find(cg, node):
+    header, list_t = cg.eval_expr(node.args[0])
+    val, vtype = cg.eval_expr(node.args[1])
+    elem_t = list_t[1]
+    return cg.builder.call(_list_find_fn(cg, elem_t), [header, cg.coerce(val, vtype, elem_t, node)])
+
+
+@register
+class Contains(Builtin):
+    names = ("يحوي",)
+    usage = "يحوي(النص, الجزء)   أو   يحوي(القائمة, القيمة)   أو   يحوي(القاموس, المفتاح)"
+    summary = "هل يظهر الجزء في النص، أو القيمة في القائمة، أو المفتاح في القاموس (كـ يوجد)؟"
+    min_args = max_args = 2
+    returns = "bool"
+    pure = True
+
+    def expected_arg(self, index, previous_types):
+        if index == 1 and previous_types and (_is_list(previous_types[0]) or _is_dict(previous_types[0])):
+            return previous_types[0][1]
+        return None
+
+    def check(self, an, node, arg_types):
+        _check_container_search(an, node, arg_types, allow_dict=True)
+
+    def emit(self, cg, node):
+        container_t = cg.sem(node.args[0])
+        b = cg.builder
+        if _is_list(container_t):
+            return cg.builder.icmp_signed(">=", _emit_list_find(cg, node), I64(0)), "bool"
+        if _is_dict(container_t):
+            return BUILTINS["يوجد"].emit(cg, node)
+        _, hay, hay_len = _text(cg, node.args[0])
+        _, needle, needle_len = _text(cg, node.args[1])
+        offset = _text_offset(cg, hay, hay_len, needle, needle_len)
+        return cg.builder.icmp_signed(">=", offset, I64(0)), "bool"
+
+
+@register
+class Trim(Builtin):
+    names = ("قص_الفراغات",)
+    usage = "قص_الفراغات(النص)"
+    summary = ("النص بلا فراغات في أوله وآخره (المسافة و\\t و\\n و\\r و\\v و\\f)، عرضاً على بايتاته نفسها بلا حجز "
+               "(كـ جزء)")
+    returns = "str"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        _require_text(an, node, 1, arg_types[0])
+
+    def emit(self, cg, node):
+        value, data, length = _text(cg, node.args[0])
+        lead, trail = _trim_fns(cg)
+        b = cg.builder
+        start = b.call(lead, [data, length])
+        end = b.call(trail, [data, start, length])
+        view = b.insert_value(value, b.gep(data, [start]), 0)
+        return b.insert_value(view, b.sub(end, start), 1), "str"
+
+
+class _Affix(Builtin):
+    min_args = max_args = 2
+    returns = "bool"
+    pure = True
+    at_end = False
+
+    def check(self, an, node, arg_types):
+        _require_text(an, node, 1, arg_types[0])
+        _require_text(an, node, 2, arg_types[1])
+
+    def emit(self, cg, node):
+        _, hay, hay_len = _text(cg, node.args[0])
+        _, affix, affix_len = _text(cg, node.args[1])
+        b = cg.builder
+        fits = b.icmp_unsigned("<=", affix_len, hay_len)
+        n = b.select(fits, affix_len, I64(0))
+        start = b.gep(hay, [b.sub(hay_len, n)]) if self.at_end else hay
+        same = b.icmp_signed("==", b.call(_memcmp(cg), [start, affix, n]), I32(0))
+        return b.and_(fits, same), "bool"
+
+
+@register
+class StartsWith(_Affix):
+    names = ("يبدأ_بـ",)
+    usage = "يبدأ_بـ(النص, البادئة)"
+    summary = "هل يبدأ النص بالبادئة؟ (البادئة الفارغة: صواب)"
+
+
+@register
+class EndsWith(_Affix):
+    names = ("ينتهي_بـ",)
+    usage = "ينتهي_بـ(النص, اللاحقة)"
+    summary = "هل ينتهي النص باللاحقة؟ (اللاحقة الفارغة: صواب)"
+    at_end = True
+
+
+# ------------------------------------------------------------------ القوائم
+
+def _require_list(an, node, t, what=None):
+    if t != UNKNOWN and not _is_list(t):
+        an.raise_error(f"'{node.name}' تعمل مع القوائم لكن وُجد النوع '{type_to_arabic(t)}'", node.args[0],
+                       hint=what)
+
+
+@register
+class Insert(Builtin):
+    names = ("ادرج",)
+    usage = "ادرج(القائمة, الموضع, القيمة)"
+    summary = "يدرج القيمة قبل العنصر رقم الموضع (من 0 إلى طول القائمة؛ الطول يعني آخرها كـ اضف)"
+    min_args = max_args = 3
+
+    def expected_arg(self, index, previous_types):
+        if index == 2 and previous_types and _is_list(previous_types[0]):
+            return previous_types[0][1]
+        return None
+
+    def check(self, an, node, arg_types):
+        _require_list(an, node, arg_types[0])
+        _require_index(an, node, 2, arg_types[1])
+        if _is_list(arg_types[0]):
+            an.check_assignable(
+                arg_types[0][1], arg_types[2], node.args[2],
+                f"نوع القيمة '{type_to_arabic(arg_types[2])}' لا يطابق نوع عناصر القائمة "
+                f"'{type_to_arabic(arg_types[0][1])}'", holder=("list",))
+
+    def emit(self, cg, node):
+        header, list_t = cg.eval_expr(node.args[0])
+        idx, _ = cg.eval_expr(node.args[1])
+        val, vtype = cg.eval_expr(node.args[2])
+        elem_t = list_t[1]
+        elem_ty = get_llvm_type(elem_t)
+        b = cg.builder
+        p_data, p_count = _list_parts(cg, header)
+        count = b.zext(b.load(p_count), I64)
+        cg.emit_runtime_error_if(b.or_(b.icmp_signed("<", idx, I64(0)), b.icmp_signed(">", idx, count)), node,
+                                 "موضع الإدراج %lld خارج القائمة (من 0 إلى %lld)", [idx, count])
+        b = cg.builder
+        value = _storable(cg, val, vtype, elem_t, node)
+        emit_list_push(cg, b, cg.current_func, header, value, elem_ty)
+        b = cg.builder
+        data = b.load(p_data)
+        size = cg.sizeof(b, elem_ty)
+        moved = b.mul(b.sub(count, idx), size)
+        b.call(_memmove(cg), [b.bitcast(b.gep(data, [b.add(idx, I64(1))]), I8P),
+                              b.bitcast(b.gep(data, [idx]), I8P), moved])
+        b.store(value, b.gep(data, [idx]))
+        return None, "void"
+
+
+def _emit_list_remove(cg, node):
+    header, list_t = cg.eval_expr(node.args[0])
+    idx, _ = cg.eval_expr(node.args[1])
+    elem_ty = get_llvm_type(list_t[1])
+    b = cg.builder
+    p_data, p_count = _list_parts(cg, header)
+    count = b.zext(b.load(p_count), I64)
+    cg.emit_runtime_error_if(b.or_(b.icmp_signed("<", idx, I64(0)), b.icmp_signed(">=", idx, count)), node,
+                             "الفهرس %lld خارج حدود القائمة (طولها %lld)", [idx, count])
+    b = cg.builder
+    data = b.load(p_data)
+    moved = b.mul(b.sub(b.sub(count, idx), I64(1)), cg.sizeof(b, elem_ty))
+    b.call(_memmove(cg), [b.bitcast(b.gep(data, [idx]), I8P),
+                          b.bitcast(b.gep(data, [b.add(idx, I64(1))]), I8P), moved])
+    b.store(b.trunc(b.sub(count, I64(1)), I32), p_count)
+    return None, "void"
+
+
+def _extend_delete():
+    """احذف(القاموس, المفتاح) تقبل أيضاً احذف(القائمة, الموضع)."""
+    delete = BUILTINS["احذف"]
+    cls = type(delete)
+    dict_check, dict_emit = cls.check, cls.emit
+
+    def check(self, an, node, arg_types):
+        if _is_list(arg_types[0]):
+            _require_index(an, node, 2, arg_types[1])
+            return
+        dict_check(self, an, node, arg_types)
+
+    def emit(self, cg, node):
+        if _is_list(cg.sem(node.args[0])):
+            return _emit_list_remove(cg, node)
+        return dict_emit(self, cg, node)
+
+    cls.check, cls.emit = check, emit
+    cls.usage = "احذف(القاموس, المفتاح)   أو   احذف(القائمة, الموضع)"
+    cls.summary = ("يحذف مفتاحاً من القاموس (خطأ تشغيل إن لم يكن موجوداً)، أو العنصر رقم الموضع من القائمة "
+                   "(خارجها خطأ تشغيل)")
+
+
+_extend_delete()
+
+
+@register
+class Sort(Builtin):
+    names = ("رتب",)
+    usage = "رتب(القائمة)"
+    summary = ("يرتّب قائمة أعداد أو كسور أو نصوص تصاعدياً في مكانها. الكسر ليس_عدداً في الآخر؛ النصوص بترتيب "
+               "نقاط الترميز (لا ترتيب معجمي عربي)")
+
+    def check(self, an, node, arg_types):
+        _require_list(an, node, arg_types[0])
+        if _is_list(arg_types[0]) and arg_types[0][1] not in SORTABLE:
+            an.raise_error(f"'رتب' على قائمة عناصرها '{type_to_arabic(arg_types[0][1])}' غير مدعومة", node.args[0],
+                           hint="الترتيب لقوائم الأعداد والكسور والنصوص.")
+
+    def emit(self, cg, node):
+        header, list_t = cg.eval_expr(node.args[0])
+        elem_t = list_t[1]
+        b = cg.builder
+        p_data, p_count = _list_parts(cg, header)
+        cmp = _compare_fn(cg, elem_t)
+        qsort = _c_fn(cg, "qsort", ir.FunctionType(VOID, [I8P, I64, I64, cmp.type]))
+        b.call(qsort, [b.bitcast(b.load(p_data), I8P), b.zext(b.load(p_count), I64),
+                       cg.sizeof(b, get_llvm_type(elem_t)), cmp])
+        return None, "void"
+
+
+@register
+class Reverse(Builtin):
+    names = ("اعكس",)
+    usage = "اعكس(القائمة)"
+    summary = "يعكس ترتيب عناصر القائمة في مكانها"
+
+    def check(self, an, node, arg_types):
+        _require_list(an, node, arg_types[0])
+
+    def emit(self, cg, node):
+        header, list_t = cg.eval_expr(node.args[0])
+        elem_t = list_t[1]
+
+        def build():
+            f = FnBuilder(cg, f"_list_reverse_{len(cg.__dict__.get('_collection_fns', {}))}", VOID,
+                          [get_llvm_type(list_t)])
+            fb = f.b
+            h = f.args[0]
+            data = fb.load(fb.gep(h, [I32(0), I32(0)]))
+            count = fb.zext(fb.load(fb.gep(h, [I32(0), I32(1)])), I64)
+
+            def body(i):
+                j = fb.sub(fb.sub(count, I64(1)), i)
+                pi, pj = fb.gep(data, [i]), fb.gep(data, [j])
+                vi, vj = fb.load(pi), fb.load(pj)
+                fb.store(vj, pi)
+                fb.store(vi, pj)
+
+            f.count_loop(fb.sdiv(count, I64(2)), body)
+            fb.ret_void()
+            return f.fn
+
+        cg.builder.call(_shared(cg, ("reverse", list_t), build), [header])
+        return None, "void"
+
+
+# ------------------------------------------------------------------ القواميس
+
+class _DictView(Builtin):
+    min_args = max_args = 1
+    pure = True
+    takes_allocator = True
+    returns = UNKNOWN
+    field = 0           # 0 المفاتيح، 1 القيم
+
+    def check(self, an, node, arg_types):
+        if arg_types[0] != UNKNOWN and not _is_dict(arg_types[0]):
+            an.raise_error(f"'{node.name}' تعمل مع القواميس لكن وُجد النوع '{type_to_arabic(arg_types[0])}'",
+                           node.args[0])
+
+    def result_type(self, arg_types):
+        t = arg_types[0]
+        return ("list", t[1 + self.field]) if _is_dict(t) else UNKNOWN
+
+    def emit(self, cg, node):
+        header, dict_t = cg.eval_expr(node.args[0])
+        elem_t = dict_t[1 + self.field]
+        elem_ty = get_llvm_type(elem_t)
+
+        def build():
+            b = cg.builder
+            fn = cg.current_func
+            live = b.load(dict_impl._field(b, header, dict_impl.F_LIVE))
+            out, _ = emit_new_list(cg, b, elem_ty, b.select(b.icmp_unsigned("==", live, I32(0)), I32(1), live))
+            entries = b.load(dict_impl._field(b, header, dict_impl.F_VALS if self.field else dict_impl.F_KEYS))
+            used = b.zext(dict_impl.used_count(b, header), I64)
+            i_slot = cg.alloca(I64, name="dict_view_i")
+            b.store(I64(0), i_slot)
+            cond_bb, body_bb = fn.append_basic_block("dict_view_cond"), fn.append_basic_block("dict_view_body")
+            step_bb, end_bb = fn.append_basic_block("dict_view_step"), fn.append_basic_block("dict_view_end")
+            b.branch(cond_bb)
+            b.position_at_end(cond_bb)
+            b.cbranch(b.icmp_signed("<", b.load(i_slot), used), body_bb, end_bb)
+            b.position_at_end(body_bb)
+            i = b.load(i_slot)
+            alive = dict_impl.entry_is_live(b, header, i)
+            put_bb = fn.append_basic_block("dict_view_put")
+            b.cbranch(alive, put_bb, step_bb)
+            b.position_at_end(put_bb)
+            value = b.load(b.gep(entries, [i]))
+            if elem_t == "str" and self.field == 0:
+                # المفتاح النصي يملكه القاموس (يُعاد عند حذفه): القائمة تأخذ نسخة من المخصص
+                from .runtime_lib import _copy_bytes
+                copied = _copy_bytes(cg, b, b.extract_value(value, 0), b.extract_value(value, 1))
+                value = fresh_str(b, copied)
+            emit_list_push(cg, b, fn, out, value, elem_ty)
+            b.branch(step_bb)
+            b.position_at_end(step_bb)
+            b.store(b.add(b.load(i_slot), I64(1)), i_slot)
+            b.branch(cond_bb)
+            b.position_at_end(end_bb)
+            return out, ("list", elem_t)
+
+        return cg.with_string_allocator(node, build)
+
+
+@register
+class Keys(_DictView):
+    names = ("مفاتيح",)
+    usage = "مفاتيح(القاموس[, المخصص])"
+    summary = "قائمة جديدة بمفاتيح القاموس بترتيب الإدراج، من المخصص (المتروك الافتراضي)؛ المفاتيح النصية نُسخ"
+    returns_label = "قائمة[نوع المفاتيح]"
+
+
+@register
+class Values(_DictView):
+    names = ("قيم",)
+    usage = "قيم(القاموس[, المخصص])"
+    summary = ("قائمة جديدة بقيم القاموس بترتيب الإدراج، من المخصص (المتروك الافتراضي)؛ القيم نفسها لا نُسخ "
+               "(قائمة في القاموس هي القائمة نفسها)")
+    returns_label = "قائمة[نوع القيم]"
+    field = 1
+
+
+# مدمجات أُضيفت بعد 0.7.0: تعريف المستخدم باسمها يحذَّر منه تحذيراً استشارياً لا يصير خطأً مع --strict، كي لا ينكسر
+# برنامج كان صحيحاً قبلها (برامج مرجعية تعرّف بحث وادرج ويحوي واعكس)
+for _name in ("بحث", "يحوي", "قص_الفراغات", "يبدأ_بـ", "ينتهي_بـ", "ادرج", "رتب", "اعكس", "مفاتيح", "قيم",
+              "نص_سي", "من_نص_سي"):
+    type(BUILTINS[_name]).shadow_advisory = True
