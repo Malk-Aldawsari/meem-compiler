@@ -16,7 +16,7 @@ from llvmlite import ir
 
 from .builtin_funcs import Builtin, register
 from .lang_types import type_to_arabic
-from .runtime_lib import FnBuilder, compile_fast, emit_new_list, emit_list_push, fresh_str
+from .runtime_lib import FnBuilder, compile_fast, emit_new_list, emit_list_push, fresh_str, make_str
 from .values import STR_TYPE
 
 I1 = ir.IntType(1)
@@ -93,6 +93,7 @@ class ProgramArguments(Internal):
     min_args = 0
     max_args = 0
     returns = ("list", "str")
+    takes_allocator = True
 
     def emit(self, cg, node):
         def build():
@@ -105,12 +106,17 @@ class ProgramArguments(Internal):
             capacity = b.select(b.icmp_signed("<", count, I32(4)), I32(4), count)
             header, _data = emit_new_list(cg, b, STR_TYPE, capacity)
             args = b.load(argv)
-            f.count_loop(b.sext(count, I64), lambda i: emit_list_push(
-                cg, b, f.fn, header, fresh_str(b, b.call(cg.runtime("str_from_c"), [b.load(b.gep(args, [i]))])),
-                STR_TYPE))
+            # كل نص عرض على argv نفسه (يعيش طوال البرنامج): لا نسخ ولا مالك (0.7.0)
+            def push(i):
+                text = b.load(b.gep(args, [i]))
+                view = make_str(b, text, b.call(cg.extern("strlen", ir.FunctionType(I64, [I8P])), [text]),
+                                ir.Constant(I8P, None))
+                emit_list_push(cg, b, f.fn, header, view, STR_TYPE)
+            f.count_loop(b.sext(count, I64), push)
             b.ret(header)
             return f.fn
-        return cg.builder.call(_shared(cg, "arguments", build), []), ("list", "str")
+        return cg.with_string_allocator(node, lambda: cg.builder.call(_shared(cg, "arguments", build), [])), \
+            ("list", "str")
 
 
 @register
@@ -259,6 +265,7 @@ class FormatFixed(Internal):
     min_args = max_args = 2
     wanted = ("float", "int")
     returns = "str"
+    takes_allocator = True
 
     def emit(self, cg, node):
         def build():
@@ -275,7 +282,8 @@ class FormatFixed(Internal):
             return f.fn
         value, places = self.values(cg, node)
         b = cg.builder
-        return cg.fresh_str(b.call(_shared(cg, "format_fixed", build), [value, b.trunc(places, I32)])), "str"
+        return cg.with_string_allocator(node, lambda: cg.fresh_str(
+            cg.builder.call(_shared(cg, "format_fixed", build), [value, cg.builder.trunc(places, I32)]))), "str"
 
 
 @register
@@ -285,6 +293,7 @@ class TextFromMemory(Internal):
     min_args = max_args = 2
     wanted = ("rawptr", "int")
     returns = "str"
+    takes_allocator = True
 
     def emit(self, cg, node):
         def build():
@@ -298,7 +307,34 @@ class TextFromMemory(Internal):
             b.call(cg.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64])), [text, source, length])
             b.ret(text)
             return f.fn
-        return cg.fresh_str(cg.builder.call(_shared(cg, "text_from_memory", build), self.values(cg, node))), "str"
+        values = self.values(cg, node)
+        return cg.with_string_allocator(node, lambda: cg.fresh_str(
+            cg.builder.call(_shared(cg, "text_from_memory", build), values))), "str"
+
+
+@register
+class TextViewOfC(Internal):
+    names = ("_نص_عرض_c",)
+    min_args = max_args = 1
+    wanted = ("rawptr",)
+    returns = "str"
+
+    def emit(self, cg, node):
+        """نص C منتهٍ بصفر عرضاً بلا نسخ ولا مالك (بيئة العملية تعيش طوال البرنامج)؛ المؤشر الفارغ لاشيء."""
+        (raw,) = self.values(cg, node)
+        b = cg.builder
+        start_bb = b.block
+        view_bb = cg.current_func.append_basic_block("c_view")
+        done_bb = cg.current_func.append_basic_block("c_view_done")
+        b.cbranch(b.icmp_unsigned("==", raw, ir.Constant(I8P, None)), done_bb, view_bb)
+        b.position_at_end(view_bb)
+        view = make_str(b, raw, b.call(cg.extern("strlen", ir.FunctionType(I64, [I8P])), [raw]), ir.Constant(I8P, None))
+        b.branch(done_bb)
+        b.position_at_end(done_bb)
+        phi = b.phi(STR_TYPE)
+        phi.add_incoming(cg.STR_NULL, start_bb)
+        phi.add_incoming(view, view_bb)
+        return phi, "str"
 
 
 @register
