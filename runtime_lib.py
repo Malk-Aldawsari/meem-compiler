@@ -710,7 +710,7 @@ def build_box_free(cg, t, name):
 
             def drop(i):
                 if key_t == "str":
-                    cg.str_free_buffer(b, b.load(b.gep(keys, [i])))   # نسخ المفاتيح النصية (القرار 3)
+                    cg.str_free_buffer(b, b.load(b.gep(keys, [i])), allocator)   # نسخ المفاتيح (القرار 3)
                 cg._emit_rc("release", b, b.gep(keys, [i]), key_t)
                 cg._emit_rc("release", b, b.gep(vals, [i]), val_t)
 

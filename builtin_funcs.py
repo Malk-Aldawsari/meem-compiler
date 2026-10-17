@@ -504,6 +504,10 @@ class Copy(Builtin):
         return arg_types[0]
 
     def emit(self, cg, node):
+        from .ast_nodes import ListNode, DictNode
+        if cg.allocator_arg(node) is not None and isinstance(node.args[0], (ListNode, DictNode)):
+            # قيمة حرفية: تُبنى في المخصص مباشرة (نسخها العميق لا يختلف عنها)، بلا نسخة مؤقتة من الافتراضي
+            return cg.with_string_allocator(node, lambda: cg.eval_expr(node.args[0]))
         val, t = cg.eval_expr(node.args[0])
         if not is_aggregate_like(t):
             raise cg.error(f"'نسخ' لا تعمل مع النوع '{type_to_arabic(t)}'", node)
@@ -533,6 +537,10 @@ class ListFrom(Builtin):
 
     def emit(self, cg, node):
         from .runtime_lib import emit_new_list
+        from .ast_nodes import ListNode
+        if isinstance(node.args[0], ListNode):
+            # قائمة حرفية: تُبنى في المخصص مباشرة، بلا نسخة مؤقتة من الافتراضي
+            return cg.with_string_allocator(node, lambda: cg.eval_expr(node.args[0]))
         source, t = cg.eval_expr(node.args[0])
 
         def build():

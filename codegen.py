@@ -670,21 +670,29 @@ class CodeGenerator:
         allocator, _ = self.eval_expr(arg)
         self.allocators().require_live(allocator, node, "حجز نص")
         g = self.string_allocator_global()
+        # يُستعاد ما كان بعدها: مدمج بمخصص داخل وسيط مدمج آخر بمخصص (قائمة_من([دمج_نصوص(..., م)], م))
+        previous = [self.builder.load(var) for var in (g, self._str_allocator_line, self._str_allocator_file)]
         self.builder.store(allocator, g)
         self.builder.store(I32(getattr(node, "line", 0)), self._str_allocator_line)
         self.builder.store(self.file_ptr(), self._str_allocator_file)
         result = emit()
-        self.builder.store(ir.Constant(I8P, None), g)
+        for var, value in zip((g, self._str_allocator_line, self._str_allocator_file), previous):
+            self.builder.store(value, var)
         return result
 
-    def str_free_buffer(self, b, val):
-        """يعيد مخزن نص إلى المخصص الافتراضي إن كان له مخزن (القاموس ونسخ مفاتيحه، وحرر(نص))."""
+    def str_free_buffer(self, b, val, allocator=None):
+        """
+        يعيد مخزن نص إلى مخصصه إن كان له مخزن: allocator (مخصص القاموس لنسخ مفاتيحه)، أو الافتراضي (حرر(نص)).
+        """
         owner = b.extract_value(val, 2)
         fn = b.block.function
         free_bb, done_bb = fn.append_basic_block("str_free"), fn.append_basic_block("str_free_done")
         b.cbranch(b.icmp_unsigned("==", owner, ir.Constant(I8P, None)), done_bb, free_bb)
         b.position_at_end(free_bb)
-        if self.debug_mem:
+        if allocator is not None:
+            b.call(self.runtime("mem_free"), [allocator, owner])
+            b.branch(done_bb)
+        elif self.debug_mem:
             # مخزن داخلي (نسخة مفتاح القاموس) يُحرَّر مرتين: خطأ في المجمّع نفسه، يكشفه وضع الكشف
             runtime = self.allocators()
             status = b.call(runtime.function("free"), [runtime.default_value(), owner, I32(0), ir.Constant(I8P, None)])

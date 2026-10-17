@@ -395,8 +395,12 @@ def build_helpers(cg, key_t, val_t, tag):
         key_slot = b.gep(b.load(_field(b, h, F_KEYS)), [at])
         val_slot = b.gep(b.load(_field(b, h, F_VALS)), [at])
         if key_t == "str":
-            # القاموس ينسخ مفتاحه النصي (القرار 3): لا يتبع عمر نص قد يحرره صاحبه
+            # القاموس ينسخ مفتاحه النصي من مخصصه هو (القرار 3): لا يتبع عمر نص قد يحرره صاحبه
+            current = cg.string_allocator_global()
+            outer = b.load(current)
+            b.store(box_allocator(b, h), current)
             key = cg.fresh_str(b.call(cg.runtime("str_dup"), [cg.str_cstr(key, b)]), b)
+            b.store(outer, current)
         b.store(key, key_slot)
         b.store(val, val_slot)
         cg.emit_retain_slot(b, key_slot, key_t)
@@ -438,7 +442,7 @@ def build_helpers(cg, key_t, val_t, tag):
         keys = b.load(_field(b, h, F_KEYS))
         vals = b.load(_field(b, h, F_VALS))
         if key_t == "str" and planted_fault() != "leak":
-            cg.str_free_buffer(b, b.load(b.gep(keys, [entry])))     # نسخة القاموس من المفتاح
+            cg.str_free_buffer(b, b.load(b.gep(keys, [entry])), box_allocator(b, h))     # نسخة القاموس من المفتاح
         if planted_fault() != "leak":
             cg.emit_release_slot(b, b.gep(keys, [entry]), key_t)
             cg.emit_release_slot(b, b.gep(vals, [entry]), val_t)
