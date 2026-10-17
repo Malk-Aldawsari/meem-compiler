@@ -254,8 +254,22 @@ def str_used_slot(b, owner):
 
 
 def str_buffer(cg, b, cap):
-    """مخزن نص جديد بسعة cap بايتاً من المخصص الافتراضي: يرجع المالك (المستعمل صفر)."""
+    """
+    مخزن نص جديد بسعة cap بايتاً: يرجع المالك (المستعمل صفر). من «مخصص النص الجاري» إن ضبطه مدمج بمخصص صريح
+    (cg.with_string_allocator)، وإلا من الافتراضي.
+    """
     size = b.add(cap, I64(STR_BUF_HEAD + 1))
+    current = b.load(cg.string_allocator_global())
+    fn = b.block.function
+    chosen_bb, default_bb, done_bb = (fn.append_basic_block(x) for x in ("str_chosen", "str_default", "str_owner"))
+    b.cbranch(b.icmp_unsigned("!=", current, ir.Constant(I8P, None)), chosen_bb, default_bb)
+    b.position_at_end(chosen_bb)
+    runtime = cg.allocators()
+    chosen = b.call(runtime.function("alloc"), [current, size, b.load(cg._str_allocator_line),
+                                                b.load(cg._str_allocator_file)])
+    chosen_end = b.block
+    b.branch(done_bb)
+    b.position_at_end(default_bb)
     if cg.debug_mem:
         # الموضع في التقرير: سطر الجملة الجارية وملفها (يسجّلهما وضع الكشف عند كل جملة)
         runtime = cg.allocators()
@@ -264,6 +278,13 @@ def str_buffer(cg, b, cap):
                                                    b.load(where["file"])])
     else:
         owner = b.call(cg.malloc_fn, [size])
+    default_end = b.block
+    b.branch(done_bb)
+    b.position_at_end(done_bb)
+    phi = b.phi(I8P, name="str_owner")
+    phi.add_incoming(chosen, chosen_end)
+    phi.add_incoming(owner, default_end)
+    owner = phi
     b.store(cap, str_cap_slot(b, owner))
     b.store(I64(0), str_used_slot(b, owner))
     return owner

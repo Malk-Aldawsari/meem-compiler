@@ -53,6 +53,8 @@ class Builtin:
     loop_only = False
     internal = False      # دالة داخلية للمكتبة القياسية (std_intrinsics.py): لا تُرى من برنامج المستخدم
     type_args = ()        # مواضع وسائط هي أنواع مكتوبة لا قيم (احجز(عدد, 10)): يحلّها المحلل نوعاً
+    # تبني نصاً جديداً: وسيط مخصص أخير اختياري (يُعرف بنوعه) تُحجز منه، وإلا الافتراضي (0.7.0)
+    takes_allocator = False
     joins_args = False
     special = None        # "new" / "deref" / "free": مدمجات المؤشرات التي يعاملها المحلل معاملة خاصة
     # ملكية الناتج (docs/refcount.md، الباب 5): True قيمة جديدة مملوكة، False مستعارة أو بلا قيمة
@@ -274,6 +276,7 @@ class Read(Builtin):
     max_args = None
     returns = "str"
     joins_args = True
+    takes_allocator = True
 
     def check(self, an, node, arg_types):
         # الرسالة تُبنى من القيم المفردة فقط (كما تدمجها اطبع)
@@ -288,8 +291,8 @@ class Read(Builtin):
 
     def emit(self, cg, node):
         b = cg.builder
-        if node.args:
-            parts = [cg.eval_expr(arg) for arg in node.args]
+        if cg.value_args(node):
+            parts = [cg.eval_expr(arg) for arg in cg.value_args(node)]
             if len(parts) == 1 and parts[0][1] == "str":
                 prompt = parts[0][0]
             else:
@@ -298,7 +301,7 @@ class Read(Builtin):
             b.call(cg.printf, [cg.string_pool.get_global_string_ptr(b, "%.*s"), b.trunc(length, I32), text])
         # نُفرغ المخرجات أولاً كي تظهر الرسالة (وكل ما طُبع قبلها) قبل انتظار الإدخال
         cg.target.flush_output(cg, b)
-        return cg.fresh_str(b.call(cg.get_read_line_fn(), [])), "str"
+        return cg.with_string_allocator(node, lambda: cg.fresh_str(cg.builder.call(cg.get_read_line_fn(), []))), "str"
 
 
 @register
@@ -373,10 +376,11 @@ class ToFloat(Builtin):
 class ToStr(Builtin):
     fresh = True
     names = ("نص",)
-    usage = "نص(القيمة)"
+    usage = "نص(القيمة[, المخصص])"
     summary = "يحوّل قيمة مفردة (عدد، كسر، منطقي، رمز، لاشيء) إلى نص؛ النص يبقى كما هو"
     returns = "str"
     pure = True
+    takes_allocator = True
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
@@ -396,7 +400,7 @@ class ToStr(Builtin):
         if t == "str":
             cg._passthrough = True      # النص نفسه لا نص جديد: مستعار من موضعه
             return val, "str"
-        return cg.emit_to_string([(val, t)], node), "str"
+        return cg.with_string_allocator(node, lambda: cg.emit_to_string([(val, t)], node)), "str"
 
 
 # ===================================================================
@@ -639,12 +643,13 @@ def _emit_not_empty(cg, text, node, message):
 class Slice(Builtin):
     fresh = True
     names = ("قص",)
-    usage = "قص(النص, البداية, النهاية)   أو   قص(النص, البداية)"
+    usage = "قص(النص, البداية, النهاية[, المخصص])   أو   قص(النص, البداية)"
     summary = "جزء من النص من البداية إلى ما قبل النهاية (بعدد الأحرف)"
     min_args = 2
     max_args = 3
     returns = "str"
     pure = True
+    takes_allocator = True
 
     def check(self, an, node, arg_types):
         _require(an, node, 1, arg_types[0], "str", "نصاً")
@@ -654,23 +659,26 @@ class Slice(Builtin):
     def emit(self, cg, node):
         text = _eval_strings(cg, node, 1)[0]
         start, _ = cg.eval_expr(node.args[1])
-        if len(node.args) == 3:
+        if len(cg.value_args(node)) == 3:
             end, _ = cg.eval_expr(node.args[2])
         else:
             end = I64(2**63 - 1)        # حتى نهاية النص
-        return cg.fresh_str(cg.builder.call(cg.runtime("str_slice"), [text, start, end])), "str"
+        return cg.with_string_allocator(node, lambda: cg.fresh_str(
+            cg.builder.call(cg.runtime("str_slice"), [text, start, end]))), "str"
 
 
 @register
 class Split(Builtin):
     fresh = True
     names = ("تقسيم",)
-    usage = "تقسيم(النص, الفاصل)"
+    usage = "تقسيم(النص, الفاصل[, المخصص])"
     summary = "يقسّم النص عند كل ظهور للفاصل إلى قائمة نصوص"
     min_args = 2
     max_args = 2
     returns = ("list", "str")
     pure = True
+
+    takes_allocator = True
 
     def check(self, an, node, arg_types):
         _require(an, node, 1, arg_types[0], "str", "نصاً")
@@ -679,19 +687,23 @@ class Split(Builtin):
     def emit(self, cg, node):
         text, sep = _eval_strings(cg, node, 2)
         _emit_not_empty(cg, sep, node.args[1], "فاصل 'تقسيم' لا يمكن أن يكون نصاً فارغاً")
-        return cg.builder.call(cg.runtime("str_split"), [text, sep]), ("list", "str")
+        # القطع من المخصص (والقائمة نفسها من الافتراضي حتى ترحيل القوائم)
+        return cg.with_string_allocator(node, lambda: cg.builder.call(cg.runtime("str_split"), [text, sep])), \
+            ("list", "str")
 
 
 @register
 class Join(Builtin):
     fresh = True
     names = ("دمج",)
-    usage = "دمج(قائمة_النصوص, الفاصل)"
+    usage = "دمج(قائمة_النصوص, الفاصل[, المخصص])"
     summary = "يدمج قائمة نصوص في نص واحد يفصل بينها الفاصل"
     min_args = 2
     max_args = 2
     returns = "str"
     pure = True
+
+    takes_allocator = True
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
@@ -708,19 +720,22 @@ class Join(Builtin):
     def emit(self, cg, node):
         items, _ = cg.eval_expr(node.args[0])
         sep = cg.require_str(cg.eval_expr(node.args[1])[0], node.args[1])
-        return cg.fresh_str(cg.builder.call(cg.runtime("str_join"), [items, sep])), "str"
+        return cg.with_string_allocator(node, lambda: cg.fresh_str(
+            cg.builder.call(cg.runtime("str_join"), [items, sep]))), "str"
 
 
 @register
 class Replace(Builtin):
     fresh = True
     names = ("استبدال",)
-    usage = "استبدال(النص, القديم, الجديد)"
+    usage = "استبدال(النص, القديم, الجديد[, المخصص])"
     summary = "يستبدل كل ظهور للنص القديم بالجديد"
     min_args = 3
     max_args = 3
     returns = "str"
     pure = True
+
+    takes_allocator = True
 
     def check(self, an, node, arg_types):
         for position, t in enumerate(arg_types, 1):
@@ -729,7 +744,8 @@ class Replace(Builtin):
     def emit(self, cg, node):
         text, old, new = _eval_strings(cg, node, 3)
         _emit_not_empty(cg, old, node.args[1], "النص المطلوب استبداله في 'استبدال' لا يمكن أن يكون فارغاً")
-        return cg.fresh_str(cg.builder.call(cg.runtime("str_replace"), [text, old, new])), "str"
+        return cg.with_string_allocator(node, lambda: cg.fresh_str(
+            cg.builder.call(cg.runtime("str_replace"), [text, old, new]))), "str"
 
 
 class _CaseConversion(Builtin):
@@ -738,18 +754,21 @@ class _CaseConversion(Builtin):
     pure = True
     runtime_name = ""
 
+    takes_allocator = True
+
     def check(self, an, node, arg_types):
         _require(an, node, 1, arg_types[0], "str", "نصاً")
 
     def emit(self, cg, node):
         text = _eval_strings(cg, node, 1)[0]
-        return cg.fresh_str(cg.builder.call(cg.runtime(self.runtime_name), [text])), "str"
+        return cg.with_string_allocator(node, lambda: cg.fresh_str(
+            cg.builder.call(cg.runtime(self.runtime_name), [text]))), "str"
 
 
 @register
 class Upper(_CaseConversion):
     names = ("حروف_كبيرة",)
-    usage = "حروف_كبيرة(النص)"
+    usage = "حروف_كبيرة(النص[, المخصص])"
     summary = "يحوّل الحروف اللاتينية إلى كبيرة"
     runtime_name = "str_upper"
 
@@ -757,9 +776,68 @@ class Upper(_CaseConversion):
 @register
 class Lower(_CaseConversion):
     names = ("حروف_صغيرة",)
-    usage = "حروف_صغيرة(النص)"
+    usage = "حروف_صغيرة(النص[, المخصص])"
     summary = "يحوّل الحروف اللاتينية إلى صغيرة"
     runtime_name = "str_lower"
+
+
+@register
+class JoinPieces(Builtin):
+    fresh = True
+    names = ("دمج_نصوص",)
+    usage = "دمج_نصوص(قطعة, قطعة, ...[, المخصص])"
+    summary = ("يبني نصاً جديداً من قيم مفردة (نصوص وأعداد وكسور ومنطقي ورموز) كما يدمجها '+'، من المخصص إن مُرّر "
+               "وإلا من الافتراضي (0.7.0)")
+    min_args = 1
+    max_args = None
+    returns = "str"
+    joins_args = True
+    takes_allocator = True
+
+    def check(self, an, node, arg_types):
+        for position, (arg, t) in enumerate(zip(node.args, arg_types), 1):
+            if is_aggregate_like(t) or is_pointer(t) or t in ("rawptr", "allocator"):
+                an.raise_error(f"الوسيط رقم {position} لـ 'دمج_نصوص' من النوع '{type_to_arabic(t)}' ولا يُدمج في نص",
+                               arg, hint="القطع قيم مفردة: نص، عدد، كسر، منطقي، رمز، لاشيء.")
+
+    def emit(self, cg, node):
+        parts = [cg.concat_part(arg) for arg in cg.value_args(node)]
+        return cg.with_string_allocator(node, lambda: cg.emit_to_string(parts, node)), "str"
+
+
+@register
+class TextPart(Builtin):
+    fresh = False
+    names = ("جزء",)
+    usage = "جزء(النص, البداية, النهاية)   أو   جزء(النص, البداية)"
+    summary = ("جزء من النص (بعدد الأحرف) عرضاً على بايتاته نفسها، بلا حجز ولا نسخ (0.7.0)؛ يعيش ما عاش النص الأصل، "
+               "ولا يُحرَّر")
+    min_args = 2
+    max_args = 3
+    returns = "str"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        _require(an, node, 1, arg_types[0], "str", "نصاً")
+        for position, t in enumerate(arg_types[1:], 2):
+            _require(an, node, position, t, "int", "عدداً صحيحاً")
+
+    def emit(self, cg, node):
+        value, _ = cg.eval_expr(node.args[0])
+        text = cg.require_str(value, node.args[0])
+        start, _ = cg.eval_expr(node.args[1])
+        end = cg.eval_expr(node.args[2])[0] if len(node.args) == 3 else I64(2**63 - 1)
+        b = cg.builder
+        # الحدود كما في قص: الخارجة عن النص تُقصّ إلى أطرافه
+        start = b.select(b.icmp_signed("<", start, I64(0)), I64(0), start)
+        end = b.select(b.icmp_signed("<", end, I64(0)), I64(0), end)
+        lo = b.call(cg.runtime("utf8_offset"), [text, start])
+        hi = b.call(cg.runtime("utf8_offset"), [text, end])
+        hi = b.select(b.icmp_signed("<", hi, lo), lo, hi)
+        # العرض على بايتات القيمة نفسها (لا على نسخة C إن وُجدت)، بمالكها: الإلحاق به في مكانه يصح إن انتهى حيث ينتهي
+        data = b.extract_value(value, 0)
+        view = b.insert_value(value, b.gep(data, [lo]), 0)
+        return b.insert_value(view, b.sub(hi, lo), 1), "str"
 
 
 # ===================================================================

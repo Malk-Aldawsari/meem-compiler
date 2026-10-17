@@ -2628,6 +2628,11 @@ class SemanticAnalyzer:
                 self.warnings[-1].advisory = True
 
         count = len(node.args)
+        if builtin.takes_allocator and arg_types and arg_types[-1] == "allocator":
+            # مدمجة تبني نصاً: المخصص الأخير اختياري (القرار 1)، ويُعرف بنوعه
+            node.sem_allocator_last = True
+            arg_types = arg_types[:-1]
+            count -= 1
         lo, hi = builtin.min_args, builtin.max_args
         if count < lo or (hi is not None and count > hi):
             if hi is None:

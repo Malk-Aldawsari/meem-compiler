@@ -631,6 +631,51 @@ class CodeGenerator:
         phi.add_incoming(value, after_bb)
         return phi
 
+    def string_allocator_global(self):
+        """«مخصص النص الجاري»: لاشيء (الافتراضي)، أو مخصص صريح يضبطه مدمج نصوص قبل نداء وقت التشغيل ويعيده."""
+        if getattr(self, "_str_allocator", None) is None:
+            g = ir.GlobalVariable(self.module, I8P, name="_meem_str_allocator")
+            g.linkage = "internal"
+            g.initializer = ir.Constant(I8P, None)
+            self._str_allocator = g
+            # وسطر المدمجة وملفها: موضع الكتلة في تقرير الكاشف
+            self._str_allocator_line = ir.GlobalVariable(self.module, I32, name="_meem_str_line")
+            self._str_allocator_line.linkage = "internal"
+            self._str_allocator_line.initializer = I32(0)
+            self._str_allocator_file = ir.GlobalVariable(self.module, I8P, name="_meem_str_file")
+            self._str_allocator_file.linkage = "internal"
+            self._str_allocator_file.initializer = ir.Constant(I8P, None)
+        return self._str_allocator
+
+    def allocator_arg(self, node):
+        """وسيط المخصص الأخير لمدمجة نصوص إن وُجد (المحلل علّمه)، أو None (الافتراضي)."""
+        if getattr(node, "sem_allocator_last", False):
+            arg = node.args[-1]
+            return None if allocators.is_default_allocator(arg) else arg
+        return None
+
+    def value_args(self, node):
+        """وسائط المدمجة بلا وسيط المخصص الأخير."""
+        return node.args[:-1] if getattr(node, "sem_allocator_last", False) else node.args
+
+    def with_string_allocator(self, node, emit):
+        """
+        يولّد emit() (نداء يبني نصاً) والنصوص الجديدة من مخصص المدمجة الصريح إن مُرّر. الوسائط تُقيَّم قبلها،
+        فما تبنيه هي يبقى من الافتراضي.
+        """
+        arg = self.allocator_arg(node)
+        if arg is None:
+            return emit()
+        allocator, _ = self.eval_expr(arg)
+        self.allocators().require_live(allocator, node, "حجز نص")
+        g = self.string_allocator_global()
+        self.builder.store(allocator, g)
+        self.builder.store(I32(getattr(node, "line", 0)), self._str_allocator_line)
+        self.builder.store(self.file_ptr(), self._str_allocator_file)
+        result = emit()
+        self.builder.store(ir.Constant(I8P, None), g)
+        return result
+
     def str_free_buffer(self, b, val):
         """يعيد مخزن نص إلى المخصص الافتراضي إن كان له مخزن (القاموس ونسخ مفاتيحه، وحرر(نص))."""
         owner = b.extract_value(val, 2)
@@ -2584,8 +2629,11 @@ class CodeGenerator:
                                    "تحرير نص لا يملك مخزناً (نص حرفيّ، أو لاشيء، أو حُرّر من قبل)")
         b = self.builder
         start = b.gep(owner, [I64(STR_BUF_HEAD)])
-        self.emit_runtime_error_if(b.icmp_unsigned("!=", b.extract_value(text, 0), start), node,
-                                   "تحرير جزء من نص: حرّر النص الذي بدأ به المخزن")
+        used = b.load(b.bitcast(b.gep(owner, [I64(8)]), I64.as_pointer()))
+        whole = b.and_(b.icmp_unsigned("==", b.extract_value(text, 0), start),
+                       b.icmp_unsigned("==", b.extract_value(text, 1), used))
+        self.emit_runtime_error_if(b.not_(whole), node,
+                                   "تحرير جزء من نص: حرّر النص الذي يملأ مخزنه (لا جزءاً منه ولا نصاً أُلحق بعده)")
         b = self.builder
         if len(node.args) > 1 and not allocators.is_default_allocator(node.args[1]):
             allocator, _ = self.eval_expr(node.args[1])
@@ -2945,6 +2993,9 @@ class CodeGenerator:
             if node.op in ("و", "او"):
                 return self.eval_logical(node)
             parts = self.concat_parts(node)
+            if parts is not None and all(isinstance(p, StringNode) for p in parts):
+                # ثوابت فقط: تُطوى وقت الترجمة نصاً حرفياً (القرار 2)، بلا حجز
+                return self.str_literal("".join(p.value for p in parts)), "str"
             if parts is not None:
                 # '+' على نصين: مسار الدمج نفسه الذي يسلكه '..'
                 return self.emit_to_string([self.concat_part(p) for p in parts], node), "str"
