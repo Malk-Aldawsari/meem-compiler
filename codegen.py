@@ -893,7 +893,21 @@ class CodeGenerator:
             self._managed[t] = known
         return known
 
+    # دوال وقت التشغيل التي تخص العدّ المرجعي وحده (runtime_lib)؛ لا يطلبها شيء منذ الخطوة 4 من ترحيل 0.7.0
+    RC_RUNTIME = frozenset({"rc_alloc", "rc_report_sites", "str_retain", "str_release", "str_free", "box_retain",
+                            "str_assign", "str_drop", "str_grow", "str_move", "box_dead", "box_release", "str_check"})
+
+    def forbid_rc(self, what):
+        """
+        MEEM_FORBID_RC=1: كل مدخل إلى آلية العدّ خطأ داخلي. الإثبات الآلي قبل حذفها (docs/migration-log.md): المجموعة
+        كلها تُشغَّل به، فبرنامج أو دالة تعتمد على العدّ تُفشلها.
+        """
+        if os.environ.get("MEEM_FORBID_RC") == "1":
+            raise CompilerError(f"آلية العدّ المرجعي استُعملت ({what}) وهي ممنوعة بـ MEEM_FORBID_RC",
+                                kind=PHASE_INTERNAL)
+
     def rc_fn(self, action, t):
+        self.forbid_rc(f"rc_fn {action}")
         """دالة الزيادة (retain) أو التخلي (release) لهيكل أو مصفوفة: تمرّ على ما فيهما من قيم مُدارة."""
         key = (action, t)
         if key not in self._rc_fns:
@@ -917,6 +931,7 @@ class CodeGenerator:
         return self._rc_fns[key]
 
     def _emit_rc_value(self, action, b, val, t, inline=False):
+        self.forbid_rc(f"{action} {t}")
         """
         زيادة أو تخلٍّ عن قيمة مُدارة مفردة (نص، قائمة، قاموس). inline: المسار السريع مضمَّناً حيث يقف b
         (داخل الدوال المولَّدة لكل نوع، فيكون التخلي عن هيكل أو عناصر قائمة نداء واحداً لا نداء لكل حقل)؛
@@ -1398,6 +1413,7 @@ class CodeGenerator:
         return self._rc_debug
 
     def rc_debug_register(self, b, header, kind):
+        self.forbid_rc("rc_debug_register")
         """وضع الكشف: يملأ رأس الكشف لقيمة مُدارة أُنشئت للتو ويضمّها إلى قائمة الحيّ (من دالة الإنشاء الواحدة)."""
         g = self.rc_debug_globals()
         field = lambda index: b.gep(header, [I32(0), I32(index)])
@@ -1592,6 +1608,8 @@ class CodeGenerator:
 
     def runtime(self, name):
         """دالة مساعدة من runtime_lib تُولَّد عند أول طلب."""
+        if name in self.RC_RUNTIME:
+            self.forbid_rc(name)
         if name not in self._runtime_fns:
             self._runtime_fns[name] = RUNTIME_BUILDERS[name](self)
         return self._runtime_fns[name]

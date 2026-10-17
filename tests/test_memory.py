@@ -172,6 +172,25 @@ class ManagedValueDetectorTests(unittest.TestCase):
         self.assertEqual((code, out, err), (0, "ا2\n", ""))
 
 
+class NoReferenceCountingTests(unittest.TestCase):
+    """
+    الإثبات الآلي قبل حذف آلية العدّ (docs/migration-log.md): مع MEEM_FORBID_RC=1 كل مدخل إليها خطأ داخلي. المجموعة
+    كلها تُشغَّل به (python -m my_compiler.tests مع المتغير)؛ وهذا الاختبار يثبت أن الحارس يلتقط اعتماداً مزروعاً.
+    """
+
+    def test_guard_catches_a_planted_dependency(self):
+        program = 'ق = [1, 2]\nب = ق\nاطبع(ب)\n'
+        saved = os.environ.get("MEEM_FORBID_RC")
+        os.environ["MEEM_FORBID_RC"] = "1"
+        try:
+            self.assertEqual(run_source(program)[:3], (0, "[1, 2]\n", ""))
+            code, out, err, _ = run_source(program, mutate='codegen.MANAGED_KINDS = ("list",)')
+        finally:
+            os.environ.pop("MEEM_FORBID_RC") if saved is None else os.environ.__setitem__("MEEM_FORBID_RC", saved)
+        self.assertEqual(code, 1, err)
+        self.assertIn("آلية العدّ المرجعي استُعملت", out + err)
+
+
 class OwnershipTableTests(unittest.TestCase):
     """صفة الملكية تُحسب في المولّد من جدول واحد: نوع عقدة أو مدمجة بلا تصنيف يُفشل الاختبار."""
 
