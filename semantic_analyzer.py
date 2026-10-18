@@ -28,7 +28,7 @@ from .lang_types import (
     is_kind_spec, is_concrete, spec_matches, index_assign_is_array_form, type_to_source, is_pointer,
     is_function_type,
     EXTERN_TYPES, SIZED_TYPES, SIZED_ALIASES, is_sized, is_slice, value_type, C_STRING,
-    is_fallible, STANDARD_ERRORS,
+    is_fallible, STANDARD_ERRORS, is_enum,
 )
 from . import lang_types
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
@@ -44,7 +44,7 @@ from .ast_nodes import (
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, DefaultAllocatorNode, UnsafeBlockNode,
     NoDefaultNode,
-    UncheckedNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode,
+    UncheckedNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode,
 )
 
 
@@ -262,6 +262,11 @@ class SemanticAnalyzer:
             if module_nodes and isinstance(module_nodes[0], NoDefaultNode):
                 self.no_default_keys.add(key)
                 self.no_default_headers.add(id(module_nodes[0]))
+        # التعدادات (تعداد الاسم:) تُعرف قبل التحليل: نوع يُذكر قبل سطر تعريفه كالهياكل (docs/enums.md)
+        lang_types.ENUMS.clear()
+        for n in all_nodes:
+            if isinstance(n, EnumDefNode) and n.name not in lang_types.ENUMS:
+                lang_types.ENUMS[n.name] = [m for m, _l, _c in n.members]
         # أسماء الأخطاء (اخطاء:) في كل ملفات البرنامج: عامة، تُعرف قبل تحليل أي ملف (docs/errors-design.md)
         lang_types.ERROR_NAMES[:] = list(STANDARD_ERRORS)
         for n in all_nodes:
@@ -678,6 +683,8 @@ class SemanticAnalyzer:
             return self.resolve_container_type(type_name, node, column)
         if type_name == "نص_سي":
             return C_STRING
+        if not args and type_name in lang_types.ENUMS and not self.current_scope.contains_struct(type_name):
+            return ("enum", str(type_name))
         sized = SIZED_ALIASES.get(type_name, type_name)
         if sized in SIZED_TYPES:
             if not self.element_context:
@@ -2025,6 +2032,13 @@ class SemanticAnalyzer:
                             hint="سيُنفَّذ أول فرع مطابق فقط.",
                         )
                     seen_patterns[pid] = True
+        if is_enum(target_type) and not seen_default:
+            covered = {getattr(p, "sem_enum_value", (None, None))[1] for c in node.cases for p in c.patterns}
+            missing = [m for i, m in enumerate(lang_types.ENUMS[target_type[1]]) if i not in covered]
+            if missing:
+                self.report(
+                    f"'حالات' على التعداد '{target_type[1]}' لا تذكر: " + "، ".join(missing), node,
+                    hint="اذكر كل عضو في 'حاله'، أو أضف  حاله _:  لما بقي.", length=len("حالات"))
         self.analyze_branches([case.body for case in node.cases], may_skip=not seen_default)
         return None
 
@@ -2395,7 +2409,41 @@ class SemanticAnalyzer:
             )
         return types[names.index(node.field_name)]
 
+    def enum_member(self, node):
+        """لون.احمر: (اسم التعداد، الرقم) إن كان الطرف الأيسر اسم تعداد لا متغيراً، وإلا None."""
+        obj = node.obj_expr
+        if not isinstance(obj, VarNode) or obj.name not in lang_types.ENUMS or self.current_scope.lookup(obj.name):
+            return None
+        members = lang_types.ENUMS[obj.name]
+        if node.field_name not in members:
+            self.raise_error(
+                f"التعداد '{obj.name}' لا عضو فيه باسم '{node.field_name}'", node,
+                hint=did_you_mean(node.field_name, members, extra="أعضاؤه: " + "، ".join(members)),
+            )
+        return obj.name, members.index(node.field_name)
+
+    def visit_EnumDefNode(self, node):
+        if self.current_func is not None:
+            self.raise_error("'تعداد' في المستوى الأعلى من الملف فقط", node, length=len("تعداد"))
+        if self.current_scope.contains_struct(node.name):
+            self.raise_error(f"الاسم '{node.name}' معرَّف هيكلاً بالفعل", node, length=len("تعداد"))
+        site = (node.line, node.column)
+        first = self.struct_sites.setdefault(node.name, site)
+        if first != site:
+            self.raise_error(f"التعداد '{node.name}' معرَّف بالفعل (السطر {first[0]})", node, length=len("تعداد"))
+        seen = set()
+        for name, line, column in node.members:
+            if name in seen:
+                self.report(f"العضو '{name}' مكرر في التعداد '{node.name}'", VarNode(name, line=line, column=column),
+                            length=len(name))
+            seen.add(name)
+        return None
+
     def visit_GetFieldNode(self, node):
+        member = self.enum_member(node)
+        if member is not None:
+            node.sem_enum_value = member
+            return ("enum", member[0])
         obj_type = self.analyze_value(node.obj_expr)
         if obj_type == UNKNOWN:
             return UNKNOWN
@@ -2614,11 +2662,26 @@ class SemanticAnalyzer:
             if isinstance(s, IfNode) and s.else_body:
                 if self.always_returns(s.body) and self.always_returns(s.else_body):
                     return True
-            # حالات فيها الفرع الافتراضي وكل فروعها تُرجع
-            if isinstance(s, SwitchNode) and any(c.is_default for c in s.cases):
+            # حالات فيها الفرع الافتراضي (أو تذكر كل أعضاء تعداد) وكل فروعها تُرجع
+            if isinstance(s, SwitchNode) and (any(c.is_default for c in s.cases) or self.covers_enum(s)):
                 if all(self.always_returns(c.body) for c in s.cases):
                     return True
         return False
+
+    @staticmethod
+    def covers_enum(switch):
+        """هل أنماط حالات كلها لون.عضو لتعداد واحد، وتذكر كل أعضائه؟ (يُعرف من النص قبل التحليل)"""
+        names, members = set(), set()
+        for case in switch.cases:
+            for p in case.patterns:
+                if not (isinstance(p, GetFieldNode) and isinstance(p.obj_expr, VarNode)):
+                    return False
+                names.add(p.obj_expr.name)
+                members.add(p.field_name)
+        if len(names) != 1:
+            return False
+        enum = names.pop()
+        return enum in lang_types.ENUMS and members >= set(lang_types.ENUMS[enum])
 
     def visit_DeferNode(self, node):
         """
@@ -2908,6 +2971,15 @@ class SemanticAnalyzer:
             if self.is_new_call(node):
                 return self.analyze_new(node)
             return self.analyze_builtin(node)
+        if name in lang_types.ENUMS and not scope.contains_struct(name) and scope.lookup(name) is None:
+            # لون(ن): من رقم العضو إلى العضو، !لون (خارج الأعضاء خطأ.خارج_المدى)
+            if len(node.args) != 1:
+                self.raise_error(f"'{name}(...)' تأخذ رقم العضو وحده", node, length=len(name))
+            at = self.analyze_value(node.args[0])
+            if at not in ("int", UNKNOWN):
+                self.raise_error(f"'{name}(...)' تأخذ عدداً (رقم العضو من 0) لا '{type_to_arabic(at)}'", node.args[0])
+            node.sem_enum_conversion = name
+            return ("fallible", ("enum", name))
         if scope.contains_struct(name):
             t = self.analyze_struct_init(node, name, node.args)
             return t

@@ -304,6 +304,14 @@ class DeferNode(ASTNode):
         self.on_error = on_error
 
 
+class EnumDefNode(ASTNode):
+    """تعداد الاسم:  ثم عضو في كل سطر (docs/enums.md). رقم العضو موضعه من 0."""
+    def __init__(self, name, members, line=0, column=0):
+        super().__init__(line, column)
+        self.name = name
+        self.members = members          # [(الاسم، السطر، العمود)]
+
+
 class ErrorSetNode(ASTNode):
     """اخطاء: ثم اسم خطأ في كل سطر (المستوى الأعلى). الأسماء عامة في البرنامج كله."""
     def __init__(self, names, line=0, column=0):

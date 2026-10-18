@@ -314,6 +314,8 @@ class ToInt(Builtin):
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
+        if isinstance(t, tuple) and t and t[0] == "enum":
+            return                      # رقم العضو (docs/enums.md)
         if t not in ("int", "float", "str", "bool"):
             hint = "حوّل الرمز إلى نص أولاً: عدد(نص(...))" if t == "char" else \
                    "يمكن تحويل: كسر (يُحذف الجزء العشري)، نص، منطقي."
@@ -338,6 +340,8 @@ class ToInt(Builtin):
             return cg.builder.fptosi(val, I64, name="to_int"), "int"
         if t == "bool":
             return b.zext(val, I64, name="to_int"), "int"
+        if isinstance(t, tuple) and t[0] == "enum":
+            return b.zext(val, I64, name="enum_index"), "int"
         if t == "str":
             return cg.emit_parse_number(val, "int", node), ("fallible", "int")
         raise cg.error(f"لا يمكن تحويل النوع '{type_to_arabic(t)}' إلى عدد", node)

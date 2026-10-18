@@ -491,7 +491,7 @@ class CliTests(unittest.TestCase):
                          ("function_definition", "import", "extern_declaration", "global_declaration", "alias"))
         self.assertTrue(all(kw["role"] for kw in info["keywords"] + info["compound_keywords"]))
         contextual = {kw["word"] for kw in info["keywords"] if kw["contextual"]}
-        self.assertEqual(contextual, {"عام", "باسم", "خاص", "بلا_فحص", "بلا_افتراضي", "هيكل_سي", "معبّأ", "اخطاء"})
+        self.assertEqual(contextual, {"عام", "باسم", "خاص", "بلا_فحص", "بلا_افتراضي", "هيكل_سي", "معبّأ", "اخطاء", "تعداد"})
         self.assertIn("خارجي", roles)                                       # كلمة محجوزة
         self.assertIn("مؤشر_خام", [t["word"] for t in info["types"]])
         self.assertIn("عدد32", [t["word"] for t in info["extern_types"]])

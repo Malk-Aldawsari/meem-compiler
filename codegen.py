@@ -28,7 +28,7 @@ from .ast_nodes import (
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, ImportNode, StructFieldNode, DeferNode,
-    ErrorSetNode, ErrorValueNode, TryNode, CatchNode,
+    ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode,
     DefaultAllocatorNode, UnsafeBlockNode, UncheckedNode, NoDefaultNode,
 )
 from .diagnostics import (
@@ -1169,8 +1169,8 @@ class CodeGenerator:
                         else self.get_char_str_ptr(val) if vtype == "char"
                         else self.string_pool.get_global_string_ptr(b, "لاشيء"))
                 pieces.append((text, b.call(strlen, [text])))
-            elif vtype == "error":
-                text = b.call(self.error_name_fn(), [val])      # اسم الخطأ
+            elif vtype == "error" or lang_types.is_enum(vtype):
+                text = b.call(self.error_name_fn() if vtype == "error" else self.enum_name_fn(vtype[1]), [val])
                 pieces.append((text, b.call(strlen, [text])))
             else:
                 raise self.error(f"لا يمكن دمج النوع '{type_to_arabic(vtype)}' مع النصوص", node)
@@ -1602,7 +1602,8 @@ class CodeGenerator:
             cmp_res = b.call(self.strcmp, [left_text, right_text])
             return b.icmp_signed(op, cmp_res, I32(0), name="strcmp_tmp"), "bool"
 
-        if left_type == right_type == "error" and op in ("==", "!="):
+        if left_type == right_type and (left_type == "error" or lang_types.is_enum(left_type)) \
+                and op in ("==", "!="):
             return b.icmp_unsigned(op, left_val, right_val, name="err_cmp"), "bool"
         if left_type == right_type and left_type in ("char", "bool") and op in (">", "<", ">=", "<=", "==", "!="):
             return b.icmp_unsigned(op, left_val, right_val, name="cmp_tmp"), "bool"
@@ -1921,6 +1922,25 @@ class CodeGenerator:
             b.ret(self.string_pool.get_global_string_ptr(b, "<خطأ مجهول>"))
             self._error_name = fn
         return self._error_name
+
+    def enum_name_fn(self, enum):
+        """i8* (i32): اسم عضو التعداد برقمه، للطباعة و نص(...)."""
+        cache = self.__dict__.setdefault("_enum_names", {})
+        if enum not in cache:
+            fn = ir.Function(self.module, ir.FunctionType(I8P, [I32]), name=f"_meem_enum_names_{len(cache)}")
+            fn.linkage = "internal"
+            b = ir.IRBuilder(fn.append_basic_block("entry"))
+            unknown_bb = fn.append_basic_block("unknown")
+            switch = b.switch(fn.args[0], unknown_bb)
+            for index, member in enumerate(lang_types.ENUMS[enum]):
+                bb = fn.append_basic_block(f"m_{index}")
+                switch.add_case(I32(index), bb)
+                b.position_at_end(bb)
+                b.ret(self.string_pool.get_global_string_ptr(b, member))
+            b.position_at_end(unknown_bb)
+            b.ret(self.string_pool.get_global_string_ptr(b, "<عضو مجهول>"))
+            cache[enum] = fn
+        return cache[enum]
 
     def fail_current(self, code, node):
         """
@@ -2710,6 +2730,21 @@ class CodeGenerator:
         elif isinstance(node, ErrorValueNode):
             return I32(node.sem_error_code), "error"
 
+        elif isinstance(node, GetFieldNode) and getattr(node, "sem_enum_value", None) is not None:
+            return I32(node.sem_enum_value[1]), ("enum", node.sem_enum_value[0])
+
+        elif isinstance(node, FuncCallNode) and getattr(node, "sem_enum_conversion", None) is not None:
+            name = node.sem_enum_conversion
+            val, _ = self.eval_expr(node.args[0])
+            b = self.builder
+            count = len(lang_types.ENUMS[name])
+            outside = b.or_(b.icmp_signed("<", val, I64(0)), b.icmp_signed(">=", val, I64(count)))
+            result_t = ("fallible", ("enum", name))
+            code = b.select(outside, I32(lang_types.error_code("خارج_المدى")), I32(0))
+            result = b.insert_value(ir.Constant(get_llvm_type(result_t), None), code, 0)
+            member = b.trunc(b.select(outside, I64(0), val), I32)
+            return b.insert_value(result, member, 1), result_t
+
         elif isinstance(node, TryNode):
             return self.eval_try(node)
 
@@ -3037,6 +3072,8 @@ class CodeGenerator:
             pfmt(f"%s{nl}", pool.get_global_string_ptr(b, "<داله>"))
         elif val_type == "error":
             pfmt(f"%s{nl}", b.call(self.error_name_fn(), [val]))
+        elif lang_types.is_enum(val_type):
+            pfmt(f"%s{nl}", b.call(self.enum_name_fn(val_type[1]), [val]))
         elif is_pointer(val_type) or val_type == "rawptr":
             # العنوان لا يُطبع (غير حتمي) والطباعة لا تتبع المؤشر: نص ثابت
             is_null = b.icmp_unsigned("==", val, ir.Constant(val.type, None))
@@ -3305,8 +3342,8 @@ class CodeGenerator:
         elif isinstance(node, DeferNode):
             self.defer_frames[-1].append(node)
 
-        elif isinstance(node, ErrorSetNode):
-            pass                        # الأسماء رقّمها المحلل الدلالي (lang_types.ERROR_NAMES)
+        elif isinstance(node, (ErrorSetNode, EnumDefNode)):
+            pass                        # الأسماء رقّمها المحلل الدلالي (lang_types.ERROR_NAMES و ENUMS)
 
         elif isinstance(node, (TryNode, CatchNode)):
             self.eval_expr(node)

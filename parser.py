@@ -13,7 +13,7 @@ from .ast_nodes import (
     GlobalDeclNode, ImportNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, UnsafeBlockNode, UncheckedNode,
-    NoDefaultNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode,
+    NoDefaultNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode,
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
 from .builtin_funcs import BUILTINS, is_keyword_builtin
@@ -33,7 +33,7 @@ TOKEN_TYPE_DESC = {
 
 # الجمل المركبة (تنتهي بكتلة) — لا يُفحص ما بعدها على نفس السطر
 COMPOUND_STATEMENTS = (FuncDefNode, StructDefNode, IfNode, SwitchNode, WhileNode, ForInNode, UnsafeBlockNode,
-                       ErrorSetNode)
+                       ErrorSetNode, EnumDefNode)
 # ما يُكتب بعد «خاتمه»: استدعاء أو إسناد (لا جملة تحكم ولا تعريف ولا خاتمه أخرى)
 DEFERRABLE_STATEMENTS = (FuncCallNode, AssignNode, AugAssignNode, IndexAssignNode, SetFieldNode, DerefAssignNode)
 
@@ -466,6 +466,35 @@ class Parser:
             finally:
                 self.enclosing_function = None
             return FuncDefNode(func_name_tok.value, params, ret_type, body, line=t_func.line, column=t_func.column)
+
+        # تعداد الاسم:  ثم عضو في كل سطر (كلمة سياقية: اسم عادي إلا وبعدها اسم ثم ':')
+        if tok.type == TOKEN_IDENT and tok.value == "تعداد":
+            nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+            colon = self.tokens[self.pos + 2] if self.pos + 2 < len(self.tokens) else None
+            if (nxt is not None and nxt.type == TOKEN_IDENT and colon is not None and colon.type == TOKEN_PUNCT
+                    and colon.value == ":"):
+                t_enum = self.consume(TOKEN_IDENT, "تعداد")
+                name_tok = self.consume(TOKEN_IDENT)
+                self.consume(TOKEN_PUNCT, ":")
+                enum_hint = "الصيغة:  تعداد الاسم:  ثم عضو في كل سطر بمسافة بادئة"
+                self.skip_newlines()
+                if not (self.peek() and self.peek().type == TOKEN_INDENT):
+                    raise self.error(f"التعداد '{name_tok.value}' بحاجة إلى عضو واحد على الأقل في سطر تالٍ", t_enum,
+                                     hint=enum_hint)
+                self.consume(TOKEN_INDENT)
+                members = []
+                while self.peek() and self.peek().type != TOKEN_DEDENT:
+                    if self.peek().type == TOKEN_NEWLINE:
+                        self.pos += 1
+                        continue
+                    member = self.consume(TOKEN_IDENT, what="اسم عضو في التعداد", hint=enum_hint)
+                    members.append((member.value, member.line, member.column))
+                    end = self.peek()
+                    if end is not None and end.type not in (TOKEN_NEWLINE, TOKEN_DEDENT):
+                        raise self.error("عضو واحد في كل سطر (بلا قيمة: رقم العضو موضعه)", end, hint=enum_hint)
+                if self.peek() and self.peek().type == TOKEN_DEDENT:
+                    self.consume(TOKEN_DEDENT)
+                return EnumDefNode(name_tok.value, members, line=t_enum.line, column=t_enum.column)
 
         # اخطاء:  ثم اسم خطأ في كل سطر (كلمة سياقية: اسم عادي إلا وبعدها ':' وحدها)
         if tok.type == TOKEN_IDENT and tok.value == "اخطاء":

@@ -32,6 +32,7 @@
 | `MD0690F` | 'والا' لا تتسلسل: عالج الخطأ مرة واحدة | 2 | `parser.py (parse_catch)` | — |
 | `M8B7D4E` | اسم خطأ واحد في كل سطر | 2 | `parser.py (_parse_statement)` | — |
 | `M75571A` | التعبير أعقد مما يدعمه المجمّع (أكثر من … مستوى من الأقواس أو العمليات المتتالية) | 2 | `parser.py (too_complex)` | `tests/programs/امان/اقواس_اعمق_من_الحد.م` |
+| `MED5466` | التعداد '…' بحاجة إلى عضو واحد على الأقل في سطر تالٍ | 2 | `parser.py (_parse_statement)` | — |
 | `MEB49B0` | الدالة الخارجية تصريح بلا جسم: لا ':' بعدها | 2 | `parser.py (_parse_statement)` | `tests/programs/اخطاء/نحوي_خارجي.م` |
 | `MF49C02` | الدوال المتداخلة غير مدعومة: تعريف دالة داخل الدالة '…' | 2 | `parser.py (_parse_statement)` | `tests/programs/اخطاء/دالة_داخل_دالة.م` |
 | `ME243B9` | الطرف الأيسر من '=' لا يمكن الإسناد إليه | 2 | `parser.py (_parse_statement)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
@@ -45,6 +46,7 @@
 | `MCFEEE3` | تعريف حقل غير صالح داخل الهيكل | 2 | `parser.py (parse_struct_field)` | — |
 | `M015563` | رمز غير صالح في هذا الموضع: … | 2 | `parser.py (parse_primary)` | — |
 | `M4E7754` | رمز غير متوقع … بعد نهاية الجملة | 2 | `parser.py (parse_statement)` | — |
+| `M32A926` | عضو واحد في كل سطر (بلا قيمة: رقم العضو موضعه) | 2 | `parser.py (_parse_statement)` | — |
 | `M38E94A` | متوقع 'حاله' داخل كتلة 'حالات' لكن وُجد … | 2 | `parser.py (_parse_statement)` | — |
 | `ME24119` | متوقع استدعاء أو إسناد بعد 'خاتمه' | 2 | `parser.py (_parse_statement)` | `tests/programs/اخطاء/خاتمه_اخطاء.م` |
 | `MCEBF45` | متوقع اسم الدالة في C بين علامتي اقتباس بعد 'باسم' | 2 | `parser.py (_parse_statement)` | `tests/programs/اخطاء/نحوي_خارجي3.م` |
@@ -69,6 +71,7 @@
 | `MD534FA` | 'بلا_فحص' تسبق إسناداً إلى عنصر: بلا_فحص حاوية[فهرس] = قيمة | 2 | `semantic_analyzer.py (analyze_statement)` | — |
 | `MEA019A` | 'بلا_فحص' تسبق فهرسة أو تحويلاً إلى نوع ثابت الحجم: بلا_فحص حاوية[فهرس]، بلا_فحص عدد8(س) | 2 | `semantic_analyzer.py (visit_UncheckedNode)` | `tests/programs/اخطاء/طبقة_منخفضة_اخطاء.م` |
 | `M2874B5` | 'تجاوز' لا يمكن استخدامها خارج حلقة | 2 | `semantic_analyzer.py (visit_ContinueNode)` | — |
+| `M380DDB` | 'تعداد' في المستوى الأعلى من الملف فقط | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
 | `M6A219F` | 'توقف' لا يمكن استخدامها خارج حلقة | 2 | `semantic_analyzer.py (visit_BreakNode)` | `tests/programs/اخطاء/دلالي_متعدد.م` |
 | `M517533` | 'جديد' بلا مخصص تحجز من الافتراضي | 2 | `semantic_analyzer.py (analyze_new)` | `tests/programs/اخطاء/بلا_افتراضي_اخطاء.م` |
 | `M9616CB` | 'جرّب' على تعبير لا يفشل (نوعه '…') | 2 | `semantic_analyzer.py (visit_TryNode)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
@@ -111,6 +114,8 @@
 | `MBF4ED3` | '…' من النوع '…' … لكن … | 2 | `semantic_analyzer.py (analyze_indirect_call)` | `tests/programs/اخطاء/مؤشر_داله_اخطاء.م` |
 | `MB7F892` | '…' وحدة مستوردة وليست قيمة | 2 | `semantic_analyzer.py (undefined_name_error)` | `tests/programs/متعدد/18c_وحدة_كقيمة.م` |
 | `M5EFFA3` | '…' … لكن … | 2 | `semantic_analyzer.py (analyze_builtin)` | `tests/programs/اخطاء/حاويات_بمخصص_اخطاء.م` |
+| `MA02AB5` | '…(...)' تأخذ رقم العضو وحده | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
+| `ME89A16` | '…(...)' تأخذ عدداً (رقم العضو من 0) لا '…' | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | `tests/programs/اخطاء/تعداد_اخطاء.م` |
 | `MD3956E` | '….…' ثابت وليس دالة | 2 | `modules.py (qualified)` | — |
 | `M01A4A0` | '….…' دالة أو هيكل وليس ثابتاً | 2 | `modules.py (qualified)` | `tests/programs/متعدد/18b_اخطاء_الاسم_المؤهل.م` |
 | `M1D87D6` | اسم المعامل '…' مكرر في الدالة '…' | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | `tests/programs/اخطاء/دلالي_خارجي.م` |
@@ -118,6 +123,9 @@
 | `M9526E6` | الاسم '…' مستعمل لوحدتين مستوردتين في هذا الملف | 2 | `modules.py (load_module)` | `tests/programs/متعدد/18_اخطاء_استيراد.م` |
 | `MFC2B39` | الاسم '…' معرَّف بالفعل | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/اخطاء/دلالي_خارجي.م` |
 | `MB5CD99` | الاسم '…' معرَّف في أكثر من ملف مستورد: … | 2 | `semantic_analyzer.py (imported_constant)` | `tests/programs/متعدد/12b_هياكل_خطأ.م` |
+| `MCB30FD` | الاسم '…' معرَّف هيكلاً بالفعل | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `MF09D4B` | التعداد '…' لا عضو فيه باسم '…' | 2 | `semantic_analyzer.py (enum_member)` | `tests/programs/اخطاء/تعداد_اخطاء.م` |
+| `M853262` | التعداد '…' معرَّف بالفعل (السطر …) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
 | `M759E3B` | الثابت '…' غير معرَّف في وحدته | 2 | `semantic_analyzer.py (visit_VarNode)` | — |
 | `M0DC5DF` | الحقل '…' بلا قيمة افتراضية ويأتي بعد الحقل '…' الذي له قيمة افتراضية | 2 | `semantic_analyzer.py (visit_StructDefNode)` | `tests/programs/اخطاء/حقل_الزامي_بعد_افتراضي.م` |
 | `MC7B123` | الحقل '…' في هيكل_سي '…' بلا نوع | 2 | `semantic_analyzer.py (visit_StructDefNode)` | `tests/programs/اخطاء/هيكل_سي_اخطاء.م` |
@@ -142,6 +150,7 @@
 | `M3354E7` | الدالة الخارجية '…' لا تُؤخذ قيمة | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/اخطاء/مؤشر_داله_اخطاء.م` |
 | `M80DCA1` | الطرف الأيسر من '…' لا يمكن الإسناد إليه: نتيجة استدعاء '…' ليست موضعاً | 2 | `semantic_analyzer.py (require_deref_target)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
 | `M3E9865` | العدد كبير جداً | 2 | `semantic_analyzer.py (visit_NumberNode)` | — |
+| `MB03EB9` | العضو '…' مكرر في التعداد '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/اخطاء/تعداد_اخطاء.م` |
 | `ME751A5` | العملية '…' غير مدعومة للأنواع '…' و '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/اخطاء/دلالي_خارجي.م` |
 | `MD8979A` | الفرع الافتراضي 'حاله _' مكرر | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
 | `M632DA7` | الفهرس يجب أن يكون عدداً صحيحاً لكن وُجد '…' | 2 | `semantic_analyzer.py (index_low_level)` | — |
@@ -158,7 +167,7 @@
 | `M4E6A1F` | المصفوفة مصرّح بأن حجمها … لكن في القيمة … | 2 | `semantic_analyzer.py (list_literal)` | `tests/programs/اخطاء/دلالي_انواع.م` |
 | `MD2F6FB` | المعامل '…' في الدالة الخارجية '…' دالة تستدعيها C: مرّر اسم دالة معرَّفة مباشرة | 2 | `semantic_analyzer.py (analyze_extern_call)` | `tests/programs/اخطاء/مؤشر_داله_اخطاء.م` |
 | `M0AC501` | المعامل المنطقي '…' يتطلب قيماً منطقية لكن وُجد النوع '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `M9E63F4` | المقارنة '…' غير مدعومة للنوع '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/اخطاء/مؤشر_داله_اخطاء.م` |
+| `M9E63F4` | المقارنة '…' غير مدعومة للنوع '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/اخطاء/تعداد_اخطاء.م` |
 | `M555F74` | المقارنة المباشرة للقوائم والمصفوفات والقواميس والهياكل غير مدعومة | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
 | `M97E208` | الملف المستورد '…' ليس بترميز UTF-8 | 2 | `modules.py (resolve_import)` | — |
 | `M1C8CAE` | الملف المستورد غير موجود: … | 2 | `modules.py (locate)` | `tests/programs/متعدد/18_اخطاء_استيراد.م` |
@@ -240,7 +249,7 @@
 | `M33F346` | لا يمكن جمع '…' و '…' بـ '+': النوعان مختلفان ولا تحويل تلقائياً | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/اخطاء/تحذيرات.م` |
 | `M11E417` | لا يمكن جمع '…' و '…' بـ '+=': النوعان مختلفان ولا تحويل تلقائياً | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | — |
 | `M745DE9` | لا يمكن فهرسة مؤشر | 2 | `semantic_analyzer.py (_index_container_error)` | — |
-| `M3A570C` | لا يمكن مقارنة أنواع مختلفة '…' و '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/اخطاء/دلالي_هل_تقصد.م` |
+| `M3A570C` | لا يمكن مقارنة أنواع مختلفة '…' و '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/اخطاء/تعداد_اخطاء.م` |
 | `M9C61F5` | لا يوجد متغير عام باسم '…' | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | `tests/programs/اخطاء/دلالي_دفعة_ا.م` |
 | `M1ACEE1` | لا … بمخصص صريح لخانة من النوع '…': فيها قيمة مُدارة (نص أو قائمة أو قاموس) | 2 | `semantic_analyzer.py (check_explicit_allocator)` | — |
 | `M62BE4D` | متغير الحلقة '…' معرّف سابقاً بالنوع '…' ولا يمكن أن يأخذ عناصر من النوع '…' | 2 | `semantic_analyzer.py (check_loop_variable)` | `tests/programs/دقة/حلقة_وثابت.م` |
@@ -407,4 +416,4 @@
 | `M5FE11D` | نفدت الذاكرة: تعذّر حجز كتلة من %lld عنصراً | 3 | `lowlevel.py (allocate_block)` | `tests/programs/اخطاء/تشغيل_مخزن_ثابت_ممتلئ.م` |
 | `M7253F1` | … من مخصص أُعيد بـ 'اعد' | 3 | `allocators.py (require_live)` | `tests/programs/اخطاء/تشغيل_مخصص_بعد_اعد.م` |
 
-الرسائل: 364، ولها مثال من البرامج المرجعية: 225.
+الرسائل: 373، ولها مثال من البرامج المرجعية: 228.

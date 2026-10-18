@@ -99,6 +99,14 @@ STANDARD_ERRORS = ("غير_موجود", "ممنوع", "موجود", "ليس_مل
 ERROR_NAMES = list(STANDARD_ERRORS)
 
 
+# التعدادات: اسم التعداد -> أسماء أعضائه بترتيبها؛ يملؤه المحلل الدلالي لكل ترجمة ويقرؤه المولّد (الطباعة)
+ENUMS = {}
+
+
+def is_enum(t):
+    return isinstance(t, tuple) and bool(t) and t[0] == "enum"
+
+
 def error_code(name):
     return ERROR_NAMES.index(name) + 1
 
@@ -161,6 +169,8 @@ def type_to_arabic(t):
             return f"داله({', '.join(type_to_arabic(p) for p in t[1])}) {type_to_arabic(t[2])}"
         if t[0] == "fallible":
             return f"!{type_to_arabic(t[1])}"
+        if t[0] == "enum":
+            return t[1]
         if t[0] == "kind":
             if t[1] == "struct":
                 return f"هيكل {struct_display(t[2])}"
@@ -212,6 +222,8 @@ def type_to_source(t):
             return struct_display(t[1])
         if t[0] == "kind":
             return struct_display(t[2]) if t[1] == "struct" else INTERNAL_TO_ARABIC.get(t[1])
+        if t[0] == "enum":
+            return t[1]
         if t[0] == "fallible":
             inner = type_to_source(t[1])
             return f"!{inner}" if inner else None

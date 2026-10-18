@@ -780,6 +780,35 @@
    "version": "0.7.0"
   },
   {
+   "path": "docs/handbook/language/12-enums.md#1",
+   "title": "التعداد",
+   "topic": "language",
+   "tags": [
+    "داله",
+    "لكل"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "0: احمر (0)\n1: اخضر (2)\n2: اصفر (1)\n3: احمر (0)\nاصفر احمر\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/language/12-enums.md#2",
+   "title": "التعداد",
+   "topic": "language",
+   "tags": [],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي] سطر 5:1 - 'حالات' على التعداد 'اشارة' لا تذكر: اخضر\n   5 | حالات ا:\n     | ^~~~~\n  تلميح: اذكر كل عضو في 'حاله'، أو أضف  حاله _:  لما بقي.\n",
+   "exit": 2,
+   "version": "0.7.0-dev"
+  },
+  {
    "path": "docs/handbook/learn/README.md#1",
    "title": "منهج مقترح للمبتدئ",
    "topic": "learn",

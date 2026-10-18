@@ -73,6 +73,8 @@ def get_llvm_type(vtype):
             # (أو فارغ لذاكرة من C): وضع الكشف يعرف به إن حُرّرت الكتلة؛ ولا يُقرأ في الوضع العادي.
             return ir.LiteralStructType([get_llvm_type(vtype[1]).as_pointer(), ir.IntType(64),
                                          ir.IntType(8).as_pointer()])
+        if kind == 'enum':
+            return ir.IntType(32)                   # رقم العضو (lang_types.ENUMS)
         if kind == 'fallible':
             # !ن: { رقم الخطأ i32 (0 نجاح)، القيمة } بالقيمة؛ و!فراغ { رقم الخطأ } وحده
             inner = [] if vtype[1] == 'void' else [get_llvm_type(vtype[1])]
