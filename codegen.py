@@ -28,6 +28,7 @@ from .ast_nodes import (
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, ImportNode, StructFieldNode, DeferNode,
+    ErrorSetNode, ErrorValueNode, TryNode, CatchNode,
     DefaultAllocatorNode, UnsafeBlockNode, UncheckedNode, NoDefaultNode,
 )
 from .diagnostics import (
@@ -41,6 +42,8 @@ from . import dict_impl
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from . import allocators
 from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer, struct_display, SIZED_TYPES, is_sized, value_type, is_slice
+from .lang_types import is_fallible
+from . import lang_types
 from .builtin_funcs import resolve_builtin, is_range_call, BUILTINS
 from .runtime_lib import (
     RUNTIME_BUILDERS, FLOAT_TEXT_SIZE, PARSE_INVALID, PARSE_OVERFLOW, build_copy_fn, emit_new_list,
@@ -287,6 +290,7 @@ class CodeGenerator:
         self.loop_stack = []
         # خاتمه: لكل كتلة جارية في الدالة قيد التوليد (أو المستوى الأعلى) قائمة جملها المؤجَّلة
         self.defer_frames = []
+        self.yield_targets = []         # كتل «والا خ:» الجارية التي يُنتظر منها قيمة: (الموضع، النوع، العمق، كتلة الدمج)
         self.current_ret_type = None
         self.current_node = None
         self.dict_helpers = {}
@@ -1165,6 +1169,9 @@ class CodeGenerator:
                         else self.get_char_str_ptr(val) if vtype == "char"
                         else self.string_pool.get_global_string_ptr(b, "لاشيء"))
                 pieces.append((text, b.call(strlen, [text])))
+            elif vtype == "error":
+                text = b.call(self.error_name_fn(), [val])      # اسم الخطأ
+                pieces.append((text, b.call(strlen, [text])))
             else:
                 raise self.error(f"لا يمكن دمج النوع '{type_to_arabic(vtype)}' مع النصوص", node)
         total = I64(0)
@@ -1596,6 +1603,8 @@ class CodeGenerator:
             cmp_res = b.call(self.strcmp, [left_text, right_text])
             return b.icmp_signed(op, cmp_res, I32(0), name="strcmp_tmp"), "bool"
 
+        if left_type == right_type == "error" and op in ("==", "!="):
+            return b.icmp_unsigned(op, left_val, right_val, name="err_cmp"), "bool"
         if left_type == right_type and left_type in ("char", "bool") and op in (">", "<", ">=", "<=", "==", "!="):
             return b.icmp_unsigned(op, left_val, right_val, name="cmp_tmp"), "bool"
 
@@ -1894,6 +1903,115 @@ class CodeGenerator:
         self.record_user_site(node, func_data.get("module"))
         return self.call_value(llvm_func, arg_vals, ret_type)
 
+    # ---------------------------------------------------------------- الأخطاء (docs/errors-design.md)
+    def error_name_fn(self):
+        """i8* _error_name(i32): اسم الخطأ بالرقم (lang_types.ERROR_NAMES)، للطباعة ولرسالة «خطأ لم يُعالَج»."""
+        if getattr(self, "_error_name", None) is None:
+            fn = ir.Function(self.module, ir.FunctionType(I8P, [I32]), name="_meem_error_name")
+            fn.linkage = "internal"
+            entry = fn.append_basic_block("entry")
+            b = ir.IRBuilder(entry)
+            unknown_bb = fn.append_basic_block("unknown")
+            switch = b.switch(fn.args[0], unknown_bb)
+            for code, name in enumerate(lang_types.ERROR_NAMES, 1):
+                bb = fn.append_basic_block(f"err_{code}")
+                switch.add_case(I32(code), bb)
+                b.position_at_end(bb)
+                b.ret(self.string_pool.get_global_string_ptr(b, name))
+            b.position_at_end(unknown_bb)
+            b.ret(self.string_pool.get_global_string_ptr(b, "<خطأ مجهول>"))
+            self._error_name = fn
+        return self._error_name
+
+    def fail_current(self, code, node):
+        """
+        خروج بخطأ من الموضع الجاري: من دالة !م يُخزَّن الخطأ ناتجاً، وتُولَّد الخاتمات كلها (ومعها خاتمه_عند_خطأ)، ثم
+        الخروج. وفي المستوى الأعلى (البرنامج نفسه): الخاتمات ثم «خطأ لم يُعالَج» برمز 3.
+        """
+        ret = self.current_ret_type
+        if is_fallible(ret):
+            result_ty = get_llvm_type(ret)
+            self.builder.store(self.builder.insert_value(ir.Constant(result_ty, None), code, 0), self.frame.ret_slot)
+            self.emit_defers(0, on_error=True)
+            self.builder.branch(self.frame.exit_bb)
+            return
+        if ret is not None:
+            raise self.error("'جرّب' في دالة لا ترجع خطأ", node, kind=PHASE_INTERNAL)
+        self.emit_defers(0, on_error=True)
+        fn = self.error_name_fn()
+        self.emit_runtime_error_if(I1(1), node, "خطأ لم يُعالَج: %s", lambda: [self.builder.call(fn, [code])])
+        self.builder.unreachable()
+
+    def eval_try(self, node):
+        val, vtype = self.eval_expr(node.expr)
+        b = self.builder
+        code = b.extract_value(val, 0)
+        fail_bb = self.current_func.append_basic_block("try_fail")
+        ok_bb = self.current_func.append_basic_block("try_ok")
+        b.cbranch(b.icmp_unsigned("!=", code, I32(0)), fail_bb, ok_bb)
+        self.builder.position_at_end(fail_bb)
+        self.fail_current(code, node)
+        self.builder.position_at_end(ok_bb)
+        return self.success_value(val, vtype[1])
+
+    def success_value(self, val, inner):
+        """الناتج الناجح من قيمة !ن (المركّب في موضع مؤقت، كما تُمثَّل المركّبات)."""
+        if inner == "void":
+            return None, "void"
+        b = self.builder
+        value = b.extract_value(val, 1)
+        if self.is_aggregate(inner):
+            tmp = self.alloca(get_llvm_type(inner), name="ok_value")
+            b.store(value, tmp)
+            return tmp, inner
+        return value, inner
+
+    def eval_catch(self, node):
+        val, vtype = self.eval_expr(node.expr)
+        inner = vtype[1]
+        statement = getattr(node, "sem_statement", False)
+        needs_value = inner != "void" and not statement
+        b = self.builder
+        code = b.extract_value(val, 0)
+        slot = self.alloca(get_llvm_type(inner), name="catch_value") if needs_value else None
+        ok_bb = self.current_func.append_basic_block("catch_ok")
+        fail_bb = self.current_func.append_basic_block("catch_fail")
+        merge_bb = self.current_func.append_basic_block("catch_end")
+        b.cbranch(b.icmp_unsigned("!=", code, I32(0)), fail_bb, ok_bb)
+        b.position_at_end(ok_bb)
+        if slot is not None:
+            b.store(b.extract_value(val, 1), slot)
+        b.branch(merge_bb)
+        self.builder.position_at_end(fail_bb)
+        if node.body is None:
+            fallback, ftype = self.eval_expr(node.fallback)
+            if slot is not None:
+                self.store_typed(self.coerce(fallback, ftype, inner, node), inner, slot)
+            self.builder.branch(merge_bb)
+        else:
+            if self.symbol_table.contains_locally(node.name) if hasattr(self.symbol_table, "contains_locally") else False:
+                self.builder.store(code, self.symbol_table.get(node.name)["ptr"])
+            else:
+                self.declare_var(node.name, code, "error")
+            if needs_value:
+                self.yield_targets.append((slot, inner, len(self.defer_frames), merge_bb))
+            try:
+                self.execute_block(node.body)
+            finally:
+                if needs_value:
+                    self.yield_targets.pop()
+            if not self.builder.block.is_terminated:
+                if needs_value:
+                    self.builder.unreachable()      # المحلل أثبت أن كل مسار يعطي قيمة أو يقفز
+                else:
+                    self.builder.branch(merge_bb)
+        self.builder.position_at_end(merge_bb)
+        if slot is None:
+            return None, "void"
+        if self.is_aggregate(inner):
+            return slot, inner
+        return self.builder.load(slot), inner
+
     def call_value(self, callee, arg_vals, ret_type):
         """نداء دالة ميم (باسمها أو بمؤشرها): الهيكل والمصفوفة المرجَعان بالقيمة يُوضعان في موضع مؤقت."""
         call_res = self.builder.call(callee, arg_vals, tail="notail")
@@ -1962,6 +2080,10 @@ class CodeGenerator:
 
             if not self.builder.block.is_terminated:
                 if isinstance(llvm_ret_type, ir.VoidType):
+                    self.builder.branch(frame.exit_bb)
+                elif ret_type_info == ("fallible", "void"):
+                    # !فراغ بلغت نهايتها: نجاح
+                    self.builder.store(ir.Constant(llvm_ret_type, None), frame.ret_slot)
                     self.builder.branch(frame.exit_bb)
                 else:
                     # مسار وصل نهاية الدالة دون 'ارجع': خطأ تشغيل بدل إرجاع قيمة صفرية/مؤشر فارغ
@@ -2586,6 +2708,15 @@ class CodeGenerator:
         elif isinstance(node, DefaultAllocatorNode):
             return self.allocators().default_value(), "allocator"
 
+        elif isinstance(node, ErrorValueNode):
+            return I32(node.sem_error_code), "error"
+
+        elif isinstance(node, TryNode):
+            return self.eval_try(node)
+
+        elif isinstance(node, CatchNode):
+            return self.eval_catch(node)
+
         elif isinstance(node, VarNode):
             constant = getattr(node, "sem_allocator_const", None)
             if constant is not None:
@@ -2905,6 +3036,8 @@ class CodeGenerator:
             pfmt(f"<مخصص>{nl}")
         elif isinstance(val_type, tuple) and val_type[0] == "func":
             pfmt(f"%s{nl}", pool.get_global_string_ptr(b, "<داله>"))
+        elif val_type == "error":
+            pfmt(f"%s{nl}", b.call(self.error_name_fn(), [val]))
         elif is_pointer(val_type) or val_type == "rawptr":
             # العنوان لا يُطبع (غير حتمي) والطباعة لا تتبع المؤشر: نص ثابت
             is_null = b.icmp_unsigned("==", val, ir.Constant(val.type, None))
@@ -3057,19 +3190,24 @@ class CodeGenerator:
             result = None
             for stmt in stmts:
                 result = self.execute_statement(stmt)
-                if result in ("RETURN", "BREAK", "CONTINUE"):
+                if result in ("RETURN", "BREAK", "CONTINUE", "YIELD"):
                     break
-            if result not in ("RETURN", "BREAK", "CONTINUE") and not self.builder.block.is_terminated:
+            if result not in ("RETURN", "BREAK", "CONTINUE", "YIELD") and not self.builder.block.is_terminated:
                 self.emit_defers(len(self.defer_frames) - 1)
             return result
         finally:
             self.defer_frames.pop()
 
-    def emit_defers(self, down_to):
-        """يولّد المؤجَّل في الكتل الجارية من الأعمق حتى الكتلة رقم down_to (شاملة)، كلٌّ بعكس ترتيبه."""
+    def emit_defers(self, down_to, on_error=False):
+        """
+        يولّد المؤجَّل في الكتل الجارية من الأعمق حتى الكتلة رقم down_to (شاملة)، كلٌّ بعكس ترتيبه. خاتمه_عند_خطأ في المكدس
+        نفسه ولا تُولَّد إلا للخروج بخطأ (on_error).
+        """
         for pending in reversed(self.defer_frames[down_to:]):
-            for stmt in reversed(pending):
-                self.execute_statement(stmt)
+            for deferred in reversed(pending):
+                if deferred.on_error and not on_error:
+                    continue
+                self.execute_statement(deferred.stmt)
 
     def eval_condition(self, expr, what):
         cond_val, cond_type = self.eval_expr(expr)
@@ -3081,6 +3219,14 @@ class CodeGenerator:
         return cond_val
 
     def _execute_statement(self, node):
+        if getattr(node, "sem_yield", None) is not None and self.yield_targets:
+            # آخر سطر في مسار من كتلة «والا خ:»: قيمة البديل، ثم خاتمات الكتل حتى الكتلة نفسها، ثم الخروج منها
+            slot, inner, depth, merge_bb = self.yield_targets[-1]
+            val, vtype = self.eval_expr(node)
+            self.store_typed(self.coerce(val, vtype, inner, node), inner, slot)
+            self.emit_defers(depth)
+            self.builder.branch(merge_bb)
+            return "YIELD"
         if isinstance(node, BreakNode):
             if not self.loop_stack:
                 raise self.error("'توقف' خارج حلقة", node)
@@ -3114,6 +3260,25 @@ class CodeGenerator:
                 "compiled_versions": {}
             })
 
+        elif isinstance(node, ReturnNode) and is_fallible(self.current_ret_type):
+            ret = self.current_ret_type
+            result_ty = get_llvm_type(ret)
+            result = ir.Constant(result_ty, None)
+            failing = getattr(node, "sem_error_return", False)
+            if failing:
+                code, _ = self.eval_expr(node.value_expr)
+                result = self.builder.insert_value(result, code, 0)
+            elif node.value_expr is not None:
+                val, vtype = self.eval_expr(node.value_expr)
+                val = self.coerce(val, vtype, ret[1], node)
+                if self.is_aggregate(ret[1]):
+                    val = self.builder.load(val)
+                result = self.builder.insert_value(result, val, 1)
+            self.builder.store(result, self.frame.ret_slot)
+            self.emit_defers(0, on_error=failing)
+            self.builder.branch(self.frame.exit_bb)
+            return "RETURN"
+
         elif isinstance(node, ReturnNode):
             if self.current_ret_type is None:
                 raise self.error("'ارجع' خارج دالة", node)
@@ -3139,7 +3304,13 @@ class CodeGenerator:
             self.eval_expr(node)
 
         elif isinstance(node, DeferNode):
-            self.defer_frames[-1].append(node.stmt)
+            self.defer_frames[-1].append(node)
+
+        elif isinstance(node, ErrorSetNode):
+            pass                        # الأسماء رقّمها المحلل الدلالي (lang_types.ERROR_NAMES)
+
+        elif isinstance(node, (TryNode, CatchNode)):
+            self.eval_expr(node)
 
         elif isinstance(node, NoDefaultNode):
             pass                        # ترويسة يفحصها المحلل الدلالي وحده

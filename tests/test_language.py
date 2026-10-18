@@ -21,7 +21,7 @@ PROJECT_ROOT = os.path.dirname(PACKAGE_DIR)
 
 def is_word(text):
     """كلمة لغة محتملة: أحرف عربية (أو _) قد تفصلها مسافة، لا رسالة ولا رمز."""
-    if not text.strip() or len(text) > 12:
+    if not text.strip() or len(text) > 16:
         return False
     return all(ch == "_" or ch == " " or "؀" <= ch <= "ۿ" for ch in text)
 

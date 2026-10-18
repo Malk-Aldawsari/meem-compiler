@@ -28,7 +28,9 @@ from .lang_types import (
     is_kind_spec, is_concrete, spec_matches, index_assign_is_array_form, type_to_source, is_pointer,
     is_function_type,
     EXTERN_TYPES, SIZED_TYPES, SIZED_ALIASES, is_sized, is_slice, value_type, C_STRING,
+    is_fallible, STANDARD_ERRORS,
 )
+from . import lang_types
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
 from . import lowlevel              # noqa: F401  (يسجّل مدمجات الطبقة المنخفضة)
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
@@ -42,7 +44,7 @@ from .ast_nodes import (
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, DefaultAllocatorNode, UnsafeBlockNode,
     NoDefaultNode,
-    UncheckedNode
+    UncheckedNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode,
 )
 
 
@@ -260,6 +262,13 @@ class SemanticAnalyzer:
             if module_nodes and isinstance(module_nodes[0], NoDefaultNode):
                 self.no_default_keys.add(key)
                 self.no_default_headers.add(id(module_nodes[0]))
+        # أسماء الأخطاء (اخطاء:) في كل ملفات البرنامج: عامة، تُعرف قبل تحليل أي ملف (docs/errors-design.md)
+        lang_types.ERROR_NAMES[:] = list(STANDARD_ERRORS)
+        for n in all_nodes:
+            if isinstance(n, ErrorSetNode):
+                for name, _line, _col in n.names:
+                    if name not in lang_types.ERROR_NAMES:
+                        lang_types.ERROR_NAMES.append(name)
         # هياكل المستوى الأعلى المكتوبة أنواع حقولها كلها: يجوز لهيكل قبلها أن يذكرها عبر قائمة أو قاموس
         self.forward_structs = {
             n.struct_name for n in all_nodes
@@ -387,7 +396,10 @@ class SemanticAnalyzer:
     def analyze_statement(self, node):
         """يفحص جملة واحدة ويلتقط أخطاءها كي يستمر الفحص بعدها."""
         try:
-            if isinstance(node, PURE_EXPRESSION_NODES) or self.is_pure_builtin_call(node):
+            if isinstance(node, CatchNode):
+                node.sem_statement = True       # جملة وحدها: لا ناتج يُنتظر من كتلتها
+            if (isinstance(node, PURE_EXPRESSION_NODES) or self.is_pure_builtin_call(node)) \
+                    and not getattr(node, "sem_yield_candidate", False):
                 self.warn(
                     "هذا التعبير لا يؤدي أي عمل كجملة مستقلة",
                     node,
@@ -400,6 +412,8 @@ class SemanticAnalyzer:
                     self.raise_error("'بلا_فحص' تسبق إسناداً إلى عنصر: بلا_فحص حاوية[فهرس] = قيمة", node,
                                      length=len("بلا_فحص"))
             result = self.analyze(node)
+            if is_fallible(result):
+                self.fallible_misuse(node, result, discarded=True)
             if self.is_new_call(node):
                 self.warn(
                     "نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر", node,
@@ -600,6 +614,8 @@ class SemanticAnalyzer:
     def analyze_value(self, node):
         """يحلل تعبيراً يجب أن ينتج قيمة (أي ليس استدعاء دالة من نوع فراغ)."""
         t = self.analyze(node)
+        if is_fallible(t):
+            self.fallible_misuse(node, t)
         if t == "void":
             name = node.name if isinstance(node, FuncCallNode) else "الدالة"
             if isinstance(node, FuncCallNode) and resolve_builtin(name, self.current_scope):
@@ -615,6 +631,22 @@ class SemanticAnalyzer:
             )
         return t
 
+    def fallible_misuse(self, node, t, discarded=False):
+        """قيمة !ن في موضع لا يقبلها: خطأ ترجمة يقول ما يُكتب (docs/errors-design.md، القسم 4)."""
+        what = f"'{node.name}(...)'" if isinstance(node, FuncCallNode) else "هذا التعبير"
+        inner = type_to_arabic(t[1])
+        source = f"{node.name}(...)" if isinstance(node, FuncCallNode) else "التعبير"
+        if discarded:
+            message = f"نتيجة {what} من النوع '!{inner}' مهملة: قد يكون خطأً لم يُعالَج"
+        else:
+            message = f"{what} من النوع '!{inner}' (قد يفشل) ولا يُستعمل كأنه '{inner}'"
+        self.raise_error(
+            message, node,
+            hint=f"عالج الخطأ في موضعه:  جرّب {source}  (يمرّر الخطأ إلى مستدعي الدالة)   أو   {source} والا "
+                 f"{'قيمة_بديلة' if t[1] != 'void' else 'خ:  ثم كتلة'}   أو   {source} والا خ:  ثم كتلة تعالج «خ»",
+            length=len(node.name) if isinstance(node, FuncCallNode) else None,
+        )
+
     def resolve_declared(self, type_name, node, column=None):
         """
         يحوّل نوعاً مكتوباً في الكود إلى النوع الداخلي. النتيجة نوع كامل (عدد، قائمة[عدد]) أو
@@ -623,6 +655,25 @@ class SemanticAnalyzer:
         """
         column = getattr(type_name, "column", None) or column
         args = getattr(type_name, "args", ())
+        if getattr(type_name, "fallible", False):
+            if not getattr(self, "allow_fallible_type", False):
+                self.raise_error(
+                    f"النوع '{type_name}' نوع إرجاع دالة فقط", node,
+                    hint="قيمة !ن لا تُخزَّن: عالجها حيث تُستدعى الدالة بـ جرّب أو والا. واكتب نوع المتغير بلا '!'.",
+                    length=len(str(type_name)), column=column,
+                )
+            self.allow_fallible_type = False
+            try:
+                inner = self.resolve_declared(args[0], node, column)
+            finally:
+                self.allow_fallible_type = True
+            if inner in ("none", "error") or is_fallible(inner) or not is_concrete(inner):
+                self.raise_error(
+                    f"نوع الإرجاع '{type_name}' غير صالح", node,
+                    hint="بعد '!' نوع كامل أو فراغ: !عدد   !نص   !قائمة[نص]   !فراغ",
+                    length=len(str(type_name)), column=column,
+                )
+            return ("fallible", inner)
         if args:
             return self.resolve_container_type(type_name, node, column)
         if type_name == "نص_سي":
@@ -2410,7 +2461,11 @@ class SemanticAnalyzer:
         ret_type = UNKNOWN
         try:
             rcol = getattr(node.return_type, "column", None) or self.return_type_column(node)
-            spec = self.resolve_declared(node.return_type, node, column=rcol)
+            self.allow_fallible_type = True
+            try:
+                spec = self.resolve_declared(node.return_type, node, column=rcol)
+            finally:
+                self.allow_fallible_type = False
             if spec == "none":
                 self.raise_error(
                     "نوع الإرجاع 'لاشيء' غير مدعوم؛ استخدم 'فراغ' للدوال التي لا تُرجع قيمة", node,
@@ -2430,7 +2485,7 @@ class SemanticAnalyzer:
         scope.define_function(node.name, info)
         self.function_infos.append(info)
 
-        if ret_type not in ("void", UNKNOWN) and not self.always_returns(node.body):
+        if ret_type not in ("void", UNKNOWN, ("fallible", "void")) and not self.always_returns(node.body):
             self.warn(
                 f"الدالة '{node.name}' قد تنتهي دون إرجاع قيمة",
                 node,
@@ -2571,6 +2626,12 @@ class SemanticAnalyzer:
         إسنادها لا يُعدّ إسناداً في هذا الموضع (لا يحدث إلا عند الخروج).
         """
         stmt = node.stmt
+        if node.on_error and self.current_func is not None and not is_fallible(self.current_func["ret_type"]) \
+                and self.current_func["ret_type"] != UNKNOWN:
+            self.raise_error(
+                f"'خاتمه_عند_خطأ' في الدالة '{self.current_func['name']}' التي لا ترجع خطأ", node,
+                length=len("خاتمه_عند_خطأ"),
+                hint="لا تخرج هذه الدالة بخطأ أبداً؛ استعمل خاتمه، أو اجعل نوع إرجاعها !نوع.")
         if isinstance(stmt, AssignNode) and self.current_scope.lookup(stmt.var_name) is None:
             self.raise_error(
                 f"المتغير '{stmt.var_name}' غير معرّف: الإسناد في 'خاتمه' لا يعرّف متغيراً جديداً", stmt,
@@ -2603,6 +2664,8 @@ class SemanticAnalyzer:
                 hint="لإنهاء البرنامج يكفي أن تنتهي الجمل؛ 'ارجع' خاصة بالدوال.", length=len("ارجع"),
             )
         ret = func["ret_type"]
+        if is_fallible(ret):
+            return self.fallible_return(func, ret, node)
         if (isinstance(node.value_expr, VarNode) and self.deferred_mention(node.value_expr.name)
                 and self.refers_to_memory(node.value_expr.name)):
             self.warn(
@@ -2642,6 +2705,155 @@ class SemanticAnalyzer:
         )
         node.sem_ret_type = ret
         return None
+
+    def fallible_return(self, func, ret, node):
+        """ارجع في دالة !ن: بخطأ (ارجع خطأ.اسم)، أو بقيمة من ن، أو وحدها في !فراغ."""
+        inner = ret[1]
+        node.sem_ret_type = ret
+        node.sem_error_return = False
+        if node.value_expr is None:
+            if inner not in ("void", UNKNOWN):
+                self.raise_error(
+                    f"الدالة '{func['name']}' ترجع '!{type_to_arabic(inner)}': ارجع قيمة أو خطأ", node,
+                    hint="اكتب:  ارجع القيمة   أو   ارجع خطأ.اسم", length=len("ارجع"))
+            return None
+        vt = self.analyze_expected(node.value_expr, inner if inner not in ("void", UNKNOWN) else None)
+        if vt == "error":
+            node.sem_error_return = True
+            return None
+        if inner == "void":
+            self.raise_error(
+                f"الدالة '{func['name']}' ترجع '!فراغ': ارجع وحدها أو ارجع خطأ.اسم", node.value_expr,
+                hint="احذف القيمة بعد 'ارجع'، أو غيّر نوع الإرجاع (!عدد مثلاً).")
+        if UNKNOWN not in (inner, vt):
+            if isinstance(inner, tuple) and not is_pointer(inner):
+                if not spec_matches(inner, vt):
+                    self.raise_error(
+                        f"نوع القيمة المرجعة '{type_to_arabic(vt)}' لا يطابق '{type_to_arabic(inner)}' في نوع الإرجاع "
+                        f"'!{type_to_arabic(inner)}' للدالة '{func['name']}'", node.value_expr)
+            else:
+                self.check_assignable(
+                    inner, vt, node.value_expr,
+                    f"نوع القيمة المرجعة '{type_to_arabic(vt)}' لا يطابق '{type_to_arabic(inner)}' في نوع الإرجاع "
+                    f"'!{type_to_arabic(inner)}' للدالة '{func['name']}'")
+        return None
+
+    # ---------------------------------------------------------------- الأخطاء (docs/errors-design.md)
+    def visit_ErrorSetNode(self, node):
+        if self.current_func is not None:
+            self.raise_error("'اخطاء:' في المستوى الأعلى من الملف فقط", node, length=len("اخطاء"))
+        seen = set()
+        for name, line, column in node.names:
+            at = ErrorValueNode(name, line=line, column=column)
+            if name in STANDARD_ERRORS:
+                self.report(f"الخطأ '{name}' من المجموعة القياسية: لا يُعرَّف", at, length=len(name),
+                            hint="استعمله مباشرة: خطأ." + name)
+            elif name in seen:
+                self.report(f"الخطأ '{name}' مكرر في 'اخطاء:'", at, length=len(name))
+            seen.add(name)
+        return None
+
+    def visit_ErrorValueNode(self, node):
+        if node.name not in lang_types.ERROR_NAMES:
+            self.raise_error(
+                f"الخطأ '{node.name}' غير معرَّف", node, length=len("خطأ.") + len(node.name),
+                hint=did_you_mean(node.name, lang_types.ERROR_NAMES,
+                                  extra="عرّف أخطاء البرنامج في كتلة:  اخطاء:  ثم اسم في كل سطر"),
+            )
+        node.sem_error_code = lang_types.ERROR_NAMES.index(node.name) + 1
+        return "error"
+
+    def visit_TryNode(self, node):
+        t = self.analyze(node.expr)
+        func = self.current_func
+        if func is not None and not is_fallible(func["ret_type"]) and func["ret_type"] != UNKNOWN:
+            self.raise_error(
+                f"'جرّب' في الدالة '{func['name']}' التي لا ترجع خطأ (نوعها '{type_to_arabic(func['ret_type'])}')",
+                node, length=len("جرّب"),
+                hint=f"اجعل نوع إرجاعها '!{type_to_arabic(func['ret_type'])}' كي يمرّ الخطأ إلى مستدعيها، أو عالجه هنا "
+                     "بـ والا: التعبير والا قيمة_بديلة",
+            )
+        if t == UNKNOWN:
+            return UNKNOWN
+        if not is_fallible(t):
+            self.raise_error(f"'جرّب' على تعبير لا يفشل (نوعه '{type_to_arabic(t)}')", node, length=len("جرّب"),
+                             hint="احذف 'جرّب': جرّب للتعابير من النوع !ن وحدها.")
+        return t[1]
+
+    def visit_CatchNode(self, node):
+        t = self.analyze(node.expr)
+        if t != UNKNOWN and not is_fallible(t):
+            self.raise_error(f"'والا' بعد تعبير لا يفشل (نوعه '{type_to_arabic(t)}')", node, length=len("والا"),
+                             hint="احذف 'والا' وما بعدها: والا للتعابير من النوع !ن وحدها.")
+        inner = t[1] if is_fallible(t) else UNKNOWN
+        node.sem_inner = inner
+        if node.body is None:
+            if inner == "void":
+                self.raise_error("'والا قيمة' على تعبير '!فراغ' لا ناتج له", node, length=len("والا"),
+                                 hint="عالجه بكتلة:  التعبير والا خ:  ثم ما يُفعل عند الخطأ")
+            ft = self.analyze_expected(node.fallback, inner if inner != UNKNOWN else None)
+            if UNKNOWN not in (inner, ft):
+                self.check_assignable(inner, ft, node.fallback,
+                                      f"القيمة البديلة من النوع '{type_to_arabic(ft)}' والتعبير يرجع "
+                                      f"'{type_to_arabic(inner)}' عند النجاح")
+            return inner
+        existing = self.current_scope.lookup(node.name)
+        if existing is not None and existing.type not in ("error", UNKNOWN):
+            self.raise_error(f"'{node.name}' متغير من النوع '{type_to_arabic(existing.type)}': لا يحمل الخطأ",
+                             node, hint="اختر اسماً آخر للخطأ بعد 'والا'.")
+        if existing is None:
+            self.current_scope.define(node.name, Symbol(node.name, "error"))
+        self.assigned.add(node.name)
+        needs_value = not getattr(node, "sem_statement", False) and inner not in ("void", UNKNOWN)
+        if needs_value:
+            self.mark_yield_candidates(node.body)
+        self.analyze_block(node.body)
+        if needs_value and not self.yields_on_every_path(node.body, inner):
+            self.raise_error(
+                f"كتلة 'والا' يُنتظر منها قيمة من النوع '{type_to_arabic(inner)}'", node, length=len("والا"),
+                hint="اجعل آخر سطر في كل مسار من الكتلة القيمة البديلة (أو ارجع أو توقف أو تجاوز). مثال:\n"
+                     "    ن = عدد(نص_ما) والا خ:\n        اطبع(\"ليس عدداً\")\n        0",
+            )
+        return inner
+
+    @staticmethod
+    def _branches(stmt):
+        if isinstance(stmt, IfNode):
+            return [stmt.body, stmt.else_body]
+        if isinstance(stmt, SwitchNode):
+            return [c.body for c in stmt.cases]
+        return None
+
+    def mark_yield_candidates(self, stmts):
+        """آخر سطر في كل مسار قد يكون قيمة البديل: لا يُحذَّر منه «لا يؤدي عملاً»."""
+        if not stmts:
+            return
+        last = stmts[-1]
+        last.sem_yield_candidate = True
+        for branch in self._branches(last) or ():
+            self.mark_yield_candidates(branch)
+
+    def yields_on_every_path(self, stmts, inner):
+        """كل مسار ينتهي بقفز أو بتعبير من نوع inner (يُعلَّم sem_yield ليولّده المولّد قيمةً للبديل)."""
+        if not stmts:
+            return False
+        last = stmts[-1]
+        if isinstance(last, (ReturnNode, BreakNode, ContinueNode)) or (
+                isinstance(last, FuncCallNode) and last.name == "خطا_قاتل"):
+            return True
+        if isinstance(last, IfNode):
+            return bool(last.else_body) and all(self.yields_on_every_path(b, inner) for b in self._branches(last))
+        if isinstance(last, SwitchNode):
+            return any(c.is_default for c in last.cases) and all(
+                self.yields_on_every_path(b, inner) for b in self._branches(last))
+        vt = getattr(last, "sem_type", None)
+        if vt is None or vt == "void" or isinstance(last, (AssignNode, AugAssignNode, CatchNode)):
+            return False
+        if vt != UNKNOWN and not is_assignable(inner, vt) and not spec_matches(inner, vt):
+            self.raise_error(f"قيمة البديل من النوع '{type_to_arabic(vt)}' والتعبير يرجع '{type_to_arabic(inner)}'",
+                             last)
+        last.sem_yield = inner
+        return True
 
     def check_container_return(self, func, spec, vt, node):
         """دالة معلنة بإرجاع حاوية/هيكل: نوعها الدقيق يُحدَّد من أول 'ارجع' ويجب أن يتفق الباقي معه."""
@@ -2837,6 +3049,8 @@ class SemanticAnalyzer:
     def analyze_joined_arg(self, call, arg, position):
         """وسيط لدالة مدمجة تدمج وسائطها (اطبع، اقرأ): خطؤه يذكر رقم الوسيط."""
         t = self.analyze(arg)
+        if is_fallible(t):
+            self.fallible_misuse(arg, t)
         if t == "void":
             fname = arg.name if isinstance(arg, FuncCallNode) else None
             what = f"الدالة '{fname}' من نوع 'فراغ' ولا تُرجع قيمة" if fname else "هذا التعبير لا يُنتج قيمة"
@@ -2955,6 +3169,9 @@ class SemanticAnalyzer:
         if fnode.unsafe:
             self.require_unsafe(f"أخذ الدالة الخطرة '{name}' قيمة", node, length=len(name))
         specs, ret = tuple(info["param_specs"]), info["ret_type"]
+        if is_fallible(ret):
+            self.raise_error(f"الدالة '{name}' ترجع '{type_to_arabic(ret)}': مؤشر دالة ترجع خطأ غير مدعوم بعد", node,
+                             length=len(name), hint="غلّفها بدالة تعالج الخطأ (والا) وخذ تلك قيمة.")
         if UNKNOWN in specs or ret == UNKNOWN:
             return UNKNOWN
         if not all(is_concrete(t) for t in specs) or not is_concrete(ret):

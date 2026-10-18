@@ -73,6 +73,10 @@ def get_llvm_type(vtype):
             # (أو فارغ لذاكرة من C): وضع الكشف يعرف به إن حُرّرت الكتلة؛ ولا يُقرأ في الوضع العادي.
             return ir.LiteralStructType([get_llvm_type(vtype[1]).as_pointer(), ir.IntType(64),
                                          ir.IntType(8).as_pointer()])
+        if kind == 'fallible':
+            # !ن: { رقم الخطأ i32 (0 نجاح)، القيمة } بالقيمة؛ و!فراغ { رقم الخطأ } وحده
+            inner = [] if vtype[1] == 'void' else [get_llvm_type(vtype[1])]
+            return ir.LiteralStructType([ir.IntType(32)] + inner)
         if kind == 'func':
             # مؤشر دالة ميم: بتوقيع نسختها (الهياكل والمصفوفات والشرائح معاملاتٍ بمؤشر، كما في codegen.param_llvm_type)
             params = [get_llvm_type(p).as_pointer() if isinstance(p, tuple) and p[0] in ('array', 'struct', 'slice')
@@ -100,6 +104,8 @@ def get_llvm_type(vtype):
         return ir.PointerType(ir.IntType(8))
     elif vtype == 'rawptr':
         return ir.PointerType(ir.IntType(8))        # مؤشر C خام (void *): معتم، لا يُفك
+    elif vtype == 'error':
+        return ir.IntType(32)                       # رقم الخطأ (lang_types.ERROR_NAMES)
     elif vtype == 'allocator':
         return ir.PointerType(ir.IntType(8))        # مقبض مخصص: مؤشر إلى حالته (allocators.STATE)
     elif vtype == 'void':

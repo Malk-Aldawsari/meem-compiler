@@ -13,7 +13,7 @@ from .ast_nodes import (
     GlobalDeclNode, ImportNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, UnsafeBlockNode, UncheckedNode,
-    NoDefaultNode,
+    NoDefaultNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode,
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
 from .builtin_funcs import BUILTINS, is_keyword_builtin
@@ -32,7 +32,8 @@ TOKEN_TYPE_DESC = {
 }
 
 # الجمل المركبة (تنتهي بكتلة) — لا يُفحص ما بعدها على نفس السطر
-COMPOUND_STATEMENTS = (FuncDefNode, StructDefNode, IfNode, SwitchNode, WhileNode, ForInNode, UnsafeBlockNode)
+COMPOUND_STATEMENTS = (FuncDefNode, StructDefNode, IfNode, SwitchNode, WhileNode, ForInNode, UnsafeBlockNode,
+                       ErrorSetNode)
 # ما يُكتب بعد «خاتمه»: استدعاء أو إسناد (لا جملة تحكم ولا تعريف ولا خاتمه أخرى)
 DEFERRABLE_STATEMENTS = (FuncCallNode, AssignNode, AugAssignNode, IndexAssignNode, SetFieldNode, DerefAssignNode)
 
@@ -50,6 +51,7 @@ class Parser:
         self.errors = []
         self.expression_depth = 0
         self.block_depth = 0
+        self.ended_with_block = False   # جملة انتهت بكتلة «والا اسم:» (لا سطر جديد ينتظر بعدها)
         self.enclosing_function = None      # اسم الدالة التي يُحلَّل جسمها الآن
 
     # ---------------------------------------------------------------- أدوات
@@ -134,6 +136,11 @@ class Parser:
         نوع مكتوب: اسم (عدد، نقطة) أو حاوية بأنواع عناصرها:
             قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]   قائمة[قائمة[كسر]]
         """
+        if self.is_op("!"):
+            # !ن: نوع إرجاع دالة قد تفشل (المحلل الدلالي يقصره على نوع الإرجاع)
+            bang = self.consume(TOKEN_OP, "!")
+            inner = self.parse_type(what, hint)
+            return TypeExpr("!", [inner], line=bang.line, column=bang.column, fallible=True)
         name_tok = self.consume(TOKEN_IDENT, what=what, hint=hint)
         if name_tok.value == "داله" and self.is_op("("):
             # نوع الدالة: داله(نوع, ...) نوع_الإرجاع  (مؤشر دالة)
@@ -305,8 +312,9 @@ class Parser:
         tok = self.peek()
         if not tok:
             return None
+        self.ended_with_block = False
         node = self._parse_statement()
-        if node is not None and not isinstance(node, COMPOUND_STATEMENTS):
+        if node is not None and not isinstance(node, COMPOUND_STATEMENTS) and not self.ended_with_block:
             nxt = self.peek()
             if nxt is not None and nxt.type not in (TOKEN_NEWLINE, TOKEN_DEDENT):
                 raise self.error(
@@ -459,6 +467,33 @@ class Parser:
                 self.enclosing_function = None
             return FuncDefNode(func_name_tok.value, params, ret_type, body, line=t_func.line, column=t_func.column)
 
+        # اخطاء:  ثم اسم خطأ في كل سطر (كلمة سياقية: اسم عادي إلا وبعدها ':' وحدها)
+        if tok.type == TOKEN_IDENT and tok.value == "اخطاء":
+            nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+            after_colon = self.tokens[self.pos + 2] if self.pos + 2 < len(self.tokens) else None
+            if (nxt is not None and nxt.type == TOKEN_PUNCT and nxt.value == ":"
+                    and (after_colon is None or after_colon.type == TOKEN_NEWLINE)):
+                t_set = self.consume(TOKEN_IDENT, "اخطاء")
+                self.consume(TOKEN_PUNCT, ":")
+                set_hint = "الصيغة:  اخطاء:  ثم اسم خطأ في كل سطر بمسافة بادئة"
+                self.skip_newlines()
+                names = []
+                if not (self.peek() and self.peek().type == TOKEN_INDENT):
+                    raise self.error("'اخطاء:' بحاجة إلى اسم خطأ واحد على الأقل في سطر تالٍ", t_set, hint=set_hint)
+                self.consume(TOKEN_INDENT)
+                while self.peek() and self.peek().type != TOKEN_DEDENT:
+                    if self.peek().type == TOKEN_NEWLINE:
+                        self.pos += 1
+                        continue
+                    name_tok = self.consume(TOKEN_IDENT, what="اسم خطأ", hint=set_hint)
+                    names.append((name_tok.value, name_tok.line, name_tok.column))
+                    end = self.peek()
+                    if end is not None and end.type not in (TOKEN_NEWLINE, TOKEN_DEDENT):
+                        raise self.error("اسم خطأ واحد في كل سطر", end, hint=set_hint)
+                if self.peek() and self.peek().type == TOKEN_DEDENT:
+                    self.consume(TOKEN_DEDENT)
+                return ErrorSetNode(names, line=t_set.line, column=t_set.column)
+
         # بلا_افتراضي وحدها في سطر: ترويسة الوحدة (كلمة سياقية: اسم عادي في غير هذه الصيغة)
         if tok.type == TOKEN_IDENT and tok.value == "بلا_افتراضي":
             nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
@@ -467,8 +502,8 @@ class Parser:
                 return NoDefaultNode(line=t_mode.line, column=t_mode.column)
 
         # خاتمه جملة: استدعاء أو إسناد يُؤجَّل إلى الخروج من الكتلة
-        if tok.type == TOKEN_IDENT and tok.value == "خاتمه":
-            t_defer = self.consume(TOKEN_IDENT, "خاتمه")
+        if tok.type == TOKEN_IDENT and tok.value in ("خاتمه", "خاتمه_عند_خطأ"):
+            t_defer = self.consume(TOKEN_IDENT, tok.value)
             defer_hint = "الصيغة:  خاتمه حرر(م)   أو   خاتمه س = 0   (جملة واحدة على السطر نفسه)"
             nxt = self.peek()
             if nxt is None or nxt.type in (TOKEN_NEWLINE, TOKEN_DEDENT):
@@ -476,7 +511,7 @@ class Parser:
             stmt = self._parse_statement()
             if not isinstance(stmt, DEFERRABLE_STATEMENTS):
                 raise self.error("بعد 'خاتمه' جملة بسيطة واحدة: استدعاء دالة أو إسناد", t_defer, hint=defer_hint)
-            return DeferNode(stmt, line=t_defer.line, column=t_defer.column)
+            return DeferNode(stmt, line=t_defer.line, column=t_defer.column, on_error=t_defer.value == "خاتمه_عند_خطأ")
 
         # أمر الإرجاع
         if tok.type == TOKEN_IDENT and tok.value == "ارجع":
@@ -626,6 +661,12 @@ class Parser:
         expr = self.parse_expression()
 
         # تعريف بنوع صريح:  الاسم النوع = القيمة   (النوع قد يكون قائمة[عدد] ونحوه)
+        if isinstance(expr, VarNode) and self.is_op("!"):
+            # الاسم !ن = قيمة: يُقرأ تعريفاً بنوع كي يقول المحلل الدلالي إن !ن نوع إرجاع فقط
+            declared = self.parse_type(f"نوع المتغير '{expr.name}'")
+            self.consume(TOKEN_PUNCT, "=", hint=f"الصيغة: {expr.name} {declared} = القيمة")
+            val_expr = self.parse_expression()
+            return AssignNode(expr.name, val_expr, expected_type=declared, line=expr.line, column=expr.column)
         if isinstance(expr, VarNode) and self.peek() and self.peek().type == TOKEN_IDENT:
             after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
             fn_type = self.peek().value == "داله" and after is not None and after.type == TOKEN_OP and after.value == "("
@@ -701,9 +742,32 @@ class Parser:
         try:
             if self.expression_depth > MAX_EXPRESSION_DEPTH:
                 raise self.too_complex(self.peek())
-            return self.parse_logical_or()
+            expr = self.parse_logical_or()
+            if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "والا":
+                expr = self.parse_catch(expr)
+            return expr
         finally:
             self.expression_depth -= 1
+
+    def parse_catch(self, expr):
+        """تعبير والا قيمة   أو   تعبير والا اسم:  ثم كتلة (آخر الجملة)."""
+        t_else = self.consume(TOKEN_IDENT, "والا")
+        catch_hint = "الصيغة:  تعبير والا قيمة_بديلة   أو   تعبير والا خ:  ثم كتلة فيها الخطأ «خ»"
+        nxt = self.peek()
+        after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+        if (nxt is not None and nxt.type == TOKEN_IDENT and after is not None and after.type == TOKEN_PUNCT
+                and after.value == ":"):
+            name_tok = self.consume(TOKEN_IDENT)
+            self.consume(TOKEN_PUNCT, ":")
+            body = self.parse_block("كتلة 'والا'")
+            self.ended_with_block = True
+            return CatchNode(expr, name=name_tok.value, body=body, line=t_else.line, column=t_else.column)
+        if nxt is None or nxt.type in (TOKEN_NEWLINE, TOKEN_DEDENT):
+            raise self.error("متوقع قيمة بديلة أو «اسم:» بعد 'والا'", t_else, hint=catch_hint)
+        fallback = self.parse_logical_or()
+        if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "والا":
+            raise self.error("'والا' لا تتسلسل: عالج الخطأ مرة واحدة", self.peek(), hint=catch_hint)
+        return CatchNode(expr, fallback=fallback, line=t_else.line, column=t_else.column)
 
     def parse_logical_or(self):
         left = self.parse_logical_and()
@@ -768,6 +832,13 @@ class Parser:
 
     def parse_unary(self):
         tok = self.peek()
+        if tok and tok.type == TOKEN_IDENT and tok.value in ("جرّب", "جرب"):
+            t_try = self.consume(TOKEN_IDENT)
+            nxt = self.peek()
+            if nxt is None or nxt.type in (TOKEN_NEWLINE, TOKEN_DEDENT):
+                raise self.error(f"متوقع تعبير بعد '{t_try.value}'", t_try,
+                                 hint="الصيغة:  جرّب ف(...)   (تعبير نوعه !ن)")
+            return TryNode(self.parse_unary(), line=t_try.line, column=t_try.column)
         if tok and tok.type == TOKEN_IDENT and tok.value == "بلا_فحص":
             nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
             if nxt is not None and nxt.type == TOKEN_IDENT:
@@ -826,6 +897,14 @@ class Parser:
             raise self.error("انتهى الملف قبل اكتمال التعبير: متوقع قيمة أو تعبير")
 
         base_node = None
+
+        after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+        if tok.type == TOKEN_IDENT and tok.value == "خطأ" and after is not None and after.type == TOKEN_PUNCT \
+                and after.value == ".":
+            t_err = self.consume(TOKEN_IDENT, "خطأ")
+            self.consume(TOKEN_PUNCT, ".")
+            name_tok = self.consume(TOKEN_IDENT, what="اسم الخطأ بعد 'خطأ.'", hint="مثال: خطأ.غير_موجود")
+            return ErrorValueNode(name_tok.value, line=t_err.line, column=t_err.column)
 
         if tok.type == TOKEN_PUNCT and tok.value == "[":
             start_tok = self.consume(TOKEN_PUNCT, "[")

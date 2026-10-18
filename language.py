@@ -38,7 +38,9 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.7.0 (المرحلة 2): الطبقة المنخفضة
             "unsafe", "no-unsafe", "low-level", "bit-operators", "no-default-allocator",
             # بعد 0.7.0: طبقة C (القرار 5)
-            "c-struct", "c-string", "function-pointer")
+            "c-struct", "c-string", "function-pointer",
+            # بعد 0.7.0: معالجة الأخطاء (docs/errors-design.md)
+            "error-handling")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في
@@ -54,6 +56,7 @@ KEYWORD_ROLES = {
     "داله": "function_definition", "هيكل": "struct_definition", "هيكل_سي": "c_struct_definition", "معبّأ": "packed_modifier", "ثابت": "constant_declaration",
     "عام": "global_declaration", "استورد": "import", "باسم": "alias", "خاص": "private_modifier",
     "خارجي": "extern_declaration", "و": "and", "او": "or",
+    "جرّب": "try", "والا": "catch", "خاتمه_عند_خطأ": "errdefer", "خطأ": "error_value", "اخطاء": "error_set",
 }
 COMPOUND_ROLES = {"غير ذلك": "else", "غير ذلك اذا": "else_if"}
 
@@ -82,6 +85,15 @@ KEYWORDS = [
     Keyword("ارجع", "jump", "إرجاع قيمة من الدالة:  ارجع القيمة"),
     Keyword("خاتمه", "jump",
             "تأجيل استدعاء أو إسناد إلى الخروج من الكتلة (نهايتها أو ارجع أو توقف أو تجاوز):  خاتمه حرر(م)"),
+    Keyword("جرّب", "jump", "يمرّر خطأ تعبير !ن إلى مستدعي الدالة، وإلا ناتجه الناجح:  س = جرّب ف(...)",
+            aliases=("جرب",)),
+    Keyword("والا", "control",
+            "يعالج خطأ تعبير !ن:  ف(...) والا قيمة_بديلة   أو   ف(...) والا خ:  ثم كتلة فيها الخطأ «خ»"),
+    Keyword("خاتمه_عند_خطأ", "jump",
+            "مثل خاتمه، ولا تُنفَّذ إلا إن خرجت الدالة بخطأ:  خاتمه_عند_خطأ حرر(م)"),
+    Keyword("خطأ", "declaration", "قيمة خطأ:  خطأ.غير_موجود   (ونوع المتغير الذي يحمل خطأً)"),
+    Keyword("اخطاء", "declaration", "تعريف أخطاء البرنامج:  اخطاء:  ثم اسم خطأ في كل سطر", opens_block=True,
+            contextual=True),
     Keyword("بلا_فحص", "control", "داخل خطر: فهرسة بلا فحص حدود، وكتابة تُقطع بلا فحص مدى:  بلا_فحص ك[ف] = قيمة",
             contextual=True),
     Keyword("بلا_افتراضي", "declaration",

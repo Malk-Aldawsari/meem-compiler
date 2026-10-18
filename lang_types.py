@@ -30,6 +30,7 @@ ARABIC_TYPES = {
     "مؤشر_خام": "rawptr",
     "مخصص": "allocator",        # 0.7.0: مقبض مخصص (allocators.py)
     "شريحة": "slice",
+    "خطأ": "error",             # بعد 0.7.0: قيمة خطأ (docs/errors-design.md)
 }
 
 # أنواع عناصر بحجم ثابت (الطبقة المنخفضة، docs/low-level.md): تُكتب نوعَ عنصر في مؤشر[...] و شريحة[...] فقط.
@@ -91,6 +92,21 @@ EXTERN_C_NAMES = {
 
 INTERNAL_TO_ARABIC = {v: k for k, v in ARABIC_TYPES.items()}
 
+# مجموعة الأخطاء القياسية (docs/errors-design.md، القسم 3): رقم الخطأ موضعه فيها + 1 (0 النجاح). أخطاء البرنامج
+# (اخطاء:) تُرقَّم بعدها؛ يملأ ERROR_NAMES المحلل الدلالي لكل ترجمة، ويقرؤه المولّد لطباعة الاسم.
+STANDARD_ERRORS = ("غير_موجود", "ممنوع", "موجود", "ليس_ملفا", "ليس_مجلدا", "ليس_نصا", "كبير_جدا", "صيغة_خاطئة",
+                   "خارج_المدى", "لا_ذاكرة", "فشل_النظام")
+ERROR_NAMES = list(STANDARD_ERRORS)
+
+
+def error_code(name):
+    return ERROR_NAMES.index(name) + 1
+
+
+def is_fallible(t):
+    """!ن: ("fallible", ن)."""
+    return isinstance(t, tuple) and bool(t) and t[0] == "fallible"
+
 # نوع خاص يُعطى للتعابير التي فشل فحصها؛ يمنع تكرار الأخطاء المتسلسلة
 UNKNOWN = "<unknown>"
 
@@ -143,6 +159,8 @@ def type_to_arabic(t):
             return t[1]
         if t[0] == "func":
             return f"داله({', '.join(type_to_arabic(p) for p in t[1])}) {type_to_arabic(t[2])}"
+        if t[0] == "fallible":
+            return f"!{type_to_arabic(t[1])}"
         if t[0] == "kind":
             if t[1] == "struct":
                 return f"هيكل {struct_display(t[2])}"
@@ -194,6 +212,9 @@ def type_to_source(t):
             return struct_display(t[1])
         if t[0] == "kind":
             return struct_display(t[2]) if t[1] == "struct" else INTERNAL_TO_ARABIC.get(t[1])
+        if t[0] == "fallible":
+            inner = type_to_source(t[1])
+            return f"!{inner}" if inner else None
         if t[0] == "func":
             params = [type_to_source(p) for p in t[1]]
             ret = type_to_source(t[2])
@@ -219,6 +240,8 @@ def is_concrete(t):
         return all(is_concrete(x) for x in t[1:] if not isinstance(x, int))
     if is_function_type(t):
         return all(is_concrete(p) for p in t[1]) and is_concrete(t[2])
+    if is_fallible(t):
+        return is_concrete(t[1])
     return True
 
 

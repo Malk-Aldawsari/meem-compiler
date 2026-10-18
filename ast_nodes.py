@@ -14,14 +14,17 @@ class TypeExpr(str):
       base : الاسم قبل الأقواس (قائمة)
       args : وسائط النوع، كل منها TypeExpr أو عدد صحيح (حجم المصفوفة)
     """
-    def __new__(cls, base, args=(), line=0, column=0, qualifier=None, function=False):
-        if function:
+    def __new__(cls, base, args=(), line=0, column=0, qualifier=None, function=False, fallible=False):
+        if fallible:
+            text = f"!{args[0]}"                # !ن: نوع إرجاع دالة قد تفشل (docs/errors-design.md)
+        elif function:
             # نوع الدالة: داله(عدد, نص) كسر — الوسائط أنواع المعاملات ثم نوع الإرجاع
             text = f"{base}({', '.join(str(a) for a in args[:-1])}) {args[-1]}"
         else:
             text = base if not args else f"{base}[{', '.join(str(a) for a in args)}]"
         self = super().__new__(cls, text)
         self.function = function
+        self.fallible = fallible
         self.base = base
         self.qualifier = qualifier      # الوحدة في نوع مؤهَّل (مكتبه.نقطة)؛ يحلّه محمِّل الوحدات
         self.args = tuple(args)
@@ -291,10 +294,48 @@ class DefaultAllocatorNode(ASTNode):
 
 
 class DeferNode(ASTNode):
-    """خاتمه جملة: استدعاء أو إسناد يُؤجَّل إلى الخروج من الكتلة (نهايتها، أو ارجع وتوقف وتجاوز)، بعكس الترتيب."""
-    def __init__(self, stmt, line=0, column=0):
+    """
+    خاتمه جملة: استدعاء أو إسناد يُؤجَّل إلى الخروج من الكتلة (نهايتها، أو ارجع وتوقف وتجاوز)، بعكس الترتيب.
+    on_error: خاتمه_عند_خطأ: لا تُنفَّذ إلا إن خرجت الدالة بخطأ (في مكدس واحد مع خاتمه).
+    """
+    def __init__(self, stmt, line=0, column=0, on_error=False):
         super().__init__(line, column)
         self.stmt = stmt
+        self.on_error = on_error
+
+
+class ErrorSetNode(ASTNode):
+    """اخطاء: ثم اسم خطأ في كل سطر (المستوى الأعلى). الأسماء عامة في البرنامج كله."""
+    def __init__(self, names, line=0, column=0):
+        super().__init__(line, column)
+        self.names = names              # [(الاسم، السطر، العمود)]
+
+
+class ErrorValueNode(ASTNode):
+    """خطأ.اسم: قيمة خطأ ثابتة."""
+    def __init__(self, name, line=0, column=0):
+        super().__init__(line, column)
+        self.name = name
+
+
+class TryNode(ASTNode):
+    """جرّب تعبير: ناتج !ن الناجح، أو خروج الدالة الحالية بالخطأ نفسه."""
+    def __init__(self, expr, line=0, column=0):
+        super().__init__(line, column)
+        self.expr = expr
+
+
+class CatchNode(ASTNode):
+    """
+    تعبير والا قيمة   أو   تعبير والا اسم:  ثم كتلة. fallback للصيغة الأولى؛ name و body للثانية (الخطأ في المتغير name،
+    وآخر سطر في كل مسار تعبير هو قيمة البديل أو قفز).
+    """
+    def __init__(self, expr, fallback=None, name=None, body=None, line=0, column=0):
+        super().__init__(line, column)
+        self.expr = expr
+        self.fallback = fallback
+        self.name = name
+        self.body = body
 
 class FuncCallNode(ASTNode):
     def __init__(self, name, args, line=0, column=0, arg_names=None, arg_name_positions=None):

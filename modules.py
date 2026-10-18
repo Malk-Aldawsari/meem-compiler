@@ -572,10 +572,11 @@ class Resolver:
                     length=len(base), column=texpr.column,
                 )
                 return texpr
-        elif not texpr.args and base not in ARABIC_TYPES:
+        elif not texpr.args and base not in ARABIC_TYPES and base != "!":
             base = self.type_name(base, node, texpr.column)
         args = [a if isinstance(a, int) else self.type_expr(a, node) for a in texpr.args]
-        return TypeExpr(base, args, line=texpr.line, column=texpr.column, function=getattr(texpr, "function", False))
+        return TypeExpr(base, args, line=texpr.line, column=texpr.column, function=getattr(texpr, "function", False),
+                        fallible=getattr(texpr, "fallible", False))
 
     def type_name(self, name, node, column):
         """اسم هيكل في موضع نوع: بقاعدة الدوال نفسها، مقصوراً على الهياكل."""
