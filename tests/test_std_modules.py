@@ -195,14 +195,14 @@ class StdModuleTests(unittest.TestCase):
     def test_files_round_trip(self):
         program = ('استورد ملفات\n'
                    'اطبع(ملفات.يوجد_ملف("جديد.txt"))\n'
-                   'ملفات.اكتب_ملف("جديد.txt", "سطر أول\\n")\n'
-                   'ملفات.الحق_بملف("جديد.txt", "سطر ثانٍ")\n'
-                   'ملفات.الحق_بملف("ملحق.txt", "")\n'
-                   'ن = ملفات.اقرأ_ملف("جديد.txt")\n'
-                   'اطبع(طول(ن), " ", ملفات.يوجد_ملف("جديد.txt"), " ", ملفات.يوجد_ملف("."), " ", طول(ملفات.اقرأ_ملف("ملحق.txt")))\n'
+                   'جرّب ملفات.اكتب_ملف("جديد.txt", "سطر أول\\n")\n'
+                   'جرّب ملفات.الحق_بملف("جديد.txt", "سطر ثانٍ")\n'
+                   'جرّب ملفات.الحق_بملف("ملحق.txt", "")\n'
+                   'ن = جرّب ملفات.اقرأ_ملف("جديد.txt")\n'
+                   'اطبع(طول(ن), " ", ملفات.يوجد_ملف("جديد.txt"), " ", ملفات.يوجد_ملف("."), " ", طول(جرّب ملفات.اقرأ_ملف("ملحق.txt")))\n'
                    'اطبع(ن)\n'
-                   'ملفات.اكتب_ملف("جديد.txt", "بديل")\n'
-                   'اطبع(ملفات.اقرأ_ملف("جديد.txt"))\n')
+                   'جرّب ملفات.اكتب_ملف("جديد.txt", "بديل")\n'
+                   'اطبع(جرّب ملفات.اقرأ_ملف("جديد.txt"))\n')
 
         def clean():
             for name in ("جديد.txt", "ملحق.txt"):
@@ -219,22 +219,26 @@ class StdModuleTests(unittest.TestCase):
         if can_build():
             self.assertEqual(self.built(program), expected)
 
-    def test_file_failures_are_runtime_errors_with_the_path(self):
+    def test_file_failures_are_errors_the_program_handles(self):
+        """فشل القراءة والكتابة قيمة خطأ (docs/errors-design.md): تُعالَج بـ والا ويتابع البرنامج؛ وبـ جرّب في المستوى الأعلى
+        «خطأ لم يُعالَج» برمز 3."""
         cases = (
-            ('ن = ملفات.اقرأ_ملف("لا_وجود.txt")', "ملفات.اقرأ_ملف: تعذّر فتح الملف للقراءة: لا_وجود.txt"),
-            ('ن = ملفات.اقرأ_ملف(".")', "ملفات.اقرأ_ملف:"),
-            ('ملفات.اكتب_ملف("مجلد_لا_وجود_له/س.txt", "ا")', "ملفات.اكتب_ملف: تعذّر فتح الملف للكتابة: مجلد_لا_وجود_له/س.txt"),
-            ('ملفات.الحق_بملف("مجلد_لا_وجود_له/س.txt", "ا")', "ملفات.الحق_بملف: تعذّر فتح الملف للكتابة: مجلد_لا_وجود_له/س.txt"),
+            ('ملفات.اقرأ_ملف("لا_وجود.txt")', "غير_موجود"),
+            ('ملفات.اقرأ_ملف(".")', "ليس_ملفا"),
+            ('ملفات.اكتب_ملف("مجلد_لا_وجود_له/س.txt", "ا")', "غير_موجود"),
+            ('ملفات.الحق_بملف("مجلد_لا_وجود_له/س.txt", "ا")', "غير_موجود"),
+            ('ملفات.اكتب_ملف(".", "ا")', "ليس_ملفا"),
         )
-        for statement, message in cases:
-            with self.subTest(statement=statement):
-                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\n{statement}\nاطبع("بعد")\n')
+        for call, error in cases:
+            with self.subTest(call=call):
+                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\n{call} والا خ:\n    اطبع("خطأ ", خ)\nاطبع("بعد")\n')
+                self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
+                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\nجرّب {call}\nاطبع("بعد")\n')
                 self.assertEqual((code, out), (3, "قبل\n"))
-                self.assertIn("[خطأ تشغيل]", err)
-                self.assertIn(message, err)
+                self.assertIn(f"خطأ لم يُعالَج: {error}", err)
 
     def test_reading_rejects_bytes_that_are_not_text(self):
-        """بايتات ليست UTF-8 أو بايت صفري: خطأ تشغيل برسالته، لا نص مقطوع ولا معطوب. والصالح يُقرأ كاملاً."""
+        """بايتات ليست UTF-8 أو بايت صفري: خطأ.ليس_نصا، لا نص مقطوع ولا معطوب. والصالح يُقرأ كاملاً."""
         cases = {
             "صالح.txt": ("عربي ✓ 😀 a\n".encode("utf-8"), None),
             "فارغ.txt": (b"", None),
@@ -252,13 +256,13 @@ class StdModuleTests(unittest.TestCase):
             with self.subTest(file=name):
                 with open(os.path.join(self.tmp.name, name), "wb") as f:
                     f.write(content)
-                code, out, err = self.both(f'استورد ملفات\nن = ملفات.اقرأ_ملف("{name}")\nاطبع(طول(ن))\n')
+                code, out, err = self.both(f'استورد ملفات\nن = ملفات.اقرأ_ملف("{name}") والا خ:\n'
+                                           f'    اطبع("خطأ ", خ)\n    ""\nاطبع(طول(ن))\n')
                 if message is None:
                     self.assertEqual((code, out, err), (0, f"{len(content.decode('utf-8'))}\n", ""))
                 else:
-                    self.assertEqual((code, out), (3, ""))
-                    self.assertIn(f"ملفات.اقرأ_ملف: {message}", err)
-                    self.assertIn(name, err)
+                    # بايتات ليست UTF-8 أو بايت صفري: خطأ.ليس_نصا (كان خطأ تشغيل برسالة تميّز الحالتين)
+                    self.assertEqual((code, out, err), (0, "خطأ ليس_نصا\n0\n", ""))
 
     # ------------------------------------------------------------ عشوائي
     def test_random_is_xoshiro256_star_star_seeded_by_splitmix64(self):
@@ -318,16 +322,16 @@ class StdModuleTests(unittest.TestCase):
     def test_lines_directories_and_deleting_files(self):
         """اقرأ_سطور، سرد_مجلد (مرتّباً بلا . و..)، انشئ_مجلد، احذف_ملف (بعد 0.7.0)."""
         program = ('استورد ملفات\n'
-                   'ملفات.اكتب_ملف("س.txt", "اول\\nثان\\n\\nاخير")\n'
-                   'ملفات.اكتب_ملف("فارغ.txt", "")\n'
-                   'اطبع(ملفات.اقرأ_سطور("س.txt"), " ", ملفات.اقرأ_سطور("فارغ.txt"))\n'
-                   'ملفات.انشئ_مجلد("د")\n'
-                   'ملفات.اكتب_ملف("د/ب.txt", "ب")\n'
-                   'ملفات.اكتب_ملف("د/ا.txt", "ا")\n'
-                   'ملفات.انشئ_مجلد("د/ج")\n'
-                   'اطبع(ملفات.سرد_مجلد("د"))\n'
-                   'ملفات.احذف_ملف("د/ب.txt")\n'
-                   'اطبع(ملفات.سرد_مجلد("د"), " ", ملفات.يوجد_ملف("د/ب.txt"))\n')
+                   'جرّب ملفات.اكتب_ملف("س.txt", "اول\\nثان\\n\\nاخير")\n'
+                   'جرّب ملفات.اكتب_ملف("فارغ.txt", "")\n'
+                   'اطبع(جرّب ملفات.اقرأ_سطور("س.txt"), " ", جرّب ملفات.اقرأ_سطور("فارغ.txt"))\n'
+                   'جرّب ملفات.انشئ_مجلد("د")\n'
+                   'جرّب ملفات.اكتب_ملف("د/ب.txt", "ب")\n'
+                   'جرّب ملفات.اكتب_ملف("د/ا.txt", "ا")\n'
+                   'جرّب ملفات.انشئ_مجلد("د/ج")\n'
+                   'اطبع(جرّب ملفات.سرد_مجلد("د"))\n'
+                   'جرّب ملفات.احذف_ملف("د/ب.txt")\n'
+                   'اطبع(جرّب ملفات.سرد_مجلد("د"), " ", ملفات.يوجد_ملف("د/ب.txt"))\n')
         expected = (0, "[اول, ثان, , اخير] []\n[ا.txt, ب.txt, ج]\n[ا.txt, ج] خطاء\n", "")
 
         def clean():
@@ -346,18 +350,19 @@ class StdModuleTests(unittest.TestCase):
         if can_build():
             self.assertEqual(self.built(program), expected)
 
-    def test_directory_and_delete_failures_are_runtime_errors_with_the_path(self):
+    def test_directory_and_delete_failures_are_errors(self):
         cases = (
-            ('ق = ملفات.سرد_مجلد("لا_وجود")', "ملفات.سرد_مجلد: تعذّر فتح المجلد: لا_وجود"),
-            ('ملفات.انشئ_مجلد("لا_وجود/فرعي")', "ملفات.انشئ_مجلد: تعذّر إنشاء المجلد"),
-            ('ملفات.احذف_ملف("لا_وجود.txt")', "ملفات.احذف_ملف: تعذّر حذف الملف"),
-            ('ق = ملفات.اقرأ_سطور("لا_وجود.txt")', "ملفات.اقرأ_ملف: تعذّر فتح الملف للقراءة: لا_وجود.txt"),
+            ('ملفات.سرد_مجلد("لا_وجود")', "غير_موجود"),
+            ('ملفات.انشئ_مجلد("لا_وجود/فرعي")', "غير_موجود"),
+            ('ملفات.انشئ_مجلد(".")', "موجود"),
+            ('ملفات.احذف_ملف("لا_وجود.txt")', "غير_موجود"),
+            ('ملفات.احذف_ملف(".")', "ليس_ملفا"),
+            ('ملفات.اقرأ_سطور("لا_وجود.txt")', "غير_موجود"),
         )
-        for statement, message in cases:
-            with self.subTest(statement=statement):
-                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\n{statement}\nاطبع("بعد")\n')
-                self.assertEqual((code, out), (3, "قبل\n"))
-                self.assertIn(message, err)
+        for call, error in cases:
+            with self.subTest(call=call):
+                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\n{call} والا خ:\n    اطبع("خطأ ", خ)\nاطبع("بعد")\n')
+                self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
 
     def test_date_is_the_local_calendar_time(self):
         """التاريخ() بتوقيت TZ: يطابق ما يحسبه بايثون للحظة نفسها (بفرق ثانية على الأكثر)."""
@@ -378,8 +383,8 @@ class StdModuleTests(unittest.TestCase):
     def test_modules_work_without_ffi_and_leave_nothing_alive(self):
         program = ('استورد نظام\nاستورد ملفات\nاستورد عشوائي\nاستورد رياضيات\n'
                    'عشوائي.بذرة(1)\n'
-                   'ملفات.اكتب_ملف("س.txt", رياضيات.نسق(عشوائي.كسر(), 3) + نص(طول(نظام.وسائط())))\n'
-                   'اطبع(طول(ملفات.اقرأ_ملف("س.txt")), " ", نظام.بيئة("متغير_ميم"))\n')
+                   'جرّب ملفات.اكتب_ملف("س.txt", رياضيات.نسق(عشوائي.كسر(), 3) + نص(طول(نظام.وسائط())))\n'
+                   'اطبع(طول(جرّب ملفات.اقرأ_ملف("س.txt")), " ", نظام.بيئة("متغير_ميم"))\n')
         self.env["MEEM_RC_REPORT"] = "1"
         self.env["متغير_ميم"] = "قيمة"
         code, out, err = self.direct(program, "--no-ffi", "--debug-mem")

@@ -276,9 +276,9 @@
     "--deny-deprecated"
    ],
    "stdout": "",
-   "stderr": "[خطأ تشغيل] سطر 1:6 - لا يمكن تحويل النص 'ثلاثة' إلى عدد\n  اطبع(عدد(\"ثلاثة\"))\n",
-   "exit": 3,
-   "version": "0.7.0"
+   "stderr": "\n[خطأ دلالي] سطر 1:6 - 'عدد(...)' من النوع '!عدد' (قد يفشل) ولا يُستعمل كأنه 'عدد'\n   1 | اطبع(عدد(\"ثلاثة\") + 1)\n     |      ^~~\n  تلميح: عالج الخطأ في موضعه:  جرّب عدد(...)  (يمرّر الخطأ إلى مستدعي الدالة)   أو   عدد(...) والا قيمة_بديلة   أو   عدد(...) والا خ:  ثم كتلة تعالج «خ»\n",
+   "exit": 2,
+   "version": "0.7.0-dev"
   },
   {
    "path": "docs/handbook/errors/common.md#22",
@@ -288,13 +288,73 @@
    "flags": [
     "--deny-deprecated"
    ],
-   "stdout": "4\n",
+   "stdout": "1\n3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.7.0-dev"
   },
   {
    "path": "docs/handbook/errors/common.md#23",
+   "title": "الأخطاء الشائعة: السبب والإصلاح",
+   "topic": "errors",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي] مثال.م:2:7 - نتيجة 'ملفات.اكتب_ملف(...)' من النوع '!فراغ' مهملة: قد يكون خطأً لم يُعالَج\n   2 | ملفات.اكتب_ملف(\"ناتج.txt\", \"سطر\\n\")\n     |       ^~~~~~~~~~~~~~\n  تلميح: عالج الخطأ في موضعه:  جرّب ملفات.اكتب_ملف(...)  (يمرّر الخطأ إلى مستدعي الدالة)   أو   ملفات.اكتب_ملف(...) والا خ:  ثم كتلة   أو   ملفات.اكتب_ملف(...) والا خ:  ثم كتلة تعالج «خ»\n",
+   "exit": 2,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/errors/common.md#24",
+   "title": "الأخطاء الشائعة: السبب والإصلاح",
+   "topic": "errors",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "سطر\nسطر ثانٍ\n\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/errors/common.md#25",
+   "title": "الأخطاء الشائعة: السبب والإصلاح",
+   "topic": "errors",
+   "tags": [
+    "داله"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي] سطر 2:10 - 'جرّب' في الدالة 'اقرأ_عدد' التي لا ترجع خطأ (نوعها 'عدد')\n   2 |     ارجع جرّب عدد(ن)\n     |          ^~~~\n  تلميح: اجعل نوع إرجاعها '!عدد' كي يمرّ الخطأ إلى مستدعيها، أو عالجه هنا بـ والا: التعبير والا قيمة_بديلة\n",
+   "exit": 2,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/errors/common.md#26",
+   "title": "الأخطاء الشائعة: السبب والإصلاح",
+   "topic": "errors",
+   "tags": [
+    "داله"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "5 -1\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/errors/common.md#27",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
@@ -309,7 +369,7 @@
    "version": "0.7.0"
   },
   {
-   "path": "docs/handbook/errors/common.md#24",
+   "path": "docs/handbook/errors/common.md#28",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
@@ -324,7 +384,7 @@
    "version": "0.7.0"
   },
   {
-   "path": "docs/handbook/errors/common.md#25",
+   "path": "docs/handbook/errors/common.md#29",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [],
@@ -337,7 +397,7 @@
    "version": "0.7.0"
   },
   {
-   "path": "docs/handbook/errors/common.md#26",
+   "path": "docs/handbook/errors/common.md#30",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
@@ -352,7 +412,7 @@
    "version": "0.7.0"
   },
   {
-   "path": "docs/handbook/errors/common.md#27",
+   "path": "docs/handbook/errors/common.md#31",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
@@ -367,7 +427,7 @@
    "version": "0.7.0"
   },
   {
-   "path": "docs/handbook/errors/common.md#28",
+   "path": "docs/handbook/errors/common.md#32",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
@@ -382,7 +442,7 @@
    "version": "0.7.0"
   },
   {
-   "path": "docs/handbook/errors/common.md#29",
+   "path": "docs/handbook/errors/common.md#33",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [],
@@ -395,7 +455,7 @@
    "version": "0.7.0"
   },
   {
-   "path": "docs/handbook/errors/common.md#30",
+   "path": "docs/handbook/errors/common.md#34",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
@@ -940,6 +1000,23 @@
    "version": "0.7.0"
   },
   {
+   "path": "docs/handbook/migration/errors.md#1",
+   "title": "الترحيل إلى معالجة الأخطاء (بعد 0.7.0)",
+   "topic": "migration",
+   "tags": [
+    "داله",
+    "استورد",
+    "لكل"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "9 -1\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0-dev"
+  },
+  {
    "path": "docs/handbook/stdlib/builtins.md#1",
    "title": "المدمجات",
    "topic": "stdlib",
@@ -1155,10 +1232,10 @@
    "flags": [
     "--deny-deprecated"
    ],
-   "stdout": "خطاء 4\n",
+   "stdout": "4\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.7.0-dev"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#17",
@@ -1411,10 +1488,10 @@
    "flags": [
     "--deny-deprecated"
    ],
-   "stdout": "43 3 -3\n",
+   "stdout": "43 -1 3 -3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.7.0-dev"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#35",
@@ -1550,7 +1627,7 @@
    "stdout": "5.0 3.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.7.0-dev"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#45",

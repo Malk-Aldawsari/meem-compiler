@@ -28,6 +28,9 @@
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
+| `M4429B2` | 'اخطاء:' بحاجة إلى اسم خطأ واحد على الأقل في سطر تالٍ | 2 | `parser.py (_parse_statement)` | — |
+| `MD0690F` | 'والا' لا تتسلسل: عالج الخطأ مرة واحدة | 2 | `parser.py (parse_catch)` | — |
+| `M8B7D4E` | اسم خطأ واحد في كل سطر | 2 | `parser.py (_parse_statement)` | — |
 | `M75571A` | التعبير أعقد مما يدعمه المجمّع (أكثر من … مستوى من الأقواس أو العمليات المتتالية) | 2 | `parser.py (too_complex)` | `tests/programs/امان/اقواس_اعمق_من_الحد.م` |
 | `MEB49B0` | الدالة الخارجية تصريح بلا جسم: لا ':' بعدها | 2 | `parser.py (_parse_statement)` | `tests/programs/اخطاء/نحوي_خارجي.م` |
 | `MF49C02` | الدوال المتداخلة غير مدعومة: تعريف دالة داخل الدالة '…' | 2 | `parser.py (_parse_statement)` | `tests/programs/اخطاء/دالة_داخل_دالة.م` |
@@ -46,6 +49,8 @@
 | `ME24119` | متوقع استدعاء أو إسناد بعد 'خاتمه' | 2 | `parser.py (_parse_statement)` | `tests/programs/اخطاء/خاتمه_اخطاء.م` |
 | `MCEBF45` | متوقع اسم الدالة في C بين علامتي اقتباس بعد 'باسم' | 2 | `parser.py (_parse_statement)` | `tests/programs/اخطاء/نحوي_خارجي3.م` |
 | `M6F954C` | متوقع اسم وحدة أو مسار ملف بعد 'استورد' | 2 | `parser.py (_parse_statement)` | — |
+| `M0D4DC4` | متوقع تعبير بعد '…' | 2 | `parser.py (parse_unary)` | — |
+| `MEB4EDE` | متوقع قيمة بديلة أو «اسم:» بعد 'والا' | 2 | `parser.py (parse_catch)` | — |
 | `MF89C6A` | متوقع … لكن وُجد … | 2 | `parser.py (consume)` | `tests/programs/اخطاء/معامل_بقيمة_افتراضية.م` |
 | `M5AEE38` | … بحاجة إلى جسم (كتلة) بعد النقطتين | 2 | `parser.py (_parse_block)` | — |
 
@@ -55,6 +60,7 @@
 |---|---|---|---|---|
 | `MC49745` | '+' على نصين غير ثابتين يحجز من الافتراضي | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/اخطاء/بلا_افتراضي_اخطاء.م` |
 | `MEE86AF` | '+=' على نص يحجز من الافتراضي | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | `tests/programs/اخطاء/بلا_افتراضي_دمج.م` |
+| `M829A86` | 'اخطاء:' في المستوى الأعلى من الملف فقط | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | — |
 | `M073707` | 'ارجع' لا يمكن استخدامها خارج دالة | 2 | `semantic_analyzer.py (visit_ReturnNode)` | `tests/programs/اخطاء/دلالي_دوال_وهياكل.م` |
 | `MF389A5` | 'اضف' تعمل مع القوائم فقط لكن وُجد النوع '…' | 2 | `builtin_funcs.py (emit)` | — |
 | `M4233FD` | 'اضف' تعمل مع القوائم فقط لكن … من النوع '…' | 2 | `builtin_funcs.py (check)` | `tests/programs/اخطاء/دلالي_مدمجة.م` |
@@ -65,6 +71,9 @@
 | `M2874B5` | 'تجاوز' لا يمكن استخدامها خارج حلقة | 2 | `semantic_analyzer.py (visit_ContinueNode)` | — |
 | `M6A219F` | 'توقف' لا يمكن استخدامها خارج حلقة | 2 | `semantic_analyzer.py (visit_BreakNode)` | `tests/programs/اخطاء/دلالي_متعدد.م` |
 | `M517533` | 'جديد' بلا مخصص تحجز من الافتراضي | 2 | `semantic_analyzer.py (analyze_new)` | `tests/programs/اخطاء/بلا_افتراضي_اخطاء.م` |
+| `M9616CB` | 'جرّب' على تعبير لا يفشل (نوعه '…') | 2 | `semantic_analyzer.py (visit_TryNode)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
+| `MB94C63` | 'جرّب' في الدالة '…' التي لا ترجع خطأ (نوعها '…') | 2 | `semantic_analyzer.py (visit_TryNode)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
+| `M860469` | 'خاتمه_عند_خطأ' في الدالة '…' التي لا ترجع خطأ | 2 | `semantic_analyzer.py (visit_DeferNode)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
 | `M25CC0D` | 'رتب' على قائمة عناصرها '…' غير مدعومة | 2 | `collection_builtins.py (check)` | `tests/programs/اخطاء/دوال_رئيسية_اخطاء.م` |
 | `M641A44` | 'شريحة' تأخذ مؤشراً إلى كتلة لكن وُجد '…' | 2 | `lowlevel.py (check)` | `tests/programs/اخطاء/طبقة_منخفضة_اخطاء.م` |
 | `MEF04B3` | 'شريحة_خام' تأخذ مؤشر_خام لكن وُجد '…' | 2 | `lowlevel.py (check)` | — |
@@ -77,6 +86,8 @@
 | `M823175` | 'نسخ' تعمل مع القوائم والقواميس والهياكل والمصفوفات لكن وُجد النوع '…' | 2 | `builtin_funcs.py (check)` | `tests/programs/اخطاء/حاويات_بمخصص_اخطاء.م` |
 | `MB3D582` | 'نسخ' لا تعمل مع النوع '…' | 2 | `builtin_funcs.py (emit)` | — |
 | `M48F424` | 'نص_سي' تأخذ نصاً لكن وُجد '…' | 2 | `lowlevel.py (check)` | `tests/programs/اخطاء/نص_سي_اخطاء.م` |
+| `M0A4ACA` | 'والا قيمة' على تعبير '!فراغ' لا ناتج له | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
+| `M689DD5` | 'والا' بعد تعبير لا يفشل (نوعه '…') | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
 | `MA80B03` | '…' أمر وليست دالة تُرجع قيمة | 2 | `semantic_analyzer.py (analyze_value)` | `tests/programs/اخطاء/دلالي_اطبع_وسائط.م` |
 | `MA51B79` | '…' اسم دالة وليس متغيراً | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
 | `MDF1761` | '…' اسم هيكل وليس متغيراً | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
@@ -94,6 +105,7 @@
 | `MC25E04` | '…' ليست وحدة مستوردة في هذا الملف | 2 | `modules.py (type_expr)` | `tests/programs/متعدد/12b_هياكل_خطأ.م` |
 | `M8FB085` | '…' متغير خاص بالوحدة '…' | 2 | `modules.py (qualified)` | `tests/programs/متعدد/11b_خاص_خطأ.م` |
 | `M968285` | '…' متغير عام، ولا يمكن تعديله داخل الدالة '…' دون التصريح بذلك | 2 | `semantic_analyzer.py (global_write_error)` | `tests/programs/اخطاء/دلالي_دفعة_ا.م` |
+| `MFEC1E7` | '…' متغير من النوع '…': لا يحمل الخطأ | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
 | `MB6FEA2` | '…' متغير وليس دالة | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
 | `M343F78` | '…' معرّف محلياً في الدالة قبل التصريح بأنه عام | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | `tests/programs/اخطاء/دلالي_دفعة_ا.م` |
 | `MBF4ED3` | '…' من النوع '…' … لكن … | 2 | `semantic_analyzer.py (analyze_indirect_call)` | `tests/programs/اخطاء/مؤشر_داله_اخطاء.م` |
@@ -112,6 +124,12 @@
 | `M4FF5F0` | الحقل '…' في هيكل_سي '…' من النوع '…': لا تخطيط له في C | 2 | `semantic_analyzer.py (check_c_field)` | `tests/programs/اخطاء/هيكل_سي_اخطاء.م` |
 | `M50E0DB` | الحقل '…' مكرر في الهيكل '…' | 2 | `semantic_analyzer.py (visit_StructDefNode)` | — |
 | `MC754AF` | الحقل '…' من الهيكل '…' بلا قيمة افتراضية ويجب تمرير قيمته | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/اخطاء/حقل_الزامي_متروك.م` |
+| `M4748B8` | الخطأ '…' غير معرَّف | 2 | `semantic_analyzer.py (visit_ErrorValueNode)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
+| `MF0837E` | الخطأ '…' مكرر في 'اخطاء:' | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
+| `M42DB63` | الخطأ '…' من المجموعة القياسية: لا يُعرَّف | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
+| `MD02D76` | الدالة '…' ترجع '!فراغ': ارجع وحدها أو ارجع خطأ.اسم | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `M8CE113` | الدالة '…' ترجع '!…': ارجع قيمة أو خطأ | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `M81E643` | الدالة '…' ترجع '…': مؤشر دالة ترجع خطأ غير مدعوم بعد | 2 | `semantic_analyzer.py (function_value)` | — |
 | `M163C6A` | الدالة '…' تُرجع '…' في موضع و '…' في موضع آخر | 2 | `semantic_analyzer.py (check_container_return)` | `tests/programs/اخطاء/دلالي_دفعة_ا.م` |
 | `M10CED5` | الدالة '…' غير معرفة | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
 | `M6A0D7C` | الدالة '…' لا تُؤخذ قيمة: أنواع معاملاتها أو إرجاعها غير محددة بالكامل | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/اخطاء/مؤشر_داله_اخطاء.م` |
@@ -153,6 +171,7 @@
 | `MF5480E` | النوع '…' لا يأخذ أنواع عناصر بين قوسين | 2 | `semantic_analyzer.py (resolve_container_type)` | `tests/programs/اخطاء/دلالي_انواع.م` |
 | `M50C199` | النوع '…' لا يدعم الفهرسة | 2 | `semantic_analyzer.py (_index_container_error)` | `tests/programs/اخطاء/دلالي_نصوص_ونسخ.م` |
 | `M4F7188` | النوع '…' لا يملك حقولاً | 2 | `semantic_analyzer.py (_struct_field)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
+| `MA24444` | النوع '…' نوع إرجاع دالة فقط | 2 | `semantic_analyzer.py (resolve_declared)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
 | `M93269E` | النوع '…' نوع عناصر بحجم ثابت: يُكتب داخل مؤشر[...] أو شريحة[...] فقط | 2 | `semantic_analyzer.py (resolve_declared)` | `tests/programs/اخطاء/طبقة_منخفضة_اخطاء.م` |
 | `MEDD9F6` | الهيكل '…' غير معرّف | 2 | `semantic_analyzer.py (visit_StructInitNode)` | `tests/programs/اخطاء/دلالي_دوال_وهياكل.م` |
 | `M2D4431` | الهيكل '…' لا يملك حقلاً باسم '…' | 2 | `semantic_analyzer.py (_struct_field)` | `tests/programs/اخطاء/دلالي_دوال_وهياكل.م` |
@@ -193,8 +212,10 @@
 | `M8B07C1` | عملية البتات '…' على الأعداد الصحيحة فقط لكن وُجد النوع '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/اخطاء/عمليات_البتات_اخطاء.م` |
 | `MB1F4F3` | فهرس القائمة أو المصفوفة يجب أن يكون عدداً صحيحاً لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_IndexNode)` | — |
 | `M8EDF30` | فهرس النص يجب أن يكون عدداً صحيحاً لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_IndexNode)` | `tests/programs/اخطاء/دلالي_نصوص_ونسخ.م` |
+| `M160243` | قيمة البديل من النوع '…' والتعبير يرجع '…' | 2 | `semantic_analyzer.py (yields_on_every_path)` | — |
 | `M64E529` | قيمة الحقل '…' من النوع '…' لكن الحقل في الهيكل '…' من النوع '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
 | `M80BF23` | قيمة حرفية تحجز من الافتراضي | 2 | `semantic_analyzer.py (check_literal_allocation)` | `tests/programs/اخطاء/بلا_افتراضي_اخطاء.م` |
+| `M1C9CF8` | كتلة 'والا' يُنتظر منها قيمة من النوع '…' | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
 | `M301C83` | لا تحويل من '…' إلى '…' | 2 | `lowlevel.py (check)` | `tests/programs/اخطاء/طبقة_منخفضة_اخطاء.م` |
 | `M10B8D2` | لا تُقارن المؤشرات إلا بـ '==' و '!=' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
 | `ME65EAD` | لا يمكن أن تكون عناصر '…' من النوع '…' | 2 | `semantic_analyzer.py (element)` | `tests/programs/اخطاء/دلالي_انواع.م` |
@@ -230,9 +251,11 @@
 | `MBDE0E9` | ناتج '…' هنا من النوع 'كسر' ولا يمكن تخزينه في موضع من النوع 'عدد' | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | `tests/programs/اخطاء/دلالي_مدمجة.م` |
 | `M1B6F8B` | نفي البتات '~' على الأعداد الصحيحة فقط لكن وُجد النوع '…' | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | `tests/programs/اخطاء/عمليات_البتات_اخطاء.م` |
 | `M403B24` | نوع الإرجاع 'لاشيء' غير مدعوم؛ استخدم 'فراغ' للدوال التي لا تُرجع قيمة | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
+| `M7571E4` | نوع الإرجاع '…' غير صالح | 2 | `semantic_analyzer.py (resolve_declared)` | — |
 | `M88E115` | نوع الإرجاع '…' في '…' غير صالح | 2 | `semantic_analyzer.py (resolve_function_type)` | — |
 | `MB6E622` | نوع الحالة '…' لا يطابق نوع التعبير '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
 | `MB3D1DA` | نوع الحقل '…' غير محدد بالكامل: '…' | 2 | `semantic_analyzer.py (struct_field_type)` | `tests/programs/اخطاء/دلالي_هياكل_اسمية.م` |
+| `M01A00C` | نوع القيمة المرجعة '…' لا يطابق '…' في نوع الإرجاع '!…' للدالة '…' | 2 | `semantic_analyzer.py (fallible_return)` | — |
 | `M53E555` | نوع القيمة المرجعة '…' لا يطابق نوع الإرجاع المعلن '…' للدالة '…' | 2 | `semantic_analyzer.py (check_container_return)` | `tests/programs/اخطاء/دلالي_انواع.م` |
 | `MB51331` | نوع المعامل '…' في '…' غير صالح | 2 | `semantic_analyzer.py (resolve_function_type)` | — |
 | `M41D733` | نوع المفتاح '…' غير مدعوم في القواميس | 2 | `semantic_analyzer.py (dict_literal)` | `tests/programs/اخطاء/دلالي_انواع.م` |
@@ -280,6 +303,7 @@
 | `ME4223F` | 'ارجع' خارج دالة | 2 | `codegen.py (_execute_statement)` | — |
 | `MF5B1CE` | 'تجاوز' خارج حلقة | 2 | `codegen.py (_execute_statement)` | — |
 | `M419341` | 'توقف' خارج حلقة | 2 | `codegen.py (_execute_statement)` | — |
+| `MA31AA7` | 'جرّب' في دالة لا ترجع خطأ | 2 | `codegen.py (fail_current)` | — |
 | `M12C803` | 'حرر' تتطلب مؤشراً لكن وُجد النوع '…' | 2 | `codegen.py (emit_free)` | — |
 | `MFBA4AF` | 'محتوى' تتطلب مؤشراً لكن وُجد النوع '…' | 2 | `codegen.py (deref_slot)` | — |
 | `MB66A08` | 'مدى' تتطلب من وسيط واحد إلى ثلاثة وسطاء | 2 | `codegen.py (execute_range_loop)` | — |
@@ -325,7 +349,6 @@
 | `M674C3E` | %.*s | 3 | `builtin_funcs.py (emit)` | — |
 | `M5B3D28` | 'نص_سي' على نص قيمته لاشيء (تحقق منه أولاً: س != لاشيء) | 3 | `lowlevel.py (emit)` | `tests/programs/اخطاء/نص_سي_لاشيء.م` |
 | `M612827` | الشريحة أطول من كتلتها: طولها %lld عنصراً والكتلة %lld بايتاً | 3 | `lowlevel.py (emit)` | — |
-| `M9F9547` | العدد في النص '%s' خارج مدى الأعداد الصحيحة (64 بت) | 3 | `codegen.py (emit_parse_number)` | `tests/programs/دقة/عدد_من_نص_سالب_كبير.م` |
 | `M791C40` | الفهرس %lld خارج الحدود (الحجم %lld) | 3 | `codegen.py (emit_bounds_check)` | `tests/programs/اخطاء/تشغيل_فهرس_خارج_الحدود.م` |
 | `M765E66` | الفهرس %lld خارج الكتلة (عدد عناصرها %lld) | 3 | `codegen.py (low_level_slot)` | `tests/programs/كشف_الذاكرة/كتلة_فهرس_خارجها.م` |
 | `M4D73CB` | الفهرس %lld خارج حدود الشريحة (طولها %lld) | 3 | `codegen.py (low_level_slot)` | `tests/programs/اخطاء/تشغيل_شريحة_حدود.م` |
@@ -339,7 +362,6 @@
 | `M1C4C8F` | القيمة %lld سالبة: لا تُكتب في '…' | 3 | `codegen.py (store_element)` | `tests/programs/اخطاء/تشغيل_طبيعي64_سالب.م` |
 | `M3913F0` | القيمة أكبر من مدى '…' | 3 | `lowlevel.py (emit)` | — |
 | `MCA1FA4` | القيمة في '…' أكبر من أن تتسع في عدد (أكبر من 9223372036854775807) | 3 | `codegen.py (load_element)` | `tests/programs/اخطاء/تشغيل_طبيعي64_لا_يتسع.م` |
-| `M31B413` | الكسر في النص '%s' خارج مدى الكسور | 3 | `codegen.py (emit_parse_number)` | `tests/programs/دقة/كسر_خارج_المدى.م` |
 | `M163FD0` | المتغير '…' استُخدم قبل إسناد قيمة له | 3 | `codegen.py (_eval_expr)` | `tests/programs/امان/غير_مهيأ_قائمة.م` |
 | `M760709` | المخصص أُعيد بـ 'اعد' من قبل | 3 | `allocators.py (emit)` | `tests/programs/اخطاء/تشغيل_مخصص_اعد_مرتين.م` |
 | `MEBC802` | المفتاح %lld غير موجود في القاموس | 3 | `codegen.py (emit_missing_key_error)` | — |
@@ -357,6 +379,7 @@
 | `M63CF46` | تحرير مزدوج: الحاوية حُرّرت من قبل (عبر اسم آخر يحملها) | 3 | `codegen.py (emit_free_container)` | `tests/programs/كشف_الذاكرة/حاوية_تحرير_مزدوج.م` |
 | `ME34445` | تحرير نص لا يملك مخزناً (نص حرفيّ، أو لاشيء، أو حُرّر من قبل) | 3 | `codegen.py (emit_free_str)` | — |
 | `M85DF20` | حوّل: حجم الشريحة %lld بايتاً لا ينقسم على حجم العنصر الجديد %lld | 3 | `lowlevel.py (emit)` | — |
+| `M974086` | خطأ لم يُعالَج: %s | 3 | `codegen.py (fail_current)` | `tests/programs/اخطاء/تشغيل_تحويل_كسر.م` |
 | `MFB7984` | خطوة 'مدى' لا يمكن أن تكون صفراً | 3 | `codegen.py (execute_range_loop)` | `tests/programs/اخطاء/تشغيل_خطوة_صفر.م` |
 | `MA6200B` | رياضيات.جذر: لا جذر تربيعي لعدد سالب | 3 | `stdlib/رياضيات.م` | `tests/programs/مكتبة/رياضيات_جذر_سالب.م` |
 | `M43D8D9` | رياضيات.جيب_تمام_عكسي: القيمة يجب أن تكون بين -1 و 1 | 3 | `stdlib/رياضيات.م` | — |
@@ -373,22 +396,7 @@
 | `M7E86C9` | فك مؤشر قيمته لاشيء (تحقق منه أولاً: المؤشر != لاشيء) | 3 | `codegen.py (require_pointer)` | `tests/programs/مؤشرات/استعمال_بعد_حرر.م` |
 | `M89D476` | لا يمكن استخدام نص قيمته لاشيء هنا (تحقق منه أولاً: س != لاشيء) | 3 | `collection_builtins.py (_text)` | `tests/programs/امان/نص_لاشيء_دالة_نصية.م` |
 | `M88F899` | لا يمكن تحويل الكسر %s إلى عدد: خارج مدى الأعداد الصحيحة أو ليس عدداً | 3 | `builtin_funcs.py (emit)` | `tests/programs/دقة/عدد_من_غير_عددي.م` |
-| `M832F00` | لا يمكن تحويل النص '%s' إلى عدد | 3 | `codegen.py (emit_parse_number)` | `tests/programs/اخطاء/تشغيل_تحويل_نص.م` |
-| `MA71B99` | لا يمكن تحويل النص '%s' إلى كسر | 3 | `codegen.py (emit_parse_number)` | `tests/programs/دقة/كسر_ست_عشري.م` |
 | `M6471A3` | مقدار الإزاحة %lld خارج المدى من 0 إلى 63 | 3 | `codegen.py (apply_bin_op)` | `tests/programs/اخطاء/تشغيل_ازاحة_خارج_المدى.م` |
-| `M5589B3` | ملفات.احذف_ملف: المسار لا يكون لاشيء | 3 | `stdlib/ملفات.م` | — |
-| `M374DE3` | ملفات.احذف_ملف: تعذّر حذف الملف (غير موجود، أو مجلد، أو بلا صلاحية): … | 3 | `stdlib/ملفات.م` | — |
-| `M64371C` | ملفات.اقرأ_ملف: المسار لا يكون لاشيء | 3 | `stdlib/ملفات.م` | — |
-| `M641CBC` | ملفات.اقرأ_ملف: الملف ليس بترميز UTF-8: … | 3 | `stdlib/ملفات.م` | — |
-| `M07A111` | ملفات.اقرأ_ملف: تعذّر فتح الملف للقراءة: … | 3 | `stdlib/ملفات.م` | — |
-| `MC9DB2B` | ملفات.اقرأ_ملف: تعذّرت قراءة الملف: … | 3 | `stdlib/ملفات.م` | — |
-| `M202F3D` | ملفات.اقرأ_ملف: في الملف بايت صفري، فليس ملفاً نصياً: … | 3 | `stdlib/ملفات.م` | — |
-| `MD8B72C` | ملفات.اقرأ_ملف: لا ذاكرة تكفي لقراءة الملف: … | 3 | `stdlib/ملفات.م` | — |
-| `ME61361` | ملفات.اقرأ_ملف: ليس ملفاً يُقرأ دفعة واحدة (مجلد، أو أكبر من 1 غ.ب): … | 3 | `stdlib/ملفات.م` | — |
-| `M3E9FC0` | ملفات.انشئ_مجلد: المسار لا يكون لاشيء | 3 | `stdlib/ملفات.م` | — |
-| `MA7C7D0` | ملفات.انشئ_مجلد: تعذّر إنشاء المجلد (موجود، أو ما فوقه غير موجود، أو بلا صلاحية): … | 3 | `stdlib/ملفات.م` | — |
-| `M12A4FE` | ملفات.سرد_مجلد: المسار لا يكون لاشيء | 3 | `stdlib/ملفات.م` | — |
-| `M4B750F` | ملفات.سرد_مجلد: تعذّر فتح المجلد: … | 3 | `stdlib/ملفات.م` | — |
 | `MC587FD` | ملفات.… | 3 | `stdlib/ملفات.م` | — |
 | `MCEFDC2` | موضع الإدراج %lld خارج القائمة (من 0 إلى %lld) | 3 | `collection_builtins.py (emit)` | — |
 | `MD6583F` | ناتج '…' خارج مدى الأعداد الصحيحة: أصغر عدد صحيح مع المقسوم عليه -1 | 3 | `codegen.py (apply_bin_op)` | `tests/programs/امان/باقي_اصغر_عدد.م` |
@@ -399,4 +407,4 @@
 | `M5FE11D` | نفدت الذاكرة: تعذّر حجز كتلة من %lld عنصراً | 3 | `lowlevel.py (allocate_block)` | `tests/programs/اخطاء/تشغيل_مخزن_ثابت_ممتلئ.م` |
 | `M7253F1` | … من مخصص أُعيد بـ 'اعد' | 3 | `allocators.py (require_live)` | `tests/programs/اخطاء/تشغيل_مخصص_بعد_اعد.م` |
 
-الرسائل: 356، ولها مثال من البرامج المرجعية: 219.
+الرسائل: 364، ولها مثال من البرامج المرجعية: 225.

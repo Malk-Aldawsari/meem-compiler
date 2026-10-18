@@ -304,9 +304,13 @@ class Read(Builtin):
 class ToInt(Builtin):
     names = ("عدد",)
     usage = "عدد(القيمة)"
-    summary = "يحوّل نصاً أو كسراً أو قيمة منطقية إلى عدد صحيح"
+    summary = ("يحوّل كسراً أو قيمة منطقية إلى عدد صحيح، ونصاً إلى !عدد (خطأ.صيغة_خاطئة لنص ليس عدداً، "
+               "وخطأ.خارج_المدى لعدد لا يتسع في 64 بتاً)")
     returns = "int"
     pure = True
+
+    def result_type(self, arg_types):
+        return ("fallible", "int") if arg_types[0] == "str" else "int"
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
@@ -335,7 +339,7 @@ class ToInt(Builtin):
         if t == "bool":
             return b.zext(val, I64, name="to_int"), "int"
         if t == "str":
-            return cg.emit_parse_number(val, "int", node), "int"
+            return cg.emit_parse_number(val, "int", node), ("fallible", "int")
         raise cg.error(f"لا يمكن تحويل النوع '{type_to_arabic(t)}' إلى عدد", node)
 
 
@@ -343,9 +347,13 @@ class ToInt(Builtin):
 class ToFloat(Builtin):
     names = ("كسر",)
     usage = "كسر(القيمة)"
-    summary = "يحوّل نصاً أو عدداً إلى كسر"
+    summary = ("يحوّل عدداً إلى كسر، ونصاً إلى !كسر (خطأ.صيغة_خاطئة لنص ليس كسراً، وخطأ.خارج_المدى لكسر لا يتسع "
+               "مثل 1e400)")
     returns = "float"
     pure = True
+
+    def result_type(self, arg_types):
+        return ("fallible", "float") if arg_types[0] == "str" else "float"
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
@@ -362,7 +370,7 @@ class ToFloat(Builtin):
         if t == "int":
             return cg.builder.sitofp(val, DOUBLE, name="to_float"), "float"
         if t == "str":
-            return cg.emit_parse_number(val, "float", node), "float"
+            return cg.emit_parse_number(val, "float", node), ("fallible", "float")
         raise cg.error(f"لا يمكن تحويل النوع '{type_to_arabic(t)}' إلى كسر", node)
 
 

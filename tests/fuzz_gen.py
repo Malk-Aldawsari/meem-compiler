@@ -752,10 +752,11 @@ class Gen:
                     e, pe = self.int_e(1)
                     if r.random() < 0.6:
                         sign = r.choice(["", "-"])
-                        self.emit(0, f'اطبع(عدد("{sign}{digits}") + {e})', f'out(add(int("{sign}{digits}"), {pe}))')
+                        # النص رقم صحيح دائماً: والا لا تُستعمل، والبذرة تفحص المسار الناجح لـ !عدد
+                        self.emit(0, f'اطبع((عدد("{sign}{digits}") والا 0) + {e})', f'out(add(int("{sign}{digits}"), {pe}))')
                     else:
                         frac = hindi[r.randrange(10)] + hindi[5]
-                        self.emit(0, f'اطبع(كسر("{digits}.{frac}"))', f'out(float("{digits}.{frac}"))')
+                        self.emit(0, f'اطبع(كسر("{digits}.{frac}") والا 0.0)', f'out(float("{digits}.{frac}"))')
         finally:
             self.r = main_r
 

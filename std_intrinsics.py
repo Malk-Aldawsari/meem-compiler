@@ -413,3 +413,25 @@ class PointerOffset(Internal):
         """مؤشر C بعد ن بايتاً (لحقل في هيكل من C لا يُعرف عنوانه بغيره، مثل d_name في dirent)."""
         raw, offset = self.values(cg, node)
         return cg.builder.gep(raw, [offset]), "rawptr"
+
+
+# errno على لينكس (glibc وmusl) ← اسم الخطأ القياسي (docs/errors-design.md، القسم 5)
+ERRNO_ERRORS = {2: "غير_موجود", 1: "ممنوع", 13: "ممنوع", 17: "موجود", 21: "ليس_ملفا", 20: "ليس_مجلدا",
+                12: "لا_ذاكرة", 39: "موجود"}
+
+
+@register
+class SystemError(Internal):
+    names = ("_خطأ_النظام",)
+    min_args = max_args = 0
+    returns = "error"
+
+    def emit(self, cg, node):
+        """الخطأ القياسي المقابل لـ errno الآن (بعد دالة نظام فشلت)؛ ما لا يقابله شيء فشل_النظام."""
+        from .lang_types import error_code
+        b = cg.builder
+        errno = b.load(b.call(cg.extern("__errno_location", ir.FunctionType(I32.as_pointer(), [])), []))
+        code = I32(error_code("فشل_النظام"))
+        for number, name in ERRNO_ERRORS.items():
+            code = b.select(b.icmp_signed("==", errno, I32(number)), I32(error_code(name)), code)
+        return code, "error"

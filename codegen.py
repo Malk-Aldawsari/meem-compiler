@@ -1437,7 +1437,11 @@ class CodeGenerator:
         return fn
 
     def emit_parse_number(self, str_val, target, node):
-        """يحوّل نصاً إلى عدد/كسر وقت التشغيل، مع خطأ تشغيل عربي إن لم يكن النص رقماً أو تجاوز المدى."""
+        """
+        يحوّل نصاً إلى عدد/كسر وقت التشغيل: قيمة !عدد أو !كسر (docs/errors-design.md): خطأ.صيغة_خاطئة لنص ليس رقماً،
+        وخطأ.خارج_المدى لرقم لا يتسع. النص لاشيء خطأ برمجة: خطأ تشغيل.
+        """
+        invalid, out_of_range = I32(lang_types.error_code("صيغة_خاطئة")), I32(lang_types.error_code("خارج_المدى"))
         text = self.require_str(str_val, node)
         b = self.builder
         # الأرقام الهندية (٠–٩) تُقبل كالغربية؛ رسائل الخطأ تعرض النص كما كتبه صاحبه
@@ -1452,15 +1456,11 @@ class CodeGenerator:
             out_slot = self.alloca(I64, name="parsed_int")
             status = b.call(self.runtime("parse_int"), [digits, out_slot])
             free_digits()
-            self.emit_runtime_error_if(
-                b.icmp_signed("==", status, I32(PARSE_INVALID)), node,
-                "لا يمكن تحويل النص '%s' إلى عدد", [text],
-            )
-            self.emit_runtime_error_if(
-                self.builder.icmp_signed("==", status, I32(PARSE_OVERFLOW)), node,
-                "العدد في النص '%s' خارج مدى الأعداد الصحيحة (64 بت)", [text],
-            )
-            return self.builder.load(out_slot)
+            b = self.builder
+            code = b.select(b.icmp_signed("==", status, I32(PARSE_INVALID)), invalid,
+                            b.select(b.icmp_signed("==", status, I32(PARSE_OVERFLOW)), out_of_range, I32(0)))
+            result = b.insert_value(ir.Constant(get_llvm_type(("fallible", "int")), None), code, 0)
+            return b.insert_value(result, b.load(out_slot), 1)
 
         # المقبول: الصيغة العشرية والأسّية (مع فراغات حولها)، و"inf" و"nan" بحروفهما (وإشارة قبل inf).
         # sscanf تقبل أكثر (الست عشري، "infinity"، "nan(...)")، فتُحصر الحروف أولاً.
@@ -1481,14 +1481,13 @@ class CodeGenerator:
         matched = b.call(sscanf, [digits, fmt, out_slot, junk_slot])
         free_digits()
         valid = b.and_(b.icmp_signed("==", matched, I32(1)), b.or_(numeric, named))
-        self.emit_runtime_error_if(b.not_(valid), node, "لا يمكن تحويل النص '%s' إلى كسر", [text])
-        value = self.builder.load(out_slot)
-        b = self.builder
+        value = b.load(out_slot)
         # عدد مكتوب بأرقام وقيمته لا نهاية: تجاوز مدى الكسر ("1e400")
         infinite = b.fcmp_ordered("==", b.call(self.extern("fabs", ir.FunctionType(DOUBLE, [DOUBLE])), [value]),
                                   ir.Constant(DOUBLE, float("inf")))
-        self.emit_runtime_error_if(b.and_(numeric, infinite), node, "الكسر في النص '%s' خارج مدى الكسور", [text])
-        return value
+        code = b.select(b.not_(valid), invalid, b.select(b.and_(numeric, infinite), out_of_range, I32(0)))
+        result = b.insert_value(ir.Constant(get_llvm_type(("fallible", "float")), None), code, 0)
+        return b.insert_value(result, b.select(valid, value, DOUBLE(0.0)), 1)
 
     # ===================================================================
     #  القواميس: دوال وقت التشغيل المولَّدة لكل زوج (نوع_المفتاح، نوع_القيمة)

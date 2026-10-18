@@ -130,7 +130,8 @@ class _ReserveBase(Builtin):
             require_allocator(an, arg_types[2], node.args[2], f"الوسيط الثالث لـ '{node.name}'")
 
     def result_type(self, arg_types):
-        return ("ptr" if self.raw else "slice", typed(arg_types[0]))
+        t = ("ptr" if self.raw else "slice", typed(arg_types[0]))
+        return ("fallible", t) if self.attempt else t
 
     def emit(self, cg, node):
         elem_t = node.args[0].sem_type_arg
@@ -139,7 +140,15 @@ class _ReserveBase(Builtin):
             return block, ("ptr", elem_t)
         b = cg.builder
         if self.attempt:
-            count = b.select(b.icmp_unsigned("==", owner, ir.Constant(I8P, None)), I64(0), count)
+            # !شريحة: خطأ.لا_ذاكرة إن تعذّر الحجز (docs/errors-design.md، القسم 5)
+            from .lang_types import error_code
+            failed = b.icmp_unsigned("==", owner, ir.Constant(I8P, None))
+            count = b.select(failed, I64(0), count)
+            piece = b.load(new_slice(cg, ("slice", elem_t), block, count, owner))
+            result_t = ("fallible", ("slice", elem_t))
+            result = b.insert_value(ir.Constant(get_llvm_type(result_t), None),
+                                    b.select(failed, I32(error_code("لا_ذاكرة")), I32(0)), 0)
+            return b.insert_value(result, piece, 1), result_t
         return new_slice(cg, ("slice", elem_t), block, count, owner), ("slice", elem_t)
 
 
@@ -156,8 +165,8 @@ class Reserve(_ReserveBase):
 class TryReserve(_ReserveBase):
     names = ("حاول_احجز",)
     usage = "حاول_احجز(نوع, عدد[, المخصص])"
-    summary = "مثل احجز، لكنه يرجع شريحة فارغة تساوي لاشيء إن تعذّر الحجز بدل خطأ التشغيل"
-    returns_label = "شريحة[النوع]"
+    summary = "مثل احجز، لكنه يرجع !شريحة: خطأ.لا_ذاكرة إن تعذّر الحجز بدل خطأ التشغيل"
+    returns_label = "!شريحة[النوع]"
     attempt = True
 
 
