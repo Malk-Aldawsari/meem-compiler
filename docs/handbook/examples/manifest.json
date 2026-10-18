@@ -809,6 +809,52 @@
    "version": "0.7.0-dev"
   },
   {
+   "path": "docs/handbook/language/13-errors.md#1",
+   "title": "معالجة الأخطاء",
+   "topic": "language",
+   "tags": [
+    "خاتمه",
+    "داله"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "40\nأُلغيت العملية\nالرصيد لا يكفي\n0\n43 -1\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/language/13-errors.md#2",
+   "title": "معالجة الأخطاء",
+   "topic": "language",
+   "tags": [
+    "داله"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي] سطر 3:5 - 'نصف(...)' من النوع '!عدد' (قد يفشل) ولا يُستعمل كأنه 'عدد'\n   3 | س = نصف(\"8\")\n     |     ^~~\n  تلميح: عالج الخطأ في موضعه:  جرّب نصف(...)  (يمرّر الخطأ إلى مستدعي الدالة)   أو   نصف(...) والا قيمة_بديلة   أو   نصف(...) والا خ:  ثم كتلة تعالج «خ»\n",
+   "exit": 2,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/language/13-errors.md#3",
+   "title": "معالجة الأخطاء",
+   "topic": "language",
+   "tags": [
+    "داله"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي] سطر 3:9 - كتلة 'والا' يُنتظر منها قيمة من النوع 'عدد'\n   3 | ك = ف() والا خ:\n     |         ^~~~\n  تلميح: اجعل آخر سطر في كل مسار من الكتلة القيمة البديلة (أو ارجع أو توقف أو تجاوز). مثال:\n    ن = عدد(نص_ما) والا خ:\n        اطبع(\"ليس عدداً\")\n        0\n",
+   "exit": 2,
+   "version": "0.7.0-dev"
+  },
+  {
    "path": "docs/handbook/learn/README.md#1",
    "title": "منهج مقترح للمبتدئ",
    "topic": "learn",

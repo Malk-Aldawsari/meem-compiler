@@ -12,12 +12,12 @@
 
 | القسم | ما فيه |
 |---|---|
-| [language/](language/) | اللغة: [المفردات](language/01-lexicon.md) (مولَّدة)، [الأنواع](language/02-types.md)، [التعابير](language/03-expressions.md)، [العبارات](language/04-statements.md)، [الدوال](language/05-functions.md)، [الهياكل](language/06-structs.md)، [الوحدات](language/07-modules.md)، [الذاكرة والمخصصات وخاتمه](language/08-memory.md)، [الطبقة المنخفضة](language/09-low-level.md)، [FFI](language/10-ffi.md)، [ما يستطيعه البرنامج](language/11-security.md). لكل جزء: القاعدة، والأمثلة، والقيود المعروفة، والأخطاء المحتملة |
+| [language/](language/) | اللغة: [المفردات](language/01-lexicon.md) (مولَّدة)، [الأنواع](language/02-types.md)، [التعابير](language/03-expressions.md)، [العبارات](language/04-statements.md)، [الدوال](language/05-functions.md)، [الهياكل](language/06-structs.md)، [الوحدات](language/07-modules.md)، [الذاكرة والمخصصات وخاتمه](language/08-memory.md)، [الطبقة المنخفضة](language/09-low-level.md)، [FFI](language/10-ffi.md)، [ما يستطيعه البرنامج](language/11-security.md)، [التعداد](language/12-enums.md)، [معالجة الأخطاء](language/13-errors.md). لكل جزء: القاعدة، والأمثلة، والقيود المعروفة، والأخطاء المحتملة |
 | [stdlib/](stdlib/README.md) | [المدمجات](stdlib/builtins.md) والوحدات القياسية (مولَّدة): التوقيع والدلالة والأخطاء ومثال |
 | [errors/](errors/) | [فهرس كل رسالة](errors/catalog.md) (مولَّد) و[الأخطاء الشائعة بسببها وإصلاحها](errors/common.md) |
 | [tools/](tools/) | [خيارات سطر الأوامر](tools/options.md) (مولَّدة) و[مخطط `--check --json`](tools/check-json.md) |
 | [learn/](learn/README.md) | منهج مقترح للمبتدئ: مادة خام للموقع |
-| [migration/](migration/0.6-to-0.7.md) | الترحيل من 0.6 إلى 0.7 |
+| [migration/](migration/0.6-to-0.7.md) | الترحيل من 0.6 إلى 0.7، و[إلى معالجة الأخطاء](migration/errors.md) |
 | [glossary.md](glossary.md) | المصطلحات العربية والإنجليزية |
 | [examples/manifest.json](examples/manifest.json) | كل مثال: المسار والعنوان والموضوع والوسوم والناتج ورمز الخروج والإصدار |
 
@@ -26,8 +26,8 @@
 | | الحالة |
 |---|---|
 | 0.7.0 | **صدرت** في `master` (إيداع `8d093c7`)، والحزمة مبنية ولم تُنشر؛ المحرر والموقع على 0.6.0 |
-| بعد 0.7.0 | في `0.7.0-dev`: `هيكل_سي`، `نص_سي`، مؤشر الدالة، الدوال الرئيسية، دوال `ملفات` و`نظام.التاريخ` الجديدة |
-| مخطط | معالجة الأخطاء ([../errors-design.md](../errors-design.md))، والتعداد، والملعب ([../playground.md](../playground.md))، وكل ما في [../v1-readiness.md](../v1-readiness.md) |
+| بعد 0.7.0 | في `0.7.0-dev`: `هيكل_سي`، `نص_سي`، مؤشر الدالة، الدوال الرئيسية، دوال `ملفات` و`نظام.التاريخ` الجديدة، **معالجة الأخطاء** (`!ن`، كاسرة)، **التعداد**، و`--no-system` |
+| مخطط | الملعب على خادم ([../playground.md](../playground.md))، وكل ما في [../v1-readiness.md](../v1-readiness.md) |
 
 ## لوكيل الموقع
 
