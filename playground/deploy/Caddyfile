@@ -1,0 +1,33 @@
+# /etc/caddy/Caddyfile — الوسيط العكسي للملعب، بشهادة TLS آلية (Let's Encrypt)
+play.meemlang.org {
+	encode gzip
+	request_body {
+		max_size 100KB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy 127.0.0.1:8080 {
+		# العنوان الحقيقي للزائر؛ الخدمة لا تثق بهذه الترويسة إلا من 127.0.0.1 (MEEM_PG_TRUSTED_PROXIES)
+		header_up X-Real-IP {remote_host}
+		transport http {
+			response_header_timeout 20s
+		}
+	}
+	log {
+		output file /var/log/caddy/play.log {
+			roll_size 20MiB
+			roll_keep 5
+		}
+		# لا جسم طلب ولا ترويسات في السجل؛ وعنوان الزائر يُقنَّع
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip ip_mask 16 32
+				request>client_ip ip_mask 16 32
+				request>headers delete
+			}
+		}
+	}
+}

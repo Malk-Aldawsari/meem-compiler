@@ -1,0 +1,42 @@
+# /etc/systemd/system/meem-playground.service — خدمة الملعب (docs/playground-deploy.md)
+# تعمل بمستخدم مخصص بلا صلاحيات (meempg)، وتشغّل الصناديق بـ podman بلا جذر من المستخدم نفسه.
+[Unit]
+Description=Meem playground (sandboxed runner behind a reverse proxy)
+After=network-online.target user@@UID@.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=meempg
+Group=meempg
+WorkingDirectory=/opt/meem-playground
+Environment=PYTHONPATH=/opt/meem-playground
+Environment=XDG_RUNTIME_DIR=/run/user/@UID@
+Environment=MEEM_PG_BIND=127.0.0.1
+Environment=MEEM_PG_PORT=8080
+Environment=MEEM_PG_ORIGINS=https://meemlang.org
+Environment=MEEM_PG_TRUSTED_PROXIES=127.0.0.1
+Environment=MEEM_PG_CLIENT_HEADER=X-Real-IP
+Environment=MEEM_PG_CONCURRENCY=4
+Environment=MEEM_PG_QUEUE=16
+Environment=MEEM_PG_IMAGE=localhost/meem-playground:latest
+Environment=MEEM_PG_WORKDIR=/var/lib/meem-playground/runs
+# Environment=MEEM_PG_RUNTIME=runsc            (gVisor، بعد تثبيته: docs/playground-deploy.md القسم 9)
+ExecStartPre=/usr/bin/podman image exists localhost/meem-playground:latest
+ExecStart=/usr/bin/python3 -m my_compiler.playground.server
+Restart=on-failure
+RestartSec=2
+# تقوية الخدمة نفسها (podman بلا جذر يحتاج newuidmap، فلا NoNewPrivileges هنا؛ الصناديق نفسها no-new-privileges)
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/meem-playground /home/meempg/.local/share/containers /run/user/@UID@
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=no
+RestrictSUIDSGID=no
+LimitNOFILE=4096
+MemoryMax=6G
+TasksMax=2048
+
+[Install]
+WantedBy=multi-user.target
