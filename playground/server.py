@@ -285,11 +285,15 @@ def make_handler(settings, limiter, admission, salt, log=sys.stderr):
     return Handler
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128            # اتصالات تنتظر القبول (الافتراضي 5 يرفض الدفعة قبل أن يردّ الطابور بـ 503)
+
+
 def make_server(settings=None, log=sys.stderr):
     settings = settings or Settings()
     handler = make_handler(settings, RateLimiter(settings.burst, settings.per_minute),
                            Admission(settings.concurrency, settings.queue), Salt(), log)
-    server = ThreadingHTTPServer((settings.bind, settings.port), handler)
+    server = Server((settings.bind, settings.port), handler)
     server.daemon_threads = True
     return server
 

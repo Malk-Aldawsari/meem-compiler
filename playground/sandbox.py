@@ -77,7 +77,8 @@ class Result:
         return out
 
 
-def container_argv(cfg, source_dir, name):
+def container_argv(cfg, source_dir, name, image=None, command=None):
+    """خيارات الصندوق كلها. image وcommand لاختبار الحدود نفسها بصورة فيها قشرة (playground/test_abuse.py) وحده."""
     argv = [cfg["engine"], "run", "--rm", f"--name={name}"]
     if cfg["runtime"]:
         argv.append(f"--runtime={cfg['runtime']}")
@@ -92,7 +93,7 @@ def container_argv(cfg, source_dir, name):
         "--ulimit", f"fsize={LIMITS['file_bytes']}:{LIMITS['file_bytes']}",
         "--ulimit", "core=0:0",
         "-v", f"{source_dir}:/src:ro",
-        cfg["image"], "/src/برنامج.م", *FLAGS,
+        image or cfg["image"], *(command or ["/src/برنامج.م", *FLAGS]),
     ]
     return argv
 
@@ -138,6 +139,8 @@ def _run_limited(cfg, argv, name):
             proc.wait()
     for t in threads:
         t.join(timeout=10)
+    proc.stdout.close()
+    proc.stderr.close()
     if len(chunks["out"]) > limit or len(chunks["err"]) > limit:
         over.set()
     # القطع عند الحد قد يقع داخل حرف: البايتات الناقصة في آخره تُسقط
