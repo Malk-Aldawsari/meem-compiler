@@ -60,7 +60,7 @@ sudo playground/deploy/install.sh play.meemlang.org
 | `MEEM_PG_ORIGINS` | `https://meemlang.org` | الأصول المسموحة (أضف `http://localhost:4321` على خادم تطوير فقط) |
 | `MEEM_PG_TRUSTED_PROXIES` | `127.0.0.1` | من يُصدَّق في `X-Real-IP` (Caddy على الجهاز نفسه). فارغ: العنوان عنوان الاتصال |
 | `MEEM_PG_CONCURRENCY` / `MEEM_PG_QUEUE` | 4 / 16 | صناديق تعمل معاً، وطلبات تنتظر؛ ما زاد 503 |
-| `MEEM_PG_RATE_BURST` / `MEEM_PG_RATE_PER_MINUTE` | 5 / 10 (الافتراضي) | لكل عنوان؛ ما زاد 429 مع `Retry-After` |
+| `MEEM_PG_RATE_BURST` / `MEEM_PG_RATE_PER_MINUTE` | 5 / 20 (الافتراضي، قرار المالك) | لكل عنوان؛ ما زاد 429 مع `Retry-After`. الطلب بلا `Origin` (غير متصفح) مسموح وعليه الحد نفسه (قرار المالك) |
 | `MEEM_PG_IMAGE` | `localhost/meem-playground:latest` | الصورة |
 | `MEEM_PG_RUNTIME` | فارغ | `runsc` لـ gVisor (القسم 9) |
 
@@ -121,7 +121,8 @@ docker أو podman بالجذر مع runsc (`MEEM_PG_ENGINE=docker`)، ثم إع
 - [ ] `MEEM_PG_ORIGINS` فيه `https://meemlang.org` وحده؛ و`MEEM_PG_TRUSTED_PROXIES` عنوان الوسيط وحده.
 - [ ] `ufw status`: الوارد 22 و80 و443 وحدها؛ `ss -ltn` لا يُظهر 8080 إلا على 127.0.0.1.
 - [ ] الخدمة بمستخدم `meempg` (لا جذر)، و`podman info` يقول rootless وcgroups v2.
-- [ ] gVisor مفعّل ومختبَر (القسم 9)، أو قرار مكتوب بالعمل بدونه.
+- [ ] **gVisor مفعّل ومختبَر (القسم 9): شرط قبل الإعلان العام** (قرار المالك). التجربة الخاصة (عناوين معروفة، أو
+      `MEEM_PG_ORIGINS` لأصل تجريبي) تجوز بدونه.
 - [ ] مراقب خارجي على `/health`، وتنبيه على 5xx والطابور.
 - [ ] السجلّ بلا شيفرة (عيّنة من `journalctl`)، والاحتفاظ 14 يوماً.
 - [ ] الصفحة: `PUBLIC_PLAYGROUND_API=https://play.meemlang.org/run`، والمحرر لا يُعلَم إلا بأمر المالك.

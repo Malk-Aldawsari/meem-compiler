@@ -20,7 +20,7 @@
   MEEM_PG_CONCURRENCY       صناديق تعمل معاً (2)
   MEEM_PG_QUEUE             طلبات تنتظر بعدها (8)؛ ما زاد 503
   MEEM_PG_RATE_BURST        طلبات متتالية مسموحة لكل عنوان (5)
-  MEEM_PG_RATE_PER_MINUTE   تجدّدها في الدقيقة (10)؛ ما زاد 429
+  MEEM_PG_RATE_PER_MINUTE   تجدّدها في الدقيقة (20: تشغيل كل 3 ثوانٍ، المدة الدنيا في الصفحة)؛ ما زاد 429
   MEEM_PG_MAX_BODY          أقصى جسم بالبايت (98304: يتسع لشيفرة 64 ك.ب، حد المصدر في العقد، بتشفير JSON)
 وضبط الصندوق نفسه (MEEM_PG_ENGINE وMEEM_PG_RUNTIME وMEEM_PG_IMAGE) في sandbox.py.
 
@@ -54,7 +54,7 @@ class Settings:
         self.concurrency = int(os.environ.get("MEEM_PG_CONCURRENCY", "2"))
         self.queue = int(os.environ.get("MEEM_PG_QUEUE", "8"))
         self.burst = float(os.environ.get("MEEM_PG_RATE_BURST", "5"))
-        self.per_minute = float(os.environ.get("MEEM_PG_RATE_PER_MINUTE", "10"))
+        self.per_minute = float(os.environ.get("MEEM_PG_RATE_PER_MINUTE", "20"))
         self.max_body = int(os.environ.get("MEEM_PG_MAX_BODY", str(96 * 1024)))
 
 
