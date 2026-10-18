@@ -1,9 +1,9 @@
 # my_compiler/playground/divergence.py
 """
-اختبار التباين للملعب (docs/playground.md): كل برنامج مرجعي يدخل في مجموعة الملعب (ملف واحد، بلا وسائط، لا يستورد إلا
-الوحدات المسموحة) يُشغَّل ثلاث مرات بالحزمة نفسها:
+اختبار التباين للملعب (docs/playground.md): كل برنامج مرجعي من ملف واحد بلا وسائط يُشغَّل ثلاث مرات بالحزمة نفسها
+(ما يستورد ملفات أو نظام يرفضه --no-system في أ وب برمز 2):
   أ. في صندوق الملعب (sandbox.run)،
-  ب. على الجهاز مباشرة بخيارات الملعب نفسها (--no-unsafe --no-ffi --debug-mem)،
+  ب. على الجهاز مباشرة بخيارات الملعب نفسها (sandbox.FLAGS)،
   ج. على الجهاز مباشرة بلا خيارات (المجمّع كما يشغّله المستخدم).
 ويقارن (رمز الخروج، stdout، stderr) بين أ وب (أثر العزل والحدود وحده)، و(رمز الخروج، stdout) بين ب وج (أثر الخيارات).
 
@@ -51,15 +51,6 @@ def host(source, stdin, flags):
         return proc.returncode, fix(proc.stdout), fix(proc.stderr)
 
 
-def policy_reason(source):
-    with tempfile.TemporaryDirectory(prefix="meem-pg-check-") as tmp:
-        path = os.path.join(tmp, "برنامج.م")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(source)
-        proc = subprocess.run([MEEM, "--check", "--json", path, *sandbox.FLAGS], capture_output=True, timeout=60)
-        return sandbox.check_policy(json.loads(proc.stdout.decode("utf-8")))
-
-
 def main(argv):
     report = {"compared": [], "excluded": [], "isolation_mismatch": [], "flags_mismatch": [], "limited": []}
     for path, stdin_path in candidates():
@@ -78,10 +69,6 @@ def main(argv):
             except UnicodeDecodeError:
                 report["excluded"].append({"program": rel, "reason": "مدخل ليس UTF-8 (الملعب يأخذ نصاً من مربع)"})
                 continue
-        reason = policy_reason(source)
-        if reason:
-            report["excluded"].append({"program": rel, "reason": reason})
-            continue
         boxed = sandbox.run(source, stdin)
         flagged = host(source, stdin, sandbox.FLAGS)
         plain = host(source, stdin, ())

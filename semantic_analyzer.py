@@ -126,6 +126,7 @@ class SemanticAnalyzer:
         self.c_structs = {}             # هيكل_سي: اسمه -> معبّأ؟ (يُعلَّق مع جدول الهياكل)
         # برنامج متعدد الملفات (modules.Program): لكل وحدة نطاقها الأعلى ونصها. None لبرنامج من ملف واحد
         self.allow_ffi = True           # --no-ffi: تصريح «خارجي» خارج المكتبة القياسية خطأ
+        self.allow_system = True        # --no-system: استيراد ملفات ونظام في برنامج المستخدم خطأ (للملعب)
         # الطبقة المنخفضة (docs/low-level.md)
         self.allow_unsafe = True        # --no-unsafe: «خطر» خارج المكتبة القياسية خطأ
         self.advise_manual = False      # --strict: تحذير استشاري عند جديد/حرر/محتوى واستدعاء «خارجي» في برنامج المستخدم
@@ -288,12 +289,29 @@ class SemanticAnalyzer:
                 self.contexts[module.key] = {
                     "module": module, "scope": SymbolTable(parent=self.root_scope), "assigned": set(),
                 }
+            if not self.allow_system:
+                self.check_system_imports(program)
             for module in program.modules:
                 self.enter_module(module.key)
                 self.current_scope = self.main_scope
                 self.analyze_block(module.nodes)
         self.finalize()
         return self.errors, self.warnings
+
+    SYSTEM_MODULES = ("ملفات", "نظام")
+
+    def check_system_imports(self, program):
+        """--no-system: برنامج المستخدم لا يستورد وحدتي الملفات والنظام (لا ملفات ولا بيئة ولا وسائط ولا إنهاء)."""
+        for module in program.modules:
+            if module.is_std:
+                continue
+            self.enter_module(module.key)
+            for node, imported, _alias in module.imports:
+                if imported.is_std and imported.name in self.SYSTEM_MODULES:
+                    self.report(
+                        f"الوحدة '{imported.name}' ممنوعة بالخيار --no-system", node, length=len("استورد"),
+                        hint="هذا الوضع للملعب: لا ملفات ولا متغيرات بيئة ولا وسائط. المتاح من المكتبة القياسية: رياضيات "
+                             "وعشوائي.")
 
     def analyze(self, node):
         """إرسال إلى دالة الزيارة المناسبة (قد يرفع CompilerError)."""

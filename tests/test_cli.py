@@ -100,6 +100,26 @@ class CliTests(unittest.TestCase):
         self.assertIn("برمز 7", out)
         self.assertEqual(len(out.strip().splitlines()), 1)
 
+    # --------------------------------------------------------- --no-system (الملعب)
+
+    def test_no_system_rejects_files_and_system_modules_even_from_imports(self):
+        """--no-system: استيراد ملفات أو نظام من الملف الرئيسي أو من ملف يستورده خطأ ترجمة برمز 2، فحصاً وتشغيلاً."""
+        self.write("مشروع/فرعي/وصول.م", 'استورد ملفات\nداله اقرأ_سر() نص:\n    ارجع ملفات.اقرأ_ملف("/etc/passwd") والا ""\n')
+        main = self.write("مشروع/ملعب.م", 'استورد رياضيات\nاستورد "فرعي/وصول"\nاستورد نظام\nاطبع(رياضيات.جذر(4.0))\n')
+        code, out, err = self.meem("--check", "--json", main, "--no-system")
+        report = json.loads(out)
+        self.assertEqual(code, 2)
+        found = sorted((d["file"], d["line"], d["message"]) for d in report["diagnostics"])
+        self.assertEqual(found, [
+            (os.path.join("فرعي", "وصول.م"), 1, "الوحدة 'ملفات' ممنوعة بالخيار --no-system"),
+            ("ملعب.م", 3, "الوحدة 'نظام' ممنوعة بالخيار --no-system"),
+        ])
+        code, out, err = self.meem(main, "--no-system")
+        self.assertEqual((code, out), (2, ""))
+        safe = self.write("مشروع/امن.م", "استورد رياضيات\nاستورد عشوائي\nعشوائي.بذرة(1)\nاطبع(رياضيات.جذر(9.0))\n")
+        self.assertEqual(self.meem(safe, "--no-system"), (0, "3.0\n", ""))
+        self.assertEqual(self.meem(main)[0], 0)          # بلا الخيار: كما كان
+
     # --------------------------------------------------------- هيكل_سي يطابق مجمّع C للنظام
 
     def test_c_struct_sizes_match_the_system_c_compiler(self):

@@ -4,8 +4,8 @@
 مؤقتة بلا شبكة. نموذج للتجربة على جهاز المطوّر وحده: لا خادم، ولا منفذ يُفتح، ولا نشر.
 
 الحدود (القيم في LIMITS):
-  * المجمّع: --no-unsafe --no-ffi --debug-mem، وبرنامج من ملف واحد لا يستورد إلا رياضيات وعشوائي (لا ملفات ولا نظام:
-    لا ملفات ولا بيئة ولا وسائط). الفحص بـ meem --check --json داخل الحاوية نفسها قبل التشغيل.
+  * المجمّع: --no-unsafe --no-ffi --no-system --debug-mem: لا خطر ولا خارجي، ولا وحدتا ملفات ونظام (لا ملفات ولا بيئة ولا
+    وسائط)؛ يرفضها المجمّع نفسه بخطأ ترجمة. والبرنامج ملف واحد (لا غيره في الحاوية).
   * الحاوية: بلا شبكة، ونظام ملفات للقراءة فقط إلا /tmp صغيراً، وبلا صلاحيات (cap-drop=ALL، no-new-privileges)، ومستخدم
     nobody، وذاكرة ومعالج وعدد عمليات محدودة، وبيئة فارغة إلا اللغة.
   * الزمن: ulimit -t (زمن المعالج) و timeout داخلها، ومهلة من الخارج تقتل الحاوية.
@@ -24,7 +24,7 @@ import threading
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BUNDLE = os.path.join(os.path.dirname(HERE), "dist", "meem-linux-x86_64")
+BUNDLE = os.environ.get("MEEM_PLAYGROUND_BUNDLE") or os.path.join(os.path.dirname(HERE), "dist", "meem-linux-x86_64")
 IMAGE = "docker.io/library/debian:12-slim"
 ENGINE = os.environ.get("MEEM_PLAYGROUND_ENGINE", "podman")
 
@@ -39,8 +39,7 @@ LIMITS = {
     "source_bytes": 64 * 1024,
     "stdin_bytes": 64 * 1024,
 }
-FLAGS = ("--no-unsafe", "--no-ffi", "--debug-mem")
-ALLOWED_MODULES = {"رياضيات", "عشوائي"}
+FLAGS = ("--no-unsafe", "--no-ffi", "--no-system", "--debug-mem")
 
 
 class Result:
@@ -113,16 +112,6 @@ def _run_limited(argv, stdin_bytes, name):
     return proc.returncode, out, err, over.is_set(), timed_out
 
 
-def check_policy(check_json):
-    """سبب الرفض من ناتج --check --json، أو None. الوحدات المسموحة وحدها، ولا ملفات للمستخدم غير البرنامج."""
-    for item in check_json.get("imports", []):
-        if not item.get("standard"):
-            return f"الاستيراد من ملف ('{item.get('target')}') غير متاح في الملعب: البرنامج ملف واحد"
-        if item.get("module") not in ALLOWED_MODULES:
-            return f"الوحدة '{item.get('module')}' غير متاحة في الملعب (المتاح: {'، '.join(sorted(ALLOWED_MODULES))})"
-    return None
-
-
 def run(source, stdin=""):
     source_bytes = source.encode("utf-8")
     stdin_bytes = stdin.encode("utf-8")
@@ -134,18 +123,6 @@ def run(source, stdin=""):
         with open(path, "wb") as f:
             f.write(source_bytes)
         os.chmod(path, 0o644)
-        name = f"meem-pg-{uuid.uuid4().hex[:12]}"
-        code, out, err, over, timed_out = _run_limited(
-            _container(tmp, ["/meem/meem", "--check", "--json", "/src/برنامج.م", *FLAGS], name), b"", name)
-        if timed_out or over:
-            return Result("timeout" if timed_out else "output_limit", reason="تعذّر فحص البرنامج في الحد")
-        try:
-            report = json.loads(out)
-        except ValueError:
-            return Result("error", exit_code=code, stderr=err, reason="فحص البرنامج لم يرجع JSON")
-        reason = check_policy(report)
-        if reason:
-            return Result("rejected", reason=reason)
         name = f"meem-pg-{uuid.uuid4().hex[:12]}"
         code, out, err, over, timed_out = _run_limited(
             _container(tmp, ["/meem/meem", "/src/برنامج.م", *FLAGS], name), stdin_bytes, name)

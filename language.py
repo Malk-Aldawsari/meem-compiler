@@ -40,7 +40,7 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # بعد 0.7.0: طبقة C (القرار 5)
             "c-struct", "c-string", "function-pointer",
             # بعد 0.7.0: معالجة الأخطاء (docs/errors-design.md)
-            "error-handling", "enums")
+            "error-handling", "enums", "no-system")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في

@@ -74,6 +74,7 @@ HELP = """meem — مجمّع لغة ميم
                     من الخانات، وبما بقي حياً من القوائم والقواميس والنصوص (دورة، أو خانة متروكة)
   --wrap-overflow   التفاف ناتج + و - و * عند تجاوز حدود 64 بت، بدل إيقاف البرنامج بخطأ تشغيل
   --no-ffi          رفض أي تصريح «خارجي» (دالة من مكتبة C) خارج المكتبة القياسية
+  --no-system       رفض استيراد وحدتي ملفات ونظام في برنامج المستخدم (للملعب)
   --emit-ir[=ملف]   حفظ كود LLVM IR في الملف المذكور، أو بجوار المصدر بامتداد .ll (وإن تعذّرت الكتابة
                     هناك ففي المجلد المؤقت للنظام، ويُذكر مساره)
   --full-buffered   عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب
@@ -145,6 +146,8 @@ OPTIONS = (
      "description": "رفض أي تصريح «خارجي» خارج المكتبة القياسية"},
     {"name": "--no-default-allocator", "value": None, "scope": "run", "since": "0.7.0",
      "description": "وضع بلا_افتراضي للبرنامج كله عدا المكتبة القياسية: كل حجز يذكر مخصصه"},
+    {"name": "--no-system", "value": None, "scope": "run", "since": "بعد 0.7.0",
+     "description": "رفض استيراد وحدتي ملفات ونظام في برنامج المستخدم (لا ملفات ولا بيئة ولا وسائط)، للملعب"},
     {"name": "--no-unsafe", "value": None, "scope": "run", "since": "0.7.0",
      "description": "رفض المنطقة «خطر» (الطبقة المنخفضة) خارج المكتبة القياسية، للملعب"},
     {"name": "--emit-ir", "value": "ملف", "optional": True, "scope": "run", "since": None,
@@ -531,7 +534,7 @@ def read_source(source_file, as_json=False):
 
 
 def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, overlays=None, deny_deprecated=False,
-                 allow_unsafe=True, no_default=False):
+                 allow_unsafe=True, no_default=False, allow_system=True):
     """--check: يحلل الكود دون توليد كود أو تنفيذ، ويرجع رمز الخروج."""
     errors, warnings = [], []
     imports, files = [], []
@@ -542,6 +545,7 @@ def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, ov
         analyzer.allow_ffi = allow_ffi
         analyzer.allow_unsafe = allow_unsafe
         analyzer.no_default_flag = no_default
+        analyzer.allow_system = allow_system
         errors, warnings = analyzer.analyze_program(program)
     except CompilationFailed as e:
         errors, warnings = e.errors, e.warnings
@@ -671,6 +675,7 @@ def run():
     debug_mem = "--debug-mem" in args
     allow_ffi = "--no-ffi" not in args
     allow_unsafe = "--no-unsafe" not in args
+    allow_system = "--no-system" not in args
     no_default = "--no-default-allocator" in args
     as_json = "--json" in args
     strict = "--strict" in args
@@ -752,7 +757,8 @@ def run():
         name = positional[0] if positional else "<stdin>"
         # بايتات لا نص: مدخل ليس UTF-8 خطأ نظيف لا انهيار (decode_source)
         code_text = decode_source(sys.stdin.buffer.read(), name, as_json)
-        sys.exit(check_source(code_text, name, as_json, strict, allow_ffi, overlays, deny_deprecated, allow_unsafe, no_default))
+        sys.exit(check_source(code_text, name, as_json, strict, allow_ffi, overlays, deny_deprecated, allow_unsafe, no_default,
+                                  allow_system))
 
     if not positional:
         print(USAGE, file=sys.stderr)
@@ -770,7 +776,8 @@ def run():
         sys.exit(fix_file(source_file, code_text))
 
     if "--check" in args:
-        sys.exit(check_source(code_text, source_file, as_json, strict, allow_ffi, overlays, deny_deprecated, allow_unsafe, no_default))
+        sys.exit(check_source(code_text, source_file, as_json, strict, allow_ffi, overlays, deny_deprecated, allow_unsafe,
+                                  no_default, allow_system))
 
     try:
         # 1 + 2. التحليل اللفظي والنحوي للملف وكل ما يستورده، وحلّ الأسماء بين الوحدات
@@ -781,6 +788,7 @@ def run():
         analyzer.allow_ffi = allow_ffi
         analyzer.allow_unsafe = allow_unsafe
         analyzer.no_default_flag = no_default
+        analyzer.allow_system = allow_system
         # التشغيل يفحص الملف الرئيسي كاملاً والمستدعى فقط من الوحدات المستوردة؛ --check يفحص كل شيء
         analyzer.check_unused_in_imports = False
         errors, warnings = analyzer.analyze_program(program)

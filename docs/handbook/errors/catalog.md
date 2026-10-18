@@ -191,6 +191,7 @@
 | `M7FEA10` | الوحدة '…' غير موجودة | 2 | `modules.py (locate)` | `tests/programs/متعدد/18_اخطاء_استيراد.م` |
 | `M9E0887` | الوحدة '…' لا تحوي '…' | 2 | `modules.py (qualified)` | `tests/programs/اخطاء/دلالي_رياضيات.م` |
 | `MD6DDCC` | الوحدة '…' لا تحوي هيكلاً باسم '…' | 2 | `modules.py (type_expr)` | `tests/programs/متعدد/12b_هياكل_خطأ.م` |
+| `M7ED6C4` | الوحدة '…' ممنوعة بالخيار --no-system | 2 | `semantic_analyzer.py (check_system_imports)` | — |
 | `M5A7C77` | الوسيط رقم 1 لـ 'دمج' يجب أن يكون قائمة نصوص لكن وُجد النوع '…' | 2 | `builtin_funcs.py (check)` | `tests/programs/اخطاء/دلالي_نصوص_ونسخ.م` |
 | `M8B0E9F` | الوسيط رقم … لـ 'دمج_نصوص' من النوع '…' ولا يُدمج في نص | 2 | `builtin_funcs.py (check)` | `tests/programs/اخطاء/نصوص_بمخصص_اخطاء.م` |
 | `ME67376` | الوسيط رقم … لـ '…' لا يمكن طباعته: … | 2 | `semantic_analyzer.py (analyze_joined_arg)` | `tests/programs/اخطاء/دلالي_اطبع_وسائط.م` |
@@ -416,4 +417,4 @@
 | `M5FE11D` | نفدت الذاكرة: تعذّر حجز كتلة من %lld عنصراً | 3 | `lowlevel.py (allocate_block)` | `tests/programs/اخطاء/تشغيل_مخزن_ثابت_ممتلئ.م` |
 | `M7253F1` | … من مخصص أُعيد بـ 'اعد' | 3 | `allocators.py (require_live)` | `tests/programs/اخطاء/تشغيل_مخصص_بعد_اعد.م` |
 
-الرسائل: 373، ولها مثال من البرامج المرجعية: 228.
+الرسائل: 374، ولها مثال من البرامج المرجعية: 228.
