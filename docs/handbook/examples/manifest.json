@@ -4,6 +4,142 @@
  "development": "0.7.0-dev",
  "examples": [
   {
+   "path": "docs/handbook/errors/catalog.md#1",
+   "title": "فهرس رسائل الأخطاء والتحذيرات",
+   "topic": "errors",
+   "tags": [],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي] سطر 1:6 - دالة 'طول' تعمل فقط مع القوائم والمصفوفات والقواميس والنصوص لكن وُجد النوع 'عدد'\n   1 | اطبع(طول(5))\n     |      ^\n",
+   "exit": 2,
+   "version": "0.7.0"
+  },
+  {
+   "path": "docs/handbook/errors/catalog.md#2",
+   "title": "فهرس رسائل الأخطاء والتحذيرات",
+   "topic": "errors",
+   "tags": [
+    "داله"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي] سطر 3:10 - الوسيط للمعامل 'س' في الدالة 'ضعف' يجب أن يكون من النوع 'عدد' لكن مُرّر 'نص'\n   3 | اطبع(ضعف(\"اثنان\"))\n     |          ^\n",
+   "exit": 2,
+   "version": "0.7.0"
+  },
+  {
+   "path": "docs/handbook/errors/catalog.md#3",
+   "title": "فهرس رسائل الأخطاء والتحذيرات",
+   "topic": "errors",
+   "tags": [],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي] سطر 1:5 - الدالة أو الهيكل 'نقطه' غير معرّف\n   1 | ن = نقطه(1, 2)\n     |     ^~~~\n  تلميح: عرّف الدالة بـ 'داله' قبل استدعائها (يجب أن يظهر تعريفها في الملف قبل أول استدعاء).\n",
+   "exit": 2,
+   "version": "0.7.0"
+  },
+  {
+   "path": "docs/handbook/errors/catalog.md#4",
+   "title": "فهرس رسائل الأخطاء والتحذيرات",
+   "topic": "errors",
+   "tags": [],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "",
+   "stderr": "\n[خطأ نحوي] سطر 1:8 - متوقع ')' لكن وُجد '2'\n   1 | اطبع(1 2)\n     |        ^\n  تلميح: هل نسيت إغلاق قوس استدعاء 'اطبع' أو الفاصلة ',' بين الوسائط؟\n",
+   "exit": 2,
+   "version": "0.7.0"
+  },
+  {
+   "path": "docs/handbook/errors/catalog.md#5",
+   "title": "فهرس رسائل الأخطاء والتحذيرات",
+   "topic": "errors",
+   "tags": [],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي] سطر 1:11 - العملية '*' غير مدعومة للأنواع 'منطقي' و 'عدد'\n   1 | اطبع(صواب * 2)\n     |           ^\n  تلميح: القيم المنطقية لا تدخل في العمليات الحسابية.\n",
+   "exit": 2,
+   "version": "0.7.0"
+  },
+  {
+   "path": "docs/handbook/errors/catalog.md#6",
+   "title": "فهرس رسائل الأخطاء والتحذيرات",
+   "topic": "errors",
+   "tags": [],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "0\n",
+   "stderr": "\n[تحذير دلالي] سطر 3:6 - المتغير 'س' قد يُستخدم هنا قبل إسناد قيمة له\n   3 | اطبع(س)\n     |      ^\n  تلميح: أسند له قيمة ابتدائية قبل الشرط أو الحلقة التي تعرّفه؛ إن لم يُنفَّذ ذلك المسار فقيمته صفر أو فارغة.\n",
+   "exit": 0,
+   "version": "0.7.0"
+  },
+  {
+   "path": "docs/handbook/errors/catalog.md#7",
+   "title": "فهرس رسائل الأخطاء والتحذيرات",
+   "topic": "errors",
+   "tags": [
+    "داله"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "س\n",
+   "stderr": "\n[تحذير دلالي] سطر 5:1 - الدالة 'دمج' تحجب الدالة المدمجة بالاسم نفسه\n   5 | داله دمج(ا نص) نص:\n     | ^\n  تلميح: بعد هذا التعريف لن تكون الدالة المدمجة 'دمج' متاحة.\n",
+   "exit": 0,
+   "version": "0.7.0"
+  },
+  {
+   "path": "docs/handbook/errors/catalog.md#8",
+   "title": "فهرس رسائل الأخطاء والتحذيرات",
+   "topic": "errors",
+   "tags": [],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "",
+   "stderr": "[خطأ تشغيل] سطر 1:5 - خطأ لم يُعالَج: صيغة_خاطئة\n  ن = جرّب عدد(\"ليس عدداً\")\n",
+   "exit": 3,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/errors/catalog.md#9",
+   "title": "فهرس رسائل الأخطاء والتحذيرات",
+   "topic": "errors",
+   "tags": [
+    "بلا_افتراضي"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي] سطر 2:5 - قيمة حرفية تحجز من الافتراضي: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)\n   2 | ق = [1, 2]\n     |     ^\n  تلميح: اكتبها قائمة_من([...], م) بمخصص صريح، فتُبنى فيه مباشرة.\n",
+   "exit": 2,
+   "version": "0.7.0"
+  },
+  {
+   "path": "docs/handbook/errors/catalog.md#10",
+   "title": "فهرس رسائل الأخطاء والتحذيرات",
+   "topic": "errors",
+   "tags": [],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "",
+   "stderr": "[خطأ تشغيل] سطر 2:7 - المفتاح 'ب' غير موجود في القاموس\n  اطبع(ق[\"ب\"])\n",
+   "exit": 3,
+   "version": "0.7.0"
+  },
+  {
    "path": "docs/handbook/errors/common.md#1",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
@@ -2547,7 +2683,52 @@
    "version": "0.7.0"
   },
   {
+   "path": "docs/handbook/stdlib/رياضيات.md#45",
+   "title": "الوحدة `رياضيات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "3.14159 18.85\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/رياضيات.md#46",
+   "title": "الوحدة `رياضيات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "2.71828 1.0\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0"
+  },
+  {
    "path": "docs/handbook/stdlib/عشوائي.md#1",
+   "title": "الوحدة `عشوائي`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "صواب\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/عشوائي.md#2",
    "title": "الوحدة `عشوائي`",
    "topic": "stdlib",
    "tags": [
@@ -2562,7 +2743,7 @@
    "version": "0.7.0"
   },
   {
-   "path": "docs/handbook/stdlib/عشوائي.md#2",
+   "path": "docs/handbook/stdlib/عشوائي.md#3",
    "title": "الوحدة `عشوائي`",
    "topic": "stdlib",
    "tags": [
@@ -2586,10 +2767,131 @@
    "flags": [
     "--deny-deprecated"
    ],
+   "stdout": "16 حرفاً\nتعذّرت القراءة: غير_موجود\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/stdlib/ملفات.md#2",
+   "title": "الوحدة `ملفات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "بديل\nتعذّرت الكتابة: غير_موجود\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/stdlib/ملفات.md#3",
+   "title": "الوحدة `ملفات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "حدث اول\nحدث ثان\n\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/stdlib/ملفات.md#4",
+   "title": "الوحدة `ملفات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
    "stdout": "خطاء\n",
    "stderr": "",
    "exit": 0,
    "version": "0.7.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/ملفات.md#5",
+   "title": "الوحدة `ملفات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "صواب خطاء خطاء\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/stdlib/ملفات.md#6",
+   "title": "الوحدة `ملفات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد",
+    "لكل"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "- خبز\n- حليب\n- تمر\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/stdlib/ملفات.md#7",
+   "title": "الوحدة `ملفات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "[ا.png, ب.png]\nليس مجلداً: ليس_مجلدا\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/stdlib/ملفات.md#8",
+   "title": "الوحدة `ملفات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "مرة ثانية: موجود\nبلا الأب: غير_موجود\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0-dev"
+  },
+  {
+   "path": "docs/handbook/stdlib/ملفات.md#9",
+   "title": "الوحدة `ملفات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "خطاء\nمرة ثانية: غير_موجود\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0-dev"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#1",
@@ -2631,9 +2933,9 @@
    "flags": [
     "--deny-deprecated"
    ],
-   "stdout": "صواب\n",
+   "stdout": "قبل الإنهاء\n",
    "stderr": "",
-   "exit": 0,
+   "exit": 4,
    "version": "0.7.0"
   },
   {
@@ -2653,6 +2955,21 @@
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#5",
+   "title": "الوحدة `نظام`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [
+    "--deny-deprecated"
+   ],
+   "stdout": "صواب\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.7.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/نظام.md#6",
    "title": "الوحدة `نظام`",
    "topic": "stdlib",
    "tags": [

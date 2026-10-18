@@ -243,7 +243,7 @@ def _build_str_append(cg):
 
 
 def _rc_internal_error(cg, b, message):
-    """خطأ في عدّ المراجع نفسه (لا في برنامج المستخدم): يظهر في وضع الكشف وحده."""
+    """خطأ في إدارة الذاكرة الداخلية للمجمّع (لا في برنامج المستخدم): يظهر في وضع الكشف وحده."""
     text = cg.string_pool.get_global_string_ptr(b, "[خطأ داخلي في إدارة الذاكرة] سطر %d: " + message + "\n")
     cg.target.flush_output(cg, b)
     cg.target.error_printf(cg, b, [text, b.load(cg.rc_debug_globals()["line"])])
