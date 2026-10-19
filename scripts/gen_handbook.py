@@ -25,7 +25,8 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT = os.path.dirname(ROOT)
 HANDBOOK = os.path.join(ROOT, "docs", "handbook")
-RELEASE = os.path.join(ROOT, "dist", "meem-linux-x86_64", "meem")
+# حزمة الإصدار التي يُقارن بها كل مثال؛ MEEM_RELEASE لحزمة في غير dist/ (مثل حزمة الإصدار المفكوكة)
+RELEASE = os.environ.get("MEEM_RELEASE") or os.path.join(ROOT, "dist", "meem-linux-x86_64", "meem")
 RELEASE_VERSION = "0.7.0"
 DEV_VERSION = "0.7.0-dev"
 PAIR = re.compile(r"```ميم\n(.*?)```\s*\n\s*```(الناتج|خطأ)\n(.*?)```", re.S)
