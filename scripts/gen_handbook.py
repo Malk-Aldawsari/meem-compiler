@@ -218,7 +218,7 @@ def module_info(name):
 def module_page(name):
     info = module_info(name)
     lines = [f"# الوحدة `{name}`", "",
-             f"**مولَّدة** من توثيق `stdlib/{name}.م` (`meem --list-module {name} --json`). تُستورد بـ`استورد {name}`",
+             f"**مولَّدة** من تعليقات الشرح في `stdlib/{name}.م` (`meem --list-module {name} --json`). تُستورد بـ`استورد {name}`",
              f"وتُستدعى دوالها `{name}.دالة(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).", ""]
     for fn in info.get("functions", []):
         lines += [f"## `{fn['name']}`", "", f"**التوقيع:** `{fn['usage']}`" + (f" ← `{fn['returns']}`" if fn.get("returns") else ""), ""]
