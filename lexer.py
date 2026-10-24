@@ -9,6 +9,7 @@ from .diagnostics import CompilerError, PHASE_LEXICAL
 
 _ESCAPES = {
     'n': '\n',
+    'r': '\r',             # منذ 0.8.0
     't': '\t',
     '\\': '\\',
     "'": "'",
@@ -47,8 +48,20 @@ IDENT_STOP = (
 ) + BIT_OPERATORS + tuple(UNSUPPORTED_CHARS.keys())
 
 
+# صيغ رقمية (منذ 0.8.0): \xHH رقمان ست عشريان و \uHHHH أربعة، ونقطة الترميز هي القيمة (U+00HH أو U+HHHH)
+NUMERIC_ESCAPES = {'x': 2, 'u': 4}
+_HEX = "0123456789abcdefABCDEF"
+
+
+class EscapeError(ValueError):
+    """صيغة هروب رقمية غير صحيحة: offset موضعها في النص، وlength طولها."""
+    def __init__(self, message, hint, offset, length):
+        super().__init__(message)
+        self.hint, self.offset, self.length = hint, offset, length
+
+
 def unescape(text):
-    """معالجة تسلسلات الهروب في مرور واحد (حتى لا يتداخل \\\\n مع \\n)."""
+    """معالجة تسلسلات الهروب في مرور واحد (حتى لا يتداخل \\\\n مع \\n). صيغة غير معروفة تبقى كما كُتبت."""
     out = []
     i = 0
     n = len(text)
@@ -57,6 +70,22 @@ def unescape(text):
         if ch == '\\' and i + 1 < n and text[i + 1] in _ESCAPES:
             out.append(_ESCAPES[text[i + 1]])
             i += 2
+            continue
+        if ch == '\\' and i + 1 < n and text[i + 1] in NUMERIC_ESCAPES:
+            kind, width = text[i + 1], NUMERIC_ESCAPES[text[i + 1]]
+            digits = text[i + 2:i + 2 + width]
+            form = "\\x41" if kind == "x" else "\\u0628"
+            if len(digits) != width or any(d not in _HEX for d in digits):
+                written = next((k for k, d in enumerate(digits) if d not in _HEX), len(digits))
+                raise EscapeError(
+                    f"الصيغة '\\{kind}' تتطلب {'رقمين' if width == 2 else 'أربعة أرقام'} ست عشرية بعدها",
+                    f"مثل {form}؛ ولشرطة مائلة عكسية في النص اكتب \\\\.", i, 2 + written)
+            code = int(digits, 16)
+            if 0xD800 <= code <= 0xDFFF:
+                raise EscapeError(f"'\\u{digits}' نصف زوج بديل (surrogate) لا حرف",
+                                  "اكتب الحرف نفسه في النص، أو نقطة ترميزه خارج D800 إلى DFFF.", i, 2 + width)
+            out.append(chr(code))
+            i += 2 + width
             continue
         out.append(ch)
         i += 1
@@ -74,6 +103,12 @@ def tokenize(code):
             message, line_num, column, code,
             kind=PHASE_LEXICAL, hint=hint, length=length,
         )
+
+    def decode(text, first_column):
+        try:
+            return unescape(text)
+        except EscapeError as e:
+            raise lex_error(str(e), line_num, first_column + e.offset, hint=e.hint, length=e.length) from None
 
     for line_num, line in enumerate(lines, 1):
         stripped = line.strip()
@@ -147,7 +182,8 @@ def tokenize(code):
                         length=n - start,
                     )
                 i += 1
-                tokens.append(Token(TOKEN_STRING, unescape(line[start + 1 : i - 1]), line=line_num, column=col_num))
+                tokens.append(Token(TOKEN_STRING, decode(line[start + 1 : i - 1], col_num + 1), line=line_num,
+                                    column=col_num))
                 continue
 
             if ch == "'":
@@ -166,7 +202,7 @@ def tokenize(code):
                         length=n - start,
                     )
                 i += 1
-                raw_content = unescape(line[start + 1 : i - 1])
+                raw_content = decode(line[start + 1 : i - 1], col_num + 1)
                 if len(raw_content) != 1:
                     raise lex_error(
                         "الرمز المفرد يجب أن يحتوي على حرف واحد فقط",
