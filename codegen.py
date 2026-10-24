@@ -41,6 +41,7 @@ from . import lowlevel              # noqa: F401  (يسجّل مدمجات ال�
 from . import dict_impl
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from . import allocators
+from .message_ids import runtime_id
 from .lang_types import is_dict_key, type_to_arabic, is_pointer, struct_display, SIZED_TYPES, is_sized, value_type, is_slice
 from .lang_types import is_fallible
 from . import lang_types
@@ -271,6 +272,7 @@ class CodeGenerator:
         # برنامج متعدد الملفات (modules.Program): لكل وحدة نطاقها الأعلى ونصها واسم ملفها
         self.program = None
         self.module_key = None
+        self.temp_frames = []           # أطر المؤقتات التي تُعاد بعد مستهلكها (with_temps)
         self.module_tables = {}
         self.file_label = None
         # الرموز الخارجية المستدعاة: (اسم C، المكتبة) -> (عقدة التصريح، نص ملفها، اسم ملفها). تُفحص قبل التنفيذ
@@ -359,7 +361,13 @@ class CodeGenerator:
             kind=PHASE_INTERNAL,
         )
 
-    def emit_runtime_error_if(self, cond, node, message, args=()):
+    def in_std_module(self):
+        """هل الشيفرة الجارية من وحدة قياسية؟"""
+        if self.program is None or self.module_key is None:
+            return False
+        return any(m.key == self.module_key and m.is_std for m in self.program.modules)
+
+    def emit_runtime_error_if(self, cond, node, message, args=(), ident=None):
         """
         يولّد فحصاً وقت التشغيل: إذا تحقق الشرط تُطبع رسالة خطأ عربية
         (مع رقم السطر ونص السطر) على stderr وينتهي البرنامج بالرمز 3.
@@ -369,6 +377,7 @@ class CodeGenerator:
         node = node if node is not None else self.current_node
         line = getattr(node, "line", 0)
         col = getattr(node, "column", 0)
+        ident = ident or runtime_id(message)    # معرّف الرسالة الثابت (message_ids.py) من قالبها
         message = display_names(message)        # دالة وحدة مستوردة تُذكر باسمها كما كتبه المستخدم
 
         fail_bb = self.current_func.append_basic_block("rt_fail")
@@ -388,7 +397,7 @@ class CodeGenerator:
             # الرسالة نفسها صيغة printf لوسائطها (قيمة الفهرس، المفتاح...)
             self.target.flush_output(self, self.builder)
             where = f"{self.file_label.replace('%', '%%')}:{line}:{col}" if self.file_label else f"سطر {line}:{col}"
-            text = f"[خطأ تشغيل] {where} - {message}\n"
+            text = f"[خطأ تشغيل{' ' + ident if ident else ''}] {where} - {message}\n"
             if source_line is not None:
                 text += "  " + source_line.replace("%", "%%") + "\n"
             self.target.error_printf(self, self.builder, [pool.get_global_string_ptr(self.builder, text)] + list(args))
@@ -400,7 +409,7 @@ class CodeGenerator:
                           if source_line is not None else ir.Constant(I8P, None))
             self.builder.call(self.get_runtime_fail_fn(), [
                 I32(line), I32(col), pool.get_global_string_ptr(self.builder, message), source_ptr,
-                self.file_ptr(), I1(1 if self.in_imported_code() else 0),
+                self.file_ptr(), I1(1 if self.in_imported_code() else 0), self.ident_ptr(ident),
             ])
             self.builder.unreachable()
             self.builder.position_at_end(ok_bb)
@@ -420,22 +429,22 @@ class CodeGenerator:
         """
         if self._runtime_fail_fn is not None:
             return self._runtime_fail_fn
-        fn = ir.Function(self.module, ir.FunctionType(VOID, [I32, I32, I8P, I8P, I8P, I1]), name="_rt_fail")
+        fn = ir.Function(self.module, ir.FunctionType(VOID, [I32, I32, I8P, I8P, I8P, I1, I8P]), name="_rt_fail")
         fn.linkage = "internal"
         fn.attributes.add("noreturn")
         fn.attributes.add("noinline")
         b = ir.IRBuilder(fn.append_basic_block("entry"))
-        line, col, message, source, file_name, in_imported = fn.args
+        line, col, message, source, file_name, in_imported, ident = fn.args
         text = lambda t: self.string_pool.get_global_string_ptr(b, t)
         null = ir.Constant(I8P, None)
         self.target.flush_output(self, b)
         with_file, without_file, after_head = (fn.append_basic_block(n) for n in ("with_file", "no_file", "head_done"))
         b.cbranch(b.icmp_unsigned("!=", file_name, null), with_file, without_file)
         b.position_at_end(with_file)
-        self.target.error_printf(self, b, [text("[خطأ تشغيل] %s:%d:%d - %s\n"), file_name, line, col, message])
+        self.target.error_printf(self, b, [text("[خطأ تشغيل%s] %s:%d:%d - %s\n"), ident, file_name, line, col, message])
         b.branch(after_head)
         b.position_at_end(without_file)
-        self.target.error_printf(self, b, [text("[خطأ تشغيل] سطر %d:%d - %s\n"), line, col, message])
+        self.target.error_printf(self, b, [text("[خطأ تشغيل%s] سطر %d:%d - %s\n"), ident, line, col, message])
         b.branch(after_head)
         b.position_at_end(after_head)
         with_source, done = fn.append_basic_block("with_source"), fn.append_basic_block("done")
@@ -545,9 +554,18 @@ class CodeGenerator:
         self.file_label = module.display if self.program.multi_file else None
         return previous
 
-    def emit_runtime_error(self, node, message, args=()):
+    @staticmethod
+    def runtime_text(text):
+        """(نص رسالة تشغيل، معرّفها): لرسالة تُطبع بغير emit_runtime_error_if (يلتقطها فهرس الرسائل بهذا الاسم)."""
+        return text, runtime_id(text)
+
+    def ident_ptr(self, ident, b=None):
+        """« E0000» نصاً لـ _rt_fail (بعد «خطأ تشغيل» في الوسم)، أو نص فارغ لرسالة بلا معرّف."""
+        return self.string_pool.get_global_string_ptr(b or self.builder, f" {ident}" if ident else "")
+
+    def emit_runtime_error(self, node, message, args=(), ident=None):
         """خطأ تشغيل غير مشروط (ما بعده في الكتلة لا يُنفَّذ)."""
-        self.emit_runtime_error_if(I1(1), node, message, args)
+        self.emit_runtime_error_if(I1(1), node, message, args, ident=ident)
 
     def require_str(self, val, node):
         """
@@ -633,6 +651,33 @@ class CodeGenerator:
         result = emit()
         for var, value in zip((g, self._str_allocator_line, self._str_allocator_file), previous):
             self.builder.store(value, var)
+        return result
+
+    # التحرير الآلي للمؤقت غير المسند (التخفيف ب، منذ 0.8.0): ناتج '+' على نصين يُمرَّر مباشرة إلى مستهلك لا يحتفظ
+    # بقيمته يعود إلى المخصص الافتراضي حين ينتهي المستهلك. المستهلكون: هذه المدمجات، والمقارنات
+    TEMP_CONSUMERS = frozenset({"اطبع", "طول", "يحوي", "بحث", "يبدأ_بـ", "ينتهي_بـ", "عدد", "كسر"})
+
+    def with_temps(self, children, consumer, emit):
+        """يولّد المستهلك (emit) ثم يعيد كل دمج نصين غير ثابت كان وسيطاً مباشراً له (انظر TEMP_CONSUMERS)."""
+        marked = [c for c in children if isinstance(c, BinaryOpNode) and getattr(c, "sem_type", None) == "str"
+                  and (parts := self.concat_parts(c)) is not None and not all(isinstance(p, StringNode) for p in parts)]
+        if not marked:
+            return emit()
+        for child in marked:
+            child.free_after_use = True
+        self.temp_frames.append([])
+        try:
+            result = emit()
+        finally:
+            frame = self.temp_frames.pop()
+        for text, origin in frame:
+            if self.builder.block.is_terminated:
+                break
+            if self.debug_mem:
+                runtime = self.allocators()
+                runtime.free(runtime.default_value(), self.builder.extract_value(text, 2), origin)
+            else:
+                self.str_free_buffer(self.builder, text)
         return result
 
     def str_free_buffer(self, b, val, allocator=None):
@@ -1265,10 +1310,11 @@ class CodeGenerator:
 
     def emit_copy_cycle_error(self, b):
         g = self._copy_globals
-        message = self.string_pool.get_global_string_ptr(
-            b, f"بنية دائرية لا تُنسخ (حاوية تحوي نفسها، أو تداخل أعمق من {self.max_copy_depth} مستوى)")
+        text, ident = self.runtime_text(f"بنية دائرية لا تُنسخ (حاوية تحوي نفسها، أو تداخل أعمق من {self.max_copy_depth} مستوى)")
+        message = self.string_pool.get_global_string_ptr(b, text)
         b.call(self.get_runtime_fail_fn(),
-               [b.load(g["line"]), b.load(g["col"]), message, b.load(g["src"]), b.load(g["file"]), I1(0)])
+               [b.load(g["line"]), b.load(g["col"]), message, b.load(g["src"]), b.load(g["file"]), I1(0),
+                self.ident_ptr(ident, b)])
         b.unreachable()
 
     def emit_deep_copy(self, val, t, node):
@@ -2784,6 +2830,8 @@ class CodeGenerator:
 
             builtin = resolve_builtin(name, self.symbol_table) if isinstance(node, FuncCallNode) else None
             if builtin is not None:
+                if builtin.names[0] in self.TEMP_CONSUMERS:
+                    return self.with_temps(node.args, node, lambda: builtin.emit(self, node))
                 return builtin.emit(self, node)
 
             if self.symbol_table.contains_struct(name):
@@ -2814,7 +2862,8 @@ class CodeGenerator:
                         finally:
                             self.symbol_table = here
                     else:
-                        f_val, f_type = I64(0), "int"       # الصيغة القديمة: حقل عددي بلا قيمة
+                        # الحقل بلا قيمة ولا افتراضي يرفضه المحلل الدلالي (منذ 0.8.0 لا ملء بالصفر)
+                        raise self.error(f"الحقل '{field.name}' بلا قيمة", node, kind=PHASE_INTERNAL)
                     if is_sized(field_types[idx]):
                         self.store_element(f_val, f_type, b.gep(struct_ptr, [I32(0), I32(idx)]), field_types[idx], node)
                         b = self.builder
@@ -2892,10 +2941,18 @@ class CodeGenerator:
                 return self.str_literal("".join(p.value for p in parts)), "str"
             if parts is not None:
                 # '+' على نصين: مسار الدمج نفسه الذي يسلكه '..'
-                return self.emit_to_string([self.concat_part(p) for p in parts], node), "str"
-            l_val, l_type = self.eval_expr(node.left)
-            r_val, r_type = self.eval_expr(node.right)
-            return self.apply_bin_op(l_val, l_type, r_val, r_type, node.op, node)
+                text = self.emit_to_string([self.concat_part(p) for p in parts], node)
+                if getattr(node, "free_after_use", False) and self.temp_frames:
+                    self.temp_frames[-1].append((text, node))
+                return text, "str"
+
+            def compute():
+                l_val, l_type = self.eval_expr(node.left)
+                r_val, r_type = self.eval_expr(node.right)
+                return self.apply_bin_op(l_val, l_type, r_val, r_type, node.op, node)
+            if node.op in ("==", "!=", "<", ">", "<=", ">="):
+                return self.with_temps((node.left, node.right), node, compute)
+            return compute()
 
         elif isinstance(node, (ArrayNode, ListNode, DictNode)):
             return self.build_literal(node)

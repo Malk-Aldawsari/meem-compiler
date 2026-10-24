@@ -21,7 +21,6 @@ from .diagnostics import (
     NAME_DISPLAY, related_position,
 )
 from .symbol_table import SymbolTable, Symbol
-from .language import DEPRECATED_IDS, DEPRECATION_NOTE
 from .lang_types import (
     ARABIC_TYPES, UNKNOWN, CONTAINER_KINDS, is_dict_key,
     TYPE_SYNONYMS, type_to_arabic, is_numeric, is_aggregate_like, is_assignable,
@@ -146,6 +145,7 @@ class SemanticAnalyzer:
         # الطبقة المنخفضة (docs/low-level.md)
         self.allow_unsafe = True        # --no-unsafe: «خطر» خارج المكتبة القياسية خطأ
         self.advise_manual = False      # --strict: تحذير استشاري عند جديد/حرر/محتوى واستدعاء «خارجي» في برنامج المستخدم
+        self.advise_loop_temps = False  # --strict: تحذير استشاري لنص يُبنى في حلقة ولا يُحرَّر (التخفيف أ، docs/v1-readiness.md)
         self.unsafe_depth = 0           # > 0 داخل كتلة خطر أو جسم دالة خطر
         self.unsafe_sites = {"block": set(), "function": set()}     # مواضعها في برنامج المستخدم (للخلاصة)
         self.element_context = 0        # > 0 أثناء حلّ نوع العنصر في مؤشر[...] و شريحة[...] (تُقبل أنواع الحجم الثابت)
@@ -178,20 +178,21 @@ class SemanticAnalyzer:
         """يسجل الخطأ دون إيقاف الفحص."""
         self.errors.append(self.make_error(message, node, hint, length, notes, column))
 
-    def warn(self, message, node, hint=None, length=None, deprecated=None):
-        """deprecated: معرّف الصيغة المهجورة التي يحذّر منها (من language.DEPRECATED_FORMS)."""
+    def warn(self, message, node, hint=None, length=None):
         line = getattr(node, "line", 0)
         col = getattr(node, "column", 0)
-        if deprecated is not None and deprecated not in DEPRECATED_IDS:
-            raise ValueError(f"معرّف صيغة مهجورة غير مسجَّل في language.DEPRECATED_FORMS: {deprecated}")
         warning = CompilerError(
             message, line, col, self.source_code,
             kind=PHASE_SEMANTIC, hint=hint, length=length or 1, severity=SEVERITY_WARNING,
             file=self.file_label(), path=self.module.path if self.module is not None else None,
-            notes=[DEPRECATION_NOTE.format(id=deprecated)] if deprecated else None,
         )
-        warning.deprecated = deprecated
         self.warnings.append(warning)
+
+    def removed_form(self, message, node, hint, length=None):
+        """صيغة أُزيلت في 0.8.0 (كانت مهجورة بتحذير): خطأ ترجمة لا يوقف الفحص، و--fix يكتب البديل (self.fixes)."""
+        error = self.make_error(message, node, hint + " (أو شغّل --fix فيكتبها عنك)", length)
+        error.removed_form = True
+        self.errors.append(error)
 
     # ------------------------------------------------------------ الوحدات
 
@@ -925,11 +926,8 @@ class SemanticAnalyzer:
                 node,
                 hint="في النوع هيكل بحقول بلا أنواع لم يتحدد نوعه بعد؛ اكتب أنواع حقوله في تعريفه (أو شغّل --fix).",
             )
-        if default[0] == "list":
-            message, example = f"{what} بلا نوع عناصر: اعتُبرت '{type_to_arabic(default)}'", "الاسم قائمة[نص] = []"
-        else:
-            message, example = f"{what} بلا نوع عناصر: اعتُبر '{type_to_arabic(default)}'", "الاسم قاموس[نص, كسر] = {}"
-        self.warn(message, node, hint=f"حدّد النوع عند التعريف، مثل: {example}", deprecated="untyped-empty-container")
+        example = "الاسم قائمة[نص] = []" if default[0] == "list" else "الاسم قاموس[نص, كسر] = {}"
+        self.removed_form(f"{what} بلا نوع عناصر", node, hint=f"حدّد النوع عند التعريف، مثل: {example}")
         self.fixes.append({"module": self.module.key if self.module is not None else None, "line": node.line, "kind": "empty", "name": None, "type": type_to_source(default)})
         return default
 
@@ -1598,11 +1596,11 @@ class SemanticAnalyzer:
                 count = len(array_form.value_expr.elements)
                 name_at = VarNode(node.var_name, line=node.line,
                                   column=max(1, node.column - len(node.var_name)))
-                self.warn(
-                    "صيغة قديمة لتعريف المصفوفة", name_at,
-                    hint=f"اكتب: {node.var_name} مصفوفة[نوع_العناصر, {count}] = [...]",
+                self.removed_form(
+                    "الصيغة القديمة لتعريف المصفوفة أُزيلت", name_at,
+                    hint=(f"لإعادة إسناد المصفوفة كلها اكتب: {node.var_name} = [...]" if existing else
+                          f"اكتب: {node.var_name} مصفوفة[نوع_العناصر, {count}] = [...]"),
                     length=len(node.var_name),
-                    deprecated="old-array-reassignment" if existing else "old-array-definition",
                 )
                 result = self.analyze(array_form)
                 self.assigned.add(node.var_name)
@@ -1930,6 +1928,7 @@ class SemanticAnalyzer:
         finally:
             self.loop_depth -= 1
             self.in_loop = old_in_loop
+        self.check_loop_temps(node.body)
         # الجسم قد لا يُنفَّذ ولا مرة، إلا في «طالما صواب» التي لا يُخرَج منها إلا من داخل الجسم
         always_enters = isinstance(node.condition, BoolNode) and node.condition.value is True
         if not always_enters:
@@ -1984,9 +1983,79 @@ class SemanticAnalyzer:
         finally:
             self.loop_depth -= 1
             self.in_loop = old_in_loop
+        self.check_loop_temps(node.body)
         # الحلقة قد لا تدور ولا مرة: ما أُسند داخلها (ومتغيرها نفسه) غير مضمون بعدها
         self.assigned = before
         return None
+
+    # المدمجات التي تبني نصاً جديداً من المخصص (الافتراضي إن لم يُمرَّر غيره)
+    LOOP_TEXT_BUILDERS = frozenset({"نص", "دمج_نصوص", "قص", "استبدال", "حروف_كبيرة", "حروف_صغيرة"})
+    # ما يُستعمل فيه النص فلا يحتفظ به (كالتحرير الآلي في codegen.TEMP_CONSUMERS)
+    LOOP_TEXT_READERS = frozenset({"اطبع", "طول", "يحوي", "بحث", "يبدأ_بـ", "ينتهي_بـ", "عدد", "كسر"})
+
+    def check_loop_temps(self, body):
+        """
+        التخفيف أ (مع --strict، استشاري): متغير يُسند إليه نص جديد من الافتراضي في كل دورة، ولا يُحرَّر في الحلقة، ولا يُستعمل
+        إلا فيما لا يحتفظ به (اطبع، طول، مقارنة، جزء من دمج): كل دورة تترك نصاً حتى الخروج. ما عدا ذلك (يُضاف إلى قائمة،
+        يُمرَّر إلى دالة، يُرجَع، يُبنى بمخصص صريح، أو يُلحق بنفسه) لا يُحذَّر منه: قد يكون مقصوداً.
+        """
+        if not self.advise_loop_temps or self.in_std_module():
+            return
+        built, freed, escapes = {}, set(), set()
+
+        def builds_text(expr, name):
+            if isinstance(expr, BinaryOpNode) and expr.op == "+" and getattr(expr, "sem_type", None) == "str":
+                parts, stack = [], [expr]
+                while stack:
+                    e = stack.pop()
+                    if isinstance(e, BinaryOpNode) and e.op == "+":
+                        stack += [e.left, e.right]
+                    else:
+                        parts.append(e)
+                if all(isinstance(p, StringNode) for p in parts):
+                    return False            # يُطوى ثابتاً بلا حجز
+                return not any(isinstance(p, VarNode) and p.name == name for p in parts)   # الإلحاق بالنفس يُستثنى
+            return (isinstance(expr, FuncCallNode) and expr.qualifier is None and expr.name in self.LOOP_TEXT_BUILDERS
+                    and not getattr(expr, "sem_allocator_last", False)
+                    and resolve_builtin(expr.name, self.current_scope) is not None)
+
+        def uses(node, parent):
+            if isinstance(node, VarNode):
+                reader = (isinstance(parent, FuncCallNode) and parent.name in self.LOOP_TEXT_READERS) or (
+                    isinstance(parent, BinaryOpNode) and parent.op in ("+", "==", "!=", "<", ">", "<=", ">="))
+                if not reader:
+                    escapes.add(node.name)
+                return
+            if isinstance(node, FuncCallNode) and node.name == "حرر" and node.args and isinstance(node.args[0], VarNode):
+                freed.add(node.args[0].name)
+                return
+            if isinstance(node, DeferNode):
+                uses(node.stmt, node)
+                return
+            if isinstance(node, (FuncDefNode, StructDefNode)):
+                return
+            if isinstance(node, AssignNode):
+                if node.expected_type is None and builds_text(node.value_expr, node.var_name) \
+                        and getattr(node, "sem_var_type", None) == "str":
+                    built.setdefault(node.var_name, node)
+                uses(node.value_expr, node)
+                return
+            for value in vars(node).values() if isinstance(node, ASTNode) else ():
+                for item in (value if isinstance(value, (list, tuple)) else [value]):
+                    if isinstance(item, ASTNode) and not isinstance(item, TypeExpr):
+                        uses(item, node)
+
+        for statement in body:
+            uses(statement, None)
+        for name, node in built.items():
+            if name in freed or name in escapes or getattr(node, "loop_temp_warned", False):
+                continue
+            node.loop_temp_warned = True        # الحلقة الخارجية تحوي جسم الداخلية: تحذير واحد للجملة
+            self.warn(f"النص '{name}' يُبنى في كل دورة من المخصص الافتراضي ولا يُحرَّر: يبقى كله حتى خروج البرنامج", node,
+                      hint=f"إن لم تحتج قيمته بعد الدورة فاكتب بعد بنائه:  خاتمه حرر({name})؛ وإن احتجت آخر قيمة فحرّر "
+                           f"السابقة قبل استبدالها، أو ابنه في ساحة للحلقة.",
+                      length=len(name))
+            self.warnings[-1].advisory = True
 
     def check_loop_variable(self, node, elem_type):
         """متغير الحلقة لا يتجاوز ثابتاً ولا يغيّر نوع متغير موجود في النطاق نفسه."""
@@ -2177,8 +2246,8 @@ class SemanticAnalyzer:
                 return None
             fixes_before = len(self.fixes)
             ftype = self.analyze_value(field.default)
-            del self.fixes[fixes_before:]       # إصلاح السطر واحد: كتابة نوع الحقل (انظر old_field_warning)
-            self.old_field_warning(struct_name, field, ftype)
+            del self.fixes[fixes_before:]       # إصلاح السطر واحد: كتابة نوع الحقل (انظر untyped_field_error)
+            self.untyped_field_error(struct_name, field, ftype)
             return ftype
 
         self.check_field_references(struct_name, field.type_expr, field, by_value=True)
@@ -2240,15 +2309,14 @@ class SemanticAnalyzer:
             if not isinstance(arg, int):
                 self.check_field_references(struct_name, arg, field, inner_by_value)
 
-    def old_field_warning(self, struct_name, field, ftype, inferred_at=None):
-        """الصيغة القديمة (حقل بلا نوع): تحذير، وإصلاح يكتب النوع المستنتج (--fix)."""
+    def untyped_field_error(self, struct_name, field, ftype):
+        """حقل بلا نوع (أُزيل في 0.8.0): خطأ، وإصلاح يكتب النوع المستنتج (--fix)."""
         type_text = type_to_source(ftype) if ftype not in (None, UNKNOWN, "none", "void") else None
-        shown = type_text or type_to_arabic(ftype)
-        source = f" (من أول إنشاء للهيكل في السطر {inferred_at})" if inferred_at else ""
         example = f"{field.name} {type_text or 'النوع'}" + (" = القيمة" if field.default is not None else "")
-        self.warn(
-            f"الحقل '{field.name}' في الهيكل '{struct_name}' بلا نوع: اعتُبر '{shown}'{source}", field,
-            hint=f"اكتب نوع الحقل، مثل: {example}", length=len(field.name), deprecated="untyped-struct-field",
+        self.removed_form(
+            f"الحقل '{field.name}' في الهيكل '{struct_name}' بلا نوع", field,
+            hint=f"اكتب نوع الحقل، مثل: {example}",
+            length=len(field.name),
         )
         self.fixes.append({"module": self.module.key if self.module is not None else None, "line": field.line, "kind": "field", "name": field.name, "type": type_text})
 
@@ -2385,17 +2453,6 @@ class SemanticAnalyzer:
         for index, field in enumerate(fields):
             if field_arg[index] is not None or field["default"] is not None:
                 continue
-            if field["node"].type_expr is None and field["type"] in (None, "int", "float"):
-                # الصيغة القديمة: الحقل العددي غير المُمرَّر يُملأ بالصفر (مع تحذير)
-                if field["type"] is None:
-                    field["type"] = "int"
-                self.warn(
-                    f"الحقل '{field['name']}' من الهيكل '{name}' بلا قيمة افتراضية ولم تُمرَّر قيمته",
-                    node,
-                    hint="سيُملأ بالصفر. مرّر قيمة له أو أعطه قيمة افتراضية في تعريف الهيكل.",
-                    length=len(name), deprecated="implicit-zero-field",
-                )
-                continue
             self.raise_error(
                 f"الحقل '{field['name']}' من الهيكل '{name}' بلا قيمة افتراضية ويجب تمرير قيمته", node,
                 hint=f"مرّر قيمته بالترتيب أو بالاسم ({name}({field['name']} = ...))، "
@@ -2407,7 +2464,7 @@ class SemanticAnalyzer:
         if was_pending and struct_type is not None:
             for field in fields:
                 if field["node"].type_expr is None and field["default"] is None:
-                    self.old_field_warning(name, field["node"], field["type"], field.get("inferred_at"))
+                    self.untyped_field_error(name, field["node"], field["type"])
         if struct_type is None or any(f["type"] == UNKNOWN for f in fields):
             return UNKNOWN
         # الشجرة المنوَّعة: لكل حقل رقم الوسيط الذي يملؤه (None: القيمة الافتراضية)
@@ -3418,10 +3475,9 @@ class SemanticAnalyzer:
             # هيكل بحقول بلا أنواع لم يُنشأ قط: لا نوع يُستنتج لها
             for field in sdef["fields"]:
                 if field["type"] is None:
-                    self.warn(
-                        f"الحقل '{field['name']}' في الهيكل '{name}' بلا نوع، والهيكل لم يُنشأ فلا يُستنتج نوعه",
-                        field["node"], hint=f"اكتب نوع الحقل، مثل: {field['name']} عدد",
-                        length=len(field["name"]), deprecated="untyped-struct-field",
+                    self.removed_form(
+                        f"الحقل '{field['name']}' في الهيكل '{name}' بلا نوع", field["node"],
+                        hint=f"اكتب نوع الحقل، مثل: {field['name']} عدد", length=len(field["name"]),
                     )
                     self.fixes.append({"module": self.module.key if self.module is not None else None, "line": field["node"].line, "kind": "field", "name": field["name"], "type": None})
         for info in self.function_infos:

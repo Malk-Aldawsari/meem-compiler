@@ -21,7 +21,7 @@ from llvmlite import ir
 from .builtin_funcs import Builtin, register, BUILTINS
 from .lang_types import UNKNOWN, type_to_arabic, is_assignable
 from .values import get_llvm_type, STR_TYPE
-from .runtime_lib import FnBuilder, compile_fast, emit_new_list, emit_list_push, make_str, fresh_str
+from .runtime_lib import FnBuilder, compile_fast, emit_new_list, emit_list_push, make_str, fresh_str, _out_of_memory
 from . import dict_impl
 
 I1 = ir.IntType(1)
@@ -510,6 +510,112 @@ class Sort(Builtin):
 
 
 @register
+class SortBy(Builtin):
+    names = ("رتب_ب",)
+    usage = "رتب_ب(القائمة, قبل)"
+    summary = ("يرتّب القائمة في مكانها بمقارن: قبل(ا, ب) صواب إن كان ا قبل ب. ترتيب مستقر (المتساويان يبقيان بترتيبهما)، "
+               "ولأي نوع عناصر (منذ 0.8.0)")
+    min_args = max_args = 2
+
+    def expected_arg(self, index, previous_types):
+        if index == 1 and previous_types and _is_list(previous_types[0]):
+            elem = previous_types[0][1]
+            return ("func", (elem, elem), "bool")
+        return None
+
+    def check(self, an, node, arg_types):
+        _require_list(an, node, arg_types[0])
+        if not _is_list(arg_types[0]) or UNKNOWN in arg_types:
+            return
+        elem = arg_types[0][1]
+        want = ("func", (elem, elem), "bool")
+        if arg_types[1] != want:
+            an.raise_error(
+                f"مقارن 'رتب_ب' من النوع '{type_to_arabic(want)}' لكن وُجد '{type_to_arabic(arg_types[1])}'",
+                node.args[1], hint="المقارن دالة تأخذ عنصرين وترجع صواب إن كان الأول قبل الثاني.",
+            )
+
+    def emit(self, cg, node):
+        header, list_t = cg.eval_expr(node.args[0])
+        cmp, _ = cg.eval_expr(node.args[1])
+        elem_t = list_t[1]
+        b = cg.builder
+        p_data, p_count = _list_parts(cg, header)
+        sort = _shared(cg, ("sort_by", elem_t), lambda: _build_merge_sort(cg, elem_t, cmp.type))
+        count = b.load(p_count)
+        b.call(sort, [b.load(p_data), count if count.type == I64 else b.zext(count, I64), cmp])
+        return None, "void"
+
+
+def _build_merge_sort(cg, elem_t, cmp_ty):
+    """void(عناصر، العدد، المقارن): دمج من الأسفل إلى الأعلى بمخزن مؤقت من C، مستقر: الأيمن يتقدم إن كان قبل الأيسر فقط."""
+    ty = get_llvm_type(elem_t)
+    f = FnBuilder(cg, f"_list_sort_by_{len(cg.__dict__.get('_collection_fns', {}))}", VOID, [ty.as_pointer(), I64, cmp_ty])
+    b = f.b
+    data, n, cmp = f.args
+    by_pointer = cg.is_aggregate(elem_t)          # الهيكل والمصفوفة يُمرَّران إلى دالة ميم بمؤشرهما
+    size = cg.sizeof(b, ty)
+    malloc = cg.malloc_fn
+    free = cg.extern("free", ir.FunctionType(VOID, [I8P]))
+    memcpy = cg.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64]))
+    done = f.fn.append_basic_block("done")
+    work = f.fn.append_basic_block("work")
+    b.cbranch(b.icmp_signed("<", n, I64(2)), done, work)
+    b.position_at_end(work)
+    raw = b.call(malloc, [b.mul(n, size)])
+    f.if_(b.icmp_unsigned("==", raw, ir.Constant(I8P, None)), lambda: _out_of_memory(cg, b))
+    tmp = b.bitcast(raw, ty.as_pointer())
+    width, i, lo, mid, hi, a, c, k = (f.var(I64, I64(0)) for _ in range(8))
+    take_right = f.var(I1, I1(0))
+    b.store(I64(1), width)
+    least = lambda x, y: b.select(b.icmp_signed("<", x, y), x, y)
+
+    def arg(base, index):
+        slot = b.gep(base, [index])
+        return slot if by_pointer else b.load(slot)
+
+    def merge_step():
+        b.store(I1(0), take_right)
+        f.if_(b.icmp_signed("<", b.load(c), b.load(hi)), lambda: b.store(
+            b.or_(b.icmp_signed(">=", b.load(a), b.load(mid)),
+                  b.call(cmp, [arg(data, b.load(c)), arg(data, b.load(a))])), take_right))
+        right, left, after = (f.fn.append_basic_block(x) for x in ("right", "left", "after"))
+        b.cbranch(b.load(take_right), right, left)
+        for block, src in ((right, c), (left, a)):
+            b.position_at_end(block)
+            b.store(b.load(b.gep(data, [b.load(src)])), b.gep(tmp, [b.load(k)]))
+            b.store(b.add(b.load(src), I64(1)), src)
+            b.branch(after)
+        b.position_at_end(after)
+        b.store(b.add(b.load(k), I64(1)), k)
+
+    def run():
+        b.store(I64(0), i)
+
+        def run_pair():
+            b.store(b.load(i), lo)
+            b.store(least(b.add(b.load(i), b.load(width)), n), mid)
+            b.store(least(b.add(b.load(i), b.mul(b.load(width), I64(2))), n), hi)
+            b.store(b.load(lo), a)
+            b.store(b.load(mid), c)
+            b.store(b.load(lo), k)
+            f.while_(lambda: b.icmp_signed("<", b.load(k), b.load(hi)), merge_step)
+            b.store(b.add(b.load(i), b.mul(b.load(width), I64(2))), i)
+
+        f.while_(lambda: b.icmp_signed("<", b.load(i), n), run_pair)
+        b.call(memcpy, [b.bitcast(data, I8P), raw, b.mul(n, size)])
+        b.store(b.mul(b.load(width), I64(2)), width)
+
+    f.while_(lambda: b.icmp_signed("<", b.load(width), n), run)
+    b.call(free, [raw])
+    b.branch(done)
+    b.position_at_end(done)
+    b.ret_void()
+    compile_fast(f.fn)
+    return f.fn
+
+
+@register
 class Reverse(Builtin):
     names = ("اعكس",)
     usage = "اعكس(القائمة)"
@@ -626,5 +732,5 @@ class Values(_DictView):
 # مدمجات أُضيفت بعد 0.7.0: تعريف المستخدم باسمها يحذَّر منه تحذيراً استشارياً لا يصير خطأً مع --strict، كي لا ينكسر
 # برنامج كان صحيحاً قبلها (برامج مرجعية تعرّف بحث وادرج ويحوي واعكس)
 for _name in ("بحث", "يحوي", "قص_الفراغات", "يبدأ_بـ", "ينتهي_بـ", "ادرج", "رتب", "اعكس", "مفاتيح", "قيم",
-              "نص_سي", "من_نص_سي"):
+              "نص_سي", "من_نص_سي", "رتب_ب"):
     type(BUILTINS[_name]).shadow_advisory = True

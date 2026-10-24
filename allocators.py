@@ -31,6 +31,7 @@ from .lang_types import type_to_arabic
 
 I8 = ir.IntType(8)
 I32 = ir.IntType(32)
+I1 = ir.IntType(1)
 I64 = ir.IntType(64)
 I8P = I8.as_pointer()
 VOID = ir.VoidType()
@@ -48,7 +49,7 @@ STATE_BYTES = 88
 ARENA_CHUNK_HEAD = 16           # كتلة الساحة: { التالية i8*، سعتها i64 } ثم ما يُحجز منها
 ARENA_FIRST_CHUNK = 512          # ساحة قصيرة العمر (لكل دورة) لا تصفّر أكثر مما تحتاج؛ الكتل تتضاعف
 ARENA_MAX_CHUNK = 1 << 26
-REPORT_MAX_BLOCKS = 10          # أول ما يُعرض من الكتل التي لم تُحرَّر، بموضع حجزها
+REPORT_MAX_SITES = 10           # مواضع الحجز التي يُفصَّل ما لم يُحرَّر منها في التقرير (الباقي سطر واحد)
 
 # رموز _meem_free و _meem_release
 FREE_OK, FREE_DOUBLE, FREE_WRONG_ALLOCATOR, FREE_DEAD, RELEASE_FORBIDDEN = 0, 1, 2, 3, 4
@@ -472,42 +473,140 @@ class AllocatorRuntime:
                                             "%lld (%lld بايت)\n"), b.load(field(b, state, 9)), live, held])
         b.branch(list_bb)
 
-        # أول الكتل الحية بموضع حجزها (السجل من الأحدث إلى الأقدم)
+        # الكتل الحية مجمَّعة بموضع حجزها (منذ 0.8.0، التخفيف هـ): لكل سطر عددها وحجمها، الأكبر أولاً، وما زاد على
+        # REPORT_MAX_SITES موضعاً يُجمع في سطر واحد. وللافتراضي تلميح خاتمه حرر إن تكرر حجز في سطر (حلقة في الغالب).
         b.position_at_end(list_bb)
-        cursor = b.alloca(I8P)
-        shown = b.alloca(I64)
+        slots = REPORT_MAX_SITES
+        lines = b.alloca(ir.ArrayType(I32, slots))
+        files = b.alloca(ir.ArrayType(I8P, slots))
+        counts = b.alloca(ir.ArrayType(I64, slots))
+        sizes = b.alloca(ir.ArrayType(I64, slots))
+        used, rest_count, rest_bytes, cursor, k, best, repeated = (b.alloca(t) for t in
+                                                                   (I64, I64, I64, I8P, I64, I64, I1))
+        for var, init in ((used, I64(0)), (rest_count, I64(0)), (rest_bytes, I64(0)), (repeated, ir.Constant(I1, 0))):
+            b.store(init, var)
+        at = lambda arr, index: b.gep(arr, [I32(0), index])
         b.store(b.load(field(b, state, 8)), cursor)
-        b.store(I64(0), shown)
-        cond_bb, body_bb, print_bb, next_bb, more_bb = (fn.append_basic_block(x) for x in
-                                                        ("cond", "body", "print", "next", "more"))
+
+        def block(name):
+            return fn.append_basic_block(name)
+
+        cond_bb, body_bb, live_bb, find_bb, scan_bb, match_bb, miss_bb, new_bb, full_bb, step_bb, group_done = (
+            block(x) for x in ("cond", "body", "live", "find", "scan", "match", "miss", "new", "full", "step",
+                               "grouped"))
         b.branch(cond_bb)
         b.position_at_end(cond_bb)
         current = b.load(cursor)
-        b.cbranch(b.icmp_unsigned("==", current, ir.Constant(I8P, None)), done_bb, body_bb)
+        b.cbranch(b.icmp_unsigned("==", current, ir.Constant(I8P, None)), group_done, body_bb)
         b.position_at_end(body_bb)
         header = b.bitcast(current, cg.MEM_HEADER.as_pointer())
         h = lambda index: b.gep(header, [I32(0), I32(index)])
         b.store(b.load(h(8)), cursor)
-        b.cbranch(b.icmp_unsigned("==", b.load(h(0)), I64(cg.MEM_LIVE)), print_bb, cond_bb)
+        b.cbranch(b.icmp_unsigned("==", b.load(h(0)), I64(cg.MEM_LIVE)), live_bb, cond_bb)
+        b.position_at_end(live_bb)
+        line, file_name, size = b.load(h(2)), b.load(h(4)), b.load(h(6))
+        b.store(I64(0), k)
+        b.branch(find_bb)
+        b.position_at_end(find_bb)
+        b.cbranch(b.icmp_signed("<", b.load(k), b.load(used)), scan_bb, miss_bb)
+        b.position_at_end(scan_bb)
+        index = b.load(k)
+        same = b.and_(b.icmp_signed("==", b.load(at(lines, index)), line),
+                      b.icmp_unsigned("==", b.load(at(files, index)), file_name))
+        b.store(b.add(index, I64(1)), k)
+        b.cbranch(same, match_bb, find_bb)
+        b.position_at_end(match_bb)
+        found = b.sub(b.load(k), I64(1))
+        b.store(b.add(b.load(at(counts, found)), I64(1)), at(counts, found))
+        b.store(b.add(b.load(at(sizes, found)), size), at(sizes, found))
+        b.store(ir.Constant(I1, 1), repeated)
+        b.branch(step_bb)
+        b.position_at_end(miss_bb)
+        b.cbranch(b.icmp_signed("<", b.load(used), I64(slots)), new_bb, full_bb)
+        b.position_at_end(new_bb)
+        fresh = b.load(used)
+        b.store(line, at(lines, fresh))
+        b.store(file_name, at(files, fresh))
+        b.store(I64(1), at(counts, fresh))
+        b.store(size, at(sizes, fresh))
+        b.store(b.add(fresh, I64(1)), used)
+        b.branch(step_bb)
+        b.position_at_end(full_bb)
+        b.store(b.add(b.load(rest_count), I64(1)), rest_count)
+        b.store(b.add(b.load(rest_bytes), size), rest_bytes)
+        b.branch(step_bb)
+        b.position_at_end(step_bb)
+        b.branch(cond_bb)
+
+        # الطباعة: في كل دورة أكبر موضع لم يُطبع (حجمه -1 بعد طبعه)
+        b.position_at_end(group_done)
+        pick_bb, pick_scan, pick_next, pick_done, print_bb, rest_bb, hint_bb = (
+            block(x) for x in ("pick", "pick_scan", "pick_next", "pick_done", "print", "rest", "hint"))
+        b.branch(pick_bb)
+        b.position_at_end(pick_bb)
+        b.store(I64(-1), best)
+        b.store(I64(0), k)
+        b.branch(pick_scan)
+        b.position_at_end(pick_scan)
+        b.cbranch(b.icmp_signed("<", b.load(k), b.load(used)), pick_next, pick_done)
+        b.position_at_end(pick_next)
+        index = b.load(k)
+        better = b.and_(b.icmp_signed(">=", b.load(at(sizes, index)), I64(0)),
+                        b.or_(b.icmp_signed("<", b.load(best), I64(0)),
+                              b.icmp_signed(">", b.load(at(sizes, index)), b.load(at(sizes, b.load(best))))))
+        b.store(b.select(better, index, b.load(best)), best)
+        b.store(b.add(index, I64(1)), k)
+        b.branch(pick_scan)
+        b.position_at_end(pick_done)
+        b.cbranch(b.icmp_signed("<", b.load(best), I64(0)), rest_bb, print_bb)
         b.position_at_end(print_bb)
-        b.cbranch(b.icmp_signed(">=", b.load(shown), I64(REPORT_MAX_BLOCKS)), more_bb, next_bb)
-        b.position_at_end(next_bb)
-        b.store(b.add(b.load(shown), I64(1)), shown)
-        named_bb, bare_bb = fn.append_basic_block("named"), fn.append_basic_block("bare")
-        file_name = b.load(h(4))
-        b.cbranch(b.icmp_unsigned("==", file_name, ir.Constant(I8P, None)), bare_bb, named_bb)
-        b.position_at_end(bare_bb)
-        cg.target.error_printf(cg, b, [text("  سطر %d: %lld بايت\n"), b.load(h(2)), b.load(h(6))])
-        b.branch(cond_bb)
-        b.position_at_end(named_bb)
-        cg.target.error_printf(cg, b, [text("  %s، سطر %d: %lld بايت\n"), file_name, b.load(h(2)), b.load(h(6))])
-        b.branch(cond_bb)
-        b.position_at_end(more_bb)
-        cg.target.error_printf(cg, b, [text("  ...\n")])
+        chosen = b.load(best)
+        self._print_site(b, fn, b.load(at(lines, chosen)), b.load(at(files, chosen)), b.load(at(counts, chosen)),
+                         b.load(at(sizes, chosen)))
+        b.store(I64(-1), at(sizes, chosen))
+        b.branch(pick_bb)
+        b.position_at_end(rest_bb)
+        others_bb, after_others = block("others"), block("after_others")
+        b.cbranch(b.icmp_signed(">", b.load(rest_count), I64(0)), others_bb, after_others)
+        b.position_at_end(others_bb)
+        cg.target.error_printf(cg, b, [text("  ومواضع أخرى: %lld كتلة (%lld بايت)\n"), b.load(rest_count),
+                                       b.load(rest_bytes)])
+        b.branch(after_others)
+        b.position_at_end(after_others)
+        b.cbranch(b.and_(is_default, b.load(repeated)), hint_bb, done_bb)
+        b.position_at_end(hint_bb)
+        cg.target.error_printf(cg, b, [text("  تلميح: الحجز المتكرر في سطر واحد (حلقة في الغالب) يُعاد بـ خاتمه حرر(...) بعد "
+                                            "إنشائه، أو بساحة للمرحلة\n")])
         b.branch(done_bb)
 
         b.position_at_end(done_bb)
         b.ret_void()
+
+    def _print_site(self, b, fn, line, file_name, count, size):
+        """سطر موضع في التقرير: «سطر س: ن كتلة، ح بايت»، بعدد الكتل بصيغته العربية، ومع الملف إن كان."""
+        cg = self.cg
+        text = lambda t: cg.string_pool.get_global_string_ptr(b, t)
+        named_bb, bare_bb, counted_bb = (fn.append_basic_block(x) for x in ("site_named", "site_bare", "site_count"))
+        b.cbranch(b.icmp_unsigned("==", file_name, ir.Constant(I8P, None)), bare_bb, named_bb)
+        b.position_at_end(bare_bb)
+        cg.target.error_printf(cg, b, [text("  سطر %d: "), line])
+        b.branch(counted_bb)
+        b.position_at_end(named_bb)
+        cg.target.error_printf(cg, b, [text("  %s، سطر %d: "), file_name, line])
+        b.branch(counted_bb)
+        b.position_at_end(counted_bb)
+        one, two, few, many, end = (fn.append_basic_block(x) for x in ("one", "two", "few", "many", "site_end"))
+        switch = b.switch(count, many)
+        switch.add_case(I64(1), one)
+        switch.add_case(I64(2), two)
+        for n in range(3, 11):
+            switch.add_case(I64(n), few)
+        for block, form in ((one, "كتلة واحدة"), (two, "كتلتان"), (few, "%lld كتل"), (many, "%lld كتلة")):
+            b.position_at_end(block)
+            args = [text(form + "، %lld بايت\n")] + ([count] if "%" in form else []) + [size]
+            cg.target.error_printf(cg, b, args)
+            b.branch(end)
+        b.position_at_end(end)
 
     def _build_report(self, fn):
         """عند النهاية الطبيعية للبرنامج: تقرير كل مخصص في السجل لم يُعَد."""

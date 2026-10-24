@@ -30,6 +30,7 @@ from llvmlite import ir
 from .ast_nodes import VarNode, FuncCallNode, GetFieldNode, IndexNode
 from .lang_types import UNKNOWN, CONTAINER_KINDS, type_to_arabic, is_aggregate_like, is_pointer
 from .values import get_llvm_type
+from .message_ids import runtime_id
 
 I8 = ir.IntType(8)
 I32 = ir.IntType(32)
@@ -566,9 +567,33 @@ class Fatal(Builtin):
 
     def emit(self, cg, node):
         message, _ = cg.eval_expr(node.args[0])
+        # في المكتبة القياسية: معرّف الرسالة من أجزائها الثابتة (نص، أو دمج_نصوص و+ بأجزاء ثابتة)، كما في فهرسها
+        ident = runtime_id(fatal_template(node.args[0])) if cg.in_std_module() else None
         cg.emit_runtime_error(node, "%.*s", lambda: [cg.builder.trunc(cg.printable_str(message)[1], I32),
-                                                     cg.printable_str(message)[0]])
+                                                     cg.printable_str(message)[0]], ident=ident)
         return None, "void"
+
+
+def fatal_template(expr):
+    """قالب رسالة خطا_قاتل: النص الثابت، و«…» لكل جزء متغير؛ أو None إن لم يكن فيها جزء ثابت."""
+    from .ast_nodes import StringNode, BinaryOpNode
+    if isinstance(expr, StringNode):
+        return expr.value
+    parts = []
+    if isinstance(expr, FuncCallNode) and expr.name == "دمج_نصوص":
+        parts = [a for a in expr.args if not (isinstance(a, VarNode) and a.name in ("النظام", "الافتراضي"))]
+    elif isinstance(expr, BinaryOpNode) and expr.op == "+":
+        stack = [expr]
+        while stack:
+            e = stack.pop()
+            if isinstance(e, BinaryOpNode) and e.op == "+":
+                stack += [e.right, e.left]
+            else:
+                parts.append(e)
+    if not any(isinstance(p, StringNode) for p in parts):
+        return None
+    text = "".join(p.value if isinstance(p, StringNode) else "…" for p in parts)
+    return text
 
 
 # ===================================================================
