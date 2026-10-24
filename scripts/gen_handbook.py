@@ -148,7 +148,7 @@ CATALOG_EXAMPLES = [
     # جزء من نص الرسالة: التوليد يفشل إن لم يطبعه المثال
     ('وسيط مدمجة يجب أن يكون نصاً', 'اطبع(حروف_كبيرة(5))', 'يجب أن يكون نصاً لكن وُجد النوع'),
     ('اسم خاص بوحدة', 'استورد رياضيات\nاطبع(رياضيات.جذر_c(4.0))', 'خاص بالوحدة'),
-    ('حقل بلا نوع (تحذير)', 'هيكل نقطة:\n    س\n    ص عدد\nن = نقطة(1, 2)\nاطبع(ن.ص)', 'بلا نوع: اعتُبر'),
+    ('حقل بلا نوع (صيغة مُزالة)', 'هيكل نقطة:\n    س\n    ص عدد\nن = نقطة(1, 2)\nاطبع(ن.ص)', "بلا نوع"),
     ('تعبير بلا عمل (تحذير)', 'س = 1\nس + 1\nاطبع(س)', 'لا يؤدي أي عمل'),
     ('نوع غير مسموح في توقيع خارجي', 'خارجي "c" داله طول_c(ن قائمة[عدد]) عدد باسم "strlen"', 'للدالة الخارجية'),
     ('تعريف يحجب اسماً مستورداً (تحذير)', 'استورد رياضيات\nداله جذر(س كسر) كسر:\n    ارجع س\nاطبع(جذر(4.0))', 'يحجب'),
@@ -309,7 +309,7 @@ def module_page(name):
 SOURCES = ("lexer.py", "parser.py", "semantic_analyzer.py", "builtin_funcs.py", "lowlevel.py", "allocators.py",
            "collection_builtins.py", "std_intrinsics.py", "modules.py", "codegen.py", "runtime_lib.py", "dict_impl.py",
            "target_os.py", "main.py")
-COMPILE_CALLS = {"raise_error", "report", "make_error", "no_default_error", "error"}
+COMPILE_CALLS = {"raise_error", "report", "make_error", "no_default_error", "error", "removed_form", "unsafe_error"}
 WARN_CALLS = {"warn"}
 RUNTIME_CALLS = {"emit_runtime_error_if": 2, "emit_runtime_error": 1, "runtime_text": 0}
 PHASE_OF = {"lexer.py": "لفظي", "parser.py": "نحوي", "codegen.py": "توليد الكود", "main.py": "سطر الأوامر"}
@@ -326,47 +326,119 @@ def template(node):
     return None
 
 
+def templates(node, assigns, depth=0):
+    """
+    قوالب نص الرسالة في وسيط نداء (منذ 0.8.0): النص الحرفي، وفرعا الشرط (ا if ش else ب)، والدمج بـ +، والمتغير المحلي
+    بكل ما أُسند إليه في دالته. وما لا يُعرف «…» (فالدمج الذي كله «…» يُهمل لاحقاً).
+    """
+    if depth > 4:
+        return ["…"]
+    single = template(node)
+    if single is not None:
+        return [single]
+    if isinstance(node, ast.IfExp):
+        return templates(node.body, assigns, depth + 1) + templates(node.orelse, assigns, depth + 1)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return [a + b for a in templates(node.left, assigns, depth + 1) for b in templates(node.right, assigns, depth + 1)]
+    if isinstance(node, ast.Name) and node.id in assigns:
+        found = []
+        for value in assigns[node.id]:
+            found += [t for t in templates(value, assigns, depth + 1) if t != "…"]
+        return found or ["…"]
+    return ["…"]
+
+
+def _local_assigns(function):
+    """{الاسم: [القيم المسندة إليه]} في دالة (بلا الدوال المتداخلة فيها)."""
+    assigns = {}
+    for node in ast.walk(function):
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            assigns.setdefault(node.targets[0].id, []).append(node.value)
+        elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Tuple) \
+                and isinstance(node.value, ast.Tuple) and len(node.targets[0].elts) == len(node.value.elts):
+            for target, value in zip(node.targets[0].elts, node.value.elts):
+                if isinstance(target, ast.Name):
+                    assigns.setdefault(target.id, []).append(value)
+        elif isinstance(node, ast.For) and isinstance(node.iter, (ast.Tuple, ast.List)):
+            # for رمز, رسالة in ((ا, "..."), (ب, "...")): كل عنصر من الأزواج قيمة للمتغير المقابل
+            targets = node.target.elts if isinstance(node.target, ast.Tuple) else [node.target]
+            for item in node.iter.elts:
+                values = item.elts if isinstance(item, ast.Tuple) else [item]
+                for target, value in zip(targets, values):
+                    if isinstance(target, ast.Name):
+                        assigns.setdefault(target.id, []).append(value)
+    return assigns
+
+
+KIND_PHASE = {"PHASE_LEXICAL": "لفظي", "PHASE_SYNTAX": "نحوي", "PHASE_SEMANTIC": "دلالي", "PHASE_CODEGEN": "توليد الكود"}
+
+
 def scan_python():
     found = []
     for name in SOURCES:
         path = os.path.join(ROOT, name)
         tree = ast.parse(open(path, encoding="utf-8").read())
-        owners, funcs = {}, {}
+        owners, funcs, scopes = {}, {}, {}
         for cls in ast.walk(tree):
             if isinstance(cls, ast.ClassDef):
                 for child in ast.walk(cls):
                     owners[id(child)] = cls.name
         # الدالة المحيطة (الأعمق): الموضع في الفهرس «الملف (الدالة)» لا رقم السطر، كي لا يتغير مع كل تعديل
-        def mark(node, name):
+        def mark(node, name, scope):
             for child in ast.iter_child_nodes(node):
-                inner = child.name if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) else name
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    inner, inner_scope = child.name, _local_assigns(child)
+                else:
+                    inner, inner_scope = name, scope
                 funcs[id(child)] = inner
-                mark(child, inner)
-        mark(tree, None)
+                scopes[id(child)] = inner_scope
+                mark(child, inner, inner_scope)
+        mark(tree, None, {})
+
+        def add(arg, phase, code, node):
+            for text in templates(arg, scopes.get(id(node), {})):
+                found.append((text, phase, code, name, funcs.get(id(node)), owners.get(id(node))))
+
         for node in ast.walk(tree):
-            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("lex_error", "EscapeError")
-                    and node.args and template(node.args[0])):
-                found.append((template(node.args[0]), "لفظي", 2, name, funcs.get(id(node)), None))
+            if not isinstance(node, ast.Call) or not node.args:
                 continue
-            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("runtime_id", "runtime_label")
-                    and node.args and template(node.args[0])):
-                found.append((template(node.args[0]), "تشغيل", 3, name, funcs.get(id(node)), owners.get(id(node))))
+            if isinstance(node.func, ast.Name):
+                callee = node.func.id
+                if callee in ("lex_error", "EscapeError"):
+                    add(node.args[0], "لفظي", 2, node)
+                elif callee in ("runtime_id", "runtime_label"):
+                    add(node.args[0], "تشغيل", 3, node)
+                elif callee == "_emit_not_empty" and len(node.args) > 3:
+                    add(node.args[3], "تشغيل", 3, node)
+                elif callee == "fail":           # دالة محلية تبلّغ خطأ ترجمة (المولّد، وإنشاء الهيكل في المحلل)
+                    add(node.args[0], PHASE_OF.get(name, "دلالي"), 2, node)
+                elif callee == "CompilerError":
+                    kind = next((k.value for k in node.keywords if k.arg == "kind"), None)
+                    phase = KIND_PHASE.get(getattr(kind, "id", None)) or (kind.value if isinstance(kind, ast.Constant)
+                                                                        else "دلالي")
+                    severity = next((k.value for k in node.keywords if k.arg == "severity"), None)
+                    if getattr(severity, "id", None) == "SEVERITY_WARNING":
+                        phase = "تحذير"
+                    if phase in PHASE_ORDER:
+                        add(node.args[0], phase, 0 if phase == "تحذير" else 2, node)
                 continue
-            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            if not isinstance(node.func, ast.Attribute):
                 continue
             attr = node.func.attr
             if attr in RUNTIME_CALLS:
                 index = RUNTIME_CALLS[attr]
-                if len(node.args) > index and template(node.args[index]):
-                    found.append((template(node.args[index]), "تشغيل", 3, name, funcs.get(id(node)), owners.get(id(node))))
+                if len(node.args) > index:
+                    add(node.args[index], "تشغيل", 3, node)
                 continue
-            if attr in COMPILE_CALLS | WARN_CALLS and node.args and template(node.args[0]):
+            if attr == "check_assignable" and len(node.args) > 3:
+                add(node.args[3], "دلالي", 2, node)
+                continue
+            if attr in COMPILE_CALLS | WARN_CALLS:
                 if name == "main.py" and attr != "error":
                     continue
                 warn = attr in WARN_CALLS
                 phase = "تحذير" if warn else PHASE_OF.get(name, "دلالي")
-                code = 0 if warn else (1 if name == "main.py" else 2)
-                found.append((template(node.args[0]), phase, code, name, funcs.get(id(node)), owners.get(id(node))))
+                add(node.args[0], phase, 0 if warn else (1 if name == "main.py" else 2), node)
     return found
 
 
@@ -594,6 +666,34 @@ def main(argv):
 
 if __name__ == "__main__":
     main(sys.argv)
+
+
+def refresh_ids(path):
+    """
+    صفحة يدوية: كل ```خطأ يخالف ما يطبعه مثاله الآن بمعرّفات الرسائل وحدها (منذ 0.8.0) يُكتب بالخرج الجديد. ما يخالفه بغير
+    ذلك يُترك ويُرجَع (للمراجعة باليد). أداة كتابة لا تُستدعى في الاختبار.
+    """
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    strip = lambda t: re.sub(r" E[0-9]{4}\]", "]", t)
+    left = []
+
+    def refresh(m):
+        source, kind, body = m.group(1), m.group(2), m.group(3)
+        if kind != "خطأ":
+            return m.group(0)
+        out, err, code = run(source.rstrip("\n"))
+        new = error_body(code, out, err)
+        if new == body or strip(new) != strip(body):
+            if new != body:
+                left.append(source.splitlines()[0])
+            return m.group(0)
+        return m.group(0).replace(body, new)
+
+    text = PAIR.sub(refresh, text)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return left
 
 
 def fill_placeholders(path):

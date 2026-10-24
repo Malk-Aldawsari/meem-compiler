@@ -500,12 +500,13 @@ def decode_source(raw, name, as_json=False):
         column = len(raw[line_start:e.start].decode("utf-8", "replace")) + 1
         shown = os.path.basename(name) if name else "<stdin>"
         message = f"الملف {shown} ليس بترميز UTF-8 (بايت غير صالح 0x{raw[e.start]:02x} عند الموضع {e.start})"
+        error = CompilerError(message, line, column, raw.decode("utf-8", "replace"), kind=PHASE_LEXICAL,
+                              hint=ENCODING_HINT)
         if as_json:
-            error = CompilerError(message, line, column, raw.decode("utf-8", "replace"), kind=PHASE_LEXICAL,
-                                  hint=ENCODING_HINT)
             print(json.dumps(diagnostics_json(name, [error], []), ensure_ascii=False))
         else:
-            print(f"\n[خطأ في الملف] سطر {line} - {message}", file=sys.stderr)
+            ident = f" {error.id}" if error.id else ""
+            print(f"\n[خطأ في الملف{ident}] سطر {line} - {message}", file=sys.stderr)
             print(f"  تلميح: {ENCODING_HINT}", file=sys.stderr)
         sys.exit(EXIT_COMPILE_ERROR)
 

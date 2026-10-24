@@ -63,19 +63,24 @@ class ToolTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_strict_turns_warnings_into_errors(self):
-        code, out, err = run(self.path)
+        # البرنامج بالصيغ القديمة لا يُترجم منذ 0.8.0 (أخطاء)؛ والمصحَّح فيه تحذير واحد: الحقل بلا نوع ليس منه بعد
+        fixed = self.path.replace(".م", "_مصحح.م")
+        self.assertEqual(run(self.path, "--fix")[0], 0)
+        with open(fixed, "a", encoding="utf-8") as f:
+            f.write("س = 1\nس + 1\n")                 # تحذير غير استشاري: تعبير لا يؤدي عملاً
+        code, out, err = run(fixed)
         self.assertEqual(code, 0)
-        self.assertIn("[تحذير دلالي]", err)
+        self.assertIn("[تحذير دلالي", err)
         self.assertIn("[4, 5, 6][1][]{}", out)
 
-        code, out, err = run(self.path, "--strict")
+        code, out, err = run(fixed, "--strict")
         self.assertEqual(code, 2)                       # لم يُنفَّذ شيء
         self.assertEqual(out, "")                       # ناتج البرنامج نفسه لا يظهر، والخطأ على stderr
-        self.assertIn("[خطأ دلالي]", err)
+        self.assertIn("[خطأ دلالي", err)
         self.assertIn("--strict", err)
         self.assertNotIn("[تحذير", err)
 
-        code, out, _ = run(self.path, "--check", "--json", "--strict")
+        code, out, _ = run(fixed, "--check", "--json", "--strict")
         self.assertEqual(code, 2)
         self.assertIn('"warnings": 0', out)
 
@@ -89,10 +94,11 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(f.read(), OLD_STYLE)       # الأصل لم يُمسّ
         self.assertIn("بلا تحذيرات", out)
 
-        # الملف المصحَّح يعمل مع --strict ويعطي ناتج الأصل نفسه
+        # الأصل لا يُترجم (صيغ مُزالة)، والمصحَّح يعمل مع --strict بناتج الصيغ القديمة كما كانت في 0.7
+        self.assertEqual(run(self.path)[:2], (2, ""))
         code_fixed, out_fixed, _ = run(fixed_path, "--strict")
-        _, out_original, _ = run(self.path)
-        self.assertEqual((code_fixed, out_fixed), (0, out_original))
+        self.assertEqual((code_fixed, out_fixed),
+                         (0, "[4, 5, 6][1][]{}\nلاعب { اسم: علي, صحه: 100, اغراض: [], موقع: [0.5, 1.5] }\n"))
 
         # لا شيء يُصلح فيه بعدها، ولا يُكتب ملف جديد
         code, out, _ = run(fixed_path, "--fix")

@@ -417,7 +417,7 @@ class CliTests(unittest.TestCase):
         self.write("مشروع/فرعي/عامه.م", "داله اول(ق قائمة) عدد:\n    ارجع ق[0] + 1\n")
         code, out, _ = self.meem("--check", "--json", "مشروع/فاحص.م")
         result = json.loads(out)
-        self.assertEqual((code, result["version"], result["ok"]), (2, 2, False))
+        self.assertEqual((code, result["version"], result["ok"]), (2, 3, False))
         self.assertEqual(result["path"], main)
         self.assertEqual([(i["target"], i["alias"], i["quoted"], i["line"], i["standard"]) for i in result["imports"]],
                          [("فرعي/وحده", "و", True, 1, False), ("فرعي/عامه", "عامه", True, 2, False)])

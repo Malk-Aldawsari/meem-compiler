@@ -112,12 +112,12 @@ class ModuleTests(unittest.TestCase):
         code, out, _ = self.run_compiler(main)
         self.assertEqual((code, out), (0, "جار+عامه\n"))
 
-    def test_check_json_version_2_names_the_file_of_each_diagnostic(self):
+    def test_check_json_names_the_file_of_each_diagnostic(self):
         main = self.write("مشروع/رئيسي.م", "استورد وحده\nاطبع(ضاعف(غير_معرف))\n")
         self.write("مشروع/وحده.م", "داله ضاعف(س عدد) عدد:\n    ارجع س * 2\nغريب = [1, 2\n")
         code, out, _ = self.run_compiler(main, "--check", "--json")
         result = json.loads(out)
-        self.assertEqual((code, result["version"], result["file"], result["ok"]), (2, 2, "رئيسي.م", False))
+        self.assertEqual((code, result["version"], result["file"], result["ok"]), (2, 3, "رئيسي.م", False))
         self.assertEqual([d["file"] for d in result["diagnostics"]], ["وحده.م"])    # الخطأ النحوي في المستورَد
 
         self.write("مشروع/وحده.م", "داله ضاعف(س عدد) عدد:\n    ارجع س * 2\n")
@@ -135,7 +135,7 @@ class ModuleTests(unittest.TestCase):
         main = self.write("مشروع/وحيد.م", "اطبع(غير_معرف)\n")
         code, out, err = self.run_compiler(main)
         self.assertEqual((code, out), (2, ""))              # خطأ الترجمة على stderr، ولا شيء على stdout
-        self.assertIn("[خطأ دلالي] سطر 1:6 - ", err)
+        self.assertRegex(err, r"\[خطأ دلالي E\d{4}\] سطر 1:6 - ")
         self.assertNotIn("وحيد.م:", err)
 
     def test_list_module_describes_public_definitions(self):
