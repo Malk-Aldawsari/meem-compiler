@@ -28,7 +28,7 @@ from .ast_nodes import (
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, ImportNode, StructFieldNode, DeferNode,
-    ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode,
+    ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode,
     DefaultAllocatorNode, UnsafeBlockNode, UncheckedNode, NoDefaultNode,
 )
 from .diagnostics import (
@@ -162,7 +162,7 @@ def assigned_names(node, found=None):
 
 def contains_call(node):
     """هل في التعبير استدعاء (قد يغيّر حاويات، مثل دالة تضيف إلى قائمة عامة)؟"""
-    if isinstance(node, FuncCallNode):
+    if isinstance(node, (FuncCallNode, CallExprNode)):
         return True
     if isinstance(node, (list, tuple)):
         return any(contains_call(item) for item in node)
@@ -2840,6 +2840,14 @@ class CodeGenerator:
                 hint=did_you_mean(name, candidates), length=len(name),
             )
 
+        elif isinstance(node, CallExprNode):
+            # ق[0](س)، ع.ف(س): قيمة التعبير مؤشر الدالة نفسه
+            ftype = node.sem_indirect
+            callee, _ = self.eval_expr(node.callee)
+            arg_vals = [self.coerce(v, t, target, node)
+                        for (v, t), target in zip(self.eval_all(node.args), ftype[1])]
+            return self.call_value(callee, arg_vals, ftype[2])
+
         elif isinstance(node, IndexNode):
             located = self.eval_container_and_index(node, for_read=True)
             slot, slot_type = self.index_slot(*located, node)
@@ -3339,7 +3347,7 @@ class CodeGenerator:
             self.builder.branch(self.frame.exit_bb)
             return "RETURN"
 
-        elif isinstance(node, (FuncCallNode, StructInitNode)):
+        elif isinstance(node, (FuncCallNode, StructInitNode, CallExprNode)):
             self.eval_expr(node)
 
         elif isinstance(node, DeferNode):

@@ -304,6 +304,13 @@ class DeferNode(ASTNode):
         self.on_error = on_error
 
 
+class CallExprNode(ASTNode):
+    """استدعاء قيمة من نوع داله(...) ليست اسماً وحده: ق[0](س)، ع.ف(س)، صانع()(س)."""
+    def __init__(self, callee, args, line=0, column=0):
+        super().__init__(line, column)
+        self.callee = callee
+        self.args = args
+
 class EnumDefNode(ASTNode):
     """تعداد الاسم:  ثم عضو في كل سطر (docs/enums.md). رقم العضو موضعه من 0."""
     def __init__(self, name, members, line=0, column=0):

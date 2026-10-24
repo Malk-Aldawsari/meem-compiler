@@ -4,7 +4,7 @@ from .lexer import tokenize, ASSIGN_OPERATORS
 from .tokens import (
     TOKEN_STRING, TOKEN_CHAR, TOKEN_NUMBER, TOKEN_FLOAT,
     TOKEN_BOOL, TOKEN_NONE, TOKEN_IDENT, TOKEN_OP, TOKEN_PUNCT,
-    TOKEN_INDENT, TOKEN_DEDENT, TOKEN_NEWLINE
+    TOKEN_INDENT, TOKEN_DEDENT, TOKEN_NEWLINE, Token
 )
 from .ast_nodes import (
     TypeExpr, NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
@@ -13,7 +13,7 @@ from .ast_nodes import (
     GlobalDeclNode, ImportNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, UnsafeBlockNode, UncheckedNode,
-    NoDefaultNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode,
+    NoDefaultNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode,
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
 from .builtin_funcs import BUILTINS, is_keyword_builtin
@@ -1039,6 +1039,16 @@ class Parser:
                     node = IndexNode(node.name, idx_expr, line=bracket_tok.line, column=bracket_tok.column)
                 else:
                     node = IndexNode(node, idx_expr, line=bracket_tok.line, column=bracket_tok.column)
+            elif self.is_op("(") and not isinstance(node, VarNode):
+                # استدعاء قيمة من نوع داله(...): ق[0](س)، ع.ف(س)، صانع()(س)
+                paren = self.peek()
+                call = self.parse_call(Token(TOKEN_IDENT, "الدالة", paren.line, paren.column))
+                named = next((p for n, p in zip(call.arg_names, call.arg_name_positions) if n is not None), None)
+                if named is not None:
+                    raise self.error("القيم المسمّاة (اسم = قيمة) لإنشاء الهياكل فقط، لا لاستدعاء مؤشر دالة",
+                                     Token(TOKEN_IDENT, "", named[0], named[1]),
+                                     hint="مرّر الوسائط بالترتيب.")
+                node = CallExprNode(node, call.args, line=paren.line, column=paren.column)
             else:
                 break
         return node

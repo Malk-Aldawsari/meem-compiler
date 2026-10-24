@@ -37,10 +37,12 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             "defer", "allocators",
             # 0.7.0 (المرحلة 2): الطبقة المنخفضة
             "unsafe", "no-unsafe", "low-level", "bit-operators", "no-default-allocator",
-            # بعد 0.7.0: طبقة C (القرار 5)
+            # 0.7.0 (المرحلة الأخيرة): طبقة C (القرار 5)
             "c-struct", "c-string", "function-pointer",
-            # بعد 0.7.0: معالجة الأخطاء (docs/errors-design.md)
-            "error-handling", "enums", "no-system")
+            # 0.7.0 (المرحلة الأخيرة): معالجة الأخطاء (docs/errors-design.md)
+            "error-handling", "enums", "no-system",
+            # 0.7.1: استدعاء تعبير من نوع داله(...)، والتعداد في لكل وفي مفاتيح القاموس وفي الوحدات
+            "call-expression", "enum-iteration")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في

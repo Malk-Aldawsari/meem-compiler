@@ -44,7 +44,7 @@ from .ast_nodes import (
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, DefaultAllocatorNode, UnsafeBlockNode,
     NoDefaultNode,
-    UncheckedNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode,
+    UncheckedNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode,
 )
 
 
@@ -90,6 +90,22 @@ PURE_EXPRESSION_NODES = (
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ArrayNode,
     ListNode, DictNode, GetFieldNode,
 )
+
+
+def callee_text(node):
+    """نص قصير للتعبير المستدعى في الرسائل: ق[…]، ع.ف، صانع(…)."""
+    if isinstance(node, VarNode):
+        return node.name
+    if isinstance(node, GetFieldNode):
+        return f"{callee_text(node.obj_expr)}.{node.field_name}"
+    if isinstance(node, IndexNode):
+        base = node.var_name if isinstance(node.var_name, str) else callee_text(node.var_name)
+        return f"{base}[…]"
+    if isinstance(node, FuncCallNode):
+        return f"{node.name}(…)"
+    if isinstance(node, CallExprNode):
+        return f"{callee_text(node.callee)}(…)"
+    return "التعبير"
 
 
 class SemanticAnalyzer:
@@ -3285,9 +3301,9 @@ class SemanticAnalyzer:
         node.sem_function = (name, specs)
         return ("func", specs, ret)
 
-    def analyze_indirect_call(self, node, ftype):
-        """استدعاء عبر متغير من نوع داله(...)."""
-        name = node.name
+    def analyze_indirect_call(self, node, ftype, name=None):
+        """استدعاء عبر متغير من نوع داله(...)، أو عبر تعبير (CallExprNode، name نصّه للرسائل)."""
+        name = name or node.name
         params, ret = ftype[1], ftype[2]
         arg_types = [self.analyze_expected(a, p) for a, p in zip(node.args, list(params) + [None] * len(node.args))]
         if len(node.args) != len(params):
@@ -3304,6 +3320,34 @@ class SemanticAnalyzer:
                     f"لكن مُرّر '{type_to_arabic(at)}'", arg)
         node.sem_indirect = ftype
         return ret
+
+    def visit_CallExprNode(self, node):
+        """ق[0](س)، ع.ف(س)، صانع()(س): التعبير قبل القوسين قيمة من نوع داله(...)."""
+        callee = node.callee
+        if isinstance(callee, GetFieldNode) and isinstance(callee.obj_expr, VarNode) \
+                and self.current_scope.lookup(callee.obj_expr.name) is None:
+            # اسم.دالة(...) واسم ليس وحدة مستوردة (حلّها المحمِّل) ولا متغيراً
+            qualifier = callee.obj_expr.name
+            self.raise_error(
+                f"'{qualifier}' ليست وحدة مستوردة في هذا الملف", callee.obj_expr,
+                hint=getattr(node, "not_module_hint", None)
+                or "الاستدعاء بعد النقطة (اسم.دالة(...)) لدوال الوحدات المستوردة، أو لحقل من نوع داله(...).",
+                length=len(qualifier),
+            )
+        text = callee_text(callee)
+        ftype = self.analyze_value(callee)
+        if ftype == UNKNOWN:
+            for a in node.args:
+                self.analyze_value(a)
+            return UNKNOWN
+        if not is_function_type(ftype):
+            for a in node.args:
+                self.analyze_value(a)
+            self.raise_error(
+                f"'{text}' من النوع '{type_to_arabic(ftype)}' وليس دالة تُستدعى", node,
+                hint="الأقواس () بعد تعبير لقيمة من نوع داله(...) فقط.", length=1,
+            )
+        return self.analyze_indirect_call(node, ftype, name=text)
 
     def blame_call_site(self, info, call, errors_before):
         """

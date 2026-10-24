@@ -22,7 +22,7 @@ import sys
 
 from .ast_nodes import (
     ASTNode, TypeExpr, VarNode, GetFieldNode, FuncCallNode, FuncDefNode, StructDefNode, StructFieldNode,
-    AssignNode, ConstAssignNode, ImportNode, SetFieldNode, ExternFuncNode, EnumDefNode, ErrorSetNode,
+    AssignNode, ConstAssignNode, ImportNode, SetFieldNode, ExternFuncNode, EnumDefNode, ErrorSetNode, CallExprNode,
 )
 from .builtin_funcs import BUILTINS
 from .diagnostics import (
@@ -677,14 +677,15 @@ class Resolver:
                     arg.name = self.type_name(arg.name, arg, arg.column)
             if qualifier is not None:
                 if qualifier not in self.aliases:
-                    self.error(
-                        f"'{qualifier}' ليست وحدة مستوردة في هذا الملف", node,
-                        hint=did_you_mean(
-                            qualifier, list(self.aliases),
-                            extra="الاستدعاء بعد النقطة (اسم.دالة(...)) لدوال الوحدات المستوردة فقط.",
-                        ),
-                        length=len(qualifier), column=node.qualifier_column,
+                    # ليست وحدة: استدعاء حقل من نوع داله(...) (ع.ف(س))؛ والمحلل الدلالي يرفضه إن لم يكن ع متغيراً
+                    owner = VarNode(qualifier, line=node.line, column=node.qualifier_column)
+                    field = GetFieldNode(owner, node.name, line=node.line, column=node.column - 1)
+                    call = CallExprNode(field, node.args, line=node.line, column=node.column + len(node.name))
+                    call.not_module_hint = did_you_mean(
+                        qualifier, list(self.aliases),
+                        extra="الاستدعاء بعد النقطة (اسم.دالة(...)) لدوال الوحدات المستوردة، أو لحقل من نوع داله(...).",
                     )
+                    return self.visit(call)
                 else:
                     imported = self.qualified(qualifier, node.name, node, "callable")
                     if imported is not None:
