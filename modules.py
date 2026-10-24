@@ -23,6 +23,7 @@ import sys
 from .ast_nodes import (
     ASTNode, TypeExpr, VarNode, GetFieldNode, FuncCallNode, FuncDefNode, StructDefNode, StructFieldNode,
     AssignNode, ConstAssignNode, ImportNode, SetFieldNode, ExternFuncNode, EnumDefNode, ErrorSetNode, CallExprNode,
+    NoDefaultNode,
 )
 from .builtin_funcs import BUILTINS
 from .diagnostics import (
@@ -261,7 +262,7 @@ class Loader:
         """ملف المكتبة: تعريفات (دوال، هياكل، تعدادات، أخطاء، ثوابت) وتهيئة متغيرات فقط."""
         for node in module.nodes:
             if isinstance(node, (FuncDefNode, StructDefNode, ConstAssignNode, AssignNode, ExternFuncNode, EnumDefNode,
-                                 ErrorSetNode)):
+                                 ErrorSetNode, NoDefaultNode)):
                 continue
             notes = related = None
             if imported_by is not None:

@@ -398,6 +398,35 @@ class StdModuleTests(unittest.TestCase):
                 self.assertEqual((code, out), (2, ""))
                 self.assertIn("غير معرفة", err)
 
+    # ------------------------------------------------------------ بلا_افتراضي
+    VALUES = {"عدد": "1", "كسر": "1.5", "نص": '"ا"', "منطقي": "صواب", "رمز": "'ا'", "مخصص": "النظام"}
+
+    def test_every_module_is_no_default_and_each_function_passes_the_check(self):
+        """كل وحدة قياسية بترويسة بلا_افتراضي، وكل دالة علنية تُستدعى بقيم من أنواع معاملاتها فتمرّ --check."""
+        modules = ("رياضيات", "نظام", "ملفات", "عشوائي")
+        lines, calls = [f"استورد {m}" for m in modules], 0
+        for module in modules:
+            with open(os.path.join(PROJECT_ROOT, "my_compiler", "stdlib", module + ".م"), encoding="utf-8") as f:
+                code = [l for l in f.read().splitlines() if l.strip() and not l.startswith("#")]
+            self.assertEqual(code[0], "بلا_افتراضي", module)
+            code, out, err = self.launch(self.compiler() + ["--list-module", module, "--json"], b"", {})
+            self.assertEqual(code, 0, err)
+            for fn in json.loads(out)["functions"]:
+                args = []
+                for param in fn["params"]:
+                    t = param["type"]
+                    args.append(self.VALUES.get(t) or (f"[{self.VALUES[t[6:-1]]}]" if t.startswith("قائمة[") else None))
+                    self.assertIsNotNone(args[-1], f"{module}.{fn['name']}: نوع بلا قيمة في الاختبار {t}")
+                call = f"{module}.{fn['name']}({', '.join(args)})"
+                if fn["returns"].startswith("!"):
+                    call = "جرّب " + call
+                lines.append(call if fn["returns"] in ("فراغ", "!فراغ") else f"ق{calls} = {call}")
+                calls += 1
+        self.assertGreater(calls, 40)
+        path = self.write("\n".join(lines) + "\n")
+        code, out, err = self.launch(self.compiler() + ["--check", path], b"", {})
+        self.assertEqual(code, 0, out + err)
+
 
 if __name__ == "__main__":
     unittest.main()
