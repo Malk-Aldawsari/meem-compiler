@@ -97,6 +97,13 @@ def fmt(x):
     if isinstance(x, dict): return "{" + ", ".join(fmt(k) + ": " + fmt(v) for k, v in x.items()) + "}"
     return str(x)
 def out(*a): _out.append("".join(fmt(x) for x in a) + "\n")
+class MeemErr(Exception):
+    def __init__(self, name): self.name = name
+def orelse(f, default):
+    try:
+        return f()
+    except MeemErr:
+        return default
 def cat(*a): return "".join(fmt(x) for x in a)
 def cut(s, a, b=None):
     a = max(0, a)
@@ -118,6 +125,8 @@ class Gen:
         # الحجز من الساحة العامة (0.7.0): قرار من مولّد مستقل، فبقية البرنامج لكل بذرة كما كان
         self.ar = random.Random(seed * 7919 + 1)
         self.seed = seed
+        # معالجة الأخطاء والتعداد والمخصصات (0.8.0): مولّد مستقل أيضاً، فبرامج البذور القديمة كما هي إلى ما قبل هذا القسم
+        self.er = random.Random(seed * 104729 + 3)
         self.mem_bug = None         # "مزدوج" / "قراءة" / "كتابة": خطأ ذاكرة مزروع في آخر قسم المؤشرات
         self.vars = {"int": [], "float": [], "bool": [], "str": [], "list": [], "dict": [], "sdict": [],
                      "struct": [], "flist": [], "array": []}
@@ -988,6 +997,78 @@ class Gen:
         finally:
             self.r = main_r
 
+    def errors_enums_allocators(self):
+        """
+        (0.8.0) قسم معالجة الأخطاء والتعداد والمخصصات: دالة !عدد تفشل بخطأين معرَّفين، والا بقيمة وبكتلة تطبع الخطأ،
+        وجرّب يمرّر الخطأ ومعه خاتمه_عند_خطأ؛ وتعداد في لون(ن) والا، ولكل عليه، ومفتاح قاموس منه، وحالات مكتملة؛ وساحة
+        لمرحلة تُعاد بخاتمه، ونص يُحرَّر بخاتمه حرر. المرجع: MeemErr وorelse في المقدمة، والتعداد أسماء أعضائه.
+        """
+        r = self.er
+        lang, py = [], []
+        limit = r.randint(20, 80)
+        check, combo, label = self.name("فحص"), self.name("مركب"), self.name("وسم")
+        low, high = "قيمة_سالبة", "قيمة_كبيرة"
+        lang += ["اخطاء:", f"    {low}", f"    {high}",
+                 f"داله {check}(س عدد) !عدد:", "    اذا س < 0:", f"        ارجع خطأ.{low}",
+                 f"    اذا س > {limit}:", f"        ارجع خطأ.{high}", "    ارجع س * 2"]
+        py += [f"def {check}(س):", "    if س < 0:", f"        raise MeemErr({low!r})", f"    if س > {limit}:",
+               f"        raise MeemErr({high!r})", "    return mul(س, 2)"]
+        step = r.randint(1, 9)
+        lang += [f"داله {combo}(س عدد) !عدد:", '    خاتمه_عند_خطأ اطبع("تراجع ", س)', f"    ا = جرّب {check}(س)",
+                 f"    ب = جرّب {check}(س - {step})", "    ارجع ا + ب"]
+        py += [f"def {combo}(س):", "    try:", f"        ا = {check}(س)", f"        ب = {check}(sub(س, {step}))",
+               "        return add(ا, ب)", "    except MeemErr:", '        out("تراجع ", س)', "        raise"]
+        for _ in range(r.randint(2, 4)):
+            arg = r.randint(-5, limit + 10)
+            v = self.name("ن")
+            kind = r.random()
+            if kind < 0.4:
+                d = r.randint(-9, 9)
+                lang.append(f"{v} = {check}({arg}) والا {d}")
+                py.append(f"{v} = orelse(lambda: {check}({arg}), {d})")
+            elif kind < 0.7:
+                lang += [f"{v} = {check}({arg}) والا خ:", '    اطبع("خطأ: ", خ)', "    0"]
+                py += ["try:", f"    {v} = {check}({arg})", "except MeemErr as e_:", '    out("خطأ: ", e_.name)',
+                       f"    {v} = 0"]
+            else:
+                lang.append(f"{v} = {combo}({arg}) والا -1")
+                py.append(f"{v} = orelse(lambda: {combo}({arg}), -1)")
+            lang.append(f"اطبع({v})")
+            py.append(f"out({v})")
+
+        # التعداد
+        enum, pick, table = self.name("جهة"), self.name("ل"), self.name("عد")
+        members = r.sample(["شمال", "جنوب", "شرق", "غرب", "وسط"], r.randint(2, 5))
+        lang += [f"تعداد {enum}:"] + [f"    {m}" for m in members]
+        lang += [f"داله {label}(ل {enum}) نص:", "    حالات ل:", f"        حاله {enum}.{members[0]}:",
+                 '            ارجع "اول"', "        حاله " + " او ".join(f"{enum}.{m}" for m in members[1:]) + ":",
+                 '            ارجع "غيره"']
+        py += [f"def {label}(ل):", f"    return 'اول' if ل == {members[0]!r} else 'غيره'"]
+        index, fallback, factor = r.randint(-2, len(members) + 1), r.choice(members), r.randint(2, 9)
+        lang.append(f"{pick} = {enum}({index}) والا {enum}.{fallback}")
+        py.append(f"{pick} = {members!r}[{index}] if 0 <= {index} < {len(members)} else {fallback!r}")
+        lang.append(f'اطبع({pick}, " ", {label}({pick}), " ", عدد({pick}))')
+        py.append(f'out({pick}, " ", {label}({pick}), " ", {members!r}.index({pick}))')
+        each = self.name("ي")
+        lang += [f"{table} قاموس[{enum}, عدد] = {{}}", f"لكل {each} في {enum}:", f"    {table}[{each}] = عدد({each}) * {factor}",
+                 f'اطبع({table}, " ", {table}[{pick}])']
+        py += [f"{table} = {{}}", f"for {each} in {members!r}:", f"    {table}[{each}] = {members!r}.index({each}) * {factor}",
+               f'out({table}, " ", {table}[{pick}])']
+
+        # المخصصات وحرر
+        stage, piece = self.name("مرحلة"), self.name("ت")
+        size, count = r.randint(0, 12), r.randint(1, 4)
+        lang += [f"داله {stage}(ن عدد) عدد:", "    س = ساحة(النظام)", "    خاتمه اعد(س)", "    ق = قائمة_من([1, 2, 3], س)",
+                 "    لكل ي في مدى(0, ن):", "        اضف(ق, ي * 2)", "    مجموع = 0", "    لكل ع في ق:",
+                 "        مجموع += ع", "    ارجع مجموع", f"اطبع({stage}({size}))"]
+        py += [f"def {stage}(ن):", "    return 6 + sum(mul(ي, 2) for ي in rng(0, ن))", f"out({stage}({size}))"]
+        turn = self.name("ي")
+        lang += [f"لكل {turn} في مدى(0, {count}):", f'    {piece} = "قطعة " + نص({turn})', f"    خاتمه حرر({piece})",
+                 f'    اطبع({piece}, " ", طول({piece}))']
+        py += [f"for {turn} in rng(0, {count}):", f'    {piece} = cat("قطعة ", {turn})', f'    out({piece}, " ", len({piece}))']
+        self.lang += lang
+        self.py += py
+
     def program(self):
         # الساحة العامة (0.7.0): تُعاد عند نهاية البرنامج، فما يُحجز منها يعيش حتى الخروج
         for line in (f"{self.ARENA} = ساحة(النظام)", f"خاتمه اعد({self.ARENA})"):
@@ -1015,6 +1096,7 @@ class Gen:
         self.pointers()
         self.text_features()
         self.dict_features()
+        self.errors_enums_allocators()
         for kind in self.vars:
             for v in self.vars[kind]:
                 self.emit(0, f"اطبع({v})", f"out({v})")

@@ -1,0 +1,97 @@
+# my_compiler/tests/test_stress.py
+"""
+اختبارات التحمل (منذ 0.8.0): عودية عميقة بلا حالة توقف وبحالة توقف بعيدة، وقوائم ونصوص وقواميس بملايين العناصر،
+ومصدر ضخم (عشرات آلاف الأسطر، ودالة طويلة جداً، وتعبير طويل). المطلوب: الناتج الصحيح، أو خطأ تشغيل منظّم (رمز 3)
+حيث يُنتظر، أو خطأ ترجمة منظّم؛ ولا انهيار ولا «خطأ داخلي» ولا تجاوز للمهلة.
+
+    MEEM_STRESS_SCALE=4 python -m unittest my_compiler.tests.test_stress     (أحجام أكبر)
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SCALE = int(os.environ.get("MEEM_STRESS_SCALE", "1"))
+
+
+class StressTests(unittest.TestCase):
+    maxDiff = None
+
+    def run_source(self, source, *options, timeout=240):
+        with tempfile.TemporaryDirectory(prefix="meem-stress-") as tmp:
+            path = os.path.join(tmp, "برنامج.م")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(source)
+            start = time.monotonic()
+            proc = subprocess.run([sys.executable, "-m", "my_compiler.main", path, *options],
+                                  stdin=subprocess.DEVNULL, capture_output=True, cwd=PROJECT_ROOT, timeout=timeout,
+                                  env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT))
+            seconds = time.monotonic() - start
+        out, err = proc.stdout.decode("utf-8", "replace"), proc.stderr.decode("utf-8", "replace")
+        self.assertNotIn("خطأ داخلي", err)
+        self.assertNotIn("Traceback", err)
+        return proc.returncode, out, err, seconds
+
+    # ------------------------------------------------------------ العودية
+    def test_unbounded_recursion_is_a_clean_runtime_error(self):
+        code, out, err, _ = self.run_source("داله بلا_نهاية(ن عدد) عدد:\n    ارجع بلا_نهاية(ن + 1) + 1\n"
+                                            "اطبع(بلا_نهاية(0))\n")
+        self.assertEqual((code, out), (3, ""))
+        self.assertIn("تجاوز عمق العودية", err)
+
+    def test_deep_but_finite_recursion_completes(self):
+        depth = 100000 * SCALE
+        code, out, err, _ = self.run_source(f"داله عمق(ن عدد) عدد:\n    اذا ن == 0:\n        ارجع 0\n"
+                                            f"    ارجع عمق(ن - 1) + 1\nاطبع(عمق({depth}))\n")
+        self.assertEqual((code, out), (0, f"{depth}\n"), err)
+
+    # ------------------------------------------------------------ ملايين العناصر
+    def test_millions_of_list_elements(self):
+        n = 3000000 * SCALE
+        code, out, err, _ = self.run_source(
+            f"ق قائمة[عدد] = []\nلكل ع في مدى(0, {n}):\n    اضف(ق, ع % 1000)\n"
+            "مجموع = 0\nلكل ع في ق:\n    مجموع += ع\nرتب(ق)\n"
+            f"اطبع(طول(ق), \" \", مجموع, \" \", ق[0], \" \", ق[{n} - 1])\n")
+        self.assertEqual((code, out), (0, f"{n} {(n // 1000) * 499500} 0 999\n"), err)
+
+    def test_a_text_of_millions_of_characters_built_by_appending(self):
+        n = 2000000 * SCALE
+        code, out, err, seconds = self.run_source(
+            f'ن = ""\nلكل ع في مدى(0, {n}):\n    ن = ن + "ب"\nاطبع(طول(ن), " ", ينتهي_بـ(ن, "بب"))\n')
+        self.assertEqual((code, out), (0, f"{n} صواب\n"), err)
+        self.assertLess(seconds, 60 * SCALE, "الإلحاق في المكان خطّي لا تربيعي")
+
+    def test_a_dictionary_of_a_million_keys(self):
+        n = 1000000 * SCALE
+        code, out, err, _ = self.run_source(
+            f"ق قاموس[عدد, عدد] = {{}}\nلكل ع في مدى(0, {n}):\n    ق[ع] = ع * 2\n"
+            f"اطبع(طول(ق), \" \", ق[{n} - 1], \" \", يوجد(ق, {n}))\n")
+        self.assertEqual((code, out), (0, f"{n} {(n - 1) * 2} خطاء\n"), err)
+
+    # ------------------------------------------------------------ مصدر ضخم
+    def test_a_source_of_tens_of_thousands_of_lines(self):
+        lines = 40000 * SCALE
+        body = "".join(f"س{i} = {i}\n" for i in range(lines)) + f"اطبع(س0 + س{lines - 1})\n"
+        code, out, err, _ = self.run_source(body)
+        self.assertEqual((code, out), (0, f"{lines - 1}\n"), err)
+
+    def test_a_very_long_function_and_a_long_expression(self):
+        statements = 20000 * SCALE
+        body = "داله طويلة() عدد:\n    مجموع = 0\n" + "".join(f"    مجموع += {i % 7}\n" for i in range(statements))
+        body += "    ارجع مجموع\n" + "ج = " + " + ".join(str(i % 10) for i in range(5000)) + "\n"
+        body += "اطبع(طويلة(), \" \", ج)\n"
+        expected = sum(i % 7 for i in range(statements)), sum(i % 10 for i in range(5000))
+        code, out, err, _ = self.run_source(body)
+        self.assertEqual((code, out), (0, f"{expected[0]} {expected[1]}\n"), err)
+
+    def test_nesting_deeper_than_supported_is_a_compile_error(self):
+        code, out, err, _ = self.run_source("اطبع(" + "(" * 5000 + "1" + ")" * 5000 + ")\n")
+        self.assertEqual((code, out), (2, ""))
+
+
+if __name__ == "__main__":
+    unittest.main()
