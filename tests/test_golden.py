@@ -63,7 +63,7 @@ RUN_PREFIX = json.loads(os.environ["MEEM_RUN_PREFIX"]) if os.environ.get("MEEM_R
 # (--check، --fix، --list-*) لا تُبنى.
 BUILD_MODE = bool(os.environ.get("MEEM_BUILD"))
 NOT_A_RUN = ("--check", "--fix", "--list-keywords", "--list-types", "--list-modules", "--list-module",
-             "--list-deprecated", "--emit-ir", "--version", "--help")
+             "--emit-ir", "--version", "--help")
 
 
 class BuiltProcess:

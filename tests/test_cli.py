@@ -320,63 +320,48 @@ class CliTests(unittest.TestCase):
         self.assertEqual((ran.returncode, ran.stderr.decode("utf-8")), (direct[0], direct[2]))
         self.assertIn("تحرير مزدوج", direct[2])
 
-    # --------------------------------------------------------- الصيغ المهجورة
+    # --------------------------------------------------------- الصيغ المُزالة (كانت مهجورة حتى 0.7)
 
-    # برنامج يستعمل كل صيغة مهجورة مرة: المعرّف المنتظر لكل سطر
+    # برنامج يستعمل كل صيغة أُزيلت في 0.8.0 مرة: سطر كل خطأ
     OLD_FORMS = (
         "هيكل نقطة:\n"
-        "    س\n"                        # 2  untyped-struct-field
-        "    ص\n"                        # 3  untyped-struct-field
-        "م[3] = [1, 2, 3]\n"             # 4  old-array-definition
-        "م[3] = [4, 5, 6]\n"             # 5  old-array-reassignment
-        "ق = []\n"                       # 6  untyped-empty-container
-        "ن = نقطة(1)\n"                  # 7  implicit-zero-field
-        'اطبع("أ" + "ب", " ", م, " ", ن.ص, " ", طول(ق))\n'
+        "    س\n"                        # 2  حقل بلا نوع
+        "    ص = 2.5\n"                  # 3  حقل بلا نوع (بقيمة افتراضية)
+        "م[3] = [1, 2, 3]\n"             # 4  تعريف المصفوفة القديم
+        "ق = []\n"                       # 5  قائمة فارغة بلا نوع
+        "اضف(ق, 7)\n"
+        "ن = نقطة(1)\n"
+        'اطبع(م, " ", ن.ص, " ", ق)\n'
     )
-    OLD_FORM_LINES = [(2, "untyped-struct-field"), (3, "untyped-struct-field"), (4, "old-array-definition"),
-                      (5, "old-array-reassignment"), (6, "untyped-empty-container"), (7, "implicit-zero-field")]
 
-    def test_deprecated_forms_are_marked_in_check_json(self):
+    def test_removed_forms_are_errors_that_fix_rewrites(self):
         old = self.write("مشروع/قديم.م", self.OLD_FORMS)
         code, out, _ = self.meem("--check", "--json", old)
         result = json.loads(out)
-        self.assertEqual((code, result["ok"]), (0, True))
-        self.assertEqual([(d["line"], d["deprecated"]) for d in result["diagnostics"]], self.OLD_FORM_LINES)
-        self.assertTrue(all(d["severity"] == "warning" for d in result["diagnostics"]))
-        self.assertEqual(result["summary"], {"errors": 0, "warnings": 6, "deprecated": 6})
-        # كل صيغة في السجل لها تحذير هنا، وكل معرّف هنا مسجَّل: السجل وما يرصده المحلل متطابقان
-        listed = json.loads(self.meem("--list-deprecated", "--json")[1])
-        self.assertEqual({d["deprecated"] for d in result["diagnostics"]}, {f["id"] for f in listed["deprecated"]})
-        for form in listed["deprecated"]:
-            self.assertTrue(form["title"] and form["old"] and form["new"] and isinstance(form["fix"], bool))
-        # الصيغة ما زالت تعمل، والتحذير النصي يسمّيها
-        code, out, err = self.meem(old)
-        self.assertEqual((code, out), (0, "أب [4, 5, 6] 0 0\n"))
-        self.assertIn("ملاحظة: صيغة مهجورة (old-array-definition): ما زالت مقبولة وستصير خطأ في إصدار لاحق", err)
-        self.assertIn("old-array-definition:", self.meem("--list-deprecated")[1])
-
-    def test_deny_deprecated_turns_only_deprecated_warnings_into_errors(self):
-        old = self.write("مشروع/قديم.م", self.OLD_FORMS)
-        code, out, _ = self.meem("--check", "--json", "--deny-deprecated", old)
-        result = json.loads(out)
         self.assertEqual((code, result["ok"]), (2, False))
-        self.assertEqual([(d["line"], d["deprecated"], d["severity"]) for d in result["diagnostics"]],
-                         [(line, form, "error") for line, form in self.OLD_FORM_LINES])
-        self.assertEqual(result["summary"], {"errors": 6, "warnings": 0, "deprecated": 6})
-        code, out, err = self.meem("--deny-deprecated", old)
-        self.assertEqual((code, out), (2, ""))                # لم يُنفَّذ شيء
-        self.assertIn("تحذير يُعامل كخطأ بسبب الخيار --deny-deprecated", err)
-        # تحذير ليس عن صيغة مهجورة يبقى تحذيراً، والبرنامج يعمل
-        other = self.write("مشروع/تحذير_آخر.م", 'س = 1\nس + 1\nاطبع("أ" + "ب")\n')
-        code, out, err = self.meem("--deny-deprecated", other)
-        self.assertEqual((code, out), (0, "أب\n"))
-        self.assertIn("لا يؤدي أي عمل", err)
-        self.assertEqual(self.meem("--strict", other)[0], 2)  # --strict يرقّي كل التحذيرات كما كان
+        self.assertEqual([(d["line"], d["severity"]) for d in result["diagnostics"]],
+                         [(2, "error"), (3, "error"), (4, "error"), (5, "error")])
+        self.assertTrue(all("--fix" in d["hint"] for d in result["diagnostics"]))
+        self.assertTrue(all("deprecated" not in d for d in result["diagnostics"]))
+        self.assertEqual(result["summary"], {"errors": 4, "warnings": 0})
+        self.assertEqual(self.meem(old)[:2], (2, ""))               # لا يُنفَّذ شيء
+        # --fix يكتب البديل بالأنواع المستنتجة، فيعمل الملف المصحَّح بالمعنى القديم نفسه
+        code, out, err = self.meem("--fix", old)
+        self.assertEqual(code, 0, err)
+        with open(self.path("مشروع/قديم_مصحح.م"), encoding="utf-8") as f:
+            fixed = f.read()
+        for line in ("    س عدد", "    ص كسر = 2.5", "م مصفوفة[عدد, 3] = [1, 2, 3]", "ق قائمة[عدد] = []"):
+            self.assertIn(line + "\n", fixed)
+        self.assertEqual(self.meem(self.path("مشروع/قديم_مصحح.م"))[:2], (0, "[1, 2, 3] 2.5 [7]\n"))
 
-    def test_current_syntax_has_no_deprecation(self):
-        clean = self.write("مشروع/حديث.م", 'اطبع("أ" + "ب")\nاطبع("أ", "ب")\nق قائمة[عدد] = []\nاطبع(طول(ق))\n')
-        code, out, _ = self.meem("--check", "--json", "--deny-deprecated", clean)
-        self.assertEqual((code, json.loads(out)["diagnostics"]), (0, []))
+    def test_removed_deprecation_options_are_usage_errors(self):
+        clean = self.write("مشروع/حديث.م", 'اطبع("أ" + "ب")\n')
+        for option in ("--list-deprecated", "--deny-deprecated"):
+            with self.subTest(option=option):
+                self.assertEqual(self.meem(option, clean)[0], 1)
+        code, out, _ = self.meem("--list-keywords", "--json")
+        features = set(json.loads(out)["features"])
+        self.assertFalse({"list-deprecated", "deny-deprecated"} & features)
 
     # --------------------------------------------------------- رموز الخروج
 

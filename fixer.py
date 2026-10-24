@@ -2,7 +2,7 @@
 """
 --fix: يعيد كتابة الصيغ القديمة بالصيغ الجديدة دون تغيير معنى البرنامج.
 
-ما يُصلحه (وهو ما يحذّر منه المحلل الدلالي اليوم وسيصير خطأً لاحقاً):
+ما يُصلحه (صيغ أُزيلت في 0.8.0 بعد أن كانت مهجورة بتحذير؛ يرفضها المحلل الدلالي بخطأ يذكر --fix):
   * تعريف المصفوفة القديم:      م[3] = [1, 2, 3]      ←  م مصفوفة[عدد, 3] = [1, 2, 3]
   * إعادة إسنادها بالصيغة نفسها:  م[3] = [4, 5, 6]      ←  م = [4, 5, 6]
   * حاوية فارغة بلا نوع عناصر:   س = []  /  س قائمة = []  ←  س قائمة[عدد] = []   (ومثلها {})
@@ -113,7 +113,7 @@ def rename_new_keywords(code_text):
 def fix_source(code_text, path=None):
     """
     يرجع (النص المصحَّح، ما أُصلح، ما تُرك). كل عنصر في القائمتين نص وصفي يبدأ برقم السطر.
-    يرفع CompilationFailed إن كان في البرنامج أخطاء (يُصلح البرنامج السليم فقط).
+    يرفع CompilationFailed إن كان في البرنامج أخطاء غير الصيغ المُزالة (يُصلح البرنامج السليم فيما عداها).
     """
     code_text, renamed = rename_new_keywords(code_text)
     fixed, applied, skipped = _fix_old_forms(code_text, path)
@@ -122,7 +122,7 @@ def fix_source(code_text, path=None):
 
 def _fix_old_forms(code_text, path):
     analyzer, main_key, errors, warnings = _analyze(code_text, path)
-    if errors:
+    if any(not getattr(e, "removed_form", False) for e in errors):
         raise CompilationFailed(errors, warnings)
 
     # الدالة تُحلَّل مرة لكل أنواع وسائطها: السطر الذي يختلف إصلاحه بين مرة وأخرى لا يُصلح آلياً
