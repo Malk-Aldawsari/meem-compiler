@@ -14,7 +14,6 @@ tests/test_docs.py يشغّل كل مثال ويقارنه، ويتحقق أن �
 """
 
 import ast
-import hashlib
 import json
 import os
 import re
@@ -92,6 +91,9 @@ BUILTIN_EXAMPLES = {
     "ادرج": 'ق = [1, 3]\nادرج(ق, 1, 2)\nادرج(ق, 3, 4)\nاطبع(ق)',
     "رتب": 'ق = [3, 1, 2]\nرتب(ق)\nن = ["ب", "ا"]\nرتب(ن)\nاطبع(ق, " ", ن)',
     "اعكس": 'ق = [1, 2, 3]\nاعكس(ق)\nاطبع(ق)',
+    "رتب_ب": ('هيكل شخص:\n    اسم نص\n    عمر عدد\nداله اصغر(ا شخص, ب شخص) منطقي:\n    ارجع ا.عمر < ب.عمر\n'
+              'ن = [شخص("علي", 30), شخص("منى", 25), شخص("سارة", 30)]\nرتب_ب(ن, اصغر)\n'
+              'لكل ش في ن:\n    اطبع(ش.اسم, " ", ش.عمر)'),
     "مفاتيح": 'ق = {"ا": 1, "ب": 2}\nاطبع(مفاتيح(ق))',
     "قيم": 'ق = {"ا": 1, "ب": 2}\nاطبع(قيم(ق))',
 }
@@ -121,6 +123,9 @@ MODULE_EXAMPLES = {
     ("نظام", "تاريخ"): ('استورد نظام\nت = نظام.التاريخ()\nاطبع(ت.شهر >= 1 و ت.شهر <= 12, " ", ت.يوم >= 1 و ت.يوم <= 31, " ",\n'
                        '     ت.ساعة < 24, " ", ت.دقيقة < 60)'),
     ("نظام", "انهِ"): 'استورد نظام\nاطبع("قبل الإنهاء")\nنظام.انهِ(4)\nاطبع("لا يُطبع")',
+    ("نظام", "نم"): ('استورد نظام\nبداية = نظام.مؤقت()\nنظام.نم(50)\nاطبع(نظام.مؤقت() - بداية >= 0.05)'),
+    ("رياضيات", "نسق_عدد"): ('استورد رياضيات\nلكل ع في [7, 42, 1234]:\n    اطبع("[", رياضيات.نسق_عدد(ع, 4, خطاء), "] ",'
+                            ' رياضيات.نسق_عدد(ع, 4, صواب))'),
     ("عشوائي", "بذرة"): ('استورد عشوائي\nعشوائي.بذرة(42)\nا = عشوائي.صحيح(1, 100)\nعشوائي.بذرة(42)\n'
                          'ب = عشوائي.صحيح(1, 100)\nاطبع(ا == ب)'),
     ("رياضيات", "باي"): 'استورد رياضيات\nاطبع(رياضيات.نسق(رياضيات.باي, 5), " ", رياضيات.نسق(2 * رياضيات.باي * 3.0, 2))',
@@ -139,7 +144,7 @@ CATALOG_EXAMPLES = [
     ("خطأ لم يُعالَج في المستوى الأعلى", 'ن = جرّب عدد("ليس عدداً")'),
     ("وضع بلا_افتراضي", 'بلا_افتراضي\nق = [1, 2]'),
     ("مفتاح غائب (تشغيل)", 'ق = {"ا": 1}\nاطبع(ق["ب"])'),
-    # منذ 0.7.1: مثال لكل رسالة ظهرت مرتين على الأقل في مخرجات البرامج المرجعية ولا مثال لها في الكتاب؛ والعنصر الثالث
+    # منذ 0.8.0: مثال لكل رسالة ظهرت مرتين على الأقل في مخرجات البرامج المرجعية ولا مثال لها في الكتاب؛ والعنصر الثالث
     # جزء من نص الرسالة: التوليد يفشل إن لم يطبعه المثال
     ('وسيط مدمجة يجب أن يكون نصاً', 'اطبع(حروف_كبيرة(5))', 'يجب أن يكون نصاً لكن وُجد النوع'),
     ('اسم خاص بوحدة', 'استورد رياضيات\nاطبع(رياضيات.جذر_c(4.0))', 'خاص بالوحدة'),
@@ -195,7 +200,7 @@ STDIN_FOR = {}
 EXAMPLE_FLAGS = ("--debug-mem", "--strict")      # كما يشغّل tests/test_examples.py أمثلة examples/
 
 
-def run(source, meem=None, stdin="", flags=("--deny-deprecated",)):
+def run(source, meem=None, stdin="", flags=()):
     """(stdout، stderr، رمز الخروج) لمصدر في مجلد مؤقت؛ بالمجمّع الجاري أو بحزمة."""
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "مثال.م")
@@ -306,7 +311,7 @@ SOURCES = ("lexer.py", "parser.py", "semantic_analyzer.py", "builtin_funcs.py", 
            "target_os.py", "main.py")
 COMPILE_CALLS = {"raise_error", "report", "make_error", "no_default_error", "error"}
 WARN_CALLS = {"warn"}
-RUNTIME_CALLS = {"emit_runtime_error_if": 2, "emit_runtime_error": 1}
+RUNTIME_CALLS = {"emit_runtime_error_if": 2, "emit_runtime_error": 1, "runtime_text": 0}
 PHASE_OF = {"lexer.py": "لفظي", "parser.py": "نحوي", "codegen.py": "توليد الكود", "main.py": "سطر الأوامر"}
 
 
@@ -339,9 +344,13 @@ def scan_python():
                 mark(child, inner)
         mark(tree, None)
         for node in ast.walk(tree):
-            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "lex_error"
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("lex_error", "EscapeError")
                     and node.args and template(node.args[0])):
                 found.append((template(node.args[0]), "لفظي", 2, name, funcs.get(id(node)), None))
+                continue
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("runtime_id", "runtime_label")
+                    and node.args and template(node.args[0])):
+                found.append((template(node.args[0]), "تشغيل", 3, name, funcs.get(id(node)), owners.get(id(node))))
                 continue
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
                 continue
@@ -362,13 +371,26 @@ def scan_python():
 
 
 def scan_stdlib():
+    """رسائل خطا_قاتل في الوحدات القياسية، بقالبها كما يحسبه المولّد (builtin_funcs.fatal_template)."""
+    from my_compiler.parser import parse_code
+    from my_compiler.ast_nodes import ASTNode, FuncCallNode
+    from my_compiler.builtin_funcs import fatal_template
     found = []
     for name in sorted(os.listdir(os.path.join(ROOT, "stdlib"))):
-        path = os.path.join(ROOT, "stdlib", name)
-        for lineno, line in enumerate(open(path, encoding="utf-8"), 1):
-            for m in re.finditer(r'خطا_قاتل\("([^"]*)"(?:\s*\+\s*[^)]*)?\)', line):
-                text = m.group(1) + ("…" if "+" in m.group(0) else "")
-                found.append((text, "تشغيل", 3, f"stdlib/{name}", None, None))
+        with open(os.path.join(ROOT, "stdlib", name), encoding="utf-8") as f:
+            stack = list(parse_code(f.read()))
+        while stack:
+            node = stack.pop()
+            if isinstance(node, (list, tuple)):
+                stack.extend(node)
+                continue
+            if not isinstance(node, ASTNode):
+                continue
+            if isinstance(node, FuncCallNode) and node.name == "خطا_قاتل" and node.args:
+                text = fatal_template(node.args[0])
+                if text:
+                    found.append((text, "تشغيل", 3, f"stdlib/{name}", None, None))
+            stack.extend(v for v in vars(node).values() if isinstance(v, (ASTNode, list, tuple)))
     return found
 
 
@@ -383,22 +405,35 @@ def reference_outputs():
     return texts
 
 
-def build_catalog():
-    outputs = reference_outputs()
-    entries, seen = [], set()
+PHASE_ORDER = {"لفظي": 0, "نحوي": 1, "دلالي": 2, "تحذير": 3, "توليد الكود": 4, "تشغيل": 5, "سطر الأوامر": 6}
+
+
+def scanned_messages():
+    """كل رسالة ثابتة القالب في مصادر المجمّع والمكتبة القياسية، مرة لكل (المرحلة، النص)، بأول موضع لها."""
+    found, seen = [], set()
     for text, phase, code, source, line, owner in scan_python() + scan_stdlib():
         text = " ".join(text.split())
-        if not text or text in ("…",) or (text, phase) in seen:
+        if not re.sub(r"%[-.*0-9]*l*[a-z]|…|[\W_]", "", text) or (phase, text) in seen:   # بلا نص ثابت (%.*s)
             continue
-        seen.add((text, phase))
-        pattern = re.compile(re.escape(text).replace("…", ".+?").replace("%lld", "-?[0-9]+").replace("%s", ".+?")
-                             .replace("%d", "[0-9]+"))
-        example = next((path for path, out in outputs if pattern.search(out)), None)
-        ident = f"M{hashlib.sha1((phase + text).encode('utf-8')).hexdigest()[:6].upper()}"
-        entries.append({"id": ident, "message": text, "phase": phase, "exit": code, "source": f"{source} ({line})" if line else source,
-                        "owner": owner, "example": example})
-    order = {"لفظي": 0, "نحوي": 1, "دلالي": 2, "تحذير": 3, "توليد الكود": 4, "تشغيل": 5, "سطر الأوامر": 6}
-    entries.sort(key=lambda e: (order.get(e["phase"], 9), e["message"]))
+        seen.add((phase, text))
+        found.append({"message": text, "phase": phase, "exit": code, "source": f"{source} ({line})" if line else source,
+                      "owner": owner})
+    return found
+
+
+def build_catalog():
+    """الفهرس: كل رسالة بمعرّفها الثابت من سجلّ message_ids.py، وأول برنامج مرجعي يطبعها (بمعرّفها في خرجه)."""
+    from my_compiler.message_ids import MESSAGES
+    ids = {(phase, text): ident for ident, phase, text in MESSAGES}
+    outputs = reference_outputs()
+    entries = []
+    for entry in scanned_messages():
+        ident = ids.get((entry["phase"], entry["message"]))
+        marker = f" {ident}]" if ident else None
+        entry["id"] = ident or "—"
+        entry["example"] = next((path for path, out in outputs if marker and marker in out), None)
+        entries.append(entry)
+    entries.sort(key=lambda e: (PHASE_ORDER.get(e["phase"], 9), e["id"]))
     return entries
 
 
@@ -406,12 +441,12 @@ def catalog_page(entries):
     lines = ["# فهرس رسائل الأخطاء والتحذيرات", "",
              "**مولَّد** من مصادر المجمّع والمكتبة القياسية بـ`scripts/gen_handbook.py` (كل نداء يبلّغ رسالة ثابتة النص؛ `…`",
              "موضع جزء متغير). لا يُحرَّر باليد.", "",
-             "- **المعرّف** مشتق من نص الرسالة ومرحلتها (أول ستة أرقام ست عشرية من SHA-1). **مؤقت**: المجمّع لا يعطي الرسائل",
-             "  معرّفات بعد، وتغيير نص الرسالة يغيّره. المعرّفات الثابتة في التشخيص (`--check --json`) **مخطط**",
-             "  ([../../v1-readiness.md](../../v1-readiness.md)).",
+             "- **المعرّف** ثابت (منذ 0.8.0): يطبعه المجمّع في وسم الرسالة (`[خطأ دلالي E0123]`) وفي `--check --json`",
+             "  (الحقل `id`)، وسجلّه الواحد `message_ids.py`. لا يتغير بتحسين نص الرسالة، ولا يُعاد استعمال معرّف رسالة حُذفت.",
+             "  رسالة يكتبها البرنامج نفسه (`خطا_قاتل` في شيفرتك) بلا معرّف.",
              "- **رمز الخروج:** 2 لأخطاء الترجمة (لا يُنفَّذ شيء)، 3 لأخطاء التشغيل، 1 لسطر الأوامر، 0 للتحذير (يصير 2 مع",
              "  `--strict` إلا الاستشاري). ([cli.md](../../cli.md))",
-             "- **مثال يسببها:** أول برنامج مرجعي في `tests/programs/` يطبعها؛ «—» حين لا برنامج يطبعها بعد. الأخطاء الشائعة",
+             "- **مثال يسببها:** أول برنامج مرجعي في `tests/programs/` يطبع معرّفها؛ «—» حين لا برنامج يطبعها بعد. الأخطاء الشائعة",
              "  بسببها وإصلاحها مشغَّلين في [common.md](common.md).",
              "- رسائل `توليد الكود` غير رمز خارجي مفقود شبكة أمان: لا يبلغها برنامج يمرّ من الفحص الدلالي.", ""]
     lines += ["## أكثر الرسائل ظهوراً، بمثال", "",
@@ -445,8 +480,9 @@ def lexicon_page():
              f"- امتداد الملفات: `{d['file_extension']}`. التعليق: `{d['comment']}` إلى آخر السطر.",
              f"- الكتل بالمسافة البادئة بعد `:`، لا بأقواس: المستوى {d['indent']['unit']} مسافات، والجدولة تُعدّ "
              f"{d['indent']['tab_width']}.",
-             f"- النص بين `\"` و`\"`، والرمز (حرف واحد) بين `'` و`'`. الصيغ داخل النص: `\\n` `\\t` `\\\\` `\\'` `\\\"` `\\0`"
-             " (`lexer._ESCAPES`)؛ لا `\\r` ولا `\\x` بعد.",
+             f"- النص بين `\"` و`\"`، والرمز (حرف واحد) بين `'` و`'`. الصيغ داخل النص والرمز: `\\n` `\\r` `\\t` `\\\\` `\\'` `\\\"`"
+             " `\\0` (`lexer._ESCAPES`)، و`\\xHH` برقمين ست عشريين و`\\uHHHH` بأربعة: الحرف بنقطة ترميزه (`\\x41` هو `A`،"
+             " و`\\u0628` هو `ب`) (منذ 0.8.0). صيغة رقمية ناقصة خطأ لفظي، وأي صيغة أخرى تبقى كما كُتبت.",
              "- الاسم تتابع أحرف (ومنها الأرقام و`_` والكشيدة) ينتهي عند مسافة أو أحد هذه: "
              + " ".join(f"`{c}`" for c in d["identifier_stop_chars"]) + "." if d.get("identifier_stop_chars") else "", "",
              "## الكلمات المفتاحية", "",
@@ -499,7 +535,7 @@ def manifest(pages):
         title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), page)
         topic = page.split("/")[0] if "/" in page else "عام"
         for index, (source, kind, expected) in enumerate(PAIR.findall(text), 1):
-            items.append(_entry(f"docs/handbook/{page}#{index}", title, topic, source, ("--deny-deprecated",)))
+            items.append(_entry(f"docs/handbook/{page}#{index}", title, topic, source, ()))
     examples = os.path.join(ROOT, "examples")
     for root, _dirs, files in os.walk(examples):
         for f in sorted(files):

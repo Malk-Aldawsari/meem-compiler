@@ -38,6 +38,27 @@ PHASE_CODES = {
 }
 
 
+# المرحلة في سجلّ المعرّفات (message_ids.py) لكل مرحلة تشخيص، وما يُبحث فيه بعدها: رسالة الدلالي قد تأتي من مولّد
+# الكود والعكس، والتحذير المرقّى بـ --strict خطأ بنص تحذير
+_ID_PHASES = {
+    (PHASE_LEXICAL, SEVERITY_ERROR): ("لفظي",),
+    (PHASE_SYNTAX, SEVERITY_ERROR): ("نحوي",),
+    (PHASE_SEMANTIC, SEVERITY_ERROR): ("دلالي", "تحذير", "توليد الكود"),
+    (PHASE_SEMANTIC, SEVERITY_WARNING): ("تحذير", "دلالي"),
+    (PHASE_CODEGEN, SEVERITY_ERROR): ("توليد الكود", "دلالي"),
+    (PHASE_CODEGEN, SEVERITY_WARNING): ("تحذير", "توليد الكود"),
+}
+
+
+def lookup_id(kind, severity, message):
+    """معرّف الرسالة الثابت (E0001...) بنصها ومرحلتها، أو None (رسالة داخلية أو غير مسجَّلة)."""
+    phases = _ID_PHASES.get((kind, severity))
+    if not phases:
+        return None
+    from .message_ids import message_id
+    return message_id(phases[0], message, phases[1:])
+
+
 # الأسماء الداخلية لدوال الوحدات المستوردة وهياكلها (وحدة.اسم) -> الاسم كما يُعرض للمستخدم: الاسم الذي كتبه،
 # ومع الوحدة فقط إن عُرّف الاسم نفسه في أكثر من ملف. يملؤه محمِّل الوحدات.
 NAME_DISPLAY = {}
@@ -97,8 +118,8 @@ class CompilerError(Exception):
         self.severity = severity
         self.notes = [display_names(note) for note in notes] if notes else []
         self.advisory = False           # تحذير استشاري: يبقى تحذيراً حتى مع --strict
-        self.deprecated = None          # معرّف الصيغة المهجورة (language.DEPRECATED_FORMS) إن كان التحذير عنها
         self.unsafe = None              # معرّف خطأ المنطقة الخطرة (docs/low-level.md): unsafe-required ...
+        self.id = lookup_id(self.kind, self.severity, self.message)    # معرّف الرسالة الثابت (message_ids.py)
         super().__init__(self.format_error())
 
     @property
@@ -123,6 +144,7 @@ class CompilerError(Exception):
         lines = self.source_code.splitlines() if self.source_code else []
         source_line = lines[self.line - 1] if 1 <= self.line <= len(lines) else None
         result = {
+            "id": self.id,
             "file": self.file,
             "severity": "warning" if self.is_warning else "error",
             "phase": PHASE_CODES.get(self.kind, "internal"),
@@ -136,7 +158,6 @@ class CompilerError(Exception):
             "related": [dict(item) for item in self.related],
             "path": self.path,
             "source_line": source_line,
-            "deprecated": self.deprecated,
         }
         if self.unsafe is not None:
             # معرّف خطأ المنطقة الخطرة (منذ 0.7.0): يُذكر حين يوجد فقط، فلا يتغير خرج تشخيص قائم
@@ -144,7 +165,7 @@ class CompilerError(Exception):
         return result
 
     def format_error(self) -> str:
-        label = f"[{self.severity} {self.kind}]"
+        label = f"[{self.severity} {self.kind} {self.id}]" if self.id else f"[{self.severity} {self.kind}]"
         if self.line and self.line > 0:
             # اسم الملف يظهر في برنامج متعدد الملفات فقط؛ برنامج الملف الواحد يبقى بصيغته
             where = f"{self.file}:{self.line}:{self.column}" if self.file else f"سطر {self.line}:{self.column}"

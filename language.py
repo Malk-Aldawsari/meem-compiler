@@ -25,8 +25,8 @@ LANGUAGE_INFO_VERSION = 2      # 2: الوحدات (استورد، باسم، خ
 # ما يدعمه سطر الأوامر مما يعتمد عليه المحرر (يتحقق منه قبل استعمال الخيار)
 FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-mem", "modules", "list-module",
             "ffi", "no-ffi", "version", "list-modules", "list-types", "overlay",
-            # 0.5.0: الصيغ المهجورة، البناء، الفحص الذاتي، حفظ IR، وأخطاء الترجمة النصية على stderr
-            "deny-deprecated", "list-deprecated", "build", "self-test", "emit-ir", "errors-on-stderr",
+            # 0.5.0: البناء، الفحص الذاتي، حفظ IR، وأخطاء الترجمة النصية على stderr (deny-deprecated وlist-deprecated أُزيلا في 0.8.0)
+            "build", "self-test", "emit-ir", "errors-on-stderr",
             # 0.5.1: وسائط البرنامج بعد «--»، وأخطاء الاستعمال على stderr
             "program-args", "usage-on-stderr",
             # 0.5.2: meem build -O، وقائمة الخيارات
@@ -41,13 +41,15 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             "c-struct", "c-string", "function-pointer",
             # 0.7.0 (المرحلة الأخيرة): معالجة الأخطاء (docs/errors-design.md)
             "error-handling", "enums", "no-system",
-            # 0.7.1: استدعاء تعبير من نوع داله(...)، والتعداد في لكل وفي مفاتيح القاموس وفي الوحدات
-            "call-expression", "enum-iteration")
+            # 0.8.0: استدعاء تعبير من نوع داله(...)، والتعداد في لكل وفي مفاتيح القاموس وفي الوحدات
+            "call-expression", "enum-iteration",
+            # 0.8.0: معرّفات الرسائل الثابتة (id)، وصيغ \r و\xHH و\uHHHH
+            "message-ids", "numeric-escapes")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في
 # رموز الخروج. إضافة حقل جديد ليست كسراً.
-TOOLS_CONTRACT_VERSION = 1
+TOOLS_CONTRACT_VERSION = 2
 
 # دور كل كلمة مفتاحية، بأسماء ثابتة لا تُترجم
 KEYWORD_ROLES = {
@@ -226,7 +228,8 @@ def describe_language():
         "file_extension": ".م",
         "comment": "#",
         "indent": {"unit": 4, "tab_width": lexer.TAB_WIDTH},
-        "string": {"quote": '"', "char_quote": "'", "escapes": sorted(lexer._ESCAPES)},
+        "string": {"quote": '"', "char_quote": "'", "escapes": sorted(lexer._ESCAPES),
+                   "numeric_escapes": dict(lexer.NUMERIC_ESCAPES)},
         # الاسم يمتد حتى فراغ أو أحد هذه الأحرف
         "identifier_stop_chars": "".join(sorted(set(lexer.IDENT_STOP))),
         "keywords": [
@@ -316,42 +319,3 @@ def format_language_text(info):
     return "\n".join(lines).lstrip("\n")
 
 
-# ===================================================================
-#  الصيغ المهجورة: صيغ قديمة ما زال المجمّع يقبلها (بتحذير) وستصير أخطاء في إصدار لاحق.
-#  هذا السجل هو مصدرها الواحد: المحلل الدلالي يذكر المعرّف عند كل تحذير (semantic_analyzer.warn)،
-#  والأدوات تقرؤه بـ  meem --list-deprecated [--json]. إضافة صيغة مهجورة = سطر هنا + معرّفها عند التحذير.
-#    id      معرّف ثابت تعتمد عليه الأدوات (حقل deprecated في --check --json)
-#    fix     هل يعيد --fix كتابتها آلياً
-# ===================================================================
-DEPRECATED_FORMS = (
-    {"id": "old-array-definition", "title": "تعريف مصفوفة بالحجم بين قوسين بعد الاسم",
-     "old": "م[3] = [1, 2, 3]", "new": "م مصفوفة[عدد, 3] = [1, 2, 3]", "fix": True},
-    {"id": "old-array-reassignment", "title": "إعادة إسناد مصفوفة بصيغة تعريفها القديمة",
-     "old": "م[3] = [4, 5, 6]", "new": "م = [4, 5, 6]", "fix": True},
-    {"id": "untyped-empty-container", "title": "قائمة أو قاموس فارغ بلا نوع عناصر",
-     "old": "س = []      س قائمة = []      ق = {}", "new": "س قائمة[عدد] = []      ق قاموس[نص, عدد] = {}", "fix": True},
-    {"id": "untyped-struct-field", "title": "حقل هيكل بلا نوع",
-     "old": "س = 0      س", "new": "س عدد = 0      س عدد", "fix": True},
-    {"id": "implicit-zero-field", "title": "حقل عددي بلا نوع ولا قيمة افتراضية لم تُمرَّر قيمته عند الإنشاء (يُملأ بالصفر)",
-     "old": "هيكل نقطة:\n    س\n    ص\nن = نقطة(1)", "new": "هيكل نقطة:\n    س عدد\n    ص عدد = 0\nن = نقطة(1)", "fix": False},
-)
-DEPRECATED_IDS = frozenset(form["id"] for form in DEPRECATED_FORMS)
-DEPRECATION_NOTE = "صيغة مهجورة ({id}): ما زالت مقبولة وستصير خطأ في إصدار لاحق"
-DEPRECATED_LIST_VERSION = 1
-
-
-def describe_deprecated():
-    """خرج  meem --list-deprecated --json"""
-    return {"version": DEPRECATED_LIST_VERSION, "contract": TOOLS_CONTRACT_VERSION,
-            "deprecated": [dict(form) for form in DEPRECATED_FORMS]}
-
-
-def format_deprecated_text(info):
-    lines = ["الصيغ المهجورة (مقبولة اليوم بتحذير؛ meem --deny-deprecated يجعلها أخطاء):"]
-    for form in info["deprecated"]:
-        lines.append(f"\n  {form['id']}: {form['title']}" + ("   [يصلحها --fix]" if form["fix"] else ""))
-        for label, text in (("القديمة", form["old"]), ("الجديدة", form["new"])):
-            first, *rest = text.split("\n")
-            lines.append(f"    {label}:  {first}")
-            lines.extend(f"              {line}" for line in rest)
-    return "\n".join(lines)

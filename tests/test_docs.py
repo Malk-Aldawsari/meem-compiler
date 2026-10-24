@@ -1,10 +1,10 @@
 # my_compiler/tests/test_docs.py
 """
-أمثلة docs/ والكتاب المرجعي docs/handbook/ تُشغَّل: كل كتلة ```ميم تتبعها كتلة ```الناتج تُترجم وتُنفَّذ (بلا أي صيغة
-مهجورة: --deny-deprecated) ويُقارن ما تطبعه على stdout بالمكتوب برمز خروج 0؛ وكل كتلة ```ميم تتبعها ```خطأ يُقارن رمز
+أمثلة docs/ والكتاب المرجعي docs/handbook/ تُشغَّل: كل كتلة ```ميم تتبعها كتلة ```الناتج تُترجم وتُنفَّذ (بلا خيارات)
+ويُقارن ما تطبعه على stdout بالمكتوب برمز خروج 0؛ وكل كتلة ```ميم تتبعها ```خطأ يُقارن رمز
 خروجها وstdout وstderr كلها. الموقع ينقل هذه الصفحات حرفياً، فمثال لا يعمل يُفشل الاختبار.
 
-والصفحات المولَّدة من الكود (scripts/gen_handbook.py) يجب أن تطابق ما يولّده الآن، والبيان
+والصفحات المولَّدة من الشيفرة (scripts/gen_handbook.py) يجب أن تطابق ما يولّده الآن، والبيان
 docs/handbook/examples/manifest.json يجب أن يطابق ما تطبعه أمثلته فعلاً.
 """
 
@@ -33,7 +33,7 @@ def doc_pages():
                 yield os.path.relpath(os.path.join(root, name), DOCS)
 
 
-def run_example(source, flags=("--deny-deprecated",)):
+def run_example(source, flags=()):
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "مثال.م")
         with open(path, "w", encoding="utf-8") as f:

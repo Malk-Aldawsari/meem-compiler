@@ -12,8 +12,7 @@ from .diagnostics import (
     SEVERITY_ERROR, diagnostic_order,
 )
 from .language import (
-    describe_language, format_language_text, describe_types, format_types_text, describe_deprecated,
-    format_deprecated_text,
+    describe_language, format_language_text, describe_types, format_types_text,
 )
 
 # رموز الخروج (يعتمد عليها المحرر للتمييز بين الحالات دون تحليل النص)
@@ -69,7 +68,6 @@ HELP = """meem — مجمّع لغة ميم
 
 خيارات التشغيل:
   --strict          كل تحذير خطأ يمنع التنفيذ (عدا التحذيرات الاستشارية)
-  --deny-deprecated تحذيرات الصيغ المهجورة وحدها تصير أخطاء (بقية التحذيرات كما هي)؛ يعمل مع --check أيضاً
   --debug-mem       كشف أخطاء الذاكرة وقت التشغيل: التحرير المزدوج، الاستعمال بعد التحرير، وتقرير بما لم يُحرَّر
                     من الخانات، وبما بقي حياً من القوائم والقواميس والنصوص (دورة، أو خانة متروكة)
   --wrap-overflow   التفاف ناتج + و - و * عند تجاوز حدود 64 بت، بدل إيقاف البرنامج بخطأ تشغيل
@@ -99,7 +97,6 @@ HELP = """meem — مجمّع لغة ميم
 للأدوات (كلها تقبل --json):
   meem --list-keywords           كلمات اللغة وأنواعها وثوابتها ودوالها المدمجة ومعاملاتها
   meem --list-types              الأنواع وصيغها وأنواع تواقيع الدوال الخارجية
-  meem --list-deprecated         الصيغ القديمة التي ما زالت مقبولة بتحذير، وبديل كلٍّ منها
   meem --list-options            خيارات سطر الأوامر كلها: ما يأخذه كلٌّ منها ومتى أُضيف
   meem --list-modules [ملف.م]    الوحدات التي يجدها «استورد» من مجلد الملف (أو المجلد الحالي)
   meem --list-module اسم|مسار    دوال وحدة وهياكلها وثوابتها العلنية بتواقيعها وتعليقات شرحها
@@ -134,8 +131,6 @@ OPTIONS = (
      "description": "محتوى الملف المستورَد «مسار» يُقرأ من «ملف» (نسخة لم تُحفظ بعد)"},
     {"name": "--strict", "value": None, "scope": "run", "since": None,
      "description": "كل تحذير خطأ يمنع التنفيذ (عدا التحذيرات الاستشارية)"},
-    {"name": "--deny-deprecated", "value": None, "scope": "run", "since": "0.4.0",
-     "description": "تحذيرات الصيغ المهجورة وحدها تصير أخطاء"},
     {"name": "--debug-mem", "value": None, "scope": "run", "since": None,
      "description": "كشف أخطاء الذاكرة وقت التشغيل وتقرير بما لم يُحرَّر"},
     {"name": "--wrap-overflow", "value": None, "scope": "run", "since": None,
@@ -181,8 +176,6 @@ OPTIONS = (
      "description": "كلمات اللغة وأنواعها وثوابتها ودوالها المدمجة ومعاملاتها"},
     {"name": "--list-types", "value": None, "scope": "tool", "since": None,
      "description": "الأنواع وصيغها وأنواع تواقيع الدوال الخارجية"},
-    {"name": "--list-deprecated", "value": None, "scope": "tool", "since": "0.4.0",
-     "description": "الصيغ القديمة المقبولة بتحذير وبديل كلٍّ منها"},
     {"name": "--list-modules", "value": None, "scope": "tool", "since": None,
      "description": "الوحدات التي يجدها «استورد» من مجلد الملف أو المجلد الحالي"},
     {"name": "--list-module", "value": None, "scope": "tool", "since": None,
@@ -412,7 +405,7 @@ def self_test():
     return EXIT_OK
 
 
-CHECK_JSON_VERSION = 2
+CHECK_JSON_VERSION = 3
 
 
 def split_strict(warnings):
@@ -423,25 +416,16 @@ def split_strict(warnings):
     return as_errors([w for w in warnings if not w.advisory]), [w for w in warnings if w.advisory]
 
 
-def split_deprecated(warnings):
-    """--deny-deprecated: تحذيرات الصيغ المهجورة تصير أخطاء، وغيرها يبقى. يرجع (الأخطاء، التحذيرات الباقية)."""
-    return (as_errors([w for w in warnings if w.deprecated], option="--deny-deprecated"),
-            [w for w in warnings if not w.deprecated])
-
-
-def promote_warnings(errors, warnings, strict, deny_deprecated):
-    """يطبّق --strict و--deny-deprecated: يرجع (الأخطاء بعد إضافة ما رُقّي، التحذيرات الباقية)."""
+def promote_warnings(errors, warnings, strict):
+    """يطبّق --strict: يرجع (الأخطاء بعد إضافة ما رُقّي، التحذيرات الباقية)."""
     if strict:
         promoted, warnings = split_strict(warnings)
-        errors = errors + promoted
-    elif deny_deprecated:
-        promoted, warnings = split_deprecated(warnings)
         errors = errors + promoted
     return errors, warnings
 
 
 def as_errors(warnings, option="--strict"):
-    """كل تحذير يصير خطأً (بالرسالة والموضع نفسيهما، وبمعرّف الصيغة المهجورة إن كان عنها)."""
+    """كل تحذير يصير خطأً (بالرسالة والموضع نفسيهما)."""
     promoted = []
     for w in warnings:
         error = CompilerError(
@@ -449,7 +433,6 @@ def as_errors(warnings, option="--strict"):
             severity=SEVERITY_ERROR, notes=list(w.notes) + [f"تحذير يُعامل كخطأ بسبب الخيار {option}"],
             file=w.file, path=w.path, related=w.related,
         )
-        error.deprecated = w.deprecated
         promoted.append(error)
     return promoted
 
@@ -461,11 +444,11 @@ def fix_file(source_file, code_text):
         fixed, applied, skipped = fix_source(code_text, source_file)
     except CompilationFailed as e:
         print(e, file=sys.stderr)
-        print("\nلم يُكتب شيء: --fix يعمل على برنامج بلا أخطاء؛ أصلح الأخطاء أعلاه أولاً.", file=sys.stderr)
+        print("\nلم يُكتب شيء: --fix يعمل على برنامج ليس فيه من الأخطاء إلا الصيغ المُزالة؛ أصلح غيرها أعلاه أولاً.", file=sys.stderr)
         return EXIT_COMPILE_ERROR
     except CompilerError as e:
         print(e.attach_source(code_text), file=sys.stderr)
-        print("\nلم يُكتب شيء: --fix يعمل على برنامج بلا أخطاء؛ أصلح الخطأ أعلاه أولاً.", file=sys.stderr)
+        print("\nلم يُكتب شيء: --fix يعمل على برنامج ليس فيه من الأخطاء إلا الصيغ المُزالة؛ أصلح الخطأ أعلاه أولاً.", file=sys.stderr)
         return EXIT_COMPILE_ERROR
 
     name = os.path.basename(source_file)
@@ -533,7 +516,7 @@ def read_source(source_file, as_json=False):
         return decode_source(f.read(), source_file, as_json)
 
 
-def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, overlays=None, deny_deprecated=False,
+def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, overlays=None,
                  allow_unsafe=True, no_default=False, allow_system=True):
     """--check: يحلل الكود دون توليد كود أو تنفيذ، ويرجع رمز الخروج."""
     errors, warnings = [], []
@@ -546,6 +529,7 @@ def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, ov
         analyzer.allow_unsafe = allow_unsafe
         analyzer.no_default_flag = no_default
         analyzer.allow_system = allow_system
+        analyzer.advise_loop_temps = strict     # التخفيف أ: تحذير استشاري مع --strict وحده
         errors, warnings = analyzer.analyze_program(program)
     except CompilationFailed as e:
         errors, warnings = e.errors, e.warnings
@@ -560,7 +544,7 @@ def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, ov
         )]
     errors = dedupe_diagnostics(errors)
     warnings = dedupe_diagnostics(warnings)
-    errors, warnings = promote_warnings(errors, warnings, strict, deny_deprecated)
+    errors, warnings = promote_warnings(errors, warnings, strict)
     errors = dedupe_diagnostics(errors)
 
     if as_json:
@@ -590,8 +574,7 @@ def diagnostics_json(file_name, errors, warnings, imports=(), files=()):
         "ok": not errors,
         "file": main_name,
         "path": main_path,
-        "summary": {"errors": len(errors), "warnings": len(warnings),
-                    "deprecated": sum(1 for d in errors + warnings if d.deprecated)},
+        "summary": {"errors": len(errors), "warnings": len(warnings)},
         "diagnostics": diagnostics,
         "imports": list(imports),
         "files": list(files),
@@ -679,7 +662,6 @@ def run():
     no_default = "--no-default-allocator" in args
     as_json = "--json" in args
     strict = "--strict" in args
-    deny_deprecated = "--deny-deprecated" in args
 
     if "--help" in args:
         print(HELP)
@@ -709,10 +691,6 @@ def run():
         print(json.dumps(info, ensure_ascii=False, indent=2) if as_json else format_options_text(info))
         sys.exit(EXIT_OK)
 
-    if "--list-deprecated" in args:
-        info = describe_deprecated()
-        print(json.dumps(info, ensure_ascii=False, indent=2) if as_json else format_deprecated_text(info))
-        sys.exit(EXIT_OK)
 
     if "--list-modules" in args:
         # مجلد البحث: مجلد الملف المذكور (وهو الملف الرئيسي للمشروع)، أو المجلد الحالي
@@ -757,7 +735,7 @@ def run():
         name = positional[0] if positional else "<stdin>"
         # بايتات لا نص: مدخل ليس UTF-8 خطأ نظيف لا انهيار (decode_source)
         code_text = decode_source(sys.stdin.buffer.read(), name, as_json)
-        sys.exit(check_source(code_text, name, as_json, strict, allow_ffi, overlays, deny_deprecated, allow_unsafe, no_default,
+        sys.exit(check_source(code_text, name, as_json, strict, allow_ffi, overlays, allow_unsafe, no_default,
                                   allow_system))
 
     if not positional:
@@ -776,7 +754,7 @@ def run():
         sys.exit(fix_file(source_file, code_text))
 
     if "--check" in args:
-        sys.exit(check_source(code_text, source_file, as_json, strict, allow_ffi, overlays, deny_deprecated, allow_unsafe,
+        sys.exit(check_source(code_text, source_file, as_json, strict, allow_ffi, overlays, allow_unsafe,
                                   no_default, allow_system))
 
     try:
@@ -789,11 +767,12 @@ def run():
         analyzer.allow_unsafe = allow_unsafe
         analyzer.no_default_flag = no_default
         analyzer.allow_system = allow_system
+        analyzer.advise_loop_temps = strict     # التخفيف أ: تحذير استشاري مع --strict وحده
         # التشغيل يفحص الملف الرئيسي كاملاً والمستدعى فقط من الوحدات المستوردة؛ --check يفحص كل شيء
         analyzer.check_unused_in_imports = False
         errors, warnings = analyzer.analyze_program(program)
         warnings = dedupe_diagnostics(warnings)
-        errors, warnings = promote_warnings(errors, warnings, strict, deny_deprecated)
+        errors, warnings = promote_warnings(errors, warnings, strict)
         if errors:
             raise CompilationFailed(errors, warnings)
         if warnings and not (building and as_json):

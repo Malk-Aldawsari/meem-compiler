@@ -10,6 +10,7 @@
 from llvmlite import ir
 
 from .values import get_llvm_type, STR_TYPE
+from .message_ids import runtime_label
 
 I1 = ir.IntType(1)
 I8 = ir.IntType(8)
@@ -388,7 +389,7 @@ def mem_free(cg, b, allocator, p):
 def _out_of_memory(cg, b):
     cg.target.flush_output(cg, b)
     cg.target.error_printf(cg, b, [cg.string_pool.get_global_string_ptr(
-        b, "[خطأ تشغيل] نفدت الذاكرة: تعذّر حجز ذاكرة حاوية\n")])
+        b, runtime_label("نفدت الذاكرة: تعذّر حجز ذاكرة حاوية"))])
     cg.target.exit_process(cg, b, I32(3))
     b.unreachable()
 

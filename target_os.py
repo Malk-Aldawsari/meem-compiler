@@ -23,6 +23,8 @@ import sys
 
 from llvmlite import ir
 
+from .message_ids import runtime_label
+
 I8P = ir.IntType(8).as_pointer()
 I32 = ir.IntType(32)
 I64 = ir.IntType(64)
@@ -33,7 +35,7 @@ VOID = ir.VoidType()
 # ولا يُستهلك منه إلا ما يُلمس (عودية بلا توقف تلمسه كله قبل الخطأ)
 PROGRAM_STACK_BYTES = 256 << 20
 SIGNAL_STACK_BYTES = 64 << 10
-STACK_OVERFLOW_MESSAGE = "[خطأ تشغيل] تجاوز عمق العودية: امتلأ مكدس البرنامج (هل للدالة حالة توقف؟)\n"
+STACK_OVERFLOW_MESSAGE = runtime_label("تجاوز عمق العودية: امتلأ مكدس البرنامج (هل للدالة حالة توقف؟)")
 
 
 class PosixTarget:
