@@ -76,6 +76,14 @@ def analyze(source):
 
 
 class ParserFuzzTests(unittest.TestCase):
+    def test_digits_that_are_not_decimal_are_not_numbers(self):
+        """كشفه التشويش (0.8.0): ❻ و² «أرقام» عند str.isdigit ولا يقرؤها int فانهار المحلل اللفظي؛ والأرقام الهندية تبقى أعداداً."""
+        for text in ("س = ❻\n", "س = 1²\n", "اطبع(③)\n"):
+            with self.subTest(text=text):
+                analyze(text)
+        nodes = parse_code("س = ٣٤ + 1\n")
+        self.assertEqual(nodes[0].value_expr.left.value, 34)
+
     def test_mutated_sources_give_diagnostics_never_internal_errors(self):
         sources = corpus()
         self.assertGreater(len(sources), 100)

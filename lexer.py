@@ -248,13 +248,13 @@ def tokenize(code):
                     hint=UNSUPPORTED_CHARS[ch],
                 )
 
-            if ch.isdigit():
+            if ch.isdecimal():
                 start = i
-                while i < n and line[i].isdigit():
+                while i < n and line[i].isdecimal():
                     i += 1
                 if i < n and line[i] == "." and (i + 1 >= n or line[i + 1] != "."):
                     i += 1
-                    while i < n and line[i].isdigit():
+                    while i < n and line[i].isdecimal():
                         i += 1
                     tokens.append(Token(TOKEN_FLOAT, float(line[start:i]), line=line_num, column=col_num))
                 else:

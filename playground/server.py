@@ -240,7 +240,7 @@ def make_handler(settings, limiter, admission, salt, log=sys.stderr):
                 self.record(status=self.fail("forbidden_origin"))
                 return
             length = self.headers.get("Content-Length")
-            if self.headers.get("Transfer-Encoding") or length is None or not length.isdigit():
+            if self.headers.get("Transfer-Encoding") or length is None or not (length.isascii() and length.isdigit()):
                 self.close_connection = True
                 self.record(status=self.fail("length_required", origin))
                 return
