@@ -41,7 +41,7 @@ from . import lowlevel              # noqa: F401  (يسجّل مدمجات ال�
 from . import dict_impl
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from . import allocators
-from .lang_types import DICT_KEY_TYPES, type_to_arabic, is_pointer, struct_display, SIZED_TYPES, is_sized, value_type, is_slice
+from .lang_types import is_dict_key, type_to_arabic, is_pointer, struct_display, SIZED_TYPES, is_sized, value_type, is_slice
 from .lang_types import is_fallible
 from . import lang_types
 from .builtin_funcs import resolve_builtin, is_range_call, BUILTINS
@@ -1494,10 +1494,10 @@ class CodeGenerator:
     # ===================================================================
 
     def dict_runtime(self, key_t, val_t, node=None):
-        if key_t not in DICT_KEY_TYPES:
+        if not is_dict_key(key_t):
             raise self.error(
                 f"نوع المفتاح '{type_to_arabic(key_t)}' غير مدعوم في القواميس", node,
-                hint="المفاتيح المدعومة: نص، عدد، رمز، منطقي.",
+                hint="المفاتيح المدعومة: نص، عدد، رمز، منطقي، تعداد.",
             )
         if val_t == "void":
             raise self.error("لا يمكن تخزين قيمة من النوع 'فراغ' في قاموس", node)
@@ -1541,6 +1541,9 @@ class CodeGenerator:
             self.emit_runtime_error_if(missing, node, "المفتاح %lld غير موجود في القاموس", [key])
         elif key_t == "char":
             self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", [self.get_char_str_ptr(key)])
+        elif isinstance(key_t, tuple) and key_t[0] == "enum":
+            self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس",
+                                       lambda: [self.builder.call(self.enum_name_fn(key_t[1]), [key])])
         else:
             self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", [self.get_bool_str_ptr(key)])
 
@@ -3663,6 +3666,8 @@ class CodeGenerator:
             self.builder.position_at_end(loop_after_bb)
 
         elif isinstance(node, ForInNode):
+            if getattr(node, "sem_enum_iter", None) is not None:
+                return self.execute_enum_loop(node)
             if is_range_call(node.iterable_expr, self.symbol_table):
                 return self.execute_range_loop(node)
 
@@ -3790,6 +3795,35 @@ class CodeGenerator:
         b.branch(cond_bb)
 
         b.position_at_end(after_bb)
+
+    def execute_enum_loop(self, node):
+        """لكل ل في لون: الأعضاء بترتيب تعريفها (أرقامها من 0)."""
+        name = node.sem_enum_iter
+        count = len(lang_types.ENUMS[name])
+        b = self.builder
+        counter = self.alloca(I32, name="enum_idx")
+        b.store(I32(0), counter)
+        item_alloc = self.new_var_slot(I32, node.item_name)
+        self.symbol_table.set(node.item_name, item_alloc, ("enum", name))
+        cond_bb = self.current_func.append_basic_block("enum_cond")
+        body_bb = self.current_func.append_basic_block("enum_body")
+        step_bb = self.current_func.append_basic_block("enum_step")
+        after_bb = self.current_func.append_basic_block("enum_after")
+        b.branch(cond_bb)
+        b.position_at_end(cond_bb)
+        current = b.load(counter)
+        b.cbranch(b.icmp_signed("<", current, I32(count)), body_bb, after_bb)
+        b.position_at_end(body_bb)
+        b.store(current, item_alloc)
+        self.push_loop(step_bb, after_bb)
+        self.execute_block(node.body)
+        self.loop_stack.pop()
+        if not self.builder.block.is_terminated:
+            self.builder.branch(step_bb)
+        self.builder.position_at_end(step_bb)
+        self.builder.store(self.builder.add(self.builder.load(counter), I32(1)), counter)
+        self.builder.branch(cond_bb)
+        self.builder.position_at_end(after_bb)
 
     def execute_range_loop(self, node):
         """لكل ع في مدى(البداية, النهاية[, الخطوة]): عدّاد صحيح من البداية إلى ما قبل النهاية."""

@@ -23,7 +23,7 @@ from .diagnostics import (
 from .symbol_table import SymbolTable, Symbol
 from .language import DEPRECATED_IDS, DEPRECATION_NOTE
 from .lang_types import (
-    ARABIC_TYPES, UNKNOWN, DICT_KEY_TYPES, CONTAINER_KINDS,
+    ARABIC_TYPES, UNKNOWN, CONTAINER_KINDS, is_dict_key,
     TYPE_SYNONYMS, type_to_arabic, is_numeric, is_aggregate_like, is_assignable,
     is_kind_spec, is_concrete, spec_matches, index_assign_is_array_form, type_to_source, is_pointer,
     is_function_type,
@@ -845,10 +845,10 @@ class SemanticAnalyzer:
             if len(args) != 2:
                 bad_form()
             key, value = element(args[0]), element(args[1])
-            if key not in DICT_KEY_TYPES:
+            if not is_dict_key(key):
                 self.raise_error(
                     f"نوع المفتاح '{args[0]}' غير مدعوم في القواميس", node,
-                    hint="المفاتيح المدعومة: نص، عدد، رمز، منطقي.",
+                    hint="المفاتيح المدعومة: نص، عدد، رمز، منطقي، تعداد.",
                     length=len(args[0]), column=getattr(args[0], "column", column),
                 )
             return ("dict", key, value)
@@ -961,12 +961,12 @@ class SemanticAnalyzer:
         else:
             first_v = self._unify_element_types(val_types, node, "قيم القاموس")
 
-        if first_k != UNKNOWN and first_k not in DICT_KEY_TYPES:
+        if first_k != UNKNOWN and not is_dict_key(first_k):
             bad_key = next(k for k in node.keys)
             self.raise_error(
                 f"نوع المفتاح '{type_to_arabic(first_k)}' غير مدعوم في القواميس",
                 bad_key,
-                hint="المفاتيح المدعومة: نص، عدد، رمز، منطقي.",
+                hint="المفاتيح المدعومة: نص، عدد، رمز، منطقي، تعداد.",
             )
 
         seen = {}
@@ -1922,8 +1922,12 @@ class SemanticAnalyzer:
 
     def visit_ForInNode(self, node):
         is_range = is_range_call(node.iterable_expr, self.current_scope)
+        enum = self.enum_type_name(node.iterable_expr)
+        node.sem_enum_iter = enum               # لكل ل في لون: أعضاء التعداد بترتيبها
         try:
-            if is_range:
+            if enum is not None:
+                iter_type = UNKNOWN
+            elif is_range:
                 self.analyze_builtin(node.iterable_expr, in_loop_header=True)
                 iter_type = UNKNOWN
             else:
@@ -1932,7 +1936,7 @@ class SemanticAnalyzer:
             self.errors.append(e)
             iter_type = UNKNOWN
 
-        elem_type = "int" if is_range else UNKNOWN
+        elem_type = ("enum", enum) if enum is not None else "int" if is_range else UNKNOWN
         if iter_type != UNKNOWN:
             if isinstance(iter_type, tuple) and iter_type[0] in ("array", "list"):
                 elem_type = value_type(iter_type[1])        # مصفوفة[طبيعي8, ن]: العنصر يُقرأ عدداً
@@ -1944,7 +1948,7 @@ class SemanticAnalyzer:
                 elem_type = "char"      # حروف النص بالترتيب (نقاط ترميز)
             else:
                 hint = ("التكرار متاح للمصفوفات والقوائم (عناصرها) والقواميس (مفاتيحها) والنصوص (حروفها) "
-                        "و مدى(البداية, النهاية).")
+                        "والتعداد (أعضاؤه)، وعلى مدى(البداية, النهاية).")
                 self.report(
                     f"لا يمكن التكرار على النوع '{type_to_arabic(iter_type)}'",
                     node.iterable_expr, hint=hint,
@@ -2427,6 +2431,12 @@ class SemanticAnalyzer:
                 hint=hint, length=len(node.field_name), column=node.column + 1,
             )
         return types[names.index(node.field_name)]
+
+    def enum_type_name(self, expr):
+        """اسم تعداد يُذكر وحده في موضع قيمة (لكل ل في لون)، لا متغير بالاسم نفسه؛ وإلا None."""
+        if isinstance(expr, VarNode) and expr.name in lang_types.ENUMS and not self.current_scope.lookup(expr.name):
+            return expr.name
+        return None
 
     def enum_member(self, node):
         """لون.احمر: (اسم التعداد، الرقم) إن كان الطرف الأيسر اسم تعداد لا متغيراً، وإلا None."""

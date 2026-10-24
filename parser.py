@@ -355,10 +355,10 @@ class Parser:
                 alias = self.consume(TOKEN_IDENT, what="الاسم بعد 'باسم'", hint=import_hint).value
             return ImportNode(target.value, quoted=quoted, alias=alias, line=t_import.line, column=t_import.column)
 
-        # خاص داله ... / خاص هيكل ... / خاص ثابت ...  (كلمة سياقية: تبقى اسماً عادياً في غير هذا الموضع)
+        # خاص داله ... / خاص هيكل ... / خاص ثابت ... / خاص تعداد ...  (كلمة سياقية: تبقى اسماً عادياً في غير هذا الموضع)
         if tok.type == TOKEN_IDENT and tok.value == "خاص":
             nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
-            if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value in ("داله", "هيكل", "هيكل_سي", "ثابت", "خارجي", "خطر"):
+            if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value in ("داله", "هيكل", "هيكل_سي", "ثابت", "خارجي", "خطر", "تعداد"):
                 self.consume(TOKEN_IDENT, "خاص")
                 node = self._parse_statement()
                 node.private = True

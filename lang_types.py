@@ -120,6 +120,11 @@ UNKNOWN = "<unknown>"
 
 PRIMITIVE_TYPES = ("int", "float", "str", "char", "bool")
 DICT_KEY_TYPES = ("str", "int", "char", "bool")
+
+
+def is_dict_key(t):
+    """أنواع مفاتيح القاموس: نص، عدد، رمز، منطقي، وعضو تعداد."""
+    return t in DICT_KEY_TYPES or (isinstance(t, tuple) and t[0] == "enum")
 CONTAINER_KINDS = ("array", "list", "dict")
 
 # أسماء أنواع شائعة قد يكتبها المستخدم بدل أسماء اللغة

@@ -22,7 +22,7 @@ import sys
 
 from .ast_nodes import (
     ASTNode, TypeExpr, VarNode, GetFieldNode, FuncCallNode, FuncDefNode, StructDefNode, StructFieldNode,
-    AssignNode, ConstAssignNode, ImportNode, SetFieldNode, ExternFuncNode,
+    AssignNode, ConstAssignNode, ImportNode, SetFieldNode, ExternFuncNode, EnumDefNode, ErrorSetNode,
 )
 from .builtin_funcs import BUILTINS
 from .diagnostics import (
@@ -77,6 +77,7 @@ class Module:
         self.imports = []               # [(عقدة الاستيراد، الوحدة، الاسم المؤهَّل)]
         self.functions = {}             # اسم الدالة في المستوى الأعلى -> عقدتها
         self.structs = {}               # اسم الهيكل في المستوى الأعلى -> عقدته
+        self.enums = {}                 # اسم التعداد -> عقدته (يُعامل معاملة الهيكل في الأسماء)
         self.constants = {}             # اسم الثابت في المستوى الأعلى -> عقدته
         self.variables = {}             # متغيرات المستوى الأعلى غير الثابتة (خاصة بالوحدة)
         self.private = set()            # ما سُبق بـ «خاص»
@@ -88,13 +89,16 @@ class Module:
 
     def exports(self, name):
         """هل الاسم دالة أو هيكل علني في المستوى الأعلى لهذه الوحدة؟"""
-        return (name in self.functions or name in self.structs) and name not in self.private
+        return (name in self.functions or name in self.structs or name in self.enums) and name not in self.private
+
+    def exports_enum(self, name):
+        return name in self.enums and name not in self.private
 
     def exports_constant(self, name):
         return name in self.constants and name not in self.private
 
     def public_names(self):
-        names = list(self.functions) + list(self.structs) + list(self.constants)
+        names = list(self.functions) + list(self.structs) + list(self.enums) + list(self.constants)
         return [n for n in names if n not in self.private]
 
 
@@ -254,9 +258,10 @@ class Loader:
         return module
 
     def check_library_statements(self, module, imported_by):
-        """ملف المكتبة: تعريفات (دوال، هياكل، ثوابت) وتهيئة متغيرات فقط."""
+        """ملف المكتبة: تعريفات (دوال، هياكل، تعدادات، أخطاء، ثوابت) وتهيئة متغيرات فقط."""
         for node in module.nodes:
-            if isinstance(node, (FuncDefNode, StructDefNode, ConstAssignNode, AssignNode, ExternFuncNode)):
+            if isinstance(node, (FuncDefNode, StructDefNode, ConstAssignNode, AssignNode, ExternFuncNode, EnumDefNode,
+                                 ErrorSetNode)):
                 continue
             notes = related = None
             if imported_by is not None:
@@ -409,6 +414,8 @@ def _walk_definitions(nodes, functions, structs):
             functions.add(node.name)
         elif isinstance(node, StructDefNode):
             structs.add(node.struct_name)
+        elif isinstance(node, EnumDefNode):
+            structs.add(node.name)
         if isinstance(node, ASTNode):
             for value in vars(node).values():
                 if isinstance(value, (ASTNode, list, tuple)):
@@ -427,6 +434,9 @@ def _collect_definitions(module):
         elif isinstance(node, StructDefNode):
             name = node.struct_name
             module.structs[name] = node
+        elif isinstance(node, EnumDefNode):
+            name = node.name
+            module.enums[name] = node
         elif isinstance(node, ConstAssignNode):
             name = node.var_name
             module.constants[name] = node
@@ -454,7 +464,8 @@ class Resolver:
     @staticmethod
     def definition(module, name):
         """عقدة تعريف اسم في المستوى الأعلى لوحدة (لموضعه في related)، أو None."""
-        return module.functions.get(name) or module.structs.get(name) or module.constants.get(name)
+        return (module.functions.get(name) or module.structs.get(name) or module.enums.get(name)
+                or module.constants.get(name))
 
     def run(self):
         module = self.module
@@ -557,7 +568,7 @@ class Resolver:
                 )
                 return texpr
             imported = self.aliases[qualifier]
-            if base in imported.structs and base not in imported.private:
+            if (base in imported.structs or base in imported.enums) and base not in imported.private:
                 base = imported.internal(base)
             elif base in imported.private:
                 self.error(
@@ -578,11 +589,31 @@ class Resolver:
         return TypeExpr(base, args, line=texpr.line, column=texpr.column, function=getattr(texpr, "function", False),
                         fallible=getattr(texpr, "fallible", False))
 
+    def enum_name(self, name, node):
+        """اسم تعداد يُذكر غير مؤهَّل (لون.احمر، لكل ل في لون): اسمه الداخلي، وغيره يبقى كما هو."""
+        if name in self.module.enums:
+            return self.module.internal(name)
+        if name in self.module.local_defs:
+            return name
+        found = [(m, a) for m, a in self.distinct_imports() if m.exports_enum(name)]
+        if len(found) == 1:
+            return found[0][0].internal(name)
+        if len(found) > 1:
+            qualified = " أو ".join(f"{alias}.{name}" for _m, alias in found)
+            files = " و ".join(f"'{m.display}'" for m, _a in found)
+            self.error(
+                f"التعداد '{name}' معرَّف في أكثر من ملف مستورد: {files}", node,
+                hint=f"اكتب الاسم مؤهَّلاً: {qualified}", length=len(name),
+                related=[self.loader.at("candidate", m, self.definition(m, name)) for m, _a in found],
+            )
+        return name
+
     def type_name(self, name, node, column):
         """اسم هيكل في موضع نوع: بقاعدة الدوال نفسها، مقصوراً على الهياكل."""
         if name in self.module.local_defs:
             return self.module.internal(name)
-        found = [(m, a) for m, a in self.distinct_imports() if name in m.structs and name not in m.private]
+        found = [(m, a) for m, a in self.distinct_imports()
+                 if (name in m.structs or name in m.enums) and name not in m.private]
         if len(found) == 1:
             return found[0][0].internal(name)
         if len(found) > 1:
@@ -603,6 +634,17 @@ class Resolver:
         if isinstance(node, tuple):
             return tuple(self.visit(item) for item in node)
         if isinstance(node, TypeExpr) or not isinstance(node, ASTNode):
+            return node
+
+        if isinstance(node, GetFieldNode) and isinstance(node.obj_expr, VarNode) \
+                and node.obj_expr.name in self.aliases and self.aliases[node.obj_expr.name].exports_enum(node.field_name):
+            # وحدة.تعداد (في وحدة.تعداد.عضو، ووحدة.تعداد(ع) استدعاء): اسم التعداد الداخلي
+            enum = VarNode(self.aliases[node.obj_expr.name].internal(node.field_name), line=node.line,
+                           column=node.column + 1)
+            return enum
+
+        if isinstance(node, VarNode):
+            node.name = self.enum_name(node.name, node)
             return node
 
         if isinstance(node, GetFieldNode) and isinstance(node.obj_expr, VarNode) \
@@ -661,6 +703,8 @@ class Resolver:
             node.return_type = self.type_expr(node.return_type, node)
         elif isinstance(node, StructDefNode):
             node.struct_name = self.module.internal(node.struct_name)
+        elif isinstance(node, EnumDefNode):
+            node.name = self.module.internal(node.name)
         elif isinstance(node, StructFieldNode):
             node.type_expr = self.type_expr(node.type_expr, node)
         elif isinstance(node, (AssignNode, ConstAssignNode)):
