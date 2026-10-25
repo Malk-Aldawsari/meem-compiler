@@ -551,9 +551,12 @@ class AllocatorRuntime:
         b.cbranch(b.icmp_signed("<", b.load(k), b.load(used)), pick_next, pick_done)
         b.position_at_end(pick_next)
         index = b.load(k)
+        current = b.load(best)
+        none_yet = b.icmp_signed("<", current, I64(0))
+        # IR لا يختصر: يُقرأ حجم الأفضل بفهرس صالح دائماً (0 قبل أي اختيار)، ثم يُهمل إن لم يكن اختيار
+        best_size = b.load(at(sizes, b.select(none_yet, I64(0), current)))
         better = b.and_(b.icmp_signed(">=", b.load(at(sizes, index)), I64(0)),
-                        b.or_(b.icmp_signed("<", b.load(best), I64(0)),
-                              b.icmp_signed(">", b.load(at(sizes, index)), b.load(at(sizes, b.load(best))))))
+                        b.or_(none_yet, b.icmp_signed(">", b.load(at(sizes, index)), best_size)))
         b.store(b.select(better, index, b.load(best)), best)
         b.store(b.add(index, I64(1)), k)
         b.branch(pick_scan)
