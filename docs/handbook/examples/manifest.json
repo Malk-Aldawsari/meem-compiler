@@ -1,6 +1,6 @@
 {
  "generated_by": "scripts/gen_handbook.py",
- "release": "0.7.0",
+ "release": "0.8.0",
  "development": "0.8.0",
  "examples": [
   {
@@ -683,7 +683,7 @@
    "stdout": "العمر 30\nالعمر 30\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#3",
@@ -705,7 +705,7 @@
    "stdout": "3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#5",
@@ -727,7 +727,7 @@
    "stdout": "1\n2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#7",
@@ -749,7 +749,7 @@
    "stdout": "1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#9",
@@ -771,7 +771,7 @@
    "stdout": "1 واحد\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#11",
@@ -797,7 +797,7 @@
    "stdout": "4\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#13",
@@ -819,7 +819,7 @@
    "stdout": "3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#15",
@@ -841,7 +841,7 @@
    "stdout": "لا عمر لعلي\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#17",
@@ -863,7 +863,7 @@
    "stdout": "لا قسمة على صفر\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#19",
@@ -885,7 +885,7 @@
    "stdout": "2 2.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#21",
@@ -907,7 +907,7 @@
    "stdout": "1\n3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#23",
@@ -933,7 +933,7 @@
    "stdout": "سطر\nسطر ثانٍ\n\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#25",
@@ -959,7 +959,7 @@
    "stdout": "5 -1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#27",
@@ -985,7 +985,7 @@
    "stdout": "غير موجب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#29",
@@ -1009,7 +1009,7 @@
    "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#31",
@@ -1035,7 +1035,7 @@
    "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/errors/common.md#33",
@@ -1059,7 +1059,7 @@
    "stdout": "[0, 5]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/language/02-types.md#1",
@@ -1070,7 +1070,7 @@
    "stdout": "3.5 [ميم, نون] [1, 2] [9, 2]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/language/02-types.md#2",
@@ -1092,7 +1092,7 @@
    "stdout": "14 -3 -1 0.5\nاب صواب 2 16\nصواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/language/03-expressions.md#2",
@@ -1129,7 +1129,7 @@
    "stdout": "مج = 12\nب\nا\nأولاً\nثانياً\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/language/04-statements.md#2",
@@ -1154,7 +1154,7 @@
    "stdout": "9 42 3628800\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/language/05-functions.md#2",
@@ -1194,7 +1194,7 @@
    "stdout": "نقطة { س: 3, ص: 4 } 10 نقطة { س: 1, ص: 7 } نقطة { س: 5, ص: 0 }\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/language/06-structs.md#2",
@@ -1220,7 +1220,7 @@
    "stdout": "4.0 6 1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/language/07-modules.md#2",
@@ -1249,7 +1249,7 @@
    "stdout": "12 مرحبا 1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/language/08-memory.md#2",
@@ -1276,7 +1276,7 @@
    "stdout": "[200, 0, 0, 0] 4 4\n-5 44\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/language/09-low-level.md#2",
@@ -1314,7 +1314,7 @@
    "stdout": "1.4142135623730951 6 8\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/language/10-ffi.md#2",
@@ -1341,7 +1341,7 @@
    "stdout": "",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/language/12-enums.md#1",
@@ -1355,7 +1355,7 @@
    "stdout": "0: احمر (0)\n1: اخضر (2)\n2: اصفر (1)\n3: احمر (0)\nاصفر احمر\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/language/12-enums.md#2",
@@ -1394,7 +1394,7 @@
    "stdout": "40\nأُلغيت العملية\nالرصيد لا يكفي\n0\n43 -1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/language/13-errors.md#2",
@@ -1431,7 +1431,7 @@
    "stdout": "مرحبا بالعالم\nعمري 12 سنة\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/learn/README.md#2",
@@ -1442,7 +1442,7 @@
    "stdout": "14 3 3.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/learn/README.md#3",
@@ -1453,7 +1453,7 @@
    "stdout": "ما اسمك؟ أهلاً \n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/learn/README.md#4",
@@ -1464,7 +1464,7 @@
    "stdout": "ناجح\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/learn/README.md#5",
@@ -1478,7 +1478,7 @@
    "stdout": "55\n128\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/learn/README.md#6",
@@ -1489,7 +1489,7 @@
    "stdout": "[60, 70, 82, 95] 4 3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/learn/README.md#7",
@@ -1502,7 +1502,7 @@
    "stdout": "سارة: 30\nعلي: 25\nمنى: 28\n[سارة, علي, منى]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/learn/README.md#8",
@@ -1516,7 +1516,7 @@
    "stdout": "10.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/learn/README.md#9",
@@ -1529,7 +1529,7 @@
    "stdout": "ليلى 91\nطالب { اسم: ليلى, درجة: 91 }\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/learn/README.md#10",
@@ -1540,7 +1540,7 @@
    "stdout": "[تفاح, موز, عنب] صواب صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/learn/README.md#11",
@@ -1553,7 +1553,7 @@
    "stdout": "9.0 3.14\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/learn/README.md#12",
@@ -1567,7 +1567,7 @@
    "stdout": "- خبز\n- حليب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/learn/README.md#13",
@@ -1582,7 +1582,7 @@
    "stdout": "سطر 0\nسطر 1\nسطر 2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/migration/0.6-to-0.7.md#1",
@@ -1595,7 +1595,7 @@
    "stdout": "[اسم0, اسم1, اسم2]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/migration/0.6-to-0.7.md#2",
@@ -1610,7 +1610,7 @@
    "stdout": "7\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/migration/0.7-to-0.8.md#1",
@@ -1623,7 +1623,7 @@
    "stdout": "[1] نقطة { س: 2, ص: 0 }\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/migration/errors.md#1",
@@ -1638,7 +1638,7 @@
    "stdout": "9 -1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#1",
@@ -1651,7 +1651,7 @@
    "stdout": "[7, 0, 0] 3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#2",
@@ -1665,7 +1665,7 @@
    "stdout": "5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#3",
@@ -1676,7 +1676,7 @@
    "stdout": "{ب: 2} [10, 30]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#4",
@@ -1687,7 +1687,7 @@
    "stdout": "[1, 2, 3, 4]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#5",
@@ -1698,7 +1698,7 @@
    "stdout": "كلب وكلب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#6",
@@ -1709,7 +1709,7 @@
    "stdout": "[1, 2]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#7",
@@ -1720,7 +1720,7 @@
    "stdout": "س = 3 [1, 2] صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#8",
@@ -1733,7 +1733,7 @@
    "stdout": "2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#9",
@@ -1744,7 +1744,7 @@
    "stdout": "[3, 2, 1]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#10",
@@ -1755,7 +1755,7 @@
    "stdout": "[]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#11",
@@ -1768,7 +1768,7 @@
    "stdout": "اسطر: 0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#12",
@@ -1779,7 +1779,7 @@
    "stdout": "6 2 -1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#13",
@@ -1790,7 +1790,7 @@
    "stdout": "[ا, ب, , ج]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#14",
@@ -1803,7 +1803,7 @@
    "stdout": "42\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#15",
@@ -1814,7 +1814,7 @@
    "stdout": "بالعالم|مرحبا\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#16",
@@ -1827,7 +1827,7 @@
    "stdout": "4\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#17",
@@ -1838,7 +1838,7 @@
    "stdout": "8 4 1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#18",
@@ -1851,7 +1851,7 @@
    "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#19",
@@ -1862,7 +1862,7 @@
    "stdout": "meem ميم\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#20",
@@ -1873,7 +1873,7 @@
    "stdout": "MEEM ميم\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#21",
@@ -1888,7 +1888,7 @@
    "stdout": "1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#22",
@@ -1899,7 +1899,7 @@
    "stdout": "قبل\n",
    "stderr": "[خطأ تشغيل] سطر 2:1 - توقف هنا\n  خطا_قاتل(\"توقف هنا\")\n",
    "exit": 3,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#23",
@@ -1910,7 +1910,7 @@
    "stdout": "ا - ب - ج\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#24",
@@ -1921,7 +1921,7 @@
    "stdout": "س = 3، ص = 4.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#25",
@@ -1932,7 +1932,7 @@
    "stdout": "[1, 2, 3] [ا, ب]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#26",
@@ -1961,7 +1961,7 @@
    "stdout": "[ا, ب, ج]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#28",
@@ -1976,7 +1976,7 @@
    "stdout": "[0, 0, 9]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#29",
@@ -1994,7 +1994,7 @@
    "stdout": "[97, 98, 99]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#30",
@@ -2005,7 +2005,7 @@
    "stdout": "65535\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#31",
@@ -2016,7 +2016,7 @@
    "stdout": "4000000000\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#32",
@@ -2027,7 +2027,7 @@
    "stdout": "9223372036854775807\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#33",
@@ -2040,7 +2040,7 @@
    "stdout": "7\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#34",
@@ -2051,7 +2051,7 @@
    "stdout": "5 3 1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#35",
@@ -2062,7 +2062,7 @@
    "stdout": "43 -1 3 -3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#36",
@@ -2073,7 +2073,7 @@
    "stdout": "-30000\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#37",
@@ -2084,7 +2084,7 @@
    "stdout": "2000000000\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#38",
@@ -2095,7 +2095,7 @@
    "stdout": "100 255\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#39",
@@ -2108,7 +2108,7 @@
    "stdout": "[1, 2, 3]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#40",
@@ -2119,7 +2119,7 @@
    "stdout": "مرحبا|حبا\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#41",
@@ -2130,7 +2130,7 @@
    "stdout": "[نص]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#42",
@@ -2143,7 +2143,7 @@
    "stdout": "[0, 3]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#43",
@@ -2154,7 +2154,7 @@
    "stdout": "[1, 2]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#44",
@@ -2167,7 +2167,7 @@
    "stdout": "لا تسريب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#45",
@@ -2178,7 +2178,7 @@
    "stdout": "5.0 3.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#46",
@@ -2189,7 +2189,7 @@
    "stdout": "0.10000000149011612\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#47",
@@ -2202,7 +2202,7 @@
    "stdout": "نص\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#48",
@@ -2216,7 +2216,7 @@
    "stdout": "7\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#49",
@@ -2229,7 +2229,7 @@
    "stdout": "0\n1\n2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#50",
@@ -2240,7 +2240,7 @@
    "stdout": "[ا, ب]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#51",
@@ -2254,7 +2254,7 @@
    "stdout": "2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#52",
@@ -2265,7 +2265,7 @@
    "stdout": "[[1], [2]] [[1, 9], [2]]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#53",
@@ -2276,7 +2276,7 @@
    "stdout": "120.5صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#54",
@@ -2290,7 +2290,7 @@
    "stdout": "ميم 217\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#55",
@@ -2301,7 +2301,7 @@
    "stdout": "صواب خطاء\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#56",
@@ -2312,7 +2312,7 @@
    "stdout": "صواب خطاء صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#57",
@@ -2323,7 +2323,7 @@
    "stdout": "صواب خطاء\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#58",
@@ -2334,7 +2334,7 @@
    "stdout": "صواب خطاء\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#1",
@@ -2347,7 +2347,7 @@
    "stdout": "4.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#2",
@@ -2360,7 +2360,7 @@
    "stdout": "1.4142135623730951\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#3",
@@ -2373,7 +2373,7 @@
    "stdout": "1024.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#4",
@@ -2386,7 +2386,7 @@
    "stdout": "3.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#5",
@@ -2399,7 +2399,7 @@
    "stdout": "2.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#6",
@@ -2412,7 +2412,7 @@
    "stdout": "7\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#7",
@@ -2425,7 +2425,7 @@
    "stdout": "2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#8",
@@ -2438,7 +2438,7 @@
    "stdout": "-3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#9",
@@ -2451,7 +2451,7 @@
    "stdout": "3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#10",
@@ -2464,7 +2464,7 @@
    "stdout": "-2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#11",
@@ -2477,7 +2477,7 @@
    "stdout": "3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#12",
@@ -2490,7 +2490,7 @@
    "stdout": "-3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#13",
@@ -2503,7 +2503,7 @@
    "stdout": "2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#14",
@@ -2516,7 +2516,7 @@
    "stdout": "3.14\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#15",
@@ -2529,7 +2529,7 @@
    "stdout": "3.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#16",
@@ -2542,7 +2542,7 @@
    "stdout": "1.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#17",
@@ -2555,7 +2555,7 @@
    "stdout": "2.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#18",
@@ -2568,7 +2568,7 @@
    "stdout": "-4\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#19",
@@ -2581,7 +2581,7 @@
    "stdout": "3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#20",
@@ -2594,7 +2594,7 @@
    "stdout": "0.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#21",
@@ -2607,7 +2607,7 @@
    "stdout": "1.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#22",
@@ -2620,7 +2620,7 @@
    "stdout": "0.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#23",
@@ -2633,7 +2633,7 @@
    "stdout": "1.5707963267948966\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#24",
@@ -2646,7 +2646,7 @@
    "stdout": "0.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#25",
@@ -2659,7 +2659,7 @@
    "stdout": "0.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#26",
@@ -2672,7 +2672,7 @@
    "stdout": "0.7853981633974483\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#27",
@@ -2685,7 +2685,7 @@
    "stdout": "3.141592653589793\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#28",
@@ -2698,7 +2698,7 @@
    "stdout": "180.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#29",
@@ -2711,7 +2711,7 @@
    "stdout": "0.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#30",
@@ -2724,7 +2724,7 @@
    "stdout": "3.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#31",
@@ -2737,7 +2737,7 @@
    "stdout": "3.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#32",
@@ -2750,7 +2750,7 @@
    "stdout": "1.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#33",
@@ -2763,7 +2763,7 @@
    "stdout": "6\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#34",
@@ -2776,7 +2776,7 @@
    "stdout": "6\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#35",
@@ -2789,7 +2789,7 @@
    "stdout": "5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#36",
@@ -2802,7 +2802,7 @@
    "stdout": "12\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#37",
@@ -2815,7 +2815,7 @@
    "stdout": "خطاء\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#38",
@@ -2828,7 +2828,7 @@
    "stdout": "خطاء\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#39",
@@ -2841,7 +2841,7 @@
    "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#40",
@@ -2854,7 +2854,7 @@
    "stdout": "3.14\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#41",
@@ -2867,7 +2867,7 @@
    "stdout": "2.000\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#42",
@@ -2880,7 +2880,7 @@
    "stdout": "-1234.6\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#43",
@@ -2893,7 +2893,7 @@
    "stdout": "0.12\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#44",
@@ -2906,7 +2906,7 @@
    "stdout": "2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#45",
@@ -2972,7 +2972,7 @@
    "stdout": "3.14159 18.85\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#50",
@@ -2985,7 +2985,7 @@
    "stdout": "2.71828 1.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/عشوائي.md#1",
@@ -2998,7 +2998,7 @@
    "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/عشوائي.md#2",
@@ -3011,7 +3011,7 @@
    "stdout": "5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/عشوائي.md#3",
@@ -3024,7 +3024,7 @@
    "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/مسارات.md#1",
@@ -3193,7 +3193,7 @@
    "stdout": "16 حرفاً\nتعذّرت القراءة: غير_موجود\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#2",
@@ -3206,7 +3206,7 @@
    "stdout": "بديل\nتعذّرت الكتابة: غير_موجود\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#3",
@@ -3219,7 +3219,7 @@
    "stdout": "حدث اول\nحدث ثان\n\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#4",
@@ -3232,7 +3232,7 @@
    "stdout": "خطاء\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#5",
@@ -3245,7 +3245,7 @@
    "stdout": "صواب خطاء خطاء\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#6",
@@ -3259,7 +3259,7 @@
    "stdout": "- خبز\n- حليب\n- تمر\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#7",
@@ -3272,7 +3272,7 @@
    "stdout": "[ا.png, ب.png]\nليس مجلداً: ليس_مجلدا\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#8",
@@ -3285,7 +3285,7 @@
    "stdout": "مرة ثانية: موجود\nبلا الأب: غير_موجود\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#9",
@@ -3298,7 +3298,7 @@
    "stdout": "خطاء\nمرة ثانية: غير_موجود\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#1",
@@ -3311,7 +3311,7 @@
    "stdout": "0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#2",
@@ -3324,7 +3324,7 @@
    "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#3",
@@ -3337,7 +3337,7 @@
    "stdout": "قبل الإنهاء\n",
    "stderr": "",
    "exit": 4,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#4",
@@ -3350,7 +3350,7 @@
    "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#5",
@@ -3363,7 +3363,7 @@
    "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#6",
@@ -3376,7 +3376,7 @@
    "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#7",
@@ -3436,7 +3436,7 @@
    "stdout": "5000\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "examples/memory/2_الحاق.م",
@@ -3473,7 +3473,7 @@
    "stdout": "6\n",
    "stderr": "[ذاكرة] كل الخانات حُرّرت (عددها 3).\n",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "examples/memory/3ب_تسريب.م",
@@ -3493,7 +3493,7 @@
    "stdout": "6\n",
    "stderr": "[ذاكرة] خانات لم تُحرَّر: 3 من 3 (48 بايت)\n  سطر 9: مؤشر[هيكل عقدة] × 3\n",
    "exit": 0,
-   "version": "0.7.0"
+   "version": "0.8.0"
   },
   {
    "path": "examples/memory/4_مزدوج.م",
