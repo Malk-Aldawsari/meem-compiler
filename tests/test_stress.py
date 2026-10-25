@@ -21,15 +21,19 @@ SCALE = int(os.environ.get("MEEM_STRESS_SCALE", "1"))
 class StressTests(unittest.TestCase):
     maxDiff = None
 
-    def run_source(self, source, *options, timeout=240):
+    def run_source(self, source, *options, timeout=240, memory_cap=None):
         with tempfile.TemporaryDirectory(prefix="meem-stress-") as tmp:
             path = os.path.join(tmp, "برنامج.م")
             with open(path, "w", encoding="utf-8") as f:
                 f.write(source)
             start = time.monotonic()
+            def cap():
+                import resource
+                resource.setrlimit(resource.RLIMIT_AS, (memory_cap, memory_cap))
             proc = subprocess.run([sys.executable, "-m", "my_compiler.main", path, *options],
                                   stdin=subprocess.DEVNULL, capture_output=True, cwd=PROJECT_ROOT, timeout=timeout,
-                                  env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT))
+                                  env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT),
+                                  preexec_fn=cap if memory_cap else None)
             seconds = time.monotonic() - start
         out, err = proc.stdout.decode("utf-8", "replace"), proc.stderr.decode("utf-8", "replace")
         self.assertNotIn("خطأ داخلي", err)
@@ -91,6 +95,21 @@ class StressTests(unittest.TestCase):
         code, out, err, _ = self.run_source("ج = " + " + ".join("1" for _ in range(5000)) + "\nاطبع(ج)\n")
         self.assertEqual((code, out), (2, ""))
         self.assertIn("التعبير أعقد مما يدعمه المجمّع", err)
+
+    def test_running_out_of_memory_for_text_is_a_clean_runtime_error(self):
+        """كشفه فحص البذور المتخطاة (0.8.0): نص لا يتسع له الحد كان يُسقط البرنامج (SIGSEGV)؛ الحاوية كانت تُبلغ."""
+        cap = 1200 * 1024 * 1024
+        for name, body in (("دمج", "    ن = ن + ن\n"), ("دمج_نصوص", "    ن = دمج_نصوص(ن, ن)\n"),
+                           ("استبدال", '    ن = استبدال(ن, "ا", "اا")\n')):
+            for options in ((), ("--debug-mem",)):
+                with self.subTest(how=name, options=options):
+                    code, out, err, _ = self.run_source(f'ن = "ابجد"\nلكل ع في مدى(0, 40):\n{body}اطبع(طول(ن))\n',
+                                                        *options, memory_cap=cap)
+                    self.assertEqual((code, out), (3, ""), err)
+                    self.assertIn("نفدت الذاكرة: تعذّر حجز ذاكرة نص", err)
+        code, _, err, _ = self.run_source("ق قائمة[عدد] = []\nلكل ع في مدى(0, 1000000000):\n    اضف(ق, ع)\n", memory_cap=cap)
+        self.assertEqual(code, 3, err)
+        self.assertIn("نفدت الذاكرة", err)
 
     def test_nesting_deeper_than_supported_is_a_compile_error(self):
         code, out, err, _ = self.run_source("اطبع(" + "(" * 5000 + "1" + ")" * 5000 + ")\n")

@@ -153,6 +153,12 @@ def str_buffer(cg, b, cap):
     phi.add_incoming(chosen, chosen_end)
     phi.add_incoming(owner, default_end)
     owner = phi
+    # malloc فارغ (الذاكرة نفدت، أو حدّ ulimit): خطأ تشغيل منظّم لا كتابة في العنوان صفر (كشفه فحص البذور المتخطاة، 0.8.0)
+    failed_bb, ok_bb = fn.append_basic_block("str_oom"), fn.append_basic_block("str_ok")
+    b.cbranch(b.icmp_unsigned("==", owner, ir.Constant(I8P, None)), failed_bb, ok_bb)
+    b.position_at_end(failed_bb)
+    _out_of_memory(cg, b, runtime_label("نفدت الذاكرة: تعذّر حجز ذاكرة نص"))
+    b.position_at_end(ok_bb)
     b.store(cap, str_cap_slot(b, owner))
     b.store(I64(0), str_used_slot(b, owner))
     return owner
@@ -386,10 +392,11 @@ def mem_free(cg, b, allocator, p):
     b.call(cg.runtime("mem_free"), [allocator, b.bitcast(p, I8P)])
 
 
-def _out_of_memory(cg, b):
+def _out_of_memory(cg, b, line=None):
+    """ينهي البرنامج برمز 3 وسطر «نفدت الذاكرة» (line: السطر كاملاً بمعرّفه، وإلا رسالة الحاوية)."""
     cg.target.flush_output(cg, b)
     cg.target.error_printf(cg, b, [cg.string_pool.get_global_string_ptr(
-        b, runtime_label("نفدت الذاكرة: تعذّر حجز ذاكرة حاوية"))])
+        b, line or runtime_label("نفدت الذاكرة: تعذّر حجز ذاكرة حاوية"))])
     cg.target.exit_process(cg, b, I32(3))
     b.unreachable()
 
