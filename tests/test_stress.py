@@ -82,11 +82,15 @@ class StressTests(unittest.TestCase):
     def test_a_very_long_function_and_a_long_expression(self):
         statements = 20000 * SCALE
         body = "داله طويلة() عدد:\n    مجموع = 0\n" + "".join(f"    مجموع += {i % 7}\n" for i in range(statements))
-        body += "    ارجع مجموع\n" + "ج = " + " + ".join(str(i % 10) for i in range(5000)) + "\n"
+        # تعبير طويل تحت حد 500 عملية متتالية؛ وما فوقه خطأ ترجمة منظّم (الحد مقصود، المحلل النحوي)
+        body += "    ارجع مجموع\n" + "ج = " + " + ".join(str(i % 10) for i in range(450)) + "\n"
         body += "اطبع(طويلة(), \" \", ج)\n"
-        expected = sum(i % 7 for i in range(statements)), sum(i % 10 for i in range(5000))
+        expected = sum(i % 7 for i in range(statements)), sum(i % 10 for i in range(450))
         code, out, err, _ = self.run_source(body)
         self.assertEqual((code, out), (0, f"{expected[0]} {expected[1]}\n"), err)
+        code, out, err, _ = self.run_source("ج = " + " + ".join("1" for _ in range(5000)) + "\nاطبع(ج)\n")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("التعبير أعقد مما يدعمه المجمّع", err)
 
     def test_nesting_deeper_than_supported_is_a_compile_error(self):
         code, out, err, _ = self.run_source("اطبع(" + "(" * 5000 + "1" + ")" * 5000 + ")\n")
