@@ -3432,10 +3432,23 @@ class SemanticAnalyzer:
     def analyze_function_body(self, info, param_types):
         fnode = info["node"]
         saved = (self.current_scope, self.current_func, self.loop_depth, self.in_loop, self.defer_frames)
-        self.defer_frames = []          # خاتمه المستدعي لا تخص جسم الدالة
-        saved_unsafe, self.unsafe_depth = self.unsafe_depth, 1 if fnode.unsafe else 0
-        # جسم الدالة يُحلَّل في سياق ملفها: نصه، ونطاقه الأعلى، وما استورده هو
-        caller_module = self.enter_module(info.get("module"))
+        saved_unsafe = self.unsafe_depth
+        caller_module = self.module.key if self.module is not None else None
+        # كل تغيير في الحالة داخل try: خطأ في أي موضع (ومنه RecursionError في نسخ جسم عميق) يعيدها كلها، فلا يرى
+        # المستدعي defer_frames فارغة (كشفه ملف مصدر بخمسة آلاف دالة متسلسلة: IndexError يخفي RecursionError، 0.9)
+        try:
+            self.defer_frames = []          # خاتمه المستدعي لا تخص جسم الدالة
+            self.unsafe_depth = 1 if fnode.unsafe else 0
+            # جسم الدالة يُحلَّل في سياق ملفها: نصه، ونطاقه الأعلى، وما استورده هو
+            self.enter_module(info.get("module"))
+            self._analyze_function_body(info, fnode, param_types)
+        finally:
+            self.enter_module(caller_module)
+            self.current_scope, self.current_func, self.loop_depth, self.in_loop, self.defer_frames = saved
+            self.unsafe_depth = saved_unsafe
+            self.current_func_ret_type = self.current_func["ret_type"] if self.current_func else None
+
+    def _analyze_function_body(self, info, fnode, param_types):
         # الأب هو النطاق العام: الدوال ترى المتغيرات العامة المعرّفة قبل استدعائها
         self.current_scope = SymbolTable(parent=self.main_scope)
         self.current_func = {
@@ -3448,21 +3461,17 @@ class SemanticAnalyzer:
         if isinstance(info["ret_type"], tuple) and is_concrete(info["ret_type"]):
             # نوع إرجاع مصرّح به كاملاً (قائمة[عدد]): معروف قبل تحليل الجسم، فتعمل العودية بلا قيود
             fnode.return_types[tuple(param_types)] = info["ret_type"]
-        self.assigned_stack.append({pname for pname, _ in fnode.params})
         # لكل نسخة من الدالة (تركيبة أنواع وسائط) نسخة من جسمها تحمل أنواعها هي؛ الجسم الأصلي
         # مشترك بين النسخ فلا يصلح لحمل نوع واحد لكل تعبير.
         body = copy.deepcopy(fnode.body)
         fnode.instances[tuple(param_types)] = body
+        self.assigned_stack.append({pname for pname, _ in fnode.params})
         try:
             for (pname, _), t in zip(fnode.params, param_types):
                 self.current_scope.define(pname, Symbol(pname, t))
             self.analyze_block(body)
         finally:
             self.assigned_stack.pop()
-            self.enter_module(caller_module)
-            self.current_scope, self.current_func, self.loop_depth, self.in_loop, self.defer_frames = saved
-            self.unsafe_depth = saved_unsafe
-            self.current_func_ret_type = self.current_func["ret_type"] if self.current_func else None
 
     # --------------------------------------------------------------- الختام
 

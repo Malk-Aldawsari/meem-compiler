@@ -29,7 +29,9 @@ class StressTests(unittest.TestCase):
             start = time.monotonic()
             def cap():
                 import resource
-                resource.setrlimit(resource.RLIMIT_AS, (memory_cap, memory_cap))
+                soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+                limit = memory_cap if hard == resource.RLIM_INFINITY else min(memory_cap, hard)
+                resource.setrlimit(resource.RLIMIT_AS, (limit, hard))
             proc = subprocess.run([sys.executable, "-m", "my_compiler.main", path, *options],
                                   stdin=subprocess.DEVNULL, capture_output=True, cwd=PROJECT_ROOT, timeout=timeout,
                                   env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT),
@@ -110,6 +112,33 @@ class StressTests(unittest.TestCase):
         code, _, err, _ = self.run_source("ق قائمة[عدد] = []\nلكل ع في مدى(0, 1000000000):\n    اضف(ق, ع)\n", memory_cap=cap)
         self.assertEqual(code, 3, err)
         self.assertIn("نفدت الذاكرة", err)
+
+    @staticmethod
+    def many_functions(n, chain):
+        """n دالة بجسم من ثمانية أسطر؛ chain: كل دالة تستدعي التي قبلها (سلسلة نسخ بعمق n في المحلل الدلالي)."""
+        lines = []
+        for i in range(n):
+            prev = f"د{i-1}(س - 1) + " if chain and i else ""
+            lines += [f"داله د{i}(س عدد) عدد:", f"    ن = س * {i % 7 + 1}", "    اذا ن > 1000000:", "        ن = ن % 1000",
+                      f"    ق قائمة[عدد] = [ن, س, {i}]", "    لكل ع في ق:", "        ن += ع % 3", f"    ارجع {prev}ن % 97", ""]
+        lines.append("مجموع = 0")
+        lines += [f"مجموع += د{n-1}(3)"] if chain else [f"مجموع += د{i}({i})" for i in range(n)]
+        return "\n".join(lines + ["اطبع(مجموع)"]) + "\n"
+
+    def test_thousands_of_functions_check_under_a_memory_cap(self):
+        """خمسة آلاف دالة مستقلة (50 ألف سطر): --check نظيف تحت 2.5 غ.ب (منذ 0.9)."""
+        code, out, err, seconds = self.run_source(self.many_functions(5000, False), "--check",
+                                                  memory_cap=2500 * 1024 * 1024, timeout=600)
+        self.assertEqual(code, 0, err)
+
+    def test_a_call_chain_deeper_than_the_analyzer_is_a_compile_error(self):
+        """كشفه ملف المصدر الكبير (0.9): سلسلة نسخ أعمق مما يتسع له المحلل كانت «خطأ داخلي» (IndexError يخفي
+        RecursionError)، وصارت خطأ ترجمة منظّماً. والسلسلة بألفي دالة تُفحص بلا خطأ."""
+        code, out, err, _ = self.run_source(self.many_functions(2000, True), "--check", memory_cap=2500 * 1024 * 1024)
+        self.assertEqual(code, 0, err)
+        code, out, err, _ = self.run_source(self.many_functions(4000, True), "--check", memory_cap=2500 * 1024 * 1024)
+        self.assertEqual(code, 2, err)
+        self.assertIn("البرنامج أعقد مما يدعمه المجمّع", out + err)
 
     def test_nesting_deeper_than_supported_is_a_compile_error(self):
         code, out, err, _ = self.run_source("اطبع(" + "(" * 5000 + "1" + ")" * 5000 + ")\n")
