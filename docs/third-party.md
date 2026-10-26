@@ -1,0 +1,63 @@
+# ما تضمّه حزمة ميم من أطراف أخرى
+
+جرد كل ما يدخل حزمة لينكس x86_64 (`meem-0.8.0-linux-x86_64`، وكذلك 0.9 ما لم يتغير البناء)، برخصته ومصدره. المرجع
+الملزم داخل الحزمة نفسها: الملف `NOTICE` ونصوص الرخص في `licenses/`، ويكتبهما `scripts/write_notice.py` منسوخةً من المصادر
+التي بُنيت منها الحزمة (لا نصاً مكتوباً باليد)، ويتحقق `scripts/test-bundle.py` (الفحص 5ب) أن لكل مكتبة مضمَّنة فعلاً سطراً
+فيه، وأن كل ملف يشير إليه موجود وغير فارغ. هذه الوثيقة شرح له، لا بديل عنه.
+
+**المجمّع نفسه** (`my_compiler/` والمكتبة القياسية `stdlib/`): بلا رخصة محددة في المستودع بعد (قرار المالك، بعد المراجعة
+القانونية). لم يُضف ملف رخصة.
+
+## 1. ما يُشغّل المجمّع
+
+| المكوّن | النسخة | الرخصة | المصدر | في الحزمة | نص الرخصة |
+|---|---|---|---|---|---|
+| Python (المفسّر ومكتبته القياسية) | 3.10.12 | PSF-2.0 | حزمة Ubuntu 22.04 (`python3`، `libpython3.10`) في حاوية البناء | `_internal/libpython3.10.so.1.0`، `_internal/base_library.zip` وما يلزم من المكتبة | `licenses/Python-LICENSE.txt` |
+| llvmlite | 0.49.0 | BSD-2-Clause | PyPI (`pip install llvmlite==0.49.0`) | `_internal/llvmlite/` | `licenses/llvmlite-LICENSE` |
+| LLVM (داخل مكتبة llvmlite المشتركة) | كما في llvmlite 0.49.0 | Apache-2.0 مع استثناءات LLVM | ضمن عجلة llvmlite | `_internal/llvmlite/binding/libllvmlite.so` | `licenses/llvmlite-LICENSE.thirdparty` |
+| PyInstaller (محمِّل الإقلاع ووقت تشغيله) | 6.22.3 | GPL-2.0-or-later مع استثناء التوزيع (البرنامج المحزوم بأي رخصة)؛ ملفات وقت التشغيل Apache-2.0 | PyPI | المنفِّذ `meem` ونواة `_internal` | `licenses/pyinstaller-COPYING.txt` |
+
+## 2. مكتبات مشتركة من نظام البناء (Ubuntu 22.04)
+
+جمعها PyInstaller لأن بايثون أو llvmlite يربطان بها، بنسخة حزمة Ubuntu 22.04 وقت البناء.
+
+| الملف | الحزمة | الرخصة | نص الرخصة |
+|---|---|---|---|
+| `libexpat.so.1` | libexpat1 | MIT | `licenses/libexpat1-copyright.txt` |
+| `libffi.so.8` | libffi8 | MIT (رخصة libffi) | `licenses/libffi8-copyright.txt` |
+| `libz.so.1` | zlib1g | Zlib | `licenses/zlib1g-copyright.txt` |
+| `libstdc++.so.6` | libstdc++6 (GCC) | GPL-3.0-or-later مع استثناء مكتبات التشغيل لـ GCC | `licenses/libstdc++6-copyright.txt` |
+| `libgcc_s.so.1` | libgcc-s1 (GCC) | كذلك | `licenses/libgcc-s1-copyright.txt` |
+| `libatomic.so.1` | libatomic1 (GCC) | كذلك | `licenses/libatomic1-copyright.txt` |
+
+**مكتبة C للنظام (glibc) غير مضمَّنة**: تُستعمل نسخة النظام الذي تعمل عليه الحزمة (2.35 أو أحدث).
+
+## 3. سلسلة الربط لـ `meem build` (في `_internal/my_compiler/toolchain/`)
+
+ينزّلها `scripts/fetch-toolchain.sh` بتجزئة SHA-256 مثبتة فيه، ويُكتب ما نُزّل في `toolchain/VERSIONS`.
+
+| المكوّن | النسخة | الرخصة | المصدر | نص الرخصة |
+|---|---|---|---|---|
+| mold (الرابط) | 2.34.1 | MIT | `https://github.com/rui314/mold/releases/download/v2.34.1/mold-2.34.1-x86_64-linux.tar.gz` | `licenses/toolchain-mold-LICENSE` |
+| ما في mold من أطراف أخرى | كما في mold 2.34.1 | mimalloc: MIT؛ rust-demangle: MIT؛ oneTBB: Apache-2.0؛ xxhash: BSD-2-Clause؛ zlib: Zlib؛ zstd: BSD | داخل ملف mold التنفيذي | `licenses/toolchain-mold-LICENSE.third-party` |
+| musl (مكتبة C الساكنة التي تُربط في الملفات المبنية) | 1.2.5-r3 (Alpine 3.20، `musl-dev`) | MIT | `https://dl-cdn.alpinelinux.org/alpine/v3.20/main/x86_64/musl-dev-1.2.5-r3.apk`، ونص الرخصة من `https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v1.2.5` | `licenses/toolchain-musl-COPYRIGHT` |
+| libatomic (يحتاجها mold) | `libatomic.so.1.2.0` | GPL-3.0-or-later مع استثناء مكتبات التشغيل لـ GCC | من نظام البناء | `licenses/toolchain-libatomic1-copyright.txt` |
+
+## 4. ما يدخل الملف الذي يبنيه `meem build`
+
+الملف التنفيذي الساكن فيه **أجزاء من musl** وحدها من الأطراف الأخرى (ونقطة البدء يولّدها المجمّع). رخصة musl MIT: يكفي إبقاء
+إشعار حقوقها عند توزيع الملف المبني؛ نصه `licenses/toolchain-musl-COPYRIGHT`. لا شيء من بايثون ولا llvmlite ولا LLVM ولا
+mold في الملف المبني. والبناء الحركي (`--dynamic`) يربط بمكتبة C للنظام بدل musl.
+
+## 5. ما ليس في الحزمة
+
+- أدوات البناء وحدها: patchelf (`0.19.1.0`، يعدّل مسارات المكتبات أثناء البناء ولا يُضمَّن)، وbinutils وgit وcurl في
+  حاوية البناء.
+- صورة الملعب (`playground/image/`، FROM scratch) تضم الحزمة نفسها ومكتبات C التي تحتاجها من نظام المضيف؛ جردها
+  ورخصها عند نشر الملعب (لم يُنشر).
+
+## 6. ما يجب عند كل إصدار
+
+1. `scripts/write_notice.py` يعيد كتابة `NOTICE` و`licenses/` من الحزم المثبتة فعلاً (يستدعيه `build-bundle.sh`).
+2. `test-bundle.py` يفشل إن ضُمّنت مكتبة بلا سطر في `NOTICE`.
+3. تغيير نسخة mold أو musl أو llvmlite أو PyInstaller يُحدَّث هنا وفي `fetch-toolchain.sh` و`build-bundle.sh`.
