@@ -1,7 +1,7 @@
 # my_compiler/tests/test_docs.py
 """
-أمثلة docs/ والكتاب المرجعي docs/handbook/ تُشغَّل: كل كتلة ```ميم تتبعها كتلة ```الناتج تُترجم وتُنفَّذ (بلا خيارات)
-ويُقارن ما تطبعه على stdout بالمكتوب برمز خروج 0؛ وكل كتلة ```ميم تتبعها ```خطأ يُقارن رمز
+أمثلة docs/ والكتاب المرجعي docs/handbook/ تُشغَّل: كل كتلة ```ميم تتبعها كتلة ```الناتج تُترجم وتُنفَّذ (بلا خيارات، ثم مع
+--strict: لا تحذير غير استشاري في مثال ناجح) ويُقارن ما تطبعه على stdout بالمكتوب برمز خروج 0؛ وكل كتلة ```ميم تتبعها ```خطأ يُقارن رمز
 خروجها وstdout وstderr كلها. الموقع ينقل هذه الصفحات حرفياً، فمثال لا يعمل يُفشل الاختبار.
 
 والصفحات المولَّدة من الشيفرة (scripts/gen_handbook.py) يجب أن تطابق ما يولّده الآن، والبيان
@@ -69,6 +69,9 @@ class DocumentationExampleTests(unittest.TestCase):
                     observed[f"docs/{name}#{index}"] = (out, err, code)
                     if kind == "الناتج":
                         self.assertEqual((code, out), (0, expected), err)
+                        # ومع --strict: مثال ناجح بلا تحذير غير استشاري (كان --deny-deprecated حتى 0.7؛ أُزيل في 0.8.0)
+                        strict_out, strict_err, strict_code = run_example(source, ("--strict",))
+                        self.assertEqual((strict_code, strict_out), (0, expected), strict_err)
                     else:
                         want_code, want_out, want_err = gen.parse_error_body(expected)
                         self.assertEqual((code, out, err), (want_code, want_out, want_err))
