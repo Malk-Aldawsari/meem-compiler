@@ -20,11 +20,14 @@ PRELUDE = r'''
 M = 1 << 64
 _out = []
 class RuntimeErrorExit(Exception):
-    pass
+    """خطأ تشغيل متوقَّع (رمز 3). kind صنفه، ويطابقه test_differential بمعرّف رسالة المجمّع (منذ 0.8.0)."""
+    def __init__(self, kind="?"):
+        super().__init__(kind)
+        self.kind = kind
 WRAP = False        # True يقابل تشغيل المجمّع مع --wrap-overflow
 def w(x):
     if -(1 << 63) <= x < (1 << 63): return x
-    if not WRAP: raise RuntimeErrorExit()       # تجاوز 64 بت: خطأ تشغيل
+    if not WRAP: raise RuntimeErrorExit("تجاوز")       # تجاوز 64 بت: خطأ تشغيل
     x &= M - 1
     return x - M if x >= 1 << 63 else x
 def add(a, b): return w(a + b) if isinstance(a, int) and isinstance(b, int) else float(a) + float(b)
@@ -39,14 +42,14 @@ def div(a, b):
         return w(q if (a < 0) == (b < 0) else -q)
     return float(a) / float(b)
 def mod(a, b):
-    if b == 0: raise RuntimeErrorExit()         # باقي القسمة على صفر (فهرسة قائمة فارغة مثلاً)
+    if b == 0: raise RuntimeErrorExit("باقي_صفر")         # باقي القسمة على صفر (فهرسة قائمة فارغة مثلاً)
     r = abs(a) % abs(b)
     return r if a >= 0 else -r
 def neg(a): return w(-a) if isinstance(a, int) else -a
 def toint(x):
     if isinstance(x, bool): return 1 if x else 0
     if isinstance(x, float) and not (-9223372036854775808.0 <= x < 9223372036854775808.0):
-        raise RuntimeErrorExit()        # يشمل inf و nan (المقارنة معهما خاطئة)
+        raise RuntimeErrorExit("كسر_الى_عدد")        # يشمل inf و nan (المقارنة معهما خاطئة)
     return int(x)
 def ffmt(x):
     if x != x: return "nan"
@@ -76,16 +79,16 @@ MEM_BUG = None      # في برامج --debug-mem ذات الخطأ المزرو
 _mem_error = []     # صنف خطأ الذاكرة الذي أنهى المرجع ("استعمال" أو "مزدوج")
 def cell(p):
     # فك المؤشر: الفارغ خطأ تشغيل. خانة محرَّرة خلل في المولّد نفسه، إلا في البرامج ذات الخطأ المزروع
-    if p is None: raise RuntimeErrorExit()
+    if p is None: raise RuntimeErrorExit("فك_لاشيء")
     if p.dead:
         if not MEM_BUG: raise AssertionError("المرجع فكّ خانة محرَّرة")
-        _mem_error.append("استعمال"); raise RuntimeErrorExit()
+        _mem_error.append("استعمال"); raise RuntimeErrorExit("استعمال")
     return p
 def free(p):
-    if p is None: raise RuntimeErrorExit()
+    if p is None: raise RuntimeErrorExit("حرر_لاشيء")
     if p.dead:
         if not MEM_BUG: raise AssertionError("المرجع حرّر خانة مرتين")
-        _mem_error.append("مزدوج"); raise RuntimeErrorExit()
+        _mem_error.append("مزدوج"); raise RuntimeErrorExit("مزدوج")
     p.dead = True
 def fmt(x):
     if x is None: return "لاشيء"
@@ -133,6 +136,7 @@ class Gen:
         self.array_size = {}
         self.list_funcs = []       # دوال تأخذ قائمة[عدد] وترجع قائمة[عدد]
         self.globals = []          # أعداد عامة تقرؤها الدوال وتعدّلها عبر 'عام'
+        self.counters = set()      # عدّادات «طالما» الجارية: تُقرأ في جسمها ولا يُكتب فيها (انظر int_target)
         self.funcs = []
         self.n = 0
         self.lang, self.py = [], []
@@ -470,9 +474,11 @@ class Gen:
         elif what == "assign":
             v = r.choice(self.vars[kind])
             e, pe = self.expr(kind)
+            if kind == "int":
+                v = self.int_target(ind, v)
             self.emit(ind, f"{v} = {e}", f"{v} = {pe}")
         elif what == "aug" and kind == "int":
-            v = r.choice(self.vars["int"])
+            v = self.int_target(ind, r.choice(self.vars["int"]))
             if r.random() < 0.7:
                 op, f = r.choice([("+=", "add"), ("-=", "sub"), ("*=", "mul")])
                 e, pe = self.int_e(2)
@@ -578,8 +584,21 @@ class Gen:
             self.emit(ind, f"طالما {v} < {n}:", f"while {v} < {n}:")
             self.emit(ind + 1, f"{v} += 1", f"{v} += 1")
             self.vars["int"].append(v)
+            self.counters.add(v)
             self.block(ind + 1, depth - 1, True)
+            self.counters.discard(v)
             self.vars["int"].remove(v)
+
+    def int_target(self, ind, v):
+        """
+        موضع كتابة عدد: v نفسه، إلا عدّاد «طالما» جارٍ فتُكتب القيمة في «ظل» (يُهيَّأ قبلها). كان المولّد يعدّل العدّاد في
+        جسم حلقته (ط -= ...) فلا تنتهي، فتُتخطّى البذرة لبطء مرجعها (32 بذرة حتى 0.8.0). لا سحب من المولّد العشوائي:
+        البذور التي لم تكتب في عدّادها برامجها كما هي.
+        """
+        if v not in self.counters:
+            return v
+        self.emit(ind, "ظل = 0", "ظل = 0")
+        return "ظل"
 
     def switch(self, ind, depth, in_loop):
         """حالات على عدد صغير أو على نص، بفروع متعددة القيم وفرع افتراضي اختياري."""
@@ -1008,6 +1027,7 @@ class Gen:
         limit = r.randint(20, 80)
         check, combo, label = self.name("فحص"), self.name("مركب"), self.name("وسم")
         low, high = "قيمة_سالبة", "قيمة_كبيرة"
+        self.check_name = check
         lang += ["اخطاء:", f"    {low}", f"    {high}",
                  f"داله {check}(س عدد) !عدد:", "    اذا س < 0:", f"        ارجع خطأ.{low}",
                  f"    اذا س > {limit}:", f"        ارجع خطأ.{high}", "    ارجع س * 2"]
@@ -1066,6 +1086,13 @@ class Gen:
         lang += [f"لكل {turn} في مدى(0, {count}):", f'    {piece} = "قطعة " + نص({turn})', f"    خاتمه حرر({piece})",
                  f'    اطبع({piece}, " ", طول({piece}))']
         py += [f"for {turn} in rng(0, {count}):", f'    {piece} = cat("قطعة ", {turn})', f'    out({piece}, " ", len({piece}))']
+        # صيغ النصوص (0.8.0): \r و\xHH و\uHHHH، وبايثون يقرؤها بالمعنى نفسه
+        text = self.name("صيغ")
+        pieces = [r.choice(["\\r", "\\x41", "\\x7a", "\\u0628", "\\u00e9", "\\u0645", "س", "\\n", "\\t"])
+                  for _ in range(r.randint(2, 5))]
+        literal = '"' + "".join(pieces) + '"'
+        lang += [f"{text} = {literal}", f'اطبع(طول({text}), " ", {text} == {literal}, " ", يحوي({text}, "\\r"), " ", {text})']
+        py += [f"{text} = {literal}", f'out(len({text}), " ", {text} == {literal}, " ", "\\r" in {text}, " ", {text})']
         self.lang += lang
         self.py += py
 
@@ -1100,6 +1127,10 @@ class Gen:
         for kind in self.vars:
             for v in self.vars[kind]:
                 self.emit(0, f"اطبع({v})", f"out({v})")
+        if self.er.random() < 0.25:
+            # خطأ لم يُعالَج في المستوى الأعلى (0.8.0): آخر جملة، فالبرنامج ينتهي برمز 3 و«خطأ لم يُعالَج: قيمة_سالبة»
+            self.emit(0, f"اخير = جرّب {self.check_name}(-1)", "try:")
+            self.py += [f"    {self.check_name}(-1)", "except MeemErr:", '    raise RuntimeErrorExit("لم_يعالج")']
         return "\n".join(self.lang) + "\n", PRELUDE + "\n".join(self.py) + "\n"
 
 
@@ -1122,16 +1153,18 @@ def run_reference_full(py_source):
     """ينفّذ البرنامج المرجعي ويرجع (الناتج، رمز الخروج المتوقع، معلومات الذاكرة)."""
     env = {}
     code = 0
+    kind = None
     try:
         exec(compile(py_source, "<reference>", "exec"), env)
     except Exception as e:
         if type(e).__name__ != "RuntimeErrorExit":
             raise
-        code = 3
+        code, kind = 3, e.kind
     cells = env.get("_cells", [])
     memory = {
         "total": len(cells), "live": sum(not c.dead for c in cells),
         "error": (env.get("_mem_error") or [None])[0],
+        "runtime": kind,                # صنف خطأ التشغيل الذي أنهى المرجع (رمز 3)، أو None
     }
     return "".join(env["_out"]), code, memory
 

@@ -18,6 +18,7 @@ import tempfile
 import unittest
 
 from . import fuzz_gen, shadow
+from ..message_ids import MESSAGES
 
 # بعض البذور تولّد برامج يضخّم مرجعها النصوص فيطول؛ تُتخطّى (بحسب زمن المرجع وحده)
 REFERENCE_TIME_LIMIT = 1.0
@@ -115,6 +116,27 @@ MEM_REPORT = re.compile(r"\[ذاكرة\] (?:خانات لم تُحرَّر: (\d+
 RC_INTERNAL = "خطأ داخلي في إدارة الذاكرة"
 MEM_ERRORS = {"استعمال": "استعمال مؤشر بعد تحريره", "مزدوج": "تحرير مزدوج"}
 
+# صنف خطأ التشغيل في المرجع (fuzz_gen.RuntimeErrorExit.kind) ← أول نص رسالته؛ المعرّفات المقبولة من السجل نفسه (0.8.0)
+RUNTIME_KINDS = {
+    "تجاوز": "تجاوز العدد الصحيح حدود 64 بت", "باقي_صفر": "باقي القسمة على صفر",
+    "كسر_الى_عدد": "لا يمكن تحويل الكسر", "فك_لاشيء": "فك مؤشر قيمته لاشيء", "حرر_لاشيء": "تحرير مؤشر قيمته لاشيء",
+    "استعمال": "استعمال مؤشر بعد تحريره", "مزدوج": "تحرير مزدوج", "لم_يعالج": "خطأ لم يُعالَج",
+}
+RUNTIME_LABEL = re.compile(r"^\[خطأ تشغيل(?: (E[0-9]{4}))?\]", re.M)
+
+
+def runtime_id_mismatch(kind, err):
+    """رمز 3 في المرجع والمجمّع: معرّف أول رسالة تشغيل في stderr من الصنف الذي يتوقعه المرجع؟ يرجع الوصف أو None."""
+    if kind not in RUNTIME_KINDS:
+        return f"صنف خطأ تشغيل غير معروف في المرجع: {kind}"
+    allowed = {i for i, phase, text in MESSAGES if phase == "تشغيل" and text.startswith(RUNTIME_KINDS[kind])}
+    found = RUNTIME_LABEL.search(err)
+    if found is None:
+        return "رمز 3 بلا سطر «[خطأ تشغيل]»"
+    if found.group(1) not in allowed:
+        return f"معرّف رسالة التشغيل {found.group(1)} والمرجع يتوقع «{RUNTIME_KINDS[kind]}» ({', '.join(sorted(allowed))})"
+    return None
+
 
 def memory_mismatch(seed, mem_bug=None):
     """
@@ -134,6 +156,10 @@ def memory_mismatch(seed, mem_bug=None):
         return "خطأ في عدّ المراجع: " + next(line for line in err.splitlines() if RC_INTERNAL in line)
     if (out, code) != (expected_out, expected_code):
         return f"الناتج أو رمز الخروج يخالف المرجع ({code} والمتوقع {expected_code})"
+    if code == 3:
+        problem = runtime_id_mismatch(memory["runtime"], err)
+        if problem:
+            return problem
     if code == 0:
         # لا عدّ منذ 0.7.0: ما لم يُحرَّر من الافتراضي معلومة. والساحة العامة تُعاد بخاتمتها، فلا إنذار من مخصص
         # صريح (كتلها لم تبقَ عند أصلها) في أي بذرة
@@ -158,7 +184,18 @@ def memory_mismatch(seed, mem_bug=None):
     return None
 
 
+EXIT_CODES = {}     # (البذرة، الالتفاف) ← رمز خروج المجمّع، للإحصاء في آخر الاختبار
+
+
 class DifferentialTests(unittest.TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        if EXIT_CODES:
+            counts = {}
+            for code in EXIT_CODES.values():
+                counts[code] = counts.get(code, 0) + 1
+            print(f"\n[البذور] رموز الخروج: {dict(sorted(counts.items()))} من {len(EXIT_CODES)}", file=sys.stderr)
+
     def test_random_programs_match_python_reference(self):
         self.compare(selected_seeds(), wrap=False)
 
@@ -190,17 +227,20 @@ class DifferentialTests(unittest.TestCase):
             with self.subTest(seed=seed, wrap=wrap):
                 source, reference = fuzz_gen.generate(seed, wrap=wrap)
                 try:
-                    expected_out, expected_code = run_reference_limited(reference)
+                    expected_out, expected_code, memory = run_reference_limited(reference, full=True)
                 except ReferenceTooSlow:
                     self.skipTest("المرجع بطيء لهذه البذرة")
                 out, code, err, findings = run_compiler(source, *options)
-                if (out, code) != (expected_out, expected_code) or findings:
+                EXIT_CODES[seed, wrap] = code
+                problem = runtime_id_mismatch(memory["runtime"], err) if code == 3 == expected_code else None
+                if (out, code) != (expected_out, expected_code) or findings or problem:
                     keep = tempfile.mkdtemp(prefix=f"fuzz_seed{seed}_")
                     for name, text in (("برنامج.م", source), ("مرجع.py", reference),
                                        ("متوقع.txt", expected_out), ("فعلي.txt", out + "\n--- stderr ---\n" + err)):
                         with open(os.path.join(keep, name), "w", encoding="utf-8") as f:
                             f.write(text)
-                    what = "اختلاف أنواع بين المحلل والمولّد (وضع الظل)" if findings else "الناتج يخالف المرجع"
+                    what = ("اختلاف أنواع بين المحلل والمولّد (وضع الظل)" if findings else problem
+                            or "الناتج يخالف المرجع")
                     self.fail(
                         f"البذرة {seed}: {what} (رمز الخروج {code}، المتوقع {expected_code}). "
                         f"الملفات في {keep}"
