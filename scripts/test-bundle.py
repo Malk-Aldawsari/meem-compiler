@@ -16,7 +16,8 @@
   5. meem build: ملف ساكن مستقل يطابق التشغيل المباشر؛ كل البرامج المرجعية مبنيةً؛ والبناء داخل حاوية بلا gcc
      والتشغيل في حاوية فارغة تماماً. (يُتجاوز بـ --no-build.)
   5ب. الرخص: لكل مكتبة مضمَّنة فعلاً سطر في NOTICE يشير إلى ملف رخصة، وكل ملف يشير إليه NOTICE موجود وغير
-     فارغ، ورخص بايثون و llvmlite و LLVM و PyInstaller حاضرة.
+     فارغ، ورخص بايثون و llvmlite و LLVM و PyInstaller حاضرة؛ ورخصة ميم (LICENSE وLICENSE.en) في جذر الحزمة
+     مطابقة لما في جذر المستودع، وNOTICE يشير إليها.
   5ج. أدنى إصدار glibc تطلبه ملفات الحزمة يطابق المعلَن في bundle-info.json.
   5د. لكل --image=صورة (مثل docker.io/library/debian:12-slim): الفحص الذاتي وكل البرامج المرجعية، تشغيلاً وبناءً،
      داخل حاوية تلك التوزيعة (podman أو docker). هذا إثبات أن الحزمة تعمل على توزيعة بعينها.
@@ -276,6 +277,21 @@ def license_checks(bundle):
     listed = set(referenced)
     extra = sorted(set(os.listdir(os.path.join(bundle, "licenses"))) - listed)
     report(not extra, "لا ملف في licenses/ لا يشير إليه NOTICE", "، ".join(extra))
+
+    # رخصة ميم نفسها: في جذر الحزمة، بالبايتات نفسها التي في جذر المستودع
+    differing = []
+    for name in ("LICENSE", "LICENSE.en"):
+        path = os.path.join(bundle, name)
+        if not os.path.isfile(path) or os.path.getsize(path) == 0:
+            differing.append(f"{name} غائب")
+            continue
+        source = os.path.join(REPO, name)
+        if os.path.isfile(source):
+            with open(path, "rb") as a, open(source, "rb") as b:
+                if a.read() != b.read():
+                    differing.append(f"{name} يخالف المستودع")
+    report(not differing, "رخصة ميم (LICENSE وLICENSE.en) في جذر الحزمة مطابقة للمستودع", "، ".join(differing))
+    report("LICENSE" in notice and "LICENSE.en" in notice, "NOTICE يشير إلى رخصة ميم")
 
 
 def build_checks(exe, bundle, work, sandbox_wanted):

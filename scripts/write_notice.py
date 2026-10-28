@@ -11,6 +11,8 @@
 ناقصة الرخص لا تُوزَّع. (كان السكربت يكتب «لم يُنسخ آلياً» ويمضي؛ فحين فشل dpkg مرة — انتهت مهلته والجهاز
 مزدحم — خرجت حزمة بأربعة ملفات رخص بدل تسعة دون أن ينبّه أحداً.)
 ALLOW_MISSING_LICENSES=1 يحوّل الفشل إلى تحذير (لمنصة لا يُعرف فيها مصدر المكتبات بعد).
+ورخصة ميم نفسها (LICENSE بالعربية، وهو المرجع، وترجمته LICENSE.en في جذر المستودع) تُنسخ إلى جذر الحزمة كما هي؛
+وغيابها يُفشل البناء دائماً.
 """
 import glob
 import importlib.metadata as metadata
@@ -140,6 +142,10 @@ def toolchain_components(bundle, licenses):
     return found
 
 
+# رخصة ميم: النص العربي (المرجع) وترجمته الإنجليزية، من جذر المستودع إلى جذر الحزمة
+OWN_LICENSE_FILES = ("LICENSE", "LICENSE.en")
+
+
 def main():
     bundle, repo = sys.argv[1], sys.argv[2]
     licenses = os.path.join(bundle, "licenses")
@@ -148,9 +154,11 @@ def main():
     python_file = python_license(licenses)
     llvmlite_version, llvmlite_files = distribution_licenses("llvmlite", licenses)
     pyinstaller_version, pyinstaller_files = distribution_licenses("pyinstaller", licenses)
-    own_license = next((p for p in (os.path.join(repo, "LICENSE"), os.path.join(repo, "LICENSE.txt"))
-                        if os.path.isfile(p)), None)
-    own_file = copy_text(own_license, os.path.join(licenses, "meem-LICENSE.txt")) if own_license else None
+    own_missing = [name for name in OWN_LICENSE_FILES if not os.path.isfile(os.path.join(repo, name))]
+    if own_missing:
+        sys.exit("خطأ: رخصة ميم غائبة من جذر المستودع: " + "، ".join(own_missing))
+    for name in OWN_LICENSE_FILES:
+        copy_text(os.path.join(repo, name), os.path.join(bundle, name))
     libraries = shared_libraries(bundle, licenses)
     toolchain = toolchain_components(bundle, licenses)
 
@@ -159,6 +167,9 @@ def main():
 
     lines = [
         "meem — مجمّع لغة ميم (حزمة مضمَّنة قائمة بذاتها)",
+        "",
+        "ميم نفسها (المجمّع وأدواته ومكتبته القياسية) برخصة ميم 1.0: الملف LICENSE بجوار هذا الملف، والنص العربي هو",
+        "المرجع؛ وترجمته الإنجليزية الإرشادية LICENSE.en. التواصل وطلب الأذونات: meemlang@outlook.sa",
         "",
         "هذه الحزمة تضم المكوّنات التالية من أطراف أخرى. نصوص رخصها في مجلد licenses/ بجوار هذا الملف،",
         "منسوخة من المصادر التي بُنيت منها الحزمة.",
@@ -203,8 +214,7 @@ def main():
         "",
         "مكتبة C للنظام (glibc وما معها) غير مضمَّنة: تُستعمل نسخة النظام الذي تعمل عليه الحزمة.",
         "",
-        "المجمّع نفسه (ملفات my_compiler والمكتبة القياسية stdlib): "
-        + (f"licenses/{own_file}" if own_file else "لم تُحدَّد له رخصة في المستودع بعد."),
+        "رخصة ميم لا تغيّر رخص هذه المكوّنات (المادة 4 منها).",
         "",
     ]
     with open(os.path.join(bundle, "NOTICE"), "w", encoding="utf-8") as f:
