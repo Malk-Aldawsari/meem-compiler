@@ -1,7 +1,7 @@
 # التثبيت بأدوات بايثون المعتادة:   pip install .    أو    pipx install .
 # المجلد نفسه هو الحزمة my_compiler (جذر المستودع)، والأمر المثبَّت اسمه meem.
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]   # 77: license-files في [project] (PEP 639)
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,6 +9,7 @@ name = "meem"
 dynamic = ["version"]
 description = "مجمّع لغة ميم: لغة برمجة بكلمات عربية (LLVM)"
 requires-python = ">=3.10"
+license-files = ["LICENSE", "LICENSE.en"]   # رخصة ميم: النص العربي هو المرجع
 dependencies = ["llvmlite>=0.43"]
 
 [project.scripts]
