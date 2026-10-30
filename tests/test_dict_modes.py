@@ -36,6 +36,8 @@ def _make_test(path):
         with open(os.path.splitext(path)[0] + ".out", encoding="utf-8") as f:
             expected = f.read()
         saved = {name: os.environ.get(name) for name in MODE_VARIABLES}
+        # المسار الخطّي لقاموس كبير مع الكاشف (الافتراضي منذ 0.10.0) يتجاوز مهلة البرنامج الواحد: نحو دقيقتين
+        saved_timeout, test_golden.TIMEOUT_SECONDS = test_golden.TIMEOUT_SECONDS, max(test_golden.TIMEOUT_SECONDS, 300)
         try:
             for title, variables in MODES:
                 for name in MODE_VARIABLES:
@@ -44,6 +46,7 @@ def _make_test(path):
                 with self.subTest(mode=title):
                     self.assertEqual(expected, test_golden.run_program(path))
         finally:
+            test_golden.TIMEOUT_SECONDS = saved_timeout
             for name, value in saved.items():
                 if value is None:
                     os.environ.pop(name, None)

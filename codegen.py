@@ -241,12 +241,14 @@ def run_with_big_stack(cfunc):
 
 class CodeGenerator:
     def __init__(self, source_code: str = "", check_overflow: bool = True, debug_mem: bool = False,
-                 entry_name: str = "main"):
+                 entry_name: str = "main", mem_report: bool = False):
         # entry_name: اسم دالة البرنامج في الوحدة المولَّدة. التشغيل المباشر يستدعيها هي (main)؛ والبناء إلى ملف
         # تنفيذي يسمّيها باسم آخر ويولّد main حولها (emit_startup).
         # --debug-mem: كل خانة جديد() تحمل رأساً مخفياً (حالتها وموضع إنشائها وتحريرها) ولا تُعاد ذاكرتها
         # عند حرر، فيُكشف التحرير المزدوج والاستعمال بعد التحرير بأي اسم، ويُطبع تقرير التسريب في النهاية
         self.debug_mem = debug_mem
+        # التقرير عند النهاية (ما لم يُحرَّر) مع --debug-mem وحده؛ والكاشف بلا تقرير افتراضي في التشغيل المباشر (0.10.0)
+        self.mem_report = mem_report and debug_mem
         self._mem_sites = {}            # (سطر جديد، نوع المؤشر) -> عدّاد الخانات الحية من هذا الموضع
         self._mem_total = None
         self._allocators = None         # allocators.AllocatorRuntime عند أول استعمال لمخصص
@@ -578,6 +580,7 @@ class CodeGenerator:
         self.emit_runtime_error_if(
             is_null, node, "لا يمكن استخدام نص قيمته لاشيء هنا (تحقق منه أولاً: س != لاشيء)",
         )
+        self.check_str_live(val, node)
         return self.builder.extract_value(val, 0), self.builder.extract_value(val, 1)
 
     # ---------------------------------------------------------------- قيمة النص (0.7.0)
@@ -1195,6 +1198,7 @@ class CodeGenerator:
         """
         (بايتات النص، طولها) للطباعة والدمج: النص لاشيء يُعرض «لاشيء» (بدل ما تطبعه مكتبة C لمؤشر فارغ).
         """
+        self.check_str_live(val, None)
         b = self.builder
         none_text = self.string_pool.get_global_string_ptr(b, "لاشيء")
         data = b.extract_value(val, 0)
@@ -2246,12 +2250,35 @@ class CodeGenerator:
         if self._null_compare or not (isinstance(vtype, tuple) and vtype[0] in ("list", "dict")):
             return val
         freed = getattr(getattr(self, "program", None), "freed_containers", None)
-        if freed is not None and key not in freed:
-            return val
         b = self.builder
-        self.emit_runtime_error_if(b.icmp_unsigned("==", val, ir.Constant(val.type, None)), node,
-                                   f"الحاوية '{label}' استُعملت بعد تحريرها (قيمتها لاشيء)")
+        if freed is None or key in freed:
+            self.emit_runtime_error_if(b.icmp_unsigned("==", val, ir.Constant(val.type, None)), node,
+                                       f"الحاوية '{label}' استُعملت بعد تحريرها (قيمتها لاشيء)")
+        if self.debug_mem:
+            # الكاشف: حاوية حُرّرت عبر اسم آخر (أو أُعيدت ساحتها) رأسها محرَّر: «بعد التحرير» لا قراءة نفايات
+            with b.if_then(b.icmp_unsigned("!=", val, ir.Constant(val.type, None))):
+                header = self.mem_header(b.gep(b.bitcast(val, I8P), [I64(-8)]))
+                self.emit_runtime_error_if(self.mem_is_freed(header), node,
+                                           f"استعمال القائمة أو القاموس بعد التحرير ({self.freed_history()})",
+                                           lambda: self.mem_lines(header))
         return val
+
+    def freed_history(self):
+        if self.file_label is not None:
+            return "أُنشئت في %s:%d وحُرّرت في %s:%d"
+        return "أُنشئت في السطر %d وحُرّرت في السطر %d"
+
+    def check_str_live(self, val, node):
+        """الكاشف (0.10.0): نص مخزنه حُرّر (بحرر، أو اعد لساحته) خطأ تشغيل «بعد التحرير»، ولو كان عرضاً عليه."""
+        if not self.debug_mem:
+            return
+        b = self.builder
+        owner = b.extract_value(val, 2)
+        with b.if_then(b.icmp_unsigned("!=", owner, ir.Constant(I8P, None))):
+            header = self.mem_header(owner)
+            self.emit_runtime_error_if(self.mem_is_freed(header), node,
+                                       f"استعمال النص بعد التحرير ({self.freed_history()})",
+                                       lambda: self.mem_lines(header))
 
     def emit_bounds_check(self, idx_val, count_i64, node):
         if self._unchecked:
@@ -2343,9 +2370,12 @@ class CodeGenerator:
         state = b.load(b.gep(header, [I32(0), I32(0)]))
         return b.or_(b.icmp_unsigned("==", state, I64(self.MEM_LIVE)), b.icmp_unsigned("==", state, I64(self.MEM_FREED)))
 
+    MEM_FILLED = 0xDFDFDFDFDFDFDFDF  # رأس كتلة داخل ذاكرة حُرّرت فمُلئت (ساحة أُعيدت قطعها إلى أصلها): محرَّرة كذلك
+
     def mem_is_freed(self, header):
         b = self.builder
-        return b.icmp_unsigned("==", b.load(b.gep(header, [I32(0), I32(0)])), I64(self.MEM_FREED))
+        state = b.load(b.gep(header, [I32(0), I32(0)]))
+        return b.or_(b.icmp_unsigned("==", state, I64(self.MEM_FREED)), b.icmp_unsigned("==", state, I64(self.MEM_FILLED)))
 
     def mem_history_text(self):
         """صيغة «أين أُنشئت الخانة وأين حُرّرت» لرسائل الكشف؛ مع اسم الملف في برنامج متعدد الملفات."""
@@ -2579,6 +2609,12 @@ class CodeGenerator:
             self.emit_runtime_error_if(self.mem_is_freed(self.mem_header(raw)), node,
                                        "تحرير مزدوج: الحاوية حُرّرت من قبل (عبر اسم آخر يحملها)")
         self.builder.call(self.box_free_fn(ctype), [self.builder.bitcast(box, I8P)])
+        if self.debug_mem:
+            # الرأس شاهد على موضع التحرير (رسالة «بعد التحرير»): الإعادة الداخلية لا تعرف السطر
+            b = self.builder
+            header = self.mem_header(b.gep(b.bitcast(box, I8P), [I64(-8)]))
+            b.store(I32(getattr(node, "line", 0)), b.gep(header, [I32(0), I32(3)]))
+            b.store(self.file_ptr(), b.gep(header, [I32(0), I32(5)]))
         if slot is not None:
             self.builder.store(ir.Constant(box.type, None), slot)
 
@@ -2599,6 +2635,10 @@ class CodeGenerator:
         owner = b.extract_value(text, 2)
         self.emit_runtime_error_if(b.icmp_unsigned("==", owner, ir.Constant(I8P, None)), node,
                                    "تحرير نص لا يملك مخزناً (نص حرفيّ، أو لاشيء، أو حُرّر من قبل)")
+        if self.debug_mem:
+            # الكاشف: مخزن حُرّر عبر اسم آخر تحرير مزدوج (قبل فحص «الجزء»: المخزن المحرَّر مملوء فلا يُقرأ طوله)
+            self.emit_runtime_error_if(self.mem_is_freed(self.mem_header(owner)), node,
+                                       "تحرير مزدوج: النص حُرّر من قبل (عبر اسم آخر يحمله)")
         b = self.builder
         start = b.gep(owner, [I64(STR_BUF_HEAD)])
         used = b.load(b.bitcast(b.gep(owner, [I64(8)]), I64.as_pointer()))
@@ -4040,7 +4080,7 @@ class CodeGenerator:
                 self.shadow_write()     # يُكتب التقرير ولو أوقف خطأٌ التوليد (الاختلاف قد يكون سببه)
 
         if not self.builder.block.is_terminated:
-            if self.debug_mem:
+            if self.mem_report:
                 self.emit_mem_report()
             if self._allocators is not None:
                 self.target.flush_output(self, self.builder)

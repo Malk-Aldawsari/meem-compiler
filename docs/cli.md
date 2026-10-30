@@ -49,7 +49,11 @@ meem --version             رقم الإصدار:  meem 0.5.0
 meem --help                المساعدة كاملة
 ```
 
-خيارات التشغيل: `--strict`، `--debug-mem`، `--wrap-overflow`، `--no-ffi`، `--emit-ir`، `--full-buffered`، `--debug`.
+خيارات التشغيل: `--strict`، `--debug-mem`، `--release`، `--wrap-overflow`، `--no-ffi`، `--emit-ir`، `--full-buffered`، `--debug`.
+
+**كاشف الذاكرة (0.10.0):** التشغيل المباشر يعمل به افتراضياً (استعمال الذاكرة بعد تحريرها والتحرير المزدوج أخطاء تشغيل
+برمز 3)، بلا تقرير عند النهاية؛ و`--debug-mem` يضيف التقرير، و`--release` يلغيه (أسرع وأخف). و`meem build` بلا كاشف
+افتراضياً؛ و`--debug` أو `--debug-mem` يبنيان الملف به. و`--release` لا يجتمع مع `--debug` ولا `--debug-mem`.
 خيارات الفحص: `--json`، `--stdin`، `--overlay مسار=ملف`. شرح كلٍّ منها في `meem --help`.
 
 خيار غير معروف خطأ (رمز 1)، لا يُتجاهل.

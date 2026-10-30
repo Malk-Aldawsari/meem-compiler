@@ -68,15 +68,15 @@ HELP = """meem — مجمّع لغة ميم
 
 خيارات التشغيل:
   --strict          كل تحذير خطأ يمنع التنفيذ (عدا التحذيرات الاستشارية)
-  --debug-mem       كشف أخطاء الذاكرة وقت التشغيل: التحرير المزدوج، الاستعمال بعد التحرير، وتقرير بما لم يُحرَّر
-                    من الخانات، وبما بقي حياً من القوائم والقواميس والنصوص (دورة، أو خانة متروكة)
+  --debug-mem       الكاشف (افتراضي في التشغيل المباشر) وتقرير عند النهاية بما لم يُحرَّر من الخانات والكتل
+  --release         بلا كاشف الذاكرة: أسرع وأخف (الافتراضي مع build)؛ الاستعمال بعد التحرير سلوك غير معرَّف
   --wrap-overflow   التفاف ناتج + و - و * عند تجاوز حدود 64 بت، بدل إيقاف البرنامج بخطأ تشغيل
   --no-ffi          رفض أي تصريح «خارجي» (دالة من مكتبة C) خارج المكتبة القياسية
   --no-system       رفض استيراد وحدتي ملفات ونظام في برنامج المستخدم (للملعب)
   --emit-ir[=ملف]   حفظ شيفرة LLVM IR في الملف المذكور، أو بجوار المصدر بامتداد .ll (وإن تعذّرت الكتابة
                     هناك ففي المجلد المؤقت للنظام، ويُذكر مساره)
   --full-buffered   عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب
-  --debug           عرض التفاصيل الكاملة عند خطأ داخلي في المجمّع
+  --debug           تنقيح: كاشف الذاكرة (مع build يُبنى فيه)، والتفاصيل الكاملة عند خطأ داخلي في المجمّع
 
 خيارات البناء (مع build، ومعها خيارات التشغيل عدا --emit-ir بلا مسار):
   -o ناتج           اسم الملف الناتج (الافتراضي: اسم المصدر بلا امتداده، بجواره)
@@ -132,7 +132,9 @@ OPTIONS = (
     {"name": "--strict", "value": None, "scope": "run", "since": None,
      "description": "كل تحذير خطأ يمنع التنفيذ (عدا التحذيرات الاستشارية)"},
     {"name": "--debug-mem", "value": None, "scope": "run", "since": None,
-     "description": "كشف أخطاء الذاكرة وقت التشغيل وتقرير بما لم يُحرَّر"},
+     "description": "الكاشف وتقرير بما لم يُحرَّر عند النهاية (الكاشف وحده افتراضي في التشغيل المباشر منذ 0.10.0)"},
+    {"name": "--release", "value": None, "scope": "run", "since": "0.10.0",
+     "description": "بلا كاشف الذاكرة: أسرع وأخف، والاستعمال بعد التحرير سلوك غير معرَّف (الافتراضي مع build)"},
     {"name": "--wrap-overflow", "value": None, "scope": "run", "since": None,
      "description": "التفاف ناتج + و - و * عند تجاوز 64 بت بدل خطأ التشغيل"},
     {"name": "--check-overflow", "value": None, "scope": "run", "since": None,
@@ -150,7 +152,7 @@ OPTIONS = (
     {"name": "--full-buffered", "value": None, "scope": "run", "since": None,
      "description": "عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب"},
     {"name": "--debug", "value": None, "scope": "run", "since": None,
-     "description": "عرض التفاصيل الكاملة عند خطأ داخلي في المجمّع"},
+     "description": "تنقيح: كاشف الذاكرة (منذ 0.10.0، وهو ما يلزم لـ build)، والتفاصيل الكاملة عند خطأ داخلي في المجمّع"},
     {"name": "--", "value": "وسائط...", "scope": "run", "since": "0.5.1",
      "description": "ما بعده وسائط للبرنامج نفسه (نظام.وسائط)، لا خيارات للمجمّع"},
     {"name": "-o", "value": "ناتج", "scope": "build", "since": "0.5.0", "description": "اسم الملف الناتج"},
@@ -585,7 +587,8 @@ def diagnostics_json(file_name, errors, warnings, imports=(), files=()):
 BUILD_JSON_VERSION = 1
 
 
-def build_program(program, code_text, source_file, values, args, check_overflow, debug_mem, line_buffered):
+def build_program(program, code_text, source_file, values, args, check_overflow, debug_mem, line_buffered,
+                  mem_report=False):
     """
     meem build: ملف كائني ثم ربط. يرجع وصف النتيجة (للخرج النصي و JSON). الأخطاء CompilerError كغيرها.
     """
@@ -605,7 +608,8 @@ def build_program(program, code_text, source_file, values, args, check_overflow,
     emit_obj = "--emit-obj" in args
     ir_path = (values.get("--emit-ir") or [None])[0]
 
-    codegen = CodeGenerator(code_text, check_overflow=check_overflow, debug_mem=debug_mem, entry_name="meem_program")
+    codegen = CodeGenerator(code_text, check_overflow=check_overflow, debug_mem=debug_mem, mem_report=mem_report,
+                            entry_name="meem_program")
 
     def decide(libraries):
         if emit_obj:
@@ -656,7 +660,13 @@ def run():
     line_buffered = "--full-buffered" not in args
     # كشف تجاوز الأعداد مفعّل افتراضياً (--check-overflow مقبول للتوافق ولا أثر له)
     check_overflow = "--wrap-overflow" not in args
-    debug_mem = "--debug-mem" in args
+    # كاشف الذاكرة (0.10.0): افتراضي في التشغيل المباشر، ولا يكون في build إلا بـ --debug أو --debug-mem. والتقرير
+    # عند النهاية (ما لم يُحرَّر) مع --debug-mem وحده
+    if "--release" in args and args & {"--debug", "--debug-mem"}:
+        print(f"خطأ: --release لا يجتمع مع --debug أو --debug-mem\nللمساعدة:  {PROGRAM} --help", file=sys.stderr)
+        sys.exit(EXIT_USAGE)
+    mem_report = "--debug-mem" in args
+    debug_mem = mem_report or debug or (not building and "--release" not in args)
     allow_ffi = "--no-ffi" not in args
     allow_unsafe = "--no-unsafe" not in args
     allow_system = "--no-system" not in args
@@ -783,7 +793,7 @@ def run():
         if building:
             # 4 (بناء). ملف كائني ثم ربط في ملف تنفيذي مستقل
             built = build_program(program, code_text, source_file, values, args, check_overflow, debug_mem,
-                                  line_buffered)
+                                  line_buffered, mem_report)
             if as_json:
                 imports, files = program.describe_imports()
                 result = diagnostics_json(source_file, [], warnings, imports, files)
@@ -792,7 +802,7 @@ def run():
             sys.exit(EXIT_OK)
 
         # 4. توليد كود LLVM IR وتنفيذه
-        codegen = CodeGenerator(code_text, check_overflow=check_overflow, debug_mem=debug_mem)
+        codegen = CodeGenerator(code_text, check_overflow=check_overflow, debug_mem=debug_mem, mem_report=mem_report)
         ir_path = None
         if emit_ir:
             ir_path, moved = ir_output_path(source_file, (values.get("--emit-ir") or [None])[0])

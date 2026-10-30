@@ -57,6 +57,16 @@ FREE_OK, FREE_DOUBLE, FREE_WRONG_ALLOCATOR, FREE_DEAD, RELEASE_FORBIDDEN = 0, 1,
 ALLOCATOR_CONSTANTS = ("النظام", "الافتراضي")
 
 
+# وضع الكشف (0.10.0): ما يُحرَّر يُملأ بهذا البايت (والرأس يبقى شاهداً): قراءة لم يفحصها الكاشف ترى نفايات ظاهرة
+# (0xDF ليس بايت UTF-8 صالحاً بادئاً) لا البيانات القديمة سليمة، فلا يختفي الخطأ تحت الكاشف
+FREED_FILL = 0xDF
+NO_FILL = -1                    # سطر «التحرير» لقطعة ساحة تعود إلى أصلها: لا تُملأ (_build_free)
+
+
+def fill_freed(cg, b, ptr, size):
+    b.call(cg.extern("memset", ir.FunctionType(I8P, [I8P, I32, I64])), [ptr, I32(FREED_FILL), size])
+
+
 def field(b, state, index):
     return b.gep(state, [I32(0), I32(index)])
 
@@ -212,6 +222,17 @@ class AllocatorRuntime:
         b.position_at_end(fail_bb)
         b.ret(ir.Constant(I8P, None))
 
+    def _where(self, b, line, file_name):
+        """
+        موضع الحجز أو التحرير في الرأس: المعطى، وإن كان صفراً (حجز أو إعادة داخلية: نسخة مفتاح قاموس، نمو قائمة)
+        فسطر الجملة الجارية وملفها اللذان يسجّلهما وضع الكشف (رسالة «بعد التحرير» بموضع لا «السطر 0»).
+        """
+        if not self.debug:
+            return line, file_name
+        where = self.cg.rc_debug_globals()
+        unknown = b.icmp_signed("==", line, I32(0))
+        return b.select(unknown, b.load(where["line"]), line), b.select(unknown, b.load(where["file"]), file_name)
+
     def _build_alloc(self, fn):
         """بايتات مصفَّرة من مخصص لما يراه البرنامج، برأس كشف إن كانت تُتتبَّع؛ لاشيء عند الفشل."""
         state_raw, n, line, file_name = fn.args
@@ -235,9 +256,10 @@ class AllocatorRuntime:
         h = lambda index: b.gep(header, [I32(0), I32(index)])
         b.store(I64(cg.MEM_LIVE), h(0))
         b.store(field(b, state, 5), h(1))
-        b.store(line, h(2))
+        line_at, file_at = self._where(b, line, file_name)
+        b.store(line_at, h(2))
         b.store(I32(0), h(3))
-        b.store(file_name, h(4))
+        b.store(file_at, h(4))
         b.store(ir.Constant(I8P, None), h(5))
         b.store(n, h(6))
         b.store(state_raw, h(7))
@@ -308,8 +330,9 @@ class AllocatorRuntime:
 
         b.position_at_end(mark_bb)
         b.store(I64(cg.MEM_FREED), h(0))
-        b.store(line, h(3))
-        b.store(file_name, h(5))
+        line_at, file_at = self._where(b, line, file_name)
+        b.store(line_at, h(3))
+        b.store(file_at, h(5))
         counter = b.load(h(1))
         b.store(b.sub(b.load(counter), I64(1)), counter)
         bytes_bb, after_bb = fn.append_basic_block("bytes"), fn.append_basic_block("after")
@@ -320,6 +343,13 @@ class AllocatorRuntime:
         b.branch(after_bb)
         b.position_at_end(after_bb)
         if self.debug:
+            # قطعة ساحة تعود إلى أصلها (السطر NO_FILL) لا تُملأ: كتلها مُلئت واحدة واحدة ورؤوسها شاهدة بمواضعها
+            fill_bb, quiet_bb = fn.append_basic_block("fill"), fn.append_basic_block("quiet")
+            b.cbranch(b.icmp_signed("==", line, I32(NO_FILL)), quiet_bb, fill_bb)
+            b.position_at_end(fill_bb)
+            fill_freed(cg, b, ptr, b.load(h(6)))
+            b.branch(quiet_bb)
+            b.position_at_end(quiet_bb)
             b.ret(I32(FREE_OK))             # حجر: الذاكرة لا تُعاد في وضع الكشف
         else:
             keep_bb, give_bb = fn.append_basic_block("keep"), fn.append_basic_block("give")
@@ -402,6 +432,7 @@ class AllocatorRuntime:
             b.store(I64(cg.MEM_FREED), h(0))
             b.store(line, h(3))
             b.store(file_name, h(5))
+            fill_freed(cg, b, b.gep(block, [I64(cg.MEM_HEADER_BYTES)]), b.load(h(6)))
             b.branch(mark_cond)
             b.position_at_end(mark_done)
         b.store(b.load(field(b, state, 2)), cursor)
@@ -412,7 +443,7 @@ class AllocatorRuntime:
         b.cbranch(b.icmp_unsigned("==", current, ir.Constant(I8P, None)), done_bb, body_bb)
         b.position_at_end(body_bb)
         b.store(b.load(b.bitcast(current, I8P.as_pointer())), cursor)
-        b.call(self.function("free"), [b.load(field(b, state, 1)), current, I32(0), ir.Constant(I8P, None)])
+        b.call(self.function("free"), [b.load(field(b, state, 1)), current, I32(NO_FILL), ir.Constant(I8P, None)])
         b.branch(cond_bb)
 
         b.position_at_end(detector_bb)
@@ -625,7 +656,14 @@ class AllocatorRuntime:
         state = as_state(b, current)
         b.store(b.load(field(b, state, 7)), cursor)
         report_bb = fn.append_basic_block("report")
-        b.cbranch(b.icmp_unsigned("==", b.load(field(b, state, 0)), I64(KIND_DEAD)), cond_bb, report_bb)
+        kind = b.load(field(b, state, 0))
+        skip = b.icmp_unsigned("==", kind, I64(KIND_DEAD))
+        if not self.cg.mem_report:
+            # الكاشف الافتراضي في التشغيل المباشر (0.10.0) بلا تقرير: يُبلَّغ عن كاشف(...) كتبه البرنامج وحده، كما
+            # في التشغيل بلا كشف؛ والافتراضي والنظام والساحات مع --debug-mem
+            is_default = b.icmp_unsigned("!=", b.and_(b.load(field(b, state, 10)), I32(FLAG_DEFAULT)), I32(0))
+            skip = b.or_(skip, b.or_(b.icmp_unsigned("!=", kind, I64(KIND_DETECTOR)), is_default))
+        b.cbranch(skip, cond_bb, report_bb)
         b.position_at_end(report_bb)
         b.call(self.function("report_one"), [current])
         b.branch(cond_bb)

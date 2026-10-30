@@ -64,6 +64,7 @@ def _text(cg, arg):
     data = b.extract_value(value, 0)
     cg.emit_runtime_error_if(b.icmp_unsigned("==", data, ir.Constant(I8P, None)), arg,
                              "لا يمكن استخدام نص قيمته لاشيء هنا (تحقق منه أولاً: س != لاشيء)")
+    cg.check_str_live(value, arg)
     return value, data, cg.builder.extract_value(value, 1)
 
 

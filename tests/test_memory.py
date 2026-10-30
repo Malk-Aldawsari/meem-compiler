@@ -214,7 +214,8 @@ def run_program(path, debug):
     if debug and "--debug-mem" not in options:
         options = options + ["--debug-mem"]
     if not debug:
-        options = [o for o in options if o != "--debug-mem"]
+        # بلا كاشف: الكاشف افتراضي في التشغيل المباشر منذ 0.10.0
+        options = [o for o in options if o != "--debug-mem"] + ["--release"]
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
     env.pop(REPORT_ENV, None)
     proc = subprocess.run([sys.executable, "-m", "my_compiler.main", path] + options, input=stdin_data,
