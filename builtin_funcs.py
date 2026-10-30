@@ -642,7 +642,8 @@ class Deref(Builtin):
 
     def emit(self, cg, node):
         slot, pointee = cg.deref_slot(node)
-        return cg.load_element(slot, pointee)
+        val, vtype = cg.load_element(slot, pointee)
+        return cg.check_freed_container(val, vtype, ("deref",), node, "محتوى(...)"), vtype
 
 
 @register
@@ -668,6 +669,8 @@ class Free(Builtin):
         target = node.args[0]
         # حرر يفرّغ وسيطه إن كان موضعاً يُسند إليه (متغير، حقل، عنصر، محتوى(...))؛ وإلا يحرر فقط
         node.sem_free_nulls = isinstance(target, (VarNode, GetFieldNode, IndexNode)) or an.is_deref_call(target)
+        if container and node.sem_free_nulls:
+            an.freed_containers.add(freed_container_key(target, an.is_deref_call(target)))
         if isinstance(target, VarNode):
             if an.is_undeclared_global(target.name):
                 raise an.global_write_error(target.name, target)
@@ -696,6 +699,15 @@ def _require(an, node, position, actual, expected, expected_desc):
             f"لكن وُجد النوع '{type_to_arabic(actual)}'",
             node.args[position - 1],
         )
+
+
+def freed_container_key(target, is_deref):
+    """مفتاح موضع حاوية يحرره البرنامج: المتغير باسمه، والحقل باسمه، وكل عنصر بالفهرس، وكل محتوى(...)."""
+    if isinstance(target, VarNode):
+        return ("var", target.name)
+    if isinstance(target, GetFieldNode):
+        return ("field", target.field_name)
+    return ("deref",) if is_deref else ("elem",)
 
 
 def _eval_strings(cg, node, count):

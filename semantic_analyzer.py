@@ -110,6 +110,7 @@ def callee_text(node):
 class SemanticAnalyzer:
     def __init__(self, source_code: str = ""):
         self.source_code = source_code
+        self.freed_containers = set()
         self.source_lines = source_code.splitlines() if source_code else []
         # الجذر يحمل سجلات الدوال والهياكل فقط؛ للمتغيرات نطاقات منفصلة
         self.root_scope = SymbolTable()
@@ -276,6 +277,8 @@ class SemanticAnalyzer:
         """
         program = nodes if hasattr(nodes, "modules") else None
         all_nodes = program.all_nodes() if program is not None else nodes
+        # الحاويات (قائمة، قاموس) التي يحررها البرنامج في أي موضع: المولّد يفحص «لاشيء» عند قراءتها وحدها (القسم 1 من 0.10)
+        self.freed_containers = set()
         for key, module_nodes in ([(m.key, m.nodes) for m in program.modules] if program is not None else [(None, nodes)]):
             if module_nodes and isinstance(module_nodes[0], NoDefaultNode):
                 self.no_default_keys.add(key)
@@ -313,6 +316,8 @@ class SemanticAnalyzer:
                 self.current_scope = self.main_scope
                 self.analyze_block(module.nodes)
         self.finalize()
+        if program is not None:
+            program.freed_containers = self.freed_containers
         return self.errors, self.warnings
 
     SYSTEM_MODULES = ("ملفات", "نظام")

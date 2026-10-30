@@ -272,6 +272,7 @@ class CodeGenerator:
         # برنامج متعدد الملفات (modules.Program): لكل وحدة نطاقها الأعلى ونصها واسم ملفها
         self.program = None
         self.module_key = None
+        self._null_compare = False      # داخل مقارنة بلاشيء: لا فحص «بعد التحرير» (check_freed_container)
         self.temp_frames = []           # أطر المؤقتات التي تُعاد بعد مستهلكها (with_temps)
         self.module_tables = {}
         self.file_label = None
@@ -2221,6 +2222,21 @@ class CodeGenerator:
         self._crossing = crossing       # عبور مسار الحاوية، لا ما تركه تقييم الفهرس
         return container_val, container_type, idx_val, idx_type
 
+    def check_freed_container(self, val, vtype, key, node, label):
+        """
+        قائمة أو قاموس يُقرأ من موضع يحرره البرنامج في مكان ما (حرر يجعله لاشيء): لاشيء خطأ تشغيل لا سقوط. المحلل جمع
+        هذه المواضع (program.freed_containers)، فما لا يُحرَّر أبداً لا فحص عليه.
+        """
+        if self._null_compare or not (isinstance(vtype, tuple) and vtype[0] in ("list", "dict")):
+            return val
+        freed = getattr(getattr(self, "program", None), "freed_containers", None)
+        if freed is not None and key not in freed:
+            return val
+        b = self.builder
+        self.emit_runtime_error_if(b.icmp_unsigned("==", val, ir.Constant(val.type, None)), node,
+                                   f"الحاوية '{label}' استُعملت بعد تحريرها (قيمتها لاشيء)")
+        return val
+
     def emit_bounds_check(self, idx_val, count_i64, node):
         if self._unchecked:
             return                      # بلا_فحص (داخل منطقة خطر): الفهرس على عاتق كاتبه
@@ -2823,6 +2839,8 @@ class CodeGenerator:
                 self.emit_runtime_error_if(
                     is_null, node, f"المتغير '{node.name}' استُخدم قبل إسناد قيمة له",
                 )
+            elif getattr(node, "sem_module", None) is None:
+                val = self.check_freed_container(val, vtype, ("var", node.name), node, node.name)
             return val, vtype
 
         elif isinstance(node, (FuncCallNode, StructInitNode)):
@@ -2902,7 +2920,8 @@ class CodeGenerator:
             slot, slot_type = self.index_slot(*located, node)
             if (isinstance(located[1], tuple) and located[1][0] in ("ptr", "slice")) or is_sized(slot_type):
                 return self.load_element(slot, slot_type)
-            return self.value_from_slot(slot, slot_type), slot_type
+            val = self.check_freed_container(self.value_from_slot(slot, slot_type), slot_type, ("elem",), node, "عنصر")
+            return val, slot_type
 
         elif isinstance(node, UncheckedNode):
             saved, self._unchecked = self._unchecked, True
@@ -2915,7 +2934,9 @@ class CodeGenerator:
             slot, slot_type = self.eval_slot(node)
             if is_sized(slot_type):
                 return self.load_element(slot, slot_type)       # حقل بحجم ثابت: يُمدَّد إلى عدد أو كسر
-            return self.value_from_slot(slot, slot_type), slot_type
+            val = self.check_freed_container(self.value_from_slot(slot, slot_type), slot_type,
+                                             ("field", node.field_name), node, node.field_name)
+            return val, slot_type
 
         elif isinstance(node, UnaryOpNode):
             val, vtype = self.eval_expr(node.expr)
@@ -2950,6 +2971,13 @@ class CodeGenerator:
                 l_val, l_type = self.eval_expr(node.left)
                 r_val, r_type = self.eval_expr(node.right)
                 return self.apply_bin_op(l_val, l_type, r_val, r_type, node.op, node)
+            if node.op in ("==", "!=") and (isinstance(node.left, NoneNode) or isinstance(node.right, NoneNode)):
+                # المقارنة بلاشيء هي الفحص نفسه: حاوية حُرّرت تُقارن ولا تُعد استعمالاً بعد التحرير
+                saved, self._null_compare = self._null_compare, True
+                try:
+                    return compute()
+                finally:
+                    self._null_compare = saved
             if node.op in ("==", "!=", "<", ">", "<=", ">="):
                 return self.with_temps((node.left, node.right), node, compute)
             return compute()
