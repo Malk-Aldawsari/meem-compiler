@@ -92,6 +92,9 @@ def _c(cg, name):
         "strstr": ir.FunctionType(I8P, [I8P, I8P]),
         "strcpy": ir.FunctionType(I8P, [I8P, I8P]),
         "memcpy": ir.FunctionType(I8P, [I8P, I8P, I64]),
+        "memmem": ir.FunctionType(I8P, [I8P, I64, I8P, I64]),
+        "memcmp": ir.FunctionType(I32, [I8P, I8P, I64]),
+        "malloc": ir.FunctionType(I8P, [I64]),
     }
     return cg.extern(name, types[name])
 
@@ -191,16 +194,42 @@ def fresh_str(b, text):
 
 def _build_str_cstr(cg):
     """
-    نص C منتهٍ بصفر لقيمة نص: بايتاتها نفسها إن تلاها صفر (النص الحرفيّ، والمخزن الذي ينتهي فيه)، وإلا نسخة.
-    قراءة البايت بعد الطول آمنة: كل نص بايتاته في نص حرفيّ أو مخزن نص أو نص C، وكلها تنتهي بصفر بعد ما يُرى منها.
+    نص C منتهٍ بصفر لقيمة نص، **مؤقت**: بايتاتها نفسها إن تلاها صفر (النص الحرفيّ، والمخزن الذي ينتهي فيه)، وإلا
+    نسخة بـ malloc يحررها المستدعي بـ free حين يختلف الناتج عن البايتات (0.10: لا نسخة تبقى). لا يستعمله إلا ما يسلّم
+    النص إلى C (خارجي، وتحويل الأرقام بـ sscanf، ورسالة المفتاح الغائب). قراءة البايت بعد الطول آمنة: كل نص بايتاته
+    في نص حرفيّ أو مخزن نص أو نص C، وكلها تنتهي بصفر بعد ما يُرى منها.
     """
     f = FnBuilder(cg, "_str_cstr", I8P, [I8P, I64])
     b = f.b
     data, n = f.args
     f.if_(b.icmp_unsigned("==", data, ir.Constant(I8P, None)), lambda: b.ret(data))
     f.if_(b.icmp_unsigned("==", b.load(b.gep(data, [n])), I8(0)), lambda: b.ret(data))
-    b.ret(_copy_bytes(cg, b, data, n))
+    out = b.call(cg.malloc_fn, [b.add(n, I64(1))])
+    f.if_(b.icmp_unsigned("==", out, ir.Constant(I8P, None)), lambda: _out_of_memory(cg, b))
+    b.call(_c(cg, "memcpy"), [out, data, n])
+    b.store(I8(0), b.gep(out, [n]))
+    b.ret(out)
     return f.fn
+
+
+def _build_str_cmp(cg):
+    """ترتيب نصين بايتاتهما وطولاهما (ترتيب نقاط الترميز): سالب أو صفر أو موجب كـ strcmp، بلا صفر منهٍ."""
+    f = FnBuilder(cg, "_str_cmp", I32, [I8P, I64, I8P, I64])
+    b = f.b
+    a, an, c, cn = f.args
+    shorter = b.select(b.icmp_unsigned("<", an, cn), an, cn)
+    f.if_(b.icmp_unsigned("!=", shorter, I64(0)), lambda: _ret_if_nonzero(b, b.call(_c(cg, "memcmp"), [a, c, shorter])))
+    b.ret(b.select(b.icmp_unsigned("<", an, cn), I32(-1), b.select(b.icmp_unsigned(">", an, cn), I32(1), I32(0))))
+    return f.fn
+
+
+def _ret_if_nonzero(b, value):
+    fn = b.block.function
+    ret_bb, go_bb = fn.append_basic_block("cmp_ret"), fn.append_basic_block("cmp_go")
+    b.cbranch(b.icmp_signed("!=", value, I32(0)), ret_bb, go_bb)
+    b.position_at_end(ret_bb)
+    b.ret(value)
+    b.position_at_end(go_bb)
 
 
 def _build_str_freeze(cg):
@@ -662,10 +691,10 @@ def _build_utf8_char_len(cg):
 
 
 def _build_utf8_len(cg):
-    """طول النص بعدد الأحرف (نقاط الترميز) لا البايتات."""
-    f = FnBuilder(cg, "_utf8_len", I64, [I8P])
+    """طول النص بعدد الأحرف (نقاط الترميز) لا البايتات، لـ n بايتاً (0.10: بالطول لا بالصفر المنهي)."""
+    f = FnBuilder(cg, "_utf8_len", I64, [I8P, I64])
     b = f.b
-    s = f.args[0]
+    s, n = f.args
     i_slot = f.var(I64, I64(0))
     n_slot = f.var(I64, I64(0))
 
@@ -674,16 +703,16 @@ def _build_utf8_len(cg):
         b.store(b.add(i, b.call(cg.runtime("utf8_char_len"), [b.gep(s, [i])])), i_slot)
         b.store(b.add(b.load(n_slot), I64(1)), n_slot)
 
-    f.while_(lambda: b.icmp_unsigned("!=", b.load(b.gep(s, [b.load(i_slot)])), I8(0)), body)
+    f.while_(lambda: b.icmp_signed("<", b.load(i_slot), n), body)
     b.ret(b.load(n_slot))
     return f.fn
 
 
 def _build_utf8_offset(cg):
-    """إزاحة البايت لبداية الحرف رقم n (أو طول النص بالبايتات إن كان n خارج النص)."""
-    f = FnBuilder(cg, "_utf8_offset", I64, [I8P, I64])
+    """إزاحة البايت لبداية الحرف رقم n في نص من size بايتاً (أو size إن كان n خارج النص)."""
+    f = FnBuilder(cg, "_utf8_offset", I64, [I8P, I64, I64])
     b = f.b
-    s, n = f.args
+    s, size, n = f.args
     i_slot = f.var(I64, I64(0))
     c_slot = f.var(I64, I64(0))
 
@@ -693,8 +722,9 @@ def _build_utf8_offset(cg):
         b.store(b.add(b.load(c_slot), I64(1)), c_slot)
         b.store(b.add(i, b.call(cg.runtime("utf8_char_len"), [b.gep(s, [i])])), i_slot)
 
-    f.while_(lambda: b.icmp_unsigned("!=", b.load(b.gep(s, [b.load(i_slot)])), I8(0)), body)
-    b.ret(b.load(i_slot))
+    f.while_(lambda: b.icmp_signed("<", b.load(i_slot), size), body)
+    i = b.load(i_slot)
+    b.ret(b.select(b.icmp_signed(">", i, size), size, i))
     return f.fn
 
 
@@ -724,43 +754,42 @@ def _build_utf8_decode(cg):
 
 def _build_str_char_at(cg):
     """الحرف رقم idx (الفهرس مفحوص الحدود قبل الاستدعاء)."""
-    f = FnBuilder(cg, "_str_char_at", I32, [I8P, I64])
+    f = FnBuilder(cg, "_str_char_at", I32, [I8P, I64, I64])
     b = f.b
-    s, idx = f.args
-    offset = b.call(cg.runtime("utf8_offset"), [s, idx])
+    s, size, idx = f.args
+    offset = b.call(cg.runtime("utf8_offset"), [s, size, idx])
     b.ret(b.call(cg.runtime("utf8_decode"), [b.gep(s, [offset])]))
     return f.fn
 
 
 def _build_str_slice(cg):
     """الأحرف من start إلى ما قبل end؛ الحدود الخارجة عن النص تُقصّ إلى أطرافه."""
-    f = FnBuilder(cg, "_str_slice", I8P, [I8P, I64, I64])
+    f = FnBuilder(cg, "_str_slice", I8P, [I8P, I64, I64, I64])
     b = f.b
-    s, start, end = f.args
+    s, size, start, end = f.args
     start = b.select(b.icmp_signed("<", start, I64(0)), I64(0), start)
     end = b.select(b.icmp_signed("<", end, I64(0)), I64(0), end)
     offset_fn = cg.runtime("utf8_offset")
-    lo = b.call(offset_fn, [s, start])
-    hi = b.call(offset_fn, [s, end])
+    lo = b.call(offset_fn, [s, size, start])
+    hi = b.call(offset_fn, [s, size, end])
     hi = b.select(b.icmp_signed("<", hi, lo), lo, hi)
     b.ret(_copy_bytes(cg, b, b.gep(s, [lo]), b.sub(hi, lo)))
     return f.fn
 
 
 def _build_str_replace(cg):
-    """يستبدل كل ظهور لـ old بـ new (old غير فارغ: مفحوص قبل الاستدعاء)."""
-    f = FnBuilder(cg, "_str_replace", I8P, [I8P, I8P, I8P])
+    """يستبدل كل ظهور لـ old بـ new (old غير فارغ: مفحوص قبل الاستدعاء)؛ الثلاثة بايتات وأطوال (memmem)."""
+    f = FnBuilder(cg, "_str_replace", I8P, [I8P, I64, I8P, I64, I8P, I64])
     b = f.b
-    s, old, new = f.args
-    strlen, strstr, memcpy = _c(cg, "strlen"), _c(cg, "strstr"), _c(cg, "memcpy")
-    old_len = b.call(strlen, [old])
-    new_len = b.call(strlen, [new])
+    s, size, old, old_len, new, new_len = f.args
+    memmem, memcpy = _c(cg, "memmem"), _c(cg, "memcpy")
+    end = b.gep(s, [size])
     count = f.var(I64, I64(0))
     pos = f.var(I8P, s)
     hit = f.var(I8P, ir.Constant(I8P, None))
 
     def find_next():
-        found = b.call(strstr, [b.load(pos), old])
+        found = b.call(memmem, [b.load(pos), _ptr_diff(b, end, b.load(pos)), old, old_len])
         b.store(found, hit)
         return b.icmp_unsigned("!=", found, ir.Constant(I8P, None))
 
@@ -771,7 +800,7 @@ def _build_str_replace(cg):
     f.while_(find_next, count_body)
 
     n = b.load(count)
-    total = b.sub(b.add(b.call(strlen, [s]), b.mul(n, new_len)), b.mul(n, old_len))
+    total = b.sub(b.add(size, b.mul(n, new_len)), b.mul(n, old_len))
     buf = b.call(cg.runtime("str_alloc"), [total])
     out = f.var(I8P, buf)
     b.store(s, pos)
@@ -785,25 +814,25 @@ def _build_str_replace(cg):
         b.store(b.gep(b.load(hit), [old_len]), pos)
 
     f.while_(find_next, copy_body)
-    b.call(_c(cg, "strcpy"), [b.load(out), b.load(pos)])
+    b.call(memcpy, [b.load(out), b.load(pos), _ptr_diff(b, end, b.load(pos))])
     b.ret(buf)
     return f.fn
 
 
 def _build_str_split(cg):
-    """يقسّم النص عند كل ظهور للفاصل إلى قائمة نصوص (الفاصل غير فارغ: مفحوص قبل الاستدعاء)."""
+    """يقسّم النص عند كل ظهور للفاصل إلى قائمة نصوص (الفاصل غير فارغ: مفحوص قبل الاستدعاء)؛ بالأطوال (memmem)."""
     list_ty = get_llvm_type(("list", "str"))
-    f = FnBuilder(cg, "_str_split", list_ty, [I8P, I8P])
+    f = FnBuilder(cg, "_str_split", list_ty, [I8P, I64, I8P, I64])
     b = f.b
-    s, sep = f.args
-    strstr = _c(cg, "strstr")
-    sep_len = b.call(_c(cg, "strlen"), [sep])
+    s, size, sep, sep_len = f.args
+    memmem = _c(cg, "memmem")
+    end = b.gep(s, [size])
     result, _ = emit_new_list(cg, b, STR_TYPE, I32(4))
     pos = f.var(I8P, s)
     hit = f.var(I8P, ir.Constant(I8P, None))
 
     def find_next():
-        found = b.call(strstr, [b.load(pos), sep])
+        found = b.call(memmem, [b.load(pos), _ptr_diff(b, end, b.load(pos)), sep, sep_len])
         b.store(found, hit)
         return b.icmp_unsigned("!=", found, ir.Constant(I8P, None))
 
@@ -813,7 +842,8 @@ def _build_str_split(cg):
         b.store(b.gep(b.load(hit), [sep_len]), pos)
 
     f.while_(find_next, body)
-    emit_list_push(cg, b, f.fn, result, fresh_str(b, b.call(cg.runtime("str_from_c"), [b.load(pos)])), STR_TYPE)
+    last = _copy_bytes(cg, b, b.load(pos), _ptr_diff(b, end, b.load(pos)))
+    emit_list_push(cg, b, f.fn, result, fresh_str(b, last), STR_TYPE)
     b.ret(result)
     return f.fn
 
@@ -821,13 +851,12 @@ def _build_str_split(cg):
 def _build_str_join(cg):
     """يدمج عناصر قائمة نصوص في نص واحد يفصل بينها الفاصل."""
     list_ty = get_llvm_type(("list", "str"))
-    f = FnBuilder(cg, "_str_join", I8P, [list_ty, I8P])
+    f = FnBuilder(cg, "_str_join", I8P, [list_ty, I8P, I64])
     b = f.b
-    lst, sep = f.args
-    strlen, memcpy = _c(cg, "strlen"), _c(cg, "memcpy")
+    lst, sep, sep_len = f.args
+    memcpy = _c(cg, "memcpy")
     data = b.load(b.gep(lst, [I32(0), I32(0)]))
     count = b.zext(b.load(b.gep(lst, [I32(0), I32(1)])), I64)
-    sep_len = b.call(strlen, [sep])
 
     total = f.var(I64, I64(0))
     # العنصر لاشيء يُدمج «لاشيء» كما في الدمج بـ +
@@ -861,10 +890,11 @@ def _build_str_join(cg):
 
 def _build_case_fn(name, first, last, delta):
     def build(cg):
-        """نسخة من النص بتحويل الحروف اللاتينية (ASCII) فقط؛ بقية الأحرف كما هي."""
-        f = FnBuilder(cg, name, I8P, [I8P])
+        """نسخة من النص (n بايتاً) بتحويل الحروف اللاتينية (ASCII) فقط؛ بقية الأحرف كما هي."""
+        f = FnBuilder(cg, name, I8P, [I8P, I64])
         b = f.b
-        buf = b.call(cg.runtime("str_from_c"), [f.args[0]])
+        n = f.args[1]
+        buf = _copy_bytes(cg, b, f.args[0], n)
         i_slot = f.var(I64, I64(0))
 
         def cell():
@@ -877,7 +907,7 @@ def _build_case_fn(name, first, last, delta):
             b.store(b.select(in_range, b.add(ch, I8(delta)), ch), cell())
             b.store(b.add(b.load(i_slot), I64(1)), i_slot)
 
-        f.while_(lambda: b.icmp_unsigned("!=", b.load(cell()), I8(0)), body)
+        f.while_(lambda: b.icmp_signed("<", b.load(i_slot), n), body)
         b.ret(buf)
         return f.fn
     return build
@@ -1038,19 +1068,21 @@ def _build_parse_int(cg):
 
 def _build_latin_digits(cg):
     """
-    نسخة من النص وقد صارت أرقامه الهندية (٠–٩، بايتا UTF-8: D9 A0..A9) أرقاماً غربية والفاصلة العشرية
-    العربية (٫) نقطة، للتحويل إلى عدد أو كسر. النص بلا أرقام هندية يُرجَع كما هو دون نسخ.
+    نص C منتهٍ بصفر من size بايتاً، وقد صارت أرقامه الهندية (٠–٩، بايتا UTF-8: D9 A0..A9) أرقاماً غربية والفاصلة
+    العربية (٫) نقطة، للتحويل إلى عدد أو كسر. النص بلا أرقام هندية تتلوه صفر يُرجَع كما هو؛ وإلا نسخة بـ malloc
+    يحررها المستدعي حين تختلف عن s (0.10: والعرض الذي لا يتلوه صفر يُنسخ هنا ويُحرَّر، لا في str_cstr).
     """
-    f = FnBuilder(cg, "_latin_digits", I8P, [I8P])
+    f = FnBuilder(cg, "_latin_digits", I8P, [I8P, I64])
     b = f.b
-    s = f.args[0]
+    s, size = f.args
     i_slot = f.var(I64, I64(0))
     found = f.var(ir.IntType(1), ir.IntType(1)(0))
 
     def is_digit_at(i):
         """رقم هندي (D9 A0..A9) أو الفاصلة العشرية العربية ٫ (D9 AB)."""
-        lead = b.icmp_unsigned("==", b.load(b.gep(s, [i])), I8(0xD9))
-        # البايت التالي مقروء دائماً: s[i] ليس الصفر المنهي
+        lead = b.and_(b.icmp_unsigned("==", b.load(b.gep(s, [i])), I8(0xD9)),
+                      b.icmp_signed("<", b.add(i, I64(1)), size))
+        # البايت التالي مقروء دائماً (داخل النص أو صفره المنهي)
         second = b.load(b.gep(s, [b.add(i, I64(1))]))
         in_range = b.and_(b.icmp_unsigned(">=", second, I8(0xA0)), b.icmp_unsigned("<=", second, I8(0xAB)))
         return b.and_(lead, b.and_(in_range, b.icmp_unsigned("!=", second, I8(0xAA))))
@@ -1060,10 +1092,12 @@ def _build_latin_digits(cg):
         f.if_(is_digit_at(i), lambda: b.store(ir.IntType(1)(1), found))
         b.store(b.add(i, I64(1)), i_slot)
 
-    f.while_(lambda: b.icmp_unsigned("!=", b.load(b.gep(s, [b.load(i_slot)])), I8(0)), scan)
-    f.if_(b.not_(b.load(found)), lambda: b.ret(s))
+    f.while_(lambda: b.icmp_signed("<", b.load(i_slot), size), scan)
+    ends = b.icmp_unsigned("==", b.load(b.gep(s, [size])), I8(0))
+    f.if_(b.and_(b.not_(b.load(found)), ends), lambda: b.ret(s))
 
-    out = b.call(cg.malloc_fn, [b.add(b.load(i_slot), I64(1))])
+    out = b.call(cg.malloc_fn, [b.add(size, I64(1))])
+    f.if_(b.icmp_unsigned("==", out, ir.Constant(I8P, None)), lambda: _out_of_memory(cg, b))
     j_slot = f.var(I64, I64(0))
     b.store(I64(0), i_slot)
 
@@ -1086,7 +1120,7 @@ def _build_latin_digits(cg):
         b.position_at_end(next_bb)
         b.store(b.add(j, I64(1)), j_slot)
 
-    f.while_(lambda: b.icmp_unsigned("!=", b.load(b.gep(s, [b.load(i_slot)])), I8(0)), copy)
+    f.while_(lambda: b.icmp_signed("<", b.load(i_slot), size), copy)
     b.store(I8(0), b.gep(out, [b.load(j_slot)]))
     b.ret(out)
     return f.fn
@@ -1135,6 +1169,7 @@ RUNTIME_BUILDERS = {
     "mem_free": _build_mem_free,
     "str_alloc": _build_str_alloc,
     "str_cstr": _build_str_cstr,
+    "str_cmp": _build_str_cmp,
     "str_append": _build_str_append,
     "str_foreign": _build_str_freeze,
     "str_from_c": _build_str_from_c,

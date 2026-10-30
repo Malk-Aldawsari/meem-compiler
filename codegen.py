@@ -570,22 +570,29 @@ class CodeGenerator:
 
     def require_str(self, val, node):
         """
-        النص لاشيء لا يصلح لدوال النصوص والمقارنة: خطأ تشغيل بدل الانهيار. يرجع نص C منتهياً بصفر (i8*) لدوال
-        وقت التشغيل التي تعمل على نصوص C (str_cstr: بايتات النص نفسها في الغالب، أو نسخة).
+        النص لاشيء لا يصلح لدوال النصوص والمقارنة: خطأ تشغيل بدل الانهيار. يرجع (البايتات، طولها): دوال وقت التشغيل
+        تعمل بالطول لا بالصفر المنهي (0.10)، فالعرض (جزء، قص_الفراغات...) لا يُنسخ.
         """
-        is_null = self.builder.icmp_unsigned("==", self.builder.extract_value(val, 0), ir.Constant(I8P, None))
+        data = self.builder.extract_value(val, 0)
+        is_null = self.builder.icmp_unsigned("==", data, ir.Constant(I8P, None))
         self.emit_runtime_error_if(
             is_null, node, "لا يمكن استخدام نص قيمته لاشيء هنا (تحقق منه أولاً: س != لاشيء)",
         )
-        return self.str_cstr(val)
+        return self.builder.extract_value(val, 0), self.builder.extract_value(val, 1)
 
     # ---------------------------------------------------------------- قيمة النص (0.7.0)
     STR_NULL = ir.Constant(STR_TYPE, None)          # النص لاشيء: { لاشيء، 0، لاشيء }
 
     def str_cstr(self, val, b=None):
-        """نص C لقيمة نص (لاشيء يبقى مؤشراً فارغاً)."""
+        """نص C مؤقت لقيمة نص (لاشيء يبقى مؤشراً فارغاً): البايتات نفسها أو نسخة يحررها المستدعي بـ free_cstr."""
         b = b or self.builder
         return b.call(self.runtime("str_cstr"), [b.extract_value(val, 0), b.extract_value(val, 1)])
+
+    def free_cstr(self, cstr, val, b=None):
+        """يعيد نسخة str_cstr إن كانت نسخة (تختلف عن بايتات النص)."""
+        b = b or self.builder
+        with b.if_then(b.icmp_unsigned("!=", cstr, b.extract_value(val, 0))):
+            b.call(self.extern("free", ir.FunctionType(VOID, [I8P])), [cstr])
 
     def fresh_str(self, text, b=None):
         """قيمة النص لبايتات مخزن جديد رجعت من _str_alloc (أو دالة تبني عليها)؛ المؤشر الفارغ يصير لاشيء."""
@@ -1489,10 +1496,11 @@ class CodeGenerator:
         وخطأ.خارج_المدى لرقم لا يتسع. النص لاشيء خطأ برمجة: خطأ تشغيل.
         """
         invalid, out_of_range = I32(lang_types.error_code("صيغة_خاطئة")), I32(lang_types.error_code("خارج_المدى"))
-        text = self.require_str(str_val, node)
+        text, size = self.require_str(str_val, node)
         b = self.builder
-        # الأرقام الهندية (٠–٩) تُقبل كالغربية؛ رسائل الخطأ تعرض النص كما كتبه صاحبه
-        digits = b.call(self.runtime("latin_digits"), [text])
+        # الأرقام الهندية (٠–٩) تُقبل كالغربية؛ رسائل الخطأ تعرض النص كما كتبه صاحبه. الناتج نص C منتهٍ بصفر:
+        # البايتات نفسها، أو نسخة تُعاد بعد القراءة (العرض الذي لا يتلوه صفر)
+        digits = b.call(self.runtime("latin_digits"), [text, size])
 
         def free_digits():
             # النسخة ذات الأرقام الغربية مخزن داخلي (ليست قيمة في اللغة): تُعاد فور قراءتها
@@ -1583,6 +1591,7 @@ class CodeGenerator:
 
     def emit_missing_key_error(self, missing, key, key_t, node):
         if key_t == "str":
+            # النسخة (إن لزمت) لا تُعاد: الخطأ ينهي البرنامج
             self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", lambda: [self.str_cstr(key)])
         elif key_t == "int":
             self.emit_runtime_error_if(missing, node, "المفتاح %lld غير موجود في القاموس", [key])
@@ -1646,10 +1655,10 @@ class CodeGenerator:
 
         if left_type == "str" and right_type == "str" and op in ("==", "!=", "<", ">", "<=", ">="):
             # الترتيب بترتيب بايتات UTF-8، وهو ترتيب نقاط الترميز نفسه (لا ترتيب معجمي عربي)
-            left_text = self.require_str(left_val, node)
-            right_text = self.require_str(right_val, node)
+            left_text, left_len = self.require_str(left_val, node)
+            right_text, right_len = self.require_str(right_val, node)
             b = self.builder
-            cmp_res = b.call(self.strcmp, [left_text, right_text])
+            cmp_res = b.call(self.runtime("str_cmp"), [left_text, left_len, right_text, right_len])
             return b.icmp_signed(op, cmp_res, I32(0), name="strcmp_tmp"), "bool"
 
         if left_type == right_type and (left_type == "error" or lang_types.is_enum(left_type)) \
@@ -1820,6 +1829,7 @@ class CodeGenerator:
         shown = display_names(f"'{node.name}'").strip("'")
         b = self.builder
         args = []
+        temps = []                      # نصوص C مؤقتة تُعاد بعد رجوع C
         evaluated = self.eval_all(node.args)
         for (val, vtype), spec, lang_type in zip(evaluated, signature["params"], signature["param_types"]):
             val = self.coerce(val, vtype, lang_type, node)
@@ -1851,10 +1861,13 @@ class CodeGenerator:
             if kind == "str":
                 # C قد تحتفظ بعنوان البايتات: مخزن النص لا يُلحق به في مكانه بعد اليوم
                 self.builder.call(self.runtime("str_foreign"), [val])
-            if kind == "str" and not spec.get("nullable"):
-                val = self.require_str(val, node)
-            elif kind == "str":
-                val = self.str_cstr(val)            # لاشيء يُمرَّر مؤشراً فارغاً
+            if kind == "str":
+                if not spec.get("nullable"):
+                    self.require_str(val, node)
+                # نص C مؤقت (لاشيء يُمرَّر مؤشراً فارغاً): نسخة إن لم يتلُ البايتاتِ صفرٌ، تُعاد بعد رجوع C
+                cstr = self.str_cstr(val)
+                temps.append((cstr, val))
+                val = cstr
             args.append(val)
 
         ret = signature["ret"]
@@ -1870,6 +1883,9 @@ class CodeGenerator:
             callee = b.bitcast(declared, fn_type.as_pointer())
         self.extern_uses.setdefault((fnode.c_name, fnode.library), (fnode, self.source_code, self.file_label))
         result = b.call(callee, args)
+        for cstr, text in temps:
+            self.free_cstr(cstr, text)
+        b = self.builder
 
         kind = ret["c"]
         ret_type = signature["ret_type"]
@@ -2655,13 +2671,13 @@ class CodeGenerator:
         """نص[ف]: الحرف رقم ف (بعدد الأحرف لا البايتات) كقيمة 'رمز' في موضع مؤقت."""
         if idx_type != "int":
             raise self.error(f"فهرس النص يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
-        text = self.require_str(str_val, node)
+        text, size = self.require_str(str_val, node)
         b = self.builder
-        length = b.call(self.get_utf8_len_fn(), [text])
+        length = b.call(self.get_utf8_len_fn(), [text, size])
         bad = b.or_(b.icmp_signed("<", idx_val, I64(0)), b.icmp_signed(">=", idx_val, length))
         self.emit_runtime_error_if(bad, node, "الفهرس %lld خارج حدود النص (الطول %lld)", [idx_val, length])
         slot = self.alloca(I32, name="str_char")
-        self.builder.store(self.builder.call(self.runtime("str_char_at"), [text, idx_val]), slot)
+        self.builder.store(self.builder.call(self.runtime("str_char_at"), [text, size, idx_val]), slot)
         return slot, "char"
 
     def eval_logical(self, node):
@@ -3853,7 +3869,7 @@ class CodeGenerator:
 
     def execute_string_loop(self, node, str_val):
         """لكل ح في نص: يمر على حروف النص (نقاط ترميز) مرة واحدة، بموضع بايت يتقدم حرفاً حرفاً."""
-        text = self.require_str(str_val, node.iterable_expr)
+        text, size = self.require_str(str_val, node.iterable_expr)
         b = self.builder
         pos = self.alloca(I64, name="str_pos")
         b.store(I64(0), pos)
@@ -3870,7 +3886,7 @@ class CodeGenerator:
 
         b.position_at_end(cond_bb)
         at = b.gep(text, [b.load(pos)])
-        b.cbranch(b.icmp_unsigned("==", b.load(at), I8(0)), after_bb, body_bb)
+        b.cbranch(b.icmp_signed(">=", b.load(pos), size), after_bb, body_bb)
 
         b.position_at_end(body_bb)
         b.store(b.call(self.runtime("utf8_decode"), [at]), item_alloc)

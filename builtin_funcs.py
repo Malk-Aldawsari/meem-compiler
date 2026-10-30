@@ -157,8 +157,8 @@ class Length(Builtin):
         b = cg.builder
         arg_val, arg_type = cg.eval_expr(node.args[0])
         if arg_type == "str":
-            text = cg.require_str(arg_val, node.args[0])
-            return cg.builder.call(cg.get_utf8_len_fn(), [text]), "int"
+            text, size = cg.require_str(arg_val, node.args[0])
+            return cg.builder.call(cg.get_utf8_len_fn(), [text, size]), "int"
         if isinstance(arg_type, tuple):
             kind = arg_type[0]
             if kind == "array":
@@ -711,14 +711,14 @@ def freed_container_key(target, is_deref):
 
 
 def _eval_strings(cg, node, count):
-    """يقيّم أول count وسائط كنصوص؛ النص لاشيء خطأ تشغيل عربي (لا انهيار في دوال C)."""
+    """يقيّم أول count وسائط كنصوص: (البايتات، الطول) لكل منها؛ النص لاشيء خطأ تشغيل عربي (لا انهيار)."""
     values = cg.eval_all(node.args[:count])
     return [cg.require_str(val, arg) for (val, _), arg in zip(values, node.args)]
 
 
 def _emit_not_empty(cg, text, node, message):
     b = cg.builder
-    is_empty = b.icmp_unsigned("==", b.load(text), I8(0))
+    is_empty = b.icmp_unsigned("==", text[1], I64(0))
     cg.emit_runtime_error_if(is_empty, node, message)
 
 
@@ -739,14 +739,14 @@ class Slice(Builtin):
             _require(an, node, position, t, "int", "عدداً صحيحاً")
 
     def emit(self, cg, node):
-        text = _eval_strings(cg, node, 1)[0]
+        text, size = _eval_strings(cg, node, 1)[0]
         start, _ = cg.eval_expr(node.args[1])
         if len(cg.value_args(node)) == 3:
             end, _ = cg.eval_expr(node.args[2])
         else:
             end = I64(2**63 - 1)        # حتى نهاية النص
         return cg.with_string_allocator(node, lambda: cg.fresh_str(
-            cg.builder.call(cg.runtime("str_slice"), [text, start, end]))), "str"
+            cg.builder.call(cg.runtime("str_slice"), [text, size, start, end]))), "str"
 
 
 @register
@@ -769,7 +769,7 @@ class Split(Builtin):
         text, sep = _eval_strings(cg, node, 2)
         _emit_not_empty(cg, sep, node.args[1], "فاصل 'تقسيم' لا يمكن أن يكون نصاً فارغاً")
         # القطع من المخصص (والقائمة نفسها من الافتراضي حتى ترحيل القوائم)
-        return cg.with_string_allocator(node, lambda: cg.builder.call(cg.runtime("str_split"), [text, sep])), \
+        return cg.with_string_allocator(node, lambda: cg.builder.call(cg.runtime("str_split"), [*text, *sep])), \
             ("list", "str")
 
 
@@ -801,7 +801,7 @@ class Join(Builtin):
         items, _ = cg.eval_expr(node.args[0])
         sep = cg.require_str(cg.eval_expr(node.args[1])[0], node.args[1])
         return cg.with_string_allocator(node, lambda: cg.fresh_str(
-            cg.builder.call(cg.runtime("str_join"), [items, sep]))), "str"
+            cg.builder.call(cg.runtime("str_join"), [items, *sep]))), "str"
 
 
 @register
@@ -824,7 +824,7 @@ class Replace(Builtin):
         text, old, new = _eval_strings(cg, node, 3)
         _emit_not_empty(cg, old, node.args[1], "النص المطلوب استبداله في 'استبدال' لا يمكن أن يكون فارغاً")
         return cg.with_string_allocator(node, lambda: cg.fresh_str(
-            cg.builder.call(cg.runtime("str_replace"), [text, old, new]))), "str"
+            cg.builder.call(cg.runtime("str_replace"), [*text, *old, *new]))), "str"
 
 
 class _CaseConversion(Builtin):
@@ -840,7 +840,7 @@ class _CaseConversion(Builtin):
     def emit(self, cg, node):
         text = _eval_strings(cg, node, 1)[0]
         return cg.with_string_allocator(node, lambda: cg.fresh_str(
-            cg.builder.call(cg.runtime(self.runtime_name), [text]))), "str"
+            cg.builder.call(cg.runtime(self.runtime_name), [*text]))), "str"
 
 
 @register
@@ -900,15 +900,15 @@ class TextPart(Builtin):
 
     def emit(self, cg, node):
         value, _ = cg.eval_expr(node.args[0])
-        text = cg.require_str(value, node.args[0])
+        text, size = cg.require_str(value, node.args[0])
         start, _ = cg.eval_expr(node.args[1])
         end = cg.eval_expr(node.args[2])[0] if len(node.args) == 3 else I64(2**63 - 1)
         b = cg.builder
         # الحدود كما في قص: الخارجة عن النص تُقصّ إلى أطرافه
         start = b.select(b.icmp_signed("<", start, I64(0)), I64(0), start)
         end = b.select(b.icmp_signed("<", end, I64(0)), I64(0), end)
-        lo = b.call(cg.runtime("utf8_offset"), [text, start])
-        hi = b.call(cg.runtime("utf8_offset"), [text, end])
+        lo = b.call(cg.runtime("utf8_offset"), [text, size, start])
+        hi = b.call(cg.runtime("utf8_offset"), [text, size, end])
         hi = b.select(b.icmp_signed("<", hi, lo), lo, hi)
         # العرض على بايتات القيمة نفسها (لا على نسخة C إن وُجدت)، بمالكها: الإلحاق به في مكانه يصح إن انتهى حيث ينتهي
         data = b.extract_value(value, 0)

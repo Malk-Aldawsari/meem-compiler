@@ -26,7 +26,7 @@ import os
 from llvmlite import ir
 
 from .values import get_llvm_type, dict_header_type
-from .runtime_lib import FnBuilder, compile_fast, box_alloc, box_allocator, mem_alloc, mem_realloc
+from .runtime_lib import FnBuilder, compile_fast, box_alloc, box_allocator, mem_alloc, mem_realloc, _copy_bytes
 
 I1 = ir.IntType(1)
 I8 = ir.IntType(8)
@@ -412,7 +412,7 @@ def build_helpers(cg, key_t, val_t, tag):
             current = cg.string_allocator_global()
             outer = b.load(current)
             b.store(box_allocator(b, h), current)
-            key = cg.fresh_str(b.call(cg.runtime("str_dup"), [cg.str_cstr(key, b)]), b)
+            key = cg.fresh_str(_copy_bytes(cg, b, b.extract_value(key, 0), b.extract_value(key, 1)), b)
             b.store(outer, current)
         b.store(key, key_slot)
         b.store(val, val_slot)
