@@ -17,6 +17,9 @@ LANG_ROOT="$(cd "$REPO/.." && pwd)"
 PY="${PY:-$LANG_ROOT/.env/bin/python}"
 WORK="$(mkdir -p "$1" && cd "$1" && pwd)"
 ENGINE="${ENGINE:-podman}"
+# خيارات التشغيل (0.10.0: الكاشف افتراضي في التشغيل المباشر، وما يُفحص هنا دوال وقت التشغيل كما في الملف المبني بلا
+# كاشف؛ MEEM_FLAGS= فارغاً لفحص شيفرة الكاشف نفسها)
+MEEM_FLAGS="${MEEM_FLAGS---release}"
 mkdir -p "$WORK/ir"
 
 count=0
@@ -27,7 +30,7 @@ while IFS= read -r -d '' src; do
     { [ -e "$stem.args" ] || [ -e "$stem.in" ] || [ ! -e "$stem.out" ]; } && continue
     name="$(printf '%s' "$rel" | tr '/' '_')"
     name="${name%.م}"
-    (cd "$LANG_ROOT" && PYTHONDONTWRITEBYTECODE=1 "$PY" -m my_compiler "$src" --emit-ir="$WORK/ir/$name.ll" \
+    (cd "$LANG_ROOT" && PYTHONDONTWRITEBYTECODE=1 "$PY" -m my_compiler "$src" $MEEM_FLAGS --emit-ir="$WORK/ir/$name.ll" \
         < /dev/null > "$WORK/ir/$name.expected" 2> "$WORK/ir/$name.expected_err")
     echo $? > "$WORK/ir/$name.code"
     [ -s "$WORK/ir/$name.ll" ] || { rm -f "$WORK/ir/$name".*; continue; }

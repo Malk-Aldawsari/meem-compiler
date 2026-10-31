@@ -130,7 +130,7 @@ class Gen:
         self.seed = seed
         # معالجة الأخطاء والتعداد والمخصصات (0.8.0): مولّد مستقل أيضاً، فبرامج البذور القديمة كما هي إلى ما قبل هذا القسم
         self.er = random.Random(seed * 104729 + 3)
-        self.mem_bug = None         # "مزدوج" / "قراءة" / "كتابة": خطأ ذاكرة مزروع في آخر قسم المؤشرات
+        self.mem_bug = None         # "مزدوج" / "قراءة" / "كتابة" / "قائمة" / "قاموس" / "نص": خطأ ذاكرة مزروع
         self.vars = {"int": [], "float": [], "bool": [], "str": [], "list": [], "dict": [], "sdict": [],
                      "struct": [], "flist": [], "array": []}
         self.array_size = {}
@@ -984,7 +984,26 @@ class Gen:
             for v in state:
                 self.emit(0, f"اطبع({v})", f"out({v})")
             self.emit(0, f"اطبع({plist}, {head})", f"out({plist}, {head})")
-            if self.mem_bug:
+            if self.mem_bug in ("قائمة", "قاموس", "نص"):
+                # استعمال قائمة أو قاموس أو نص بعد تحريره عبر اسم آخر (0.10.0): غير معرَّف بلا كاشف، ويكشفه الكاشف
+                a, b2 = self.name("خا"), self.name("خب")
+                e, pe = self.int_e(1)
+                if self.mem_bug == "قائمة":
+                    self.emit(0, f"{a} = [{e}, 2]", f"{a} = [{pe}, 2]")
+                    use, kind = f"اطبع({b2}[0])", "استعمال_حاوية"
+                elif self.mem_bug == "قاموس":
+                    self.emit(0, f'{a} قاموس[نص, عدد] = {{"ك": {e}}}', f'{a} = {{"ك": {pe}}}')
+                    use, kind = f"اطبع(طول({b2}))", "استعمال_حاوية"
+                else:
+                    self.emit(0, f'{a} = دمج_نصوص("س", {e})', f'{a} = cat("س", {pe})')
+                    use, kind = f'اطبع({b2}, "!")', "استعمال_نص"
+                self.emit(0, f"{b2} = {a}", f"{b2} = {a}")
+                self.emit(0, f"اطبع({b2})", f"out({b2})")
+                self.emit(0, f"حرر({a})", f"{a} = None")
+                self.emit(0, 'اطبع("قبل خطأ الذاكرة")', 'out("قبل خطأ الذاكرة")')
+                self.emit(0, use, f'_mem_error.append("{kind}"); raise RuntimeErrorExit("{kind}")')
+                self.emit(0, 'اطبع("لا يُطبع")', 'out("لا يُطبع")')
+            elif self.mem_bug:
                 # خطأ ذاكرة عبر اسم آخر: غير معرَّف في الوضع العادي، ويكشفه --debug-mem دائماً
                 a, b2 = self.name("خا"), self.name("خب")
                 e, pe = self.int_e(1)
@@ -1137,7 +1156,8 @@ class Gen:
 def generate(seed, wrap=False, mem_bug=None):
     """
     يرجع (برنامج لغتنا، البرنامج المرجعي ببايثون) للبذرة. wrap: المرجع يلتف عند تجاوز الأعداد.
-    mem_bug ("مزدوج" / "قراءة" / "كتابة"): يزرع في آخر البرنامج خطأ ذاكرة عبر اسم آخر، للتشغيل بـ --debug-mem فقط.
+    mem_bug ("مزدوج" / "قراءة" / "كتابة" على خانة؛ "قائمة" / "قاموس" / "نص" منذ 0.10.0): يزرع في آخر البرنامج خطأ ذاكرة
+    عبر اسم آخر، للتشغيل بالكاشف فقط.
     """
     gen = Gen(seed)
     gen.mem_bug = mem_bug
