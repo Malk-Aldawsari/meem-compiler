@@ -57,8 +57,11 @@ MAX_CALL_DEPTH = 100000
 # حجم مكدس الخيط الذي يُنفَّذ فيه البرنامج (target_os)
 PROGRAM_STACK_BYTES = target_os.PROGRAM_STACK_BYTES
 INT64_MIN = -(2 ** 63)
-# فوق هذا العدد من الكتل الأساسية في البرنامج يُترجم بمستوى التحسين 0 (انظر compile_and_run)
+# فوق هذا العدد من الكتل الأساسية في البرنامج يُترجم بمستوى التحسين 0 (انظر compile_and_run): التشغيل المباشر ينتظر
+# صاحبه الترجمة قبل أن يبدأ. ولـ meem build عتبة أعلى (0.10.0): برنامج حقيقي من 3000 سطر نحو 11 ألف كتلة (O2 في 16 ث)،
+# ومن 6300 سطر 21 ألفاً (O2 في 32 ث، وO0 في 12 ث)؛ وملف 50 ألف سطر بـ O2 لم ينته في 900 ث (docs/performance.md)
 FAST_COMPILE_BLOCK_THRESHOLD = 5000
+BUILD_BLOCK_THRESHOLD = 25000
 
 
 # الشجرة المنوَّعة: المحلل الدلالي يعلّق على الشجرة كل نوع يُقرَّر (sem_type للتعبير، sem_var_type
@@ -4115,10 +4118,11 @@ class CodeGenerator:
         passes.run(backing_mod, binding.create_pass_builder(target_machine, tuning))
 
     def finish_module(self, emit_ir_path=None, triple=None, reloc="default", module_asm=None, optimize=0,
-                      native_cpu=False):
+                      native_cpu=False, codemodel="jitdefault", block_threshold=FAST_COMPILE_BLOCK_THRESHOLD):
         """
         يتحقق من IR المولَّد ويجهّزه للترجمة: يرجع (وحدة LLVM، آلة الهدف). triple: هدف غير هذا الجهاز
-        (للبناء المتقاطع)؛ reloc: نموذج إعادة التموضع ("pic" لملف كائني يُربط في ملف تنفيذي).
+        (للبناء المتقاطع)؛ reloc: نموذج إعادة التموضع ("pic" لملف كائني يُربط في ملف تنفيذي)؛ codemodel: نموذج
+        الشيفرة ("small" للملف الكائني منذ 0.10.0: نداءات وعناوين قريبة بلا GOT؛ والتشغيل المباشر يبقى على افتراضي llvmlite).
         """
         if triple:
             self.module.triple = triple
@@ -4148,16 +4152,16 @@ class CodeGenerator:
         # مفحوصة تضيف كتلتين). البرنامج الضخم جداً يُترجم بالمستوى 0 (أسرع ترجمةً بمراتب، وأبطأ
         # تنفيذاً بنحو النصف)، فلا ينتظر صاحبه ثواني طويلة قبل أن يبدأ برنامجه.
         block_count = sum(len(fn.blocks) for fn in self.module.functions)
-        opt_level = 0 if block_count > FAST_COMPILE_BLOCK_THRESHOLD else 2
+        opt_level = 0 if block_count > block_threshold else 2
         # -1: بلا تحسين IR (التضمين المعلَّم وحده)، للبرنامج الضخم
         ir_optimization = -1 if opt_level == 0 else optimize
         if native_cpu:
             # --cpu=native: تعليمات معالج هذا الجهاز (الملف قد لا يعمل على معالج أقدم)
             target_machine = target.create_target_machine(
                 opt=opt_level, reloc=reloc, cpu=binding.get_host_cpu_name(),
-                features=binding.get_host_cpu_features().flatten())
+                features=binding.get_host_cpu_features().flatten(), codemodel=codemodel)
         else:
-            target_machine = target.create_target_machine(opt=opt_level, reloc=reloc)
+            target_machine = target.create_target_machine(opt=opt_level, reloc=reloc, codemodel=codemodel)
         try:
             backing_mod = binding.parse_assembly(ir_text)
             # تخطيط بيانات الهدف (محاذاة i64 ثمانية في x86-64): بدونه يطوي المحسّن sizeof والإزاحات بتخطيط LLVM
@@ -4193,7 +4197,7 @@ class CodeGenerator:
         self.check_extern_symbols()             # الرمز المفقود خطأ ترجمة بموضعه في المصدر، لا خطأ ربط
         backing_mod, target_machine = self.finish_module(
             emit_ir_path, triple=chosen.get("triple"), reloc="pic", module_asm=chosen.get("module_asm"),
-            optimize=optimize, native_cpu=native_cpu)
+            optimize=optimize, native_cpu=native_cpu, codemodel="small", block_threshold=BUILD_BLOCK_THRESHOLD)
         with open(object_path, "wb") as f:
             f.write(target_machine.emit_object(backing_mod))
         return libraries, chosen
