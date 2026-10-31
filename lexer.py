@@ -213,6 +213,15 @@ def tokenize(code):
                 tokens.append(Token(TOKEN_CHAR, raw_content, line=line_num, column=col_num))
                 continue
 
+            if line[i:i + 3] == "...":
+                raise lex_error(
+                    "'...' (عدد وسائط متغير) غير مدعوم: لا دوال متغيرة الوسائط في ميم ولا في تصريح «خارجي»",
+                    line_num, col_num,
+                    hint="لطباعة قيم كثيرة: اطبع(ا, \" \", ب)؛ ولدالة C متغيرة الوسائط (printf): اكتب في C غلافاً بعدد "
+                         "ثابت من المعاملات وصرّح به",
+                    length=3,
+                )
+
             if i + 1 < n and line[i:i + 2] == REMOVED_CONCAT_OPERATOR:
                 raise lex_error(
                     "العامل '..' أُلغي من اللغة: استخدم \"+\" بين نصين، أو الفاصلة داخل اطبع",

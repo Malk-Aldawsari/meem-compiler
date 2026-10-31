@@ -78,6 +78,35 @@ _MISSING = object()
 C_RUNTIME_NAMES = ("c", "m")
 
 
+SYSTEM_LIBRARY_DIRS = ("/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu", "/lib64", "/usr/lib64", "/lib", "/usr/lib",
+                       "/usr/local/lib")
+
+
+def system_library_path(soname, ldconfig=("/sbin/ldconfig", "/usr/sbin/ldconfig", "/usr/bin/ldconfig")):
+    """
+    مسار مكتبة النظام المطلق لاسمها (libz.so.1): من فهرس ldconfig (ldconfig -p)، وإلا من مجلدات المكتبات المعتادة؛ أو
+    None. لا يُنظر في LD_LIBRARY_PATH: هو ما تضبطه الحزمة لمجلدها.
+    """
+    import subprocess
+    for tool in ldconfig:
+        if not os.path.exists(tool):
+            continue
+        try:
+            listing = subprocess.run([tool, "-p"], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            break
+        for line in listing.splitlines():
+            parts = line.strip().split(" => ")
+            if len(parts) == 2 and parts[0].split(" ")[0] == soname and "x86-64" in parts[0]:
+                return parts[1].strip()
+        break
+    for folder in SYSTEM_LIBRARY_DIRS:
+        path = os.path.join(folder, soname)
+        if os.path.exists(path):
+            return path
+    return None
+
+
 def c_library_candidates(name, platform, find_library):
     """
     ما يُجرَّب تحميله لاسم مكتبة في تصريح «خارجي»، بالترتيب. الاسم يُكتب بلا بادئة ولا امتداد ("m"، "sqlite3")
@@ -91,6 +120,12 @@ def c_library_candidates(name, platform, find_library):
         return [name]
     candidates = []
     found = find_library(name)
+    if found and platform.startswith("linux") and "/" not in found:
+        # الحزمة (PyInstaller) تضع مجلدها _internal في LD_LIBRARY_PATH، فاسم المكتبة وحده يحمّل نسختها هي (libz 1.2.11)
+        # لا نسخة النظام؛ والملف المبني يأخذ نسخة النظام. المسار المطلق من النظام أولاً يجعل التشغيلين سواء (0.10.0)
+        system = system_library_path(found)
+        if system:
+            candidates.append(system)
     if found:
         candidates.append(found)
     if platform.startswith("win"):
@@ -2648,7 +2683,7 @@ class CodeGenerator:
         whole = b.and_(b.icmp_unsigned("==", b.extract_value(text, 0), start),
                        b.icmp_unsigned("==", b.extract_value(text, 1), used))
         self.emit_runtime_error_if(b.not_(whole), node,
-                                   "تحرير جزء من نص: حرّر النص الذي يملأ مخزنه (لا جزءاً منه ولا نصاً أُلحق بعده)")
+                                   "تحرير جزء من نص: حرّر النص الذي يملأ مخزنه (لا جزءاً منه ولا نصاً أُلحق بعده)، أو أنه حُرّر من قبل عبر اسم آخر")
         b = self.builder
         if len(node.args) > 1 and not allocators.is_default_allocator(node.args[1]):
             allocator, _ = self.eval_expr(node.args[1])
