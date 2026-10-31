@@ -1970,6 +1970,7 @@ class CodeGenerator:
         import ctypes.util
         binding.load_library_permanently("")        # رموز العملية نفسها (مكتبة C وما حُمّل معها)
         loaded = {}
+        handles = {}        # مكتبة حُمّلت بمسار مطلق: رموزها منها هي (add_symbol)
         for (c_name, library), (fnode, source, file_label) in self.extern_uses.items():
             def fail(message, hint):
                 return CompilerError(
@@ -1982,6 +1983,8 @@ class CodeGenerator:
                     try:
                         binding.load_library_permanently(candidate)
                         loaded[library] = candidate
+                        if os.path.isabs(candidate):
+                            handles[library] = ctypes.CDLL(candidate)
                         break
                     except RuntimeError as e:
                         last_error = str(e).strip()
@@ -1996,6 +1999,15 @@ class CodeGenerator:
                         f"أو تعذّر تحميلها ({str(e).strip()})",
                         "اكتب اسم المكتبة بلا البادئة lib ولا الامتداد (مثل \"m\")، أو مسار ملفها كاملاً.",
                     ) from e
+            if library in handles:
+                # نسخة أخرى من المكتبة قد تكون في العملية قبلها (الحزمة: بايثون يحمّل libz من _internal)، والبحث العام
+                # يجد الأولى: الرمز يُثبَّت من المكتبة التي حُمّلت لهذا التصريح (0.10.0)
+                try:
+                    address = ctypes.cast(getattr(handles[library], c_name), ctypes.c_void_p).value
+                except AttributeError:
+                    address = None
+                if address:
+                    binding.add_symbol(c_name, address)
             if not binding.address_of_symbol(c_name):
                 where = f"المكتبة '{library}' ولا في مكتبة C" if library else "مكتبة C"
                 raise fail(
