@@ -26,7 +26,7 @@ PROJECT = os.path.dirname(ROOT)
 HANDBOOK = os.path.join(ROOT, "docs", "handbook")
 # حزمة الإصدار التي يُقارن بها كل مثال؛ MEEM_RELEASE لحزمة في غير dist/ (مثل حزمة الإصدار المفكوكة)
 RELEASE = os.environ.get("MEEM_RELEASE") or os.path.join(ROOT, "dist", "meem-linux-x86_64", "meem")
-RELEASE_VERSION = "0.9.1"
+RELEASE_VERSION = "0.10.0"
 PAIR = re.compile(r"```ميم\n(.*?)```\s*\n\s*```(الناتج|خطأ)\n(.*?)```", re.S)
 
 sys.path.insert(0, PROJECT)
