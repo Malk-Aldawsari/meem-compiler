@@ -220,6 +220,7 @@ class Frame:
         self.defer_depths = {}      # كتلة الخروج من الحلقة -> عدد إطارات خاتمه عند دخول جسمها
         self.exit_bb = None
         self.ret_slot = None
+        self.name = None            # اسم الدالة كما يراه المستخدم (لمنشأ الخطأ ومساره)؛ None للبرنامج الرئيسي
 
 
 # رمز خروج البرنامج عند خطأ تشغيل (قسمة على صفر، فهرس خارج الحدود، ...)؛ يطابق main.EXIT_RUNTIME_ERROR
@@ -2143,12 +2144,25 @@ class CodeGenerator:
             cache[enum] = fn
         return cache[enum]
 
+    def error_site(self, code, node):
+        """
+        موضع الخطأ في مساره (docs/design-0.11.md القسم 2.3): أول موضع منشؤه، في كل الأوضاع؛ وما بعده (جرّب يمرّره، أو
+        ارجع خ) خطوة في التتبّع في وضع التطوير وحده (الكاشف). على مسار الفشل وحده.
+        """
+        from . import error_context
+        name = self.frame.name
+        func = self.string_pool.get_global_string_ptr(self.builder, name) if name else ir.Constant(I8P, None)
+        return self.builder.call(error_context.runtime(self).function("at"), [
+            code, self.file_ptr(), I32(getattr(node, "line", 0)), func, I32(1 if self.debug_mem else 0)])
+
     def fail_current(self, code, node):
         """
         خروج بخطأ من الموضع الجاري: من دالة !م يُخزَّن الخطأ ناتجاً، وتُولَّد الخاتمات كلها (ومعها خاتمه_عند_خطأ)، ثم
         الخروج. وفي المستوى الأعلى (البرنامج نفسه): الخاتمات ثم «خطأ لم يُعالَج» برمز 3.
         """
         ret = self.current_ret_type
+        if self.debug_mem:
+            code = self.error_site(code, node)          # جرّب يمرّر الخطأ: خطوة في مساره
         if is_fallible(ret):
             result_ty = get_llvm_type(ret)
             self.builder.store(self.builder.insert_value(ir.Constant(result_ty, None), code, 0), self.frame.ret_slot)
@@ -2160,7 +2174,7 @@ class CodeGenerator:
         self.emit_defers(0, on_error=True)
         from . import error_context
         context = error_context.runtime(self)
-        self.emit_runtime_error_if(I1(1), node, "خطأ لم يُعالَج: %s", lambda: [context.format(code)[0]])
+        self.emit_runtime_error_if(I1(1), node, "خطأ لم يُعالَج: %s", lambda: [context.format_with_trace(code)[0]])
         self.builder.unreachable()
 
     def eval_try(self, node):
@@ -2304,6 +2318,7 @@ class CodeGenerator:
             self.defer_frames = []
             self.current_ret_type = ret_type_info
             frame = self.frame = Frame()
+            frame.name = display_names(func_name)
             frame.exit_bb = llvm_func.append_basic_block("exit")
             if not isinstance(llvm_ret_type, ir.VoidType):
                 frame.ret_slot = self.alloca(llvm_ret_type, name="ret_value")
@@ -3641,6 +3656,7 @@ class CodeGenerator:
             failing = getattr(node, "sem_error_return", False)
             if failing:
                 code, _ = self.eval_expr(node.value_expr)
+                code = self.error_site(code, node)     # منشأ الخطأ، أو خطوة في مساره (0.11.0)
                 result = self.builder.insert_value(result, code, 0)
             elif node.value_expr is not None:
                 val, vtype = self.eval_expr(node.value_expr)

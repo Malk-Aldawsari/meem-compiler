@@ -234,7 +234,8 @@ class StdModuleTests(unittest.TestCase):
             with self.subTest(call=call):
                 code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\n{call} والا خ:\n    اطبع("خطأ ", اسم_الخطأ(خ))\nاطبع("بعد")\n')
                 self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
-                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\nجرّب {call}\nاطبع("بعد")\n')
+                # بـ --release: الملف المبني بلا كاشف، ومسار الخطأ («ثم») في وضع التطوير وحده (0.11.0)
+                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\nجرّب {call}\nاطبع("بعد")\n', "--release")
                 self.assertEqual((code, out), (3, "قبل\n"))
                 self.assertIn(f"خطأ لم يُعالَج: {error}", err)
 

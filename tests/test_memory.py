@@ -212,7 +212,7 @@ def run_program(path, debug):
         with open(base + ".args", encoding="utf-8") as f:
             options = [line.strip() for line in f if line.strip()]
     if debug and "--debug-mem" not in options:
-        options = options + ["--debug-mem"]
+        options = [o for o in options if o != "--release"] + ["--debug-mem"]
     if not debug:
         # بلا كاشف: الكاشف افتراضي في التشغيل المباشر منذ 0.10.0
         options = [o for o in options if o not in ("--debug-mem", "--debug")] + ["--release"]

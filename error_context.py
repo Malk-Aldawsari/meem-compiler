@@ -283,7 +283,133 @@ class ErrorContextRuntime:
         b.ret(errval)
         return f.fn
 
+    def _build_at(self):
+        """
+        i32 (قيمة الخطأ، الملف، السطر، الدالة، تتبّع؟): الخطأ بخانة (يُنشئها إن لم تكن)؛ أول موضع منشؤه، وما بعده يُضاف
+        إلى المسار حين «تتبّع» (16 موضعاً، وما زاد يُعدّ).
+        """
+        f = FnBuilder(self.cg, "_meem_error_at", I32, [I32, I8P, I32, I8P, I32])
+        b = f.b
+        errval, file_name, line, func, trace = f.args
+        value = f.var(I32, errval)
+        null = ir.Constant(SLOT.as_pointer(), None)
+        slot = b.call(self.function("slot"), [errval])
+
+        def fresh():
+            b.store(b.call(self.function("make"), [errval, I32(0), I32(0)]), value)
+
+        f.if_(b.icmp_unsigned("==", slot, null), fresh)
+        slot = b.call(self.function("slot"), [b.load(value)])
+        origin_bb, step_bb, done_bb = (f.fn.append_basic_block(x) for x in ("origin", "step", "at_done"))
+        b.cbranch(b.icmp_unsigned("==", b.load(self.field(b, slot, 5)), I32(0)), origin_bb, step_bb)
+        b.position_at_end(origin_bb)
+        b.store(file_name, self.field(b, slot, 4))
+        b.store(line, self.field(b, slot, 5))
+        b.store(func, self.field(b, slot, 6))
+        b.branch(done_bb)
+        b.position_at_end(step_bb)
+
+        def record():
+            n = b.load(self.field(b, slot, 7))
+
+            def store():
+                entry = b.gep(slot, [I32(0), I32(8), n])
+                b.store(file_name, b.gep(entry, [I32(0), I32(0)]))
+                b.store(line, b.gep(entry, [I32(0), I32(1)]))
+                b.store(func, b.gep(entry, [I32(0), I32(2)]))
+
+            f.if_(b.icmp_signed("<", n, I32(TRACE_DEPTH)), store)
+            b.store(b.add(n, I32(1)), self.field(b, slot, 7))
+
+        f.if_(b.icmp_unsigned("!=", trace, I32(0)), record)
+        b.branch(done_bb)
+        b.position_at_end(done_bb)
+        b.ret(b.load(value))
+        return f.fn
+
+    def _build_trace_text(self):
+        """i64 (قيمة الخطأ، مخزن، سعته): أسطر «نشأ في: ...» و«ثم: ...» بعد رسالة الخطأ الذي لم يُعالَج، أو لا شيء."""
+        cg = self.cg
+        f = FnBuilder(cg, "_meem_error_trace_text", I64, [I32, I8P, I64])
+        b = f.b
+        errval, buf, cap = f.args
+        at = f.var(I64, I64(0))
+        memcpy = cg.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64]))
+        strlen = cg.extern("strlen", ir.FunctionType(I64, [I8P]))
+        num = b.bitcast(b.alloca(ir.ArrayType(I8, 24)), I8P)
+
+        def put(text, length):
+            room = b.sub(b.sub(cap, I64(1)), b.load(at))
+            n = b.select(b.icmp_signed("<", length, room), length, room)
+            n = b.select(b.icmp_signed("<", n, I64(0)), I64(0), n)
+            b.call(memcpy, [b.gep(buf, [b.load(at)]), text, n])
+            b.store(b.add(b.load(at), n), at)
+
+        def put_c(text):
+            if isinstance(text, str):
+                put(cg.string_pool.get_global_string_ptr(b, text), I64(len(text.encode("utf-8"))))
+            else:
+                put(text, b.call(strlen, [text]))
+
+        def place(file_name, line, func):
+            # «ملف:سطر (دالة)»، و«سطر ن» في برنامج من ملف واحد
+            null = ir.Constant(I8P, None)
+            named_bb, bare_bb, after_bb = (f.fn.append_basic_block(x) for x in ("named", "bare", "placed"))
+            b.cbranch(b.icmp_unsigned("==", file_name, null), bare_bb, named_bb)
+            b.position_at_end(named_bb)
+            put_c(file_name)
+            put_c(":")
+            b.branch(after_bb)
+            b.position_at_end(bare_bb)
+            put_c("سطر ")
+            b.branch(after_bb)
+            b.position_at_end(after_bb)
+            put(num, b.call(cg.runtime("int_text"), [b.sext(line, I64), num]))
+
+            def with_func():
+                put_c(" (")
+                put_c(func)
+                put_c(")")
+
+            f.if_(b.icmp_unsigned("!=", func, null), with_func)
+
+        slot = b.call(self.function("slot"), [errval])
+        f.if_(b.icmp_unsigned("==", slot, ir.Constant(SLOT.as_pointer(), None)), lambda: b.ret(I64(0)))
+        line = b.load(self.field(b, slot, 5))
+        f.if_(b.icmp_signed("==", line, I32(0)), lambda: b.ret(I64(0)))
+        put_c("\n  نشأ في: ")
+        place(b.load(self.field(b, slot, 4)), line, b.load(self.field(b, slot, 6)))
+        count = b.load(self.field(b, slot, 7))
+        shown = b.select(b.icmp_signed("<", count, I32(TRACE_DEPTH)), count, I32(TRACE_DEPTH))
+
+        def step(i):
+            entry = b.gep(slot, [I32(0), I32(8), b.trunc(i, I32)])
+            put_c("\n  ثم:     ")
+            place(b.load(b.gep(entry, [I32(0), I32(0)])), b.load(b.gep(entry, [I32(0), I32(1)])),
+                  b.load(b.gep(entry, [I32(0), I32(2)])))
+
+        f.count_loop(b.sext(shown, I64), step)
+
+        def more():
+            put_c("\n  و ")
+            put(num, b.call(cg.runtime("int_text"), [b.sext(b.sub(count, I32(TRACE_DEPTH)), I64), num]))
+            put_c(" غيرها")
+
+        f.if_(b.icmp_signed(">", count, I32(TRACE_DEPTH)), more)
+        b.store(I8(0), b.gep(buf, [b.load(at)]))
+        b.ret(b.load(at))
+        return f.fn
+
     # ------------------------------------------------------------------ ما يُستدعى من المولّد
+
+    def format_with_trace(self, errval):
+        """الخطأ كله ثم أسطر منشئه ومساره (لرسالة «خطأ لم يُعالَج»)."""
+        cg = self.cg
+        buf = cg.builder.bitcast(cg.alloca(ir.ArrayType(I8, FORMAT_BYTES * 2), name="unhandled_text"), I8P)
+        b = cg.builder
+        length = b.call(self.function("format"), [errval, buf, I64(FORMAT_BYTES)])
+        more = b.call(self.function("trace_text"), [errval, b.gep(buf, [length]), I64(FORMAT_BYTES)])
+        return buf, b.add(length, more)
 
     def on_failure(self, code, fill):
         """عند الفشل وحده (الرمز غير 0): قيمة خطأ بسياق يملؤه fill(قيمة_الخطأ)؛ وعند النجاح 0 كما هو."""
