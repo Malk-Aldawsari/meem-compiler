@@ -2240,7 +2240,9 @@ class CodeGenerator:
             b.store(self.opt_value(val, vtype) if optional else b.extract_value(val, 1), slot)
         b.branch(merge_bb)
         self.builder.position_at_end(fail_bb)
-        if node.body is None:
+        if node.ignore:
+            self.builder.branch(merge_bb)               # «والا _»: الفشل يُهمَل
+        elif node.body is None:
             fallback, ftype = self.eval_expr(node.fallback)
             if slot is not None:
                 self.store_typed(self.coerce(fallback, ftype, inner, node), inner, slot)
@@ -3592,11 +3594,48 @@ class CodeGenerator:
         يولّد المؤجَّل في الكتل الجارية من الأعمق حتى الكتلة رقم down_to (شاملة)، كلٌّ بعكس ترتيبه. خاتمه_عند_خطأ في المكدس
         نفسه ولا تُولَّد إلا للخروج بخطأ (on_error).
         """
-        for pending in reversed(self.defer_frames[down_to:]):
-            for deferred in reversed(pending):
+        for frame_index in range(len(self.defer_frames) - 1, down_to - 1, -1):
+            pending = self.defer_frames[frame_index]
+            for index in range(len(pending) - 1, -1, -1):
+                deferred = pending[index]
                 if deferred.on_error and not on_error:
                     continue
-                self.execute_statement(deferred.stmt)
+                if isinstance(deferred.stmt, TryNode):
+                    self.emit_deferred_try(deferred.stmt, frame_index, index, on_error)
+                else:
+                    self.execute_statement(deferred.stmt)
+
+    def emit_deferred_try(self, stmt, frame_index, index, on_error):
+        """
+        خاتمه جرّب ف() (0.11.0، القسم 2.4): في خروج بخطأ يبقى الخطأ الأول ويُهمَل فشل التنظيف. وفي غيره فشل التنظيف خطأ
+        الدالة: يُخزَّن ناتجاً، وتُولَّد الخاتمات المعلنة قبله (في كتلتها وما حولها حتى الدالة) كمسار فشل، ثم الخروج.
+        """
+        val, _ = self.eval_expr(stmt.expr)
+        if on_error:
+            return
+        b = self.builder
+        code = b.extract_value(val, 0)
+        fail_bb = self.current_func.append_basic_block("defer_try_fail")
+        ok_bb = self.current_func.append_basic_block("defer_try_ok")
+        b.cbranch(b.icmp_unsigned("!=", code, I32(0)), fail_bb, ok_bb)
+        b.position_at_end(fail_bb)
+        if self.debug_mem:
+            code = self.error_site(code, stmt)
+        # ما لم يُولَّد بعد في هذا الخروج: ما قبله في كتلته، ثم الكتل حولها حتى الدالة
+        saved = self.defer_frames
+        self.defer_frames = saved[:frame_index] + [saved[frame_index][:index]]
+        try:
+            ret = self.current_ret_type
+            if is_fallible(ret):
+                result = self.builder.load(self.frame.ret_slot)
+                self.builder.store(self.builder.insert_value(result, code, 0), self.frame.ret_slot)
+                self.emit_defers(0, on_error=True)
+                self.builder.branch(self.frame.exit_bb)
+            else:
+                self.fail_current(code, stmt)
+        finally:
+            self.defer_frames = saved
+        self.builder.position_at_end(ok_bb)
 
     def eval_condition(self, expr, what):
         cond_val, cond_type = self.eval_expr(expr)

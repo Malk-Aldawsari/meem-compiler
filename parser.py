@@ -590,12 +590,15 @@ class Parser:
         # خاتمه جملة: استدعاء أو إسناد يُؤجَّل إلى الخروج من الكتلة
         if tok.type == TOKEN_IDENT and tok.value in ("خاتمه", "خاتمه_عند_خطأ"):
             t_defer = self.consume(TOKEN_IDENT, tok.value)
-            defer_hint = "الصيغة:  خاتمه حرر(م)   أو   خاتمه س = 0   (جملة واحدة على السطر نفسه)"
+            defer_hint = ("الصيغة:  خاتمه حرر(م)   أو   خاتمه س = 0   أو   خاتمه ف() والا خ:  أو   خاتمه ف() والا _   "
+                          "أو   خاتمه جرّب ف()")
             nxt = self.peek()
             if nxt is None or nxt.type in (TOKEN_NEWLINE, TOKEN_DEDENT):
                 raise self.error("متوقع استدعاء أو إسناد بعد 'خاتمه'", t_defer, hint=defer_hint)
             stmt = self._parse_statement()
-            if not isinstance(stmt, DEFERRABLE_STATEMENTS):
+            deferrable = isinstance(stmt, DEFERRABLE_STATEMENTS) or isinstance(stmt, CatchNode) or (
+                isinstance(stmt, TryNode) and isinstance(stmt.expr, (FuncCallNode, CallExprNode)))
+            if not deferrable:
                 raise self.error("بعد 'خاتمه' جملة بسيطة واحدة: استدعاء دالة أو إسناد", t_defer, hint=defer_hint)
             return DeferNode(stmt, line=t_defer.line, column=t_defer.column, on_error=t_defer.value == "خاتمه_عند_خطأ")
 
@@ -874,6 +877,11 @@ class Parser:
             body = self.parse_block("كتلة 'والا'")
             self.ended_with_block = True
             return CatchNode(expr, name=None, body=body, line=t_else.line, column=t_else.column)
+        if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value == "_" and (
+                after is None or after.type in (TOKEN_NEWLINE, TOKEN_DEDENT)):
+            # «والا _»: الفشل يُهمَل صراحةً (منذ 0.11.0؛ للتنظيف في خاتمه، وجملة !فراغ وحدها)
+            self.consume(TOKEN_IDENT, "_")
+            return CatchNode(expr, line=t_else.line, column=t_else.column, ignore=True)
         if nxt is None or nxt.type in (TOKEN_NEWLINE, TOKEN_DEDENT):
             raise self.error("متوقع قيمة بديلة أو «اسم:» بعد 'والا'", t_else, hint=catch_hint)
         fallback = self.parse_logical_or()

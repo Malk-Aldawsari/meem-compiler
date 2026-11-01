@@ -3219,6 +3219,11 @@ class SemanticAnalyzer:
                 f"المتغير '{stmt.var_name}' غير معرّف: الإسناد في 'خاتمه' لا يعرّف متغيراً جديداً", stmt,
                 hint=f"عرّفه قبلها:  {stmt.var_name} = ...   ثم  خاتمه {stmt.var_name} = ...", length=len(stmt.var_name),
             )
+        if isinstance(stmt, CatchNode) and stmt.body is not None:
+            # التنظيف يفشل فتُنفَّذ الكتلة؛ ولا يُخرج منها: الدالة تخرج أصلاً (0.11.0، القسم 2.4)
+            for jump, word in self.jumps_in(stmt.body):
+                self.report(f"لا يُخرج من كتلة 'والا' في 'خاتمه' بـ '{word}': الدالة تخرج أصلاً", jump,
+                            hint="الكتلة تعالج فشل التنظيف (اطبع، أو تسجيل)؛ والخروج يقع بعدها وحده.", length=len(word))
         before = set(self.assigned)
         try:
             self.analyze_statement(stmt)
@@ -3226,6 +3231,30 @@ class SemanticAnalyzer:
             self.assigned = before
         self.defer_frames[-1].append((mentioned_names(stmt), node))
         return None
+
+    @staticmethod
+    def jumps_in(stmts):
+        """ارجع وتوقف وتجاوز وجرّب في كتلة (لا في كتل والا متداخلة بأسمائها)."""
+        found = []
+
+        def walk(node):
+            if isinstance(node, list):
+                for n in node:
+                    walk(n)
+                return
+            if isinstance(node, ReturnNode):
+                found.append((node, "ارجع"))
+            elif isinstance(node, BreakNode):
+                found.append((node, "توقف"))
+            elif isinstance(node, ContinueNode):
+                found.append((node, "تجاوز"))
+            elif isinstance(node, TryNode):
+                found.append((node, "جرّب"))
+            for value in getattr(node, "__dict__", {}).values():
+                if isinstance(value, (list, ASTNode)):
+                    walk(value)
+        walk(stmts)
+        return found
 
     def refers_to_memory(self, name):
         """قيمة المتغير تشير إلى ذاكرة قد تحررها الخاتمة أو تغيّرها (لا عدد ولا كسر ولا منطقي ولا رمز ولا نص)."""
@@ -3396,6 +3425,11 @@ class SemanticAnalyzer:
                              hint="اكتب الكتلة بلا اسم:  س والا:  ثم البديل أو القفز")
         inner = t[1] if (is_fallible(t) or is_optional(t)) else UNKNOWN
         node.sem_inner = inner
+        if node.ignore:
+            if not getattr(node, "sem_statement", False):
+                self.raise_error("'والا _' في جملة وحدها: لا قيمة بديلة تُعطى", node, length=len("والا"),
+                                 hint="لتعبير يُنتظر ناتجه اكتب بديلاً:  التعبير والا قيمة")
+            return inner
         if node.body is None:
             if inner == "void":
                 self.raise_error("'والا قيمة' على تعبير '!فراغ' لا ناتج له", node, length=len("والا"),
