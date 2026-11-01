@@ -1,6 +1,6 @@
 # my_compiler/parser.py
 
-from .lexer import tokenize, ASSIGN_OPERATORS
+from .lexer import tokenize, ASSIGN_OPERATORS, OPTIONAL_MARK
 from .tokens import (
     TOKEN_STRING, TOKEN_CHAR, TOKEN_NUMBER, TOKEN_FLOAT,
     TOKEN_BOOL, TOKEN_NONE, TOKEN_IDENT, TOKEN_OP, TOKEN_PUNCT,
@@ -161,6 +161,18 @@ class Parser:
         )
 
     def parse_type(self, what, hint=None):
+        """النوع المكتوب، وبعده «؟» للنوع الاختياري (منذ 0.11.0): نص؟   قائمة[عدد]؟   !نص؟"""
+        texpr = self._parse_type_base(what, hint)
+        if self.is_punct(OPTIONAL_MARK) and not getattr(texpr, "fallible", False):
+            mark = self.consume(TOKEN_PUNCT, OPTIONAL_MARK)
+            texpr = TypeExpr("؟", [texpr], line=texpr.line, column=texpr.column, optional=True)
+            if self.is_punct(OPTIONAL_MARK):
+                raise self.error("'؟' مرة واحدة: النوع الاختياري لا يكون اختيارياً مرة أخرى", self.peek(),
+                                 hint="اكتب ن؟ مرة واحدة: قيمته من النوع ن أو لاشيء.")
+            texpr.mark_column = mark.column
+        return texpr
+
+    def _parse_type_base(self, what, hint=None):
         """
         نوع مكتوب: اسم (عدد، نقطة) أو حاوية بأنواع عناصرها:
             قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]   قائمة[قائمة[كسر]]
@@ -731,7 +743,7 @@ class Parser:
         if isinstance(expr, VarNode) and self.peek() and self.peek().type == TOKEN_IDENT:
             after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
             fn_type = self.peek().value == "داله" and after is not None and after.type == TOKEN_OP and after.value == "("
-            if fn_type or (after is not None and after.type == TOKEN_PUNCT and after.value in ("=", "[", ".")):
+            if fn_type or (after is not None and after.type == TOKEN_PUNCT and after.value in ("=", "[", ".", OPTIONAL_MARK)):
                 declared = self.parse_type(f"نوع المتغير '{expr.name}'")
                 self.consume(TOKEN_PUNCT, "=", hint=f"الصيغة: {expr.name} {declared} = القيمة")
                 val_expr = self.parse_expression()
@@ -823,6 +835,12 @@ class Parser:
             body = self.parse_block("كتلة 'والا'")
             self.ended_with_block = True
             return CatchNode(expr, name=name_tok.value, body=body, line=t_else.line, column=t_else.column)
+        if nxt is not None and nxt.type == TOKEN_PUNCT and nxt.value == ":":
+            # «والا:» بلا اسم (منذ 0.11.0): للقيمة الاختيارية (لا خطأ فيها)، أو لخطأ لا يُحتاج إليه
+            self.consume(TOKEN_PUNCT, ":")
+            body = self.parse_block("كتلة 'والا'")
+            self.ended_with_block = True
+            return CatchNode(expr, name=None, body=body, line=t_else.line, column=t_else.column)
         if nxt is None or nxt.type in (TOKEN_NEWLINE, TOKEN_DEDENT):
             raise self.error("متوقع قيمة بديلة أو «اسم:» بعد 'والا'", t_else, hint=catch_hint)
         fallback = self.parse_logical_or()

@@ -187,9 +187,10 @@ class StdModuleTests(unittest.TestCase):
                    '    عدد_الاسطر += 1\n'
                    '    اطبع("[", سطر, "]")\n'
                    'اطبع(عدد_الاسطر, " ", انتهى_الدخل(), " [", اقرأ(), "]")\n')
-        self.assertEqual(self.both(program, stdin="ا\n\nب".encode()), (0, "[ا]\n[]\n[ب]\n3 صواب []\n", ""))
-        self.assertEqual(self.both(program, stdin=b""), (0, "0 صواب []\n", ""))
-        self.assertEqual(self.both(program, stdin=b"\n"), (0, "[]\n1 صواب []\n", ""))
+        # اقرأ بعد نهاية الدخل: لاشيء (نص؟ منذ 0.11.0)، والسطر الفارغ نص فارغ
+        self.assertEqual(self.both(program, stdin="ا\n\nب".encode()), (0, "[ا]\n[]\n[ب]\n3 صواب [لاشيء]\n", ""))
+        self.assertEqual(self.both(program, stdin=b""), (0, "0 صواب [لاشيء]\n", ""))
+        self.assertEqual(self.both(program, stdin=b"\n"), (0, "[]\n1 صواب [لاشيء]\n", ""))
 
     # ------------------------------------------------------------ ملفات
     def test_files_round_trip(self):

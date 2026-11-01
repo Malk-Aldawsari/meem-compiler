@@ -116,6 +116,7 @@ def is_range_call(node, scope):
 @register
 class Print(Builtin):
     names = ("اطبع",)
+    accepts_optional = True             # ن؟ تُطبع قيمتها أو لاشيء (0.11.0)
     usage = "اطبع(قيمة, قيمة, ...)"
     summary = "يطبع القيم متتالية بلا فاصل ثم سطراً جديداً"
     min_args = 0
@@ -268,10 +269,12 @@ class Append(Builtin):
 class Read(Builtin):
     names = ("اقرأ", "اقرا")
     usage = 'اقرأ()   أو   اقرأ("رسالة", قيمة, ...)'
-    summary = "يقرأ سطراً من إدخال المستخدم (بعد عرض رسالة اختيارية)"
+    summary = ("يقرأ سطراً من إدخال المستخدم (بعد عرض رسالة اختيارية)؛ لاشيء عند نهاية الإدخال (نص؟ منذ 0.11.0، "
+               "كان نصاً فارغاً لا يُفرَّق من سطر فارغ)")
     min_args = 0
     max_args = None
-    returns = "str"
+    returns = ("opt", "str")
+    returns_label = "نص؟"
     joins_args = True
     takes_allocator = True
 
@@ -298,7 +301,8 @@ class Read(Builtin):
             b.call(cg.printf, [cg.string_pool.get_global_string_ptr(b, "%.*s"), b.trunc(length, I32), text])
         # نُفرغ المخرجات أولاً كي تظهر الرسالة (وكل ما طُبع قبلها) قبل انتظار الإدخال
         cg.target.flush_output(cg, b)
-        return cg.with_string_allocator(node, lambda: cg.fresh_str(cg.builder.call(cg.get_read_line_fn(), []))), "str"
+        line = cg.with_string_allocator(node, lambda: cg.fresh_str(cg.builder.call(cg.get_read_line_fn(), [])))
+        return line, ("opt", "str")
 
 
 @register

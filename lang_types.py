@@ -76,7 +76,7 @@ EXTERN_TYPES = {
     "منطقي": ("bool", {"c": "bool"}),
     "رمز": ("char", {"c": "char32"}),
     "نص": ("str", {"c": "str"}),
-    "نص_او_لاشيء": ("str", {"c": "str", "nullable": True}),
+    "نص؟": (("opt", "str"), {"c": "str", "nullable": True}),     # منذ 0.11.0 (كان نص_او_لاشيء للمعاملات وحدها)
     "نص_مملوك": ("str", {"c": "str", "owned": True}),
     "مؤشر_خام": ("rawptr", {"c": "rawptr"}),
     "نص_سي": (C_STRING, {"c": "ptr", "type": C_STRING}),
@@ -86,7 +86,7 @@ EXTERN_C_NAMES = {
     "عدد": "int64_t", "عدد32": "int32_t", "عدد16": "int16_t", "عدد8": "int8_t",
     "طبيعي32": "uint32_t", "طبيعي16": "uint16_t", "طبيعي8": "uint8_t", "حجم": "size_t",
     "كسر": "double", "كسر32": "float", "منطقي": "bool", "رمز": "uint32_t (نقطة ترميز)",
-    "نص": "const char * (UTF-8، يُنسخ عند الإرجاع)", "نص_او_لاشيء": "const char * يقبل NULL (معامل)",
+    "نص": "const char * (UTF-8، يُنسخ عند الإرجاع؛ لا يكون NULL)", "نص؟": "const char * يقبل NULL (لاشيء)",
     "نص_مملوك": "char * يُنسخ ثم يُحرَّر بـ free (إرجاع)", "مؤشر_خام": "void *", "نص_سي": "char * منتهٍ بصفر، يمرّ كما هو (لا نسخ)", "فراغ": "void (إرجاع)",
 }
 
@@ -174,6 +174,9 @@ def type_to_arabic(t):
             return f"داله({', '.join(type_to_arabic(p) for p in t[1])}) {type_to_arabic(t[2])}"
         if t[0] == "fallible":
             return f"!{type_to_arabic(t[1])}"
+        if t[0] == "opt":
+            inner = type_to_arabic(t[1])
+            return f"({inner})؟" if " " in inner else f"{inner}؟"
         if t[0] == "enum":
             return t[1]
         if t[0] == "kind":
@@ -192,6 +195,34 @@ def is_aggregate_like(t):
     return isinstance(t, tuple) and t[0] in ("array", "list", "dict", "struct", "slice")
 
 
+def is_optional(t):
+    """ن؟ (منذ 0.11.0): ("opt", ن). docs/design-0.11.md، القسم 14."""
+    return isinstance(t, tuple) and bool(t) and t[0] == "opt"
+
+
+def optional(t):
+    return t if is_optional(t) or t == UNKNOWN else ("opt", t)
+
+
+def strip_optional(t):
+    return t[1] if is_optional(t) else t
+
+
+# أنواع تمثيلها مؤشر: ن؟ منها بالتمثيل نفسه، ولاشيء المؤشر الفارغ (القسم 14.2). وغيرها {موجود i1، القيمة}
+POINTER_LIKE_KINDS = ("list", "dict", "ptr", "func")
+
+
+def is_pointer_like(t):
+    if t in ("str", "rawptr"):
+        return True
+    return isinstance(t, tuple) and bool(t) and t[0] in POINTER_LIKE_KINDS
+
+
+def nullable_pointer(t):
+    """مؤشرات C تقبل لاشيء بلا ؟ (القسم 14.4): مؤشر[ن]، مؤشر_خام، نص_سي (مؤشر[طبيعي8])."""
+    return t == "rawptr" or is_pointer(t)
+
+
 def is_assignable(target, value):
     """هل يمكن تخزين قيمة من النوع value في موضع من النوع target؟"""
     if target == UNKNOWN or value == UNKNOWN:
@@ -200,10 +231,12 @@ def is_assignable(target, value):
         return True
     if target == "float" and value == "int":
         return True            # توسيع تلقائي
-    if target == "str" and value == "none":
-        return True            # نص فارغ المؤشر
-    if target == "none" and value in ("str", "none"):
-        return True
+    if is_optional(target):
+        # لاشيء، أو قيمة من النوع الداخلي (تُلفّ)، أو اختيارية يقبلها الداخلي
+        if value == "none":
+            return True
+        return is_assignable(target[1], strip_optional(value)) and (
+            not is_optional(value) or is_assignable(target[1], value[1]))
     if is_pointer(target) and value == "none":
         return True            # لاشيء هو المؤشر الفارغ لأي مؤشر[ن]
     if target == "rawptr" and value == "none":
@@ -232,6 +265,9 @@ def type_to_source(t):
         if t[0] == "fallible":
             inner = type_to_source(t[1])
             return f"!{inner}" if inner else None
+        if t[0] == "opt":
+            inner = type_to_source(t[1])
+            return f"{inner}؟" if inner else None
         if t[0] == "func":
             params = [type_to_source(p) for p in t[1]]
             ret = type_to_source(t[2])
@@ -257,7 +293,7 @@ def is_concrete(t):
         return all(is_concrete(x) for x in t[1:] if not isinstance(x, int))
     if is_function_type(t):
         return all(is_concrete(p) for p in t[1]) and is_concrete(t[2])
-    if is_fallible(t):
+    if is_fallible(t) or is_optional(t):
         return is_concrete(t[1])
     return True
 
@@ -282,6 +318,10 @@ def spec_matches(spec, actual):
         return actual[0] == spec[1]
     if is_pointer(spec) and actual == "none":
         return True                # لاشيء يطابق أي مؤشر
+    if is_optional(spec):
+        if actual == "none":
+            return True
+        return spec_matches(spec[1], strip_optional(actual))
     if isinstance(spec, tuple) and spec and spec[0] in ("list", "dict", "array", "ptr", "slice"):
         if not isinstance(actual, tuple) or actual[0] != spec[0] or len(actual) != len(spec):
             return False

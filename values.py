@@ -75,6 +75,13 @@ def get_llvm_type(vtype):
                                          ir.IntType(8).as_pointer()])
         if kind == 'enum':
             return ir.IntType(32)                   # رقم العضو (lang_types.ENUMS)
+        if kind == 'opt':
+            # ن؟ (0.11.0، docs/design-0.11.md القسم 14.2): ما تمثيله مؤشر بالتمثيل نفسه ولاشيء المؤشر الفارغ؛
+            # والقيم { موجود i1، القيمة } ولاشيء موجود = 0
+            from .lang_types import is_pointer_like
+            if is_pointer_like(vtype[1]):
+                return get_llvm_type(vtype[1])
+            return ir.LiteralStructType([ir.IntType(1), get_llvm_type(vtype[1])])
         if kind == 'fallible':
             # !ن: { رقم الخطأ i32 (0 نجاح)، القيمة } بالقيمة؛ و!فراغ { رقم الخطأ } وحده
             inner = [] if vtype[1] == 'void' else [get_llvm_type(vtype[1])]

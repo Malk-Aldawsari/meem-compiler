@@ -63,7 +63,7 @@ def _text(cg, arg):
     b = cg.builder
     data = b.extract_value(value, 0)
     cg.emit_runtime_error_if(b.icmp_unsigned("==", data, ir.Constant(I8P, None)), arg,
-                             "لا يمكن استخدام نص قيمته لاشيء هنا (تحقق منه أولاً: س != لاشيء)")
+                             "لا يمكن استخدام نص قيمته لاشيء هنا (هل حُرّر بـ حرر؟)")
     cg.check_str_live(value, arg)
     return value, data, cg.builder.extract_value(value, 1)
 
@@ -245,9 +245,10 @@ class Find(Builtin):
     names = ("بحث",)
     usage = "بحث(النص, الجزء)   أو   بحث(القائمة, القيمة)"
     summary = ("موضع أول ظهور للجزء في النص (بعدد الأحرف، من 0)، أو فهرس أول عنصر يساوي القيمة في القائمة؛ "
-               "-1 إن لم يوجد")
+               "لاشيء إن لم يوجد (عدد؟ منذ 0.11.0، كان -1)")
     min_args = max_args = 2
-    returns = "int"
+    returns = ("opt", "int")
+    returns_label = "عدد؟"
     pure = True
 
     def expected_arg(self, index, previous_types):
@@ -260,13 +261,19 @@ class Find(Builtin):
 
     def emit(self, cg, node):
         if _is_list(cg.sem(node.args[0])):
-            return _emit_list_find(cg, node), "int"
-        _, hay, hay_len = _text(cg, node.args[0])
-        _, needle, needle_len = _text(cg, node.args[1])
+            index = _emit_list_find(cg, node)
+        else:
+            _, hay, hay_len = _text(cg, node.args[0])
+            _, needle, needle_len = _text(cg, node.args[1])
+            b = cg.builder
+            offset = _text_offset(cg, hay, hay_len, needle, needle_len)
+            chars = b.call(_utf8_count_fn(cg), [hay, b.select(b.icmp_signed("<", offset, I64(0)), I64(0), offset)])
+            index = b.select(b.icmp_signed("<", offset, I64(0)), I64(-1), chars)
+        # عدد؟: الموضع، أو لاشيء إن لم يوجد
         b = cg.builder
-        offset = _text_offset(cg, hay, hay_len, needle, needle_len)
-        chars = b.call(_utf8_count_fn(cg), [hay, b.select(b.icmp_signed("<", offset, I64(0)), I64(0), offset)])
-        return b.select(b.icmp_signed("<", offset, I64(0)), I64(-1), chars), "int"
+        result_t = ("opt", "int")
+        found = cg.opt_wrap(index, result_t)
+        return b.select(b.icmp_signed("<", index, I64(0)), cg.opt_none(result_t), found), result_t
 
 
 def _check_container_search(an, node, arg_types, allow_dict):

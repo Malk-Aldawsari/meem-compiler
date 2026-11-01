@@ -627,7 +627,7 @@ class CodeGenerator:
         data = self.builder.extract_value(val, 0)
         is_null = self.builder.icmp_unsigned("==", data, ir.Constant(I8P, None))
         self.emit_runtime_error_if(
-            is_null, node, "لا يمكن استخدام نص قيمته لاشيء هنا (تحقق منه أولاً: س != لاشيء)",
+            is_null, node, "لا يمكن استخدام نص قيمته لاشيء هنا (هل حُرّر بـ حرر؟)",
         )
         self.check_str_live(val, node)
         return self.builder.extract_value(val, 0), self.builder.extract_value(val, 1)
@@ -908,9 +908,43 @@ class CodeGenerator:
         self.builder.branch(after_bb)
         self.builder.position_at_end(after_bb)
 
+    # ---------------------------------------------------------------- ن؟ (0.11.0، القسم 14.2)
+
+    def opt_present(self, val, t):
+        """i1: هل القيمة الاختيارية موجودة (ليست لاشيء)؟"""
+        b, inner = self.builder, t[1]
+        if inner == "str":
+            return b.icmp_unsigned("!=", b.extract_value(val, 0), ir.Constant(I8P, None))
+        if lang_types.is_pointer_like(inner):
+            return b.icmp_unsigned("!=", val, ir.Constant(val.type, None))
+        return b.extract_value(val, 0)
+
+    def opt_value(self, val, t):
+        """القيمة الداخلية (بعد الفحص)."""
+        return val if lang_types.is_pointer_like(t[1]) else self.builder.extract_value(val, 1)
+
+    def opt_none(self, t):
+        return self.STR_NULL if t[1] == "str" else ir.Constant(get_llvm_type(t), None)
+
+    def opt_wrap(self, val, t):
+        if lang_types.is_pointer_like(t[1]):
+            return val
+        b = self.builder
+        return b.insert_value(b.insert_value(ir.Constant(get_llvm_type(t), None), I1(1), 0), val, 1)
+
     def coerce(self, val, from_t, to_t, node=None):
         if from_t == to_t:
             return val
+        if lang_types.is_optional(to_t):
+            if from_t == "none":
+                return self.opt_none(to_t)
+            if lang_types.is_optional(from_t):
+                # عدد؟ إلى كسر؟: القيمة الموجودة تُحوَّل، ولاشيء يبقى لاشيء
+                b = self.builder
+                present = self.opt_present(val, from_t)
+                converted = self.opt_wrap(self.coerce(self.opt_value(val, from_t), from_t[1], to_t[1], node), to_t)
+                return b.select(present, converted, self.opt_none(to_t))
+            return self.opt_wrap(self.coerce(val, from_t, to_t[1], node), to_t)
         if from_t == "int" and to_t == "float":
             return self.builder.sitofp(val, DOUBLE)
         if from_t == "none" and to_t == "str":
@@ -1489,7 +1523,7 @@ class CodeGenerator:
         return b.select(b.icmp_unsigned("==", val, ir.Constant(I8P, None)), empty, val)
 
     def get_read_line_fn(self):
-        """يقرأ سطراً من الإدخال القياسي (دون محرف نهاية السطر) في نص جديد على الكومة."""
+        """يقرأ سطراً من الإدخال القياسي (دون محرف نهاية السطر) في نص جديد على الكومة؛ ولاشيء عند نهاية الدخل."""
         if self._read_line_fn is not None:
             return self._read_line_fn
         getchar = self.extern("getchar", ir.FunctionType(I32, []))
@@ -1508,10 +1542,21 @@ class CodeGenerator:
         done_bb = fn.append_basic_block("done")
         b.branch(loop_bb)
 
+        eof_bb = fn.append_basic_block("eof")
+        nothing_bb = fn.append_basic_block("nothing")
         b.position_at_end(loop_bb)
         ch = b.call(getchar, [])
-        at_end = b.or_(b.icmp_signed("==", ch, I32(-1)), b.icmp_signed("==", ch, I32(10)))
-        b.cbranch(at_end, done_bb, keep_bb)
+        newline_bb = fn.append_basic_block("not_eof")
+        b.cbranch(b.icmp_signed("==", ch, I32(-1)), eof_bb, newline_bb)
+        b.position_at_end(newline_bb)
+        b.cbranch(b.icmp_signed("==", ch, I32(10)), done_bb, keep_bb)
+
+        # نهاية الدخل ولم يُقرأ شيء: لاشيء (منذ 0.11.0؛ كان نصاً فارغاً لا يُفرَّق من سطر فارغ)
+        b.position_at_end(eof_bb)
+        b.cbranch(b.icmp_signed("==", b.load(len_slot), I64(0)), nothing_bb, done_bb)
+        b.position_at_end(nothing_bb)
+        b.call(self.extern("free", ir.FunctionType(VOID, [I8P])), [b.load(buf_slot)])
+        b.ret(ir.Constant(I8P, None))
 
         # نتجاهل \r كي تعمل ملفات الإدخال بنهايات أسطر ويندوز
         b.position_at_end(keep_bb)
@@ -1662,6 +1707,10 @@ class CodeGenerator:
     # ===================================================================
 
     def none_compare(self, lv, lt, rv, rt, op):
+        if lang_types.is_optional(lt) or lang_types.is_optional(rt):
+            present = self.opt_present(lv, lt) if lang_types.is_optional(lt) else self.opt_present(rv, rt)
+            return (present if op == "!=" else self.builder.not_(present)), "bool"
+
         def as_i8p(v, t):
             if t == "str":
                 return self.builder.extract_value(v, 0)
@@ -1954,8 +2003,15 @@ class CodeGenerator:
         elif kind == "ptr":
             result = b.bitcast(result, get_llvm_type(ret_type))
         elif kind == "str":
-            # نص C يُنسخ فوراً إلى نص للغة (NULL يصير لاشيء)؛ والمملوك يُحرَّر أصله بعد النسخ
+            # نص C يُنسخ فوراً إلى نص للغة؛ والمملوك يُحرَّر أصله بعد النسخ. NULL لاشيء في نص؟ وحده، وفي نص خطأ
+            # تشغيل (منذ 0.11.0: النص لا يكون لاشيء)
             is_null = b.icmp_unsigned("==", result, ir.Constant(I8P, None))
+            if not ret.get("nullable"):
+                self.emit_runtime_error_if(
+                    is_null, node,
+                    f"الدالة الخارجية '{fnode.name}' أرجعت NULL، والنوع 'نص' لا يكون لاشيء: صرّح بإرجاعها 'نص؟'")
+                b = self.builder
+                is_null = b.icmp_unsigned("==", result, ir.Constant(I8P, None))
             copy_bb = self.current_func.append_basic_block("ffi_copy")
             done_bb = self.current_func.append_basic_block("ffi_str")
             start_bb = b.block
@@ -2123,15 +2179,18 @@ class CodeGenerator:
         statement = getattr(node, "sem_statement", False)
         needs_value = inner != "void" and not statement
         b = self.builder
-        code = b.extract_value(val, 0)
+        optional = getattr(node, "sem_optional", False)
+        # ن؟ والا بديل: «الفشل» أن تكون لاشيء، ولا خطأ يُسمّى (القسم 14.1)
+        code = None if optional else b.extract_value(val, 0)
+        failed = b.not_(self.opt_present(val, vtype)) if optional else b.icmp_unsigned("!=", code, I32(0))
         slot = self.alloca(get_llvm_type(inner), name="catch_value") if needs_value else None
         ok_bb = self.current_func.append_basic_block("catch_ok")
         fail_bb = self.current_func.append_basic_block("catch_fail")
         merge_bb = self.current_func.append_basic_block("catch_end")
-        b.cbranch(b.icmp_unsigned("!=", code, I32(0)), fail_bb, ok_bb)
+        b.cbranch(failed, fail_bb, ok_bb)
         b.position_at_end(ok_bb)
         if slot is not None:
-            b.store(b.extract_value(val, 1), slot)
+            b.store(self.opt_value(val, vtype) if optional else b.extract_value(val, 1), slot)
         b.branch(merge_bb)
         self.builder.position_at_end(fail_bb)
         if node.body is None:
@@ -2140,7 +2199,9 @@ class CodeGenerator:
                 self.store_typed(self.coerce(fallback, ftype, inner, node), inner, slot)
             self.builder.branch(merge_bb)
         else:
-            if self.symbol_table.contains_locally(node.name) if hasattr(self.symbol_table, "contains_locally") else False:
+            if node.name is None:
+                pass                            # «والا:» بلا اسم: لا متغير للخطأ
+            elif self.symbol_table.contains_locally(node.name) if hasattr(self.symbol_table, "contains_locally") else False:
                 self.builder.store(code, self.symbol_table.get(node.name)["ptr"])
             else:
                 self.declare_var(node.name, code, "error")
@@ -2954,6 +3015,9 @@ class CodeGenerator:
                 return info["ptr"], info["type"]
             val = b.load(info["ptr"], name=f"load_{node.name}")
             vtype = info["type"]
+            if getattr(node, "sem_unwrap", False) and lang_types.is_optional(vtype):
+                # متغير مضيَّق (اذا س != لاشيء): قيمته الداخلية (القسم 14.1)
+                return self.opt_value(val, vtype), vtype[1]
             # المحلل الدلالي علّم هذا الموضع «قد يُستخدم قبل إسناده»: القائمة/القاموس غير المسند
             # مؤشر فارغ، فنوقف البرنامج برسالة بدل الانهيار عند استعماله
             if getattr(node, "maybe_unassigned", False) and isinstance(vtype, tuple) and vtype[0] in ("list", "dict"):
@@ -3001,6 +3065,8 @@ class CodeGenerator:
                             f_val, f_type = self.eval_expr(field.default)
                         finally:
                             self.symbol_table = here
+                    elif lang_types.is_optional(field_types[idx]):
+                        f_val, f_type = self.opt_none(field_types[idx]), field_types[idx]    # ن؟ يبدأ لاشيء
                     else:
                         # الحقل بلا قيمة ولا افتراضي يرفضه المحلل الدلالي (منذ 0.8.0 لا ملء بالصفر)
                         raise self.error(f"الحقل '{field.name}' بلا قيمة", node, kind=PHASE_INTERNAL)
@@ -3269,7 +3335,22 @@ class CodeGenerator:
         def pfmt(fmt, *args):
             b.call(self.printf, [pool.get_global_string_ptr(b, fmt)] + list(args))
 
-        if val_type == "str":
+        if lang_types.is_optional(val_type):
+            # القيمة، أو لاشيء (القسم 14.1)
+            some_bb = self.current_func.append_basic_block("print_some")
+            none_bb = self.current_func.append_basic_block("print_none")
+            end_bb = self.current_func.append_basic_block("print_opt_end")
+            b.cbranch(self.opt_present(val, val_type), some_bb, none_bb)
+            b.position_at_end(some_bb)
+            self.emit_print_value(self.opt_value(val, val_type), val_type[1], newline=False)
+            self.builder.branch(end_bb)
+            b.position_at_end(none_bb)
+            pfmt("لاشيء")
+            b.branch(end_bb)
+            b.position_at_end(end_bb)
+            if newline:
+                pfmt("\n")
+        elif val_type == "str":
             text, length = self.printable_str(val)
             pfmt(f"%.*s{nl}", b.trunc(length, I32), text)
         elif val_type == "int":

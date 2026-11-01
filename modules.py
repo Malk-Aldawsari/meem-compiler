@@ -589,11 +589,11 @@ class Resolver:
                     length=len(base), column=texpr.column,
                 )
                 return texpr
-        elif not texpr.args and base not in ARABIC_TYPES and base != "!":
+        elif not texpr.args and base not in ARABIC_TYPES and base not in ("!", "؟"):
             base = self.type_name(base, node, texpr.column)
         args = [a if isinstance(a, int) else self.type_expr(a, node) for a in texpr.args]
         return TypeExpr(base, args, line=texpr.line, column=texpr.column, function=getattr(texpr, "function", False),
-                        fallible=getattr(texpr, "fallible", False))
+                        fallible=getattr(texpr, "fallible", False), optional=getattr(texpr, "optional", False))
 
     def enum_name(self, name, node):
         """اسم تعداد يُذكر غير مؤهَّل (لون.احمر، لكل ل في لون): اسمه الداخلي، وغيره يبقى كما هو."""

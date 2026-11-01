@@ -242,7 +242,7 @@ class ToCString(Builtin):
         b = cg.builder
         data, length = b.extract_value(text, 0), b.extract_value(text, 1)
         cg.emit_runtime_error_if(b.icmp_unsigned("==", data, ir.Constant(I8P, None)), node.args[0],
-                                 "'نص_سي' على نص قيمته لاشيء (تحقق منه أولاً: س != لاشيء)")
+                                 "'نص_سي' على نص قيمته لاشيء (هل حُرّر بـ حرر؟)")
         b = cg.builder
         allocator_arg = 1 if getattr(node, "sem_allocator_last", False) else len(node.args)
         block, _owner, _ = allocate_block(cg, node, ("sized", "طبيعي8"), False, count=b.add(length, I64(1)),
@@ -259,8 +259,9 @@ class FromCString(Builtin):
     names = ("من_نص_سي",)
     usage = "من_نص_سي(خ)"
     summary = ("نص يعرض بايتات نص_سي بلا نسخ، طوله حتى أول صفر (داخل خطر)؛ يبقى صالحاً ما بقيت الذاكرة. "
-               "نص_سي قيمته لاشيء يعطي لاشيء")
-    returns = "str"
+               "نص_سي قيمته لاشيء يعطي لاشيء (نص؟ منذ 0.11.0)")
+    returns = ("opt", "str")
+    returns_label = "نص؟"
     pure = True
 
     def check(self, an, node, arg_types):
@@ -286,7 +287,7 @@ class FromCString(Builtin):
         phi = b.phi(STR_TYPE, name="cstr_text")
         phi.add_incoming(ir.Constant(STR_TYPE, None), start_bb)
         phi.add_incoming(view, known_bb)
-        return phi, "str"
+        return phi, ("opt", "str")
 
 
 @register
