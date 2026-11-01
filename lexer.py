@@ -92,17 +92,40 @@ def unescape(text):
     return "".join(out)
 
 
+# القوس المفتوح ← قوس إغلاقه
+CLOSING = {"(": ")", "[": "]", "{": "}"}
+OPENING = {v: k for k, v in CLOSING.items()}
+
+
 def tokenize(code):
     code = code.lstrip("﻿")
     tokens = []
     lines = code.splitlines()
     indent_stack = [0]
+    # الأقواس المفتوحة عبر الأسطر (منذ 0.11.0): ما دام قوس مفتوحاً فنهاية السطر لا تُنهي الجملة، ولا تُعدّ المسافة
+    # البادئة في السطر التالي (الضمّ الضمني، 4ب في docs/design-0.11.md). العنصر: (القوس، سطره، عموده)
+    open_brackets = []
+    pending_newline = []                # نهاية سطر أُجّلت لأن قوساً مفتوح: تُعاد إن لم يكن السطر التالي تكملة
+    current_line_indent = [0]           # مسافة السطر الجاري
+    bracket_indent = [0]                # مسافة السطر الذي فُتح فيه أول قوس مفتوح
 
     def lex_error(message, line_num, column, hint=None, length=1):
         return CompilerError(
             message, line_num, column, code,
             kind=PHASE_LEXICAL, hint=hint, length=length,
         )
+
+    def track_bracket(ch, line_num, col_num):
+        if ch in CLOSING:
+            if not open_brackets:
+                bracket_indent[0] = current_line_indent[0]
+            open_brackets.append((ch, line_num, col_num))
+        elif ch in OPENING and open_brackets:
+            if CLOSING[open_brackets[-1][0]] == ch:
+                open_brackets.pop()
+            else:
+                open_brackets.clear()   # لا يطابق: لا ضمّ بعده، ورسالة المحلل النحوي «متوقع ']' لكن وُجد ')'» في سطره
+        # قوس إغلاق بلا قوس مفتوح: يُترك للمحلل النحوي ورسالته
 
     def decode(text, first_column):
         try:
@@ -124,8 +147,17 @@ def tokenize(code):
             else:
                 break
 
+        current_line_indent[0] = indent
+        if open_brackets and not (indent > bracket_indent[0] or stripped[0] in OPENING):
+            # قوس مفتوح والسطر ليس تكملة (لا أعمق من سطر القوس ولا يبدأ بقوس إغلاق): القوس منسيّ في الغالب،
+            # فالسطر السابق جملة تامة، ويبلّغ المحلل النحوي عن القوس الناقص فيه ويكمل بعده كما قبل 0.11.0
+            open_brackets.clear()
+            tokens.extend(pending_newline)
+        pending_newline.clear()
         current_indent = indent_stack[-1]
-        if indent > current_indent:
+        if open_brackets:
+            pass                        # سطر يكمل تعبيراً بين قوسين: مسافته البادئة لا معنى لها
+        elif indent > current_indent:
             indent_stack.append(indent)
             tokens.append(Token(TOKEN_INDENT, indent, line=line_num, column=1))
         elif indent < current_indent:
@@ -242,11 +274,13 @@ def tokenize(code):
 
             if ch in SINGLE_OPERATORS or ch in BIT_OPERATORS:
                 tokens.append(Token(TOKEN_OP, ch, line=line_num, column=col_num))
+                track_bracket(ch, line_num, col_num)
                 i += 1
                 continue
 
             if ch in PUNCTUATION:
                 tokens.append(Token(TOKEN_PUNCT, ch, line=line_num, column=col_num))
+                track_bracket(ch, line_num, col_num)
                 i += 1
                 continue
 
@@ -307,7 +341,21 @@ def tokenize(code):
         if len(tokens) > ended:
             tokens[-1].end = i + 1
         if len(tokens) > start_tokens_count:
-            tokens.append(Token(TOKEN_NEWLINE, "\n", line=line_num, column=len(line) + 1))
+            newline = Token(TOKEN_NEWLINE, "\n", line=line_num, column=len(line) + 1)
+            if open_brackets and tokens[-1].type == TOKEN_PUNCT and tokens[-1].value == ":":
+                # سطر ينتهي بـ ':' وقوس مفتوح: رأس كتلة نسي قوسه (داله ف( عدد:)، لا تكملة
+                open_brackets.clear()
+            if open_brackets:
+                pending_newline.append(newline)
+            else:
+                tokens.append(newline)
+
+    if open_brackets:
+        bracket, line_num, col_num = open_brackets[0]
+        raise lex_error(
+            f"القوس '{bracket}' فُتح في السطر {line_num} ولم يُغلق", line_num, col_num,
+            hint=f"أغلقه بـ '{CLOSING[bracket]}'؛ التعبير بين قوسين يمتد على أسطر حتى يُغلق، فما بعده كله يُقرأ داخله.",
+        )
 
     while len(indent_stack) > 1:
         indent_stack.pop()

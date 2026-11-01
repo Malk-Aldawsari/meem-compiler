@@ -975,6 +975,8 @@ class Parser:
                     elements.append(self.parse_expression())
                     if self.is_punct(","):
                         self.consume(TOKEN_PUNCT, ",")
+                        if self.is_punct("]"):
+                            break           # فاصلة أخيرة قبل الإغلاق: قائمة على أسطر (منذ 0.11.0)
                     else:
                         break
             self.consume(TOKEN_PUNCT, "]", hint="هل نسيت إغلاق القائمة بـ ']' أو الفاصلة ',' بين العناصر؟")
@@ -993,6 +995,8 @@ class Parser:
                     values.append(v_expr)
                     if self.is_punct(","):
                         self.consume(TOKEN_PUNCT, ",")
+                        if self.is_punct("}"):
+                            break           # فاصلة أخيرة قبل الإغلاق: قاموس على أسطر (منذ 0.11.0)
                     else:
                         break
             self.consume(TOKEN_PUNCT, "}", hint="هل نسيت إغلاق القاموس بـ '}' أو الفاصلة ',' بين العناصر؟")
