@@ -133,6 +133,14 @@ def run_program(path):
     return snapshot_of(proc)
 
 
+def without_dev_trace(snapshot):
+    """
+    الملف المبني بلا كاشف: «خطأ لم يُعالَج» فيه سطر «نشأ في» وحده، وأسطر «ثم» (كل جرّب مرّ به الخطأ) في وضع التطوير
+    وحده (docs/design-0.11.md القسم 2.3)، فتُحذف من الناتج المرجعي قبل المقارنة.
+    """
+    return "".join(line for line in snapshot.splitlines(True) if not line.startswith("  ثم:"))
+
+
 def snapshot_of(proc):
     out = proc.stdout.decode("utf-8", errors="replace")
     err = proc.stderr.decode("utf-8", errors="replace")
@@ -193,6 +201,8 @@ def _make_test(path):
             self.fail(f"لا يوجد ملف متوقع: {expected_path} (شغّل مع UPDATE_GOLDEN=1 لإنشائه)")
         with open(expected_path, "r", encoding="utf-8") as f:
             expected = f.read()
+        if BUILD_MODE:
+            expected = without_dev_trace(expected)
         self.assertEqual(expected, actual)
     return test
 

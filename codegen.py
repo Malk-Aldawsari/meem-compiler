@@ -2161,8 +2161,8 @@ class CodeGenerator:
         الخروج. وفي المستوى الأعلى (البرنامج نفسه): الخاتمات ثم «خطأ لم يُعالَج» برمز 3.
         """
         ret = self.current_ret_type
-        if self.debug_mem:
-            code = self.error_site(code, node)          # جرّب يمرّر الخطأ: خطوة في مساره
+        # جرّب يمرّر الخطأ: منشؤه إن لم يكن له (خطأ من مدمجة كـ عدد())، في كل الأوضاع؛ وخطوة في مساره في وضع التطوير
+        code = self.error_site(code, node)
         if is_fallible(ret):
             result_ty = get_llvm_type(ret)
             self.builder.store(self.builder.insert_value(ir.Constant(result_ty, None), code, 0), self.frame.ret_slot)
@@ -3619,8 +3619,7 @@ class CodeGenerator:
         ok_bb = self.current_func.append_basic_block("defer_try_ok")
         b.cbranch(b.icmp_unsigned("!=", code, I32(0)), fail_bb, ok_bb)
         b.position_at_end(fail_bb)
-        if self.debug_mem:
-            code = self.error_site(code, stmt)
+        code = self.error_site(code, stmt)
         # ما لم يُولَّد بعد في هذا الخروج: ما قبله في كتلته، ثم الكتل حولها حتى الدالة
         saved = self.defer_frames
         self.defer_frames = saved[:frame_index] + [saved[frame_index][:index]]
