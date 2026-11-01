@@ -593,7 +593,8 @@ class Resolver:
             base = self.type_name(base, node, texpr.column)
         args = [a if isinstance(a, int) else self.type_expr(a, node) for a in texpr.args]
         return TypeExpr(base, args, line=texpr.line, column=texpr.column, function=getattr(texpr, "function", False),
-                        fallible=getattr(texpr, "fallible", False), optional=getattr(texpr, "optional", False))
+                        fallible=getattr(texpr, "fallible", False), optional=getattr(texpr, "optional", False),
+                        error_set=getattr(texpr, "error_set", None))
 
     def enum_name(self, name, node):
         """اسم تعداد يُذكر غير مؤهَّل (لون.احمر، لكل ل في لون): اسمه الداخلي، وغيره يبقى كما هو."""

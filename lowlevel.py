@@ -204,6 +204,7 @@ class Reserve(_ReserveBase):
 
 @register
 class TryReserve(_ReserveBase):
+    error_set = ("لا_ذاكرة",)
     names = ("حاول_احجز",)
     usage = "حاول_احجز(نوع, عدد[, المخصص])"
     summary = "مثل احجز، لكنه يرجع !شريحة: خطأ.لا_ذاكرة إن تعذّر الحجز بدل خطأ التشغيل"

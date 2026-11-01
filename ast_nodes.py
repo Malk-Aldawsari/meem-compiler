@@ -14,8 +14,11 @@ class TypeExpr(str):
       base : الاسم قبل الأقواس (قائمة)
       args : وسائط النوع، كل منها TypeExpr أو عدد صحيح (حجم المصفوفة)
     """
-    def __new__(cls, base, args=(), line=0, column=0, qualifier=None, function=False, fallible=False, optional=False):
-        if fallible:
+    def __new__(cls, base, args=(), line=0, column=0, qualifier=None, function=False, fallible=False, optional=False,
+                error_set=None):
+        if fallible and error_set is not None:
+            text = f"!{{{', '.join(error_set)}}} {args[0]}"     # !{ا, ب} ن: مجموعة أخطاء معلنة (0.11.0)
+        elif fallible:
             text = f"!{args[0]}"                # !ن: نوع إرجاع دالة قد تفشل (docs/errors-design.md)
         elif optional:
             text = f"{args[0]}؟"                # ن؟: ن أو لاشيء (0.11.0، docs/design-0.11.md القسم 14)
@@ -28,6 +31,7 @@ class TypeExpr(str):
         self.function = function
         self.fallible = fallible
         self.optional = optional
+        self.error_set = tuple(error_set) if error_set is not None else None
         self.base = base
         self.qualifier = qualifier      # الوحدة في نوع مؤهَّل (مكتبه.نقطة)؛ يحلّه محمِّل الوحدات
         self.args = tuple(args)

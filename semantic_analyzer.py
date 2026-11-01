@@ -166,6 +166,10 @@ class SemanticAnalyzer:
         self.allow_unsafe = True        # --no-unsafe: «خطر» خارج المكتبة القياسية خطأ
         self.advise_manual = False      # --strict: تحذير استشاري عند جديد/حرر/محتوى واستدعاء «خارجي» في برنامج المستخدم
         self.narrowing = [{}]           # تضييق ن؟ (القسم 14.1): مكدس {مفتاح المتغير: النوع الداخلي}، مستوى لكل كتلة
+        # مجموعات الأخطاء (0.11.0، docs/design-0.11.md القسم 2.7): ما قد ترجعه كل دالة، وحالات على الأخطاء تُفحص بعد التحليل
+        self.error_sources = {}         # اسم الدالة → {(الصنف، البيانات، القيد): موضعه}
+        self.error_switches = []        # (حالات، المصدر، القيد، الوصف، الوحدة)
+        self.error_bindings = [{}]      # «خ» في والا خ: → (المصدر، القيد)
         self.advise_loop_temps = False  # --strict: تحذير استشاري لنص يُبنى في حلقة ولا يُحرَّر (التخفيف أ، docs/v1-readiness.md)
         self.unsafe_depth = 0           # > 0 داخل كتلة خطر أو جسم دالة خطر
         self.unsafe_sites = {"block": set(), "function": set()}     # مواضعها في برنامج المستخدم (للخلاصة)
@@ -339,6 +343,7 @@ class SemanticAnalyzer:
                 self.current_scope = self.main_scope
                 self.analyze_block(module.nodes)
         self.finalize()
+        self.check_error_sets()
         if program is not None:
             program.freed_containers = self.freed_containers
         return self.errors, self.warnings
@@ -538,7 +543,7 @@ class SemanticAnalyzer:
                 for level in self.narrowing:
                     level.pop(key, None)
 
-    def analyze_branches(self, branches, may_skip, narrowings=None):
+    def analyze_branches(self, branches, may_skip, narrowings=None, error_restrictions=None):
         """
         يحلل فروعاً بديلة (جسما اذا/غير ذلك، فروع حالات) من حالة الإسناد نفسها، ثم يجعل الحالة
         بعدها تقاطع ما أُسند في الفروع التي يتابع التنفيذ بعدها. may_skip: قد لا يُنفَّذ أي فرع.
@@ -548,10 +553,14 @@ class SemanticAnalyzer:
         for index, stmts in enumerate(branches):
             self.assigned = set(before)
             self.push_narrowing(narrowings[index] if narrowings else {})
+            bindings = dict(self.error_bindings[-1])
+            bindings.update(error_restrictions[index] if error_restrictions else {})
+            self.error_bindings.append(bindings)
             try:
                 self.analyze_block(stmts)
             finally:
                 self.pop_narrowing()
+                self.error_bindings.pop()
             if not self.terminates(stmts):
                 outcomes.append(self.assigned)
         if outcomes:
@@ -846,6 +855,12 @@ class SemanticAnalyzer:
                     hint="قيمة !ن لا تُخزَّن: عالجها حيث تُستدعى الدالة بـ جرّب أو والا. واكتب نوع المتغير بلا '!'.",
                     length=len(str(type_name)), column=column,
                 )
+            for error_name in getattr(type_name, "error_set", None) or ():
+                if error_name not in lang_types.ERROR_NAMES:
+                    self.raise_error(
+                        f"الخطأ '{error_name}' غير معرَّف", node, length=len(str(type_name)), column=column,
+                        hint=did_you_mean(error_name, lang_types.ERROR_NAMES,
+                                          extra="عرّف أخطاء البرنامج في كتلة:  اخطاء:  ثم اسم في كل سطر"))
             self.allow_fallible_type = False
             try:
                 inner = self.resolve_declared(args[0], node, column)
@@ -2348,8 +2363,190 @@ class SemanticAnalyzer:
                 self.report(
                     f"'حالات' على التعداد '{target_type[1]}' لا تذكر: " + "، ".join(missing), node,
                     hint="اذكر كل عضو في 'حاله'، أو أضف  حاله _:  لما بقي.", length=len("حالات"))
-        self.analyze_branches([case.body for case in node.cases], may_skip=not seen_default)
+        restrictions = None
+        if target_type == "error":
+            restrictions = self.error_switch(node)
+        self.analyze_branches([case.body for case in node.cases], may_skip=not seen_default,
+                              error_restrictions=restrictions)
         return None
+
+    # ------------------------------------------------- مجموعات الأخطاء (0.11.0، القسم 2.7)
+
+    def error_source(self, expr):
+        """ما قد يفشل به تعبير !ن: ("func", اسم) لدالة ميم، و("names", مجموعة) لمدمجة، و("open",) لما لا يُعرف."""
+        if isinstance(expr, FuncCallNode):
+            builtin = resolve_builtin(expr.name, self.current_scope)
+            if builtin is not None:
+                names = getattr(builtin, "error_set", None)
+                return ("names", frozenset(names)) if names is not None else ("open",)
+            if expr.name in lang_types.ENUMS and not self.current_scope.contains_function(expr.name):
+                return ("names", frozenset({"خارج_المدى"}))         # لون(ن): العضو برقمه
+            info = self.current_scope.get_function(expr.name) if self.current_scope.contains_function(expr.name) \
+                else None
+            if info is not None and not info.get("extern") and getattr(expr, "sem_indirect", None) is None:
+                return ("func", expr.name)
+        return ("open",)
+
+    def returned_error_source(self, expr):
+        """مصدر قيمة خطأ تُرجَع: خطأ.اسم، أو «خ» من والا (بقيد حالات)، أو خطأ بسياق على أحدهما."""
+        if isinstance(expr, ErrorContextNode):
+            return self.returned_error_source(expr.expr)
+        if isinstance(expr, ErrorValueNode):
+            return ("names", frozenset({expr.name})), None
+        if isinstance(expr, VarNode) and expr.name in self.error_bindings[-1]:
+            return self.error_bindings[-1][expr.name][:2]
+        if isinstance(expr, FuncCallNode):
+            source = self.error_source(expr)
+            if source[0] == "names":
+                return source, None                                 # _خطأ_النظام() ونظائرها: مجموعتها
+        return ("open",), None
+
+    def contribute_error(self, source, restrict, node):
+        func = self.current_func
+        if func is None or not is_fallible(func["ret_type"]):
+            return
+        self.error_sources.setdefault(func["name"], {}).setdefault((source, restrict), (node, self.module_key()))
+
+    def error_switch(self, node):
+        """حالات على خطأ: تُسجَّل للفحص بعد التحليل، وقيد كل فرع لـ«خ» المرجَع منه (حاله خطأ.ا: يضيّقه إلى {ا})."""
+        named = []
+        for case in node.cases:
+            named.append(frozenset(p.name for p in case.patterns if isinstance(p, ErrorValueNode)))
+        expr = node.expr
+        bound = isinstance(expr, VarNode) and expr.name in self.error_bindings[-1]
+        source, restrict, desc = self.error_bindings[-1][expr.name] if bound else (
+            ("open",), None, expr.name if isinstance(expr, VarNode) else "الخطأ")
+        node.sem_error_switch = bound and not any(c.is_default for c in node.cases)
+        self.error_switches.append((node, source, restrict, desc, self.module_key(),
+                                    getattr(self, "unused_function_analysis", False)))
+        if not bound:
+            return None
+        every = frozenset().union(*named) if named else frozenset()
+        restrictions = []
+        for case, names in zip(node.cases, named):
+            narrowed = ("only", names) if not case.is_default else ("minus", every)
+            restrictions.append({expr.name: (source, self.combine_restrict(restrict, narrowed), desc)})
+        return restrictions
+
+    def module_key(self):
+        return self.module.key if self.module is not None else None
+
+    def declared_error_set(self, name):
+        """المجموعة المكتوبة في التوقيع (!{ا, ب} ن) أو None."""
+        info = self.root_scope.functions.get(name) if hasattr(self.root_scope, "functions") else None
+        fnode = (info or {}).get("node") if isinstance(info, dict) else None
+        written = getattr(getattr(fnode, "return_type", None), "error_set", None)
+        return frozenset(written) if written is not None else None
+
+    @staticmethod
+    def apply_restrict(restrict, is_open, names):
+        if restrict is None:
+            return is_open, names
+        if restrict[0] == "only":
+            return False, restrict[1] if is_open else names & restrict[1]
+        if restrict[0] == "minus":
+            return is_open, names - restrict[1]
+        is_open, names = SemanticAnalyzer.apply_restrict(restrict[1], is_open, names)
+        return SemanticAnalyzer.apply_restrict(restrict[2], is_open, names)
+
+    def compute_error_sets(self):
+        """نقطة ثابتة على رسم الاستدعاء: لكل دالة (مفتوحة؟، الأسماء)؛ والمعلنة بمجموعتها لمستدعيها."""
+        sets = {name: (False, frozenset()) for name in self.error_sources}
+
+        def resolve(source):
+            if source[0] == "names":
+                return False, source[1]
+            if source[0] == "func":
+                declared = self.declared_error_set(source[1])
+                if declared is not None:
+                    return False, declared
+                return sets.get(source[1], (False, frozenset()))
+            return True, frozenset()
+
+        changed = True
+        while changed:
+            changed = False
+            for name, contributions in self.error_sources.items():
+                is_open, names = False, frozenset()
+                for source, restrict in contributions:
+                    o, n = self.apply_restrict(restrict, *resolve(source))
+                    is_open, names = is_open or o, names | n
+                if (is_open, names) != sets[name]:
+                    sets[name] = (is_open, names)
+                    changed = True
+        self.inferred_error_sets = sets
+        return resolve
+
+    def check_error_sets(self):
+        """بعد التحليل: المجموعات المعلنة تحوي ما يُستنتج (E0453)، وحالات على الأخطاء مكتملة (E0449–E0452)."""
+        resolve = self.compute_error_sets()
+        for name, contributions in self.error_sources.items():
+            declared = self.declared_error_set(name)
+            if declared is None:
+                continue
+            for (source, restrict), (node, module) in contributions.items():
+                is_open, names = self.apply_restrict(restrict, *resolve(source))
+                outside = sorted(names - declared)
+                if outside:
+                    self.enter_module(module)
+                    self.report(
+                        f"'{NAME_DISPLAY.get(name, name)}' قد ترجع الخطأ '{outside[0]}' وليس في مجموعتها المعلنة "
+                        f"{{{', '.join(sorted(declared))}}}", node,
+                        hint="أضفه إلى المجموعة بين {} في توقيع الدالة، أو عالجه هنا بـ والا.")
+        for node, source, restrict, desc, module, unused in self.error_switches:
+            is_open, names = self.apply_restrict(restrict, *resolve(source))
+            self.enter_module(module)
+            errors_before = len(self.errors)
+            mentioned = {}
+            for case in node.cases:
+                for pattern in case.patterns:
+                    if isinstance(pattern, ErrorValueNode):
+                        mentioned.setdefault(pattern.name, pattern)
+            default = any(c.is_default for c in node.cases)
+            if is_open:
+                if not default:
+                    self.report(f"مجموعة أخطاء '{desc}' غير معروفة هنا: أضف حاله _", node, length=len("حالات"),
+                                hint="الخطأ قد يكون أي اسم (معامل، أو حقل، أو مؤشر دالة)، فـ حاله _: تلتقط ما لم يُذكر.")
+                self.demote_unused(errors_before, unused)
+                continue
+            listing = "، ".join(sorted(names)) if names else "لا شيء (لا تفشل)"
+            for error_name, pattern in mentioned.items():
+                if error_name not in names:
+                    self.report(f"'{desc}' لا ترجع الخطأ '{error_name}'", pattern,
+                                length=len("خطأ.") + len(error_name), hint=f"ما ترجعه: {listing}")
+            missing = sorted(names - set(mentioned))
+            if missing and not default:
+                self.report(f"'حالات' على خطأ '{desc}' لا تذكر: " + "، ".join(missing), node, length=len("حالات"),
+                            hint="أضف  " + "  و".join(f"حاله خطأ.{m}:" for m in missing[:3]) + "  أو  حاله _:")
+            elif default and not missing:
+                self.warn(f"'حاله _' لا تصلها قيمة: كل أخطاء '{desc}' مذكورة", next(c for c in node.cases if c.is_default),
+                          hint="احذفها، أو أبقها إن أردت ما قد يُضاف إلى الدالة لاحقاً.", length=len("حاله"))
+                self.warnings[-1].advisory = True       # لا يصير خطأ مع --strict: حماية مما يُضاف لاحقاً
+            self.demote_unused(errors_before, unused)
+
+    def demote_unused(self, errors_before, unused):
+        """في دالة لم تُستدعَ: ما بُلّغ هنا تحذير كبقية أخطائها (finalize)."""
+        if not unused:
+            return
+        for e in self.errors[errors_before:]:
+            self.warnings.append(CompilerError(
+                f"(في دالة لم تُستدعَ) {e.message}", e.line, e.column, e.source_code or self.source_code,
+                kind=PHASE_SEMANTIC, hint=e.hint, length=e.length, severity=SEVERITY_WARNING, notes=e.notes, file=e.file,
+            ))
+        del self.errors[errors_before:]
+
+    @staticmethod
+    def combine_restrict(outer, inner):
+        if outer is None:
+            return inner
+        return ("and", outer, inner)
+
+    @staticmethod
+    def describe_call(expr):
+        """وصف التعبير الذي يفشل في الرسائل: اسم الدالة كما كتبه المستخدم ثم (...)."""
+        if isinstance(expr, FuncCallNode):
+            return f"{NAME_DISPLAY.get(expr.name, expr.name)}(...)"
+        return "التعبير"
 
     # ------------------------------------------------------------- الهياكل
 
@@ -2984,7 +3181,8 @@ class SemanticAnalyzer:
                 if self.always_returns(s.body) and self.always_returns(s.else_body):
                     return True
             # حالات فيها الفرع الافتراضي (أو تذكر كل أعضاء تعداد) وكل فروعها تُرجع
-            if isinstance(s, SwitchNode) and (any(c.is_default for c in s.cases) or self.covers_enum(s)):
+            if isinstance(s, SwitchNode) and (any(c.is_default for c in s.cases) or self.covers_enum(s)
+                                              or getattr(s, "sem_error_switch", False)):
                 if all(self.always_returns(c.body) for c in s.cases):
                     return True
         return False
@@ -3104,6 +3302,8 @@ class SemanticAnalyzer:
         vt = self.analyze_expected(node.value_expr, inner if inner not in ("void", UNKNOWN) else None)
         if vt == "error":
             node.sem_error_return = True
+            source, restrict = self.returned_error_source(node.value_expr)
+            self.contribute_error(source, restrict, node.value_expr)
             return None
         if inner == "void":
             self.raise_error(
@@ -3162,6 +3362,7 @@ class SemanticAnalyzer:
         if not is_fallible(t):
             self.raise_error(f"'جرّب' على تعبير لا يفشل (نوعه '{type_to_arabic(t)}')", node, length=len("جرّب"),
                              hint="احذف 'جرّب': جرّب للتعابير من النوع !ن وحدها.")
+        self.contribute_error(self.error_source(node.expr), None, node)
         return t[1]
 
     def visit_ErrorContextNode(self, node):
@@ -3216,7 +3417,14 @@ class SemanticAnalyzer:
         needs_value = not getattr(node, "sem_statement", False) and inner not in ("void", UNKNOWN)
         if needs_value:
             self.mark_yield_candidates(node.body)
-        self.analyze_block(node.body)
+        bindings = dict(self.error_bindings[-1])
+        if node.name is not None and not node.sem_optional:
+            bindings[node.name] = (self.error_source(node.expr), None, self.describe_call(node.expr))
+        self.error_bindings.append(bindings)
+        try:
+            self.analyze_block(node.body)
+        finally:
+            self.error_bindings.pop()
         if needs_value and not self.yields_on_every_path(node.body, inner):
             self.raise_error(
                 f"كتلة 'والا' يُنتظر منها قيمة من النوع '{type_to_arabic(inner)}'", node, length=len("والا"),
@@ -3252,8 +3460,9 @@ class SemanticAnalyzer:
         if isinstance(last, IfNode):
             return bool(last.else_body) and all(self.yields_on_every_path(b, inner) for b in self._branches(last))
         if isinstance(last, SwitchNode):
-            return any(c.is_default for c in last.cases) and all(
-                self.yields_on_every_path(b, inner) for b in self._branches(last))
+            # بلا حاله _: التعداد المكتمل، أو خطأ مجموعته معروفة (اكتماله يُفحص بعد التحليل، E0449)
+            complete = any(c.is_default for c in last.cases) or getattr(last, "sem_error_switch", False)
+            return complete and all(self.yields_on_every_path(b, inner) for b in self._branches(last))
         vt = getattr(last, "sem_type", None)
         if vt is None or vt == "void" or isinstance(last, (AssignNode, AugAssignNode, CatchNode)):
             return False
@@ -3688,6 +3897,7 @@ class SemanticAnalyzer:
         saved = (self.current_scope, self.current_func, self.loop_depth, self.in_loop, self.defer_frames)
         saved_unsafe = self.unsafe_depth
         saved_narrowing, self.narrowing = self.narrowing, [{}]   # جسم الدالة لا يرى تضييق موضع الاستدعاء
+        saved_bindings, self.error_bindings = self.error_bindings, [{}]
         caller_module = self.module.key if self.module is not None else None
         # كل تغيير في الحالة داخل try: خطأ في أي موضع (ومنه RecursionError في نسخ جسم عميق) يعيدها كلها، فلا يرى
         # المستدعي defer_frames فارغة (كشفه ملف مصدر بخمسة آلاف دالة متسلسلة: IndexError يخفي RecursionError، 0.9)
@@ -3701,6 +3911,7 @@ class SemanticAnalyzer:
             self.enter_module(caller_module)
             self.current_scope, self.current_func, self.loop_depth, self.in_loop, self.defer_frames = saved
             self.narrowing = saved_narrowing
+            self.error_bindings = saved_bindings
             self.unsafe_depth = saved_unsafe
             self.current_func_ret_type = self.current_func["ret_type"] if self.current_func else None
 
@@ -3759,9 +3970,11 @@ class SemanticAnalyzer:
             self.enter_module(info.get("module"))
             saved_errors = self.errors
             self.errors = []
+            self.unused_function_analysis = True
             try:
                 self.analyze_function_body(info, list(specs))
             finally:
+                self.unused_function_analysis = False
                 captured = self.errors
                 self.errors = saved_errors
             for e in captured:

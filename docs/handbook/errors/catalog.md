@@ -1322,6 +1322,10 @@
 | `E0445` | 'مع' و'بسبب' تتبعان قيمة خطأ لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | `tests/programs/اخطاء/سياق_اخطاء.م` |
 | `E0446` | 'بسبب' تأخذ قيمة من النوع 'خطأ' لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | `tests/programs/اخطاء/سياق_اخطاء.م` |
 | `E0447` | 'مع' تأخذ قيماً مفردة (نص، عدد، كسر، منطقي، رمز، تعداد، خطأ) لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | `tests/programs/اخطاء/سياق_اخطاء.م` |
+| `E0449` | 'حالات' على خطأ '…' لا تذكر: … | 2 | `semantic_analyzer.py (check_error_sets)` | — |
+| `E0450` | مجموعة أخطاء '…' غير معروفة هنا: أضف حاله _ | 2 | `semantic_analyzer.py (check_error_sets)` | — |
+| `E0451` | '…' لا ترجع الخطأ '…' | 2 | `semantic_analyzer.py (check_error_sets)` | — |
+| `E0453` | '…' قد ترجع الخطأ '…' وليس في مجموعتها المعلنة {…} | 2 | `semantic_analyzer.py (check_error_sets)` | — |
 
 ## تحذير
 
@@ -1345,7 +1349,8 @@
 | `E0274` | هذا التعبير لا يؤدي أي عمل كجملة مستقلة | 0 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/اخطاء/تحذيرات.م` |
 | `E0275` | هذا الكود لن يُنفَّذ أبداً | 0 | `semantic_analyzer.py (_analyze_block)` | — |
 | `E0276` | … '…' … الدالة المدمجة بالاسم نفسه | 0 | `semantic_analyzer.py (warn_builtin_name)` | `tests/programs/اخطاء/تحذير_اسم_محجوز.م` |
-| `E0400` | (في دالة لم تُستدعَ) … | 0 | `semantic_analyzer.py (finalize)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
+| `E0400` | (في دالة لم تُستدعَ) … | 0 | `semantic_analyzer.py (demote_unused)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
+| `E0452` | 'حاله _' لا تصلها قيمة: كل أخطاء '…' مذكورة | 0 | `semantic_analyzer.py (check_error_sets)` | `tests/programs/اخطاء/سياق_الخطأ.م` |
 
 ## توليد الكود
 
@@ -1480,4 +1485,4 @@
 | `E0431` | تحرير مزدوج: النص حُرّر من قبل (عبر اسم آخر يحمله) | 3 | `codegen.py (emit_free_str)` | `tests/programs/ذاكرة/كاشف_تحرير_نص_مرتين.م` |
 | `E0443` | الدالة الخارجية '…' أرجعت NULL، والنوع 'نص' لا يكون لاشيء: صرّح بإرجاعها 'نص؟' | 3 | `codegen.py (call_extern)` | — |
 
-الرسائل: 446، ولها مثال من البرامج المرجعية: 258.
+الرسائل: 451، ولها مثال من البرامج المرجعية: 259.

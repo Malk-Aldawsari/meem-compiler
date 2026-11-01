@@ -180,8 +180,21 @@ class Parser:
         if self.is_op("!"):
             # !ن: نوع إرجاع دالة قد تفشل (المحلل الدلالي يقصره على نوع الإرجاع)
             bang = self.consume(TOKEN_OP, "!")
+            error_set = None
+            if self.is_punct("{"):
+                # !{ا, ب} ن: الأخطاء التي قد ترجعها الدالة (0.11.0، docs/design-0.11.md القسم 2.7)
+                self.consume(TOKEN_PUNCT, "{")
+                set_hint = "الصيغة:  داله ف(...) !{غير_موجود, ممنوع} نص:"
+                error_set = []
+                if not self.is_punct("}"):
+                    while True:
+                        error_set.append(self.consume(TOKEN_IDENT, what="اسم خطأ في المجموعة", hint=set_hint).value)
+                        if not self.is_punct(","):
+                            break
+                        self.consume(TOKEN_PUNCT, ",")
+                self.consume(TOKEN_PUNCT, "}", hint=set_hint)
             inner = self.parse_type(what, hint)
-            return TypeExpr("!", [inner], line=bang.line, column=bang.column, fallible=True)
+            return TypeExpr("!", [inner], line=bang.line, column=bang.column, fallible=True, error_set=error_set)
         name_tok = self.consume(TOKEN_IDENT, what=what, hint=hint)
         if name_tok.value == "داله" and self.is_op("("):
             # نوع الدالة: داله(نوع, ...) نوع_الإرجاع  (مؤشر دالة)

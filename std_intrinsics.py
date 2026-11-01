@@ -423,6 +423,8 @@ ERRNO_ERRORS = {2: "غير_موجود", 1: "ممنوع", 13: "ممنوع", 17: "
 @register
 class SystemError(Internal):
     names = ("_خطأ_النظام",)
+    # ما يترجم إليه errno (ERRNO_ERRORS) وما لا يقابله شيء
+    error_set = ("غير_موجود", "ممنوع", "موجود", "ليس_ملفا", "ليس_مجلدا", "لا_ذاكرة", "فشل_النظام")
     min_args = max_args = 0
     returns = "error"
 
