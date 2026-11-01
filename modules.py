@@ -723,11 +723,20 @@ class Resolver:
         return node
 
 
-def load_program(main_path, main_code, overlays=None):
+def load_program(main_path, main_code, overlays=None, check_extension=False):
     """
     يحمّل الملف الرئيسي وكل ما يستورده. يرفع CompilationFailed عند أي خطأ تحميل أو نحو أو أسماء.
     overlays: {مسار ملف: نصه} لملفات مستوردة لم تُحفظ بعد؛ تُقرأ منه بدل القرص.
+    check_extension: الملف الرئيسي ملف على القرص سمّاه المستخدم (لا --stdin): امتداده .م وحده (منذ 0.11.0).
     """
+    if check_extension and not main_path.endswith(EXTENSION):
+        name = os.path.basename(main_path)
+        stem = os.path.splitext(name)[0]
+        raise CompilationFailed([CompilerError(
+            f"الملف '{name}' ليس بالامتداد .م: الملف الرئيسي ملف ميم", 1, 1, main_code,
+            kind=PHASE_SEMANTIC, hint=f"غيّر اسم الملف إلى {stem or name}{EXTENSION}", length=1,
+            file=name, path=main_path,
+        )], [])
     return Loader(main_path, main_code, overlays).load()
 
 

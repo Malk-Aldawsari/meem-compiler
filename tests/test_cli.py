@@ -487,6 +487,18 @@ class CliTests(unittest.TestCase):
         self.assertEqual((code, result["ok"]), (2, False))
         self.assertIn("غير موجودة", result["diagnostics"][0]["message"])
 
+    def test_main_file_must_have_the_meem_extension(self):
+        """الملف الرئيسي بغير الامتداد .م خطأ E0435 (منذ 0.11.0) في التشغيل والفحص والبناء؛ و--stdin لا يتأثر."""
+        for name in ("برنامج.txt", "بلا_امتداد", "برنامج.MEEM"):
+            path = self.write(name, 'اطبع("س")\n')
+            code, out, err = self.meem(path)
+            self.assertEqual((code, out), (2, ""), name)
+            self.assertIn("E0435", err)
+            code, out, _ = self.meem("--check", "--json", path)
+            self.assertEqual((code, json.loads(out)["diagnostics"][0]["id"]), (2, "E0435"), name)
+            self.assertEqual(self.meem("build", path)[0], 2, name)
+        self.assertEqual(self.meem("--check", "--stdin", stdin='اطبع("س")\n')[0], 0)
+
     def test_language_description_for_tools(self):
         code, out, _ = self.meem("--list-keywords", "--json")
         info = json.loads(out)

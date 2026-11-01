@@ -520,12 +520,12 @@ def read_source(source_file, as_json=False):
 
 
 def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, overlays=None,
-                 allow_unsafe=True, no_default=False, allow_system=True):
+                 allow_unsafe=True, no_default=False, allow_system=True, from_stdin=False):
     """--check: يحلل الكود دون توليد كود أو تنفيذ، ويرجع رمز الخروج."""
     errors, warnings = [], []
     imports, files = [], []
     try:
-        program = load_program(file_name, code_text, overlays)
+        program = load_program(file_name, code_text, overlays, check_extension=not from_stdin)
         imports, files = program.describe_imports()
         analyzer = SemanticAnalyzer(code_text)
         analyzer.allow_ffi = allow_ffi
@@ -747,7 +747,7 @@ def run():
         # بايتات لا نص: مدخل ليس UTF-8 خطأ نظيف لا انهيار (decode_source)
         code_text = decode_source(sys.stdin.buffer.read(), name, as_json)
         sys.exit(check_source(code_text, name, as_json, strict, allow_ffi, overlays, allow_unsafe, no_default,
-                                  allow_system))
+                                  allow_system, from_stdin=True))
 
     if not positional:
         print(USAGE, file=sys.stderr)
@@ -770,7 +770,7 @@ def run():
 
     try:
         # 1 + 2. التحليل اللفظي والنحوي للملف وكل ما يستورده، وحلّ الأسماء بين الوحدات
-        program = load_program(source_file, code_text, overlays)
+        program = load_program(source_file, code_text, overlays, check_extension=True)
 
         # 3. التحليل الدلالي وفحص الأنواع (يجمع كل الأخطاء ثم يعرضها معاً)
         analyzer = SemanticAnalyzer(code_text)
