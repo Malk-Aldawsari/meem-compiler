@@ -16,6 +16,7 @@ from .builtin_funcs import BUILTINS
 from . import lowlevel             # noqa: F401  (يسجّل مدمجات الطبقة المنخفضة؛ قبل ما يليه كالمحلل والمولّد)
 from . import std_intrinsics       # noqa: F401  (يسجّل انتهى_الدخل والدوال الداخلية)
 from . import allocators           # noqa: F401  (يسجّل ساحة وكاشف واعد)
+from . import error_context        # noqa: F401  (يسجّل رسالة وسبب ورقم_النظام واسم_الخطأ)
 from . import collection_builtins  # noqa: F401  (يسجّل بحث ويحوي ورتب ومفاتيح... ويوسّع احذف للقوائم)
 from .lang_types import ARABIC_TYPES, EXTERN_TYPES, EXTERN_C_NAMES, type_to_arabic
 from . import lexer
@@ -62,6 +63,7 @@ KEYWORD_ROLES = {
     "خارجي": "extern_declaration", "و": "and", "او": "or",
     "جرّب": "try", "والا": "catch", "خاتمه_عند_خطأ": "errdefer", "خطأ": "error_value", "اخطاء": "error_set",
     "تعداد": "enum_definition",
+    "بسبب": "error_cause", "مع": "error_message",
 }
 COMPOUND_ROLES = {"غير ذلك": "else", "غير ذلك اذا": "else_if"}
 
@@ -97,6 +99,8 @@ KEYWORDS = [
     Keyword("خاتمه_عند_خطأ", "jump",
             "مثل خاتمه، ولا تُنفَّذ إلا إن خرجت الدالة بخطأ:  خاتمه_عند_خطأ حرر(م)"),
     Keyword("خطأ", "declaration", "قيمة خطأ:  خطأ.غير_موجود   (ونوع المتغير الذي يحمل خطأً)"),
+    Keyword("بسبب", "control", "سبب الخطأ (منذ 0.11.0):  ارجع خطأ.اسم بسبب خ   (الخطأ السابق يُحفظ ويُطبع بعده)"),
+    Keyword("مع", "control", "رسالة الخطأ (منذ 0.11.0):  ارجع خطأ.اسم مع \"تفصيل\", قيمة   (القيم كوسائط اطبع)"),
     Keyword("تعداد", "definition", "تعريف تعداد:  تعداد لون:  ثم عضو في كل سطر؛ والقيمة لون.احمر", opens_block=True),
     Keyword("اخطاء", "declaration", "تعريف أخطاء البرنامج:  اخطاء:  ثم اسم خطأ في كل سطر", opens_block=True),
     Keyword("بلا_فحص", "control", "داخل خطر: فهرسة بلا فحص حدود، وكتابة تُقطع بلا فحص مدى:  بلا_فحص ك[ف] = قيمة",

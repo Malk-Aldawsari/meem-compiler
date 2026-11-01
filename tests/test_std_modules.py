@@ -232,7 +232,7 @@ class StdModuleTests(unittest.TestCase):
         )
         for call, error in cases:
             with self.subTest(call=call):
-                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\n{call} والا خ:\n    اطبع("خطأ ", خ)\nاطبع("بعد")\n')
+                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\n{call} والا خ:\n    اطبع("خطأ ", اسم_الخطأ(خ))\nاطبع("بعد")\n')
                 self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
                 code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\nجرّب {call}\nاطبع("بعد")\n')
                 self.assertEqual((code, out), (3, "قبل\n"))
@@ -258,7 +258,7 @@ class StdModuleTests(unittest.TestCase):
                 with open(os.path.join(self.tmp.name, name), "wb") as f:
                     f.write(content)
                 code, out, err = self.both(f'استورد ملفات\nن = ملفات.اقرأ_ملف("{name}") والا خ:\n'
-                                           f'    اطبع("خطأ ", خ)\n    ""\nاطبع(طول(ن))\n')
+                                           f'    اطبع("خطأ ", اسم_الخطأ(خ))\n    ""\nاطبع(طول(ن))\n')
                 if message is None:
                     self.assertEqual((code, out, err), (0, f"{len(content.decode('utf-8'))}\n", ""))
                 else:
@@ -376,7 +376,7 @@ class StdModuleTests(unittest.TestCase):
         )
         for call, error in cases:
             with self.subTest(call=call):
-                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\n{call} والا خ:\n    اطبع("خطأ ", خ)\nاطبع("بعد")\n')
+                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\n{call} والا خ:\n    اطبع("خطأ ", اسم_الخطأ(خ))\nاطبع("بعد")\n')
                 self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
 
     def test_date_is_the_local_calendar_time(self):

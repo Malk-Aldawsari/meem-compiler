@@ -355,6 +355,14 @@ class CatchNode(ASTNode):
         self.name = name
         self.body = body
 
+class ErrorContextNode(ASTNode):
+    """قيمة خطأ بسياق (0.11.0): التعبير [بسبب سبب] [مع قيمة, قيمة ...] — docs/design-0.11.md القسم 2.1."""
+    def __init__(self, expr, cause=None, values=(), line=0, column=0):
+        super().__init__(line, column)
+        self.expr = expr
+        self.cause = cause
+        self.values = list(values)
+
 class FuncCallNode(ASTNode):
     def __init__(self, name, args, line=0, column=0, arg_names=None, arg_name_positions=None):
         super().__init__(line, column)

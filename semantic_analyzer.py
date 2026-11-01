@@ -44,7 +44,7 @@ from .ast_nodes import (
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, DefaultAllocatorNode, UnsafeBlockNode,
     NoDefaultNode,
-    UncheckedNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode,
+    UncheckedNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, ErrorContextNode, EnumDefNode, CallExprNode,
 )
 
 
@@ -3163,6 +3163,25 @@ class SemanticAnalyzer:
             self.raise_error(f"'جرّب' على تعبير لا يفشل (نوعه '{type_to_arabic(t)}')", node, length=len("جرّب"),
                              hint="احذف 'جرّب': جرّب للتعابير من النوع !ن وحدها.")
         return t[1]
+
+    def visit_ErrorContextNode(self, node):
+        """خطأ.اسم بسبب خ مع قيم (0.11.0، docs/design-0.11.md القسم 2.1): قيمة خطأ بسياق."""
+        t = self.analyze_value(node.expr)
+        if t not in ("error", UNKNOWN):
+            self.raise_error(f"'مع' و'بسبب' تتبعان قيمة خطأ لكن وُجد '{type_to_arabic(t)}'", node,
+                             hint="الصيغة:  ارجع خطأ.اسم بسبب خ مع \"تفصيل\", قيمة", length=3)
+        if node.cause is not None:
+            ct = self.analyze_value(node.cause)
+            if ct not in ("error", UNKNOWN):
+                self.raise_error(f"'بسبب' تأخذ قيمة من النوع 'خطأ' لكن وُجد '{type_to_arabic(ct)}'", node.cause,
+                                 hint="السبب خطأ سابق: «خ» في  ف() والا خ:")
+        for value in node.values:
+            vt = self.analyze_value(value)
+            if vt not in (UNKNOWN, "str", "int", "float", "bool", "char", "error") and not is_enum(vt):
+                self.raise_error(
+                    f"'مع' تأخذ قيماً مفردة (نص، عدد، كسر، منطقي، رمز، تعداد، خطأ) لكن وُجد '{type_to_arabic(vt)}'",
+                    value, hint=self.optional_hint(vt) or "أرفق عنصراً أو حقلاً منها، أو طوله.")
+        return "error"
 
     def visit_CatchNode(self, node):
         t = self.analyze(node.expr)

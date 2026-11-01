@@ -13,7 +13,7 @@ from .ast_nodes import (
     GlobalDeclNode, ImportNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, UnsafeBlockNode, UncheckedNode,
-    NoDefaultNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode,
+    NoDefaultNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode, ErrorContextNode,
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
 from .builtin_funcs import BUILTINS, is_keyword_builtin
@@ -816,11 +816,31 @@ class Parser:
             if self.expression_depth > MAX_EXPRESSION_DEPTH:
                 raise self.too_complex(self.peek())
             expr = self.parse_logical_or()
+            if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value in ("بسبب", "مع"):
+                expr = self.parse_error_context(expr)
             if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "والا":
                 expr = self.parse_catch(expr)
             return expr
         finally:
             self.expression_depth -= 1
+
+    def parse_error_context(self, expr):
+        """قيمة خطأ بسياق (0.11.0):  خطأ.اسم بسبب خ مع قيمة, قيمة  (بسبب أولاً إن اجتمعتا)."""
+        start = self.peek()
+        cause, values = None, []
+        if self.peek().value == "بسبب":
+            self.consume(TOKEN_IDENT, "بسبب")
+            cause = self.parse_logical_or()
+        if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "مع":
+            self.consume(TOKEN_IDENT, "مع")
+            values.append(self.parse_logical_or())
+            while self.is_punct(","):
+                self.consume(TOKEN_PUNCT, ",")
+                values.append(self.parse_logical_or())
+        if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "بسبب":
+            raise self.error("'بسبب' قبل 'مع': خطأ.اسم بسبب خ مع القيم", self.peek(),
+                             hint="الصيغة:  ارجع خطأ.اسم بسبب خ مع \"تفصيل\", قيمة")
+        return ErrorContextNode(expr, cause, values, line=start.line, column=start.column)
 
     def parse_catch(self, expr):
         """تعبير والا قيمة   أو   تعبير والا اسم:  ثم كتلة (آخر الجملة)."""

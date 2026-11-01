@@ -434,4 +434,6 @@ class SystemError(Internal):
         code = I32(error_code("فشل_النظام"))
         for number, name in ERRNO_ERRORS.items():
             code = b.select(b.icmp_signed("==", errno, I32(number)), I32(error_code(name)), code)
-        return code, "error"
+        # رقم النظام يُرفق بالخطأ ووصفه يُطبع معه (0.11.0، docs/design-0.11.md القسم 2.1)
+        from . import error_context
+        return error_context.runtime(cg).make(code, I32(0), errno), "error"

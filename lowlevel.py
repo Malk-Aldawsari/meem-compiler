@@ -173,11 +173,22 @@ class _ReserveBase(Builtin):
             # !شريحة: خطأ.لا_ذاكرة إن تعذّر الحجز (docs/errors-design.md، القسم 5)
             from .lang_types import error_code
             failed = b.icmp_unsigned("==", owner, ir.Constant(I8P, None))
+            wanted = count
             count = b.select(failed, I64(0), count)
             piece = b.load(new_slice(cg, ("slice", elem_t), block, count, owner))
             result_t = ("fallible", ("slice", elem_t))
-            result = b.insert_value(ir.Constant(get_llvm_type(result_t), None),
-                                    b.select(failed, I32(error_code("لا_ذاكرة")), I32(0)), 0)
+            from . import error_context
+            context = error_context.runtime(cg)
+
+            def fill(errval):
+                # سياق الخطأ (0.11.0): عدد العناصر الذي تعذّر حجزه
+                context.append_text(errval, "تعذّر حجز ")
+                context.append_value(errval, wanted, "int", node)
+                context.append_text(errval, " عنصراً")
+
+            code = context.on_failure(b.select(failed, I32(error_code("لا_ذاكرة")), I32(0)), fill)
+            b = cg.builder
+            result = b.insert_value(ir.Constant(get_llvm_type(result_t), None), code, 0)
             return b.insert_value(result, piece, 1), result_t
         return new_slice(cg, ("slice", elem_t), block, count, owner), ("slice", elem_t)
 
