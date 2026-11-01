@@ -1206,7 +1206,7 @@
 | `E0180` | الوسيط للمعامل '…' في الدالة الخارجية '…' يجب أن يكون من النوع '…' (…) لكن مُرّر '…' | 2 | `semantic_analyzer.py (analyze_extern_call)` | `tests/programs/اخطاء/دلالي_خارجي.م` |
 | `E0181` | الوسيط هنا نوع مكتوب (عدد، بايت، اسم هيكل، مؤشر[...]، شريحة[...]) لا قيمة | 2 | `semantic_analyzer.py (written)` | — |
 | `E0182` | تصريح 'خارجي' في المستوى الأعلى من الملف فقط، لا داخل دالة | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/اخطاء/دلالي_خارجي.م` |
-| `E0183` | تصريح 'خارجي' ممنوع بالخيار --no-ffi | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/متعدد/23c_خارجي_ممنوع.م` |
+| `E0183` | تصريح 'خارجي' ممنوع بالخيار --no-ffi | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/خارجي/ممنوع.م` |
 | `E0184` | تعذّر تحديد نوع ما تُرجعه الدالة '…' عند هذا الاستدعاء العودي | 2 | `semantic_analyzer.py (analyze_call)` | `tests/programs/اخطاء/دلالي_دفعة_ا.م` |
 | `E0185` | تعريفك لـ'…'… يحجب '…' المستوردة من '…' في الملف كله، وهو لم يُعرَّف بعد عند هذا السطر | 2 | `semantic_analyzer.py (raise_if_shadowing_definition_comes_later)` | `tests/programs/مكتبة/رياضيات_حجب_قبل_التعريف.م` |
 | `E0186` | جملة 'استورد' بعد جمل أخرى | 2 | `modules.py (load_module)` | `tests/programs/متعدد/18_اخطاء_استيراد.م` |
@@ -1324,10 +1324,10 @@
 | `E0267` | القيمة … مكررة في 'حالات' | 0 | `semantic_analyzer.py (visit_SwitchNode)` | — |
 | `E0268` | المتغير '…' قد يُستخدم هنا قبل إسناد قيمة له | 0 | `semantic_analyzer.py (check_assigned)` | `tests/programs/امان/غير_مهيأ_قائمة.م` |
 | `E0269` | المفتاح … مكرر في القاموس | 0 | `semantic_analyzer.py (dict_literal)` | — |
-| `E0270` | النص '…' يُبنى في كل دورة من المخصص الافتراضي ولا يُحرَّر: يبقى كله حتى خروج البرنامج | 0 | `semantic_analyzer.py (check_loop_temps)` | `tests/programs/ميزات/خاتمه.م` |
+| `E0270` | النص '…' يُبنى في كل دورة من المخصص الافتراضي ولا يُحرَّر: يبقى كله حتى خروج البرنامج | 0 | `semantic_analyzer.py (check_loop_temps)` | `tests/programs/ذاكرة/نصوص.م` |
 | `E0271` | تعريف … '…' هنا يحجب '…' المستورد من '…' | 0 | `modules.py (warn_shadowed_imports)` | `tests/programs/اخطاء/دلالي_رياضيات.م` |
 | `E0272` | نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر | 0 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
-| `E0273` | هذا الإسناد يُنشئ متغيراً محلياً يحجب المتغير العام '…' | 0 | `semantic_analyzer.py (warn_shadowed_global)` | `tests/programs/ميزات/متغيرات_عامة.م` |
+| `E0273` | هذا الإسناد يُنشئ متغيراً محلياً يحجب المتغير العام '…' | 0 | `semantic_analyzer.py (warn_shadowed_global)` | `tests/programs/امان/ترتيب_اسناد_مركب.م` |
 | `E0274` | هذا التعبير لا يؤدي أي عمل كجملة مستقلة | 0 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/اخطاء/تحذيرات.م` |
 | `E0275` | هذا الكود لن يُنفَّذ أبداً | 0 | `semantic_analyzer.py (_analyze_block)` | — |
 | `E0276` | … '…' … الدالة المدمجة بالاسم نفسه | 0 | `semantic_analyzer.py (warn_builtin_name)` | `tests/programs/اخطاء/تحذير_اسم_محجوز.م` |
@@ -1416,7 +1416,7 @@
 | `E0346` | تحرير حاوية بمخصص غير الذي حجزها | 3 | `codegen.py (emit_free_container)` | `tests/programs/اخطاء/تشغيل_تحرير_حاوية_بمخصص_اخر.م` |
 | `E0347` | تحرير حاوية قيمتها لاشيء (هل حُرّرت من قبل؟) | 3 | `codegen.py (emit_free_container)` | `tests/programs/اخطاء/تشغيل_تحرير_حاوية_مرتين.م` |
 | `E0348` | تحرير شريحة لا تملك كتلة (فارغة، أو حُرّرت من قبل، أو من شريحة_خام) | 3 | `codegen.py (emit_free)` | — |
-| `E0349` | تحرير مؤشر قيمته لاشيء (هل حُرّر من قبل؟) | 3 | `codegen.py (emit_free)` | `tests/programs/مؤشرات/حرر_مرتين.م` |
+| `E0349` | تحرير مؤشر قيمته لاشيء (هل حُرّر من قبل؟) | 3 | `codegen.py (emit_free)` | `tests/programs/كشف_الذاكرة/فك_فارغ.م` |
 | `E0350` | تحرير مزدوج: الحاوية حُرّرت من قبل (عبر اسم آخر يحملها) | 3 | `codegen.py (emit_free_container)` | `tests/programs/كشف_الذاكرة/حاوية_تحرير_مزدوج.م` |
 | `E0351` | تحرير نص لا يملك مخزناً (نص حرفيّ، أو لاشيء، أو حُرّر من قبل) | 3 | `codegen.py (emit_free_str)` | — |
 | `E0352` | حوّل: حجم الشريحة %lld بايتاً لا ينقسم على حجم العنصر الجديد %lld | 3 | `lowlevel.py (emit)` | — |

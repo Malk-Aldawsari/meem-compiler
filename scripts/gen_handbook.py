@@ -469,7 +469,8 @@ def scan_stdlib():
 def reference_outputs():
     texts = []
     base = os.path.join(ROOT, "tests", "programs")
-    for root, _dirs, files in os.walk(base):
+    for root, dirs, files in os.walk(base):
+        dirs.sort()                 # ترتيب ثابت في كل نظام ملفات: الفهرس يذكر أول برنامج بكل رسالة
         for f in sorted(files):
             if f.endswith(".out"):
                 with open(os.path.join(root, f), encoding="utf-8") as fh:
@@ -609,7 +610,8 @@ def manifest(pages):
         for index, (source, kind, expected) in enumerate(PAIR.findall(text), 1):
             items.append(_entry(f"docs/handbook/{page}#{index}", title, topic, source, ()))
     examples = os.path.join(ROOT, "examples")
-    for root, _dirs, files in os.walk(examples):
+    for root, dirs, files in os.walk(examples):
+        dirs.sort()
         for f in sorted(files):
             if f.endswith(".م"):
                 path = os.path.join(root, f)
@@ -653,7 +655,8 @@ def main(argv):
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
     md = []
-    for root, _dirs, files in os.walk(HANDBOOK):
+    for root, dirs, files in os.walk(HANDBOOK):
+        dirs.sort()
         md += [os.path.relpath(os.path.join(root, f), HANDBOOK) for f in files if f.endswith(".md")]
     data = {"generated_by": "scripts/gen_handbook.py", "release": RELEASE_VERSION, "development": DEV_VERSION,
             "examples": manifest(md)}
