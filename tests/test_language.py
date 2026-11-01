@@ -89,6 +89,30 @@ class LanguageTableTests(unittest.TestCase):
         for op in info["operators"]:
             self.assertTrue(op["description"], f"المعامل {op['symbol']} بلا وصف")
 
+    def test_library_returns_no_sentinels(self):
+        """
+        فحص تحويل المكتبة (0.11.0، docs/design-0.11.md القسم 14.3): ما يرجع غياباً نوعه اختياري (عدد؟، نص؟) لا قيمة
+        حارسة (-1، نص فارغ، لاشيء في نص). وصف المدمجة أو الدالة القياسية الذي يذكر الغياب يلزمه إرجاع اختياري.
+        """
+        from ..lang_types import is_optional
+        from ..modules import describe_module, stdlib_dir
+        mentions = ("أو لاشيء", "لاشيء إن", "لاشيء عند", "-1 إن", "نص فارغ إن", "يعطي لاشيء")
+        # النص الفارغ هنا هو الجواب نفسه لا علامة غياب: الجزء الأخير من «بيانات/» فارغ فعلاً، كما basename
+        real_empty = {"مسارات.اسم_الملف", "مسارات.الامتداد", "مسارات.المجلد"}
+        seen = set()
+        for builtin in BUILTINS.values():
+            if id(builtin) in seen or builtin.internal:
+                continue
+            seen.add(id(builtin))
+            if any(m in builtin.summary for m in mentions):
+                self.assertTrue(is_optional(builtin.returns), f"{builtin.names[0]}: يذكر الغياب ويرجع {builtin.returns}")
+        for name in ("نظام", "ملفات", "مسارات", "رياضيات", "عشوائي"):
+            info = describe_module(name, stdlib_dir())
+            for fn in info["functions"]:
+                doc = " ".join(fn.get("doc", [])) if isinstance(fn.get("doc"), list) else str(fn.get("doc", ""))
+                if f"{name}.{fn['name']}" not in real_empty and any(m in doc for m in mentions):
+                    self.assertIn("؟", str(fn.get("returns", "")), f"{name}.{fn['name']}: يذكر الغياب ويرجع {fn.get('returns')}")
+
     def test_fixture_program_uses_every_word_of_the_language(self):
         """programs/كل_اللغة.م (ملف اختبار المجمّع وتلوين المحرر) يجب أن يستعمل كل ما في وصف اللغة."""
         with open(os.path.join(PACKAGE_DIR, "tests", "programs", "كل_اللغة.م"), "r", encoding="utf-8") as f:

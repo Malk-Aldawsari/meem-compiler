@@ -1146,7 +1146,7 @@
 | `E0116` | الدالة '…' ترجع '…': مؤشر دالة ترجع خطأ غير مدعوم بعد | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/اخطاء/لا_رسالة_متتالية.م` |
 | `E0117` | الدالة '…' تُرجع '…' في موضع و '…' في موضع آخر | 2 | `semantic_analyzer.py (check_container_return)` | `tests/programs/اخطاء/دلالي_دفعة_ا.م` |
 | `E0118` | الدالة '…' غير معرفة | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
-| `E0119` | الدالة '…' لا تُؤخذ قيمة: أنواع معاملاتها أو إرجاعها غير محددة بالكامل | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/اخطاء/مؤشر_داله_اخطاء.م` |
+| `E0119` | الدالة '…' لا تُؤخذ قيمة: أنواع معاملاتها أو إرجاعها غير محددة بالكامل | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/اخطاء/دالة_عامة_قيمة.م` |
 | `E0120` | الدالة '…' معلنة بنوع الإرجاع '…' لكنها لا تُرجع أي قيمة | 2 | `semantic_analyzer.py (instantiate)` | `tests/programs/اخطاء/دلالي_دفعة_ا.م` |
 | `E0121` | الدالة '…' من نوع 'فراغ' ولا تُرجع قيمة يمكن استخدامها | 2 | `semantic_analyzer.py (analyze_value)` | — |
 | `E0122` | الدالة '…' من نوع 'فراغ' ولا يمكنها إرجاع قيمة | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |

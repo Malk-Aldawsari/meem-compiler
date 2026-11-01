@@ -92,6 +92,7 @@ def free(p):
     p.dead = True
 def fmt(x):
     if x is None: return "لاشيء"
+    if isinstance(x, MeemErr): return x.text()
     if isinstance(x, Cell): return "<مؤشر>"
     if isinstance(x, bool): return "صواب" if x else "خطاء"
     if isinstance(x, float): return ffmt(x)
@@ -101,7 +102,10 @@ def fmt(x):
     return str(x)
 def out(*a): _out.append("".join(fmt(x) for x in a) + "\n")
 class MeemErr(Exception):
-    def __init__(self, name): self.name = name
+    # الخطأ بسياقه (0.11.0): الاسم، والرسالة بعد «مع»، والسبب بعد «بسبب»؛ واطبع(خ) تطبعه كله
+    def __init__(self, name, msg="", cause=None): self.name, self.msg, self.cause = name, msg, cause
+    def text(self):
+        return self.name + (": " + self.msg if self.msg else "") + (" ← " + self.cause.text() if self.cause else "")
 def orelse(f, default):
     try:
         return f()
@@ -130,6 +134,8 @@ class Gen:
         self.seed = seed
         # معالجة الأخطاء والتعداد والمخصصات (0.8.0): مولّد مستقل أيضاً، فبرامج البذور القديمة كما هي إلى ما قبل هذا القسم
         self.er = random.Random(seed * 104729 + 3)
+        # النوع الاختياري وسياق الخطأ ومجموعاته (0.11.0): مولّد مستقل كذلك، بعد الأقسام القديمة كلها
+        self.qr = random.Random(seed * 15485863 + 5)
         self.mem_bug = None         # "مزدوج" / "قراءة" / "كتابة" / "قائمة" / "قاموس" / "نص": خطأ ذاكرة مزروع
         self.vars = {"int": [], "float": [], "bool": [], "str": [], "list": [], "dict": [], "sdict": [],
                      "struct": [], "flist": [], "array": []}
@@ -1115,6 +1121,67 @@ class Gen:
         self.lang += lang
         self.py += py
 
+    def optional_and_error_context(self):
+        """
+        (0.11.0) النوع الاختياري: دالة ترجع عدد؟ (أول عنصر فوق حدّ، أو لاشيء)، والطباعة، والتضييق بـ اذا، والا بديل،
+        ونص؟ يبدأ لاشيء. وسياق الخطأ: غلاف يحوّل الخطأ بـ «بسبب ... مع»، واطبع(خ) الكاملة، وحالات بلا حاله _ على مجموعة
+        معروفة. المرجع: None، وMeemErr(الاسم، الرسالة، السبب).
+        """
+        r = self.qr
+        lang, py = [], []
+        find = self.name("اول_فوق")
+        lang += [f"داله {find}(ق قائمة[عدد], ح عدد) عدد؟:", "    لكل ع في ق:", "        اذا ع > ح:", "            ارجع ع",
+                 "    ارجع لاشيء"]
+        py += [f"def {find}(ق, ح):", "    return next((ع for ع in ق if ع > ح), None)"]
+        for _ in range(r.randint(2, 4)):
+            items = [r.randint(-20, 20) for _ in range(r.randint(0, 5))]
+            limit = r.randint(-25, 25)
+            v = self.name("ك")
+            lang.append(f"{v} = {find}({items}, {limit})")
+            py.append(f"{v} = {find}({items}, {limit})")
+            form = r.random()
+            if form < 0.35:
+                lang += [f"اذا {v} != لاشيء:", f"    اطبع({v} * 3, \" \", {v} == لاشيء)", "غير ذلك:", f"    اطبع(\"لا شيء\", {v})"]
+                py += [f"if {v} is not None:", f"    out(mul({v}, 3), \" \", {v} is None)", "else:", f"    out(\"لا شيء\", {v})"]
+            elif form < 0.7:
+                d = r.randint(-9, 9)
+                lang.append(f"اطبع({v} والا {d}, \" \", {v})")
+                py.append(f"out({d} if {v} is None else {v}, \" \", {v})")
+            else:
+                lang += [f"اذا {v} == لاشيء:", f"    {v} = {limit}", f"اطبع({v} + 1)"]
+                py += [f"if {v} is None:", f"    {v} = {limit}", f"out(add({v}, 1))"]
+        text = self.name("نص_او")
+        word = r.choice(WORDS)
+        lang += [f"{text} نص؟ = لاشيء", f"اطبع({text}, \" \", طول({text} والا \"\"))"]
+        py += [f"{text} = None", f"out({text}, \" \", len({text} if {text} is not None else \"\"))"]
+        if r.random() < 0.5:
+            lang += [f"{text} = \"{word}\"", f"اذا {text} != لاشيء:", f"    اطبع(طول({text}), \" \", {text})"]
+            py += [f"{text} = \"{word}\"", f"if {text} is not None:", f"    out(len({text}), \" \", {text})"]
+
+        # سياق الخطأ ومجموعاته: الغلاف يحوّل كل خطأ إلى قيمة_كبيرة سببها الأصل
+        check = self.check_name
+        wrap = self.name("غلاف")
+        lang += [f"داله {wrap}(س عدد) !عدد:", f"    ارجع {check}(س) والا خ:",
+                 "        ارجع خطأ.قيمة_كبيرة بسبب خ مع \"عند \", س"]
+        py += [f"def {wrap}(س):", "    try:", f"        return {check}(س)", "    except MeemErr as e_:",
+               "        raise MeemErr(\"قيمة_كبيرة\", cat(\"عند \", س), e_)"]
+        for _ in range(r.randint(1, 3)):
+            arg = r.randint(-6, 90)
+            v = self.name("خن")
+            if r.random() < 0.5:
+                lang += [f"{v} = {wrap}({arg}) والا خ:", '    اطبع("سياق: ", خ, " | ", اسم_الخطأ(خ))', "    0"]
+                py += ["try:", f"    {v} = {wrap}({arg})", "except MeemErr as e_:",
+                       '    out("سياق: ", e_, " | ", e_.name)', f"    {v} = 0"]
+            else:
+                lang += [f"{v} = {check}({arg}) والا خ:", "    حالات خ:", "        حاله خطأ.قيمة_سالبة:", "            -1",
+                         "        حاله خطأ.قيمة_كبيرة:", "            -2"]
+                py += ["try:", f"    {v} = {check}({arg})", "except MeemErr as e_:",
+                       f"    {v} = -1 if e_.name == \"قيمة_سالبة\" else -2"]
+            lang.append(f"اطبع({v})")
+            py.append(f"out({v})")
+        self.lang += lang
+        self.py += py
+
     def program(self):
         # الساحة العامة (0.7.0): تُعاد عند نهاية البرنامج، فما يُحجز منها يعيش حتى الخروج
         for line in (f"{self.ARENA} = ساحة(النظام)", f"خاتمه اعد({self.ARENA})"):
@@ -1143,6 +1210,7 @@ class Gen:
         self.text_features()
         self.dict_features()
         self.errors_enums_allocators()
+        self.optional_and_error_context()
         for kind in self.vars:
             for v in self.vars[kind]:
                 self.emit(0, f"اطبع({v})", f"out({v})")

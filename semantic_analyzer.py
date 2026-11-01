@@ -386,6 +386,7 @@ class SemanticAnalyzer:
         try:
             return self._analyze_block(stmts)
         finally:
+            self.last_block_narrowing = self.narrowing[-1]     # تضييق نهاية الكتلة: يجمعه analyze_branches
             self.pop_narrowing()
             self.defer_frames.pop()
 
@@ -550,6 +551,13 @@ class SemanticAnalyzer:
         """
         before = set(self.assigned)
         outcomes = [before] if may_skip else []
+        # التضييق بعد الفروع: ما يثبت في نهاية كل فرع لا يقفز (ومعه حالة «لم يُنفَّذ فرع» إن أمكن)
+        narrow_outcomes = []
+        if may_skip:
+            skipped = dict(self.narrowing[-1])
+            if narrowings and len(narrowings) > len(branches):
+                skipped.update(narrowings[len(branches)])
+            narrow_outcomes.append(skipped)
         for index, stmts in enumerate(branches):
             self.assigned = set(before)
             self.push_narrowing(narrowings[index] if narrowings else {})
@@ -563,8 +571,13 @@ class SemanticAnalyzer:
                 self.error_bindings.pop()
             if not self.terminates(stmts):
                 outcomes.append(self.assigned)
+                narrow_outcomes.append(self.last_block_narrowing)
         if outcomes:
             self.assigned = set.intersection(*outcomes)
+        if narrow_outcomes:
+            common = {k: v for k, v in narrow_outcomes[0].items()
+                      if all(o.get(k) == v for o in narrow_outcomes[1:])}
+            self.narrowing[-1].update(common)
         # كل الفروع تخرج: ما بعدها لا يُنفَّذ، فلا معنى للتحذير فيه؛ تبقى حالة آخر فرع
 
     def analyze_statement(self, node):
@@ -1429,6 +1442,7 @@ class SemanticAnalyzer:
                         # متغير مضيَّق يُقارن بلاشيء: المقارنة على قيمته الاختيارية نفسها
                         side.sem_unwrap = False
                         other = self.current_scope.lookup(side.name).type
+                        side.sem_type = other           # المولّد يقرأ القيمة الاختيارية نفسها
                     if other not in ("none", "rawptr") and not is_optional(other) and not nullable_pointer(other) \
                             and not is_slice(other):        # شريحة بلا بيانات (حُرّرت) تساوي لاشيء، كالمؤشرات
                         self.raise_error(
