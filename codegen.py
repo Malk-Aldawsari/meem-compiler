@@ -576,6 +576,17 @@ class CodeGenerator:
         self._user_site_fn = fn
         return fn
 
+    def site(self, node, builder=None):
+        """
+        (سطر، ملف) لموضع حجز أو تحرير يسجّله الكاشف. في المكتبة القياسية مع الكاشف: جملة المستخدم الجارية، فالتقرير
+        ورسالة «بعد التحرير» يذكران سطر البرنامج الذي استدعى الدالة القياسية لا سطرها في المكتبة (6.6).
+        """
+        b = builder or self.builder
+        if self.debug_mem and self.in_std_module():
+            g = self.rc_debug_globals()
+            return b.load(g["line"]), b.load(g["file"])
+        return I32(getattr(node, "line", 0)), self.file_ptr(b)
+
     def file_ptr(self, builder=None):
         """اسم الملف الجاري لرسائل التشغيل (فارغ في برنامج من ملف واحد)."""
         if self.file_label is None:
@@ -695,8 +706,9 @@ class CodeGenerator:
         # يُستعاد ما كان بعدها: مدمج بمخصص داخل وسيط مدمج آخر بمخصص (قائمة_من([دمج_نصوص(..., م)], م))
         previous = [self.builder.load(var) for var in (g, self._str_allocator_line, self._str_allocator_file)]
         self.builder.store(allocator, g)
-        self.builder.store(I32(getattr(node, "line", 0)), self._str_allocator_line)
-        self.builder.store(self.file_ptr(), self._str_allocator_file)
+        line, file_name = self.site(node)
+        self.builder.store(line, self._str_allocator_line)
+        self.builder.store(file_name, self._str_allocator_file)
         result = emit()
         for var, value in zip((g, self._str_allocator_line, self._str_allocator_file), previous):
             self.builder.store(value, var)
@@ -2464,9 +2476,10 @@ class CodeGenerator:
         header = b.bitcast(raw, self.MEM_HEADER.as_pointer())
         b.store(I64(self.MEM_LIVE), b.gep(header, [I32(0), I32(0)]))
         b.store(site["counter"], b.gep(header, [I32(0), I32(1)]))
-        b.store(I32(getattr(node, "line", 0)), b.gep(header, [I32(0), I32(2)]))
+        line, file_name = self.site(node)
+        b.store(line, b.gep(header, [I32(0), I32(2)]))
         b.store(I32(0), b.gep(header, [I32(0), I32(3)]))
-        b.store(self.file_ptr(), b.gep(header, [I32(0), I32(4)]))
+        b.store(file_name, b.gep(header, [I32(0), I32(4)]))
         b.store(size, b.gep(header, [I32(0), I32(6)]))
         b.store(ir.Constant(I8P, None), b.gep(header, [I32(0), I32(7)]))     # بلا مخصص مالك
         b.store(ir.Constant(I8P, None), b.gep(header, [I32(0), I32(8)]))
@@ -2620,8 +2633,9 @@ class CodeGenerator:
                 b = self.builder
             # الذاكرة لا تُعاد (حجر): العنوان لا يُعطى لخانة أخرى، ورأسها يبقى شاهداً على تحريرها
             b.store(I64(self.MEM_FREED), b.gep(header, [I32(0), I32(0)]))
-            b.store(I32(getattr(node, "line", 0)), b.gep(header, [I32(0), I32(3)]))
-            b.store(self.file_ptr(), b.gep(header, [I32(0), I32(5)]))
+            line, file_name = self.site(node)
+            b.store(line, b.gep(header, [I32(0), I32(3)]))
+            b.store(file_name, b.gep(header, [I32(0), I32(5)]))
             counter = b.load(b.gep(header, [I32(0), I32(1)]))
             b.store(b.sub(b.load(counter), I64(1)), counter)
             held = b.gep(counter, [I64(1)])                 # بايتات الموضع تلي عدده (mem_site)
@@ -2663,8 +2677,9 @@ class CodeGenerator:
             # الرأس شاهد على موضع التحرير (رسالة «بعد التحرير»): الإعادة الداخلية لا تعرف السطر
             b = self.builder
             header = self.mem_header(b.gep(b.bitcast(box, I8P), [I64(-8)]))
-            b.store(I32(getattr(node, "line", 0)), b.gep(header, [I32(0), I32(3)]))
-            b.store(self.file_ptr(), b.gep(header, [I32(0), I32(5)]))
+            line, file_name = self.site(node)
+            b.store(line, b.gep(header, [I32(0), I32(3)]))
+            b.store(file_name, b.gep(header, [I32(0), I32(5)]))
         if slot is not None:
             self.builder.store(ir.Constant(box.type, None), slot)
 
@@ -2763,11 +2778,12 @@ class CodeGenerator:
             raise self.error(f"فهرس النص يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
         text, size = self.require_str(str_val, node)
         b = self.builder
-        length = b.call(self.get_utf8_len_fn(), [text, size])
-        bad = b.or_(b.icmp_signed("<", idx_val, I64(0)), b.icmp_signed(">=", idx_val, length))
-        self.emit_runtime_error_if(bad, node, "الفهرس %lld خارج حدود النص (الطول %lld)", [idx_val, length])
+        # مرور واحد على النص يجد الحرف ويكشف الخروج عن الحدود؛ الطول يُحسب للرسالة في مسار الخطأ وحده
+        offset = b.call(self.runtime("utf8_offset_checked"), [text, size, idx_val])
+        self.emit_runtime_error_if(b.icmp_signed("<", offset, I64(0)), node, "الفهرس %lld خارج حدود النص (الطول %lld)",
+                                   lambda: [idx_val, self.builder.call(self.get_utf8_len_fn(), [text, size])])
         slot = self.alloca(I32, name="str_char")
-        self.builder.store(self.builder.call(self.runtime("str_char_at"), [text, size, idx_val]), slot)
+        self.builder.store(self.builder.call(self.runtime("utf8_decode"), [self.builder.gep(text, [offset])]), slot)
         return slot, "char"
 
     def eval_logical(self, node):
@@ -3399,8 +3415,9 @@ class CodeGenerator:
         prev = self.current_node
         self.current_node = node
         try:
-            if self.debug_mem and getattr(node, "line", 0):
-                # موضع الجملة الجارية: سطر الكتل التي تُحجز أثناءها في تقرير الكاشف
+            if self.debug_mem and getattr(node, "line", 0) and not self.in_std_module():
+                # موضع الجملة الجارية: سطر الكتل التي تُحجز أثناءها في تقرير الكاشف. جمل المكتبة القياسية لا تغيّره:
+                # ما يُحجز في دالة قياسية يُنسب إلى سطر المستخدم الذي استدعاها (6.6)
                 g = self.rc_debug_globals()
                 self.builder.store(I32(node.line), g["line"])
                 if self.file_label is not None:

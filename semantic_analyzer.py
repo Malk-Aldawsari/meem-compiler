@@ -107,6 +107,24 @@ def callee_text(node):
     return "التعبير"
 
 
+
+def hoist_c_structs(nodes):
+    """
+    تعريفات هيكل_سي بعد أول تصريح خارجي تُنقل قبله، فلا يهم ترتيبهما في الملف (6.3 في docs/design-0.11.md؛ كان E0155).
+    تعريف الهيكل لا أثر له وقت التشغيل، فنقله لا يغيّر المعنى؛ والترتيب بين الهياكل نفسها يبقى.
+    """
+    first = next((i for i, n in enumerate(nodes) if isinstance(n, ExternFuncNode)), None)
+    if first is None:
+        return list(nodes)
+    late = [n for n in nodes[first:] if isinstance(n, StructDefNode) and getattr(n, "c_layout", False)]
+    if not late:
+        return list(nodes)
+    rest = [n for n in nodes[first:] if not any(n is m for m in late)]
+    return list(nodes[:first]) + late + rest
+
+# استدعاءات لا ترجع (6.1 في docs/design-0.11.md): تُعدّ قفزاً في آخر مسار كتلة «والا» وفي فحص الإرجاع
+NORETURN_CALLS = frozenset({"خطا_قاتل", "نظام.انهِ"})
+
 class SemanticAnalyzer:
     def __init__(self, source_code: str = ""):
         self.source_code = source_code
@@ -301,8 +319,11 @@ class SemanticAnalyzer:
             if isinstance(n, StructDefNode) and all(f.type_expr is not None for f in n.fields)
         }
         if program is None:
+            nodes[:] = hoist_c_structs(nodes)
             self.analyze_block(nodes)
         else:
+            for module in program.modules:
+                module.nodes[:] = hoist_c_structs(module.nodes)
             self.program = program
             self.warnings.extend(program.warnings)
             for module in program.modules:
@@ -413,10 +434,17 @@ class SemanticAnalyzer:
             length=len(name),
         )
 
+    @staticmethod
+    def is_noreturn_call(node):
+        """استدعاء لا يرجع: خطا_قاتل، ونظام.انهِ (الاسم الداخلي المؤهَّل بعد محمّل الوحدات)."""
+        return isinstance(node, FuncCallNode) and node.name in NORETURN_CALLS
+
     def terminates(self, stmts):
-        """هل تنتهي الكتلة حتماً بخروج (ارجع/توقف/تجاوز)، فلا يتابع التنفيذ ما بعدها؟"""
+        """هل تنتهي الكتلة حتماً بخروج (ارجع/توقف/تجاوز، أو استدعاء لا يرجع)، فلا يتابع التنفيذ ما بعدها؟"""
         for s in stmts:
-            if isinstance(s, (ReturnNode, BreakNode, ContinueNode)):
+            if isinstance(s, (ReturnNode, BreakNode, ContinueNode)) or self.is_noreturn_call(s):
+                return True
+            if isinstance(s, UnsafeBlockNode) and self.terminates(s.body):
                 return True
             if isinstance(s, IfNode) and s.else_body and self.terminates(s.body) and self.terminates(s.else_body):
                 return True
@@ -2715,14 +2743,22 @@ class SemanticAnalyzer:
             return entry
 
         seen, lang_types, c_params = [], [], []
-        for pname, ptype in node.params:
-            if pname in seen:
-                self.raise_error(f"اسم المعامل '{pname}' مكرر في الدالة '{name}'", node)
-            seen.append(pname)
-            lang_type, spec = c_type(ptype, f"المعامل '{pname}'", is_return=False)
-            lang_types.append(lang_type)
-            c_params.append(dict(spec, name=pname, written=str(ptype)))
-        ret_lang, ret_spec = c_type(node.return_type, "نوع الإرجاع", is_return=True)
+        try:
+            for pname, ptype in node.params:
+                if pname in seen:
+                    self.raise_error(f"اسم المعامل '{pname}' مكرر في الدالة '{name}'", node)
+                seen.append(pname)
+                lang_type, spec = c_type(ptype, f"المعامل '{pname}'", is_return=False)
+                lang_types.append(lang_type)
+                c_params.append(dict(spec, name=pname, written=str(ptype)))
+            ret_lang, ret_spec = c_type(node.return_type, "نوع الإرجاع", is_return=True)
+        except CompilerError:
+            # التصريح المرفوض يبقى معرَّفاً بأنواع مجهولة: استدعاؤه لا يعطي «غير معرّف» أثراً للخطأ الأول (6.4)
+            scope.define_function(name, {
+                "node": node, "extern": True, "poisoned": True, "param_specs": [UNKNOWN] * len(node.params),
+                "ret_type": UNKNOWN, "instances": {}, "module": self.module.key if self.module is not None else None,
+            })
+            raise
         # الشجرة المنوَّعة: توقيع C للمولّد
         node.sem_extern = {"params": c_params, "ret": dict(ret_spec, written=str(node.return_type)),
                            "param_types": tuple(lang_types), "ret_type": ret_lang}
@@ -2735,6 +2771,10 @@ class SemanticAnalyzer:
     def analyze_extern_call(self, node, info):
         name = node.name
         fnode = info["node"]
+        if info.get("poisoned"):
+            for a in node.args:
+                self.analyze_value(a)
+            return UNKNOWN
         specs = info["param_specs"]
         arg_types = [self.analyze_expected(a, spec) for a, spec in zip(node.args, list(specs) + [None] * len(node.args))]
         if len(node.args) != len(specs):
@@ -2764,7 +2804,10 @@ class SemanticAnalyzer:
 
     def always_returns(self, stmts):
         for s in stmts:
-            if isinstance(s, ReturnNode):
+            if isinstance(s, ReturnNode) or self.is_noreturn_call(s):
+                return True
+            # كتلة خطر: تُنفَّذ دائماً، فإرجاعها إرجاع الدالة (كان تحذيراً كاذباً E0266)
+            if isinstance(s, UnsafeBlockNode) and self.always_returns(s.body):
                 return True
             if isinstance(s, IfNode) and s.else_body:
                 if self.always_returns(s.body) and self.always_returns(s.else_body):
@@ -3008,8 +3051,7 @@ class SemanticAnalyzer:
         if not stmts:
             return False
         last = stmts[-1]
-        if isinstance(last, (ReturnNode, BreakNode, ContinueNode)) or (
-                isinstance(last, FuncCallNode) and last.name == "خطا_قاتل"):
+        if isinstance(last, (ReturnNode, BreakNode, ContinueNode)) or self.is_noreturn_call(last):
             return True
         if isinstance(last, IfNode):
             return bool(last.else_body) and all(self.yields_on_every_path(b, inner) for b in self._branches(last))
@@ -3095,6 +3137,11 @@ class SemanticAnalyzer:
             return t
 
         symbol = scope.lookup(name)
+        if symbol is not None and symbol.type == UNKNOWN:
+            # متغير رُفض نوعه أو قيمته: الخطأ الأول بُلّغ، فلا «متغير وليس دالة» أثراً له (6.4)
+            for a in node.args:
+                self.analyze_value(a)
+            return UNKNOWN
         if symbol is not None and is_function_type(symbol.type):
             self.lookup_variable(name, node)
             return self.analyze_indirect_call(node, symbol.type)

@@ -38,6 +38,24 @@ COMPOUND_STATEMENTS = (FuncDefNode, StructDefNode, IfNode, SwitchNode, WhileNode
 DEFERRABLE_STATEMENTS = (FuncCallNode, AssignNode, AugAssignNode, IndexAssignNode, SetFieldNode, DerefAssignNode)
 
 MAX_SYNTAX_ERRORS = 20
+
+# كلمات تبقى اسماً عادياً مع أنها ليست سياقية في KEYWORDS: «خطأ» قيمة خطأ قبل '.' وحدها (docs/errors-design.md)
+NAME_KEYWORDS = frozenset({"خطأ"})
+_RESERVED = None
+
+
+def reserved_words():
+    """الكلمات المحجوزة: لا تكون اسماً لمتغير ولا دالة ولا معامل ولا حقل ولا هيكل (KEYWORDS غير السياقية وصيغها)."""
+    global _RESERVED
+    if _RESERVED is None:
+        from .language import KEYWORDS      # متأخراً: language يستورد ما يستورد هذا الملف
+        words = set()
+        for kw in KEYWORDS:
+            if not kw.contextual and kw.word not in NAME_KEYWORDS:
+                words.add(kw.word)
+                words.update(kw.aliases)
+        _RESERVED = frozenset(words)
+    return _RESERVED
 # حدود صريحة للتعقيد (المحلل والمراحل التالية عودية): تجاوزها خطأ نحوي واضح لا خطأ داخلي
 MAX_EXPRESSION_DEPTH = 500      # عمق تداخل الأقواس، أو طول سلسلة عمليات في تعبير واحد
 MAX_BLOCK_DEPTH = 200           # عمق تداخل الكتل (اذا داخل طالما داخل داله ...)
@@ -123,6 +141,17 @@ class Parser:
         self.pos += 1
         return tok
 
+    def check_name(self, tok):
+        """رمز اسمٍ يعرّفه البرنامج أو يستعمله قيمة: الكلمة المحجوزة لا تكون اسماً."""
+        if tok is not None and tok.type == TOKEN_IDENT and tok.value in reserved_words():
+            raise self.error(f"'{tok.value}' كلمة محجوزة ولا تكون اسماً", tok,
+                             hint=f"سمّه  {tok.value}_  أو اسماً يصف ما فيه.")
+        return tok
+
+    def name(self, what=None, hint=None):
+        """يستهلك اسماً يعرّفه البرنامج (متغير، دالة، معامل، حقل، هيكل، تعداد وأعضاؤه، خطأ، اسم مستعار)."""
+        return self.check_name(self.consume(TOKEN_IDENT, what=what, hint=hint))
+
     def extra_comma_error(self, comma_tok, call_name):
         return self.error(
             f"فاصلة زائدة في وسائط '{call_name}': لا توجد قيمة بعدها" if comma_tok is not self.peek()
@@ -188,7 +217,7 @@ class Parser:
         name_tok = self.peek()
         if name_tok.type != TOKEN_IDENT:
             raise self.error("تعريف حقل غير صالح داخل الهيكل", name_tok, hint=field_hint)
-        self.consume(TOKEN_IDENT)
+        self.name()
         type_expr = None
         if self.peek() and self.peek().type == TOKEN_IDENT:
             type_expr = self.parse_type(f"نوع الحقل '{name_tok.value}'")
@@ -203,12 +232,12 @@ class Parser:
 
     def parse_signature(self, sig_hint):
         """الاسم(المعامل النوع, ...) نوع_الإرجاع — يرجع (رمز الاسم، المعاملات، نوع الإرجاع)."""
-        func_name_tok = self.consume(TOKEN_IDENT, what="اسم الدالة بعد 'داله'", hint=sig_hint)
+        func_name_tok = self.name(what="اسم الدالة بعد 'داله'", hint=sig_hint)
         self.consume(TOKEN_OP, "(", hint=sig_hint)
         params = []
         if not self.is_op(")"):
             while True:
-                param_name_tok = self.consume(TOKEN_IDENT, what="اسم المعامل", hint=sig_hint)
+                param_name_tok = self.name(what="اسم المعامل", hint=sig_hint)
                 param_type = self.parse_type(
                     f"نوع المعامل '{param_name_tok.value}'",
                     hint="كل معامل يُكتب هكذا: الاسم النوع — مثال: داله جمع(أ عدد, ب عدد) عدد:",
@@ -335,6 +364,10 @@ class Parser:
         tok = self.peek()
         if not tok:
             return None
+        nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+        if nxt is not None and nxt.type == TOKEN_PUNCT and (nxt.value == "=" or nxt.value in ASSIGN_OPERATORS):
+            # «خاتمه = 3»: كلمة محجوزة اسماً، قبل أن تُقرأ بداية جملتها
+            self.check_name(tok)
 
         # استورد مكتبه   /   استورد "ادوات/نصوص"   /   استورد مكتبه باسم م
         if tok.type == TOKEN_IDENT and tok.value == "استورد":
@@ -352,10 +385,10 @@ class Parser:
             alias = None
             if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "باسم":
                 self.consume(TOKEN_IDENT, "باسم")
-                alias = self.consume(TOKEN_IDENT, what="الاسم بعد 'باسم'", hint=import_hint).value
+                alias = self.name(what="الاسم بعد 'باسم'", hint=import_hint).value
             return ImportNode(target.value, quoted=quoted, alias=alias, line=t_import.line, column=t_import.column)
 
-        # خاص داله ... / خاص هيكل ... / خاص ثابت ... / خاص تعداد ...  (كلمة سياقية: تبقى اسماً عادياً في غير هذا الموضع)
+        # خاص داله ... / خاص هيكل ... / خاص ثابت ... / خاص تعداد ...  («خاص» محجوزة منذ 0.11.0)
         if tok.type == TOKEN_IDENT and tok.value == "خاص":
             nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
             if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value in ("داله", "هيكل", "هيكل_سي", "ثابت", "خارجي", "خطر", "تعداد"):
@@ -388,8 +421,8 @@ class Parser:
         # تعريف ثابت
         if tok.type == TOKEN_IDENT and tok.value == "ثابت":
             t_const = self.consume(TOKEN_IDENT, "ثابت")
-            var_name_tok = self.consume(
-                TOKEN_IDENT, what="اسم الثابت بعد 'ثابت'",
+            var_name_tok = self.name(
+                what="اسم الثابت بعد 'ثابت'",
                 hint="الصيغة: ثابت الاسم = القيمة   أو   ثابت الاسم النوع = القيمة",
             )
             expected_type = None
@@ -402,13 +435,12 @@ class Parser:
             val_expr = self.parse_expression()
             return ConstAssignNode(var_name_tok.value, val_expr, expected_type=expected_type, line=t_const.line, column=t_const.column)
 
-        # التصريح بمتغيرات عامة داخل دالة: عام س, ص
-        # ('عام' يبقى اسماً عادياً في غير هذه الصيغة، مثل: عام = 2024 أو عام عدد = 2024)
+        # التصريح بمتغيرات عامة داخل دالة: عام س, ص  («عام» محجوزة منذ 0.11.0)
         if tok.type == TOKEN_IDENT and tok.value == "عام" and self._starts_global_decl():
             t_global = self.consume(TOKEN_IDENT, "عام")
             names = []
             while True:
-                name_tok = self.consume(TOKEN_IDENT, what="اسم متغير عام", hint="الصيغة: عام الاسم   أو   عام الاسم, الاسم")
+                name_tok = self.name(what="اسم متغير عام", hint="الصيغة: عام الاسم   أو   عام الاسم, الاسم")
                 names.append((name_tok.value, name_tok.column))
                 if self.is_punct(","):
                     self.consume(TOKEN_PUNCT, ",")
@@ -467,14 +499,14 @@ class Parser:
                 self.enclosing_function = None
             return FuncDefNode(func_name_tok.value, params, ret_type, body, line=t_func.line, column=t_func.column)
 
-        # تعداد الاسم:  ثم عضو في كل سطر (كلمة سياقية: اسم عادي إلا وبعدها اسم ثم ':')
+        # تعداد الاسم:  ثم عضو في كل سطر («تعداد» محجوزة منذ 0.11.0؛ في غير هذه الصيغة خطأ الكلمة المحجوزة)
         if tok.type == TOKEN_IDENT and tok.value == "تعداد":
             nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
             colon = self.tokens[self.pos + 2] if self.pos + 2 < len(self.tokens) else None
             if (nxt is not None and nxt.type == TOKEN_IDENT and colon is not None and colon.type == TOKEN_PUNCT
                     and colon.value == ":"):
                 t_enum = self.consume(TOKEN_IDENT, "تعداد")
-                name_tok = self.consume(TOKEN_IDENT)
+                name_tok = self.name()
                 self.consume(TOKEN_PUNCT, ":")
                 enum_hint = "الصيغة:  تعداد الاسم:  ثم عضو في كل سطر بمسافة بادئة"
                 self.skip_newlines()
@@ -487,7 +519,7 @@ class Parser:
                     if self.peek().type == TOKEN_NEWLINE:
                         self.pos += 1
                         continue
-                    member = self.consume(TOKEN_IDENT, what="اسم عضو في التعداد", hint=enum_hint)
+                    member = self.name(what="اسم عضو في التعداد", hint=enum_hint)
                     members.append((member.value, member.line, member.column))
                     end = self.peek()
                     if end is not None and end.type not in (TOKEN_NEWLINE, TOKEN_DEDENT):
@@ -496,7 +528,7 @@ class Parser:
                     self.consume(TOKEN_DEDENT)
                 return EnumDefNode(name_tok.value, members, line=t_enum.line, column=t_enum.column)
 
-        # اخطاء:  ثم اسم خطأ في كل سطر (كلمة سياقية: اسم عادي إلا وبعدها ':' وحدها)
+        # اخطاء:  ثم اسم خطأ في كل سطر («اخطاء» محجوزة منذ 0.11.0)
         if tok.type == TOKEN_IDENT and tok.value == "اخطاء":
             nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
             after_colon = self.tokens[self.pos + 2] if self.pos + 2 < len(self.tokens) else None
@@ -514,7 +546,7 @@ class Parser:
                     if self.peek().type == TOKEN_NEWLINE:
                         self.pos += 1
                         continue
-                    name_tok = self.consume(TOKEN_IDENT, what="اسم خطأ", hint=set_hint)
+                    name_tok = self.name(what="اسم خطأ", hint=set_hint)
                     names.append((name_tok.value, name_tok.line, name_tok.column))
                     end = self.peek()
                     if end is not None and end.type not in (TOKEN_NEWLINE, TOKEN_DEDENT):
@@ -565,8 +597,8 @@ class Parser:
                     and after is not None and after.type == TOKEN_IDENT):
                 self.consume(TOKEN_IDENT, "معبّأ")
                 packed = True
-            struct_name_tok = self.consume(
-                TOKEN_IDENT, what=f"اسم الهيكل بعد '{tok.value}'",
+            struct_name_tok = self.name(
+                what=f"اسم الهيكل بعد '{tok.value}'",
                 hint="الصيغة: هيكل_سي الاسم:   أو   هيكل_سي معبّأ الاسم:" if c_layout else "الصيغة: هيكل الاسم:",
             )
             self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الهيكل؟")
@@ -678,7 +710,7 @@ class Parser:
         if tok.type == TOKEN_IDENT and tok.value == "لكل":
             for_hint = "الصيغة: لكل عنصر في المجموعة:"
             t_for = self.consume(TOKEN_IDENT, "لكل")
-            item_tok = self.consume(TOKEN_IDENT, what="اسم المتغير بعد 'لكل'", hint=for_hint)
+            item_tok = self.name(what="اسم المتغير بعد 'لكل'", hint=for_hint)
             self.consume(TOKEN_IDENT, "في", hint=for_hint)
             iterable_expr = self.parse_expression()
             self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر الحلقة؟")
@@ -786,7 +818,7 @@ class Parser:
         after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
         if (nxt is not None and nxt.type == TOKEN_IDENT and after is not None and after.type == TOKEN_PUNCT
                 and after.value == ":"):
-            name_tok = self.consume(TOKEN_IDENT)
+            name_tok = self.name()
             self.consume(TOKEN_PUNCT, ":")
             body = self.parse_block("كتلة 'والا'")
             self.ended_with_block = True
@@ -991,7 +1023,7 @@ class Parser:
             base_node = NoneNode(line=none_tok.line, column=none_tok.column)
 
         elif tok.type == TOKEN_IDENT:
-            id_tok = self.consume(TOKEN_IDENT)
+            id_tok = self.check_name(self.consume(TOKEN_IDENT))
             ident_name = id_tok.value
             if is_keyword_builtin(ident_name) and not self.is_op("("):
                 self.consume(TOKEN_OP, "(", hint=f"الصيغة: {BUILTINS[ident_name].usage}")

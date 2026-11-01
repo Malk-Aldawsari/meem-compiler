@@ -482,6 +482,11 @@ class Resolver:
         own.update(module.variables)
         for name, node in own.items():
             providers = [m for m, _a in self.distinct_imports() if m.exports(name) or m.exports_constant(name)]
+            if name in module.variables and name not in module.functions and name not in module.structs \
+                    and not any(m.exports_constant(name) for m in providers):
+                # متغير باسم دالة مستوردة (جذر = 5 مع استورد رياضيات): لا يتعارضان، فالمتغير لا يُستدعى والمؤهَّل
+                # رياضيات.جذر(...) يصل إلى الدالة (6.9 في docs/design-0.11.md)
+                continue
             if providers:
                 what = "الدالة" if name in module.functions else "الهيكل" if name in module.structs else "الاسم"
                 source = providers[0]

@@ -753,6 +753,29 @@ def _build_utf8_decode(cg):
     return f.fn
 
 
+def _build_utf8_offset_checked(cg):
+    """
+    إزاحة البايت لبداية الحرف رقم n، أو -1 إن لم يكن في النص حرف بهذا الرقم (سالب أو بعد آخره): مرور واحد للفهرسة
+    ن[ف]، بدل الطول ثم الإزاحة (6.8 في docs/design-0.11.md). الطول لرسالة الخطأ يُحسب في مسار الخطأ وحده.
+    """
+    f = FnBuilder(cg, "_utf8_offset_checked", I64, [I8P, I64, I64])
+    b = f.b
+    s, size, n = f.args
+    f.if_(b.icmp_signed("<", n, I64(0)), lambda: b.ret(I64(-1)))
+    i_slot = f.var(I64, I64(0))
+    c_slot = f.var(I64, I64(0))
+
+    def body():
+        i = b.load(i_slot)
+        f.if_(b.icmp_signed("==", b.load(c_slot), n), lambda: b.ret(i))
+        b.store(b.add(b.load(c_slot), I64(1)), c_slot)
+        b.store(b.add(i, b.call(cg.runtime("utf8_char_len"), [b.gep(s, [i])])), i_slot)
+
+    f.while_(lambda: b.icmp_signed("<", b.load(i_slot), size), body)
+    b.ret(I64(-1))
+    return f.fn
+
+
 def _build_str_char_at(cg):
     """الحرف رقم idx (الفهرس مفحوص الحدود قبل الاستدعاء)."""
     f = FnBuilder(cg, "_str_char_at", I32, [I8P, I64, I64])
@@ -1181,6 +1204,7 @@ RUNTIME_BUILDERS = {
     "utf8_char_len": _build_utf8_char_len,
     "utf8_len": _build_utf8_len,
     "utf8_offset": _build_utf8_offset,
+    "utf8_offset_checked": _build_utf8_offset_checked,
     "utf8_decode": _build_utf8_decode,
     "str_char_at": _build_str_char_at,
     "str_slice": _build_str_slice,

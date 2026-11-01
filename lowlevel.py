@@ -61,8 +61,38 @@ def allocate_block(cg, node, elem_t, attempt, count=None, allocator_arg=2):
     b = cg.builder
     size = cg.sizeof(b, elem_ty)
     limit = b.sdiv(I64(MAX_BLOCK_BYTES), size)
-    bad = b.or_(b.icmp_signed("<", count, I64(0)), b.icmp_signed(">", count, limit))
-    cg.emit_runtime_error_if(bad, node, "عدد عناصر الكتلة %lld غير صالح (سالب أو أكبر من الممكن)", [count])
+    too_big = b.icmp_signed(">", count, limit)
+    if not attempt:
+        bad = b.or_(b.icmp_signed("<", count, I64(0)), too_big)
+        cg.emit_runtime_error_if(bad, node, "عدد عناصر الكتلة %lld غير صالح (سالب أو أكبر من الممكن)", [count])
+        return _allocate(cg, node, elem_t, elem_ty, attempt, count, size, explicit, allocator)
+    # حاول_احجز: السالب خطأ برمجة، وما لا يتسع أبداً (أكبر من الحد) خطأ.لا_ذاكرة كالحجم الذي لا يتسع الآن (6.5)
+    cg.emit_runtime_error_if(b.icmp_signed("<", count, I64(0)), node,
+                             "عدد عناصر الكتلة %lld غير صالح (سالب أو أكبر من الممكن)", [count])
+    b = cg.builder
+    big_bb = cg.current_func.append_basic_block("reserve_too_big")
+    go_bb = cg.current_func.append_basic_block("reserve_try")
+    join_bb = cg.current_func.append_basic_block("reserve_join")
+    b.cbranch(too_big, big_bb, go_bb)
+    b.position_at_end(big_bb)
+    b.branch(join_bb)
+    b.position_at_end(go_bb)
+    block, owner, _ = _allocate(cg, node, elem_t, elem_ty, attempt, count, size, explicit, allocator)
+    b = cg.builder
+    here = b.block
+    b.branch(join_bb)
+    b.position_at_end(join_bb)
+    block_phi = b.phi(elem_ty.as_pointer())
+    block_phi.add_incoming(ir.Constant(elem_ty.as_pointer(), None), big_bb)
+    block_phi.add_incoming(block, here)
+    owner_phi = b.phi(I8P)
+    owner_phi.add_incoming(ir.Constant(I8P, None), big_bb)
+    owner_phi.add_incoming(owner, here)
+    return block_phi, owner_phi, count
+
+
+def _allocate(cg, node, elem_t, elem_ty, attempt, count, size, explicit, allocator):
+    """الحجز نفسه بعد فحص العدد: (مؤشر أولها، مالكها، عددها)؛ attempt: لاشيء عند الفشل."""
     b = cg.builder
     total = b.mul(count, size)
     null = ir.Constant(I8P, None)
@@ -70,7 +100,7 @@ def allocate_block(cg, node, elem_t, attempt, count=None, allocator_arg=2):
         runtime = cg.allocators()
         runtime.require_live(allocator, node, "حجز")
         b = cg.builder
-        raw = b.call(runtime.function("alloc"), [allocator, total, I32(getattr(node, "line", 0)), cg.file_ptr()])
+        raw = b.call(runtime.function("alloc"), [allocator, total, *cg.site(node)])
         if not attempt:
             cg.emit_runtime_error_if(b.icmp_unsigned("==", raw, null), node,
                                      "نفدت الذاكرة: تعذّر حجز كتلة من %lld عنصراً", [count])

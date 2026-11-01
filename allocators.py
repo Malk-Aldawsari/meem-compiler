@@ -603,8 +603,8 @@ class AllocatorRuntime:
         others_bb, after_others = block("others"), block("after_others")
         b.cbranch(b.icmp_signed(">", b.load(rest_count), I64(0)), others_bb, after_others)
         b.position_at_end(others_bb)
-        cg.target.error_printf(cg, b, [text("  ومواضع أخرى: %lld كتلة (%lld بايت)\n"), b.load(rest_count),
-                                       b.load(rest_bytes)])
+        cg.target.error_printf(cg, b, [text("  ومواضع أخرى: ")])
+        self._print_blocks(b, fn, b.load(rest_count), " (%lld بايت)\n", [b.load(rest_bytes)])
         b.branch(after_others)
         b.position_at_end(after_others)
         b.cbranch(b.and_(is_default, b.load(repeated)), hint_bb, done_bb)
@@ -629,7 +629,13 @@ class AllocatorRuntime:
         cg.target.error_printf(cg, b, [text("  %s، سطر %d: "), file_name, line])
         b.branch(counted_bb)
         b.position_at_end(counted_bb)
-        one, two, few, many, end = (fn.append_basic_block(x) for x in ("one", "two", "few", "many", "site_end"))
+        self._print_blocks(b, fn, count, "، %lld بايت\n", [size])
+
+    def _print_blocks(self, b, fn, count, tail, tail_args):
+        """«ن كتلة» بصيغة العدد العربية (كتلة واحدة، كتلتان، 3–10 كتل، 11 فما فوق كتلة) ثم ذيل printf بوسائطه."""
+        cg = self.cg
+        text = lambda t: cg.string_pool.get_global_string_ptr(b, t)
+        one, two, few, many, end = (fn.append_basic_block(x) for x in ("one", "two", "few", "many", "count_end"))
         switch = b.switch(count, many)
         switch.add_case(I64(1), one)
         switch.add_case(I64(2), two)
@@ -637,7 +643,7 @@ class AllocatorRuntime:
             switch.add_case(I64(n), few)
         for block, form in ((one, "كتلة واحدة"), (two, "كتلتان"), (few, "%lld كتل"), (many, "%lld كتلة")):
             b.position_at_end(block)
-            args = [text(form + "، %lld بايت\n")] + ([count] if "%" in form else []) + [size]
+            args = [text(form + tail)] + ([count] if "%" in form else []) + list(tail_args)
             cg.target.error_printf(cg, b, args)
             b.branch(end)
         b.position_at_end(end)
@@ -685,7 +691,7 @@ class AllocatorRuntime:
         parent, _ = cg.eval_expr(node.args[0])
         self.require_live(parent, node, "إنشاء مخصص")
         b = cg.builder
-        state = b.call(self.function("new"), [I64(kind), parent, I32(getattr(node, "line", 0)), cg.file_ptr()])
+        state = b.call(self.function("new"), [I64(kind), parent, *cg.site(node)])
         cg.emit_runtime_error_if(b.icmp_unsigned("==", state, ir.Constant(I8P, None)), node,
                                  "نفدت الذاكرة: تعذّر إنشاء المخصص")
         return state
@@ -698,7 +704,7 @@ class AllocatorRuntime:
         data = b.bitcast(b.load(b.gep(piece, [I32(0), I32(0)])), I8P)
         length = b.load(b.gep(piece, [I32(0), I32(1)]))
         state_raw = b.call(self.function("new"), [I64(KIND_FIXED), ir.Constant(I8P, None),
-                                                  I32(getattr(node, "line", 0)), cg.file_ptr()])
+                                                  *cg.site(node)])
         cg.emit_runtime_error_if(b.icmp_unsigned("==", state_raw, ir.Constant(I8P, None)), node,
                                  "نفدت الذاكرة: تعذّر إنشاء المخصص")
         b = cg.builder
@@ -712,7 +718,7 @@ class AllocatorRuntime:
         cg = self.cg
         self.require_live(allocator, node, "حجز")
         b = cg.builder
-        raw = b.call(self.function("alloc"), [allocator, size, I32(getattr(node, "line", 0)), cg.file_ptr()])
+        raw = b.call(self.function("alloc"), [allocator, size, *cg.site(node)])
         cg.emit_runtime_error_if(b.icmp_unsigned("==", raw, ir.Constant(I8P, None)), node,
                                  "نفدت الذاكرة: تعذّر حجز %lld بايتاً من المخصص", [size])
         return raw
@@ -721,8 +727,7 @@ class AllocatorRuntime:
         """تحرير كتلة بمخصص صريح، مع خطأ تشغيل لكل رمز فشل."""
         cg = self.cg
         b = cg.builder
-        status = b.call(self.function("free"), [allocator, b.bitcast(ptr, I8P), I32(getattr(node, "line", 0)),
-                                                cg.file_ptr()])
+        status = b.call(self.function("free"), [allocator, b.bitcast(ptr, I8P), *cg.site(node)])
         for code, message in ((FREE_DOUBLE, "تحرير مزدوج: الخانة حُرّرت من قبل"),
                               (FREE_WRONG_ALLOCATOR, "تحرير بمخصص غير الذي حجز الخانة"),
                               (FREE_DEAD, "تحرير بمخصص أُعيد بـ 'اعد'")):
@@ -804,7 +809,7 @@ class Release(Builtin):
         runtime = cg.allocators()
         allocator, _ = cg.eval_expr(node.args[0])
         b = cg.builder
-        status = b.call(runtime.function("release"), [allocator, I32(getattr(node, "line", 0)), cg.file_ptr()])
+        status = b.call(runtime.function("release"), [allocator, *cg.site(node)])
         cg.emit_runtime_error_if(b.icmp_unsigned("==", status, I32(FREE_DEAD)), node,
                                  "المخصص أُعيد بـ 'اعد' من قبل")
         cg.emit_runtime_error_if(cg.builder.icmp_unsigned("==", status, I32(RELEASE_FORBIDDEN)), node,

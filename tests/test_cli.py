@@ -135,13 +135,13 @@ class CliTests(unittest.TestCase):
             ("ج", ["س عدد16", "ص عدد8", "ع عدد32"], "int16_t s; int8_t p; int32_t e;", False),
             ("د", ["س كسر32", "ص كسر", "ع طبيعي8"], "float s; double p; uint8_t e;", False),
             ("ه", ["س مصفوفة[طبيعي8, 5]", "ص عدد32"], "uint8_t s[5]; int32_t p;", False),
-            ("و", ["س طبيعي8", "ص ب", "ع طبيعي16"], "uint8_t s; struct b p; uint16_t e;", False),
+            ("ك", ["س طبيعي8", "ص ب", "ع طبيعي16"], "uint8_t s; struct b p; uint16_t e;", False),
             ("ز", ["س مؤشر_خام", "ص طبيعي8", "ع مؤشر[ز]"], "void *s; uint8_t p; struct z *e;", False),
             ("ح", ["س مصفوفة[ج, 3]", "ص عدد8"], "struct j s[3]; int8_t p;", False),
             ("ط", ["س طبيعي8", "ص عدد", "ع عدد16"], "uint8_t s; int64_t p; int16_t e;", True),
             ("ي", ["س طبيعي64", "ص طبيعي32", "ع ط"], "uint64_t s; uint32_t p; struct t e;", False),
         ]
-        latin = {"ا": "a", "ب": "b", "ج": "j", "د": "d", "ه": "h", "و": "w", "ز": "z", "ح": "hh", "ط": "t", "ي": "y"}
+        latin = {"ا": "a", "ب": "b", "ج": "j", "د": "d", "ه": "h", "ك": "k", "ز": "z", "ح": "hh", "ط": "t", "ي": "y"}
         meem_src, c_src, names = [], ["#include <stdio.h>", "#include <stdint.h>"], []
         for name, fields, c_fields, packed in cases:
             meem_src.append(("هيكل_سي معبّأ " if packed else "هيكل_سي ") + name + ":")
@@ -413,14 +413,14 @@ class CliTests(unittest.TestCase):
     # --------------------------------------------------------- عقد الأدوات
 
     def test_check_json_lists_imports_files_and_related_positions(self):
-        main = self.write("مشروع/فاحص.م", 'استورد "فرعي/وحده" باسم و\nاستورد "فرعي/عامه"\nاطبع(اول(["نص"]))\n')
+        main = self.write("مشروع/فاحص.م", 'استورد "فرعي/وحده" باسم وح\nاستورد "فرعي/عامه"\nاطبع(اول(["نص"]))\n')
         self.write("مشروع/فرعي/عامه.م", "داله اول(ق قائمة) عدد:\n    ارجع ق[0] + 1\n")
         code, out, _ = self.meem("--check", "--json", "مشروع/فاحص.م")
         result = json.loads(out)
         self.assertEqual((code, result["version"], result["ok"]), (2, 3, False))
         self.assertEqual(result["path"], main)
         self.assertEqual([(i["target"], i["alias"], i["quoted"], i["line"], i["standard"]) for i in result["imports"]],
-                         [("فرعي/وحده", "و", True, 1, False), ("فرعي/عامه", "عامه", True, 2, False)])
+                         [("فرعي/وحده", "وح", True, 1, False), ("فرعي/عامه", "عامه", True, 2, False)])
         self.assertEqual(result["imports"][0]["path"], self.path("مشروع/فرعي/وحده.م"))
         self.assertEqual([f["file"] for f in result["files"]], ["فرعي/وحده.م", "فرعي/عامه.م", "فاحص.م"])
         self.assertEqual([f["main"] for f in result["files"]], [False, False, True])
@@ -496,7 +496,8 @@ class CliTests(unittest.TestCase):
                          ("function_definition", "import", "extern_declaration", "global_declaration", "alias"))
         self.assertTrue(all(kw["role"] for kw in info["keywords"] + info["compound_keywords"]))
         contextual = {kw["word"] for kw in info["keywords"] if kw["contextual"]}
-        self.assertEqual(contextual, {"عام", "باسم", "خاص", "بلا_فحص", "بلا_افتراضي", "هيكل_سي", "معبّأ", "اخطاء", "تعداد"})
+        # عام وخاص وتعداد واخطاء محجوزة منذ 0.11.0
+        self.assertEqual(contextual, {"باسم", "بلا_فحص", "بلا_افتراضي", "هيكل_سي", "معبّأ"})
         self.assertIn("خارجي", roles)                                       # كلمة محجوزة
         self.assertIn("مؤشر_خام", [t["word"] for t in info["types"]])
         self.assertIn("عدد32", [t["word"] for t in info["extern_types"]])
