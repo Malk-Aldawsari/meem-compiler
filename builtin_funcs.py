@@ -301,7 +301,7 @@ class Read(Builtin):
             b.call(cg.printf, [cg.string_pool.get_global_string_ptr(b, "%.*s"), b.trunc(length, I32), text])
         # نُفرغ المخرجات أولاً كي تظهر الرسالة (وكل ما طُبع قبلها) قبل انتظار الإدخال
         cg.target.flush_output(cg, b)
-        line = cg.with_string_allocator(node, lambda: cg.fresh_str(cg.builder.call(cg.get_read_line_fn(), [])))
+        line = cg.with_string_allocator(node, lambda: cg.fresh_str(cg.alloc_call(cg.builder, cg.get_read_line_fn(), [])))
         return line, ("opt", "str")
 
 
@@ -752,7 +752,7 @@ class Slice(Builtin):
         else:
             end = I64(2**63 - 1)        # حتى نهاية النص
         return cg.with_string_allocator(node, lambda: cg.fresh_str(
-            cg.builder.call(cg.runtime("str_slice"), [text, size, start, end]))), "str"
+            cg.alloc_call(cg.builder, cg.runtime("str_slice"), [text, size, start, end]))), "str"
 
 
 @register
@@ -775,7 +775,7 @@ class Split(Builtin):
         text, sep = _eval_strings(cg, node, 2)
         _emit_not_empty(cg, sep, node.args[1], "فاصل 'تقسيم' لا يمكن أن يكون نصاً فارغاً")
         # القطع من المخصص (والقائمة نفسها من الافتراضي حتى ترحيل القوائم)
-        return cg.with_string_allocator(node, lambda: cg.builder.call(cg.runtime("str_split"), [*text, *sep])), \
+        return cg.with_string_allocator(node, lambda: cg.alloc_call(cg.builder, cg.runtime("str_split"), [*text, *sep])), \
             ("list", "str")
 
 
@@ -807,7 +807,7 @@ class Join(Builtin):
         items, _ = cg.eval_expr(node.args[0])
         sep = cg.require_str(cg.eval_expr(node.args[1])[0], node.args[1])
         return cg.with_string_allocator(node, lambda: cg.fresh_str(
-            cg.builder.call(cg.runtime("str_join"), [items, *sep]))), "str"
+            cg.alloc_call(cg.builder, cg.runtime("str_join"), [items, *sep]))), "str"
 
 
 @register
@@ -830,7 +830,7 @@ class Replace(Builtin):
         text, old, new = _eval_strings(cg, node, 3)
         _emit_not_empty(cg, old, node.args[1], "النص المطلوب استبداله في 'استبدال' لا يمكن أن يكون فارغاً")
         return cg.with_string_allocator(node, lambda: cg.fresh_str(
-            cg.builder.call(cg.runtime("str_replace"), [*text, *old, *new]))), "str"
+            cg.alloc_call(cg.builder, cg.runtime("str_replace"), [*text, *old, *new]))), "str"
 
 
 class _CaseConversion(Builtin):
@@ -846,7 +846,7 @@ class _CaseConversion(Builtin):
     def emit(self, cg, node):
         text = _eval_strings(cg, node, 1)[0]
         return cg.with_string_allocator(node, lambda: cg.fresh_str(
-            cg.builder.call(cg.runtime(self.runtime_name), [*text]))), "str"
+            cg.alloc_call(cg.builder, cg.runtime(self.runtime_name), [*text]))), "str"
 
 
 @register

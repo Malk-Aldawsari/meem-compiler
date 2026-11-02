@@ -31,15 +31,61 @@ def compile_fast(fn):
     return fn
 
 
-class FnBuilder:
-    """أدوات صغيرة لكتابة دالة IR ذات حلقات وشروط دون إدارة الكتل يدوياً."""
+# «سياق الحجز» (docs/design-concurrency.md القسم 9.5، العمل 2؛ كان المتغير العام _meem_str_allocator وأخواه): مؤشر إلى
+# { المخصص، السطر، الملف } يبني منه ما يُنشأ من نصوص وحاويات جديدة، أو مؤشر فارغ للمخصص الافتراضي. لا حالة عامة: المدمج
+# بمخصص صريح يبنيه على مكدس دالته (cg.with_string_allocator)، ودالة وقت التشغيل التي تُنشئ قيماً تأخذه وسيطاً أخيراً
+# (FnBuilder(..., ctx="param")) وتمرّره إلى ما تستدعيه. ويُحسم بالدالة التي يُكتب فيها الكود (alloc_ctx)، فدالة تُبنى
+# متأخرة أثناء مدمج بمخصص لا ترى سياقه.
+ALLOC_CTX = ir.LiteralStructType([I8P, I32, I8P])
+NO_CTX = ir.Constant(I8P, None)
 
-    def __init__(self, cg, name, ret_ty, arg_tys):
+
+def alloc_ctx(cg, b):
+    """سياق الحجز في الدالة التي يكتب فيها b: وسيطها إن كانت تأخذه، أو سياق المدمج الجاري في دالة المستخدم، أو فارغ."""
+    fn = b.block.function
+    for owner, ctx in reversed(cg.alloc_ctx_stack):
+        if owner is fn:
+            return ctx          # سياق محلي يغطي ما سواه (مدمج بمخصص، أو مفتاح القاموس من مخصصه)
+    if fn in cg.alloc_ctx_params:
+        return cg.alloc_ctx_params[fn]
+    if fn in cg.alloc_ctx_defaults:
+        return NO_CTX
+    if fn in cg.runtime_fns_without_ctx:
+        # دالة وقت تشغيل تُنشئ قيمة ولم يُقرَّر من أين: خطأ في المجمّع لا يُترك يحجز من الافتراضي صامتاً
+        raise RuntimeError(f"دالة وقت التشغيل {fn.name} تحجز بلا سياق حجز: FnBuilder(..., ctx=\"param\" أو \"default\")")
+    return NO_CTX
+
+
+def alloc_call(cg, b, fn, args):
+    """نداء دالة وقت تشغيل تأخذ سياق الحجز وسيطاً أخيراً."""
+    return b.call(fn, list(args) + [alloc_ctx(cg, b)])
+
+
+def ctx_fields(b, ctx):
+    """(المخصص، السطر، الملف) من سياق غير فارغ."""
+    p = b.bitcast(ctx, ALLOC_CTX.as_pointer())
+    return tuple(b.load(b.gep(p, [I32(0), I32(i)])) for i in range(3))
+
+
+class FnBuilder:
+    """
+    أدوات صغيرة لكتابة دالة IR ذات حلقات وشروط دون إدارة الكتل يدوياً. ctx: «param» دالة تُنشئ قيماً جديدة
+    بسياق مستدعيها (وسيط أخير i8*، يُمرَّر بـ alloc_call)؛ «default» تحجز ما تحجزه من الافتراضي؛ وبلا ctx لا تحجز.
+    """
+
+    def __init__(self, cg, name, ret_ty, arg_tys, ctx=None):
         self.cg = cg
+        arg_tys = list(arg_tys) + ([I8P] if ctx == "param" else [])
         self.fn = ir.Function(cg.module, ir.FunctionType(ret_ty, arg_tys), name=name)
         self.fn.linkage = "internal"
         self.b = ir.IRBuilder(self.fn.append_basic_block("entry"))
-        self.args = self.fn.args
+        self.args = self.fn.args[:-1] if ctx == "param" else self.fn.args
+        if ctx == "param":
+            cg.alloc_ctx_params[self.fn] = self.fn.args[-1]
+        elif ctx == "default":
+            cg.alloc_ctx_defaults.add(self.fn)
+        else:
+            cg.runtime_fns_without_ctx.add(self.fn)
 
     def var(self, ty, init):
         """متغير محلي (يُنشأ خارج الحلقات فقط كي لا ينمو المكدس)."""
@@ -130,14 +176,13 @@ def str_buffer(cg, b, cap):
     (cg.with_string_allocator)، وإلا من الافتراضي.
     """
     size = b.add(cap, I64(STR_BUF_HEAD + 1))
-    current = b.load(cg.string_allocator_global())
+    ctx = alloc_ctx(cg, b)
     fn = b.block.function
     chosen_bb, default_bb, done_bb = (fn.append_basic_block(x) for x in ("str_chosen", "str_default", "str_owner"))
-    b.cbranch(b.icmp_unsigned("!=", current, ir.Constant(I8P, None)), chosen_bb, default_bb)
+    b.cbranch(b.icmp_unsigned("!=", ctx, NO_CTX), chosen_bb, default_bb)
     b.position_at_end(chosen_bb)
     runtime = cg.allocators()
-    chosen = b.call(runtime.function("alloc"), [current, size, b.load(cg._str_allocator_line),
-                                                b.load(cg._str_allocator_file)])
+    chosen = b.call(runtime.function("alloc"), [*ctx_fields(b, ctx)[:1], size, *ctx_fields(b, ctx)[1:]])
     chosen_end = b.block
     b.branch(done_bb)
     b.position_at_end(default_bb)
@@ -169,7 +214,7 @@ def str_buffer(cg, b, cap):
 
 def _build_str_alloc(cg):
     """بايتات نص جديد طوله n (المحتوى يكتبه المستدعي): يرجع أول البايتات، والصفر المنهي في مكانه."""
-    f = FnBuilder(cg, "_str_alloc", I8P, [I64])
+    f = FnBuilder(cg, "_str_alloc", I8P, [I64], ctx="param")
     b = f.b
     n = f.args[0]
     owner = str_buffer(cg, b, n)
@@ -253,7 +298,7 @@ def _build_str_append(cg):
     المتكرر خطّي)، والقديم يبقى لمن يراه: لا عدّ يعرف إن لم يره أحد، فهو تسرب محدود موثَّق (docs/memory.md،
     «الإلحاق في المكان»: نحو log2(الطول) مخزناً، مجموعها نحو ضعفي الطول النهائي).
     """
-    f = FnBuilder(cg, "_str_append", STR_TYPE, [STR_TYPE, I64])
+    f = FnBuilder(cg, "_str_append", STR_TYPE, [STR_TYPE, I64], ctx="param")
     b = f.b
     s, extra = f.args
     data, n, owner = b.extract_value(s, 0), b.extract_value(s, 1), b.extract_value(s, 2)
@@ -370,14 +415,14 @@ def build_box_free(cg, t, name):
 
 def _copy_bytes(cg, b, src, n):
     """نص جديد على الكومة من n بايت تبدأ عند src."""
-    buf = b.call(cg.runtime("str_alloc"), [n])
+    buf = alloc_call(cg, b, cg.runtime("str_alloc"), [n])
     b.call(_c(cg, "memcpy"), [buf, src, n])
     return buf
 
 
 def _build_str_from_c(cg):
     """نص للغة من نص C منتهٍ بصفر (نسخة)؛ المؤشر الفارغ يبقى لاشيء."""
-    f = FnBuilder(cg, "_str_from_c", I8P, [I8P])
+    f = FnBuilder(cg, "_str_from_c", I8P, [I8P], ctx="param")
     b = f.b
     s = f.args[0]
     f.if_(b.icmp_unsigned("==", s, ir.Constant(I8P, None)), lambda: b.ret(s))
@@ -397,25 +442,39 @@ def box_allocator(b, box):
 
 
 def current_allocator(cg, b):
-    """المخصص لحاوية أو نص جديد: «المخصص الجاري» إن ضبطه مدمج بمخصص صريح، وإلا الافتراضي."""
-    current = b.load(cg.string_allocator_global())
-    return b.select(b.icmp_unsigned("==", current, ir.Constant(I8P, None)), cg.allocators().default_value(), current)
+    """المخصص لحاوية أو نص جديد: مخصص سياق الحجز إن كان (مدمج بمخصص صريح)، وإلا الافتراضي."""
+    ctx = alloc_ctx(cg, b)
+    if ctx is NO_CTX:
+        return cg.allocators().default_value()
+    fn = b.block.function
+    given_bb, done_bb = fn.append_basic_block("ctx_given"), fn.append_basic_block("ctx_allocator")
+    start = b.block
+    b.cbranch(b.icmp_unsigned("!=", ctx, NO_CTX), given_bb, done_bb)
+    b.position_at_end(given_bb)
+    given = ctx_fields(b, ctx)[0]
+    given_end = b.block
+    b.branch(done_bb)
+    b.position_at_end(done_bb)
+    phi = b.phi(I8P)
+    phi.add_incoming(cg.allocators().default_value(), start)
+    phi.add_incoming(given, given_end)
+    return phi
 
 
 def box_alloc(cg, b, body_bytes):
-    """رأس حاوية جديد (body_bytes) من المخصص الجاري، ومقبض المخصص قبله: يرجع الرأس (i8*)."""
+    """رأس حاوية جديد (body_bytes) من مخصص سياق الحجز، ومقبض المخصص قبله: يرجع الرأس (i8*)."""
     allocator = current_allocator(cg, b)
-    raw = b.call(cg.runtime("mem_alloc"), [allocator, b.add(body_bytes, I64(8))])
+    raw = alloc_call(cg, b, cg.runtime("mem_alloc"), [allocator, b.add(body_bytes, I64(8))])
     b.store(allocator, b.bitcast(raw, I8P.as_pointer()))
     return b.gep(raw, [I64(8)])
 
 
 def mem_alloc(cg, b, allocator, n):
-    return b.call(cg.runtime("mem_alloc"), [allocator, n])
+    return alloc_call(cg, b, cg.runtime("mem_alloc"), [allocator, n])
 
 
 def mem_realloc(cg, b, allocator, p, old_n, new_n):
-    return b.call(cg.runtime("mem_realloc"), [allocator, b.bitcast(p, I8P), old_n, new_n])
+    return alloc_call(cg, b, cg.runtime("mem_realloc"), [allocator, b.bitcast(p, I8P), old_n, new_n])
 
 
 def mem_free(cg, b, allocator, p):
@@ -441,7 +500,7 @@ def _system_fast_path(cg, b, allocator):
 
 
 def _build_mem_alloc(cg):
-    f = FnBuilder(cg, "_mem_alloc", I8P, [I8P, I64])
+    f = FnBuilder(cg, "_mem_alloc", I8P, [I8P, I64], ctx="param")
     b = f.b
     allocator, n = f.args
     fast_bb, slow_bb, check_bb = (f.fn.append_basic_block(x) for x in ("fast", "slow", "check"))
@@ -454,9 +513,16 @@ def _build_mem_alloc(cg):
         where = cg.rc_debug_globals()
         line, file_name = b.load(where["line"]), b.load(where["file"])
     else:
-        # سطر المدمجة التي ضبطت المخصص الجاري (cg.with_string_allocator): موضع الكتلة في تقرير الكاشف
-        cg.string_allocator_global()
-        line, file_name = b.load(cg._str_allocator_line), b.load(cg._str_allocator_file)
+        # سطر المدمجة التي أعطت المخصص (سياق الحجز، cg.with_string_allocator): موضع الكتلة في تقرير الكاشف
+        ctx = alloc_ctx(cg, b)
+        line_slot, file_slot = f.var(I32, I32(0)), f.var(I8P, NO_CTX)
+
+        def from_ctx():
+            _allocator, line, file_name = ctx_fields(b, ctx)
+            b.store(line, line_slot)
+            b.store(file_name, file_slot)
+        f.if_(b.icmp_unsigned("!=", ctx, NO_CTX), from_ctx)
+        line, file_name = b.load(line_slot), b.load(file_slot)
     slow = b.call(cg.allocators().function("alloc"), [allocator, n, line, file_name])
     slow_end = b.block
     b.branch(check_bb)
@@ -470,7 +536,7 @@ def _build_mem_alloc(cg):
 
 
 def _build_mem_realloc(cg):
-    f = FnBuilder(cg, "_mem_realloc", I8P, [I8P, I8P, I64, I64])
+    f = FnBuilder(cg, "_mem_realloc", I8P, [I8P, I8P, I64, I64], ctx="param")
     b = f.b
     allocator, p, old_n, new_n = f.args
 
@@ -479,7 +545,7 @@ def _build_mem_realloc(cg):
         f.if_(b.icmp_unsigned("==", moved, ir.Constant(I8P, None)), lambda: _out_of_memory(cg, b))
         b.ret(moved)
     f.if_(_system_fast_path(cg, b, allocator), fast)
-    fresh = b.call(cg.runtime("mem_alloc"), [allocator, new_n])
+    fresh = alloc_call(cg, b, cg.runtime("mem_alloc"), [allocator, new_n])
     keep = b.select(b.icmp_unsigned("<", old_n, new_n), old_n, new_n)
 
     def copy_old():
@@ -572,9 +638,9 @@ def needs_deep_copy(cg, t, _seen=None):
 def _copy_slot(cg, b, src_ptr, dst_ptr, t):
     """ينسخ قيمة من النوع t من موضع إلى موضع نسخاً عميقاً (النصوص ثابتة فلا تُنسخ: تُشارَك بمرجع جديد)."""
     if isinstance(t, tuple) and t[0] in ("list", "dict"):
-        b.store(b.call(cg.copy_fn(t), [b.load(src_ptr)]), dst_ptr)
+        b.store(alloc_call(cg, b, cg.copy_fn(t), [b.load(src_ptr)]), dst_ptr)
     elif needs_deep_copy(cg, t):
-        b.call(cg.copy_fn(t), [src_ptr, dst_ptr])
+        alloc_call(cg, b, cg.copy_fn(t), [src_ptr, dst_ptr])
     else:
         b.store(b.load(src_ptr), dst_ptr)        # النصوص تُشارك (لا عدّ)
 
@@ -588,7 +654,7 @@ def build_copy_fn(cg, t, name):
     """
     if t[0] in ("struct", "array"):
         ptr_ty = get_llvm_type(t).as_pointer()
-        f = FnBuilder(cg, name, ir.VoidType(), [ptr_ty, ptr_ty])
+        f = FnBuilder(cg, name, ir.VoidType(), [ptr_ty, ptr_ty], ctx="param")
         cg._copy_fns[t] = f.fn      # يُحجز قبل بناء الجسم: نوع قد يحوي نفسه عبر قائمة
         b = f.b
         src, dst = f.args
@@ -602,7 +668,7 @@ def build_copy_fn(cg, t, name):
         return f.fn
 
     llvm_ty = get_llvm_type(t)
-    f = FnBuilder(cg, name, llvm_ty, [llvm_ty])
+    f = FnBuilder(cg, name, llvm_ty, [llvm_ty], ctx="param")
     cg._copy_fns[t] = f.fn
     b = f.b
     src = f.args[0]
@@ -637,7 +703,7 @@ def build_copy_fn(cg, t, name):
         from . import dict_impl
         _, key_t, val_t = t
         rt = cg.dict_runtime(key_t, val_t)
-        new_dict = b.call(rt["new"], [])
+        new_dict = alloc_call(cg, b, rt["new"], [])
         keys = b.load(b.gep(src, [I32(0), I32(0)]))
         vals = b.load(b.gep(src, [I32(0), I32(1)]))
         # المدخلات الحية بترتيبها: النسخة مرصوصة (بلا شواهد) وبترتيب الإدراج نفسه
@@ -788,7 +854,7 @@ def _build_str_char_at(cg):
 
 def _build_str_slice(cg):
     """الأحرف من start إلى ما قبل end؛ الحدود الخارجة عن النص تُقصّ إلى أطرافه."""
-    f = FnBuilder(cg, "_str_slice", I8P, [I8P, I64, I64, I64])
+    f = FnBuilder(cg, "_str_slice", I8P, [I8P, I64, I64, I64], ctx="param")
     b = f.b
     s, size, start, end = f.args
     start = b.select(b.icmp_signed("<", start, I64(0)), I64(0), start)
@@ -803,7 +869,7 @@ def _build_str_slice(cg):
 
 def _build_str_replace(cg):
     """يستبدل كل ظهور لـ old بـ new (old غير فارغ: مفحوص قبل الاستدعاء)؛ الثلاثة بايتات وأطوال (memmem)."""
-    f = FnBuilder(cg, "_str_replace", I8P, [I8P, I64, I8P, I64, I8P, I64])
+    f = FnBuilder(cg, "_str_replace", I8P, [I8P, I64, I8P, I64, I8P, I64], ctx="param")
     b = f.b
     s, size, old, old_len, new, new_len = f.args
     memmem, memcpy = _c(cg, "memmem"), _c(cg, "memcpy")
@@ -825,7 +891,7 @@ def _build_str_replace(cg):
 
     n = b.load(count)
     total = b.sub(b.add(size, b.mul(n, new_len)), b.mul(n, old_len))
-    buf = b.call(cg.runtime("str_alloc"), [total])
+    buf = alloc_call(cg, b, cg.runtime("str_alloc"), [total])
     out = f.var(I8P, buf)
     b.store(s, pos)
 
@@ -846,7 +912,7 @@ def _build_str_replace(cg):
 def _build_str_split(cg):
     """يقسّم النص عند كل ظهور للفاصل إلى قائمة نصوص (الفاصل غير فارغ: مفحوص قبل الاستدعاء)؛ بالأطوال (memmem)."""
     list_ty = get_llvm_type(("list", "str"))
-    f = FnBuilder(cg, "_str_split", list_ty, [I8P, I64, I8P, I64])
+    f = FnBuilder(cg, "_str_split", list_ty, [I8P, I64, I8P, I64], ctx="param")
     b = f.b
     s, size, sep, sep_len = f.args
     memmem = _c(cg, "memmem")
@@ -875,7 +941,7 @@ def _build_str_split(cg):
 def _build_str_join(cg):
     """يدمج عناصر قائمة نصوص في نص واحد يفصل بينها الفاصل."""
     list_ty = get_llvm_type(("list", "str"))
-    f = FnBuilder(cg, "_str_join", I8P, [list_ty, I8P, I64])
+    f = FnBuilder(cg, "_str_join", I8P, [list_ty, I8P, I64], ctx="param")
     b = f.b
     lst, sep, sep_len = f.args
     memcpy = _c(cg, "memcpy")
@@ -895,7 +961,7 @@ def _build_str_join(cg):
 
     f.count_loop(count, lambda i: b.store(b.add(b.load(total), piece(i)[1]), total))
     gaps = b.select(b.icmp_signed(">", count, I64(0)), b.sub(count, I64(1)), I64(0))
-    buf = b.call(cg.runtime("str_alloc"), [b.add(b.load(total), b.mul(gaps, sep_len))])
+    buf = alloc_call(cg, b, cg.runtime("str_alloc"), [b.add(b.load(total), b.mul(gaps, sep_len))])
     out = f.var(I8P, buf)
 
     def append(src, n):
@@ -915,7 +981,7 @@ def _build_str_join(cg):
 def _build_case_fn(name, first, last, delta):
     def build(cg):
         """نسخة من النص (n بايتاً) بتحويل الحروف اللاتينية (ASCII) فقط؛ بقية الأحرف كما هي."""
-        f = FnBuilder(cg, name, I8P, [I8P, I64])
+        f = FnBuilder(cg, name, I8P, [I8P, I64], ctx="param")
         b = f.b
         n = f.args[1]
         buf = _copy_bytes(cg, b, f.args[0], n)
@@ -939,10 +1005,10 @@ def _build_case_fn(name, first, last, delta):
 
 def _build_str_dup(cg):
     """نسخة من النص على الكومة؛ النص لاشيء (مؤشر فارغ) يبقى لاشيء بدل انهيار strdup."""
-    f = FnBuilder(cg, "_str_dup", I8P, [I8P])
+    f = FnBuilder(cg, "_str_dup", I8P, [I8P], ctx="param")
     b = f.b
     s = f.args[0]
-    b.ret(b.call(cg.runtime("str_from_c"), [s]))
+    b.ret(cg.alloc_call(b, cg.runtime("str_from_c"), [s]))
     return f.fn
 
 

@@ -144,9 +144,7 @@ class PosixTarget:
         """
         from .runtime_lib import FnBuilder
         i8p = I8P
-        low_bound = ir.GlobalVariable(cg.module, I64, name="_meem_stack_low")
-        low_bound.linkage = "internal"
-        low_bound.initializer = I64(0)
+        low_bound = cg.thread_state("_meem_stack_low", I64)
 
         handler = FnBuilder(cg, "_meem_stack_overflow", VOID, [I32, i8p, i8p])
         b = handler.b

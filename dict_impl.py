@@ -26,7 +26,7 @@ import os
 from llvmlite import ir
 
 from .values import get_llvm_type, dict_header_type
-from .runtime_lib import FnBuilder, compile_fast, box_alloc, box_allocator, mem_alloc, mem_realloc, _copy_bytes
+from .runtime_lib import FnBuilder, compile_fast, box_alloc, box_allocator, mem_alloc, mem_realloc, _copy_bytes, ALLOC_CTX
 
 I1 = ir.IntType(1)
 I8 = ir.IntType(8)
@@ -128,7 +128,7 @@ def emit_hash(cg, b, key, key_t):
 def reindex_fn(cg):
     """يعيد بناء جدول الفهارس من التجزئات المخزَّنة: void(تجزئات، المستعمل، فهارس، قناع). لا يعتمد على الأنواع."""
     def build():
-        f = FnBuilder(cg, "_meem_dict_reindex", VOID, [I64.as_pointer(), I64, I32.as_pointer(), I64])
+        f = FnBuilder(cg, "_meem_dict_reindex", VOID, [I64.as_pointer(), I64, I32.as_pointer(), I64], ctx="default")
         compile_fast(f.fn)
         b = f.b
         hashes, used, index, mask = f.args
@@ -160,7 +160,7 @@ def resize_fn(cg, small):
     تجاوزت السعة عتبة القاموس الصغير. لا يعتمد على الأنواع: المدخلات تُنقل بايتات.
     """
     def build():
-        f = FnBuilder(cg, "_meem_dict_resize", VOID, [GENERIC_HEADER.as_pointer(), I64, I64])
+        f = FnBuilder(cg, "_meem_dict_resize", VOID, [GENERIC_HEADER.as_pointer(), I64, I64], ctx="default")
         compile_fast(f.fn)
         b = f.b
         h, key_size, val_size = f.args
@@ -338,7 +338,7 @@ def build_helpers(cg, key_t, val_t, tag):
 
     # ---------------- إنشاء قاموس فارغ
     def build_new():
-        f = FnBuilder(cg, f"_dict_new_{tag}", hp, [])
+        f = FnBuilder(cg, f"_dict_new_{tag}", hp, [], ctx="param")
         b = f.b
         h = b.bitcast(box_alloc(cg, b, cg.sizeof(b, hdr)), hp)
         allocator = box_allocator(b, h)
@@ -366,7 +366,7 @@ def build_helpers(cg, key_t, val_t, tag):
     # ---------------- إضافة/تعديل عنصر
     def build_set():
         locate_fn = built("locate")
-        f = FnBuilder(cg, f"_dict_set_{tag}", VOID, [hp, kty, vty])
+        f = FnBuilder(cg, f"_dict_set_{tag}", VOID, [hp, kty, vty], ctx="default")
         b = f.b
         h, key, val = f.args
         probe = b.alloca(PROBE)
@@ -409,11 +409,17 @@ def build_helpers(cg, key_t, val_t, tag):
         val_slot = b.gep(b.load(_field(b, h, F_VALS)), [at])
         if key_t == "str":
             # القاموس ينسخ مفتاحه النصي من مخصصه هو (القرار 3): لا يتبع عمر نص قد يحرره صاحبه
-            current = cg.string_allocator_global()
-            outer = b.load(current)
-            b.store(box_allocator(b, h), current)
-            key = cg.fresh_str(_copy_bytes(cg, b, b.extract_value(key, 0), b.extract_value(key, 1)), b)
-            b.store(outer, current)
+            # بسياق حجز محلي مخصصه مخصص القاموس (runtime_lib.alloc_ctx)، يُرى في هذه الدالة وحدها
+            entry = ir.IRBuilder(b.block.function.entry_basic_block)
+            entry.position_at_start(b.block.function.entry_basic_block)
+            local = entry.alloca(ALLOC_CTX)          # في أول الدالة: لا ينمو المكدس إن كان الموضع في حلقة
+            for index, value in enumerate((box_allocator(b, h), I32(0), ir.Constant(I8P, None))):
+                b.store(value, b.gep(local, [I32(0), I32(index)]))
+            cg.alloc_ctx_stack.append((b.block.function, b.bitcast(local, I8P)))
+            try:
+                key = cg.fresh_str(_copy_bytes(cg, b, b.extract_value(key, 0), b.extract_value(key, 1)), b)
+            finally:
+                cg.alloc_ctx_stack.pop()
         b.store(key, key_slot)
         b.store(val, val_slot)
         b.store(b.add(used, I32(1)), _field(b, h, F_USED))
@@ -442,7 +448,7 @@ def build_helpers(cg, key_t, val_t, tag):
     # ---------------- حذف مفتاح: يرجع هل كان موجوداً
     def build_delete():
         locate_fn = built("locate")
-        f = FnBuilder(cg, f"_dict_del_{tag}", I1, [hp, kty])
+        f = FnBuilder(cg, f"_dict_del_{tag}", I1, [hp, kty], ctx="default")
         compile_fast(f.fn)
         b = f.b
         h, key = f.args

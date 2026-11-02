@@ -96,7 +96,7 @@ class ProgramArguments(Internal):
         def build():
             argc, argv = cg.program_args_globals()
             list_ty = ir.LiteralStructType([STR_TYPE.as_pointer(), I32, I32])
-            f = FnBuilder(cg, "_meem_arguments", list_ty.as_pointer(), [])
+            f = FnBuilder(cg, "_meem_arguments", list_ty.as_pointer(), [], ctx="param")
             compile_fast(f.fn)
             b = f.b
             count = b.load(argc)
@@ -112,7 +112,7 @@ class ProgramArguments(Internal):
             f.count_loop(b.sext(count, I64), push)
             b.ret(header)
             return f.fn
-        return cg.with_string_allocator(node, lambda: cg.builder.call(_shared(cg, "arguments", build), [])), \
+        return cg.with_string_allocator(node, lambda: cg.alloc_call(cg.builder, _shared(cg, "arguments", build), [])), \
             ("list", "str")
 
 
@@ -142,12 +142,8 @@ def _rotl(b, x, k):
 
 def _random_state(cg):
     def build():
-        state = ir.GlobalVariable(cg.module, ir.ArrayType(I64, 4), name="_meem_random_state")
-        state.linkage = "internal"
-        state.initializer = ir.Constant(ir.ArrayType(I64, 4), [0, 0, 0, 0])
-        seeded = ir.GlobalVariable(cg.module, I1, name="_meem_random_seeded")
-        seeded.linkage = "internal"
-        seeded.initializer = I1(0)
+        state = cg.thread_state("_meem_random_state", ir.ArrayType(I64, 4))
+        seeded = cg.thread_state("_meem_random_seeded", I1)
         return state, seeded
     return _shared(cg, "random_state", build)
 
@@ -265,21 +261,21 @@ class FormatFixed(Internal):
 
     def emit(self, cg, node):
         def build():
-            f = FnBuilder(cg, "_meem_format_fixed", I8P, [DOUBLE, I32])
+            f = FnBuilder(cg, "_meem_format_fixed", I8P, [DOUBLE, I32], ctx="param")
             compile_fast(f.fn)
             b = f.b
             value, places = f.args
             fmt = cg.string_pool.get_global_string_ptr(b, "%.*f")
             needed = b.call(cg.snprintf, [ir.Constant(I8P, None), I64(0), fmt, places, value])
             size = b.sext(needed, I64)
-            text = b.call(cg.runtime("str_alloc"), [size])
+            text = cg.alloc_call(b, cg.runtime("str_alloc"), [size])
             b.call(cg.snprintf, [text, b.add(size, I64(1)), fmt, places, value])
             b.ret(text)
             return f.fn
         value, places = self.values(cg, node)
         b = cg.builder
         return cg.with_string_allocator(node, lambda: cg.fresh_str(
-            cg.builder.call(_shared(cg, "format_fixed", build), [value, cg.builder.trunc(places, I32)]))), "str"
+            cg.alloc_call(cg.builder, _shared(cg, "format_fixed", build), [value, cg.builder.trunc(places, I32)]))), "str"
 
 
 @register
@@ -293,18 +289,18 @@ class TextFromMemory(Internal):
     def emit(self, cg, node):
         def build():
             # نص من أول n بايت عند المؤشر، حتى أول بايت صفري إن وُجد قبلها (النص لا يحوي صفراً)
-            f = FnBuilder(cg, "_meem_text_from_memory", I8P, [I8P, I64])
+            f = FnBuilder(cg, "_meem_text_from_memory", I8P, [I8P, I64], ctx="param")
             compile_fast(f.fn)
             b = f.b
             source, limit = f.args
             length = b.call(cg.extern("strnlen", ir.FunctionType(I64, [I8P, I64])), [source, limit])
-            text = b.call(cg.runtime("str_alloc"), [length])
+            text = cg.alloc_call(b, cg.runtime("str_alloc"), [length])
             b.call(cg.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64])), [text, source, length])
             b.ret(text)
             return f.fn
         values = self.values(cg, node)
         return cg.with_string_allocator(node, lambda: cg.fresh_str(
-            cg.builder.call(_shared(cg, "text_from_memory", build), values))), "str"
+            cg.alloc_call(cg.builder, _shared(cg, "text_from_memory", build), values))), "str"
 
 
 @register

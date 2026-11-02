@@ -68,12 +68,9 @@ class ErrorContextRuntime:
     def __init__(self, cg):
         self.cg = cg
         self.functions = {}
-        self.ring = ir.GlobalVariable(cg.module, ir.ArrayType(SLOT, SLOTS), name="_meem_error_ring")
-        self.ring.linkage = "internal"
-        self.ring.initializer = ir.Constant(ir.ArrayType(SLOT, SLOTS), None)
-        self.next = ir.GlobalVariable(cg.module, I32, name="_meem_error_next")
-        self.next.linkage = "internal"
-        self.next.initializer = I32(0)
+        # لكل خيط حين يأتي التزامن (cg.thread_state)
+        self.ring = cg.thread_state("_meem_error_ring", ir.ArrayType(SLOT, SLOTS))
+        self.next = cg.thread_state("_meem_error_next", I32)
 
     def function(self, name):
         if name not in self.functions:

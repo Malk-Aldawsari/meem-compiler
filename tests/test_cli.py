@@ -194,6 +194,21 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.meem("build", source)[0], 0)
         self.assertTrue(os.access(self.path("مشروع/مبني"), os.X_OK))
 
+    def test_build_accepts_a_user_declaration_of_a_c_function_the_compiler_also_uses(self):
+        """
+        الملف المبني يشغّل البرنامج في خيط بـ pthread_create (target_os.emit_startup)؛ وتصريح المستخدم بالاسم نفسه بتوقيعه
+        كان خطأً داخلياً (i8* != i64*). docs/design-concurrency.md القسم 9.5، العمل 1.
+        """
+        if self.linker_available() is None:
+            self.skipTest("لا رابط على هذا الجهاز")
+        source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs", "خارجي", "خيوط_pthread.م")
+        direct = self.meem(source)
+        self.assertEqual(direct, (0, "بقفل: 200000 (0)\n", ""))
+        output = self.path("خيوط")
+        self.assertEqual(self.meem("build", source, "-o", output)[0], 0)
+        ran = subprocess.run([output], capture_output=True, env={}, timeout=60)
+        self.assertEqual((ran.returncode, ran.stdout.decode("utf-8"), ran.stderr.decode("utf-8")), direct)
+
     def test_build_options_and_errors(self):
         if self.linker_available() is None:
             self.skipTest("لا رابط على هذا الجهاز")

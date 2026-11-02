@@ -113,6 +113,21 @@ class LanguageTableTests(unittest.TestCase):
                 if f"{name}.{fn['name']}" not in real_empty and any(m in doc for m in mentions):
                     self.assertIn("؟", str(fn.get("returns", "")), f"{name}.{fn['name']}: يذكر الغياب ويرجع {fn.get('returns')}")
 
+    def test_runtime_state_is_made_by_thread_state_alone(self):
+        """
+        حالة وقت التشغيل التي تكون لكل خيط مع التزامن (docs/design-concurrency.md القسم 9.5، العمل 3) تُصنع بـ
+        cg.thread_state وحدها: لا GlobalVariable باسم منها في المجمّع، فالتحويل إلى thread_local في موضع واحد.
+        """
+        from ..codegen import CodeGenerator
+        for name in os.listdir(PACKAGE_DIR):
+            if not name.endswith(".py"):
+                continue
+            with open(os.path.join(PACKAGE_DIR, name), encoding="utf-8") as f:
+                for number, line in enumerate(f, 1):
+                    if "GlobalVariable(" in line:
+                        for state in CodeGenerator.THREAD_STATE:
+                            self.assertNotIn(f'"{state}"', line, f"{name}:{number} يصنع {state} بغير thread_state")
+
     def test_fixture_program_uses_every_word_of_the_language(self):
         """programs/كل_اللغة.م (ملف اختبار المجمّع وتلوين المحرر) يجب أن يستعمل كل ما في وصف اللغة."""
         with open(os.path.join(PACKAGE_DIR, "tests", "programs", "كل_اللغة.م"), "r", encoding="utf-8") as f:

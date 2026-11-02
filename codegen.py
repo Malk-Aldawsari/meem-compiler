@@ -211,6 +211,12 @@ def contains_call(node):
     return False
 
 
+class CastFunction(ir.FormattedConstant):
+    """دالة C محوَّلة إلى توقيع آخر (bitcast ثابت) تُستدعى بـ builder.call كما تُستدعى الدالة نفسها."""
+
+    @property
+    def function_type(self):
+        return self.type.pointee
 
 
 class Frame:
@@ -319,7 +325,10 @@ class CodeGenerator:
         self.file_label = None
         # الرموز الخارجية المستدعاة: (اسم C، المكتبة) -> (عقدة التصريح، نص ملفها، اسم ملفها). تُفحص قبل التنفيذ
         self.extern_uses = {}
-        self._user_site = None
+        self._thread_state = {}          # thread_state: الاسم ← المتغير
+        # سياق الحجز (runtime_lib.alloc_ctx): وسيطه في دوال وقت التشغيل، والمدمجات بمخصص صريح الجارية في دالة المستخدم
+        self.alloc_ctx_params, self.alloc_ctx_defaults, self.runtime_fns_without_ctx = {}, set(), set()
+        self.alloc_ctx_stack = []
         self.frame = Frame()            # ملكية القيم المُدارة في البرنامج الرئيسي
         self.global_slots = {}          # id(موضع) -> [موضع، نوع]: المتغيرات العامة (تُحرَّر عند النهاية في وضع الكشف)
         self._rc_fns = {}
@@ -519,11 +528,7 @@ class CodeGenerator:
 
     def user_site_global(self):
         """مؤشر إلى سجل موضع آخر استدعاء من الملف الرئيسي لدالة في ملف آخر (فارغ قبل أول استدعاء)."""
-        if self._user_site is None:
-            self._user_site = ir.GlobalVariable(self.module, self.USER_SITE.as_pointer(), name="_user_site")
-            self._user_site.linkage = "internal"
-            self._user_site.initializer = ir.Constant(self.USER_SITE.as_pointer(), None)
-        return self._user_site
+        return self.thread_state("_user_site", self.USER_SITE.as_pointer())
 
     def record_user_site(self, node, callee_module):
         """
@@ -666,21 +671,10 @@ class CodeGenerator:
         phi.add_incoming(value, after_bb)
         return phi
 
-    def string_allocator_global(self):
-        """«مخصص النص الجاري»: لاشيء (الافتراضي)، أو مخصص صريح يضبطه مدمج نصوص قبل نداء وقت التشغيل ويعيده."""
-        if getattr(self, "_str_allocator", None) is None:
-            g = ir.GlobalVariable(self.module, I8P, name="_meem_str_allocator")
-            g.linkage = "internal"
-            g.initializer = ir.Constant(I8P, None)
-            self._str_allocator = g
-            # وسطر المدمجة وملفها: موضع الكتلة في تقرير الكاشف
-            self._str_allocator_line = ir.GlobalVariable(self.module, I32, name="_meem_str_line")
-            self._str_allocator_line.linkage = "internal"
-            self._str_allocator_line.initializer = I32(0)
-            self._str_allocator_file = ir.GlobalVariable(self.module, I8P, name="_meem_str_file")
-            self._str_allocator_file.linkage = "internal"
-            self._str_allocator_file.initializer = ir.Constant(I8P, None)
-        return self._str_allocator
+    def alloc_call(self, b, fn, args):
+        """نداء دالة وقت تشغيل تأخذ سياق الحجز وسيطاً أخيراً (runtime_lib.alloc_ctx)."""
+        from .runtime_lib import alloc_call
+        return alloc_call(self, b, fn, args)
 
     def allocator_arg(self, node):
         """وسيط المخصص الأخير لمدمجة نصوص إن وُجد (المحلل علّمه)، أو None (الافتراضي)."""
@@ -701,19 +695,20 @@ class CodeGenerator:
         arg = self.allocator_arg(node)
         if arg is None:
             return emit()
+        from .runtime_lib import ALLOC_CTX
         allocator, _ = self.eval_expr(arg)
         self.allocators().require_live(allocator, node, "حجز نص")
-        g = self.string_allocator_global()
-        # يُستعاد ما كان بعدها: مدمج بمخصص داخل وسيط مدمج آخر بمخصص (قائمة_من([دمج_نصوص(..., م)], م))
-        previous = [self.builder.load(var) for var in (g, self._str_allocator_line, self._str_allocator_file)]
-        self.builder.store(allocator, g)
+        # سياق الحجز على مكدس هذه الدالة (لا حالة عامة: docs/design-concurrency.md القسم 9.5، العمل 2)، ويُرى في
+        # الدالة نفسها وحدها حتى ينتهي emit؛ والمدمج بمخصص داخل وسيط مدمج آخر بمخصص يغطيه ثم يعود ما قبله
+        ctx = self.alloca(ALLOC_CTX, name="alloc_ctx")
         line, file_name = self.site(node)
-        self.builder.store(line, self._str_allocator_line)
-        self.builder.store(file_name, self._str_allocator_file)
-        result = emit()
-        for var, value in zip((g, self._str_allocator_line, self._str_allocator_file), previous):
-            self.builder.store(value, var)
-        return result
+        for index, value in enumerate((allocator, line, file_name)):
+            self.builder.store(value, self.builder.gep(ctx, [I32(0), I32(index)]))
+        self.alloc_ctx_stack.append((self.builder.block.function, self.builder.bitcast(ctx, I8P)))
+        try:
+            return emit()
+        finally:
+            self.alloc_ctx_stack.pop()
 
     # التحرير الآلي للمؤقت غير المسند (التخفيف ب، منذ 0.8.0): ناتج '+' على نصين يُمرَّر مباشرة إلى مستهلك لا يحتفظ
     # بقيمته يعود إلى المخصص الافتراضي حين ينتهي المستهلك. المستهلكون: هذه المدمجات، والمقارنات
@@ -1187,7 +1182,7 @@ class CodeGenerator:
         flat_nodes = [e for pair in zip(node.keys, node.values) for e in pair]
         flat = self.eval_all(flat_nodes)
         rt = self.dict_runtime(dict_type[1], dict_type[2], node)
-        hdr = self.builder.call(rt["new"], [])
+        hdr = self.alloc_call(self.builder, rt["new"], [])
         for (k_val, k_type), (v_val, v_type) in zip(flat[0::2], flat[1::2]):
             self.dict_set(hdr, dict_type, k_val, k_type, v_val, v_type, node)
         return hdr, dict_type
@@ -1252,12 +1247,7 @@ class CodeGenerator:
         أثناءها في تقرير الكاشف.
         """
         if self._rc_debug is None:
-            def gvar(name, ty):
-                g = ir.GlobalVariable(self.module, ty, name=name)
-                g.linkage = "internal"
-                g.initializer = ir.Constant(ty, None)
-                return g
-            self._rc_debug = {"line": gvar("_rc_line", I32), "file": gvar("_rc_file", I8P)}
+            self._rc_debug = {"line": self.thread_state("_rc_line", I32), "file": self.thread_state("_rc_file", I8P)}
         return self._rc_debug
 
     def get_char_str_ptr(self, char_code_point):
@@ -1337,7 +1327,7 @@ class CodeGenerator:
     def emit_to_string(self, parts, node):
         """يدمج قيماً مفردة (قيمة، نوع) في نص جديد على الكومة."""
         pieces, total = self.text_pieces(parts, node)
-        buf_ptr = self.builder.call(self.runtime("str_alloc"), [total])
+        buf_ptr = self.alloc_call(self.builder, self.runtime("str_alloc"), [total])
         self.write_pieces(buf_ptr, pieces)
         return make_str(self.builder, buf_ptr, total, self.builder.gep(buf_ptr, [I64(-STR_BUF_HEAD)]))
 
@@ -1345,11 +1335,36 @@ class CodeGenerator:
     #  الإدخال وتحويل النصوص إلى أعداد
     # ===================================================================
 
+    # حالة وقت التشغيل التي تكون «لكل خيط» حين يأتي التزامن (docs/design-concurrency.md القسمان 6.1 و9.5، العمل 3):
+    # تُصنع كلها بـ thread_state وحدها. وهي في 1.0 متغيرات عامة كما كانت (لا تغيير في السلوك ولا الكلفة)؛ والتحويل
+    # إلى thread_local في الملف المبني و pthread_getspecific في التشغيل المباشر (6.2) في هذه الدالة وحدها.
+    THREAD_STATE = ("_user_site", "_rc_line", "_rc_file", "_copy_depth", "_copy_line", "_copy_col", "_copy_src",
+                    "_copy_file", "_print_stack", "_meem_error_ring", "_meem_error_next", "_meem_random_state",
+                    "_meem_random_seeded", "_meem_stack_low")
+
+    def thread_state(self, name, ty, initializer=None):
+        """متغير من حالة وقت التشغيل (THREAD_STATE) يُصنع عند أول طلب، بقيمة أولى صفرية إن لم تُعطَ."""
+        if name not in self.THREAD_STATE:
+            raise ValueError(f"حالة وقت تشغيل غير مسجّلة في THREAD_STATE: {name}")
+        existing = self._thread_state.get(name)
+        if existing is None:
+            existing = self._thread_state[name] = ir.GlobalVariable(self.module, ty, name=name)
+            existing.linkage = "internal"
+            existing.initializer = ir.Constant(ty, None) if initializer is None else initializer
+        return existing
+
     def extern(self, name, fn_type):
-        """يصرّح عن دالة C خارجية عند أول حاجة إليها."""
-        if name not in self._externs:
-            self._externs[name] = ir.Function(self.module, fn_type, name=name)
-        return self._externs[name]
+        """
+        يصرّح عن دالة C خارجية عند أول حاجة إليها. وإن صُرّح بالرمز قبلُ بتوقيع آخر (تصريح المستخدم بـ«خارجي» يسبق
+        حاجة المجمّع، كـ pthread_create في دالة بدء الملف المبني): يرجع الدالة نفسها محوَّلة إلى التوقيع المطلوب، كما يفعل
+        call_extern في الاتجاه الآخر.
+        """
+        declared = self._externs.get(name) or next((f for f in self.module.functions if f.name == name), None)
+        if declared is None:
+            declared = self._externs[name] = ir.Function(self.module, fn_type, name=name)
+        if declared.function_type != fn_type:
+            return CastFunction(fn_type.as_pointer(), declared.bitcast(fn_type.as_pointer()).constant)
+        return declared
 
     def extern_global(self, name, ty):
         """متغير عام من مكتبة C (stdout، stdin) يُصرَّح به عند أول حاجة."""
@@ -1397,11 +1412,7 @@ class CodeGenerator:
     def copy_depth_var(self):
         """عدّاد عمق النسخ الجاري، ومعه موضع استدعاء نسخ() لرسالة الخطأ."""
         if self._copy_globals is None:
-            def gvar(name, ty):
-                g = ir.GlobalVariable(self.module, ty, name=name)
-                g.linkage = "internal"
-                g.initializer = ir.Constant(ty, None)
-                return g
+            gvar = self.thread_state
             self._copy_globals = {
                 "depth": gvar("_copy_depth", I64), "line": gvar("_copy_line", I32),
                 "col": gvar("_copy_col", I32), "src": gvar("_copy_src", I8P), "file": gvar("_copy_file", I8P),
@@ -1437,11 +1448,11 @@ class CodeGenerator:
         if self.is_aggregate(t):
             tmp = self.alloca(get_llvm_type(t), name="copy_tmp")
             if needs_deep_copy(self, t):
-                b.call(self.copy_fn(t), [val, tmp])
+                self.alloc_call(b, self.copy_fn(t), [val, tmp])
             else:
                 b.store(b.load(val), tmp)
             return tmp
-        return b.call(self.copy_fn(t), [val])
+        return self.alloc_call(b, self.copy_fn(t), [val])
 
     def concat_part(self, part):
         """
@@ -1514,7 +1525,7 @@ class CodeGenerator:
         current = b.select(b.icmp_unsigned("==", b.extract_value(current, 0), ir.Constant(I8P, None)),
                            self.str_literal(""), current)      # لاشيء يُلحق به كنص فارغ (كما في +)
         start = b.extract_value(current, 1)
-        longer = b.call(self.runtime("str_append"), [current, tail])
+        longer = self.alloc_call(b, self.runtime("str_append"), [current, tail])
         data = b.extract_value(longer, 0)
         self.write_pieces(b.gep(data, [start]), pieces)
         b.store(longer, info["ptr"])
@@ -1531,7 +1542,8 @@ class CodeGenerator:
         if self._read_line_fn is not None:
             return self._read_line_fn
         getchar = self.extern("getchar", ir.FunctionType(I32, []))
-        fn = ir.Function(self.module, ir.FunctionType(I8P, []), name="_read_line")
+        fn = ir.Function(self.module, ir.FunctionType(I8P, [I8P]), name="_read_line")
+        self.alloc_ctx_params[fn] = fn.args[0]          # النص من سياق حجز المستدعي (اقرأ(م))
         b = ir.IRBuilder(fn.append_basic_block("entry"))
         buf_slot = b.alloca(I8P)
         cap_slot = b.alloca(I64)
@@ -1586,7 +1598,7 @@ class CodeGenerator:
         # المخزن المؤقت يُنسخ إلى نص للغة (برأسه) ثم يُعاد
         buf = b.load(buf_slot)
         length = b.load(len_slot)
-        text = b.call(self.runtime("str_alloc"), [length])
+        text = self.alloc_call(b, self.runtime("str_alloc"), [length])
         b.call(self.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64])), [text, buf, length])
         b.call(self.extern("free", ir.FunctionType(VOID, [I8P])), [buf])
         b.ret(text)
@@ -2030,7 +2042,7 @@ class CodeGenerator:
             start_bb = b.block
             b.cbranch(is_null, done_bb, copy_bb)
             b.position_at_end(copy_bb)
-            copied = b.call(self.runtime("str_dup"), [result])
+            copied = self.alloc_call(b, self.runtime("str_dup"), [result])
             if ret.get("owned"):
                 b.call(self.extern("free", ir.FunctionType(VOID, [I8P])), [result])
             b.branch(done_bb)
@@ -2216,7 +2228,7 @@ class CodeGenerator:
     def copy_to_string(self, data, length):
         """نسخة من بايتات في نص جديد من المخصص الجاري (with_string_allocator)."""
         b = self.builder
-        buf = b.call(self.runtime("str_alloc"), [length])
+        buf = self.alloc_call(b, self.runtime("str_alloc"), [length])
         b.call(self.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64])), [buf, data, length])
         return make_str(b, buf, length, b.gep(buf, [I64(-STR_BUF_HEAD)]))
 
@@ -3316,9 +3328,7 @@ class CodeGenerator:
         if self._print_seen_fn is not None:
             return self._print_seen_fn
         node_ty = ir.LiteralStructType([I8P, I8P])       # { عنوان الحاوية، العقدة السابقة }
-        self._print_stack = ir.GlobalVariable(self.module, I8P, name="_print_stack")
-        self._print_stack.linkage = "internal"
-        self._print_stack.initializer = ir.Constant(I8P, None)
+        self._print_stack = self.thread_state("_print_stack", I8P)
         fn = ir.Function(self.module, ir.FunctionType(I1, [I8P]), name="_print_seen")
         fn.linkage = "internal"
         b = ir.IRBuilder(fn.append_basic_block("entry"))
