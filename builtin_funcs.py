@@ -699,7 +699,7 @@ class Free(Builtin):
 
 def _require(an, node, position, actual, expected, expected_desc):
     """يفحص أن الوسيط رقم position من النوع المتوقع، ويذكر رقمه في رسالة الخطأ."""
-    if actual != expected:
+    if not an.accepts_number(node.args[position - 1], actual, expected):
         an.raise_error(
             f"الوسيط رقم {position} لـ '{node.name}' يجب أن يكون {expected_desc} "
             f"لكن وُجد النوع '{type_to_arabic(actual)}'",
@@ -937,8 +937,8 @@ class Range(Builtin):
 
     def check(self, an, node, arg_types):
         for arg, t in zip(node.args, arg_types):
-            if t != "int":
-                hint = "حوّل الكسر إلى عدد: عدد(...)" if t == "float" else None
+            if not an.accepts_number(arg, t, "int"):
+                hint = "حوّل الكسر إلى عدد صحيح بتقريب: رياضيات.بتر(...)" if t == "float" else None
                 an.raise_error(
                     f"حدود 'مدى' يجب أن تكون أعداداً صحيحة لكن وُجد النوع '{type_to_arabic(t)}'",
                     arg, hint=hint,

@@ -1016,7 +1016,7 @@ def _build_str_dup(cg):
 FLOAT_TEXT_SIZE = 40
 
 
-def _build_fmt_double(cg):
+def _build_fmt_double(cg, name="_fmt_double", tries=(15, 16, 17), single=False):
     """
     يكتب الكسر في المخزن بأقصر تمثيل يعود للقيمة نفسها عند قراءته (كما يفعل repr في بايثون).
     الصيغة العادية حين يكون الأس بين -4 و15 (والقيمة الصحيحة تُكتب 5.0 لا 5)، والأسية خارج ذلك.
@@ -1024,11 +1024,15 @@ def _build_fmt_double(cg):
     الطريقة: أي عدد عشري من 15 خانة معنوية أو أقل يعود كما هو بعد المرور بـ double، فإن أعادت
     صيغة الـ 15 خانة القيمةَ نفسها فأقصر تمثيل هو تلك الخانات بعد حذف الأصفار الأخيرة؛ وإلا
     نجرّب 16 ثم 17 خانة (17 تكفي دائماً). أي ثلاث محاولات على الأكثر.
+
+    single: كسر32 (0.12.0): القيمة تصل موسَّعة إلى كسر64، والعودة تُفحص بـ strtof (6 إلى 9 خانات، و9 تكفي دائماً)،
+    فيُطبع 0.1 المخزَّن في كسر32 «0.1» لا «0.10000000149011612».
     """
-    f = FnBuilder(cg, "_fmt_double", VOID, [DOUBLE, I8P])
+    f = FnBuilder(cg, name, VOID, [DOUBLE, I8P])
     b = f.b
     x, buf = f.args
     strtod = cg.extern("strtod", ir.FunctionType(DOUBLE, [I8P, I8P.as_pointer()]))
+    strtof = cg.extern("strtof", ir.FunctionType(ir.FloatType(), [I8P, I8P.as_pointer()]))
     strchr = cg.extern("strchr", ir.FunctionType(I8P, [I8P, I32]))
     atoi = cg.extern("atoi", ir.FunctionType(I32, [I8P]))
     strcpy = _c(cg, "strcpy")
@@ -1045,19 +1049,25 @@ def _build_fmt_double(cg):
     f.if_(b.fcmp_ordered("==", x, DOUBLE(float("-inf"))), lambda: write("-inf"))
 
     tmp = b.gep(b.alloca(ir.ArrayType(I8, FLOAT_TEXT_SIZE)), [I32(0), I32(0)])
-    digits = f.var(I32, I32(15))
+    digits = f.var(I32, I32(tries[0]))
     sci = text("%.*e")
 
     def attempt(count):
         """يكتب القيمة بعدد الخانات المعطى في tmp ويرجع هل تعود للقيمة نفسها."""
         b.call(cg.snprintf, [tmp, size, sci, I32(count - 1), x])
-        return b.fcmp_ordered("==", b.call(strtod, [tmp, no_end]), x)
+        back = b.fpext(b.call(strtof, [tmp, no_end]), DOUBLE) if single else b.call(strtod, [tmp, no_end])
+        return b.fcmp_ordered("==", back, x)
 
-    def need_more():
-        b.store(I32(16), digits)
-        f.if_(b.not_(attempt(16)), lambda: (attempt(17), b.store(I32(17), digits)))
+    def chain(rest):
+        def more():
+            b.store(I32(rest[0]), digits)
+            if len(rest) == 1:
+                attempt(rest[0])
+            else:
+                f.if_(b.not_(attempt(rest[0])), chain(rest[1:]))
+        return more
 
-    f.if_(b.not_(attempt(15)), need_more)
+    f.if_(b.not_(attempt(tries[0])), chain(list(tries[1:])))
 
     # حذف الأصفار الأخيرة من الجزء العشري (قبل 'e') لمعرفة عدد الخانات الأدنى
     e_ptr = b.call(strchr, [tmp, I32(ord("e"))])
@@ -1266,6 +1276,7 @@ RUNTIME_BUILDERS = {
     "latin_digits": _build_latin_digits,
     "str_dup": _build_str_dup,
     "fmt_double": _build_fmt_double,
+    "fmt_float32": lambda cg: _build_fmt_double(cg, "_fmt_float32", (6, 7, 8, 9), single=True),
     "parse_int": _build_parse_int,
     "utf8_char_len": _build_utf8_char_len,
     "utf8_len": _build_utf8_len,

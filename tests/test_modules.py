@@ -158,7 +158,7 @@ class ModuleTests(unittest.TestCase):
         self.assertEqual(function["usage"], "مساحه(نصف_قطر كسر)")
         self.assertEqual((function["returns"], function["summary"]), ("كسر", "مساحة الدائرة."))
         self.assertEqual(function["doc"][1], "مثال: مساحه(1.0)  ←  3.14159")
-        self.assertEqual([(c["name"], c["type"]) for c in info["constants"]], [("باي", "كسر")])
+        self.assertEqual([(c["name"], c["type"]) for c in info["constants"]], [("باي", "كسر64")])
         self.assertEqual(info["structs"][0]["fields"], [
             {"name": "س", "type": "كسر", "has_default": False},
             {"name": "ص", "type": "كسر", "has_default": True},
@@ -182,7 +182,7 @@ class ModuleTests(unittest.TestCase):
         code, out, err = self.run_compiler(main, "--debug-mem")
         self.assertEqual((code, out), (0, "6\n"))
         self.assertIn("[ذاكرة] خانات لم تُحرَّر: 1 من 1", err)
-        self.assertIn("وحده.م، سطر 4: مؤشر[عدد] × 1", err)    # موضع الإنشاء بملفه
+        self.assertIn("وحده.م، سطر 4: مؤشر[عدد64] × 1", err)    # موضع الإنشاء بملفه
 
     def test_backslash_in_quoted_path(self):
         main = self.write("مشروع/رئيسي.م", 'استورد "فرعي\\\\وحده"\nاطبع(من_اين())\n')
@@ -196,7 +196,7 @@ class ModuleTests(unittest.TestCase):
         code, out, _ = self.run_compiler(main, "--fix")
         self.assertEqual(code, 0, out)
         with open(self.path("مشروع", "رئيسي_مصحح.م"), encoding="utf-8") as f:
-            self.assertEqual(f.read(), "استورد وحده\nق قائمة[عدد] = []\nاضف(ق, قيمه())\nاطبع(ق)\n")
+            self.assertEqual(f.read(), "استورد وحده\nق قائمة[عدد64] = []\nاضف(ق, قيمه())\nاطبع(ق)\n")
         with open(library, encoding="utf-8") as f:
             self.assertIn("مخزن = []", f.read())            # الملف المستورد لم يُمسّ
 

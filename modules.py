@@ -30,7 +30,7 @@ from .diagnostics import (
     CompilerError, CompilationFailed, PHASE_SEMANTIC, SEVERITY_WARNING, did_you_mean, NAME_DISPLAY,
     related_position,
 )
-from .lang_types import ARABIC_TYPES, STRUCT_DISPLAY
+from .lang_types import ARABIC_TYPES, STRUCT_DISPLAY, TYPE_ALIASES, REMOVED_TYPE_NAMES
 from .parser import parse_code
 
 EXTENSION = ".م"
@@ -589,7 +589,8 @@ class Resolver:
                     length=len(base), column=texpr.column,
                 )
                 return texpr
-        elif not texpr.args and base not in ARABIC_TYPES and base not in ("!", "؟"):
+        elif (not texpr.args and base not in ARABIC_TYPES and base not in TYPE_ALIASES
+              and base not in REMOVED_TYPE_NAMES and base not in ("!", "؟")):
             base = self.type_name(base, node, texpr.column)
         args = [a if isinstance(a, int) else self.type_expr(a, node) for a in texpr.args]
         return TypeExpr(base, args, line=texpr.line, column=texpr.column, function=getattr(texpr, "function", False),

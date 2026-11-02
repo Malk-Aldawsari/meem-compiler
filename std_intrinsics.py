@@ -35,7 +35,7 @@ SPLITMIX_2 = 0x94D049BB133111EB
 
 def _expect(an, node, arg_types, wanted):
     for position, (arg, found, want) in enumerate(zip(node.args, arg_types, wanted), 1):
-        if found != want and not (want == "float" and found == "int"):
+        if not an.accepts_number(arg, found, want):
             an.raise_error(
                 f"الوسيط رقم {position} لـ '{node.name}' يجب أن يكون '{type_to_arabic(want)}' "
                 f"لا '{type_to_arabic(found)}'", arg)

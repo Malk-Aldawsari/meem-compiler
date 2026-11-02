@@ -42,7 +42,7 @@ from . import dict_impl
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from . import allocators
 from .message_ids import runtime_id
-from .lang_types import is_dict_key, type_to_arabic, is_pointer, struct_display, SIZED_TYPES, is_sized, value_type, is_slice
+from .lang_types import is_dict_key, type_to_arabic, is_pointer, struct_display, is_sized, value_type, widens, is_slice
 from .lang_types import is_fallible
 from . import lang_types
 from .builtin_funcs import resolve_builtin, is_range_call, BUILTINS
@@ -772,45 +772,17 @@ class CodeGenerator:
 
     # ---------------------------------------------------------------- الطبقة المنخفضة: عناصر الذاكرة الخام
     def load_element(self, slot, storage_t):
-        """قيمة عنصر من موضعه في كتلة أو شريحة: (القيمة، نوعها في اللغة). عنصر بحجم ثابت يُمدَّد إلى عدد أو كسر."""
-        b = self.builder
-        if is_sized(storage_t):
-            base, bits, signed = SIZED_TYPES[storage_t[1]]
-            raw = b.load(slot)
-            if base == "float":
-                return b.fpext(raw, DOUBLE), "float"
-            if bits == 64:
-                if not signed and not self._unchecked:
-                    self.emit_runtime_error_if(
-                        b.icmp_signed("<", raw, I64(0)), None,
-                        f"القيمة في '{storage_t[1]}' أكبر من أن تتسع في عدد (أكبر من 9223372036854775807)")
-                return raw, "int"
-            return (b.sext(raw, I64) if signed else b.zext(raw, I64)), "int"
+        """قيمة عنصر من موضعه في كتلة أو شريحة: (القيمة، نوعها). الأعداد بأحجامها أنواع قيم منذ 0.12.0."""
         return self.value_from_slot(slot, storage_t), storage_t
 
     def store_element(self, val, vtype, slot, storage_t, node, unchecked=False):
-        """يكتب قيمة في عنصر كتلة أو شريحة. عنصر بحجم ثابت: يُفحص المدى (إلا مع بلا_فحص: يُقطع) ثم يُضيَّق."""
-        b = self.builder
-        if is_sized(storage_t):
-            base, bits, signed = SIZED_TYPES[storage_t[1]]
-            if base == "float":
-                b.store(b.fptrunc(self.coerce(val, vtype, "float", node), ir.FloatType()), slot)
-                return
-            if bits == 64:
-                if not signed and not unchecked:
-                    self.emit_runtime_error_if(b.icmp_signed("<", val, I64(0)), node,
-                                               f"القيمة %lld سالبة: لا تُكتب في '{storage_t[1]}'", [val])
-                self.builder.store(val, slot)
-                return
-            if not unchecked:
-                low, high = (-(1 << (bits - 1)), (1 << (bits - 1)) - 1) if signed else (0, (1 << bits) - 1)
-                outside = b.or_(b.icmp_signed("<", val, I64(low)), b.icmp_signed(">", val, I64(high)))
-                self.emit_runtime_error_if(
-                    outside, node, f"القيمة %lld خارج مدى '{storage_t[1]}' (من {low} إلى {high})", [val])
-                b = self.builder
-            b.store(b.trunc(val, ir.IntType(bits)), slot)
-            return
-        # لا قيم مُدارة في الذاكرة الخام: كتابة بلا عدّ
+        """
+        يكتب قيمة في عنصر كتلة أو شريحة (لا قيم مُدارة في الذاكرة الخام: كتابة بلا عدّ). داخل بلا_فحص يلتف التضييق
+        (تُقطع البتات) بدل فحص المدى.
+        """
+        if unchecked and vtype in lang_types.NUMERIC_INFO and storage_t in lang_types.NUMERIC_INFO:
+            val = self.numeric_cast(val, vtype, storage_t, node, checked=False)
+            vtype = storage_t
         self.store_typed(self.coerce(val, vtype, storage_t, node), storage_t, slot)
 
     def execute_slice_loop(self, node, slice_ptr, slice_type):
@@ -928,9 +900,72 @@ class CodeGenerator:
         b = self.builder
         return b.insert_value(b.insert_value(ir.Constant(get_llvm_type(t), None), I1(1), 0), val, 1)
 
+    def numeric_cast(self, val, from_t, to_t, node, checked=True):
+        """
+        قيمة عددية من نوع إلى آخر (design-numerics القسمان 3أ و4): التوسيع لا يفشل؛ والتضييق بين الصحيحة يُفحص مداه
+        (خطأ تشغيل) إلا checked=False فتُقطع البتات (الالتفاف)؛ والكسر إلى صحيح بتراً نحو الصفر بفحص المدى وNaN.
+        """
+        if from_t == to_t:
+            return val
+        b = self.builder
+        fb, fs, ff = lang_types.NUMERIC_INFO[from_t]
+        tb, ts, tf = lang_types.NUMERIC_INFO[to_t]
+        target_ty = get_llvm_type(to_t)
+        if ff and tf:
+            if tb > fb:
+                return b.fpext(val, target_ty)
+            narrow = b.fptrunc(val, target_ty)
+            if checked:
+                inf = b.fcmp_unordered("==", b.call(self.extern("llvm.fabs.f32", ir.FunctionType(
+                    ir.FloatType(), [ir.FloatType()])), [narrow]), ir.Constant(ir.FloatType(), float("inf")))
+                finite = b.fcmp_ordered("!=", b.call(self.extern("llvm.fabs.f64", ir.FunctionType(
+                    DOUBLE, [DOUBLE])), [val]), ir.Constant(DOUBLE, float("inf")))
+                self.emit_runtime_error_if(b.and_(inf, finite), node,
+                                           f"القيمة أكبر من مدى '{type_to_arabic(to_t)}'")
+            return narrow
+        if tf:
+            return (b.sitofp if fs else b.uitofp)(val, target_ty)
+        if ff:
+            low, high = lang_types.int_bounds(to_t)
+            wide = b.fpext(val, DOUBLE) if fb == 32 else val
+            if checked:
+                # داخل المدى (وليس NaN): [low, high+1) بكسر64؛ وحدّاه قابلان للتمثيل بقوى اثنين
+                inside = b.and_(b.fcmp_ordered(">=", wide, ir.Constant(DOUBLE, float(low))),
+                                b.fcmp_ordered("<", wide, ir.Constant(DOUBLE, float(high) + 1.0)))
+                self.emit_runtime_error_if(b.not_(inside), node,
+                                           "لا يمكن تحويل الكسر %s إلى عدد: خارج مدى الأعداد الصحيحة أو ليس عدداً",
+                                           lambda: [self.float_text(wide)])
+                b = self.builder
+            return (b.fptosi if ts else b.fptoui)(wide, target_ty)
+        # صحيح إلى صحيح
+        if widens(from_t, to_t):
+            return (b.sext if fs else b.zext)(val, target_ty) if tb > fb else val
+        if checked:
+            low, high = lang_types.int_bounds(to_t)
+            wide_ty = ir.IntType(max(fb, 64))
+            wide = (b.sext if fs else b.zext)(val, wide_ty) if fb < 64 else val
+            if fs:
+                outside = b.or_(b.icmp_signed("<", wide, ir.Constant(wide_ty, max(low, -(1 << 63)))),
+                                b.icmp_signed(">", wide, ir.Constant(wide_ty, min(high, (1 << 63) - 1))))
+                message = f"القيمة %lld خارج مدى '{type_to_arabic(to_t)}' (من {low} إلى {high})"
+            else:
+                outside = b.icmp_unsigned(">", wide, ir.Constant(wide_ty, high)) if high < (1 << 64) - 1 \
+                    else ir.Constant(ir.IntType(1), 0)
+                message = f"القيمة %llu خارج مدى '{type_to_arabic(to_t)}' (من {low} إلى {high})"
+            self.emit_runtime_error_if(outside, node, message, [wide])
+            b = self.builder
+        if tb < fb:
+            return b.trunc(val, target_ty)
+        if tb > fb:
+            return (b.sext if fs else b.zext)(val, target_ty)
+        return val
+
     def coerce(self, val, from_t, to_t, node=None):
         if from_t == to_t:
             return val
+        if from_t in lang_types.NUMERIC_INFO and to_t in lang_types.NUMERIC_INFO:
+            # التوسيع، أو (في الترحيل المؤقت) تضييق ضمني أجازه المحلل: بفحص المدى
+            return self.numeric_cast(val, from_t, to_t, node)
         if lang_types.is_optional(to_t):
             if from_t == "none":
                 return self.opt_none(to_t)
@@ -1262,12 +1297,22 @@ class CodeGenerator:
         """طول النص بعدد الأحرف (وليس البايتات) — مهم للنصوص العربية."""
         return self.runtime("utf8_len")
 
-    def float_text(self, val):
-        """نص الكسر بأقصر تمثيل يعود للقيمة نفسها (انظر runtime_lib._fmt_double)."""
+    def float_text(self, val, t="float"):
+        """نص الكسر بأقصر تمثيل يعود للقيمة نفسها بنوعه (انظر runtime_lib._fmt_double)."""
         buf = self.alloca(ir.ArrayType(I8, FLOAT_TEXT_SIZE), name="float_text")
         ptr = self.builder.gep(buf, [I32(0), I32(0)])
-        self.builder.call(self.runtime("fmt_double"), [val, ptr])
+        if t == "f32":
+            self.builder.call(self.runtime("fmt_float32"), [self.builder.fpext(val, DOUBLE), ptr])
+        else:
+            self.builder.call(self.runtime("fmt_double"), [val, ptr])
         return ptr
+
+    def wide_int(self, val, t):
+        """(قيمة i64، طبيعي؟) لطباعة صحيح بأي عرض: بإشارة يُمدَّد بإشارته، والطبيعي بأصفار ويُطبع %llu."""
+        bits, signed, _ = lang_types.NUMERIC_INFO[t]
+        if bits < 64:
+            val = (self.builder.sext if signed else self.builder.zext)(val, I64)
+        return val, not signed
 
     def printable_str(self, val):
         """
@@ -1293,11 +1338,16 @@ class CodeGenerator:
         for val, vtype in parts:
             if vtype == "str":
                 pieces.append(self.printable_str(val))
-            elif vtype == "int":
+            elif lang_types.is_integer(vtype) and lang_types.NUMERIC_INFO[vtype][1]:
                 buf = b.bitcast(self.alloca(ir.ArrayType(I8, 24), name="int_text"), I8P)
-                pieces.append((buf, b.call(self.runtime("int_text"), [val, buf])))
-            elif vtype in ("float", "bool", "char", "none"):
-                text = (self.float_text(val) if vtype == "float" else self.get_bool_str_ptr(val) if vtype == "bool"
+                pieces.append((buf, b.call(self.runtime("int_text"), [self.wide_int(val, vtype)[0], buf])))
+            elif lang_types.is_integer(vtype):
+                buf = b.bitcast(self.alloca(ir.ArrayType(I8, 24), name="uint_text"), I8P)
+                n = b.call(self.snprintf, [buf, I64(24), self.string_pool.get_global_string_ptr(b, "%llu"),
+                                           self.wide_int(val, vtype)[0]])
+                pieces.append((buf, b.sext(n, I64)))
+            elif vtype in ("float", "f32", "bool", "char", "none"):
+                text = (self.float_text(val, vtype) if vtype in ("float", "f32") else self.get_bool_str_ptr(val) if vtype == "bool"
                         else self.get_char_str_ptr(val) if vtype == "char"
                         else self.string_pool.get_global_string_ptr(b, "لاشيء"))
                 pieces.append((text, b.call(strlen, [text])))
@@ -1714,8 +1764,9 @@ class CodeGenerator:
         if key_t == "str":
             # النسخة (إن لزمت) لا تُعاد: الخطأ ينهي البرنامج
             self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", lambda: [self.str_cstr(key)])
-        elif key_t == "int":
-            self.emit_runtime_error_if(missing, node, "المفتاح %lld غير موجود في القاموس", [key])
+        elif lang_types.is_integer(key_t):
+            self.emit_runtime_error_if(missing, node, "المفتاح %lld غير موجود في القاموس",
+                                       lambda: [self.wide_int(key, key_t)[0]])
         elif key_t == "char":
             self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", [self.get_char_str_ptr(key)])
         elif isinstance(key_t, tuple) and key_t[0] == "enum":
@@ -1753,20 +1804,80 @@ class CodeGenerator:
         # قيمة غير مؤشرية لا تساوي لاشيء أبداً
         return I1(1 if op == "!=" else 0), "bool"
 
-    def int_arith(self, op, left_val, right_val, node):
-        """+ و - و * للأعداد الصحيحة: خطأ تشغيل عند التجاوز، أو التفاف مع --wrap-overflow."""
+    def int_arith(self, op, left_val, right_val, node, t="int", wrap=False):
+        """
+        + و - و * لصحيح بعرضه وإشارته: خطأ تشغيل عند التجاوز؛ والتفاف معرَّف في --fast (design-numerics القسم 6)
+        وفي دوال الالتفاف الصريح (wrap=True: جمع_ملتف ...).
+        """
         b = self.builder
-        if not self.check_overflow:
+        if wrap or not self.check_overflow:
             plain = {"+": b.add, "-": b.sub, "*": b.mul}[op]
             return plain(left_val, right_val, name="arith_tmp")
-        checked = {"+": b.sadd_with_overflow, "-": b.ssub_with_overflow, "*": b.smul_with_overflow}[op]
+        signed = lang_types.NUMERIC_INFO[t][1]
+        checked = ({"+": b.sadd_with_overflow, "-": b.ssub_with_overflow, "*": b.smul_with_overflow} if signed else
+                   {"+": b.uadd_with_overflow, "-": b.usub_with_overflow, "*": b.umul_with_overflow})[op]
         result = checked(left_val, right_val)
-        self.emit_runtime_error_if(
-            b.extract_value(result, 1), node,
-            f"تجاوز العدد الصحيح حدود 64 بت في العملية '{op}'"
-            " (للالتفاف بدل الخطأ شغّل مع --wrap-overflow)",
-        )
+        self.emit_runtime_error_if(b.extract_value(result, 1), node,
+                                   f"تجاوز النوع '{type_to_arabic(t)}' في العملية '{op}'")
         return self.builder.extract_value(result, 0)
+
+    def numeric_bin_op(self, left_val, left_type, right_val, right_type, op, node):
+        """عملية بين عددين: يُحوَّل الطرفان إلى النوع المشترك (sem_numeric من المحلل)، والعملية بعرضه وإشارته."""
+        b = self.builder
+        if op in ("<<", ">>"):
+            t = left_type
+            bits, signed, _ = lang_types.NUMERIC_INFO[t]
+            amount = right_val
+            outside = b.icmp_unsigned(">", amount, ir.Constant(amount.type, bits - 1))   # السالب كبير بلا إشارة
+            self.emit_runtime_error_if(outside, node, f"مقدار الإزاحة %lld خارج المدى من 0 إلى {bits - 1}",
+                                       lambda: [self.numeric_cast(amount, right_type, "int", node, checked=False)])
+            b = self.builder
+            amount = self.numeric_cast(amount, right_type, t, node, checked=False) if right_type != t else amount
+            # << يُسقط ما خرج من البتات، و >> حسابي للعدد بإشارة ومنطقي للطبيعي
+            if op == "<<":
+                return b.shl(left_val, amount, name="shl_tmp"), t
+            return (b.ashr if signed else b.lshr)(left_val, amount, name="shr_tmp"), t
+        common = getattr(node, "sem_numeric", None) or lang_types.peer_type(left_type, right_type) or "float"
+        left_val = self.numeric_cast(left_val, left_type, common, node)
+        right_val = self.numeric_cast(right_val, right_type, common, node)
+        b = self.builder
+        bits, signed, is_float = lang_types.NUMERIC_INFO[common]
+        if is_float:
+            if op == "+": return b.fadd(left_val, right_val, name="fadd_tmp"), common
+            elif op == "-": return b.fsub(left_val, right_val, name="fsub_tmp"), common
+            elif op == "*": return b.fmul(left_val, right_val, name="fmul_tmp"), common
+            elif op == "/": return b.fdiv(left_val, right_val, name="fdiv_tmp"), common
+            elif op == "%": return b.frem(left_val, right_val, name="frem_tmp"), common
+            elif op in (">", "<", ">=", "<=", "==", "!="):
+                # «ليس عدداً» (NaN) لا يساوي شيئاً ولا نفسه: != صواب معه، وبقية المقارنات خطاء (IEEE 754)
+                compare = b.fcmp_unordered if op == "!=" else b.fcmp_ordered
+                return compare(op, left_val, right_val, name="fcmp_tmp"), "bool"
+        else:
+            if op in ("+", "-", "*"):
+                return self.int_arith(op, left_val, right_val, node, common), common
+            if op in ("&", "|", "^"):
+                # عمليات البتات تلتف دائماً (القرار 10): لا فحص تجاوز
+                return {"&": b.and_, "|": b.or_, "^": b.xor}[op](left_val, right_val, name="bit_tmp"), common
+            if op in ("/", "%"):
+                zero = ir.Constant(left_val.type, 0)
+                self.emit_runtime_error_if(b.icmp_unsigned("==", right_val, zero), node,
+                                           "القسمة على صفر" if op == "/" else "باقي القسمة على صفر")
+                b = self.builder
+                if not signed:
+                    return (b.udiv if op == "/" else b.urem)(left_val, right_val, name="udiv_tmp"), common
+                # أصغر عدد صحيح على -1 لا يتسع ناتجه (والمعالج يوقف البرنامج عنده)
+                low, _high = lang_types.int_bounds(common)
+                overflows = b.and_(b.icmp_signed("==", left_val, ir.Constant(left_val.type, low)),
+                                   b.icmp_signed("==", right_val, ir.Constant(left_val.type, -1)))
+                self.emit_runtime_error_if(
+                    overflows, node,
+                    f"ناتج '{op}' خارج مدى الأعداد الصحيحة: أصغر عدد صحيح مع المقسوم عليه -1",
+                )
+                b = self.builder
+                return (b.sdiv if op == "/" else b.srem)(left_val, right_val, name="div_tmp"), common
+            if op in (">", "<", ">=", "<=", "==", "!="):
+                return (b.icmp_signed if signed else b.icmp_unsigned)(op, left_val, right_val, name="cmp_tmp"), "bool"
+        raise self.error(f"العملية '{op}' غير مدعومة للنوع '{type_to_arabic(common)}'", node)
 
     def apply_bin_op(self, left_val, left_type, right_val, right_type, op, node=None):
         b = self.builder
@@ -1795,53 +1906,8 @@ class CodeGenerator:
         if left_type == right_type and left_type in ("char", "bool") and op in (">", "<", ">=", "<=", "==", "!="):
             return b.icmp_unsigned(op, left_val, right_val, name="cmp_tmp"), "bool"
 
-        if left_type == "int" and right_type == "int":
-            if op in ("+", "-", "*"):
-                return self.int_arith(op, left_val, right_val, node), "int"
-            if op in ("&", "|", "^"):
-                # عمليات البتات تلتف دائماً (القرار 10): لا فحص تجاوز
-                return {"&": b.and_, "|": b.or_, "^": b.xor}[op](left_val, right_val, name="bit_tmp"), "int"
-            if op in ("<<", ">>"):
-                outside = b.icmp_unsigned(">", right_val, I64(63))     # السالب كبير بلا إشارة
-                self.emit_runtime_error_if(outside, node, "مقدار الإزاحة %lld خارج المدى من 0 إلى 63", [right_val])
-                b = self.builder
-                # << يُسقط ما خرج من البتات، و >> حسابي يحفظ الإشارة (كما في بايثون)
-                return (b.shl(left_val, right_val, name="shl_tmp") if op == "<<"
-                        else b.ashr(left_val, right_val, name="shr_tmp")), "int"
-            elif op in ("/", "%"):
-                is_zero = b.icmp_signed("==", right_val, I64(0))
-                self.emit_runtime_error_if(
-                    is_zero, node, "القسمة على صفر" if op == "/" else "باقي القسمة على صفر",
-                )
-                # أصغر عدد صحيح على -1 لا يتسع ناتجه في 64 بت (والمعالج يوقف البرنامج عنده)
-                b = self.builder
-                overflows = b.and_(b.icmp_signed("==", left_val, I64(INT64_MIN)),
-                                   b.icmp_signed("==", right_val, I64(-1)))
-                self.emit_runtime_error_if(
-                    overflows, node,
-                    f"ناتج '{op}' خارج مدى الأعداد الصحيحة: أصغر عدد صحيح مع المقسوم عليه -1",
-                )
-                if op == "/":
-                    return self.builder.sdiv(left_val, right_val, name="div_tmp"), "int"
-                return self.builder.srem(left_val, right_val, name="rem_tmp"), "int"
-            elif op in (">", "<", ">=", "<=", "==", "!="):
-                return b.icmp_signed(op, left_val, right_val, name="cmp_tmp"), "bool"
-
-        if left_type in ("int", "float") and right_type in ("int", "float"):
-            if left_type == "int":
-                left_val = b.sitofp(left_val, DOUBLE)
-            if right_type == "int":
-                right_val = b.sitofp(right_val, DOUBLE)
-
-            if op == "+": return b.fadd(left_val, right_val, name="fadd_tmp"), "float"
-            elif op == "-": return b.fsub(left_val, right_val, name="fsub_tmp"), "float"
-            elif op == "*": return b.fmul(left_val, right_val, name="fmul_tmp"), "float"
-            elif op == "/": return b.fdiv(left_val, right_val, name="fdiv_tmp"), "float"
-            elif op == "%": return b.frem(left_val, right_val, name="frem_tmp"), "float"
-            elif op in (">", "<", ">=", "<=", "==", "!="):
-                # «ليس عدداً» (NaN) لا يساوي شيئاً ولا نفسه: != صواب معه، وبقية المقارنات خطاء (IEEE 754)
-                compare = b.fcmp_unordered if op == "!=" else b.fcmp_ordered
-                return compare(op, left_val, right_val, name="fcmp_tmp"), "bool"
+        if lang_types.is_numeric(left_type) and lang_types.is_numeric(right_type):
+            return self.numeric_bin_op(left_val, left_type, right_val, right_type, op, node)
 
         raise self.error(
             f"العملية '{op}' غير مدعومة للأنواع '{type_to_arabic(left_type)}' و '{type_to_arabic(right_type)}'",
@@ -2420,6 +2486,12 @@ class CodeGenerator:
             elif crossing is not None:
                 old_base = self.storage_base(crossing)
         idx_val, idx_type = self.eval_expr(node.index_expr)
+        if lang_types.is_integer(idx_type):
+            # الفهرس أي صحيح يُحوَّل إلى عدد64 (والطبيعي64 فوق 2^63 خطأ مدى)؛ ومفتاح القاموس إلى نوع مفاتيحه
+            wanted = (container_type[1] if isinstance(container_type, tuple) and container_type[0] == "dict"
+                      else "int")
+            if wanted != idx_type and lang_types.is_integer(wanted):
+                idx_val, idx_type = self.numeric_cast(idx_val, idx_type, wanted, node), wanted
         if old_base is not None:
             b = self.builder
             moved = b.sub(self.storage_base(crossing), old_base)
@@ -2988,6 +3060,10 @@ class CodeGenerator:
                 self._crossing = None       # قيمة ليست موضعاً داخل حاوية
             if self.shadow_path:
                 self.shadow_check(node, res[1])
+            cast = getattr(node, "sem_cast", None)
+            if cast is not None and res[1] != cast:
+                # وسيط مدمجة يتسع في النوع الذي تنتظره (المحلل: accepts_number)
+                res = (self.coerce(res[0], res[1], cast, node), cast)
         except CompilerError:
             raise
         except Exception as e:
@@ -3021,6 +3097,14 @@ class CodeGenerator:
     def _eval_expr(self, node):
         b = self.builder
 
+        const = getattr(node, "sem_const", None)
+        if const is not None:
+            # حرفية تكيّفت مع النوع المطلوب (المحلل: adapt_literal)، وفُحص مداها عند الترجمة
+            t, value = const
+            ty = get_llvm_type(t)
+            if lang_types.is_integer(t) and value >= 1 << (ty.width - 1):
+                value -= 1 << ty.width          # طبيعي64 فوق 2^63: بتاته نفسها
+            return ir.Constant(ty, value), t
         if isinstance(node, NumberNode):
             return I64(node.value), "int"
         elif isinstance(node, FloatNode):
@@ -3195,13 +3279,13 @@ class CodeGenerator:
             val, vtype = self.eval_expr(node.expr)
             if node.op == "!" and vtype == "bool":
                 return b.not_(val, name="not_tmp"), "bool"
-            elif node.op == "~" and vtype == "int":
-                return b.not_(val, name="bitnot_tmp"), "int"
+            elif node.op == "~" and lang_types.is_integer(vtype):
+                return b.not_(val, name="bitnot_tmp"), vtype
             elif node.op == "-":
-                if vtype == "int":
-                    return self.int_arith("-", I64(0), val, node), "int"
-                elif vtype == "float":
-                    return b.fsub(DOUBLE(0.0), val, name="fneg_tmp"), "float"
+                if lang_types.is_integer(vtype):
+                    return self.int_arith("-", ir.Constant(val.type, 0), val, node, vtype), vtype
+                elif lang_types.is_float_type(vtype):
+                    return b.fsub(ir.Constant(val.type, 0.0), val, name="fneg_tmp"), vtype
             raise self.error(
                 f"العملية '{node.op}' غير مدعومة للنوع '{type_to_arabic(vtype)}'", node,
             )
@@ -3416,10 +3500,11 @@ class CodeGenerator:
         elif val_type == "str":
             text, length = self.printable_str(val)
             pfmt(f"%.*s{nl}", b.trunc(length, I32), text)
-        elif val_type == "int":
-            pfmt(f"%lld{nl}", val)
-        elif val_type == "float":
-            pfmt(f"%s{nl}", self.float_text(val))
+        elif lang_types.is_integer(val_type):
+            wide, unsigned = self.wide_int(val, val_type)
+            pfmt(f"%llu{nl}" if unsigned else f"%lld{nl}", wide)
+        elif val_type in ("float", "f32"):
+            pfmt(f"%s{nl}", self.float_text(val, val_type))
         elif val_type == "bool":
             pfmt(f"%s{nl}", self.get_bool_str_ptr(val))
         elif val_type == "char":

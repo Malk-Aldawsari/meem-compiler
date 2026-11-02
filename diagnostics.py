@@ -13,6 +13,7 @@ CompilerError لإبلاغ المستخدم بالمشكلة مع:
 عند أول خطأ.
 """
 
+import os
 import difflib
 
 # أسماء المراحل
@@ -119,6 +120,9 @@ class CompilerError(Exception):
         self.notes = [display_names(note) for note in notes] if notes else []
         self.advisory = False           # تحذير استشاري: يبقى تحذيراً حتى مع --strict
         self.unsafe = None              # معرّف خطأ المنطقة الخطرة (docs/low-level.md): unsafe-required ...
+        # تعديلات الترحيل (0.12.0، scripts/migrate-numerics.py): [{"line", "column", "length", "text"}] تكتب البديل؛
+        # تظهر في --check --json مع MEEM_MIGRATION_FIXES=1 وحده، ولا --fix للمستخدم (قرار المالك)
+        self.migration_fixes = []
         self.id = lookup_id(self.kind, self.severity, self.message)    # معرّف الرسالة الثابت (message_ids.py)
         super().__init__(self.format_error())
 
@@ -162,6 +166,8 @@ class CompilerError(Exception):
         if self.unsafe is not None:
             # معرّف خطأ المنطقة الخطرة (منذ 0.7.0): يُذكر حين يوجد فقط، فلا يتغير خرج تشخيص قائم
             result["unsafe"] = self.unsafe
+        if self.migration_fixes and os.environ.get("MEEM_MIGRATION_FIXES") == "1":
+            result["migration_fixes"] = [dict(fix) for fix in self.migration_fixes]
         return result
 
     def format_error(self) -> str:

@@ -787,7 +787,7 @@ class FixedBuffer(Builtin):
     min_args = max_args = 1
 
     def check(self, an, node, arg_types):
-        if arg_types[0] != ("slice", ("sized", "طبيعي8")):
+        if arg_types[0] != ("slice", "u8"):
             an.raise_error(f"'مخزن_ثابت' يأخذ شريحة[بايت] لا '{type_to_arabic(arg_types[0])}'", node.args[0],
                            hint="مثل:  م = مخزن_ثابت(احجز(بايت, 4096))")
 

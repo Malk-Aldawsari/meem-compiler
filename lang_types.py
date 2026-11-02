@@ -18,8 +18,10 @@
 ARABIC_TYPES = {
     "نص": "str",
     "رمز": "char",
-    "عدد": "int",
-    "كسر": "float",
+    # الأعداد بأحجامها (0.12.0، docs/design-numerics.md القسم 2): «عدد64» و«كسر64» هما int و float الداخليان
+    "عدد8": "i8", "عدد16": "i16", "عدد32": "i32", "عدد64": "int",
+    "طبيعي8": "u8", "طبيعي16": "u16", "طبيعي32": "u32", "طبيعي64": "u64",
+    "كسر32": "f32", "كسر64": "float",
     "منطقي": "bool",
     "فراغ": "void",
     "لاشيء": "none",
@@ -33,46 +35,89 @@ ARABIC_TYPES = {
     "خطأ": "error",             # بعد 0.7.0: قيمة خطأ (docs/errors-design.md)
 }
 
-# أنواع عناصر بحجم ثابت (الطبقة المنخفضة، docs/low-level.md): تُكتب نوعَ عنصر في مؤشر[...] و شريحة[...] فقط.
-# القيمة في اللغة «عدد» أو «كسر»: القراءة تمدّد إليه، والكتابة تفحص المدى. الاسم -> (نوع القيمة، البتات، بإشارة؟)
-SIZED_TYPES = {
-    "عدد8": ("int", 8, True), "عدد16": ("int", 16, True), "عدد32": ("int", 32, True),
-    "طبيعي8": ("int", 8, False), "طبيعي16": ("int", 16, False), "طبيعي32": ("int", 32, False),
-    # طبيعي64 (القرار 12): قراءة قيمة فوق 2^63-1 خطأ تشغيل (لا تتسع في عدد) إلا في بلا_فحص، والكتابة تفحص أنها غير سالبة
-    "طبيعي64": ("int", 64, False),
-    "كسر32": ("float", 32, True),
+# الأنواع العددية العشرة، أنواع قيم كاملة (0.12.0): الاسم الداخلي -> (البتات، بإشارة؟، كسر؟). كانت «عدد32» وأخواتها
+# أنواع عناصر لا تُكتب إلا في مؤشر[...] وشريحة[...] (("sized", الاسم)، أُزيل)، والقيمة عدد أو كسر
+NUMERIC_INFO = {
+    "i8": (8, True, False), "i16": (16, True, False), "i32": (32, True, False), "int": (64, True, False),
+    "u8": (8, False, False), "u16": (16, False, False), "u32": (32, False, False), "u64": (64, False, False),
+    "f32": (32, True, True), "float": (64, True, True),
 }
-SIZED_ALIASES = {"بايت": "طبيعي8"}
+INTEGER_TYPES = tuple(t for t, (_b, _s, is_float) in NUMERIC_INFO.items() if not is_float)
+FLOAT_TYPES = ("f32", "float")
+# «بايت» اسم آخر لـ «طبيعي8» تماماً (قرار المالك، design-numerics القسم 0ب، س3)
+TYPE_ALIASES = {"بايت": "طبيعي8"}
+# الأسماء التي أُزيلت في 0.12.0 ← ما يُكتب بدلها (E0456)
+REMOVED_TYPE_NAMES = {"عدد": "عدد64", "كسر": "كسر64", "حجم": "طبيعي64"}
+# أثناء تنفيذ 0.12 وحده (المرحلة ج تجعلها False، ومعها يُرحَّل كل شيء بسكربت الترحيل): الأسماء المزالة تُقبل بلا
+# رسالة، والصحيح يصير كسراً ضمناً، وعدد64 يُكتب في صحيح أضيق ضمناً بفحص المدى وقت التشغيل، وأعداد خارجي قيمها عدد64
+# أو كسر64 كما كانت قبل 0.12.0
+LEGACY_NUMERIC_NAMES = True
 
 # نص_سي: اسم آخر لـ مؤشر[طبيعي8] (char * في C): بايتات منتهية بصفر بلا طول. يُبنى بـ نص_سي(ن[, م]) ويُقرأ بـ من_نص_سي
-C_STRING = ("ptr", ("sized", "طبيعي8"))
+C_STRING = ("ptr", "u8")
+
+
+# أسماء الأنواع العددية (اسم ← الداخلي): دوال التحويل باسم النوع (عدد32(س)...) وأسماؤها
+NUMERIC_TYPE_NAMES = {}
 
 
 def is_sized(t):
-    return isinstance(t, tuple) and bool(t) and t[0] == "sized"
+    """«النوع ثابت الحجم» (("sized", الاسم)) أُزيل في 0.12.0: الأعداد كلها أنواع قيم. يبقى للمواضع التي تفحصه."""
+    return False
 
 
 def value_type(t):
-    """نوع القيمة كما تراها اللغة لعنصر مخزَّن بالنوع t (عنصر بحجم ثابت قيمته عدد أو كسر)."""
-    return SIZED_TYPES[t[1]][0] if is_sized(t) else t
+    return t
+
+
+def is_integer(t):
+    return t in INTEGER_TYPES
+
+
+def is_float_type(t):
+    return t in FLOAT_TYPES
+
+
+def int_bounds(t):
+    """(الأصغر، الأكبر) لنوع صحيح."""
+    bits, signed, _ = NUMERIC_INFO[t]
+    return (-(1 << (bits - 1)), (1 << (bits - 1)) - 1) if signed else (0, (1 << bits) - 1)
+
+
+def widens(src, dst):
+    """
+    التوسيع الآمن الضمني (design-numerics القسم 4.1): كل قيمة من src قيمة من dst. الصحيح بإشارة إلى أعرض بإشارة،
+    والطبيعي إلى أعرض طبيعي أو إلى أعرض بإشارة، وكسر32 إلى كسر64؛ ولا صحيح إلى كسر ضمناً.
+    """
+    if src == dst:
+        return True
+    if src not in NUMERIC_INFO or dst not in NUMERIC_INFO:
+        return False
+    sb, ss, sf = NUMERIC_INFO[src]
+    db, ds, df = NUMERIC_INFO[dst]
+    if sf or df:
+        return sf and df and db > sb
+    if ss:
+        return ds and db > sb
+    return db > sb
+
+
+def peer_type(a, b):
+    """النوع الذي يسع نوعي طرفي عملية بلا خسارة (القسم 4.2)، أو None: الخلط الممنوع (E0458)."""
+    if widens(a, b):
+        return b
+    if widens(b, a):
+        return a
+    return None
 
 
 def is_slice(t):
     return isinstance(t, tuple) and bool(t) and t[0] == "slice"
 
-# أنواع تُكتب في تواقيع الدوال الخارجية (خارجي) فقط: حجم القيمة في C. القيمة في اللغة «عدد» أو «كسر» أو «نص»،
-# وتُفحص وتُحوَّل عند الاستدعاء. الاسم -> (نوع اللغة، وصف نوع C)
+# أنواع تُكتب في تواقيع الدوال الخارجية (خارجي) غير الأعداد. الأعداد العشرة أنواع اللغة نفسها منذ 0.12.0
+# (design-numerics القسم 3هـ): «عدد32» في التوقيع قيمة عدد32 بلا فحص عند النداء، و«حجم» أُزيل (طبيعي64).
+# الاسم -> (نوع اللغة، وصف نوع C)
 EXTERN_TYPES = {
-    "عدد": ("int", {"c": "int", "bits": 64, "signed": True}),
-    "عدد32": ("int", {"c": "int", "bits": 32, "signed": True}),
-    "عدد16": ("int", {"c": "int", "bits": 16, "signed": True}),
-    "عدد8": ("int", {"c": "int", "bits": 8, "signed": True}),
-    "طبيعي32": ("int", {"c": "int", "bits": 32, "signed": False}),
-    "طبيعي16": ("int", {"c": "int", "bits": 16, "signed": False}),
-    "طبيعي8": ("int", {"c": "int", "bits": 8, "signed": False}),
-    "حجم": ("int", {"c": "int", "bits": 64, "signed": False}),
-    "كسر": ("float", {"c": "double"}),
-    "كسر32": ("float", {"c": "float"}),
     "منطقي": ("bool", {"c": "bool"}),
     "رمز": ("char", {"c": "char32"}),
     "نص": ("str", {"c": "str"}),
@@ -82,15 +127,28 @@ EXTERN_TYPES = {
     "نص_سي": (C_STRING, {"c": "ptr", "type": C_STRING}),
     "فراغ": ("void", {"c": "void"}),
 }
+C_NUMERIC_NAMES = {"i8": "int8_t", "i16": "int16_t", "i32": "int32_t (int)", "int": "int64_t (long)",
+                   "u8": "uint8_t", "u16": "uint16_t", "u32": "uint32_t", "u64": "uint64_t (size_t)",
+                   "f32": "float", "float": "double"}
+for _name, _internal in ARABIC_TYPES.items():
+    if _internal in NUMERIC_INFO:
+        _bits, _signed, _is_float = NUMERIC_INFO[_internal]
+        EXTERN_TYPES[_name] = ((("float" if _is_float else "int") if LEGACY_NUMERIC_NAMES else _internal),
+                               {"c": ("double" if _bits == 64 else "float") if _is_float else "int", "bits": _bits,
+                                "signed": _signed})
+EXTERN_TYPES["بايت"] = EXTERN_TYPES["طبيعي8"]
 EXTERN_C_NAMES = {
-    "عدد": "int64_t", "عدد32": "int32_t", "عدد16": "int16_t", "عدد8": "int8_t",
-    "طبيعي32": "uint32_t", "طبيعي16": "uint16_t", "طبيعي8": "uint8_t", "حجم": "size_t",
-    "كسر": "double", "كسر32": "float", "منطقي": "bool", "رمز": "uint32_t (نقطة ترميز)",
+    "منطقي": "bool", "رمز": "uint32_t (نقطة ترميز)",
     "نص": "const char * (UTF-8، يُنسخ عند الإرجاع؛ لا يكون NULL)", "نص؟": "const char * يقبل NULL (لاشيء)",
     "نص_مملوك": "char * يُنسخ ثم يُحرَّر بـ free (إرجاع)", "مؤشر_خام": "void *", "نص_سي": "char * منتهٍ بصفر، يمرّ كما هو (لا نسخ)", "فراغ": "void (إرجاع)",
 }
+EXTERN_C_NAMES.update({name: C_NUMERIC_NAMES[internal] for name, internal in ARABIC_TYPES.items()
+                       if internal in NUMERIC_INFO})
+EXTERN_C_NAMES["بايت"] = C_NUMERIC_NAMES["u8"]
 
 INTERNAL_TO_ARABIC = {v: k for k, v in ARABIC_TYPES.items()}
+NUMERIC_TYPE_NAMES.update({name: internal for name, internal in ARABIC_TYPES.items() if internal in NUMERIC_INFO})
+NUMERIC_TYPE_NAMES.update({alias: ARABIC_TYPES[target] for alias, target in TYPE_ALIASES.items()})
 
 # مجموعة الأخطاء القياسية (docs/errors-design.md، القسم 3): رقم الخطأ موضعه فيها + 1 (0 النجاح). أخطاء البرنامج
 # (اخطاء:) تُرقَّم بعدها؛ يملأ ERROR_NAMES المحلل الدلالي لكل ترجمة، ويقرؤه المولّد لطباعة الاسم.
@@ -118,8 +176,8 @@ def is_fallible(t):
 # نوع خاص يُعطى للتعابير التي فشل فحصها؛ يمنع تكرار الأخطاء المتسلسلة
 UNKNOWN = "<unknown>"
 
-PRIMITIVE_TYPES = ("int", "float", "str", "char", "bool")
-DICT_KEY_TYPES = ("str", "int", "char", "bool")
+PRIMITIVE_TYPES = tuple(NUMERIC_INFO) + ("str", "char", "bool")
+DICT_KEY_TYPES = INTEGER_TYPES + ("str", "char", "bool")
 
 
 def is_dict_key(t):
@@ -129,8 +187,8 @@ CONTAINER_KINDS = ("array", "list", "dict")
 
 # أسماء أنواع شائعة قد يكتبها المستخدم بدل أسماء اللغة
 TYPE_SYNONYMS = {
-    "رقم": "عدد", "صحيح": "عدد", "int": "عدد", "integer": "عدد",
-    "عشري": "كسر", "float": "كسر", "double": "كسر",
+    "رقم": "عدد64", "صحيح": "عدد64", "int": "عدد64", "integer": "عدد64", "long": "عدد64",
+    "عشري": "كسر64", "float": "كسر32", "double": "كسر64", "byte": "بايت", "size_t": "طبيعي64",
     "نصي": "نص", "سلسلة": "نص", "string": "نص", "str": "نص",
     "حرف": "رمز", "char": "رمز",
     "bool": "منطقي", "boolean": "منطقي", "بولي": "منطقي",
@@ -168,8 +226,6 @@ def type_to_arabic(t):
             return f"مؤشر[{type_to_arabic(t[1])}]"
         if t[0] == "slice":
             return f"شريحة[{type_to_arabic(t[1])}]"
-        if t[0] == "sized":
-            return t[1]
         if t[0] == "func":
             return f"داله({', '.join(type_to_arabic(p) for p in t[1])}) {type_to_arabic(t[2])}"
         if t[0] == "fallible":
@@ -187,7 +243,7 @@ def type_to_arabic(t):
 
 
 def is_numeric(t):
-    return t in ("int", "float")
+    return t in NUMERIC_INFO
 
 
 def is_aggregate_like(t):
@@ -229,8 +285,11 @@ def is_assignable(target, value):
         return True
     if target == value:
         return True
-    if target == "float" and value == "int":
-        return True            # توسيع تلقائي
+    if widens(value, target):
+        return True            # التوسيع الآمن الضمني (design-numerics القسم 4.1)
+    if LEGACY_NUMERIC_NAMES and ((value == "int" and target in NUMERIC_INFO) or (value == "float" and target == "f32")
+                                 or (value in NUMERIC_INFO and not NUMERIC_INFO[value][2] and target == "int")):
+        return True            # مؤقت في الترحيل: كما قبل 0.12.0 (التضييق يُفحص وقت التشغيل)
     if is_optional(target):
         # لاشيء، أو قيمة من النوع الداخلي (تُلفّ)، أو اختيارية يقبلها الداخلي
         if value == "none":
@@ -241,9 +300,6 @@ def is_assignable(target, value):
         return True            # لاشيء هو المؤشر الفارغ لأي مؤشر[ن]
     if target == "rawptr" and value == "none":
         return True            # ومؤشر C الخام الفارغ
-    if (isinstance(target, tuple) and isinstance(value, tuple) and target[0] == value[0] == "array"
-            and is_sized(target[1]) and target[2] == value[2] and is_assignable(value_type(target[1]), value[1])):
-        return True            # مصفوفة[طبيعي8, 3] من [4, 5, 6]: كل عنصر يُفحص مداه عند الكتابة
     return False
 
 
@@ -273,8 +329,6 @@ def type_to_source(t):
             ret = type_to_source(t[2])
             return f"داله({', '.join(params)}) {ret}" if all(params) and ret else None
         parts = [str(x) if isinstance(x, int) else type_to_source(x) for x in t[1:]]
-        if t[0] == "sized":
-            return t[1]
         if t[0] in ("list", "dict", "array", "ptr", "slice") and all(parts):
             return f"{INTERNAL_TO_ARABIC[t[0]]}[{', '.join(parts)}]"
     return None

@@ -365,7 +365,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0, err)
         with open(self.path("مشروع/قديم_مصحح.م"), encoding="utf-8") as f:
             fixed = f.read()
-        for line in ("    س عدد", "    ص كسر = 2.5", "م مصفوفة[عدد, 3] = [1, 2, 3]", "ق قائمة[عدد] = []"):
+        for line in ("    س عدد64", "    ص كسر64 = 2.5", "م مصفوفة[عدد64, 3] = [1, 2, 3]", "ق قائمة[عدد64] = []"):
             self.assertIn(line + "\n", fixed)
         self.assertEqual(self.meem(self.path("مشروع/قديم_مصحح.م"))[:2], (0, "[1, 2, 3] 2.5 [7]\n"))
 

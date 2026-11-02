@@ -91,16 +91,17 @@ def get_llvm_type(vtype):
             params = [get_llvm_type(p).as_pointer() if isinstance(p, tuple) and p[0] in ('array', 'struct', 'slice')
                       else get_llvm_type(p) for p in vtype[1]]
             return ir.FunctionType(get_llvm_type(vtype[2]), params).as_pointer()
-        if kind == 'sized':
-            from .lang_types import SIZED_TYPES
-            base, bits, _signed = SIZED_TYPES[vtype[1]]
-            return ir.FloatType() if base == "float" else ir.IntType(bits)
         raise TypeError(f"نوع بيانات مركّب غير مدعوم: {kind}")
 
     if vtype == 'int':
         return ir.IntType(64)
     elif vtype == 'float':
         return ir.DoubleType()
+    elif vtype == 'f32':
+        return ir.FloatType()
+    elif vtype in ('i8', 'i16', 'i32', 'u8', 'u16', 'u32', 'u64'):
+        # الأعداد بأحجامها (0.12.0): البتات من الاسم، والإشارة في العمليات لا في النوع
+        return ir.IntType(int(vtype[1:]))
     elif vtype == 'str':
         # النص شريحة لا تملك (0.7.0، docs/manual-memory.md): { البايتات، طولها، المالك } بالقيمة. المالك بداية مخزن
         # النص الذي فيه البايتات (رأسه { السعة، المستعمل }) أو لاشيء لنص حرفيّ ونص لا يُلحق به في مكانه.

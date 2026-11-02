@@ -19,7 +19,8 @@
 from llvmlite import ir
 
 from .builtin_funcs import Builtin, register
-from .lang_types import UNKNOWN, type_to_arabic, is_pointer, is_slice, SIZED_TYPES, C_STRING
+from . import lang_types
+from .lang_types import UNKNOWN, type_to_arabic, is_pointer, is_slice, C_STRING
 from .values import STR_TYPE
 from .values import get_llvm_type
 from .allocators import is_default_allocator, require_allocator, STATE, KIND_FIXED
@@ -154,7 +155,7 @@ class _ReserveBase(Builtin):
         if self.raw:
             an.require_unsafe(f"'{node.name}'", node, length=len(node.name))
         an.require_raw_element(typed(arg_types[0]), node.args[0], "عناصر الكتلة")
-        if arg_types[1] != "int":
+        if not an.accepts_number(node.args[1], arg_types[1], "int"):
             an.raise_error(f"عدد العناصر في '{node.name}' عدد صحيح لا '{type_to_arabic(arg_types[1])}'", node.args[1])
         if len(arg_types) == 3:
             require_allocator(an, arg_types[2], node.args[2], f"الوسيط الثالث لـ '{node.name}'")
@@ -257,7 +258,7 @@ class ToCString(Builtin):
                                  "'نص_سي' على نص قيمته لاشيء (هل حُرّر بـ حرر؟)")
         b = cg.builder
         allocator_arg = 1 if getattr(node, "sem_allocator_last", False) else len(node.args)
-        block, _owner, _ = allocate_block(cg, node, ("sized", "طبيعي8"), False, count=b.add(length, I64(1)),
+        block, _owner, _ = allocate_block(cg, node, "u8", False, count=b.add(length, I64(1)),
                                           allocator_arg=allocator_arg)
         b = cg.builder
         memcpy = cg.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64]))
@@ -318,7 +319,7 @@ class MakeSlice(Builtin):
             an.raise_error(
                 f"'شريحة' تأخذ مؤشراً إلى كتلة لكن وُجد '{type_to_arabic(arg_types[0])}'", node.args[0],
                 hint="الصيغة: شريحة(احجز_خام(عدد, 100), 100)؛ واحجز(عدد, 100) يرجع شريحة مباشرة. ولذاكرة من C: شريحة_خام(المؤشر, النوع, الطول).")
-        if arg_types[1] != "int":
+        if not an.accepts_number(node.args[1], arg_types[1], "int"):
             an.raise_error(f"طول الشريحة عدد صحيح لا '{type_to_arabic(arg_types[1])}'", node.args[1])
 
     def result_type(self, arg_types):
@@ -357,7 +358,7 @@ class RawSlice(Builtin):
         if arg_types[0] != "rawptr":
             an.raise_error(f"'شريحة_خام' تأخذ مؤشر_خام لكن وُجد '{type_to_arabic(arg_types[0])}'", node.args[0])
         an.require_raw_element(typed(arg_types[1]), node.args[1], "عناصر الشريحة")
-        if arg_types[2] != "int":
+        if not an.accepts_number(node.args[2], arg_types[2], "int"):
             an.raise_error(f"طول الشريحة عدد صحيح لا '{type_to_arabic(arg_types[2])}'", node.args[2])
 
     def result_type(self, arg_types):
@@ -391,7 +392,7 @@ class SubSlice(Builtin):
             an.raise_error(f"'قطعة' تأخذ شريحة لكن وُجد '{type_to_arabic(arg_types[0])}'", node.args[0],
                            hint="لجزء من نص استعمل قص(النص, البداية, النهاية).")
         for position in (1, 2):
-            if arg_types[position] != "int":
+            if not an.accepts_number(node.args[position], arg_types[position], "int"):
                 an.raise_error(f"حدّا القطعة عددان صحيحان لا '{type_to_arabic(arg_types[position])}'", node.args[position])
 
     def result_type(self, arg_types):
@@ -458,72 +459,53 @@ class Reinterpret(Builtin):
         return new_slice(cg, target, data, b.sdiv(total, new_size), b.load(b.gep(value, [I32(0), I32(2)]))), target
 
 
-# ---------------------------------------------------------------- التحويل إلى الأنواع ثابتة الحجم (القرار 10)
-class SizedConversion(Builtin):
+# ---------------------------------------------------------------- التحويل باسم النوع (0.12.0، design-numerics القسم 3أ)
+class NumericConversion(Builtin):
     """
-    عدد8(س)، طبيعي32(س)، كسر32(س) ...: القيمة كما يخزّنها النوع، والناتج عدد (أو كسر). خارج مدى النوع خطأ تشغيل؛
-    وداخل بلا_فحص تلتف (تُقطع بتاتها إلى عرض النوع ثم تُمدَّد).
+    عدد8(س)، طبيعي32(س)، كسر32(س)، عدد64(س) ...: القيمة بالنوع المسمّى. التوسيع لا يفشل؛ والتضييق خارج مدى النوع خطأ
+    تشغيل، وداخل بلا_فحص يلتف (تُقطع بتاته). والكسر إلى صحيح لا يكون بلا اختيار التقريب (E0460)؛ والرمز إلى رقمه.
     """
     min_args = max_args = 1
     pure = True
-    sized = None
+    target = None
 
     def check(self, an, node, arg_types):
-        base = SIZED_TYPES[self.sized][0]
-        allowed = ("int", "float") if base == "float" else ("int",)
-        if arg_types[0] not in allowed:
-            an.raise_error(f"'{node.name}' تحوّل {'عدداً' if base == 'int' else 'عدداً أو كسراً'} لا "
-                           f"'{type_to_arabic(arg_types[0])}'", node.args[0],
-                           hint="لتحويل كسر إلى عدد صحيح: عدد(س) أولاً." if arg_types[0] == "float" else None)
+        source = arg_types[0]
+        if source == "char" and lang_types.is_integer(self.target):
+            return
+        if not lang_types.is_numeric(source):
+            an.raise_error(f"'{node.name}' تحوّل عدداً لا '{type_to_arabic(source)}'", node.args[0],
+                           hint="لقراءة نص عدداً: حلل(ن, النوع) والا بديل." if source == "str" else None)
+        if lang_types.is_float_type(source) and lang_types.is_integer(self.target):
+            line, col = getattr(node, "line", 0), getattr(node, "column", 0)
+            an.report(f"'{node.name}' على كسر يحتاج تقريباً: رياضيات.بتر أو ارضيه أو سقف أو قرب", node,
+                      hint=f"بتر(س) نحو الصفر كما كان عدد(س)، ثم {node.name}(...) إن لزم الحجم",
+                      length=len(node.name), fix=[(line, col, len(node.name), "رياضيات.بتر")]
+                      if self.target == "int" else None)
 
     def emit(self, cg, node):
-        base, bits, signed = SIZED_TYPES[self.sized]
         unchecked = cg._unchecked
         cg._unchecked = False                   # بلا_فحص تخص التحويل نفسه لا ما في وسيطه
         try:
             value, value_t = cg.eval_expr(node.args[0])
         finally:
             cg._unchecked = unchecked
-        b = cg.builder
-        if base == "float":
-            value = cg.coerce(value, value_t, "float", node)
-            narrow = b.fptrunc(value, ir.FloatType())
-            if not unchecked:
-                inf = b.fcmp_unordered("==", b.call(cg.extern("llvm.fabs.f32", ir.FunctionType(
-                    ir.FloatType(), [ir.FloatType()])), [narrow]), ir.Constant(ir.FloatType(), float("inf")))
-                finite = b.fcmp_ordered("!=", b.call(cg.extern("llvm.fabs.f64", ir.FunctionType(
-                    ir.DoubleType(), [ir.DoubleType()])), [value]), ir.Constant(ir.DoubleType(), float("inf")))
-                cg.emit_runtime_error_if(b.and_(inf, finite), node, f"القيمة أكبر من مدى '{self.sized}'")
-                b = cg.builder
-            return b.fpext(narrow, ir.DoubleType()), "float"
-        if bits == 64:
-            if not signed and not unchecked:
-                cg.emit_runtime_error_if(b.icmp_signed("<", value, I64(0)), node,
-                                         f"القيمة %lld سالبة: خارج مدى '{self.sized}'", [value])
-            return value, "int"
-        if not unchecked:
-            low, high = (-(1 << (bits - 1)), (1 << (bits - 1)) - 1) if signed else (0, (1 << bits) - 1)
-            outside = b.or_(b.icmp_signed("<", value, I64(low)), b.icmp_signed(">", value, I64(high)))
-            cg.emit_runtime_error_if(outside, node, f"القيمة %lld خارج مدى '{self.sized}' (من {low} إلى {high})",
-                                     [value])
-            return value, "int"
-        narrow = b.trunc(value, ir.IntType(bits))
-        return (b.sext(narrow, I64) if signed else b.zext(narrow, I64)), "int"
+        if value_t == "char":
+            value, value_t = value, "u32"
+        return cg.numeric_cast(value, value_t, self.target, node, checked=not unchecked), self.target
 
 
 def _register_conversions():
-    from .lang_types import SIZED_ALIASES
-    names = {name: [name] for name in SIZED_TYPES}
-    for alias, target in SIZED_ALIASES.items():
-        names[target].append(alias)
-    for name, written in names.items():
-        base = SIZED_TYPES[name][0]
-        register(type(f"To_{len(written)}_{name}", (SizedConversion,), {
-            "names": tuple(written), "sized": name,
-            "usage": f"{name}(قيمة)",
-            "summary": (f"القيمة كما يخزّنها '{name}'، ناتجها {'كسر' if base == 'float' else 'عدد'}؛ خارج مداه خطأ "
-                        "تشغيل، وداخل بلا_فحص تلتف"),
-            "returns": base,
+    names = {}
+    for name, internal in lang_types.NUMERIC_TYPE_NAMES.items():
+        names.setdefault(internal, []).append(name)
+    for internal, written in names.items():
+        register(type(f"To_{internal}", (NumericConversion,), {
+            "names": tuple(written), "target": internal,
+            "usage": f"{written[0]}(قيمة)",
+            "summary": (f"القيمة بالنوع '{written[0]}': التوسيع لا يفشل، والتضييق خارج المدى خطأ تشغيل، وداخل بلا_فحص "
+                        "يلتف؛ والكسر إلى صحيح يحتاج اختيار التقريب (رياضيات.بتر ...)"),
+            "returns": internal,
         }))
 
 
