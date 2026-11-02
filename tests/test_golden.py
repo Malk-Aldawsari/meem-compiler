@@ -23,6 +23,7 @@
 import json
 import tempfile
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -133,12 +134,23 @@ def run_program(path):
     return snapshot_of(proc)
 
 
+DEV_TRACE_LINE = re.compile(r"  (ثم:|و \d+ غيرها$)")
+
+
+def built_with_detector(path):
+    args_path = os.path.splitext(path)[0] + ".args"
+    if not os.path.exists(args_path):
+        return False
+    with open(args_path, encoding="utf-8") as f:
+        return any(line.strip() in ("--debug", "--debug-mem") for line in f)
+
+
 def without_dev_trace(snapshot):
     """
     الملف المبني بلا كاشف: «خطأ لم يُعالَج» فيه سطر «نشأ في» وحده، وأسطر «ثم» (كل جرّب مرّ به الخطأ) في وضع التطوير
-    وحده (docs/design-0.11.md القسم 2.3)، فتُحذف من الناتج المرجعي قبل المقارنة.
+    وحده (docs/design-0.11.md القسم 2.3)، ومعها «و ن غيرها» لما زاد على 16، فتُحذف من الناتج المرجعي قبل المقارنة.
     """
-    return "".join(line for line in snapshot.splitlines(True) if not line.startswith("  ثم:"))
+    return "".join(line for line in snapshot.splitlines(True) if not DEV_TRACE_LINE.match(line))
 
 
 def snapshot_of(proc):
@@ -201,7 +213,7 @@ def _make_test(path):
             self.fail(f"لا يوجد ملف متوقع: {expected_path} (شغّل مع UPDATE_GOLDEN=1 لإنشائه)")
         with open(expected_path, "r", encoding="utf-8") as f:
             expected = f.read()
-        if BUILD_MODE:
+        if BUILD_MODE and not built_with_detector(path):
             expected = without_dev_trace(expected)
         self.assertEqual(expected, actual)
     return test

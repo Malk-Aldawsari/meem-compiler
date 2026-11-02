@@ -342,7 +342,7 @@ def build_checks(exe, bundle, work, sandbox_wanted):
 
     # مكتبة C خارج libc: حركي تلقائياً، و--static معها خطأ واضح
     if any(os.path.exists(os.path.join(folder, "libz.so.1")) for folder in (LIB_DIR, "/usr/lib/x86_64-linux-gnu")):
-        zlib = write("بناء_زد.م", 'خارجي "z" داله نسخة_زد() نص باسم "zlibVersion"\nاطبع(نسخة_زد() != لاشيء)\n')
+        zlib = write("بناء_زد.م", 'خارجي "z" داله نسخة_زد() نص؟ باسم "zlibVersion"\nاطبع(نسخة_زد() != لاشيء)\n')
         zout = os.path.join(work, "زد_مبني")
         code, text, err = run([exe, "build", zlib, "-o", zout, "--json"], env=dict(CLEAN_ENV, PATH="/sbin:/usr/sbin"))
         info = json.loads(text)["build"] if code == 0 else None
