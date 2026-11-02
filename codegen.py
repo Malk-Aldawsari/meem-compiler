@@ -299,8 +299,10 @@ class CodeGenerator:
         self._allocators = None         # allocators.AllocatorRuntime عند أول استعمال لمخصص
         self._rc_debug = None
         # + و - و * والسالب تُفحص وتُنهي البرنامج بخطأ تشغيل عند تجاوز 64 بت؛
-        # --wrap-overflow يطفئ الفحص فتلتف القيمة كما في حساب المتمم الثنائي
+        # --fast يطفئ الفحص فتلتف القيمة كما في حساب المتمم الثنائي (0.12.0؛ كان --wrap-overflow)
         self.check_overflow = check_overflow
+        # --fast (0.12.0) يطفئ الاثنين معاً: التجاوز يلتف، وفحص حدود الفهرسة يُحذف
+        self.check_bounds = check_overflow
         self.source_code = source_code
         self.source_lines = source_code.splitlines() if source_code else []
 
@@ -2538,8 +2540,8 @@ class CodeGenerator:
                                        lambda: self.mem_lines(header))
 
     def emit_bounds_check(self, idx_val, count_i64, node):
-        if self._unchecked:
-            return                      # بلا_فحص (داخل منطقة خطر): الفهرس على عاتق كاتبه
+        if self._unchecked or not self.check_bounds:
+            return                      # بلا_فحص (داخل منطقة خطر) أو --fast: الفهرس على عاتق كاتبه
         b = self.builder
         bad = b.or_(b.icmp_signed("<", idx_val, I64(0)), b.icmp_signed(">=", idx_val, count_i64))
         self.emit_runtime_error_if(bad, node, "الفهرس %lld خارج الحدود (الحجم %lld)", [idx_val, count_i64])

@@ -28,6 +28,7 @@
 from llvmlite import ir
 
 from .ast_nodes import VarNode, FuncCallNode, GetFieldNode, IndexNode
+from . import lang_types
 from .lang_types import UNKNOWN, CONTAINER_KINDS, type_to_arabic, is_aggregate_like, is_pointer
 from .values import get_llvm_type
 from .message_ids import runtime_id
@@ -383,6 +384,133 @@ class ToFloat(Builtin):
         if t == "str":
             return cg.emit_parse_number(val, "float", node), ("fallible", "float")
         raise cg.error(f"لا يمكن تحويل النوع '{type_to_arabic(t)}' إلى كسر", node)
+
+
+@register
+class Parse(Builtin):
+    """
+    حلل(ن, النوع) (0.12.0، design-numerics القسم 3أ): قراءة نص عدداً من الأنواع العشرة، ترجع !النوع:
+    خطأ.صيغة_خاطئة لنص ليس عدداً، وخطأ.خارج_المدى لعدد لا يتسع في النوع (بسياقهما: النص الفاسد).
+    """
+    names = ("حلل",)
+    error_set = ("صيغة_خاطئة", "خارج_المدى")
+    usage = "حلل(النص, النوع)"
+    summary = ("يقرأ النص عدداً من النوع المكتوب (عدد64، طبيعي8، كسر64...): !النوع، وخطأ.صيغة_خاطئة لنص ليس "
+               "عدداً، وخطأ.خارج_المدى لعدد لا يتسع فيه")
+    returns = UNKNOWN
+    min_args = max_args = 2
+    type_args = (1,)
+    pure = True
+
+    def result_type(self, arg_types):
+        return ("fallible", arg_types[1][1])
+
+    def check(self, an, node, arg_types):
+        if arg_types[0] != "str":
+            an.raise_error(f"'حلل' تقرأ نصاً لا '{type_to_arabic(arg_types[0])}'", node.args[0],
+                           hint="للتحويل بين الأعداد اكتب اسم النوع: عدد32(س)")
+        target = arg_types[1][1]
+        if target not in lang_types.NUMERIC_INFO:
+            an.raise_error(f"'حلل' تقرأ عدداً من الأنواع العددية لا '{type_to_arabic(target)}'", node.args[1],
+                           hint="الأنواع: عدد8 ... عدد64، طبيعي8 ... طبيعي64، كسر32، كسر64")
+
+    def emit(self, cg, node):
+        from . import error_context
+        val, _t = cg.eval_expr(node.args[0])
+        target = node.args[1].sem_type[1] if isinstance(getattr(node.args[1], "sem_type", None), tuple) \
+            else cg.sem(node)[1]
+        bits, signed, is_float = lang_types.NUMERIC_INFO[target]
+        base = "float" if is_float else "int"
+        parsed = cg.emit_parse_number(val, base, node)
+        if target == base:
+            return parsed, ("fallible", target)
+        b = cg.builder
+        code, number = b.extract_value(parsed, 0), b.extract_value(parsed, 1)
+        if is_float:
+            narrow = b.fptrunc(number, ir.FloatType())
+            outside = b.and_(b.fcmp_ordered("==", b.call(cg.extern("llvm.fabs.f32", ir.FunctionType(
+                ir.FloatType(), [ir.FloatType()])), [narrow]), ir.Constant(ir.FloatType(), float("inf"))),
+                b.fcmp_ordered("!=", b.call(cg.extern("llvm.fabs.f64", ir.FunctionType(DOUBLE, [DOUBLE])), [number]),
+                               DOUBLE(float("inf"))))
+            value = narrow
+        else:
+            low, high = lang_types.int_bounds(target)
+            # طبيعي64 فوق 2^63-1 لا يُقرأ (القارئ بعدد64): خارج_المدى، حدّ موثَّق
+            outside = b.or_(b.icmp_signed("<", number, I64(max(low, -(1 << 63)))),
+                            b.icmp_signed(">", number, I64(min(high, (1 << 63) - 1))))
+            value = b.trunc(number, ir.IntType(bits)) if bits < 64 else number
+        failed_here = b.and_(b.icmp_unsigned("==", code, I32(0)), outside)
+        text, size = cg.require_str(val, node)
+        b = cg.builder
+        wide = error_context.runtime(cg).with_number_context(
+            b.select(failed_here, I32(lang_types.error_code("خارج_المدى")), I32(0)), text, size)   # السياق عند الفشل وحده
+        b = cg.builder
+        code = b.select(failed_here, wide, code)
+        result = b.insert_value(ir.Constant(get_llvm_type(("fallible", target)), None), code, 0)
+        return b.insert_value(result, value, 1), ("fallible", target)
+
+
+class WrappingArith(Builtin):
+    """جمع_ملتف(ا, ب) وأخواها (0.12.0، design-numerics القسم 5): العملية بالمتمم الثنائي بعرض النوع، بلا فحص تجاوز."""
+    min_args = max_args = 2
+    pure = True
+    returns = UNKNOWN
+    op = None
+
+    def check(self, an, node, arg_types):
+        left, right = arg_types
+        for arg, t in zip(node.args, arg_types):
+            if not lang_types.is_integer(t):
+                an.raise_error(f"'{node.name}' على الأعداد الصحيحة لا '{type_to_arabic(t)}'", arg)
+        if left != right and an.literal_value(node.args[1]) is not None and an.adapt_literal(node.args[1], left):
+            arg_types[1] = left             # الحرفية تكيّفت: النوع الذي يراه result_type
+        elif left != right and an.literal_value(node.args[0]) is not None and an.adapt_literal(node.args[0], right):
+            arg_types[0] = right
+        elif left != right:
+            if lang_types.peer_type(left, right) is None:
+                an.raise_error(f"'{node.name}' بين '{type_to_arabic(left)}' و'{type_to_arabic(right)}': لا نوع يسعهما",
+                               node, hint="حوّل أحدهما صراحةً", length=len(node.name))
+
+    def result_type(self, arg_types):
+        left, right = arg_types
+        return lang_types.peer_type(left, right) or left
+
+    def emit(self, cg, node):
+        (lv, lt), (rv, rt) = cg.eval_all(node.args)
+        t = lang_types.peer_type(lt, rt) or lt
+        lv, rv = cg.numeric_cast(lv, lt, t, node), cg.numeric_cast(rv, rt, t, node)
+        return cg.int_arith(self.op, lv, rv, node, t, wrap=True), t
+
+
+for _name, _op, _what in (("جمع_ملتف", "+", "جمع"), ("طرح_ملتف", "-", "طرح"), ("ضرب_ملتف", "*", "ضرب")):
+    register(type(f"Wrap_{_op}", (WrappingArith,), {
+        "names": (_name,), "op": _op, "usage": f"{_name}(ا, ب)",
+        "summary": f"{_what} صحيحين بالتفاف معرَّف عند التجاوز (المتمم الثنائي بعرض نوعهما)، بلا خطأ تشغيل",
+    }))
+
+
+@register
+class WrapTo(Builtin):
+    """ملتف(س, النوع): القيمة في نوع صحيح أضيق بقطع بتاتها (الالتفاف)، لا بفحص المدى كالتحويل باسم النوع."""
+    names = ("ملتف",)
+    usage = "ملتف(القيمة, النوع)"
+    summary = "القيمة في النوع الصحيح المكتوب بقطع بتاتها (التفاف معرَّف): ملتف(300, بايت) هو 44"
+    min_args = max_args = 2
+    type_args = (1,)
+    pure = True
+    returns = UNKNOWN
+
+    def check(self, an, node, arg_types):
+        if not lang_types.is_integer(arg_types[0]) or not lang_types.is_integer(arg_types[1][1]):
+            an.raise_error("'ملتف' تحوّل عدداً صحيحاً إلى نوع صحيح", node, length=len(node.name))
+
+    def result_type(self, arg_types):
+        return arg_types[1][1]
+
+    def emit(self, cg, node):
+        val, t = cg.eval_expr(node.args[0])
+        target = cg.sem(node)
+        return cg.numeric_cast(val, t, target, node, checked=False), target
 
 
 @register

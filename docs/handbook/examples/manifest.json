@@ -2567,7 +2567,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "3.14\n",
+   "stdout": "3\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2580,7 +2580,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "3.0\n",
+   "stdout": "-3\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2593,7 +2593,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "1.5\n",
+   "stdout": "3.14\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2606,7 +2606,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "2.5\n",
+   "stdout": "3.0\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2619,7 +2619,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "-4\n",
+   "stdout": "1.5\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2632,7 +2632,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "3\n",
+   "stdout": "2.5\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2645,7 +2645,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "0.0\n",
+   "stdout": "-4\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2658,7 +2658,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "1.0\n",
+   "stdout": "3\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2684,7 +2684,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "1.5707963267948966\n",
+   "stdout": "1.0\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2710,7 +2710,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "0.0\n",
+   "stdout": "1.5707963267948966\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2723,7 +2723,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "0.7853981633974483\n",
+   "stdout": "0.0\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2736,7 +2736,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "3.141592653589793\n",
+   "stdout": "0.0\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2749,7 +2749,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "180.0\n",
+   "stdout": "0.7853981633974483\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2762,7 +2762,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "0.0\n",
+   "stdout": "3.141592653589793\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2775,7 +2775,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "3.0\n",
+   "stdout": "180.0\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2788,7 +2788,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "3.0\n",
+   "stdout": "0.0\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2801,7 +2801,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "1.0\n",
+   "stdout": "3.0\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2814,7 +2814,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "6\n",
+   "stdout": "3.0\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2827,7 +2827,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "6\n",
+   "stdout": "1.0\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2840,7 +2840,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "5\n",
+   "stdout": "6\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2853,7 +2853,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "12\n",
+   "stdout": "6\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2866,7 +2866,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "خطاء\n",
+   "stdout": "5\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2879,7 +2879,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "خطاء\n",
+   "stdout": "12\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2892,7 +2892,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "خطاء\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2905,7 +2905,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "3.14\n",
+   "stdout": "خطاء\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2918,7 +2918,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "2.000\n",
+   "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2931,7 +2931,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "-1234.6\n",
+   "stdout": "3.14\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2944,7 +2944,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "0.12\n",
+   "stdout": "2.000\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2957,7 +2957,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "2\n",
+   "stdout": "-1234.6\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2970,7 +2970,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "00042\n",
+   "stdout": "0.12\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2983,7 +2983,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "-007\n",
+   "stdout": "2\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -2996,13 +2996,39 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "123456\n",
+   "stdout": "00042\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#48",
+   "title": "الوحدة `رياضيات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [],
+   "stdout": "-007\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.11.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/رياضيات.md#49",
+   "title": "الوحدة `رياضيات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [],
+   "stdout": "123456\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.11.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/رياضيات.md#50",
    "title": "الوحدة `رياضيات`",
    "topic": "stdlib",
    "tags": [
@@ -3016,7 +3042,7 @@
    "version": "0.11.0"
   },
   {
-   "path": "docs/handbook/stdlib/رياضيات.md#49",
+   "path": "docs/handbook/stdlib/رياضيات.md#51",
    "title": "الوحدة `رياضيات`",
    "topic": "stdlib",
    "tags": [
@@ -3029,7 +3055,7 @@
    "version": "0.11.0"
   },
   {
-   "path": "docs/handbook/stdlib/رياضيات.md#50",
+   "path": "docs/handbook/stdlib/رياضيات.md#52",
    "title": "الوحدة `رياضيات`",
    "topic": "stdlib",
    "tags": [
@@ -3069,6 +3095,19 @@
   },
   {
    "path": "docs/handbook/stdlib/عشوائي.md#3",
+   "title": "الوحدة `عشوائي`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [],
+   "stdout": "صواب\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.11.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/عشوائي.md#4",
    "title": "الوحدة `عشوائي`",
    "topic": "stdlib",
    "tags": [
@@ -3153,7 +3192,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "0\n",
+   "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -3192,7 +3231,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "0\n",
+   "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"
@@ -3231,7 +3270,7 @@
     "استورد"
    ],
    "flags": [],
-   "stdout": "0\n",
+   "stdout": "صواب\n",
    "stderr": "",
    "exit": 0,
    "version": "0.11.0"

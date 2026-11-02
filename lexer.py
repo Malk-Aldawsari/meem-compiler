@@ -295,10 +295,23 @@ def tokenize(code):
                 start = i
                 while i < n and line[i].isdecimal():
                     i += 1
+                is_float = False
                 if i < n and line[i] == "." and (i + 1 >= n or line[i + 1] != "."):
+                    is_float = True
                     i += 1
                     while i < n and line[i].isdecimal():
                         i += 1
+                # الأُسّ (0.12.0): 1.5e10، 6.674e-11، 2E3؛ والحرفية بأُسّ كسر دائماً
+                exponent = i
+                if exponent < n and line[exponent] in "eE":
+                    exponent += 1
+                    if exponent < n and line[exponent] in "+-":
+                        exponent += 1
+                    if exponent < n and line[exponent].isdecimal():
+                        while exponent < n and line[exponent].isdecimal():
+                            exponent += 1
+                        i, is_float = exponent, True
+                if is_float:
                     tokens.append(Token(TOKEN_FLOAT, float(line[start:i]), line=line_num, column=col_num))
                 else:
                     tokens.append(Token(TOKEN_NUMBER, int(line[start:i]), line=line_num, column=col_num))

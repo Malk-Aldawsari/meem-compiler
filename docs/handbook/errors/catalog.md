@@ -1329,12 +1329,18 @@
 | `E0454` | لا يُخرج من كتلة 'والا' في 'خاتمه' بـ '…': الدالة تخرج أصلاً | 2 | `semantic_analyzer.py (visit_DeferNode)` | `tests/programs/اخطاء/خاتمه_والا_اخطاء.م` |
 | `E0455` | 'والا _' في جملة وحدها: لا قيمة بديلة تُعطى | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/اخطاء/خاتمه_والا_اخطاء.م` |
 | `E0456` | النوع '…' أُزيل: اكتب حجمه، … في الغالب | 2 | `semantic_analyzer.py (resolve_declared)` | — |
-| `E0457` | الحرفية … خارج مدى '…' (من … إلى …) | 2 | `semantic_analyzer.py (adapt_literal)` | `tests/programs/اخطاء/تشغيل_حقل_خارج_المدى.م` |
-| `E0458` | '…' بين '…' و'…': لا نوع يسعهما | 2 | `semantic_analyzer.py (numeric_peer)` | — |
+| `E0457` | الحرفية … خارج مدى '…' (من … إلى …) | 2 | `semantic_analyzer.py (adapt_literal)` | `tests/programs/اخطاء/اعداد_باحجامها_اخطاء.م` |
+| `E0458` | '…' بين '…' و'…': لا نوع يسعهما | 2 | `semantic_analyzer.py (numeric_peer)` | `tests/programs/اخطاء/اعداد_باحجامها_اخطاء.م` |
 | `E0459` | '…' لا يُسند إلى '…' ضمناً: قد لا تتسع القيمة | 2 | `semantic_analyzer.py (apply_declared)` | — |
-| `E0460` | '…' على كسر يحتاج تقريباً: رياضيات.بتر أو ارضيه أو سقف أو قرب | 2 | `lowlevel.py (check)` | `tests/programs/اخطاء/طبقة_منخفضة_اخطاء.م` |
-| `E0461` | '-' على '…': لا سالب في الطبيعي | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | — |
+| `E0460` | '…' على كسر يحتاج تقريباً: رياضيات.بتر أو ارضيه أو سقف أو قرب | 2 | `lowlevel.py (check)` | `tests/programs/اخطاء/اعداد_باحجامها_اخطاء.م` |
+| `E0461` | '-' على '…': لا سالب في الطبيعي | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | `tests/programs/اخطاء/اعداد_باحجامها_اخطاء.م` |
 | `E0463` | الحرفية الكسرية … حيث يُنتظر عدد صحيح '…' | 2 | `semantic_analyzer.py (adapt_literal)` | — |
+| `E0464` | '…' ملتبس في الاستدعاء بالنقطة: … | 2 | `semantic_analyzer.py (try_uniform_call)` | — |
+| `E0465` | لا دالة '…' تُستدعى بالنقطة على قيمة من النوع '…' | 2 | `semantic_analyzer.py (try_uniform_call)` | `tests/programs/اخطاء/اعداد_باحجامها_اخطاء.م` |
+| `E0466` | 'حلل' تقرأ نصاً لا '…' | 2 | `builtin_funcs.py (check)` | — |
+| `E0467` | 'حلل' تقرأ عدداً من الأنواع العددية لا '…' | 2 | `builtin_funcs.py (check)` | — |
+| `E0468` | 'ملتف' تحوّل عدداً صحيحاً إلى نوع صحيح | 2 | `builtin_funcs.py (check)` | — |
+| `E0469` | '…' على الأعداد الصحيحة لا '…' | 2 | `builtin_funcs.py (check)` | — |
 
 ## تحذير
 
@@ -1492,4 +1498,4 @@
 | `E0443` | الدالة الخارجية '…' أرجعت NULL، والنوع 'نص' لا يكون لاشيء: صرّح بإرجاعها 'نص؟' | 3 | `codegen.py (call_extern)` | — |
 | `E0462` | القيمة %llu خارج مدى '…' (من … إلى …) | 3 | `codegen.py (numeric_cast)` | — |
 
-الرسائل: 457، ولها مثال من البرامج المرجعية: 260.
+الرسائل: 463، ولها مثال من البرامج المرجعية: 263.

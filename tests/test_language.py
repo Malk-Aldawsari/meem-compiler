@@ -97,8 +97,6 @@ class LanguageTableTests(unittest.TestCase):
         from ..lang_types import is_optional
         from ..modules import describe_module, stdlib_dir
         mentions = ("أو لاشيء", "لاشيء إن", "لاشيء عند", "-1 إن", "نص فارغ إن", "يعطي لاشيء")
-        # النص الفارغ هنا هو الجواب نفسه لا علامة غياب: الجزء الأخير من «بيانات/» فارغ فعلاً، كما basename
-        real_empty = {"مسارات.اسم_الملف", "مسارات.الامتداد", "مسارات.المجلد"}
         seen = set()
         for builtin in BUILTINS.values():
             if id(builtin) in seen or builtin.internal:
@@ -110,7 +108,7 @@ class LanguageTableTests(unittest.TestCase):
             info = describe_module(name, stdlib_dir())
             for fn in info["functions"]:
                 doc = " ".join(fn.get("doc", [])) if isinstance(fn.get("doc"), list) else str(fn.get("doc", ""))
-                if f"{name}.{fn['name']}" not in real_empty and any(m in doc for m in mentions):
+                if any(m in doc for m in mentions):
                     self.assertIn("؟", str(fn.get("returns", "")), f"{name}.{fn['name']}: يذكر الغياب ويرجع {fn.get('returns')}")
 
     def test_runtime_state_is_made_by_thread_state_alone(self):

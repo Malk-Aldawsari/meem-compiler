@@ -279,6 +279,21 @@ class FormatFixed(Internal):
 
 
 @register
+class Truncate(Internal):
+    """_بتر_كسر(س): الكسر إلى عدد64 بحذف الجزء العشري (نحو الصفر)؛ خارج المدى أو NaN خطأ تشغيل. أساس رياضيات.بتر
+    وارضيه وسقف وقرب (0.12.0: الكسر إلى صحيح لا يكون بلا اختيار التقريب، design-numerics القسم 3أ)."""
+    names = ("_بتر_كسر",)
+    min_args = max_args = 1
+    wanted = ("float",)
+    returns = "int"
+    pure = True
+
+    def emit(self, cg, node):
+        (value,) = self.values(cg, node)
+        return cg.numeric_cast(value, "float", "int", node.args[0]), "int"
+
+
+@register
 class TextFromMemory(Internal):
     names = ("_نص_من_ذاكرة",)
     min_args = max_args = 2

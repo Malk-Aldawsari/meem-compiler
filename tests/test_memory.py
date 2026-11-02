@@ -245,7 +245,15 @@ def _make_agree_test(path):
     return test
 
 
+def _fast_mode(path):
+    """برنامج بـ --fast (0.12.0): لا كاشف معه ولا يجتمعان، ودلالته (التجاوز يلتف) غير دلالة الوضع الآمن."""
+    args = os.path.splitext(path)[0] + ".args"
+    return os.path.exists(args) and "--fast" in open(args, encoding="utf-8").read().split()
+
+
 for _path in test_golden.discover_programs():
+    if _fast_mode(_path):
+        continue
     _rel = os.path.splitext(os.path.relpath(_path, test_golden.PROGRAMS_DIR))[0]
     setattr(DebugModeAgreesTests, "test_" + _rel.replace(os.sep, "__"), _make_agree_test(_path))
 

@@ -533,8 +533,10 @@ def _require_error(an, node, t, what):
 class ErrorMessage(Builtin):
     names = ("رسالة",)
     usage = "رسالة(خ[, المخصص])"
-    summary = "نسخة من رسالة الخطأ (ما بعد «مع» عند إنشائه) نصاً من المخصص؛ الرسالة الغائبة (أو التي كُتب فوق سياقها) هي النص الفارغ، فلا فرق بين رسالة فارغة ولا رسالة"
-    returns = "str"
+    summary = ("نسخة من رسالة الخطأ (ما بعد «مع» عند إنشائه) نصاً من المخصص، أو لاشيء إن لم تكن له رسالة أو كُتب فوق "
+               "سياقه (منذ 0.12.0؛ كانت نصاً فارغاً). ورسالة «مع \"\"» الفارغة لاشيء كذلك")
+    returns = ("opt", "str")
+    returns_label = "نص؟"
     takes_allocator = True
 
     def check(self, an, node, arg_types):
@@ -543,7 +545,22 @@ class ErrorMessage(Builtin):
     def emit(self, cg, node):
         errval, _ = cg.eval_expr(node.args[0])
         data, length = runtime(cg).message_view(errval)
-        return cg.with_string_allocator(node, lambda: cg.copy_to_string(data, length)), "str"
+        b = cg.builder
+        fn = b.block.function
+        some_bb, none_bb, done_bb = (fn.append_basic_block(x) for x in ("message_some", "message_none", "message_done"))
+        b.cbranch(b.icmp_unsigned("!=", length, I64(0)), some_bb, none_bb)
+        b.position_at_end(some_bb)
+        text = cg.with_string_allocator(node, lambda: cg.copy_to_string(data, length))     # لا حجز بلا رسالة
+        some_end = cg.builder.block
+        cg.builder.branch(done_bb)
+        b = cg.builder
+        b.position_at_end(none_bb)
+        b.branch(done_bb)
+        b.position_at_end(done_bb)
+        phi = b.phi(text.type)
+        phi.add_incoming(text, some_end)
+        phi.add_incoming(cg.opt_none(("opt", "str")), none_bb)
+        return phi, ("opt", "str")
 
 
 @register

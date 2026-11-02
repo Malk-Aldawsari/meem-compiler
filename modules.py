@@ -529,6 +529,23 @@ class Resolver:
             )
         return name
 
+    def ufcs_candidates(self, name):
+        """
+        الاستدعاء الموحَّد س.ف(...) = ف(س, ...) (0.12.0، design-numerics القسم 8.1): مرشحو ف بالترتيب. دالة الملف نفسه أو
+        مدمجة تغلبان؛ وإلا دوال الوحدات المستوردة بالاسم القصير ([(الاسم المؤهَّل كما يُكتب، الاسم الداخلي)])، والمحلل
+        يختار ما يقبل معامله الأول نوع س، والتعدد خطأ ترجمة (قرار المالك س7).
+        """
+        if name in self.module.local_defs:
+            return [(name, self.module.internal(name))]
+        if BUILTINS.get(name) is not None:
+            return [(name, name)]
+        found, seen = [], set()
+        for alias, imported in self.aliases.items():
+            if imported.exports(name) and imported.internal(name) not in seen:
+                seen.add(imported.internal(name))
+                found.append((f"{alias}.{name}", imported.internal(name)))
+        return found
+
     def qualified(self, alias, member, node, want):
         """عضو وحدة مستوردة بالاسم المؤهَّل. want: "callable" أو "constant". يرجع الوحدة أو None بعد الخطأ."""
         imported = self.aliases[alias]
@@ -675,6 +692,10 @@ class Resolver:
                 length=len(node.obj_expr.name),
             )
 
+        if isinstance(node, CallExprNode) and isinstance(node.callee, GetFieldNode) \
+                and not hasattr(node, "ufcs_candidates"):
+            # تعبير.ف(...) (س.قص().حروف_كبيرة()): الاستدعاء الموحَّد إن لم يكن ف حقلاً من نوع داله (المحلل يحسم)
+            node.ufcs_candidates = self.ufcs_candidates(node.callee.field_name)
         if isinstance(node, FuncCallNode):
             qualifier = getattr(node, "qualifier", None)
             builtin = BUILTINS.get(node.name) if qualifier is None else None
@@ -693,6 +714,7 @@ class Resolver:
                         qualifier, list(self.aliases),
                         extra="الاستدعاء بعد النقطة (اسم.دالة(...)) لدوال الوحدات المستوردة، أو لحقل من نوع داله(...).",
                     )
+                    call.ufcs_candidates = self.ufcs_candidates(node.name)
                     return self.visit(call)
                 else:
                     imported = self.qualified(qualifier, node.name, node, "callable")

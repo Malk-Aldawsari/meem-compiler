@@ -109,7 +109,7 @@ def run_compiler(source, *options):
     return proc.stdout.decode("utf-8", "replace"), proc.returncode, err, findings
 
 
-# بذور فيها تجاوز لحدود 64 بت: تُشغَّل أيضاً بوضع الالتفاف (--wrap-overflow)
+# بذور فيها تجاوز لحدود 64 بت: تُشغَّل أيضاً بوضع الالتفاف (--fast منذ 0.12.0)
 WRAP_SEEDS = (1, 15, 21, 35, 42, 49)
 
 MEM_REPORT = re.compile(r"\[ذاكرة\] (?:خانات لم تُحرَّر: (\d+) من (\d+)|كل الخانات حُرّرت \(عددها (\d+)\)|(لم تُنشأ أي خانة))")
@@ -227,7 +227,7 @@ class DifferentialTests(unittest.TestCase):
                 self.assertIsNone(problem, f"البذرة {seed} بخطأ مزروع «{mem_bug}»: {problem}")
 
     def compare(self, seeds, wrap):
-        options = ("--wrap-overflow",) if wrap else ()
+        options = ("--fast",) if wrap else ()       # --fast: التجاوز يلتف (0.12.0؛ كان --wrap-overflow)
         for seed in seeds:
             with self.subTest(seed=seed, wrap=wrap):
                 source, reference = fuzz_gen.generate(seed, wrap=wrap)

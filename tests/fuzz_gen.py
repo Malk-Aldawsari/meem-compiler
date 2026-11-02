@@ -24,7 +24,7 @@ class RuntimeErrorExit(Exception):
     def __init__(self, kind="?"):
         super().__init__(kind)
         self.kind = kind
-WRAP = False        # True يقابل تشغيل المجمّع مع --wrap-overflow
+WRAP = False        # True يقابل تشغيل المجمّع مع --fast (التجاوز يلتف؛ كان --wrap-overflow)
 def w(x):
     if -(1 << 63) <= x < (1 << 63): return x
     if not WRAP: raise RuntimeErrorExit("تجاوز")       # تجاوز 64 بت: خطأ تشغيل

@@ -70,7 +70,7 @@ HELP = """meem — مجمّع لغة ميم
   --strict          كل تحذير خطأ يمنع التنفيذ (عدا التحذيرات الاستشارية)
   --debug-mem       الكاشف (افتراضي في التشغيل المباشر) وتقرير عند النهاية بما لم يُحرَّر من الخانات والكتل
   --release         بلا كاشف الذاكرة: أسرع وأخف (الافتراضي مع build)؛ الاستعمال بعد التحرير سلوك غير معرَّف
-  --wrap-overflow   التفاف ناتج + و - و * عند تجاوز حدود 64 بت، بدل إيقاف البرنامج بخطأ تشغيل
+  --fast            إصدار سريع: بلا كاشف، والتجاوز يلتف، وبلا فحص حدود الفهرسة (الفهرسة خارجها سلوك غير معرَّف)
   --no-ffi          رفض أي تصريح «خارجي» (دالة من مكتبة C) خارج المكتبة القياسية
   --no-system       رفض استيراد وحدتي ملفات ونظام في برنامج المستخدم (للملعب)
   --emit-ir[=ملف]   حفظ شيفرة LLVM IR في الملف المذكور، أو بجوار المصدر بامتداد .ll (وإن تعذّرت الكتابة
@@ -135,8 +135,9 @@ OPTIONS = (
      "description": "الكاشف وتقرير بما لم يُحرَّر عند النهاية (الكاشف وحده افتراضي في التشغيل المباشر منذ 0.10.0)"},
     {"name": "--release", "value": None, "scope": "run", "since": "0.10.0",
      "description": "بلا كاشف الذاكرة: أسرع وأخف، والاستعمال بعد التحرير سلوك غير معرَّف (الافتراضي مع build)"},
-    {"name": "--wrap-overflow", "value": None, "scope": "run", "since": None,
-     "description": "التفاف ناتج + و - و * عند تجاوز 64 بت بدل خطأ التشغيل"},
+    {"name": "--fast", "value": None, "scope": "run", "since": "0.12.0",
+     "description": "إصدار سريع: بلا كاشف، والتجاوز يلتف (معرَّف)، وبلا فحص حدود فهرسة القوائم والمصفوفات "
+                    "(الفهرسة خارجها سلوك غير معرَّف)"},
     {"name": "--check-overflow", "value": None, "scope": "run", "since": None,
      "description": "مقبول للتوافق ولا أثر له (كشف التجاوز مفعّل افتراضياً)"},
     {"name": "--no-ffi", "value": None, "scope": "run", "since": None,
@@ -209,6 +210,12 @@ def format_options_text(info):
     return "\n".join(lines)
 
 
+# خيارات أُزيلت: رسالة تقول ما يحل محلها (لا تُقبل ولا تُذكر في --list-options)
+REMOVED_OPTIONS = {
+    "--wrap-overflow": "الالتفاف صريح في موضعه: جمع_ملتف(ا, ب) وطرح_ملتف وضرب_ملتف، أو --fast للبرنامج كله",
+}
+
+
 class UsageError(Exception):
     pass
 
@@ -243,6 +250,8 @@ def parse_args(argv):
             values[name] = [value]
         elif arg in FLAGS:
             flags.add(arg)
+        elif arg in REMOVED_OPTIONS:
+            raise UsageError(f"الخيار {arg} أُزيل في 0.12.0: {REMOVED_OPTIONS[arg]}")
         elif arg.startswith("--"):
             raise UsageError(f"خيار غير معروف: {arg}")
         else:
@@ -658,15 +667,18 @@ def run():
     debug = "--debug" in args
     emit_ir = "--emit-ir" in args
     line_buffered = "--full-buffered" not in args
-    # كشف تجاوز الأعداد مفعّل افتراضياً (--check-overflow مقبول للتوافق ولا أثر له)
-    check_overflow = "--wrap-overflow" not in args
+    # الأوضاع الثلاثة (0.12.0، design-numerics القسم 6): التطوير (الكاشف، افتراضي في التشغيل المباشر)، والإصدار الآمن
+    # (--release، افتراضي في build)، والإصدار السريع (--fast): التجاوز يلتف، وفحص حدود الفهرسة وحده يُحذف
+    fast = "--fast" in args
+    check_overflow = not fast
     # كاشف الذاكرة (0.10.0): افتراضي في التشغيل المباشر، ولا يكون في build إلا بـ --debug أو --debug-mem. والتقرير
     # عند النهاية (ما لم يُحرَّر) مع --debug-mem وحده
-    if "--release" in args and args & {"--debug", "--debug-mem"}:
-        print(f"خطأ: --release لا يجتمع مع --debug أو --debug-mem\nللمساعدة:  {PROGRAM} --help", file=sys.stderr)
-        sys.exit(EXIT_USAGE)
+    for mode in ("--release", "--fast"):
+        if mode in args and args & {"--debug", "--debug-mem"}:
+            print(f"خطأ: {mode} لا يجتمع مع --debug أو --debug-mem\nللمساعدة:  {PROGRAM} --help", file=sys.stderr)
+            sys.exit(EXIT_USAGE)
     mem_report = "--debug-mem" in args
-    debug_mem = mem_report or debug or (not building and "--release" not in args)
+    debug_mem = mem_report or debug or (not building and "--release" not in args and not fast)
     allow_ffi = "--no-ffi" not in args
     allow_unsafe = "--no-unsafe" not in args
     allow_system = "--no-system" not in args

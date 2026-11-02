@@ -372,6 +372,9 @@ class SemanticAnalyzer:
             return None
         if isinstance(node, list):
             return self.analyze_block(node)
+        pre = node.__dict__.pop("_pre_analyzed", None) if isinstance(node, ASTNode) else None
+        if pre is not None:
+            return pre                          # حُلّل قبلُ (الاستدعاء الموحَّد) ونوعه معلَّق عليه
         method_name = f"visit_{type(node).__name__}"
         visitor = getattr(self, method_name, self.generic_visit)
         result = visitor(node)
@@ -1117,6 +1120,10 @@ class SemanticAnalyzer:
             value = int(value)
         else:
             value = float(value)
+            if target == "f32" and abs(value) > 3.4028234663852886e38 and value != float("inf"):
+                low, high = "-3.4028235e38", "3.4028235e38"
+                self.raise_error(f"الحرفية {value} خارج مدى '{type_to_arabic(target)}' (من {low} إلى {high})", expr,
+                                 hint="اختر كسر64، أو اكتب قيمة في المدى.")
         expr.sem_const = (target, value)
         expr.sem_type = target
         return target
@@ -3989,8 +3996,71 @@ class SemanticAnalyzer:
         node.sem_indirect = ftype
         return ret
 
+    def has_function_field(self, obj_type, field):
+        """هل للقيمة (هيكل، أو مؤشر إلى هيكل) حقل بهذا الاسم من نوع داله(...)؟ (استدعاء الحقل يغلب الموحَّد)"""
+        if is_pointer(obj_type) and isinstance(obj_type[1], tuple) and obj_type[1][0] == "struct":
+            obj_type = obj_type[1]
+        if not (isinstance(obj_type, tuple) and obj_type[0] == "struct"):
+            return False
+        names, types = self.struct_layout(obj_type)
+        return field in names and is_function_type(types[names.index(field)])
+
+    def try_uniform_call(self, node):
+        """
+        الاستدعاء الموحَّد (0.12.0، design-numerics القسم 8.1): س.ف(...) = ف(س, ...) إن لم يكن ف حقلاً من نوع داله.
+        يحوّل العقدة في مكانها إلى FuncCallNode ويرجع نوعها، أو None ليبقى الاستدعاء استدعاء قيمة.
+        """
+        callee = node.callee
+        if not isinstance(callee, GetFieldNode):
+            return None
+        obj, name = callee.obj_expr, callee.field_name
+        if isinstance(obj, VarNode):
+            info = self.current_scope.lookup(obj.name)
+            if info is None:
+                return None                     # اسم ليس متغيراً ولا وحدة: الرسالة القائمة
+            obj_type = info.type
+        else:
+            obj_type = self.analyze_value(obj)
+            obj._pre_analyzed = obj_type        # يُحلَّل مرة واحدة (analyze)
+        if obj_type == UNKNOWN or self.has_function_field(obj_type, name):
+            obj.__dict__.pop("_pre_analyzed", None)
+            return None
+        candidates = getattr(node, "ufcs_candidates", None)
+        if candidates is None:                  # برنامج من ملف واحد: لا محمِّل وحدات
+            known = self.current_scope.contains_function(name) or resolve_builtin(name, self.current_scope)
+            candidates = [(name, name)] if known else []
+        if len(candidates) > 1:
+            fitting = []
+            for written, internal in candidates:
+                params = self.current_scope.get_function(internal).get("param_specs") or []
+                if params and (is_assignable(params[0], obj_type) or spec_matches(params[0], obj_type)):
+                    fitting.append(written)
+            if len(fitting) > 1:
+                self.raise_error(f"'{name}' ملتبس في الاستدعاء بالنقطة: {' و'.join(fitting)}", callee,
+                                 hint=f"اكتب الاستدعاء كاملاً: {fitting[0]}(...)", length=len(name),
+                                 column=callee.column + 1)
+            candidates = [c for c in candidates if c[0] in fitting] or candidates[:1]
+        if not candidates:
+            obj.__dict__.pop("_pre_analyzed", None)
+            if isinstance(obj_type, tuple) and obj_type[0] in ("struct", "ptr"):
+                return None                     # رسالة الحقل القائمة («لا يملك حقلاً باسم ...»)
+            self.raise_error(f"لا دالة '{name}' تُستدعى بالنقطة على قيمة من النوع '{type_to_arabic(obj_type)}'",
+                             callee, hint="الاستدعاء بالنقطة س.ف(...) هو ف(س, ...): عرّف الدالة أو استوردها.",
+                             length=len(name), column=callee.column + 1)
+        written, internal = candidates[0]
+        args = [obj] + list(node.args)
+        node.__class__ = FuncCallNode
+        for key in ("callee", "ufcs_candidates", "not_module_hint"):
+            node.__dict__.pop(key, None)
+        node.__init__(internal, args, line=callee.line, column=callee.column + 1)
+        node.uniform_call = written
+        return self.analyze(node)
+
     def visit_CallExprNode(self, node):
         """ق[0](س)، ع.ف(س)، صانع()(س): التعبير قبل القوسين قيمة من نوع داله(...)."""
+        uniform = self.try_uniform_call(node)
+        if uniform is not None or isinstance(node, FuncCallNode):
+            return uniform
         callee = node.callee
         if isinstance(callee, GetFieldNode) and isinstance(callee.obj_expr, VarNode) \
                 and self.current_scope.lookup(callee.obj_expr.name) is None:
