@@ -155,7 +155,7 @@ def feature_checks(exe, bundle, work):
         return path
 
     # المكدس الكبير: عودية بعمق 90 ألف لا تتسع في مكدس الخيط العادي
-    deep = write("عميق.م", "داله نزول(ن عدد) عدد:\n    اذا ن == 0:\n        ارجع 0\n    ارجع 1 + نزول(ن - 1)\nاطبع(نزول(90000))\n")
+    deep = write("عميق.م", "داله نزول(ن عدد64) عدد64:\n    اذا ن == 0:\n        ارجع 0\n    ارجع 1 + نزول(ن - 1)\nاطبع(نزول(90000))\n")
     code, out, err = run([exe, deep])
     report((code, out) == (0, "90000\n"), "تشغيل بمكدس كبير (عودية بعمق 90000)", err.strip()[-200:])
 
@@ -188,7 +188,7 @@ def feature_checks(exe, bundle, work):
 
     # --overlay: محتوى الملف المستورَد من ملف آخر
     main = write("مشروع/رئيسي.م", 'استورد "وحده"\nاطبع(ضاعف(21))\n')
-    unit = write("مشروع/وحده.م", "داله ضاعف(س عدد) عدد:\n    ارجع س * 2\n")
+    unit = write("مشروع/وحده.م", "داله ضاعف(س عدد64) عدد64:\n    ارجع س * 2\n")
     unsaved = write("غير_محفوظ.txt", "داله ضاعف(س نص) نص:\n    ارجع س .. س\n")
     code, out, _ = run([exe, "--check", "--json", main])
     plain_ok = code == 0 and json.loads(out)["ok"]
@@ -196,11 +196,11 @@ def feature_checks(exe, bundle, work):
     report(plain_ok and code == 2 and not json.loads(out)["ok"], "--overlay يستبدل محتوى ملف مستورَد")
 
     # متغيرات البيئة
-    library = write("مكتبات_خارجية/ادوات_بعيدة.م", "داله ثلاثه() عدد:\n    ارجع 3\n")
+    library = write("مكتبات_خارجية/ادوات_بعيدة.م", "داله ثلاثه() عدد64:\n    ارجع 3\n")
     user = write("يستورد.م", "استورد ادوات_بعيدة\nاطبع(ثلاثه())\n")
     code, out, err = run([exe, user], env=dict(CLEAN_ENV, MEEM_PATH=os.path.dirname(library)))
     report((code, out) == (0, "3\n"), "MEEM_PATH", err.strip()[-200:])
-    write("قياسية_بديلة/رياضيات.م", "داله جذر(س كسر) كسر:\n    ارجع 99.0\n")
+    write("قياسية_بديلة/رياضيات.م", "داله جذر(س كسر64) كسر64:\n    ارجع 99.0\n")
     math_user = write("يحسب.م", "استورد رياضيات\nاطبع(جذر(16.0))\n")
     code, out, _ = run([exe, math_user])
     bundled = (code, out) == (0, "4.0\n")
@@ -323,7 +323,7 @@ def build_checks(exe, bundle, work, sandbox_wanted):
 
     # رمز الخروج وخطأ التشغيل والإدخال والمكدس الكبير، كالتشغيل المباشر
     program = write("بناء_سلوك.م", (
-        "داله نزول(ن عدد) عدد:\n    اذا ن == 0:\n        ارجع 0\n    ارجع 1 + نزول(ن - 1)\n"
+        "داله نزول(ن عدد64) عدد64:\n    اذا ن == 0:\n        ارجع 0\n    ارجع 1 + نزول(ن - 1)\n"
         'اسم = اقرأ("")\nاطبع("اهلا ", اسم, " ", نزول(90000))\nس = 0\nاطبع(1 / س)\n'))
     direct = run([exe, program], stdin="زيد\n".encode("utf-8"))
     built_path = os.path.join(work, "سلوك_مبني")
