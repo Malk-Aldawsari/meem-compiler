@@ -54,6 +54,7 @@ class Builtin:
     keyword = False
     loop_only = False
     internal = False      # دالة داخلية للمكتبة القياسية (std_intrinsics.py): لا تُرى من برنامج المستخدم
+    removed = False       # أُزيلت (0.12.0): لا تُسرد، لكن استدعاؤها يصل إلى check فيقول البديل (E0470) لا «غير معرّفة»
     type_args = ()        # مواضع وسائط هي أنواع مكتوبة لا قيم (احجز(عدد, 10)): يحلّها المحلل نوعاً
     # تبني نصاً جديداً: وسيط مخصص أخير اختياري (يُعرف بنوعه) تُحجز منه، وإلا الافتراضي (0.7.0)
     takes_allocator = False
@@ -328,6 +329,7 @@ def removed_conversion(an, node, t, target):
 @register
 class ToInt(Builtin):
     internal = True        # أُزيلت في 0.12.0: تبقى مسجّلة لرسالة E0470 وحدها، ولا تُسرد
+    removed = True
     names = ("عدد",)
     error_set = ("صيغة_خاطئة", "خارج_المدى")    # مجموعة أخطاء عدد(نص) (القسم 2.7)
     usage = "عدد(القيمة)"
@@ -341,15 +343,7 @@ class ToInt(Builtin):
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
-        removed_conversion(an, node, t, "عدد64")
-        if isinstance(t, tuple) and t and t[0] == "enum":
-            return                      # رقم العضو (docs/enums.md)
-        if t not in ("int", "float", "str", "bool"):
-            hint = "حوّل الرمز إلى نص أولاً: عدد(نص(...))" if t == "char" else \
-                   "يمكن تحويل: كسر (يُحذف الجزء العشري)، نص، منطقي."
-            an.raise_error(
-                f"لا يمكن تحويل النوع '{type_to_arabic(t)}' إلى عدد", node.args[0], hint=hint,
-            )
+        removed_conversion(an, node, t, "عدد64")    # E0470 وحده: لا خطأ ثانٍ بتلميح الاسم المزال
 
     def emit(self, cg, node):
         b = cg.builder
@@ -378,6 +372,7 @@ class ToInt(Builtin):
 @register
 class ToFloat(Builtin):
     internal = True        # أُزيلت في 0.12.0: تبقى مسجّلة لرسالة E0470 وحدها، ولا تُسرد
+    removed = True
     error_set = ("صيغة_خاطئة", "خارج_المدى")
     names = ("كسر",)
     usage = "كسر(القيمة)"
@@ -391,12 +386,7 @@ class ToFloat(Builtin):
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
-        removed_conversion(an, node, t, "كسر64")
-        if t not in ("int", "float", "str"):
-            an.raise_error(
-                f"لا يمكن تحويل النوع '{type_to_arabic(t)}' إلى كسر", node.args[0],
-                hint="يمكن تحويل: عدد، نص.",
-            )
+        removed_conversion(an, node, t, "كسر64")    # E0470 وحده: لا خطأ ثانٍ بتلميح الاسم المزال
 
     def emit(self, cg, node):
         val, t = cg.eval_expr(node.args[0])

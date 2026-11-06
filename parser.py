@@ -222,7 +222,7 @@ class Parser:
         args = []
         if self.is_punct("["):
             self.consume(TOKEN_PUNCT, "[")
-            type_hint = "أمثلة: قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]"
+            type_hint = "أمثلة: قائمة[عدد64]   قاموس[نص, عدد64]   مصفوفة[عدد64, 3]"
             while True:
                 tok = self.peek()
                 if tok is not None and tok.type == TOKEN_NUMBER:
@@ -265,7 +265,7 @@ class Parser:
                 param_name_tok = self.name(what="اسم المعامل", hint=sig_hint)
                 param_type = self.parse_type(
                     f"نوع المعامل '{param_name_tok.value}'",
-                    hint="كل معامل يُكتب هكذا: الاسم النوع — مثال: داله جمع(أ عدد, ب عدد) عدد:",
+                    hint="كل معامل يُكتب هكذا: الاسم النوع — مثال: داله جمع(أ عدد64, ب عدد64) عدد64:",
                 )
                 params.append((param_name_tok.value, param_type))
                 if self.is_punct(","):
@@ -275,7 +275,7 @@ class Parser:
         self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق قوس المعاملات؟")
         ret_type = self.parse_type(
             "نوع الإرجاع بعد ')'",
-            hint="اكتب نوع الإرجاع (مثل: عدد، نص، قائمة[عدد]، فراغ) ثم ':'.",
+            hint="اكتب نوع الإرجاع (مثل: عدد64، نص، قائمة[عدد64]، فراغ) ثم ':'.",
         )
         return func_name_tok, params, ret_type
 

@@ -433,7 +433,7 @@ class Reinterpret(Builtin):
             an.raise_error(
                 f"لا تحويل من '{type_to_arabic(source)}' إلى '{type_to_arabic(target)}'", node,
                 hint="المتاح: مؤشر[ا] إلى مؤشر[ب]، مؤشر[ن] إلى مؤشر_خام وعكسه، شريحة[ا] إلى شريحة[ب]. ولذاكرة من C: "
-                     "شريحة_خام(المؤشر, النوع, الطول). ولتحويل القيم: عدد(...)، كسر(...)، نص(...).",
+                     "شريحة_خام(المؤشر, النوع, الطول). ولتحويل القيم: عدد64(...)، كسر64(...)، نص(...).",
                 length=len(node.name))
         if is_pointer(target):
             an.require_raw_element(target[1], node.args[1], "ما يشير إليه المؤشر الناتج")

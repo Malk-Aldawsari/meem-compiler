@@ -809,7 +809,7 @@
 [خطأ دلالي E0156] سطر 1:3 - النوع 'عدد64' لا يأخذ أنواع عناصر بين قوسين
    1 | س عدد64[نص] = 1
      |   ^~~~~
-  تلميح: الأقواس للحاويات والمؤشرات فقط: قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]   مؤشر[عدد]
+  تلميح: الأقواس للحاويات والمؤشرات فقط: قائمة[عدد64]   قاموس[نص, عدد64]   مصفوفة[عدد64, 3]   مؤشر[عدد64]
 ```
 
 ### مقارنة غير مدعومة
@@ -1148,7 +1148,7 @@
 | `E0115` | الدالة '…' ترجع '!…': ارجع قيمة أو خطأ | 2 | `semantic_analyzer.py (fallible_return)` | — |
 | `E0116` | الدالة '…' ترجع '…': مؤشر دالة ترجع خطأ غير مدعوم بعد | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/اخطاء/لا_رسالة_متتالية.م` |
 | `E0117` | الدالة '…' تُرجع '…' في موضع و '…' في موضع آخر | 2 | `semantic_analyzer.py (check_container_return)` | `tests/programs/اخطاء/دلالي_دفعة_ا.م` |
-| `E0118` | الدالة '…' غير معرفة | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | `tests/programs/كل_اللغة.م` |
+| `E0118` | الدالة '…' غير معرفة | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
 | `E0119` | الدالة '…' لا تُؤخذ قيمة: أنواع معاملاتها أو إرجاعها غير محددة بالكامل | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/اخطاء/دالة_عامة_قيمة.م` |
 | `E0120` | الدالة '…' معلنة بنوع الإرجاع '…' لكنها لا تُرجع أي قيمة | 2 | `semantic_analyzer.py (instantiate)` | `tests/programs/اخطاء/دلالي_دفعة_ا.م` |
 | `E0121` | الدالة '…' من نوع 'فراغ' ولا تُرجع قيمة يمكن استخدامها | 2 | `semantic_analyzer.py (analyze_value)` | — |
@@ -1231,7 +1231,7 @@
 | `E0199` | فهرس القائمة أو المصفوفة يجب أن يكون عدداً صحيحاً لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_IndexNode)` | — |
 | `E0200` | فهرس النص يجب أن يكون عدداً صحيحاً لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_IndexNode)` | `tests/programs/اخطاء/دلالي_نصوص_ونسخ.م` |
 | `E0201` | قيمة البديل من النوع '…' والتعبير يرجع '…' | 2 | `semantic_analyzer.py (yields_on_every_path)` | — |
-| `E0202` | قيمة الحقل '…' من النوع '…' لكن الحقل في الهيكل '…' من النوع '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/كل_اللغة.م` |
+| `E0202` | قيمة الحقل '…' من النوع '…' لكن الحقل في الهيكل '…' من النوع '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
 | `E0203` | قيمة حرفية تحجز من الافتراضي | 2 | `semantic_analyzer.py (check_literal_allocation)` | — |
 | `E0204` | كتلة 'والا' يُنتظر منها قيمة من النوع '…' | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
 | `E0205` | لا تحويل من '…' إلى '…' | 2 | `lowlevel.py (check)` | `tests/programs/اخطاء/طبقة_منخفضة_اخطاء.م` |
@@ -1281,7 +1281,7 @@
 | `E0249` | نوع غير معروف '…' | 2 | `semantic_analyzer.py (resolve_declared)` | `tests/programs/اخطاء/دلالي_انواع.م` |
 | `E0250` | نوع ما يشير إليه المؤشر غير محدد بالكامل: '…' | 2 | `semantic_analyzer.py (resolve_container_type)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
 | `E0251` | نوع مفتاح القاموس '…' لا يطابق المتوقع '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
-| `E0252` | نوع … '…' لا يطابق النوع المحدد '…' | 2 | `semantic_analyzer.py (apply_declared)` | `tests/programs/اخطاء/دلالي_انواع.م` |
+| `E0252` | نوع … '…' لا يطابق النوع المحدد '…' | 2 | `semantic_analyzer.py (apply_declared)` | `tests/programs/اخطاء/اعداد_باحجامها_اخطاء.م` |
 | `E0253` | هذا الملف برنامج لا مكتبة: فيه جملة تنفيذية في المستوى الأعلى | 2 | `modules.py (check_library_statements)` | `tests/programs/متعدد/6_مكتبه_سيئة.م` |
 | `E0254` | وسيط المخصص الأخير لـ '…' متروك | 2 | `semantic_analyzer.py (analyze_call)` | — |
 | `E0255` | … لا تكون من النوع '…': فيه قيمة مُدارة (نص أو قائمة أو قاموس) | 2 | `semantic_analyzer.py (require_raw_element)` | — |
@@ -1304,7 +1304,7 @@
 | `E0407` | القيمة البديلة من النوع '…' والتعبير يرجع '…' عند النجاح | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
 | `E0408` | لا يمكن تعيين قيمة من النوع '…' للمتغير '…' من النوع '…' | 2 | `semantic_analyzer.py (visit_AssignNode)` | `tests/programs/اخطاء/دلالي_انواع.م` |
 | `E0409` | نوع القيمة '…' لا يطابق نوع الحقل '…' وهو '…' | 2 | `semantic_analyzer.py (visit_SetFieldNode)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
-| `E0410` | نوع القيمة '…' لا يطابق نوع العناصر '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | `tests/programs/مؤشرات/طبقة_منخفضة.م` |
+| `E0410` | نوع القيمة '…' لا يطابق نوع العناصر '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
 | `E0411` | نوع القيمة '…' لا يطابق نوع عناصر القائمة '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | `tests/programs/اخطاء/دلالي_انواع.م` |
 | `E0412` | نوع القيمة '…' لا يطابق نوع قيم القاموس '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
 | `E0413` | نوع القيمة '…' لا يطابق نوع ما يشير إليه المؤشر '…' | 2 | `semantic_analyzer.py (visit_DerefAssignNode)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
@@ -1333,7 +1333,7 @@
 | `E0455` | 'والا _' في جملة وحدها: لا قيمة بديلة تُعطى | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/اخطاء/خاتمه_والا_اخطاء.م` |
 | `E0456` | النوع '…' أُزيل: اكتب حجمه، … في الغالب | 2 | `semantic_analyzer.py (resolve_declared)` | — |
 | `E0457` | الحرفية … خارج مدى '…' (من … إلى …) | 2 | `semantic_analyzer.py (adapt_literal)` | `tests/programs/اخطاء/اعداد_باحجامها_اخطاء.م` |
-| `E0458` | '…' بين '…' و'…': لا نوع يسعهما | 2 | `semantic_analyzer.py (numeric_peer)` | `tests/programs/اساسيات.م` |
+| `E0458` | '…' بين '…' و'…': لا نوع يسعهما | 2 | `semantic_analyzer.py (numeric_peer)` | `tests/programs/اخطاء/اعداد_باحجامها_اخطاء.م` |
 | `E0459` | '…' لا يُسند إلى '…' ضمناً: قد لا تتسع القيمة | 2 | `semantic_analyzer.py (apply_declared)` | `tests/programs/اخطاء/اعداد_باحجامها_اخطاء.م` |
 | `E0460` | '…' على كسر يحتاج تقريباً: رياضيات.بتر أو ارضيه أو سقف أو قرب | 2 | `lowlevel.py (check)` | `tests/programs/اخطاء/اعداد_باحجامها_اخطاء.م` |
 | `E0461` | '-' على '…': لا سالب في الطبيعي | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | `tests/programs/اخطاء/اعداد_باحجامها_اخطاء.م` |
@@ -1344,7 +1344,7 @@
 | `E0467` | 'حلل' تقرأ عدداً من الأنواع العددية لا '…' | 2 | `builtin_funcs.py (check)` | — |
 | `E0468` | 'ملتف' تحوّل عدداً صحيحاً إلى نوع صحيح | 2 | `builtin_funcs.py (check)` | — |
 | `E0469` | '…' على الأعداد الصحيحة لا '…' | 2 | `builtin_funcs.py (check)` | — |
-| `E0470` | '…(...)' أُزيلت مع اسم النوع: اكتب … | 2 | `builtin_funcs.py (removed_conversion)` | — |
+| `E0470` | '…(...)' أُزيلت مع اسم النوع: اكتب … | 2 | `builtin_funcs.py (removed_conversion)` | `tests/programs/اخطاء/تحويل_مزال.م` |
 
 ## تحذير
 
@@ -1500,6 +1500,6 @@
 | `E0430` | استعمال النص بعد التحرير (…) | 3 | `codegen.py (check_str_live)` | `tests/programs/ذاكرة/ازاله_اثناء_التمرير.م` |
 | `E0431` | تحرير مزدوج: النص حُرّر من قبل (عبر اسم آخر يحمله) | 3 | `codegen.py (emit_free_str)` | `tests/programs/ذاكرة/كاشف_تحرير_نص_مرتين.م` |
 | `E0443` | الدالة الخارجية '…' أرجعت NULL، والنوع 'نص' لا يكون لاشيء: صرّح بإرجاعها 'نص؟' | 3 | `codegen.py (call_extern)` | — |
-| `E0462` | القيمة %llu خارج مدى '…' (من … إلى …) | 3 | `codegen.py (numeric_cast)` | — |
+| `E0462` | القيمة %llu خارج مدى '…' (من … إلى …) | 3 | `codegen.py (numeric_cast)` | `tests/programs/اخطاء/تشغيل_طبيعي64_لا_يتسع.م` |
 
 الرسائل: 464، ولها مثال من البرامج المرجعية: 264.

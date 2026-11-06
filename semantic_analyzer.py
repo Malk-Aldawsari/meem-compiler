@@ -889,7 +889,7 @@ class SemanticAnalyzer:
             if inner in ("none", "error") or is_fallible(inner) or not is_concrete(inner):
                 self.raise_error(
                     f"نوع الإرجاع '{type_name}' غير صالح", node,
-                    hint="بعد '!' نوع كامل أو فراغ: !عدد   !نص   !قائمة[نص]   !فراغ",
+                    hint="بعد '!' نوع كامل أو فراغ: !عدد64   !نص   !قائمة[نص]   !فراغ",
                     length=len(str(type_name)), column=column,
                 )
             return ("fallible", inner)
@@ -917,14 +917,14 @@ class SemanticAnalyzer:
             if internal == "slice":
                 self.raise_error(
                     "النوع 'شريحة' يتطلب نوع عناصرها", node,
-                    hint="اكتب شريحة[عدد] أو شريحة[بايت] أو شريحة[اسم_هيكل].", length=len(type_name), column=column,
+                    hint="اكتب شريحة[عدد64] أو شريحة[بايت] أو شريحة[اسم_هيكل].", length=len(type_name), column=column,
                 )
             if internal in ("dict", "list", "array"):
                 return ("kind", internal)
             if internal == "ptr":
                 self.raise_error(
                     "النوع 'مؤشر' يتطلب نوع ما يشير إليه", node,
-                    hint="اكتب مؤشر[عدد] أو مؤشر[اسم_هيكل].", length=len(type_name), column=column,
+                    hint="اكتب مؤشر[عدد64] أو مؤشر[اسم_هيكل].", length=len(type_name), column=column,
                 )
             return internal
         if self.current_scope.contains_struct(type_name):
@@ -978,7 +978,7 @@ class SemanticAnalyzer:
                 f"النوع '{base}' لا يأخذ أنواع عناصر بين قوسين", node,
                 hint=did_you_mean(
                     base, [name for name, internal in ARABIC_TYPES.items() if internal in forms],
-                    extra="الأقواس للحاويات والمؤشرات فقط: قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]   مؤشر[عدد]",
+                    extra="الأقواس للحاويات والمؤشرات فقط: قائمة[عدد64]   قاموس[نص, عدد64]   مصفوفة[عدد64, 3]   مؤشر[عدد64]",
                 ),
                 length=len(base), column=column,
             )
@@ -1020,7 +1020,7 @@ class SemanticAnalyzer:
                     hint = (f"الهيكل '{pointee[2]}' معرّف بحقول بلا أنواع فلم يتحدد نوعه بعد؛ "
                             "اكتب أنواع حقوله (أو شغّل --fix).")
                 else:
-                    hint = "اكتب نوع العناصر، مثل: مؤشر[قائمة[عدد]]"
+                    hint = "اكتب نوع العناصر، مثل: مؤشر[قائمة[عدد64]]"
                 self.raise_error(
                     f"نوع ما يشير إليه المؤشر غير محدد بالكامل: '{arg}'", node,
                     hint=hint, length=len(str(arg)), column=arg_column,
@@ -1182,9 +1182,12 @@ class SemanticAnalyzer:
         return default
 
     def widen(self, types, spec):
-        """عناصر عددية حيث يُنتظر كسر تُعدّ كسوراً (1 في قائمة[كسر] تصير 1.0)."""
+        """
+        عناصر عددية تتوسّع كلها بأمان إلى النوع المنتظر تُعدّ منه (عدد32 في قائمة[عدد64]، كسر32 في قائمة[كسر64]؛ والحرفية
+        تكيّفت قبلها: 1 ← 1.0). والمتغير الصحيح لا يصير كسراً ضمناً (lang_types.widens، design-numerics القسم 4.1).
+        """
         known = [t for t in types if t != UNKNOWN]
-        return spec == "float" and bool(known) and all(is_numeric(t) for t in known)
+        return spec in lang_types.NUMERIC_INFO and bool(known) and all(lang_types.widens(t, spec) for t in known)
 
     def list_literal(self, node, expected=None):
         elem_spec = expected[1] if expected else None
@@ -1197,7 +1200,7 @@ class SemanticAnalyzer:
         if is_optional(elem_spec) and is_concrete(elem_spec):
             first_t = self.optional_elements(elem_types, node.elements, elem_spec, "القائمة")
         elif self.widen(elem_types, elem_spec):
-            first_t = "float"
+            first_t = elem_spec
         else:
             first_t = self._unify_element_types(elem_types, node, "المصفوفة" if as_array else "القائمة")
         if as_array:
@@ -1225,7 +1228,7 @@ class SemanticAnalyzer:
         if is_optional(val_spec) and is_concrete(val_spec):
             first_v = self.optional_elements(val_types, node.values, val_spec, "قيم القاموس")
         elif self.widen(val_types, val_spec):
-            first_v = "float"
+            first_v = val_spec
         else:
             first_v = self._unify_element_types(val_types, node, "قيم القاموس")
 
@@ -2060,7 +2063,7 @@ class SemanticAnalyzer:
         if pointee == "none":
             self.raise_error(
                 "لا يمكن إنشاء مؤشر إلى 'لاشيء' دون نوع", node.args[0],
-                hint="صرّح بنوع المؤشر ليُعرف نوع الخانة، مثل: م مؤشر[مؤشر[عدد]] = جديد(لاشيء)   أو   م مؤشر[نص] = جديد(لاشيء)",
+                hint="صرّح بنوع المؤشر ليُعرف نوع الخانة، مثل: م مؤشر[مؤشر[عدد64]] = جديد(لاشيء)   أو   م مؤشر[نص] = جديد(لاشيء)",
             )
         self.check_explicit_allocator(node, pointee, "حجز")
         return ("ptr", pointee)
@@ -2658,6 +2661,7 @@ class SemanticAnalyzer:
                 f"(في دالة لم تُستدعَ) {e.message}", e.line, e.column, e.source_code or self.source_code,
                 kind=PHASE_SEMANTIC, hint=e.hint, length=e.length, severity=SEVERITY_WARNING, notes=e.notes, file=e.file,
             ))
+            self.warnings[-1].migration_fixes = e.migration_fixes     # الترحيل يصل الدوال غير المستدعاة أيضاً
         del self.errors[errors_before:]
 
     @staticmethod
@@ -2791,7 +2795,7 @@ class SemanticAnalyzer:
                 hint = (f"الهيكل '{ftype[2]}' معرّف بحقول بلا أنواع فلم يتحدد نوعه بعد؛ "
                         "اكتب أنواع حقوله (أو شغّل --fix).")
             else:
-                hint = "اكتب نوع العناصر، مثل: قائمة[عدد]   قاموس[نص, كسر]   مصفوفة[عدد, 3]"
+                hint = "اكتب نوع العناصر، مثل: قائمة[عدد64]   قاموس[نص, كسر64]   مصفوفة[عدد64, 3]"
             self.raise_error(
                 f"نوع الحقل '{field.name}' غير محدد بالكامل: '{field.type_expr}'", field,
                 hint=hint, column=field.type_expr.column, length=len(str(field.type_expr)),
@@ -3205,7 +3209,7 @@ class SemanticAnalyzer:
                     if spec["c"] == "str" or (spec.get("nullable") or spec.get("owned")):
                         self.raise_error(
                             f"النوع '{written}' في دالة تُمرَّر إلى C غير مدعوم", node,
-                            hint="أنواع الاستدعاء العكسي: الأعداد بأحجامها، كسر، كسر32، منطقي، مؤشر_خام، نص_سي، "
+                            hint="أنواع الاستدعاء العكسي: الأعداد بأحجامها، كسر64، كسر32، منطقي، مؤشر_خام، نص_سي، "
                                  "مؤشر[نوع C]، وفراغ للإرجاع. النص يُمرَّر نص_سي.",
                             length=len(str(written)), column=getattr(written, "column", None))
                 lang = ("func", tuple(t for t, _ in pspecs), rspec[0])
@@ -3471,7 +3475,7 @@ class SemanticAnalyzer:
         if inner == "void":
             self.raise_error(
                 f"الدالة '{func['name']}' ترجع '!فراغ': ارجع وحدها أو ارجع خطأ.اسم", node.value_expr,
-                hint="احذف القيمة بعد 'ارجع'، أو غيّر نوع الإرجاع (!عدد مثلاً).")
+                hint="احذف القيمة بعد 'ارجع'، أو غيّر نوع الإرجاع (!عدد64 مثلاً).")
         if UNKNOWN not in (inner, vt):
             if isinstance(inner, tuple) and not is_pointer(inner) and not is_optional(inner):
                 if not spec_matches(inner, vt):
@@ -3597,7 +3601,7 @@ class SemanticAnalyzer:
             self.raise_error(
                 f"كتلة 'والا' يُنتظر منها قيمة من النوع '{type_to_arabic(inner)}'", node, length=len("والا"),
                 hint="اجعل آخر سطر في كل مسار من الكتلة القيمة البديلة (أو ارجع أو توقف أو تجاوز). مثال:\n"
-                     "    ن = عدد(نص_ما) والا خ:\n        اطبع(\"ليس عدداً\")\n        0",
+                     "    ن = حلل(نص_ما, عدد64) والا خ:\n        اطبع(\"ليس عدداً\")\n        0",
             )
         return inner
 
@@ -3674,7 +3678,8 @@ class SemanticAnalyzer:
         name = node.name
         scope = self.current_scope
         internal = BUILTINS.get(name)
-        if internal is not None and internal.internal and not (self.module is not None and self.module.is_std):
+        if internal is not None and internal.internal and not internal.removed \
+                and not (self.module is not None and self.module.is_std):
             # دالة داخلية للمكتبة القياسية: لبرنامج المستخدم اسم غير معرّف
             self.raise_error(f"الدالة '{name}' غير معرفة", node, length=len(name),
                              hint="الأسماء التي تبدأ بشرطة سفلية داخلية للمكتبة القياسية؛ استورد الوحدة واستعمل دوالها.")
@@ -3984,7 +3989,7 @@ class SemanticAnalyzer:
         if not all(is_concrete(t) for t in specs) or not is_concrete(ret):
             self.raise_error(
                 f"الدالة '{name}' لا تُؤخذ قيمة: أنواع معاملاتها أو إرجاعها غير محددة بالكامل", node,
-                hint="مؤشر الدالة نسخة واحدة بأنواع ثابتة: اكتب الأنواع كاملة (قائمة[عدد] لا قائمة).",
+                hint="مؤشر الدالة نسخة واحدة بأنواع ثابتة: اكتب الأنواع كاملة (قائمة[عدد64] لا قائمة).",
                 length=len(name),
             )
         self.instantiate(info, specs, node)
@@ -4186,7 +4191,7 @@ class SemanticAnalyzer:
                 if field["type"] is None:
                     self.removed_form(
                         f"الحقل '{field['name']}' في الهيكل '{name}' بلا نوع", field["node"],
-                        hint=f"اكتب نوع الحقل، مثل: {field['name']} عدد", length=len(field["name"]),
+                        hint=f"اكتب نوع الحقل، مثل: {field['name']} عدد64", length=len(field["name"]),
                     )
                     self.fixes.append({"module": self.module.key if self.module is not None else None, "line": field["node"].line, "kind": "field", "name": field["name"], "type": None})
         for info in self.function_infos:
