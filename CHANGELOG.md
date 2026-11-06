@@ -1,6 +1,6 @@
 # سجل التغييرات
 
-## 0.12.0 (2026-11-02، الوسم `v0.12.0`)
+## 0.12.0 (2026-11-06، الوسم `v0.12.0`)
 
 الإصدار: [docs/release-0.12.0.md](docs/release-0.12.0.md). التصميم: [docs/design-numerics.md](docs/design-numerics.md) بقرارات
 المالك (القسم 0ب)، والأعمال الأربعة من [docs/design-concurrency.md](docs/design-concurrency.md) القسم 9.5. الترحيل:
