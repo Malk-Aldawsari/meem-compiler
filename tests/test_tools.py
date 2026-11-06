@@ -126,7 +126,7 @@ class ToolTests(unittest.TestCase):
 
     def test_fix_renames_names_that_became_keywords_in_0_7(self):
         """برنامج من 0.6.0 يسمّي متغيراً «خاتمه» ودالة «خطر»: لا يُحلَّل في 0.7.0، و--fix يعيد تسميتهما ويعمل."""
-        old = ('داله خطر(ن عدد) منطقي:\n    ارجع ن > 10\nخاتمه = "تمت"\n'
+        old = ('داله خطر(ن عدد64) منطقي:\n    ارجع ن > 10\nخاتمه = "تمت"\n'
                'اذا خطر(20):\n    اطبع(خاتمه, " خاتمه")\n')
         modern = 'ق = [1]\nخاتمه حرر(ق)\nخطر:\n    اطبع(1)\n'
         with tempfile.TemporaryDirectory() as tmp:

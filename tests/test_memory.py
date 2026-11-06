@@ -141,8 +141,8 @@ class ManagedValueDetectorTests(unittest.TestCase):
     # خانة لم تُحرَّر، وقائمة وقاموس فيها، وقائمة مؤقتة
     PROGRAM = (
         'هيكل علبة:\n'
-        '    ق قائمة[عدد]\n'
-        '    د قاموس[عدد, عدد]\n'
+        '    ق قائمة[عدد64]\n'
+        '    د قاموس[عدد64, عدد64]\n'
         'خ = جديد(علبة([1, 2], {1: 2}))\n'
         'مؤقته = [7]\n'
         'اطبع(طول(خ.ق), طول(خ.د), طول(مؤقته))\n'
@@ -297,7 +297,7 @@ class ReferenceCountingTests(unittest.TestCase):
     # ------------------------------------------------------------ الإلحاق في المكان (بلا عدّ، 0.7.0)
 
     def buffers(self, program):
-        """(عدد مخازن النصوص التي بقيت من الافتراضي، الناتج) مع --debug-mem: كل مخزن أُنشئ يبقى ما لم يُحرَّر."""
+        """(عدد64 مخازن النصوص التي بقيت من الافتراضي، الناتج) مع --debug-mem: كل مخزن أُنشئ يبقى ما لم يُحرَّر."""
         code, out, err, _ = run_source(program, "--debug-mem")
         self.assertEqual(code, 0, err)
         self.assertNotIn(INTERNAL, err)
@@ -322,7 +322,7 @@ class ReferenceCountingTests(unittest.TestCase):
         ينشئ مخزناً جديداً كما لو كان للنص حامل آخر.
         """
         plain = 'س = "ا" + نص(1)\nس = س + "ب"\nس = س + "ج"\nاطبع(س)\n'
-        passed = ('خارجي داله طول_سي(ن نص) حجم باسم "strlen"\n'
+        passed = ('خارجي داله طول_سي(ن نص) طبيعي64 باسم "strlen"\n'
                   'س = "ا" + نص(1)\nس = س + "ب"\nاطبع(طول_سي(س))\nس = س + "ج"\nاطبع(س)\n')
         plain_count, plain_out = self.buffers(plain)
         passed_count, passed_out = self.buffers(passed)
@@ -465,7 +465,7 @@ class ReferenceCountingTests(unittest.TestCase):
     def test_dict_free_that_frees_deleted_entries_again_is_caught(self):
         broken = "from my_compiler import dict_impl\ndict_impl.PLANTED_FAULT = 'double'"
         # اثنا عشر مفتاحاً: فوق عتبة القاموس الصغير، فالحذف يترك شاهداً
-        program = ('ق قاموس[نص, عدد] = {}\nلكل ع في مدى(0, 12):\n    ق["ا" + نص(ع)] = ع\n'
+        program = ('ق قاموس[نص, عدد64] = {}\nلكل ع في مدى(0, 12):\n    ق["ا" + نص(ع)] = ع\n'
                    'احذف(ق, "ا1")\nاطبع(طول(ق))\nحرر(ق)\n')
         clean = run_source(program, "--debug-mem")
         self.assertEqual((clean[:2], without_default_info(clean[2])), ((0, "11\n"), ""))
@@ -481,10 +481,10 @@ class ReferenceCountingTests(unittest.TestCase):
         الذاكرة سليمة: لا خطأ من الكاشف ولا تسريب، والبرنامج يكمل. يُفحص في مسارات القاموس.
         """
         program = (
-            'هيكل صف:\n    خانات مصفوفة[عدد, 3]\n'
-            'جدول قاموس[عدد, صف] = {}\n'
+            'هيكل صف:\n    خانات مصفوفة[عدد64, 3]\n'
+            'جدول قاموس[عدد64, صف] = {}\n'
             'لكل ع في مدى(0, 40):\n    جدول[ع] = صف([ع, ع + 1, ع + 2])\n'
-            'داله يرص() عدد:\n    عام جدول\n'
+            'داله يرص() عدد64:\n    عام جدول\n'
             '    لكل ع في مدى(0, 30):\n        اذا يوجد(جدول, ع):\n            احذف(جدول, ع)\n'
             '    لكل ع في مدى(100, 130):\n        جدول[ع] = صف([0, 0, 0])\n'
             '    لكل ع في مدى(100, 130):\n        احذف(جدول, ع)\n'

@@ -22,7 +22,7 @@ class CliTests(unittest.TestCase):
         os.makedirs(os.path.join(self.root, "مشروع", "فرعي"))
         os.makedirs(os.path.join(self.root, "مكان آخر"))
         self.write("مشروع/رئيسي.م", 'استورد "فرعي/وحده"\nاطبع(ضاعف(21))\n')
-        self.write("مشروع/فرعي/وحده.م", "داله ضاعف(س عدد) عدد:\n    ارجع س * 2\n")
+        self.write("مشروع/فرعي/وحده.م", "داله ضاعف(س عدد64) عدد64:\n    ارجع س * 2\n")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -131,14 +131,14 @@ class CliTests(unittest.TestCase):
         # (اسم، حقول ميم، حقول C، معبّأ؟)
         cases = [
             ("ا", ["س عدد8"], "int8_t s;", False),
-            ("ب", ["س عدد8", "ص عدد"], "int8_t s; int64_t p;", False),
+            ("ب", ["س عدد8", "ص عدد64"], "int8_t s; int64_t p;", False),
             ("ج", ["س عدد16", "ص عدد8", "ع عدد32"], "int16_t s; int8_t p; int32_t e;", False),
-            ("د", ["س كسر32", "ص كسر", "ع طبيعي8"], "float s; double p; uint8_t e;", False),
+            ("د", ["س كسر32", "ص كسر64", "ع طبيعي8"], "float s; double p; uint8_t e;", False),
             ("ه", ["س مصفوفة[طبيعي8, 5]", "ص عدد32"], "uint8_t s[5]; int32_t p;", False),
             ("ك", ["س طبيعي8", "ص ب", "ع طبيعي16"], "uint8_t s; struct b p; uint16_t e;", False),
             ("ز", ["س مؤشر_خام", "ص طبيعي8", "ع مؤشر[ز]"], "void *s; uint8_t p; struct z *e;", False),
             ("ح", ["س مصفوفة[ج, 3]", "ص عدد8"], "struct j s[3]; int8_t p;", False),
-            ("ط", ["س طبيعي8", "ص عدد", "ع عدد16"], "uint8_t s; int64_t p; int16_t e;", True),
+            ("ط", ["س طبيعي8", "ص عدد64", "ع عدد16"], "uint8_t s; int64_t p; int16_t e;", True),
             ("ي", ["س طبيعي64", "ص طبيعي32", "ع ط"], "uint64_t s; uint32_t p; struct t e;", False),
         ]
         latin = {"ا": "a", "ب": "b", "ج": "j", "د": "d", "ه": "h", "ك": "k", "ز": "z", "ح": "hh", "ط": "t", "ي": "y"}
@@ -242,8 +242,8 @@ class CliTests(unittest.TestCase):
         if self.linker_available() is None:
             self.skipTest("لا رابط على هذا الجهاز")
         source = self.write("مشروع/حساب.م", (
-            'داله فيب(ن عدد) عدد:\n    اذا ن < 2:\n        ارجع ن\n    ارجع فيب(ن - 1) + فيب(ن - 2)\n'
-            'ق قاموس[نص, عدد] = {}\nلكل ع في مدى(0, 50):\n    ق["م" + نص(ع)] = فيب(ع % 15)\n'
+            'داله فيب(ن عدد64) عدد64:\n    اذا ن < 2:\n        ارجع ن\n    ارجع فيب(ن - 1) + فيب(ن - 2)\n'
+            'ق قاموس[نص, عدد64] = {}\nلكل ع في مدى(0, 50):\n    ق["م" + نص(ع)] = فيب(ع % 15)\n'
             'اطبع(ق["م49"], " ", طول(ق), " ", 7 / 2, " ", 1.0 / 3.0)\nس = [1, 2]\nاطبع(س[5])\n'))
         direct = self.meem(source)
         self.assertEqual(direct[0], 3)                      # خطأ الحدود يبقى خطأ تشغيل برسالته
@@ -429,7 +429,7 @@ class CliTests(unittest.TestCase):
 
     def test_check_json_lists_imports_files_and_related_positions(self):
         main = self.write("مشروع/فاحص.م", 'استورد "فرعي/وحده" باسم وح\nاستورد "فرعي/عامه"\nاطبع(اول(["نص"]))\n')
-        self.write("مشروع/فرعي/عامه.م", "داله اول(ق قائمة) عدد:\n    ارجع ق[0] + 1\n")
+        self.write("مشروع/فرعي/عامه.م", "داله اول(ق قائمة) عدد64:\n    ارجع ق[0] + 1\n")
         code, out, _ = self.meem("--check", "--json", "مشروع/فاحص.م")
         result = json.loads(out)
         self.assertEqual((code, result["version"], result["ok"]), (2, 3, False))
@@ -447,8 +447,8 @@ class CliTests(unittest.TestCase):
 
     def test_use_before_shadowing_definition_names_the_definition(self):
         """اسم مستورَد استُعمل قبل تعريف محلي يحجبه: الرسالة تشرح الحجب، وrelated يشير إلى التعريف المحلي."""
-        main = self.write("مشروع/حاجب.م", 'استورد "فرعي/عامه"\nاطبع(اول([1]))\nداله اول(ق قائمة) عدد:\n    ارجع 0\n')
-        self.write("مشروع/فرعي/عامه.م", "داله اول(ق قائمة) عدد:\n    ارجع ق[0] + 1\n")
+        main = self.write("مشروع/حاجب.م", 'استورد "فرعي/عامه"\nاطبع(اول([1]))\nداله اول(ق قائمة) عدد64:\n    ارجع 0\n')
+        self.write("مشروع/فرعي/عامه.م", "داله اول(ق قائمة) عدد64:\n    ارجع ق[0] + 1\n")
         code, out, _ = self.meem("--check", "--json", "مشروع/حاجب.م")
         diagnostic = next(d for d in json.loads(out)["diagnostics"] if not d["advisory"])
         self.assertEqual((code, diagnostic["line"]), (2, 2))
@@ -475,7 +475,7 @@ class CliTests(unittest.TestCase):
                                  stdin='استورد "فرعي/وحده"\nاطبع(ضاعف("ا"))\n')
         self.assertEqual((code, json.loads(out)["ok"]), (0, True))
         # ملف مستورَد لم يُنشأ على القرص بعد
-        new_file = self.write("مكان آخر/جديد.txt", "داله جديده() عدد:\n    ارجع 7\n")
+        new_file = self.write("مكان آخر/جديد.txt", "داله جديده() عدد64:\n    ارجع 7\n")
         code, out, _ = self.meem("--check", "--json", "--stdin", main,
                                  "--overlay", f"{self.path('مشروع/جديد.م')}={new_file}",
                                  stdin="استورد جديد\nاطبع(جديده())\n")
@@ -549,13 +549,13 @@ class CliTests(unittest.TestCase):
     def test_run_checks_only_called_functions_of_imported_files(self):
         """التشغيل يفحص الملف الرئيسي كاملاً والمستدعى فقط من الوحدات؛ --check يفحص كل شيء."""
         self.write("مشروع/فرعي/وحده.م",
-                   'داله ضاعف(س عدد) عدد:\n    ارجع س * 2\nداله لا_تُستدعى(س عدد) عدد:\n    ارجع س + "نص"\n')
+                   'داله ضاعف(س عدد64) عدد64:\n    ارجع س * 2\nداله لا_تُستدعى(س عدد64) عدد64:\n    ارجع س + "نص"\n')
         main = self.path("مشروع/رئيسي.م")
         self.assertEqual(self.meem(main), (0, "42\n", ""))
         code, out, err = self.meem("--check", main)
         self.assertEqual(code, 0)
         self.assertIn("في دالة لم تُستدعَ", err)
-        own = self.write("مشروع/ملفي.م", 'داله لا_تُستدعى(س عدد) عدد:\n    ارجع س + "نص"\nاطبع(1)\n')
+        own = self.write("مشروع/ملفي.م", 'داله لا_تُستدعى(س عدد64) عدد64:\n    ارجع س + "نص"\nاطبع(1)\n')
         self.assertIn("في دالة لم تُستدعَ", self.meem(own)[2])              # الملف الرئيسي يُفحص كاملاً دائماً
 
 

@@ -44,14 +44,14 @@ class StressTests(unittest.TestCase):
 
     # ------------------------------------------------------------ العودية
     def test_unbounded_recursion_is_a_clean_runtime_error(self):
-        code, out, err, _ = self.run_source("داله بلا_نهاية(ن عدد) عدد:\n    ارجع بلا_نهاية(ن + 1) + 1\n"
+        code, out, err, _ = self.run_source("داله بلا_نهاية(ن عدد64) عدد64:\n    ارجع بلا_نهاية(ن + 1) + 1\n"
                                             "اطبع(بلا_نهاية(0))\n")
         self.assertEqual((code, out), (3, ""))
         self.assertIn("تجاوز عمق العودية", err)
 
     def test_deep_but_finite_recursion_completes(self):
         depth = 100000 * SCALE
-        code, out, err, _ = self.run_source(f"داله عمق(ن عدد) عدد:\n    اذا ن == 0:\n        ارجع 0\n"
+        code, out, err, _ = self.run_source(f"داله عمق(ن عدد64) عدد64:\n    اذا ن == 0:\n        ارجع 0\n"
                                             f"    ارجع عمق(ن - 1) + 1\nاطبع(عمق({depth}))\n")
         self.assertEqual((code, out), (0, f"{depth}\n"), err)
 
@@ -59,7 +59,7 @@ class StressTests(unittest.TestCase):
     def test_millions_of_list_elements(self):
         n = 3000000 * SCALE
         code, out, err, _ = self.run_source(
-            f"ق قائمة[عدد] = []\nلكل ع في مدى(0, {n}):\n    اضف(ق, ع % 1000)\n"
+            f"ق قائمة[عدد64] = []\nلكل ع في مدى(0, {n}):\n    اضف(ق, ع % 1000)\n"
             "مجموع = 0\nلكل ع في ق:\n    مجموع += ع\nرتب(ق)\n"
             f"اطبع(طول(ق), \" \", مجموع, \" \", ق[0], \" \", ق[{n} - 1])\n")
         self.assertEqual((code, out), (0, f"{n} {(n // 1000) * 499500} 0 999\n"), err)
@@ -74,7 +74,7 @@ class StressTests(unittest.TestCase):
     def test_a_dictionary_of_a_million_keys(self):
         n = 1000000 * SCALE
         code, out, err, _ = self.run_source(
-            f"ق قاموس[عدد, عدد] = {{}}\nلكل ع في مدى(0, {n}):\n    ق[ع] = ع * 2\n"
+            f"ق قاموس[عدد64, عدد64] = {{}}\nلكل ع في مدى(0, {n}):\n    ق[ع] = ع * 2\n"
             f"اطبع(طول(ق), \" \", ق[{n} - 1], \" \", يوجد(ق, {n}))\n")
         self.assertEqual((code, out), (0, f"{n} {(n - 1) * 2} خطاء\n"), err)
 
@@ -87,7 +87,7 @@ class StressTests(unittest.TestCase):
 
     def test_a_very_long_function_and_a_long_expression(self):
         statements = 20000 * SCALE
-        body = "داله طويلة() عدد:\n    مجموع = 0\n" + "".join(f"    مجموع += {i % 7}\n" for i in range(statements))
+        body = "داله طويلة() عدد64:\n    مجموع = 0\n" + "".join(f"    مجموع += {i % 7}\n" for i in range(statements))
         # تعبير طويل تحت حد 500 عملية متتالية؛ وما فوقه خطأ ترجمة منظّم (الحد مقصود، المحلل النحوي)
         body += "    ارجع مجموع\n" + "ج = " + " + ".join(str(i % 10) for i in range(450)) + "\n"
         body += "اطبع(طويلة(), \" \", ج)\n"
@@ -109,7 +109,7 @@ class StressTests(unittest.TestCase):
                                                         *options, memory_cap=cap)
                     self.assertEqual((code, out), (3, ""), err)
                     self.assertIn("نفدت الذاكرة: تعذّر حجز ذاكرة نص", err)
-        code, _, err, _ = self.run_source("ق قائمة[عدد] = []\nلكل ع في مدى(0, 1000000000):\n    اضف(ق, ع)\n", memory_cap=cap)
+        code, _, err, _ = self.run_source("ق قائمة[عدد64] = []\nلكل ع في مدى(0, 1000000000):\n    اضف(ق, ع)\n", memory_cap=cap)
         self.assertEqual(code, 3, err)
         self.assertIn("نفدت الذاكرة", err)
 
@@ -119,8 +119,8 @@ class StressTests(unittest.TestCase):
         lines = []
         for i in range(n):
             prev = f"د{i-1}(س - 1) + " if chain and i else ""
-            lines += [f"داله د{i}(س عدد) عدد:", f"    ن = س * {i % 7 + 1}", "    اذا ن > 1000000:", "        ن = ن % 1000",
-                      f"    ق قائمة[عدد] = [ن, س, {i}]", "    لكل ع في ق:", "        ن += ع % 3", f"    ارجع {prev}ن % 97", ""]
+            lines += [f"داله د{i}(س عدد64) عدد64:", f"    ن = س * {i % 7 + 1}", "    اذا ن > 1000000:", "        ن = ن % 1000",
+                      f"    ق قائمة[عدد64] = [ن, س, {i}]", "    لكل ع في ق:", "        ن += ع % 3", f"    ارجع {prev}ن % 97", ""]
         lines.append("مجموع = 0")
         lines += [f"مجموع += د{n-1}(3)"] if chain else [f"مجموع += د{i}({i})" for i in range(n)]
         return "\n".join(lines + ["اطبع(مجموع)"]) + "\n"

@@ -471,8 +471,8 @@ class NumericConversion(Builtin):
 
     def check(self, an, node, arg_types):
         source = arg_types[0]
-        if source == "char" and lang_types.is_integer(self.target):
-            return
+        if (source in ("char", "bool") or lang_types.is_enum(source)) and lang_types.is_integer(self.target):
+            return          # رقم الرمز، وصواب 1 وخطاء 0، ورقم عضو التعداد (كانت عدد(...) قبل 0.12.0)
         if not lang_types.is_numeric(source):
             an.raise_error(f"'{node.name}' تحوّل عدداً لا '{type_to_arabic(source)}'", node.args[0],
                            hint="لقراءة نص عدداً: حلل(ن, النوع) والا بديل." if source == "str" else None)
@@ -492,6 +492,8 @@ class NumericConversion(Builtin):
             cg._unchecked = unchecked
         if value_t == "char":
             value, value_t = value, "u32"
+        elif value_t == "bool" or lang_types.is_enum(value_t):
+            value, value_t = cg.builder.zext(value, ir.IntType(32)) if value.type.width < 32 else value, "u32"
         return cg.numeric_cast(value, value_t, self.target, node, checked=not unchecked), self.target
 
 

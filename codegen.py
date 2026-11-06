@@ -1977,9 +1977,9 @@ class CodeGenerator:
             vals = []
             for raw, pspec, ltype in zip(thunk.args, spec["params"], lang[1]):
                 kind = pspec["c"]
-                if kind == "int" and pspec["bits"] < 64:
+                if kind == "int" and pspec["bits"] < 64 and ltype == "int":
                     raw = b.sext(raw, I64) if pspec["signed"] else b.zext(raw, I64)
-                elif kind == "float":
+                elif kind == "float" and ltype == "float" and raw.type != DOUBLE:
                     raw = b.fpext(raw, DOUBLE)
                 elif kind == "bool":
                     raw = b.icmp_unsigned("!=", raw, I8(0))
@@ -1994,7 +1994,8 @@ class CodeGenerator:
             if kind == "void":
                 b.ret_void()
             else:
-                if kind == "int" and (ret["bits"] < 64 or not ret["signed"]):
+                if kind == "int" and (ret["bits"] < 64 or not ret["signed"]) and result.type == I64 \
+                        and ret["bits"] < 64:
                     low, high = ((-(1 << (ret["bits"] - 1)), (1 << (ret["bits"] - 1)) - 1) if ret["signed"]
                                  else (0, min((1 << ret["bits"]) - 1, (1 << 63) - 1)))
                     self.emit_runtime_error_if(
@@ -2004,7 +2005,7 @@ class CodeGenerator:
                     b = self.builder
                     if ret["bits"] < 64:
                         result = b.trunc(result, self.C_INT[ret["bits"]])
-                elif kind == "float":
+                elif kind == "float" and result.type == DOUBLE and ret["c"] == "float":
                     result = b.fptrunc(result, ir.FloatType())
                 elif kind == "bool":
                     result = b.zext(result, I8)
@@ -2031,7 +2032,9 @@ class CodeGenerator:
             val = self.coerce(val, vtype, lang_type, node)
             kind = spec["c"]
             b = self.builder
-            if kind == "int" and (spec["bits"] < 64 or not spec["signed"]):
+            if kind == "int" and (spec["bits"] < 64 or not spec["signed"]) and lang_type == "int" and val.type == I64 and spec["bits"] <= 64 and not (
+                        spec["bits"] == 64 and spec["signed"]):
+                # قيمة عدد64 لمعامل أضيق (لا يكون منذ 0.12.0: معامل عدد32 قيمته عدد32): يُفحص المدى ثم يُقطع
                 if spec["signed"]:
                     low, high = -(1 << (spec["bits"] - 1)), (1 << (spec["bits"] - 1)) - 1
                 else:
@@ -2045,7 +2048,7 @@ class CodeGenerator:
                 b = self.builder
                 if spec["bits"] < 64:
                     val = b.trunc(val, self.C_INT[spec["bits"]])
-            elif kind == "float":
+            elif kind == "float" and val.type == DOUBLE:
                 val = b.fptrunc(val, ir.FloatType())
             elif kind == "bool":
                 val = b.zext(val, I8)
@@ -2087,9 +2090,9 @@ class CodeGenerator:
         ret_type = signature["ret_type"]
         if kind == "void":
             return None, "void"
-        if kind == "int" and ret["bits"] < 64:
+        if kind == "int" and ret["bits"] < 64 and ret_type == "int":
             result = b.sext(result, I64) if ret["signed"] else b.zext(result, I64)
-        elif kind == "float":
+        elif kind == "float" and ret_type == "float" and result.type != DOUBLE:
             result = b.fpext(result, DOUBLE)
         elif kind == "bool":
             result = b.icmp_unsigned("!=", result, I8(0))

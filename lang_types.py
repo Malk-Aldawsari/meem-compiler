@@ -48,10 +48,6 @@ FLOAT_TYPES = ("f32", "float")
 TYPE_ALIASES = {"بايت": "طبيعي8"}
 # الأسماء التي أُزيلت في 0.12.0 ← ما يُكتب بدلها (E0456)
 REMOVED_TYPE_NAMES = {"عدد": "عدد64", "كسر": "كسر64", "حجم": "طبيعي64"}
-# أثناء تنفيذ 0.12 وحده (المرحلة ج تجعلها False، ومعها يُرحَّل كل شيء بسكربت الترحيل): الأسماء المزالة تُقبل بلا
-# رسالة، والصحيح يصير كسراً ضمناً، وعدد64 يُكتب في صحيح أضيق ضمناً بفحص المدى وقت التشغيل، وأعداد خارجي قيمها عدد64
-# أو كسر64 كما كانت قبل 0.12.0
-LEGACY_NUMERIC_NAMES = True
 
 # نص_سي: اسم آخر لـ مؤشر[طبيعي8] (char * في C): بايتات منتهية بصفر بلا طول. يُبنى بـ نص_سي(ن[, م]) ويُقرأ بـ من_نص_سي
 C_STRING = ("ptr", "u8")
@@ -133,7 +129,7 @@ C_NUMERIC_NAMES = {"i8": "int8_t", "i16": "int16_t", "i32": "int32_t (int)", "in
 for _name, _internal in ARABIC_TYPES.items():
     if _internal in NUMERIC_INFO:
         _bits, _signed, _is_float = NUMERIC_INFO[_internal]
-        EXTERN_TYPES[_name] = ((("float" if _is_float else "int") if LEGACY_NUMERIC_NAMES else _internal),
+        EXTERN_TYPES[_name] = (_internal,
                                {"c": ("double" if _bits == 64 else "float") if _is_float else "int", "bits": _bits,
                                 "signed": _signed})
 EXTERN_TYPES["بايت"] = EXTERN_TYPES["طبيعي8"]
@@ -287,9 +283,6 @@ def is_assignable(target, value):
         return True
     if widens(value, target):
         return True            # التوسيع الآمن الضمني (design-numerics القسم 4.1)
-    if LEGACY_NUMERIC_NAMES and ((value == "int" and target in NUMERIC_INFO) or (value == "float" and target == "f32")
-                                 or (value in NUMERIC_INFO and not NUMERIC_INFO[value][2] and target == "int")):
-        return True            # مؤقت في الترحيل: كما قبل 0.12.0 (التضييق يُفحص وقت التشغيل)
     if is_optional(target):
         # لاشيء، أو قيمة من النوع الداخلي (تُلفّ)، أو اختيارية يقبلها الداخلي
         if value == "none":

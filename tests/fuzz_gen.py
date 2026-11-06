@@ -4,13 +4,13 @@
 ببايثون له الدلالة نفسها، سطراً بسطر. test_differential.py يشغّل الاثنين ويقارن الناتج.
 
 يغطي: الحساب الصحيح والكسري، المنطق، النصوص (دمج، قص، استبدال، تقسيم/دمج، حروف، فهرسة)،
-القوائم والقواميس (مع المشاركة المرجعية و نسخ)، أنواع الحاويات المصرّح بها (قائمة[عدد]،
-قائمة[كسر]، قاموس[عدد, عدد]، مصفوفة[عدد, ن]) مع [] و {} من السياق، الهياكل (إنشاء، حقول، نسخ بالقيمة)،
+القوائم والقواميس (مع المشاركة المرجعية و نسخ)، أنواع الحاويات المصرّح بها (قائمة[عدد64]،
+قائمة[كسر64]، قاموس[عدد64, عدد64]، مصفوفة[عدد64, ن]) مع [] و {} من السياق، الهياكل (إنشاء، حقول، نسخ بالقيمة)،
 الدوال، المتغيرات العامة داخل الدوال (قراءة، وتعديل عبر 'عام')، الشروط والحلقات و'حالات'.
 
 الدلالة المرجعية: تجاوز الأعداد حدود i64 خطأ تشغيل (أو التفاف في وضع --wrap-overflow)، القسمة تقتطع
 نحو الصفر، الباقي بإشارة المقسوم، الكسور تُطبع كما يطبعها repr في بايثون، القوائم والقواميس مرجعية
-والهياكل بالقيمة، وتحويل كسر خارج المدى إلى عدد خطأ تشغيل. خطأ التشغيل رمز خروجه 3.
+والهياكل بالقيمة، وتحويل كسر64 خارج المدى إلى عدد64 خطأ تشغيل. خطأ التشغيل رمز خروجه 3.
 
 لعرض برنامج بذرة معينة:   python -m my_compiler.tests.fuzz_gen 17
 """
@@ -140,7 +140,7 @@ class Gen:
         self.vars = {"int": [], "float": [], "bool": [], "str": [], "list": [], "dict": [], "sdict": [],
                      "struct": [], "flist": [], "array": []}
         self.array_size = {}
-        self.list_funcs = []       # دوال تأخذ قائمة[عدد] وترجع قائمة[عدد]
+        self.list_funcs = []       # دوال تأخذ قائمة[عدد64] وترجع قائمة[عدد64]
         self.globals = []          # أعداد عامة تقرؤها الدوال وتعدّلها عبر 'عام'
         self.counters = set()      # عدّادات «طالما» الجارية: تُقرأ في جسمها ولا يُكتب فيها (انظر int_target)
         self.funcs = []
@@ -191,7 +191,7 @@ class Gen:
             return f"طول({a})", f"len({pa})"
         if c < 0.91:
             a, pa = self.bool_e(d - 1)
-            return f"عدد({a})", f"toint({pa})"
+            return f"عدد64({a})", f"toint({pa})"
         if c < 0.93 and self.vars["struct"]:
             v = r.choice(self.vars["struct"])
             return f"{v}.عدده", f"{v}.عدده"
@@ -200,7 +200,7 @@ class Gen:
             args = [self.int_e(d - 1) for _ in range(argc)]
             return f"{fname}({', '.join(a for a, _ in args)})", f"{fname}({', '.join(p for _, p in args)})"
         a, pa = self.float_e(1)
-        return f"عدد({a} / 1000000000.0)", f"toint(div({pa}, 1000000000.0))"
+        return f"رياضيات.بتر({a} / 1000000000.0)", f"toint(div({pa}, 1000000000.0))"
 
     def float_e(self, d=2):
         r = self.r
@@ -346,10 +346,10 @@ class Gen:
         kind = self.r.choice(["int", "int", "float", "bool", "str", "str", "list", "list", "dict", "sdict",
                               "struct", "flist", "array"])
         if kind == "flist":
-            # قائمة[كسر]: الأعداد الصحيحة في القيمة الحرفية تصير كسوراً
+            # قائمة[كسر64]: الأعداد الصحيحة في القيمة الحرفية تصير كسوراً
             v = self.name("ر")
             items = [self.r.choice([self.int_small, lambda: self.float_e(0)])() for _ in range(self.r.randint(0, 3))]
-            self.emit(ind, f"{v} قائمة[كسر] = [{', '.join(a for a, _ in items)}]",
+            self.emit(ind, f"{v} قائمة[كسر64] = [{', '.join(a for a, _ in items)}]",
                       f"{v} = [float(x) for x in [{', '.join(p for _, p in items)}]]")
             self.vars["flist"].append(v)
             return
@@ -357,7 +357,7 @@ class Gen:
             v = self.name("ص")
             n = self.r.randint(1, 4)
             items = [self.int_e(1) for _ in range(n)]
-            self.emit(ind, f"{v} مصفوفة[عدد, {n}] = [{', '.join(a for a, _ in items)}]",
+            self.emit(ind, f"{v} مصفوفة[عدد64, {n}] = [{', '.join(a for a, _ in items)}]",
                       f"{v} = [{', '.join(p for _, p in items)}]")
             self.vars["array"].append(v)
             self.array_size[v] = n
@@ -393,7 +393,7 @@ class Gen:
             elif self.r.random() < 0.3:
                 # نوع مصرّح به، والقائمة الفارغة تأخذ نوعها منه
                 items = [self.int_e(1) for _ in range(self.r.randint(0, 2))]
-                self.emit(ind, f"{v} قائمة[عدد] = [{', '.join(a for a, _ in items)}]", f"{v} = [{', '.join(p for _, p in items)}]")
+                self.emit(ind, f"{v} قائمة[عدد64] = [{', '.join(a for a, _ in items)}]", f"{v} = [{', '.join(p for _, p in items)}]")
             elif self.vars["list"] and self.r.random() < 0.3:
                 src = self.r.choice(self.vars["list"])
                 if self.r.random() < 0.5:
@@ -409,7 +409,7 @@ class Gen:
         elif kind == "dict":
             v = self.name("د")
             if self.r.random() < 0.3:
-                self.emit(ind, f"{v} قاموس[عدد, عدد] = {{}}", f"{v} = {{}}")
+                self.emit(ind, f"{v} قاموس[عدد64, عدد64] = {{}}", f"{v} = {{}}")
                 self.vars[kind].append(v)
                 return
             items = [(self.int_e(1), self.int_e(1)) for _ in range(self.r.randint(1, 3))]
@@ -597,7 +597,7 @@ class Gen:
 
     def int_target(self, ind, v):
         """
-        موضع كتابة عدد: v نفسه، إلا عدّاد «طالما» جارٍ فتُكتب القيمة في «ظل» (يُهيَّأ قبلها). كان المولّد يعدّل العدّاد في
+        موضع كتابة عدد64: v نفسه، إلا عدّاد «طالما» جارٍ فتُكتب القيمة في «ظل» (يُهيَّأ قبلها). كان المولّد يعدّل العدّاد في
         جسم حلقته (ط -= ...) فلا تنتهي، فتُتخطّى البذرة لبطء مرجعها (32 بذرة حتى 0.8.0). لا سحب من المولّد العشوائي:
         البذور التي لم تكتب في عدّادها برامجها كما هي.
         """
@@ -632,12 +632,12 @@ class Gen:
             self.block(ind + 2, depth - 1, in_loop)
 
     def list_func(self):
-        """دالة بأنواع حاويات مصرّح بها: تأخذ قائمة[عدد] وترجع قائمة[عدد] جديدة."""
+        """دالة بأنواع حاويات مصرّح بها: تأخذ قائمة[عدد64] وترجع قائمة[عدد64] جديدة."""
         fname = self.name("ت")
         op, f = self.r.choice([("+", "add"), ("-", "sub"), ("*", "mul")])
         for lang, py in (
-            (f"داله {fname}(ق قائمة[عدد], ز عدد) قائمة[عدد]:", f"def {fname}(ق, ز):"),
-            ("    نتيجة قائمة[عدد] = []", "    نتيجة = []"),
+            (f"داله {fname}(ق قائمة[عدد64], ز عدد64) قائمة[عدد64]:", f"def {fname}(ق, ز):"),
+            ("    نتيجة قائمة[عدد64] = []", "    نتيجة = []"),
             ("    لكل ع في ق:", "    for ع in ق:"),
             (f"        اضف(نتيجة, (ع {op} ز))", f"        نتيجة.append({f}(ع, ز))"),
             ("    ارجع نتيجة", "    return نتيجة"),
@@ -654,7 +654,7 @@ class Gen:
         self.vars = {k: [] for k in self.vars}
         # الدالة تقرأ الأعداد العامة مباشرة، وتعدّل واحداً منها بعد التصريح بـ 'عام'
         self.vars["int"] = list(params) + list(self.globals)
-        self.emit(0, f"داله {fname}({', '.join(p + ' عدد' for p in params)}) عدد:", f"def {fname}({', '.join(params)}):")
+        self.emit(0, f"داله {fname}({', '.join(p + ' عدد64' for p in params)}) عدد64:", f"def {fname}({', '.join(params)}):")
         if self.globals and self.r.random() < 0.6:
             g = self.r.choice(self.globals)
             e, pe = self.int_e(2)
@@ -683,9 +683,9 @@ class Gen:
             lst, dct, rec, fname, p = (self.name(x) for x in ("عق", "عد", "عه", "عف", "و"))
             keys = ['"ا"', '"ب"']
             items = [self.lit_int() for _ in range(3)]
-            self.emit(0, f"{lst} قائمة[عدد] = [{', '.join(a for a, _ in items)}]", f"{lst} = [{', '.join(b for _, b in items)}]")
+            self.emit(0, f"{lst} قائمة[عدد64] = [{', '.join(a for a, _ in items)}]", f"{lst} = [{', '.join(b for _, b in items)}]")
             vals = [self.lit_int() for _ in keys]
-            self.emit(0, f"{dct} قاموس[نص, عدد] = {{{', '.join(k + ': ' + a for k, (a, _) in zip(keys, vals))}}}",
+            self.emit(0, f"{dct} قاموس[نص, عدد64] = {{{', '.join(k + ': ' + a for k, (a, _) in zip(keys, vals))}}}",
                       f"{dct} = {{{', '.join(k + ': ' + b for k, (_, b) in zip(keys, vals))}}}")
             a, pa = self.lit_int()
             self.emit(0, f'{rec} = سجل({a}, "س")', f'{rec} = St("سجل", عدده={pa}, اسمه="س")')
@@ -693,7 +693,7 @@ class Gen:
             saved = {k: list(v) for k, v in self.vars.items()}
             self.vars = {k: [] for k in self.vars}
             self.vars["int"] = [p] + list(self.globals)
-            self.emit(0, f"داله {fname}({p} عدد) عدد:", f"def {fname}({p}):")
+            self.emit(0, f"داله {fname}({p} عدد64) عدد64:", f"def {fname}({p}):")
             self.emit(1, f"عام {lst}, {dct}, {rec}", f"global {lst}, {dct}, {rec}")
             for _ in range(r.randint(1, 4)):
                 c = r.random()
@@ -787,10 +787,10 @@ class Gen:
                     if r.random() < 0.6:
                         sign = r.choice(["", "-"])
                         # النص رقم صحيح دائماً: والا لا تُستعمل، والبذرة تفحص المسار الناجح لـ !عدد
-                        self.emit(0, f'اطبع((عدد("{sign}{digits}") والا 0) + {e})', f'out(add(int("{sign}{digits}"), {pe}))')
+                        self.emit(0, f'اطبع((حلل("{sign}{digits}", عدد64) والا 0) + {e})', f'out(add(int("{sign}{digits}"), {pe}))')
                     else:
                         frac = hindi[r.randrange(10)] + hindi[5]
-                        self.emit(0, f'اطبع(كسر("{digits}.{frac}") والا 0.0)', f'out(float("{digits}.{frac}"))')
+                        self.emit(0, f'اطبع(حلل("{digits}.{frac}", كسر64) والا 0.0)', f'out(float("{digits}.{frac}"))')
         finally:
             self.r = main_r
 
@@ -813,7 +813,7 @@ class Gen:
                         return self.join_text([('"م"', True), (var, False)]), f'cat("م", {var})'
                     return f"{var} * {step}", f"{var} * {step}"
 
-                self.emit(0, f"{d} قاموس[{'نص' if text_keys else 'عدد'}, عدد] = {{}}", f"{d} = {{}}")
+                self.emit(0, f"{d} قاموس[{'نص' if text_keys else 'عدد64'}, عدد64] = {{}}", f"{d} = {{}}")
                 for turn in range(r.randint(2, 5)):
                     c = 0.0 if turn == 0 else r.random()        # الجولة الأولى إدراج: الحذف بعده يجد ما يحذفه
                     low = r.randint(0, 20)
@@ -852,13 +852,13 @@ class Gen:
         r = self.r
         try:
             node, inc, box = (self.name(x) for x in ("عقده", "زد", "صندوق"))
-            for line in (f"هيكل {node}:", "    قيمه عدد", f"    التالي مؤشر[{node}] = لاشيء", "    وسوم قائمة[عدد] = []"):
+            for line in (f"هيكل {node}:", "    قيمه عدد64", f"    التالي مؤشر[{node}] = لاشيء", "    وسوم قائمة[عدد64] = []"):
                 self.lang.append(line)
                 self.py.append("")
-            self.emit(0, f"داله {inc}(م مؤشر[عدد], ك عدد) عدد:", f"def {inc}(م, ك):")
+            self.emit(0, f"داله {inc}(م مؤشر[عدد64], ك عدد64) عدد64:", f"def {inc}(م, ك):")
             self.emit(1, "محتوى(م) = محتوى(م) + ك", "cell(م).v = add(cell(م).v, ك)")
             self.emit(1, "ارجع محتوى(م)", "return cell(م).v")
-            self.emit(0, f"داله {box}(ق عدد) مؤشر[عدد]:", f"def {box}(ق):")
+            self.emit(0, f"داله {box}(ق عدد64) مؤشر[عدد64]:", f"def {box}(ق):")
             self.emit(1, "ارجع جديد(ق * 2)", "return new(mul(ق, 2))")
 
             state = {}              # اسم مؤشر العدد -> ("حي", رقم الخانة) | ("فارغ",) | ("معلّق", رقم الخانة)
@@ -869,7 +869,7 @@ class Gen:
 
             def fresh(value_lang, value_py, typed):
                 v = self.name("مؤ")
-                decl = f"{v} مؤشر[عدد]" if typed else v
+                decl = f"{v} مؤشر[عدد64]" if typed else v
                 self.emit(0, f"{decl} = {value_lang}", f"{v} = {value_py}")
                 return v
 
@@ -888,11 +888,11 @@ class Gen:
             self.emit(0, f"{old} مؤشر[{node}] = لاشيء", f"{old} = None")
             length = 0
             plist = self.name("قم")
-            self.emit(0, f"{plist} قائمة[مؤشر[عدد]] = []", f"{plist} = []")
+            self.emit(0, f"{plist} قائمة[مؤشر[عدد64]] = []", f"{plist} = []")
             in_list = []            # أرقام خانات عناصر القائمة (None للفارغ)
             lcell = self.name("مق")
             items = [self.lit_int() for _ in range(2)]
-            self.emit(0, f"{lcell} مؤشر[قائمة[عدد]] = جديد([{', '.join(a for a, _ in items)}])",
+            self.emit(0, f"{lcell} مؤشر[قائمة[عدد64]] = جديد([{', '.join(a for a, _ in items)}])",
                       f"{lcell} = new([{', '.join(b for _, b in items)}])")
             new_cell()
 
@@ -998,7 +998,7 @@ class Gen:
                     self.emit(0, f"{a} = [{e}, 2]", f"{a} = [{pe}, 2]")
                     use, kind = f"اطبع({b2}[0])", "استعمال_حاوية"
                 elif self.mem_bug == "قاموس":
-                    self.emit(0, f'{a} قاموس[نص, عدد] = {{"ك": {e}}}', f'{a} = {{"ك": {pe}}}')
+                    self.emit(0, f'{a} قاموس[نص, عدد64] = {{"ك": {e}}}', f'{a} = {{"ك": {pe}}}')
                     use, kind = f"اطبع(طول({b2}))", "استعمال_حاوية"
                 else:
                     self.emit(0, f'{a} = دمج_نصوص("س", {e})', f'{a} = cat("س", {pe})')
@@ -1043,7 +1043,7 @@ class Gen:
 
     def errors_enums_allocators(self):
         """
-        (0.8.0) قسم معالجة الأخطاء والتعداد والمخصصات: دالة !عدد تفشل بخطأين معرَّفين، والا بقيمة وبكتلة تطبع الخطأ،
+        (0.8.0) قسم معالجة الأخطاء والتعداد والمخصصات: دالة !عدد64 تفشل بخطأين معرَّفين، والا بقيمة وبكتلة تطبع الخطأ،
         وجرّب يمرّر الخطأ ومعه خاتمه_عند_خطأ؛ وتعداد في لون(ن) والا، ولكل عليه، ومفتاح قاموس منه، وحالات مكتملة؛ وساحة
         لمرحلة تُعاد بخاتمه، ونص يُحرَّر بخاتمه حرر. المرجع: MeemErr وorelse في المقدمة، والتعداد أسماء أعضائه.
         """
@@ -1054,12 +1054,12 @@ class Gen:
         low, high = "قيمة_سالبة", "قيمة_كبيرة"
         self.check_name = check
         lang += ["اخطاء:", f"    {low}", f"    {high}",
-                 f"داله {check}(س عدد) !عدد:", "    اذا س < 0:", f"        ارجع خطأ.{low}",
+                 f"داله {check}(س عدد64) !عدد64:", "    اذا س < 0:", f"        ارجع خطأ.{low}",
                  f"    اذا س > {limit}:", f"        ارجع خطأ.{high}", "    ارجع س * 2"]
         py += [f"def {check}(س):", "    if س < 0:", f"        raise MeemErr({low!r})", f"    if س > {limit}:",
                f"        raise MeemErr({high!r})", "    return mul(س, 2)"]
         step = r.randint(1, 9)
-        lang += [f"داله {combo}(س عدد) !عدد:", '    خاتمه_عند_خطأ اطبع("تراجع ", س)', f"    ا = جرّب {check}(س)",
+        lang += [f"داله {combo}(س عدد64) !عدد64:", '    خاتمه_عند_خطأ اطبع("تراجع ", س)', f"    ا = جرّب {check}(س)",
                  f"    ب = جرّب {check}(س - {step})", "    ارجع ا + ب"]
         py += [f"def {combo}(س):", "    try:", f"        ا = {check}(س)", f"        ب = {check}(sub(س, {step}))",
                "        return add(ا, ب)", "    except MeemErr:", '        out("تراجع ", س)', "        raise"]
@@ -1092,10 +1092,10 @@ class Gen:
         index, fallback, factor = r.randint(-2, len(members) + 1), r.choice(members), r.randint(2, 9)
         lang.append(f"{pick} = {enum}({index}) والا {enum}.{fallback}")
         py.append(f"{pick} = {members!r}[{index}] if 0 <= {index} < {len(members)} else {fallback!r}")
-        lang.append(f'اطبع({pick}, " ", {label}({pick}), " ", عدد({pick}))')
+        lang.append(f'اطبع({pick}, " ", {label}({pick}), " ", عدد64({pick}))')
         py.append(f'out({pick}, " ", {label}({pick}), " ", {members!r}.index({pick}))')
         each = self.name("ي")
-        lang += [f"{table} قاموس[{enum}, عدد] = {{}}", f"لكل {each} في {enum}:", f"    {table}[{each}] = عدد({each}) * {factor}",
+        lang += [f"{table} قاموس[{enum}, عدد64] = {{}}", f"لكل {each} في {enum}:", f"    {table}[{each}] = عدد64({each}) * {factor}",
                  f'اطبع({table}, " ", {table}[{pick}])']
         py += [f"{table} = {{}}", f"for {each} in {members!r}:", f"    {table}[{each}] = {members!r}.index({each}) * {factor}",
                f'out({table}, " ", {table}[{pick}])']
@@ -1103,7 +1103,7 @@ class Gen:
         # المخصصات وحرر
         stage, piece = self.name("مرحلة"), self.name("ت")
         size, count = r.randint(0, 12), r.randint(1, 4)
-        lang += [f"داله {stage}(ن عدد) عدد:", "    س = ساحة(النظام)", "    خاتمه اعد(س)", "    ق = قائمة_من([1, 2, 3], س)",
+        lang += [f"داله {stage}(ن عدد64) عدد64:", "    س = ساحة(النظام)", "    خاتمه اعد(س)", "    ق = قائمة_من([1, 2, 3], س)",
                  "    لكل ي في مدى(0, ن):", "        اضف(ق, ي * 2)", "    مجموع = 0", "    لكل ع في ق:",
                  "        مجموع += ع", "    ارجع مجموع", f"اطبع({stage}({size}))"]
         py += [f"def {stage}(ن):", "    return 6 + sum(mul(ي, 2) for ي in rng(0, ن))", f"out({stage}({size}))"]
@@ -1123,14 +1123,14 @@ class Gen:
 
     def optional_and_error_context(self):
         """
-        (0.11.0) النوع الاختياري: دالة ترجع عدد؟ (أول عنصر فوق حدّ، أو لاشيء)، والطباعة، والتضييق بـ اذا، والا بديل،
+        (0.11.0) النوع الاختياري: دالة ترجع عدد64؟ (أول عنصر فوق حدّ، أو لاشيء)، والطباعة، والتضييق بـ اذا، والا بديل،
         ونص؟ يبدأ لاشيء. وسياق الخطأ: غلاف يحوّل الخطأ بـ «بسبب ... مع»، واطبع(خ) الكاملة، وحالات بلا حاله _ على مجموعة
         معروفة. المرجع: None، وMeemErr(الاسم، الرسالة، السبب).
         """
         r = self.qr
         lang, py = [], []
         find = self.name("اول_فوق")
-        lang += [f"داله {find}(ق قائمة[عدد], ح عدد) عدد؟:", "    لكل ع في ق:", "        اذا ع > ح:", "            ارجع ع",
+        lang += [f"داله {find}(ق قائمة[عدد64], ح عدد64) عدد64؟:", "    لكل ع في ق:", "        اذا ع > ح:", "            ارجع ع",
                  "    ارجع لاشيء"]
         py += [f"def {find}(ق, ح):", "    return next((ع for ع in ق if ع > ح), None)"]
         for _ in range(r.randint(2, 4)):
@@ -1161,7 +1161,7 @@ class Gen:
         # سياق الخطأ ومجموعاته: الغلاف يحوّل كل خطأ إلى قيمة_كبيرة سببها الأصل
         check = self.check_name
         wrap = self.name("غلاف")
-        lang += [f"داله {wrap}(س عدد) !عدد:", f"    ارجع {check}(س) والا خ:",
+        lang += [f"داله {wrap}(س عدد64) !عدد64:", f"    ارجع {check}(س) والا خ:",
                  "        ارجع خطأ.قيمة_كبيرة بسبب خ مع \"عند \", س"]
         py += [f"def {wrap}(س):", "    try:", f"        return {check}(س)", "    except MeemErr as e_:",
                "        raise MeemErr(\"قيمة_كبيرة\", cat(\"عند \", س), e_)"]
@@ -1188,7 +1188,7 @@ class Gen:
             self.lang.append(line)
             self.py.append("")
         # الهيكل يُعرَّف في لغتنا فقط؛ المرجع يستعمل الصنف St من المقدمة
-        for line in ("هيكل سجل:", "    عدده عدد = 0", '    اسمه نص = "بلا"'):
+        for line in ("هيكل سجل:", "    عدده عدد64 = 0", '    اسمه نص = "بلا"'):
             self.lang.append(line)
             self.py.append("")
         for _ in range(self.r.randint(1, 2)):
@@ -1218,7 +1218,8 @@ class Gen:
             # خطأ لم يُعالَج في المستوى الأعلى (0.8.0): آخر جملة، فالبرنامج ينتهي برمز 3 و«خطأ لم يُعالَج: قيمة_سالبة»
             self.emit(0, f"اخير = جرّب {self.check_name}(-1)", "try:")
             self.py += [f"    {self.check_name}(-1)", "except MeemErr:", '    raise RuntimeErrorExit("لم_يعالج")']
-        return "\n".join(self.lang) + "\n", PRELUDE + "\n".join(self.py) + "\n"
+        # رياضيات.بتر (الكسر إلى صحيح منذ 0.12.0): الاستيراد أول البرنامج
+        return "استورد رياضيات\n" + "\n".join(self.lang) + "\n", PRELUDE + "\n".join(self.py) + "\n"
 
 
 def generate(seed, wrap=False, mem_bug=None):

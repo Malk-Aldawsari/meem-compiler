@@ -306,8 +306,28 @@ class Read(Builtin):
         return line, ("opt", "str")
 
 
+def removed_conversion(an, node, t, target):
+    """
+    عدد(...) وكسر(...) أُزيلتا مع اسمي النوعين (0.12.0، design-numerics القسم 3أ): الرسالة تقول البديل بحسب الوسيط،
+    وتعديلات الترحيل تكتبه (scripts/migrate-numerics.py).
+    """
+    line, col, name = getattr(node, "line", 0), getattr(node, "column", 0), node.name
+    if t == "str":
+        replacement, fix = f"حلل(النص, {target})", [(line, col, len(name), "حلل"), (line, col, 0, f", {target}", "close")]
+    elif lang_types.is_float_type(t) and target == "عدد64":
+        replacement, fix = "رياضيات.بتر(س) (أو ارضيه، سقف، قرب)", [(line, col, len(name), "رياضيات.بتر", "import")]
+    elif lang_types.is_numeric(t) or t in ("bool", "char") or lang_types.is_enum(t):
+        replacement, fix = f"{target}(س)", [(line, col, len(name), target)]
+    else:
+        replacement, fix = f"{target}(س)", None
+    an.report(f"'{name}(...)' أُزيلت مع اسم النوع: اكتب {replacement}", node,
+              hint="منذ 0.12.0: التحويل بين الأعداد باسم النوع، وقراءة النص بـ حلل، والكسر إلى صحيح بتقريب مسمّى.",
+              length=len(name), fix=fix)
+
+
 @register
 class ToInt(Builtin):
+    internal = True        # أُزيلت في 0.12.0: تبقى مسجّلة لرسالة E0470 وحدها، ولا تُسرد
     names = ("عدد",)
     error_set = ("صيغة_خاطئة", "خارج_المدى")    # مجموعة أخطاء عدد(نص) (القسم 2.7)
     usage = "عدد(القيمة)"
@@ -321,6 +341,7 @@ class ToInt(Builtin):
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
+        removed_conversion(an, node, t, "عدد64")
         if isinstance(t, tuple) and t and t[0] == "enum":
             return                      # رقم العضو (docs/enums.md)
         if t not in ("int", "float", "str", "bool"):
@@ -356,6 +377,7 @@ class ToInt(Builtin):
 
 @register
 class ToFloat(Builtin):
+    internal = True        # أُزيلت في 0.12.0: تبقى مسجّلة لرسالة E0470 وحدها، ولا تُسرد
     error_set = ("صيغة_خاطئة", "خارج_المدى")
     names = ("كسر",)
     usage = "كسر(القيمة)"
@@ -369,6 +391,7 @@ class ToFloat(Builtin):
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
+        removed_conversion(an, node, t, "كسر64")
         if t not in ("int", "float", "str"):
             an.raise_error(
                 f"لا يمكن تحويل النوع '{type_to_arabic(t)}' إلى كسر", node.args[0],

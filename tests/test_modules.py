@@ -114,13 +114,13 @@ class ModuleTests(unittest.TestCase):
 
     def test_check_json_names_the_file_of_each_diagnostic(self):
         main = self.write("مشروع/رئيسي.م", "استورد وحده\nاطبع(ضاعف(غير_معرف))\n")
-        self.write("مشروع/وحده.م", "داله ضاعف(س عدد) عدد:\n    ارجع س * 2\nغريب = [1, 2\n")
+        self.write("مشروع/وحده.م", "داله ضاعف(س عدد64) عدد64:\n    ارجع س * 2\nغريب = [1, 2\n")
         code, out, _ = self.run_compiler(main, "--check", "--json")
         result = json.loads(out)
         self.assertEqual((code, result["version"], result["file"], result["ok"]), (2, 3, "رئيسي.م", False))
         self.assertEqual([d["file"] for d in result["diagnostics"]], ["وحده.م"])    # الخطأ النحوي في المستورَد
 
-        self.write("مشروع/وحده.م", "داله ضاعف(س عدد) عدد:\n    ارجع س * 2\n")
+        self.write("مشروع/وحده.م", "داله ضاعف(س عدد64) عدد64:\n    ارجع س * 2\n")
         code, out, _ = self.run_compiler(main, "--check", "--json")
         result = json.loads(out)
         self.assertEqual([(d["file"], d["line"]) for d in result["diagnostics"]], [("رئيسي.م", 2)])
@@ -144,10 +144,10 @@ class ModuleTests(unittest.TestCase):
             "ثابت باي = 3.14159\n"
             "خاص ثابت سري = 1\n"
             "## نقطة في المستوي.\n"
-            "هيكل نقطه:\n    س كسر\n    ص كسر = 0\n"
+            "هيكل نقطه:\n    س كسر64\n    ص كسر64 = 0\n"
             "## مساحة الدائرة.\n## مثال: مساحه(1.0)  ←  3.14159\n"
-            "داله مساحه(نصف_قطر كسر) كسر:\n    ارجع باي * نصف_قطر * نصف_قطر\n"
-            "خاص داله مساعده() عدد:\n    ارجع سري\n"
+            "داله مساحه(نصف_قطر كسر64) كسر64:\n    ارجع باي * نصف_قطر * نصف_قطر\n"
+            "خاص داله مساعده() عدد64:\n    ارجع سري\n"
         ))
         code, out, _ = self.run_compiler("--list-module", "هندسه", "--json", cwd=self.project)
         self.assertEqual(code, 0, out)
@@ -155,13 +155,13 @@ class ModuleTests(unittest.TestCase):
         self.assertEqual((info["module"], info["standard"]), ("هندسه", True))
         self.assertEqual([f["name"] for f in info["functions"]], ["مساحه"])
         function = info["functions"][0]
-        self.assertEqual(function["usage"], "مساحه(نصف_قطر كسر)")
-        self.assertEqual((function["returns"], function["summary"]), ("كسر", "مساحة الدائرة."))
+        self.assertEqual(function["usage"], "مساحه(نصف_قطر كسر64)")
+        self.assertEqual((function["returns"], function["summary"]), ("كسر64", "مساحة الدائرة."))
         self.assertEqual(function["doc"][1], "مثال: مساحه(1.0)  ←  3.14159")
         self.assertEqual([(c["name"], c["type"]) for c in info["constants"]], [("باي", "كسر64")])
         self.assertEqual(info["structs"][0]["fields"], [
-            {"name": "س", "type": "كسر", "has_default": False},
-            {"name": "ص", "type": "كسر", "has_default": True},
+            {"name": "س", "type": "كسر64", "has_default": False},
+            {"name": "ص", "type": "كسر64", "has_default": True},
         ])
 
         code, out, _ = self.run_compiler("--list-module", "لا_وجود", "--json", cwd=self.project)
@@ -171,7 +171,7 @@ class ModuleTests(unittest.TestCase):
     def test_emit_ir_and_debug_mem_with_several_files(self):
         main = self.write("مشروع/رئيسي.م", "استورد وحده\nم = خانة(4)\nاطبع(محتوى(م) + ضاعف(1))\n")
         self.write("مشروع/وحده.م",
-                   "داله ضاعف(س عدد) عدد:\n    ارجع س * 2\nداله خانة(س عدد) مؤشر[عدد]:\n    ارجع جديد(س)\n")
+                   "داله ضاعف(س عدد64) عدد64:\n    ارجع س * 2\nداله خانة(س عدد64) مؤشر[عدد64]:\n    ارجع جديد(س)\n")
         code, out, _ = self.run_compiler(main, "--emit-ir")
         self.assertEqual((code, out), (0, "6\n"))
         with open(self.path("مشروع", "رئيسي.ll"), encoding="utf-8") as f:
@@ -192,7 +192,7 @@ class ModuleTests(unittest.TestCase):
 
     def test_fix_rewrites_only_the_main_file(self):
         main = self.write("مشروع/رئيسي.م", "استورد وحده\nق = []\nاضف(ق, قيمه())\nاطبع(ق)\n")
-        library = self.write("مشروع/وحده.م", "مخزن = []\nداله قيمه() عدد:\n    ارجع 7\n")
+        library = self.write("مشروع/وحده.م", "مخزن = []\nداله قيمه() عدد64:\n    ارجع 7\n")
         code, out, _ = self.run_compiler(main, "--fix")
         self.assertEqual(code, 0, out)
         with open(self.path("مشروع", "رئيسي_مصحح.م"), encoding="utf-8") as f:

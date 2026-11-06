@@ -196,7 +196,8 @@ class SemanticAnalyzer:
             path=self.module.path if self.module is not None else None,
         )
         # fix: تعديلات الترحيل (diagnostics.CompilerError.migration_fixes)، كل منها (السطر، العمود، الطول، النص)
-        error.migration_fixes = [{"line": l, "column": c, "length": n, "text": t} for l, c, n, t in fix or ()]
+        error.migration_fixes = [{"line": f[0], "column": f[1], "length": f[2], "text": f[3],
+                                  "kind": f[4] if len(f) > 4 else "replace"} for f in fix or ()]
         return error
 
     def raise_error(self, message, node, hint=None, length=None, notes=None, column=None, fix=None):
@@ -903,17 +904,14 @@ class SemanticAnalyzer:
             type_name = lang_types.TYPE_ALIASES[type_name_text]
         elif type_name_text in lang_types.REMOVED_TYPE_NAMES:
             replacement = lang_types.REMOVED_TYPE_NAMES[type_name_text]
-            if lang_types.LEGACY_NUMERIC_NAMES:
-                type_name = replacement          # مؤقت أثناء الترحيل داخل 0.12 (يُزال مع المرحلة ج)
-            else:
-                line = getattr(node, "line", 0)
-                col = column or getattr(node, "column", 0)
-                self.report(
-                    f"النوع '{type_name_text}' أُزيل: اكتب حجمه، {replacement} في الغالب", node,
-                    hint=f"الأعداد بأحجامها منذ 0.12.0: عدد8 عدد16 عدد32 عدد64، طبيعي8 ... طبيعي64، كسر32 كسر64. "
-                         f"والشائع {replacement}.",
-                    length=len(type_name_text), column=column, fix=[(line, col, len(type_name_text), replacement)])
-                type_name = replacement
+            line = getattr(type_name, "line", None) or getattr(node, "line", 0)
+            col = column or getattr(node, "column", 0)
+            self.report(
+                f"النوع '{type_name_text}' أُزيل: اكتب حجمه، {replacement} في الغالب", node,
+                hint=f"الأعداد بأحجامها منذ 0.12.0: عدد8 عدد16 عدد32 عدد64، طبيعي8 ... طبيعي64، كسر32 كسر64. "
+                     f"والشائع {replacement}.",
+                length=len(type_name_text), column=column, fix=[(line, col, len(type_name_text), replacement)])
+            type_name = replacement
         if type_name in ARABIC_TYPES:
             internal = ARABIC_TYPES[type_name]
             if internal == "slice":
@@ -1085,7 +1083,7 @@ class SemanticAnalyzer:
             return True
         if self.literal_value(arg) is not None and self.adapt_literal(arg, want):
             return True
-        if widens(found, want) or (lang_types.LEGACY_NUMERIC_NAMES and want == "float" and found == "int"):
+        if widens(found, want):
             arg.sem_cast = want
             return True
         return False
@@ -1099,6 +1097,18 @@ class SemanticAnalyzer:
             return -expr.expr.value
         return None
 
+    def literal_fits(self, expr, target):
+        """هل تتكيف الحرفية مع النوع بلا خطأ؟ الصحيحة مع كل عدد في مداه، والكسرية مع الكسر وحده."""
+        value = self.literal_value(expr)
+        if value is None or target not in lang_types.NUMERIC_INFO:
+            return False
+        if lang_types.is_float_type(target):
+            return True
+        if isinstance(value, float):
+            return False
+        low, high = lang_types.int_bounds(target)
+        return low <= value <= high
+
     def adapt_literal(self, expr, target):
         """
         الحرفية العددية تأخذ النوع العددي المطلوب وتُفحص سعته عند الترجمة (E0457)؛ والكسرية حيث يُطلب صحيح E0464.
@@ -1108,8 +1118,6 @@ class SemanticAnalyzer:
         if value is None or target not in lang_types.NUMERIC_INFO:
             return None
         if isinstance(value, float) and lang_types.is_integer(target):
-            if lang_types.LEGACY_NUMERIC_NAMES:
-                return None
             self.raise_error(f"الحرفية الكسرية {value} حيث يُنتظر عدد صحيح '{type_to_arabic(target)}'", expr,
                              hint="اكتب عدداً صحيحاً، أو حوّل بتقريب: رياضيات.قرب(...)")
         if lang_types.is_integer(target):
@@ -1146,7 +1154,8 @@ class SemanticAnalyzer:
                 if result != UNKNOWN:
                     expr.sem_type = result
                 return result
-        expected_base = strip_optional(expected) if isinstance(expected, tuple) and is_optional(expected) else expected
+        expected_base = expected[1] if isinstance(expected, tuple) and (is_optional(expected) or is_fallible(expected)) \
+            else expected
         if expected_base in lang_types.NUMERIC_INFO and self.literal_value(expr) is not None:
             adapted = self.adapt_literal(expr, expected_base)
             if adapted is not None:
@@ -1464,14 +1473,12 @@ class SemanticAnalyzer:
         وما لا يسعه نوع واحد خطأ ترجمة (E0458). يرجع (اليسار، اليمين، المشترك).
         """
         if left_type != right_type:
-            if self.literal_value(node.right) is not None and self.adapt_literal(node.right, left_type):
+            if self.literal_fits(node.right, left_type) and self.adapt_literal(node.right, left_type):
                 right_type = left_type
-            elif self.literal_value(node.left) is not None and self.adapt_literal(node.left, right_type):
+            elif self.literal_fits(node.left, right_type) and self.adapt_literal(node.left, right_type):
                 left_type = right_type
         common = peer_type(left_type, right_type)
         if common is None:
-            if lang_types.LEGACY_NUMERIC_NAMES and {left_type, right_type} <= {"int", "float"}:
-                return left_type, right_type, "float"           # مؤقت أثناء الترحيل: الصحيح يصير كسراً كما كان
             hint = ("حوّل أحدهما صراحةً: " + (f"{type_to_arabic(right_type)}(...) أو {type_to_arabic(left_type)}(...)"))
             self.raise_error(f"'{op}' بين '{type_to_arabic(left_type)}' و'{type_to_arabic(right_type)}': لا نوع يسعهما",
                              node, hint=hint, length=len(op))
@@ -1947,8 +1954,8 @@ class SemanticAnalyzer:
         idx_type = self.analyze_value(node.index_expr)
         slot_type = None
         if isinstance(container_type, tuple) and container_type:
-            if container_type[0] in ("list", "array"):
-                slot_type = value_type(container_type[1])
+            if container_type[0] in ("list", "array", "ptr", "slice"):
+                slot_type = value_type(container_type[1])       # الحرفية تتكيف مع نوع العنصر
             elif container_type[0] == "dict":
                 slot_type = container_type[2]
         val_type = self.analyze_expected(node.value_expr, slot_type)
@@ -3282,6 +3289,10 @@ class SemanticAnalyzer:
                 self.raise_error(
                     f"المعامل '{pname}' في الدالة الخارجية '{name}' دالة تستدعيها C: مرّر اسم دالة معرَّفة مباشرة",
                     arg, hint="المجمّع يولّد غلافاً بتوقيع C لكل دالة تُمرَّر باسمها؛ متغير يحمل دالة لا يُلفّ.")
+            if spec == "u64" and at == "int":
+                # الأطوال عدد64 ومعاملات size_t طبيعي64 (design-numerics القسم 3ب): يُفحص أنه غير سالب عند التمرير
+                arg.sem_cast = "u64"
+                continue
             if at != UNKNOWN and not is_assignable(spec, at):
                 hint = "لا يوجد تحويل تلقائي من كسر إلى عدد." if (spec == "int" and at == "float") else None
                 self.raise_error(
@@ -3417,6 +3428,8 @@ class SemanticAnalyzer:
         expected = func["node"].return_types.get(func["key"]) if isinstance(ret, tuple) and not is_optional(ret) else None
         if expected is None and isinstance(ret, tuple) and not is_optional(ret):
             expected = ret
+        if expected is None and (ret in lang_types.NUMERIC_INFO or is_optional(ret)):
+            expected = ret                          # الحرفية تتكيف مع نوع الإرجاع (ارجع 0 في دالة كسر64)
         vt = self.analyze_expected(node.value_expr, expected)
         if ret == "void":
             self.raise_error(
@@ -3621,6 +3634,8 @@ class SemanticAnalyzer:
         vt = getattr(last, "sem_type", None)
         if vt is None or vt == "void" or isinstance(last, (AssignNode, AugAssignNode, CatchNode)):
             return False
+        if vt != inner and self.literal_value(last) is not None and self.adapt_literal(last, inner):
+            vt = inner                              # الحرفية تتكيف مع نوع التعبير (حلل(ن, بايت) والا خ: ... 0)
         if vt != UNKNOWN and not is_assignable(inner, vt) and not spec_matches(inner, vt):
             self.raise_error(f"قيمة البديل من النوع '{type_to_arabic(vt)}' والتعبير يرجع '{type_to_arabic(inner)}'",
                              last)
