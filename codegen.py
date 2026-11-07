@@ -714,7 +714,7 @@ class CodeGenerator:
 
     # التحرير الآلي للمؤقت غير المسند (التخفيف ب، منذ 0.8.0): ناتج '+' على نصين يُمرَّر مباشرة إلى مستهلك لا يحتفظ
     # بقيمته يعود إلى المخصص الافتراضي حين ينتهي المستهلك. المستهلكون: هذه المدمجات، والمقارنات
-    TEMP_CONSUMERS = frozenset({"اطبع", "طول", "يحوي", "بحث", "يبدأ_بـ", "ينتهي_بـ", "عدد", "كسر"})
+    TEMP_CONSUMERS = frozenset({"اطبع", "طول", "يحوي", "بحث", "يبدأ_بـ", "ينتهي_بـ", "حلل"})
 
     def with_temps(self, children, consumer, emit):
         """يولّد المستهلك (emit) ثم يعيد كل دمج نصين غير ثابت كان وسيطاً مباشراً له (انظر TEMP_CONSUMERS)."""
@@ -2525,6 +2525,24 @@ class CodeGenerator:
                                            lambda: self.mem_lines(header))
         return val
 
+    def check_loop_container(self, node, iter_val, iter_type):
+        """
+        لكل على قائمة أو قاموس (0.13.0، design-memory-visibility القسم 13): الحلقة تحمل مقبض الحاوية، فتحريرها في الجسم
+        كان يُقرأ بعده رأس محرَّر (سقوط في وضع الكاشف). في كل دورة: إن كان ما يُكرَّر عليه متغيراً أُعيدت قراءته بفحوصه
+        (check_freed_container: لاشيء بعد حرر بالاسم نفسه E0428 في كل الأوضاع لما يُحرَّر في البرنامج، والرأس المحرَّر E0429
+        في الكاشف)؛ وفي الكاشف يُفحص رأس المقبض الذي تحمله الحلقة نفسه (حُرّر عبر اسم آخر، أو أُعيد إسناد المتغير بعد تحريره).
+        """
+        source = node.iterable_expr
+        if isinstance(source, VarNode):
+            self.eval_expr(source)
+        if self.debug_mem:
+            b = self.builder
+            with b.if_then(b.icmp_unsigned("!=", iter_val, ir.Constant(iter_val.type, None))):
+                header = self.mem_header(b.gep(b.bitcast(iter_val, I8P), [I64(-8)]))
+                self.emit_runtime_error_if(self.mem_is_freed(header), source,
+                                           f"استعمال القائمة أو القاموس بعد التحرير ({self.freed_history()})",
+                                           lambda: self.mem_lines(header))
+
     def freed_history(self):
         if self.file_label is not None:
             return "أُنشئت في %s:%d وحُرّرت في %s:%d"
@@ -4204,6 +4222,8 @@ class CodeGenerator:
             self.builder.branch(loop_cond_bb)
 
             self.builder.position_at_end(loop_cond_bb)
+            if kind in ("list", "dict"):
+                self.check_loop_container(node, iter_val, iter_type)
             curr_idx = self.builder.load(idx_var)
             cond = self.builder.icmp_unsigned("<", curr_idx, count_val)
             if kind == "dict":
@@ -4265,6 +4285,9 @@ class CodeGenerator:
         b.branch(cond_bb)
 
         b.position_at_end(cond_bb)
+        # الكاشف (0.13.0): نص حُرّر مخزنه أثناء الحلقة خطأ «بعد التحرير» لا قراءة نفايات (design-memory-visibility 13)
+        self.check_str_live(str_val, node.iterable_expr)
+        b = self.builder
         at = b.gep(text, [b.load(pos)])
         b.cbranch(b.icmp_signed(">=", b.load(pos), size), after_bb, body_bb)
 
