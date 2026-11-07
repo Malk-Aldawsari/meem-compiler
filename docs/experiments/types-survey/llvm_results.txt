@@ -1,0 +1,58 @@
+# llvmlite، LLVM 22.1.0، x86_64-unknown-linux-gnu، المعالج skylake، O2
+
+=== 1. i128: الجمع والضرب والقسمة، والطباعة عبر نصفين
+  mul128: 6 تعليمة: movq	%rdx, %rcx ; movq	%rsi, %rax ; mulq	%rdi ; movq	%rax, (%rcx) ; movq	%rdx, 8(%rcx) ; retq
+  div128: 8 تعليمة: pushq	%rax ; movq	%rdi, %rax ; movq	%rsi, %rdi ; movq	%rax, %rsi ; xorl	%ecx, %ecx ; callq	__udivti3@PLT ; popq	%rcx ; retq
+  add_overflows: 4 تعليمة: addq	%rcx, %rsi ; adcq	%rdx, %rdi ; seto	%al ; retq
+  القسمة تستدعي: ['callq\t__udivti3@PLT']
+  (2^64-1)^2: عال 18446744073709551614 دان 1  (المتوقع 18446744073709551614 و1)
+  __udivti3 في عملية JIT قبل التحميل: غير موجود
+  حُمّل __udivti3 من libgcc_s.so.1، وأُعيدت الترجمة
+  (2^64 * 10 + 5) / 3 = 6148914691236517207  (المتوقع 6148914691236517207)
+  تجاوز i128 (MAX + 1): True، و(1 + 1): False
+
+=== 2. الصف: إرجاع هيكل مجهول بالقيمة {i64, i64} و{i64, i1} و{i64 x 4}
+  divmod: 4 تعليمة: movq	%rdi, %rax ; cqto ; idivq	%rsi ; retq
+  find: 13 تعليمة: testq	%rsi, %rsi ; je	.LBB1_4 ; xorl	%eax, %eax ; cmpq	%rdx, (%rdi,%rax,8) ; je	.LBB1_6 ; incq	%rax ; cmpq	%rax, %rsi ; jne	.LBB1_2 ; xorl	%eax, %eax ; xorl	%edx, %edx ; retq ; movb	$1, %dl ; retq
+  four: 9 تعليمة: movq	%rdi, %rax ; leaq	1(%rsi), %rcx ; leaq	2(%rsi), %rdx ; leaq	3(%rsi), %rdi ; movq	%rdi, 24(%rax) ; movq	%rdx, 16(%rax) ; movq	%rcx, 8(%rax) ; movq	%rsi, (%rax) ; retq
+  use_divmod: 6 تعليمة: movq	%rdi, %rax ; cqto ; idivq	%rsi ; imulq	$1000, %rax, %rax ; addq	%rdx, %rax ; retq
+  use_divmod(7, 2) = 3001  (المتوقع 3001)
+  use_four(10) = 13  (المتوقع 13)
+  divmod(-7, 2) مستدعاةً من C (ctypes، struct{int64,int64}): -3 -1  (المتوقع -3 -1)
+
+=== 3. حقول البتات: struct { uint8_t kind:3; uint8_t len:5; } قراءةً وكتابةً
+  get_len: 3 تعليمة: movl	%edi, %eax ; shrb	$3, %al ; retq
+  set_len: 4 تعليمة: andb	$7, %dil ; leal	(,%rsi,8), %eax ; orb	%dil, %al ; retq
+  set_len_checked: 9 تعليمة: cmpb	$32, %sil ; jae	.LBB2_2 ; andb	$7, %dil ; leal	(,%rsi,8), %eax ; orb	%dil, %al ; movb	%al, (%rdx) ; cmpb	$32, %sil ; setb	%al ; retq
+  تخطيط C (ctypes) للقيمة kind=5 len=17: 141، وIR المقترح: 141، ويقرأ len=17  (يطابق ABI لينكس x86-64)
+
+=== 4. الاتحاد: [8 x i8] بمحاذاة 8 يُقرأ i64 أو double، والموسوم {i32, [8 x i8]}
+  bits_of: 2 تعليمة: movq	%xmm0, %rax ; retq
+  area: 10 تعليمة: movl	(%rdi), %eax ; testl	%eax, %eax ; je	.LBB1_3 ; xorpd	%xmm0, %xmm0 ; cmpl	$1, %eax ; jne	.LBB1_4 ; movsd	4(%rdi), %xmm0 ; retq ; cvtsi2sdq	4(%rdi), %xmm0 ; retq
+  حجم الموسوم {i32, [8 x i8]}: 12 بايت (الوسم 4 + حشو 4 + الحمولة 8)
+  bits_of(1.0) = 4607182418800017408 (المتوقع 4607182418800017408، وهو ما أعطاه بديل ميم ب05)
+
+=== 5. المؤشر المبهم: نوعان مسمّيان لـ FILE* ومقبض آخر، والفرق عند الترجمة وحدها
+  open_close: 12 تعليمة: pushq	%rax ; movl	$.Lpath, %edi ; movl	$.Lmode, %esi ; callq	fopen@PLT ; testq	%rax, %rax ; je	.LBB0_1 ; movq	%rax, %rdi ; popq	%rax ; jmp	fclose@PLT ; movl	$-1, %eax ; popq	%rcx ; retq
+  open_close() = 0 (0: فُتح وأُغلق)
+  في LLVM 22 المؤشرات كلها «ptr» بلا نوع: المؤشر المبهم المسمّى فحص في المجمّع وحده، ولا أثر في IR ولا في الشيفرة
+
+=== 6. قيم أعضاء التعداد: switch على قيم متفرقة (200، 404، 500) مقابل المتتالية (0، 1، 2)
+  sparse: 14 تعليمة: cmpl	$500, %edi ; je	.LBB0_5 ; cmpl	$404, %edi ; je	.LBB0_4 ; movl	$1, %eax ; cmpl	$200, %edi ; jne	.LBB0_6 ; retq ; movl	$2, %eax ; retq ; movl	$3, %eax ; retq ; xorl	%eax, %eax ; retq
+  dense: 5 تعليمة: leal	1(%rdi), %ecx ; xorl	%eax, %eax ; cmpl	$3, %edi ; cmovbl	%ecx, %eax ; retq
+  valid_sparse: 9 تعليمة: movb	$1, %al ; cmpl	$200, %edi ; je	.LBB2_4 ; cmpl	$500, %edi ; je	.LBB2_4 ; cmpl	$404, %edi ; je	.LBB2_4 ; xorl	%eax, %eax ; retq
+
+=== 7. النوع الجديد: double مقابل {double} (غلاف هيكل) معاملاً وإرجاعاً
+  speed_raw: ['divsd\t%xmm1, %xmm0', 'retq']
+  speed_wrapped: ['divsd\t%xmm1, %xmm0', 'retq']
+  متطابقتان: True
+
+=== 8. هيكل C بالقيمة: div() ترجع div_t {int, int}، بتوقيع IR الساذج وبتوقيع ABI لينكس x86-64
+  باقي 17/5 بتوقيع ABI (i64 مجمَّع): 2، وبالتوقيع الساذج {i32, i32}: 0  (المتوقع 2)
+  (الساذج يقرأ الباقي من EDX، وC تضعه في النصف الأعلى من RAX: الهيكل بالقيمة يحتاج خفض ABI يكتبه المجمّع)
+
+=== 9. المتجه: <4 x float> جمعاً وضرباً نقطياً، مقابل أربعة حقول float
+  vadd: 2 تعليمة: addps	%xmm1, %xmm0 ; retq
+  vdot: 12 تعليمة: mulps	%xmm1, %xmm0 ; xorps	%xmm1, %xmm1 ; addss	%xmm0, %xmm1 ; movaps	%xmm0, %xmm2 ; shufps	$85, %xmm0, %xmm2 ; addss	%xmm1, %xmm2 ; movaps	%xmm0, %xmm1 ; unpckhpd	%xmm0, %xmm1 ; addss	%xmm2, %xmm1 ; shufps	$255, %xmm0, %xmm0 ; addss	%xmm1, %xmm0 ; retq
+  add4_scalar: 13 تعليمة: movss	(%rdi), %xmm0 ; movss	4(%rdi), %xmm1 ; movss	8(%rdi), %xmm2 ; movss	12(%rdi), %xmm3 ; addss	(%rsi), %xmm0 ; addss	4(%rsi), %xmm1 ; addss	8(%rsi), %xmm2 ; addss	12(%rsi), %xmm3 ; movss	%xmm0, (%rdx) ; movss	%xmm1, 4(%rdx) ; movss	%xmm2, 8(%rdx) ; movss	%xmm3, 12(%rdx) ; retq
+  (vdot بلا «reassoc» يجمع بالترتيب كما يكتبه C: أربع جمعات متتالية، لا تقليص متوازٍ)
