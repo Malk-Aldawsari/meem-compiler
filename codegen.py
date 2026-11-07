@@ -325,6 +325,7 @@ class CodeGenerator:
         self.module_key = None
         self._null_compare = False      # داخل مقارنة بلاشيء: لا فحص «بعد التحرير» (check_freed_container)
         self.temp_frames = []           # أطر المؤقتات التي تُعاد بعد مستهلكها (with_temps)
+        self._tbaa_marks = {}           # هوية مؤشر -> (المؤشر، اسم نوع TBAA)؛ انظر tbaa_apply
         self.module_tables = {}
         self.file_label = None
         # الرموز الخارجية المستدعاة: (اسم C، المكتبة) -> (عقدة التصريح، نص ملفها، اسم ملفها). تُفحص قبل التنفيذ
@@ -2528,6 +2529,9 @@ class CodeGenerator:
             unique_func_name = f"fn_{func_name}_{self.str_counter}"
 
             llvm_func = ir.Function(self.module, func_type, name=unique_func_name)
+            # دالة المستخدم لا تُصدَّر (اسمها مولَّد، ولا عقد يُستدعى به من خارج الوحدة): ربط داخلي يتيح للمحسّن
+            # التضمين والاستدعاء المباشر وحذف ما لا يُستدعى (0.13.0، analysis-0.9.1 القسم 4.4). ومؤشرها إلى C عنوان صالح
+            llvm_func.linkage = "internal"
 
             func_data["compiled_versions"][version_key] = {
                 "llvm_func": llvm_func,
@@ -3127,9 +3131,48 @@ class CodeGenerator:
             self.emit_bounds_check(idx_val, count, node)
             data_ptr = self.builder.load(p_data)
             elem_ptr = self.builder.gep(data_ptr, [idx_val])
+            # TBAA (0.13.0، analysis-0.9.1 القسم 4.4): كتابة عنصر كسر لا تغيّر رأس قائمة، فيُرفع الطول والمؤشر من الحلقة
+            self.tbaa_mark(p_count, "list.count")
+            self.tbaa_mark(p_data, "list.data")
+            if elem_type in lang_types.FLOAT_TYPES:
+                # عنصر كسر وحده: وسم الأعداد الصحيحة والمنطقي لم يُظهر كسباً مقيساً (الغربال 0.368 ← 0.377، docs/performance.md)
+                self.tbaa_mark(elem_ptr, "elem." + elem_type)
         else:
             raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم الفهرسة", node)
         return elem_ptr, elem_type
+
+    TBAA_TYPES = ("list.count", "list.data", "elem.float", "elem.f32")
+
+    def tbaa_mark(self, ptr, tag):
+        """موضع تُوسم به كل قراءة وكتابة عبره (tbaa_apply قبل طباعة الوحدة). ما لم يُوسم يبقى «قد يطابق كل شيء»."""
+        self._tbaa_marks[id(ptr)] = (ptr, tag)
+
+    def tbaa_apply(self):
+        """
+        بيانات TBAA بسيطة: جذر وأربعة أنواع متجاورة (طول القائمة، مؤشر بياناتها، عنصر كسر64، عنصر كسر32) لا يطابق
+        أحدها الآخر. تُوسم القراءة والكتابة التي مؤشرها موضع موسوم (index_slot)؛ ووقت التشغيل
+        والنسخ (memcpy) بلا وسم، فيبقى «قد يطابق كل شيء». عناصر القائمة الواحدة من نوع واحد، فلا يُقرأ موضع بنوعين.
+        """
+        if not self._tbaa_marks:
+            return
+        m = self.module
+        root = m.add_metadata([ir.MetaDataString(m, "meem tbaa")])
+        tags = {}
+        for name in self.TBAA_TYPES:
+            node = m.add_metadata([ir.MetaDataString(m, name), root, ir.Constant(I64, 0)])
+            tags[name] = m.add_metadata([node, node, ir.Constant(I64, 0)])
+        for fn in m.functions:
+            for block in fn.blocks:
+                for instr in block.instructions:
+                    if instr.opname == "load":
+                        ptr = instr.operands[0]
+                    elif instr.opname == "store":
+                        ptr = instr.operands[1]
+                    else:
+                        continue
+                    mark = self._tbaa_marks.get(id(ptr))
+                    if mark is not None and mark[0] is ptr:
+                        instr.set_metadata("tbaa", tags[mark[1]])
 
     def storage_base(self, crossing):
         """عنوان مخزن عناصر القائمة أو قيم القاموس الآن (يتغير إن كبرت الحاوية)."""
@@ -4223,6 +4266,10 @@ class CodeGenerator:
                     self.emit_bounds_check(idx_val, count, node)
                     data_ptr = self.builder.load(p_data_ptr)
                     elem_ptr = self.builder.gep(data_ptr, [idx_val])
+                    self.tbaa_mark(p_count, "list.count")       # كما في index_slot (tbaa_apply)
+                    self.tbaa_mark(p_data_ptr, "list.data")
+                    if elem_type in lang_types.FLOAT_TYPES:
+                        self.tbaa_mark(elem_ptr, "elem." + elem_type)
                 else:
                     raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم تعيين الفهرس", node)
                 self._unchecked = saved_unchecked
@@ -4667,6 +4714,7 @@ class CodeGenerator:
         """
         if triple:
             self.module.triple = triple
+        self.tbaa_apply()
         ir_text = str(self.module)
         if module_asm:
             # تجميع على مستوى الوحدة (نقطة البدء _start للربط بلا ملفات بدء من النظام)
