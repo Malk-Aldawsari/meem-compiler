@@ -1,0 +1,69 @@
+== mingw-w64-x86-64-dev
+     60 License: LGPL-2.1+
+      6 License: expat
+      5 License: GPL-3+
+      5 License: BSD-3-clause
+      5  modification, are permitted provided that the following conditions
+      4 License: LGPL-2+
+== gcc-mingw-w64-x86-64-posix-runtime
+     13 modification, are permitted provided that the following conditions
+     10 DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+     10 ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+      4 IMPLIED WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED
+      3 Redistribution and use in source and binary forms are permitted
+      2 modification, are permitted provided that the following conditions are
+== gcc-mingw-w64-base
+     13 modification, are permitted provided that the following conditions
+     10 DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+     10 ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+      4 IMPLIED WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED
+      3 Redistribution and use in source and binary forms are permitted
+      2 modification, are permitted provided that the following conditions are
+binutils-mingw-w64-x86-64
+gcc-mingw-w64-base
+gcc-mingw-w64-x86-64-posix
+gcc-mingw-w64-x86-64-posix-runtime
+mingw-w64-common
+mingw-w64-x86-64-dev
+BSD-2-clause-NetBSD <= Files: debian/*widl.1
+BSD-2-clause-NetBSD <= Files: mingw-w64-crt/misc/getopt.c
+BSD-3-clause <= Files: debian/*widl.1
+BSD-3-clause <= Files: mingw-w64-crt/profile/gmon.*
+BSD-3-clause <= Files: mingw-w64-crt/stdio/strtok_r.c
+BSD-3-clause <= Files: mingw-w64-headers/crt/profile.h
+BSD-3-clause <= Files: mingw-w64-libraries/winpthreads/src/libgcc/dll_math.c
+BSD-3-clause-Lockless <= Files: mingw-w64-libraries/winpthreads/include/pthread.h
+BSD-3-clause-MinGW-w64 <= Files: mingw-w64-headers/include/textstor.idl
+Cygwin <= Files: mingw-w64-crt/profile/gcrt0.c
+David-Gay <= Files: mingw-w64-crt/gdtoa/qnan.c
+GPL-2+ <= Files: debian/*
+GPL-2+ <= Files: debian/*widl.1
+GPL-2+ <= Files: debian/pkg-config-crosswrapper
+GPL-2+ <= Files: mingw-w64-headers/crt/stdarg.h
+GPL-3+ <= Files: debian/*widl.1
+GPL-3+ <= Files: mingw-w64-tools/gendef/*
+GPL-3+ <= Files: mingw-w64-tools/genidl/*
+GPL-3+ <= Files: mingw-w64-tools/genpeimg/*
+GPL-3+ <= Files: mingw-w64-tools/genstubdll/*
+ISC <= Files: debian/*widl.1
+Keith-Marshall <= Files: mingw-w64-crt/misc/basename.c
+LGPL-2+ <= Files: debian/*widl.1
+LGPL-2+ <= Files: mingw-w64-headers/include/dmodshow.idl
+LGPL-2+ <= Files: mingw-w64-libraries/winpthreads/tests_pthread/*
+LGPL-2+ <= Files: mingw-w64-tools/widl/src/port/port.c
+LGPL-2.1+ <= Files: debian/*widl.1
+LGPL-2.1+ <= Files: mingw-w64-headers/ddk/include/ddk/d3dhal.h
+LGPL-2.1+ <= Files: mingw-w64-headers/include/amaudio.h
+LGPL-2.1+ <= Files: mingw-w64-headers/include/amstream.idl
+
+/usr/share/doc/gcc-mingw-w64-x86-64-posix-runtime/copyright:112:Runtime Library Exception (included in this file):
+/usr/share/doc/gcc-mingw-w64-x86-64-posix-runtime/copyright:251:GCC RUNTIME LIBRARY EXCEPTION
+/usr/share/doc/gcc-mingw-w64-x86-64-posix-runtime/copyright:260:This GCC Runtime Library Exception ("Exception") is an additional
+ZPL-2.1 <= Files: *
+expat <= Files: mingw-w64-libraries/winpthreads/*
+7:License: ZPL-2.1
+183:License: public-domain
+337:License: public-domain-Vizzini
+746:License: public-domain
+923:License: public-domain
+925

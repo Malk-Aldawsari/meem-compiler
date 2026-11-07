@@ -1,0 +1,20 @@
+hello ld: نجح، 41984 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll libwinpthread-1.dll 
+hello ld-static: نجح، 70144 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll 
+hello lld: نجح، 41984 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll libwinpthread-1.dll 
+hello lld-static: نجح، 70144 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll 
+ارقام ld: نجح، 67584 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll libwinpthread-1.dll 
+ارقام ld-static: نجح، 95232 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll 
+ارقام lld: نجح، 67584 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll libwinpthread-1.dll 
+ارقام lld-static: نجح، 95232 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll 
+خطأ_تشغيل ld: نجح، 45568 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll libwinpthread-1.dll 
+خطأ_تشغيل ld-static: نجح، 74240 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll 
+خطأ_تشغيل lld: نجح، 45568 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll libwinpthread-1.dll 
+خطأ_تشغيل lld-static: نجح، 74240 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll 
+عودية ld: نجح، 42496 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll libwinpthread-1.dll 
+عودية ld-static: نجح، 70656 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll 
+عودية lld: نجح، 42496 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll libwinpthread-1.dll 
+عودية lld-static: نجح، 70656 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll 
+ملف ld: نجح، 63488 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll libwinpthread-1.dll 
+ملف ld-static: نجح، 91136 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll 
+ملف lld: نجح، 63488 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll libwinpthread-1.dll 
+ملف lld-static: نجح، 91136 بايت، PE32+ executable (console) x86-64 (stripped to external PDB)، يستورد: KERNEL32.dll msvcrt.dll 

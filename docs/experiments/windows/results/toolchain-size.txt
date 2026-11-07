@@ -1,0 +1,8 @@
+bash: line 1: xz: command not found
+المكتبات المستعملة (14 ملفاً + libucrt.a): 12344601 بايت، مضغوطة xz: 0 بايت
+bash: line 1: xz: command not found
+lld: /usr/lib/llvm-14/bin/lld 4765400 بايت، xz: 0
+libz.so.1 libz.so.1 libLLVM-14.so.1 libLLVM-14.so.1 libstdc++.so.6 libstdc++.so.6 libm.so.6 libm.so.6 libgcc_s.so.1 libgcc_s.so.1 libc.so.6 libc.so.6 libffi.so.8 libffi.so.8 libedit.so.2 libedit.so.2 libz3.so.4 libz3.so.4 libtinfo.so.6 libtinfo.so.6 libxml2.so.2 libxml2.so.2 libbsd.so.0 libbsd.so.0 libicuuc.so.72 libicuuc.so.72 liblzma.so.5 liblzma.so.5 libmd.so.0 libmd.so.0 libicudata.so.72 libicudata.so.72 
+/lib/x86_64-linux-gnu/libLLVM-14.so.1 109967296 بايت
+sysroot كامل: 88451179 بايت
+المكتبات المستعملة في الربط (14 ملفاً، بلا libucrt.a): 10181941 بايت، مضغوطة gzip -9: 3330444 بايت

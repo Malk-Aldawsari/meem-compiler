@@ -1,0 +1,7 @@
+size_long_double: 16
+size_wint: 2
+size_wchar: 2
+size_long: 4
+size_timespec: 16
+size_tm: 36
+dirent_d_name: 8

@@ -1,0 +1,9 @@
+apt=0
+Get:20 http://deb.debian.org/debian bookworm/main amd64 lld-14 amd64 1:14.0.6-12 [1192 kB]
+Get:21 http://deb.debian.org/debian bookworm/main amd64 lld amd64 1:14.0-55.7~deb12u1 [4804 B]
+Fetched 101 MB in 15min 35s (108 kB/s)
+x86_64-w64-mingw32-gcc-posix (GCC) 12-posix
+Debian LLD 14.0.6 (compatible with GNU linkers)
+gcc-mingw-w64-x86-64-posix 12.2.0-14+deb12u1+25.2+b1
+lld-14 1:14.0.6-12
+mingw-w64-x86-64-dev 10.0.0-3

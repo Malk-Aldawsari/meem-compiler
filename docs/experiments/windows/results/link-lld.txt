@@ -1,0 +1,27 @@
+== هل استُعمل lld؟
+d740e10ab55c4323
+d740e10ab55c4323
+collect2 version 12-posix
+/usr/bin/x86_64-w64-mingw32-ld -plugin /usr/lib/gcc/x86_64-w64-mingw32/12-posix/liblto_plugin.so -plugin-opt=/usr/lib/gcc/x86_64-w64-mingw32/12-posix/lto-wrapper -plugin-opt=-fresolution=/tmp/ccuckKu2.res -plugin-opt=-pass-through=-lmingw32 -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lgcc_eh -plugin-opt=-pass-through=-lmoldname -plugin-opt=-pass-through=-lmingwex -plugin-opt=-pass-through=-lmsvcrt -plugin-opt=-pass-through=-lkernel32 -plugin-opt=-pass-through=-lpthread -plugin-opt=-pass-through=-ladvapi32 -plugin-opt=-pass-through=-lshell32 -plugin-opt=-pass-through=-luser32 -plugin-opt=-pass-through=-lkernel32 -plugin-opt=-pass-through=-lmingw32 -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lgcc_eh -plugin-opt=-pass-through=-lmoldname -plugin-opt=-pass-through=-lmingwex -plugin-opt=-pass-through=-lmsvcrt -plugin-opt=-pass-through=-lkernel32 -m i386pep -Bdynamic -o /tmp/x.exe /usr/lib/gcc/x86_64-w64-mingw32/12-posix/../../../../x86_64-w64-mingw32/lib/crt2.o /usr/lib/gcc/x86_64-w64-mingw32/12-posix/crtbegin.o -L/usr/lib/gcc/x86_64-w64-mingw32/12-posix -L/usr/lib/gcc/x86_64-w64-mingw32/12-posix/../../../../x86_64-w64-mingw32/lib hello-x86_64-pc-windows-gnu.o /tmp/ccMdWv6P.o --version -lmingw32 -lgcc -lgcc_eh -lmoldname -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lgcc_eh -lmoldname -lmingwex -lmsvcrt -lkernel32 /usr/lib/gcc/x86_64-w64-mingw32/12-posix/crtend.o
+== ld.lld مباشرة بنمط mingw (i386pep)
+خروج: 0
+40960 بايت، PE32+ executable (console) x86-64، يستورد: KERNEL32.dll msvcrt.dll libwinpthread-1.dll 
+== كائن msvc بـ lld-link ومكتبات UCRT من mingw (بلا CRT مايكروسوفت)
+lld-link: error: could not open 'ucrt.lib': No such file or directory
+lld-link: error: could not open 'kernel32.lib': No such file or directory
+خروج: 1
+lld-link: error: <root>: undefined symbol: mainCRTStartup
+lld-link: error: undefined symbol: sigaltstack
+>>> referenced by hello-x86_64-pc-windows-msvc.o:(_meem_stack_guard)
+
+lld-link: error: undefined symbol: pthread_getattr_np
+>>> referenced by hello-x86_64-pc-windows-msvc.o:(_meem_stack_guard)
+
+lld-link: error: undefined symbol: __chkstk
+>>> referenced by hello-x86_64-pc-windows-msvc.o:(_meem_stack_guard)
+>>> referenced by hello-x86_64-pc-windows-msvc.o:(_meem_stack_guard)
+>>> referenced by hello-x86_64-pc-windows-msvc.o:(_meem_stack_guard)
+>>> referenced 3 more times
+
+lld-link: error: undefined symbol: sigaction
+خروج: 74

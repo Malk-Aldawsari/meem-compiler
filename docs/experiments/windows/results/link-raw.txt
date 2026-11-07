@@ -1,0 +1,21 @@
+== hello (gcc-posix، -pthread)
+      1 undefined reference to `pthread_getattr_np'
+      2 undefined reference to `sigaction'
+      1 undefined reference to `sigaltstack'
+      1 undefined reference to `stdout'
+خروج الرابط: 1
+== ارقام (gcc-posix، -pthread)
+      5 undefined reference to `dprintf'
+      1 undefined reference to `pthread_getattr_np'
+      2 undefined reference to `sigaction'
+      1 undefined reference to `sigaltstack'
+      1 undefined reference to `stdout'
+خروج الرابط: 1
+== ملف (gcc-posix، -pthread)
+      3 undefined reference to `__errno_location'
+     12 undefined reference to `dprintf'
+      1 undefined reference to `pthread_getattr_np'
+      2 undefined reference to `sigaction'
+      1 undefined reference to `sigaltstack'
+      1 undefined reference to `stdout'
+خروج الرابط: 1
