@@ -49,7 +49,7 @@ STATE_BYTES = 88
 ARENA_CHUNK_HEAD = 16           # كتلة الساحة: { التالية i8*، سعتها i64 } ثم ما يُحجز منها
 ARENA_FIRST_CHUNK = 512          # ساحة قصيرة العمر (لكل دورة) لا تصفّر أكثر مما تحتاج؛ الكتل تتضاعف
 ARENA_MAX_CHUNK = 1 << 26
-REPORT_MAX_SITES = 10           # مواضع الحجز التي يُفصَّل ما لم يُحرَّر منها في التقرير (الباقي سطر واحد)
+REPORT_MAX_SITES = 256          # مواضع الحجز التي يُفصَّل ما لم يُحرَّر منها (0.13.0: كلها عملياً؛ ما زاد سطر واحد)
 
 # رموز _meem_free و _meem_release
 FREE_OK, FREE_DOUBLE, FREE_WRONG_ALLOCATOR, FREE_DEAD, RELEASE_FORBIDDEN = 0, 1, 2, 3, 4
@@ -129,7 +129,7 @@ class AllocatorRuntime:
             signatures = {
                 "alloc_raw": (I8P, [I8P, I64]), "alloc": (I8P, [I8P, I64, I32, I8P]), "free_raw": (VOID, [I8P, I8P]),
                 "free": (I32, [I8P, I8P, I32, I8P]), "new": (I8P, [I64, I8P, I32, I8P]), "release": (I32, [I8P, I32, I8P]),
-                "report_one": (VOID, [I8P]), "report": (VOID, []),
+                "report_one": (VOID, [I8P]), "report": (I64, []),
             }
             ret, args = signatures[name]
             fn = self.fns[name] = self._fn(f"_meem_alloc_{name}", ret, args)
@@ -260,7 +260,8 @@ class AllocatorRuntime:
         b.store(line_at, h(2))
         b.store(I32(0), h(3))
         b.store(file_at, h(4))
-        b.store(ir.Constant(I8P, None), h(5))
+        # موضع النداء الجاري (0.13.0): سجل {سطر، ملف} لآخر نداء دالة مستخدم، في خانة ملف التحرير ما دامت الكتلة حية
+        b.store(b.load(cg.mem_call_site_global()), h(5))
         b.store(n, h(6))
         b.store(state_raw, h(7))
         b.store(b.load(field(b, state, 8)), h(8))
@@ -512,6 +513,7 @@ class AllocatorRuntime:
         files = b.alloca(ir.ArrayType(I8P, slots))
         counts = b.alloca(ir.ArrayType(I64, slots))
         sizes = b.alloca(ir.ArrayType(I64, slots))
+        calls = b.alloca(ir.ArrayType(I8P, slots))      # سجل موضع النداء (codegen.call_site_record) أو لاشيء
         used, rest_count, rest_bytes, cursor, k, best, repeated = (b.alloca(t) for t in
                                                                    (I64, I64, I64, I8P, I64, I64, I1))
         for var, init in ((used, I64(0)), (rest_count, I64(0)), (rest_bytes, I64(0)), (repeated, ir.Constant(I1, 0))):
@@ -535,15 +537,16 @@ class AllocatorRuntime:
         b.store(b.load(h(8)), cursor)
         b.cbranch(b.icmp_unsigned("==", b.load(h(0)), I64(cg.MEM_LIVE)), live_bb, cond_bb)
         b.position_at_end(live_bb)
-        line, file_name, size = b.load(h(2)), b.load(h(4)), b.load(h(6))
+        line, file_name, size, call = b.load(h(2)), b.load(h(4)), b.load(h(6)), b.load(h(5))
         b.store(I64(0), k)
         b.branch(find_bb)
         b.position_at_end(find_bb)
         b.cbranch(b.icmp_signed("<", b.load(k), b.load(used)), scan_bb, miss_bb)
         b.position_at_end(scan_bb)
         index = b.load(k)
-        same = b.and_(b.icmp_signed("==", b.load(at(lines, index)), line),
-                      b.icmp_unsigned("==", b.load(at(files, index)), file_name))
+        same = b.and_(b.and_(b.icmp_signed("==", b.load(at(lines, index)), line),
+                             b.icmp_unsigned("==", b.load(at(files, index)), file_name)),
+                      b.icmp_unsigned("==", b.load(at(calls, index)), call))
         b.store(b.add(index, I64(1)), k)
         b.cbranch(same, match_bb, find_bb)
         b.position_at_end(match_bb)
@@ -558,6 +561,7 @@ class AllocatorRuntime:
         fresh = b.load(used)
         b.store(line, at(lines, fresh))
         b.store(file_name, at(files, fresh))
+        b.store(call, at(calls, fresh))
         b.store(I64(1), at(counts, fresh))
         b.store(size, at(sizes, fresh))
         b.store(b.add(fresh, I64(1)), used)
@@ -596,7 +600,7 @@ class AllocatorRuntime:
         b.position_at_end(print_bb)
         chosen = b.load(best)
         self._print_site(b, fn, b.load(at(lines, chosen)), b.load(at(files, chosen)), b.load(at(counts, chosen)),
-                         b.load(at(sizes, chosen)))
+                         b.load(at(sizes, chosen)), b.load(at(calls, chosen)))
         b.store(I64(-1), at(sizes, chosen))
         b.branch(pick_bb)
         b.position_at_end(rest_bb)
@@ -616,19 +620,41 @@ class AllocatorRuntime:
         b.position_at_end(done_bb)
         b.ret_void()
 
-    def _print_site(self, b, fn, line, file_name, count, size):
-        """سطر موضع في التقرير: «سطر س: ن كتلة، ح بايت»، بعدد الكتل بصيغته العربية، ومع الملف إن كان."""
+    def _print_site(self, b, fn, line, file_name, count, size, call=None):
+        """
+        سطر موضع في التقرير: «سطر س: ن كتلة، ح بايت»، بعدد الكتل بصيغته العربية، ومع الملف إن كان؛ ومنذ 0.13.0 بموضع
+        النداء الذي حجز فيه إن كان الحجز داخل دالة مستخدم: «سطر 3 (نداء من سطر 14): ...».
+        """
         cg = self.cg
         text = lambda t: cg.string_pool.get_global_string_ptr(b, t)
         named_bb, bare_bb, counted_bb = (fn.append_basic_block(x) for x in ("site_named", "site_bare", "site_count"))
         b.cbranch(b.icmp_unsigned("==", file_name, ir.Constant(I8P, None)), bare_bb, named_bb)
         b.position_at_end(bare_bb)
-        cg.target.error_printf(cg, b, [text("  سطر %d: "), line])
+        cg.target.error_printf(cg, b, [text("  سطر %d"), line])
         b.branch(counted_bb)
         b.position_at_end(named_bb)
-        cg.target.error_printf(cg, b, [text("  %s، سطر %d: "), file_name, line])
+        cg.target.error_printf(cg, b, [text("  %s، سطر %d"), file_name, line])
         b.branch(counted_bb)
         b.position_at_end(counted_bb)
+        if call is not None:
+            via_bb, via_named, via_bare, after_bb = (fn.append_basic_block(x) for x in
+                                                     ("site_call", "call_named", "call_bare", "site_tail"))
+            b.cbranch(b.icmp_unsigned("==", call, ir.Constant(I8P, None)), after_bb, via_bb)
+            b.position_at_end(via_bb)
+            record = b.bitcast(call, cg.CALL_SITE.as_pointer())
+            call_line = b.load(b.gep(record, [I32(0), I32(0)]))
+            call_file = b.load(b.gep(record, [I32(0), I32(1)]))
+            # الملف يُذكر إن اختلف عن ملف الحجز (برنامج من عدة ملفات)
+            b.cbranch(b.or_(b.icmp_unsigned("==", call_file, ir.Constant(I8P, None)),
+                            b.icmp_unsigned("==", call_file, file_name)), via_bare, via_named)
+            b.position_at_end(via_bare)
+            cg.target.error_printf(cg, b, [text(" (نداء من سطر %d)"), call_line])
+            b.branch(after_bb)
+            b.position_at_end(via_named)
+            cg.target.error_printf(cg, b, [text(" (نداء من %s، سطر %d)"), call_file, call_line])
+            b.branch(after_bb)
+            b.position_at_end(after_bb)
+        cg.target.error_printf(cg, b, [text(": ")])
         self._print_blocks(b, fn, count, "، %lld بايت\n", [size])
 
     def _print_blocks(self, b, fn, count, tail, tail_args):
@@ -652,6 +678,8 @@ class AllocatorRuntime:
         """عند النهاية الطبيعية للبرنامج: تقرير كل مخصص في السجل لم يُعَد."""
         b = ir.IRBuilder(fn.append_basic_block("entry"))
         cursor = b.alloca(I8P)
+        total = b.alloca(I64)
+        b.store(I64(0), total)
         b.store(b.load(self.registry), cursor)
         cond_bb, body_bb, done_bb = (fn.append_basic_block(x) for x in ("cond", "body", "done"))
         b.branch(cond_bb)
@@ -671,10 +699,11 @@ class AllocatorRuntime:
             skip = b.or_(skip, b.or_(b.icmp_unsigned("!=", kind, I64(KIND_DETECTOR)), is_default))
         b.cbranch(skip, cond_bb, report_bb)
         b.position_at_end(report_bb)
+        b.store(b.add(b.load(total), b.load(field(b, state, 5))), total)
         b.call(self.function("report_one"), [current])
         b.branch(cond_bb)
         b.position_at_end(done_bb)
-        b.ret_void()
+        b.ret(b.load(total))      # الكتل الحية فيما بُلّغ عنه (--debug-mem=fail)
 
     # ------------------------------------------------------------ ما يولّده المولّد عند الاستعمال
     def require_live(self, allocator, node, what):

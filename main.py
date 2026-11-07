@@ -131,8 +131,9 @@ OPTIONS = (
      "description": "محتوى الملف المستورَد «مسار» يُقرأ من «ملف» (نسخة لم تُحفظ بعد)"},
     {"name": "--strict", "value": None, "scope": "run", "since": None,
      "description": "كل تحذير خطأ يمنع التنفيذ (عدا التحذيرات الاستشارية)"},
-    {"name": "--debug-mem", "value": None, "scope": "run", "since": None,
-     "description": "الكاشف وتقرير بما لم يُحرَّر عند النهاية (الكاشف وحده افتراضي في التشغيل المباشر منذ 0.10.0)"},
+    {"name": "--debug-mem", "value": "fail", "optional": True, "scope": "run", "since": None,
+     "description": "الكاشف وتقرير بما لم يُحرَّر عند النهاية (الكاشف وحده افتراضي في التشغيل المباشر منذ 0.10.0)؛ "
+                    "و--debug-mem=fail (منذ 0.13.0): ما بقي عند الخروج يُفشل التشغيل برمز 4"},
     {"name": "--release", "value": None, "scope": "run", "since": "0.10.0",
      "description": "بلا كاشف الذاكرة: أسرع وأخف، والاستعمال بعد التحرير سلوك غير معرَّف (الافتراضي مع build)"},
     {"name": "--fast", "value": None, "scope": "run", "since": "0.12.0",
@@ -596,7 +597,7 @@ BUILD_JSON_VERSION = 1
 
 
 def build_program(program, code_text, source_file, values, args, check_overflow, debug_mem, line_buffered,
-                  mem_report=False):
+                  mem_report=False, mem_fail=False):
     """
     meem build: ملف كائني ثم ربط. يرجع وصف النتيجة (للخرج النصي و JSON). الأخطاء CompilerError كغيرها.
     """
@@ -617,6 +618,7 @@ def build_program(program, code_text, source_file, values, args, check_overflow,
     ir_path = (values.get("--emit-ir") or [None])[0]
 
     codegen = CodeGenerator(code_text, check_overflow=check_overflow, debug_mem=debug_mem, mem_report=mem_report,
+                            mem_fail=mem_fail,
                             entry_name="meem_program")
 
     def decide(libraries):
@@ -677,6 +679,11 @@ def run():
             print(f"خطأ: {mode} لا يجتمع مع --debug أو --debug-mem\nللمساعدة:  {PROGRAM} --help", file=sys.stderr)
             sys.exit(EXIT_USAGE)
     mem_report = "--debug-mem" in args
+    mem_value = (values.get("--debug-mem") or [None])[0]
+    if mem_value not in (None, "fail"):
+        print(f"خطأ: --debug-mem لا يأخذ إلا fail (وُجد '{mem_value}')\nللمساعدة:  {PROGRAM} --help", file=sys.stderr)
+        sys.exit(EXIT_USAGE)
+    mem_fail = mem_value == "fail"
     debug_mem = mem_report or debug or (not building and "--release" not in args and not fast)
     allow_ffi = "--no-ffi" not in args
     allow_unsafe = "--no-unsafe" not in args
@@ -803,7 +810,7 @@ def run():
         if building:
             # 4 (بناء). ملف كائني ثم ربط في ملف تنفيذي مستقل
             built = build_program(program, code_text, source_file, values, args, check_overflow, debug_mem,
-                                  line_buffered, mem_report)
+                                  line_buffered, mem_report, mem_fail)
             if as_json:
                 imports, files = program.describe_imports()
                 result = diagnostics_json(source_file, [], warnings, imports, files)
@@ -812,7 +819,8 @@ def run():
             sys.exit(EXIT_OK)
 
         # 4. توليد كود LLVM IR وتنفيذه
-        codegen = CodeGenerator(code_text, check_overflow=check_overflow, debug_mem=debug_mem, mem_report=mem_report)
+        codegen = CodeGenerator(code_text, check_overflow=check_overflow, debug_mem=debug_mem, mem_report=mem_report,
+                                mem_fail=mem_fail)
         ir_path = None
         if emit_ir:
             ir_path, moved = ir_output_path(source_file, (values.get("--emit-ir") or [None])[0])

@@ -45,6 +45,7 @@ from .message_ids import runtime_id
 from .lang_types import is_dict_key, type_to_arabic, is_pointer, struct_display, is_sized, value_type, widens, is_slice
 from .lang_types import is_fallible
 from . import lang_types
+from . import memory_policy
 from .builtin_funcs import resolve_builtin, is_range_call, BUILTINS
 from .runtime_lib import (
     RUNTIME_BUILDERS, FLOAT_TEXT_SIZE, PARSE_INVALID, PARSE_OVERFLOW, build_copy_fn, emit_new_list,
@@ -286,7 +287,7 @@ def run_with_big_stack(cfunc):
 
 class CodeGenerator:
     def __init__(self, source_code: str = "", check_overflow: bool = True, debug_mem: bool = False,
-                 entry_name: str = "main", mem_report: bool = False):
+                 entry_name: str = "main", mem_report: bool = False, mem_fail: bool = False):
         # entry_name: اسم دالة البرنامج في الوحدة المولَّدة. التشغيل المباشر يستدعيها هي (main)؛ والبناء إلى ملف
         # تنفيذي يسمّيها باسم آخر ويولّد main حولها (emit_startup).
         # --debug-mem: كل خانة جديد() تحمل رأساً مخفياً (حالتها وموضع إنشائها وتحريرها) ولا تُعاد ذاكرتها
@@ -294,6 +295,7 @@ class CodeGenerator:
         self.debug_mem = debug_mem
         # التقرير عند النهاية (ما لم يُحرَّر) مع --debug-mem وحده؛ والكاشف بلا تقرير افتراضي في التشغيل المباشر (0.10.0)
         self.mem_report = mem_report and debug_mem
+        self.mem_fail = mem_fail and self.mem_report       # --debug-mem=fail (memory_policy.DEBUG_MEM_FAIL_EXIT)
         self._mem_sites = {}            # (سطر جديد، نوع المؤشر) -> عدّاد الخانات الحية من هذا الموضع
         self._mem_total = None
         self._allocators = None         # allocators.AllocatorRuntime عند أول استعمال لمخصص
@@ -527,6 +529,23 @@ class CodeGenerator:
                 and self.module_key != self.program.main.key)
 
     USER_SITE = ir.LiteralStructType([I32, I32, I8P, I8P])      # { السطر، العمود، الملف، نص السطر }
+    CALL_SITE = ir.LiteralStructType([I32, I8P])                # { السطر، الملف }: موضع نداء دالة مستخدم (الكاشف)
+
+    def mem_call_site_global(self):
+        """الكاشف (0.13.0): سجل موضع نداء دالة المستخدم الجاري؛ تحفظه الكتلة عند حجزها فيذكره التقرير."""
+        return self.thread_state("_mem_call_site", I8P)
+
+    def call_site_record(self, node):
+        line = getattr(node, "line", 0)
+        key = ("call", line, self.module_key if self.file_label is not None else None)
+        record = self._user_site_records.get(key)
+        if record is None:
+            record = ir.GlobalVariable(self.module, self.CALL_SITE, name=self.module.get_unique_name("_call"))
+            record.linkage = "internal"
+            record.global_constant = True
+            record.initializer = ir.Constant(self.CALL_SITE, [I32(line), self.file_ptr()])
+            self._user_site_records[key] = record
+        return self.builder.bitcast(record, I8P)
 
     def user_site_global(self):
         """مؤشر إلى سجل موضع آخر استدعاء من الملف الرئيسي لدالة في ملف آخر (فارغ قبل أول استدعاء)."""
@@ -1495,7 +1514,7 @@ class CodeGenerator:
     # إلى thread_local في الملف المبني و pthread_getspecific في التشغيل المباشر (6.2) في هذه الدالة وحدها.
     THREAD_STATE = ("_user_site", "_rc_line", "_rc_file", "_copy_depth", "_copy_line", "_copy_col", "_copy_src",
                     "_copy_file", "_print_stack", "_meem_error_ring", "_meem_error_next", "_meem_random_state",
-                    "_meem_random_seeded", "_meem_stack_low")
+                    "_meem_random_seeded", "_meem_stack_low", "_mem_call_site")
 
     def thread_state(self, name, ty, initializer=None):
         """متغير من حالة وقت التشغيل (THREAD_STATE) يُصنع عند أول طلب، بقيمة أولى صفرية إن لم تُعطَ."""
@@ -2291,7 +2310,28 @@ class CodeGenerator:
         # لا عدّاد لعمق العودية: امتلاء المكدس يلتقطه حارس المكدس (target_os.build_stack_guard). والنداء
         # «notail»: التحسين لا يحوّل العودية الذيلية حلقة، فالعودية بلا توقف خطأ تشغيل في كل وضع، لا حلقة لا تنتهي
         self.record_user_site(node, func_data.get("module"))
-        return self.call_value(llvm_func, arg_vals, ret_type)
+        if not (self.debug_mem and node is not None and not self.in_std_module()):
+            return self.call_value(llvm_func, arg_vals, ret_type)
+        # الكاشف (0.13.0): جمل الدالة تكتب سطرها في «سطر الجملة الجارية»، فيُعاد سطر المستدعي بعد رجوعها (كان ما يُحجز
+        # بعد النداء في الجملة نفسها، كنمو قائمة في اضف(ق, ف(...))، يُنسب إلى آخر سطر في الدالة). ومع التقرير: ما يُحجز
+        # داخلها يحفظ موضع هذا النداء، ويُعاد السابق بعده (النداءات المتداخلة)
+        b = self.builder
+        g = self.rc_debug_globals()
+        saved_line, saved_file = b.load(g["line"]), b.load(g["file"])
+        callee_module = func_data.get("module")
+        callee_std = self.program is not None and any(m.key == callee_module and m.is_std for m in self.program.modules)
+        # دالة قياسية: ما تحجزه يُنسب أصلاً إلى سطر المستخدم الذي استدعاها (site)، فلا سطر نداء معه
+        site = self.mem_call_site_global() if self.mem_report and not callee_std else None
+        if site is not None:
+            saved_site = b.load(site)
+            b.store(self.call_site_record(node), site)
+        result = self.call_value(llvm_func, arg_vals, ret_type)
+        b = self.builder
+        b.store(saved_line, g["line"])
+        b.store(saved_file, g["file"])
+        if site is not None:
+            b.store(saved_site, site)
+        return result
 
     # ---------------------------------------------------------------- الأخطاء (docs/errors-design.md)
     def error_name_fn(self):
@@ -2859,6 +2899,7 @@ class CodeGenerator:
             b.position_at_end(next_bb)
         b.branch(done_bb)
         b.position_at_end(done_bb)
+        return total_live               # الخانات الباقية (--debug-mem=fail)
 
     def deref_slot(self, call):
         """محتوى(مؤشر) كموضع: (عنوان الخانة، نوع ما فيها)، بعد فحص الفراغ."""
@@ -4571,11 +4612,23 @@ class CodeGenerator:
                 self.shadow_write()     # يُكتب التقرير ولو أوقف خطأٌ التوليد (الاختلاف قد يكون سببه)
 
         if not self.builder.block.is_terminated:
+            remaining = I64(0)
             if self.mem_report:
-                self.emit_mem_report()
+                remaining = self.emit_mem_report() or I64(0)
             if self._allocators is not None:
                 self.target.flush_output(self, self.builder)
-                self.builder.call(self._allocators.function("report"), [])
+                left = self.builder.call(self._allocators.function("report"), [])
+                remaining = self.builder.add(remaining, left)
+            if self.mem_fail:
+                # --debug-mem=fail (0.13.0، الدرجة 3): كتلة أو خانة باقية عند الخروج تُفشل التشغيل برمز خاص
+                b = self.builder
+                fail_bb, ok_bb = self.current_func.append_basic_block("mem_fail"), self.current_func.append_basic_block("mem_ok")
+                b.cbranch(b.icmp_signed(">", remaining, I64(0)), fail_bb, ok_bb)
+                b.position_at_end(fail_bb)
+                self.target.error_printf(self, b, [self.string_pool.get_global_string_ptr(
+                    b, "[ذاكرة] --debug-mem=fail: بقي %lld عند الخروج لم يُحرَّر، فالتشغيل فاشل\n"), remaining])
+                b.ret(I32(memory_policy.DEBUG_MEM_FAIL_EXIT))
+                b.position_at_end(ok_bb)
             self.builder.ret(I32(0))
         # أول ما تفعله دالة البرنامج، في خيطها: حارس المكدس
         self.alloca_builder.call(self.target.build_stack_guard(self), [])
