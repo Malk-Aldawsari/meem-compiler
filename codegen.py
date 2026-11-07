@@ -351,6 +351,7 @@ class CodeGenerator:
         self.yield_targets = []         # كتل «والا خ:» الجارية التي يُنتظر منها قيمة: (الموضع، النوع، العمق، كتلة الدمج)
         self.current_ret_type = None
         self.current_node = None
+        self._statement_line = 0        # الكاشف: سطر الجملة الجارية كما كتبته execute_statement (0: لم تكتب)
         self.dict_helpers = {}
         self._unchecked = False         # داخل بلا_فحص: فهرسة الشريحة بلا فحص حدود
         self._program_args = None       # (عدد الوسائط، مصفوفتها) إن استعملها البرنامج
@@ -2311,25 +2312,33 @@ class CodeGenerator:
         # لا عدّاد لعمق العودية: امتلاء المكدس يلتقطه حارس المكدس (target_os.build_stack_guard). والنداء
         # «notail»: التحسين لا يحوّل العودية الذيلية حلقة، فالعودية بلا توقف خطأ تشغيل في كل وضع، لا حلقة لا تنتهي
         self.record_user_site(node, func_data.get("module"))
-        if not (self.debug_mem and node is not None and not self.in_std_module()):
+        if not (self.mem_report and node is not None and not self.in_std_module()):
             return self.call_value(llvm_func, arg_vals, ret_type)
-        # الكاشف (0.13.0): جمل الدالة تكتب سطرها في «سطر الجملة الجارية»، فيُعاد سطر المستدعي بعد رجوعها (كان ما يُحجز
-        # بعد النداء في الجملة نفسها، كنمو قائمة في اضف(ق, ف(...))، يُنسب إلى آخر سطر في الدالة). ومع التقرير: ما يُحجز
-        # داخلها يحفظ موضع هذا النداء، ويُعاد السابق بعده (النداءات المتداخلة)
+        # تقرير الكاشف (--debug-mem، 0.13.0): جمل الدالة تكتب سطرها في «سطر الجملة الجارية»، فيُعاد سطر المستدعي بعد
+        # رجوعها (كان ما يُحجز بعد النداء في الجملة نفسها، كنمو قائمة في اضف(ق, ف(...))، يُنسب إلى آخر سطر في الدالة)،
+        # وما يُحجز داخلها يحفظ موضع هذا النداء، ويُعاد السابق بعده (النداءات المتداخلة). مع التقرير وحده: الكاشف
+        # افتراضي في التشغيل المباشر، والإعادة حول كل نداء أبطأته للعودية الكثيفة (fib(40) 1.5 ← 2.3 ث)
         b = self.builder
         g = self.rc_debug_globals()
-        saved_line, saved_file = b.load(g["line"]), b.load(g["file"])
+        # سطر المستدعي ثابت يُعرف عند الترجمة: سطر الجملة الجارية الذي كتبته هي نفسها (execute_statement)، فيُعاد بقيمته بلا قراءة
+        statement_line = self._statement_line
+        if statement_line:
+            saved_line = I32(statement_line)
+            saved_file = self.file_ptr() if self.file_label is not None else None
+        else:
+            saved_line, saved_file = b.load(g["line"]), b.load(g["file"])
         callee_module = func_data.get("module")
         callee_std = self.program is not None and any(m.key == callee_module and m.is_std for m in self.program.modules)
         # دالة قياسية: ما تحجزه يُنسب أصلاً إلى سطر المستخدم الذي استدعاها (site)، فلا سطر نداء معه
-        site = self.mem_call_site_global() if self.mem_report and not callee_std else None
+        site = None if callee_std else self.mem_call_site_global()
         if site is not None:
             saved_site = b.load(site)
             b.store(self.call_site_record(node), site)
         result = self.call_value(llvm_func, arg_vals, ret_type)
         b = self.builder
         b.store(saved_line, g["line"])
-        b.store(saved_file, g["file"])
+        if saved_file is not None:
+            b.store(saved_file, g["file"])
         if site is not None:
             b.store(saved_site, site)
         return result
@@ -3867,6 +3876,7 @@ class CodeGenerator:
 
     def execute_statement(self, node):
         prev = self.current_node
+        prev_line = self._statement_line
         self.current_node = node
         try:
             if self.debug_mem and getattr(node, "line", 0) and not self.in_std_module():
@@ -3876,6 +3886,7 @@ class CodeGenerator:
                 self.builder.store(I32(node.line), g["line"])
                 if self.file_label is not None:
                     self.builder.store(self.file_ptr(), g["file"])
+                self._statement_line = node.line
             return self._execute_statement(node)
         except CompilerError:
             raise
@@ -3883,6 +3894,7 @@ class CodeGenerator:
             raise self.wrap_internal_error(e, node) from e
         finally:
             self.current_node = prev
+            self._statement_line = prev_line
 
     def push_loop(self, continue_bb, break_bb):
         self.loop_stack.append((continue_bb, break_bb))
