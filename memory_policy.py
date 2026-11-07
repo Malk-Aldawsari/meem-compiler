@@ -1,0 +1,35 @@
+# my_compiler/memory_policy.py
+"""
+شدّة درجات الذاكرة (docs/design-memory-visibility.md، قرارات المالك 2026-11-07) في موضع واحد: التبديل بين التحذير والخطأ هنا
+وحده، والمحلل (memory_check.py) والأدوات تقرأ منه.
+
+    "warning"  تحذير لا يوقف التجميع
+    "error"    خطأ ترجمة يوقفه
+
+strict_promotes: هل يرفعه --strict إلى خطأ كبقية التحذيرات (False: استشاري، يبقى تحذيراً مع --strict).
+"""
+
+LEVELS = {
+    # (أ) ما لا يثبت المجمّع تحريره: محلي يُحرَّر في بعض المسارات، أو يُعاد إسناده في حلقة في المستوى الأعلى، أو حاوية
+    # يعيد حرر رأسها ويترك أجزاءها. يحلّ محل E0270 (قرار المالك 3)
+    "E0471": {"severity": "warning", "strict_promotes": False},
+    # ومن الدرجة نفسها: حرر على قائمة من تقسيم يعيد رأسها وتبقى أجزاؤها
+    "E0473": {"severity": "warning", "strict_promotes": False},
+    # الدرجة (1): التسريب المؤكد، حجز محلي في دالة لا يهرب ولا يُذكر في أي تحرير. تحذير في 0.13.0، وخطأ في 0.14.0 بعد
+    # قياسه على كل البرامج المرجعية وأمثلة الكتاب (قرار المالك 4)
+    "E0472": {"severity": "warning", "strict_promotes": False},
+}
+
+# الدرجة (2) --strict-memory: مؤجلة إلى 0.16 (قرار المالك 5)؛ لا خيار لها في 0.13.0
+STRICT_MEMORY = None
+
+# الدرجة (3) --debug-mem=fail: رمز خروج البرنامج إن بقيت كتل عند الخروج (قرار المالك 9)
+DEBUG_MEM_FAIL_EXIT = 4
+
+
+def severity(message_id):
+    return LEVELS[message_id]["severity"]
+
+
+def strict_promotes(message_id):
+    return LEVELS[message_id]["strict_promotes"]

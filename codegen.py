@@ -735,6 +735,12 @@ class CodeGenerator:
         if isinstance(node, (ListNode, DictNode)):
             t = getattr(node, "sem_type", None)
             return "shallow" if isinstance(t, tuple) and t[0] in ("list", "dict") else None
+        if isinstance(node, FuncCallNode) and getattr(node, "sem_returns_fresh", False):
+            # دالة ترجع حجزاً جديداً دائماً (ملخصها، memory_check): النص بمخزنه، والحاوية وحدها
+            t = getattr(node, "sem_type", None)
+            if t == "str":
+                return "str"
+            return "shallow" if isinstance(t, tuple) and t[0] in ("list", "dict") else None
         if not isinstance(node, FuncCallNode) or node.qualifier is not None or not node.args:
             return None
         builtin = resolve_builtin(node.name, self.symbol_table)
@@ -760,13 +766,17 @@ class CodeGenerator:
             return self.TEMP_LIST_BUILDERS[name]
         return None
 
-    def with_temps(self, children, consumer, emit):
-        """يولّد المستهلك (emit) ثم يعيد كل حجز جديد بلا اسم كان وسيطاً مباشراً له (انظر TEMP_CONSUMERS)."""
+    def with_temps(self, children, consumer, emit, shallow=False):
+        """
+        يولّد المستهلك (emit) ثم يعيد كل حجز جديد بلا اسم كان وسيطاً مباشراً له (انظر TEMP_CONSUMERS). shallow: الحاوية
+        وحدها (مستهلك قد يخزّن عناصرها: دالة مستخدم).
+        """
         marked = [c for c in children if c is not None and self.temp_kind(c) is not None]
         if not marked:
             return emit()
         for child in marked:
-            child.free_after_use = self.temp_kind(child)
+            kind = self.temp_kind(child)
+            child.free_after_use = "shallow" if shallow and kind == "deep_str" else kind
         self.temp_frames.append([])
         try:
             result = emit()
@@ -3350,6 +3360,11 @@ class CodeGenerator:
                 return struct_ptr, struct_type_info
 
             elif self.symbol_table.contains_function(name):
+                temp_args = getattr(node, "sem_temp_args", ())
+                if temp_args:
+                    # وسيط لا تحتفظ به الدالة (ملخصها، memory_check): مؤقته يُعاد بعد النداء، سطحياً (قد تخزّن عناصره)
+                    return self.with_temps([node.args[i] for i in temp_args], node, lambda: self.call_function(node),
+                                           shallow=True)
                 return self.call_function(node)
 
             indirect = getattr(node, "sem_indirect", None)

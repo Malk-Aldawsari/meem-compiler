@@ -541,7 +541,6 @@ def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, ov
         analyzer.allow_unsafe = allow_unsafe
         analyzer.no_default_flag = no_default
         analyzer.allow_system = allow_system
-        analyzer.advise_loop_temps = strict     # التخفيف أ: تحذير استشاري مع --strict وحده
         errors, warnings = analyzer.analyze_program(program)
     except CompilationFailed as e:
         errors, warnings = e.errors, e.warnings
@@ -790,7 +789,6 @@ def run():
         analyzer.allow_unsafe = allow_unsafe
         analyzer.no_default_flag = no_default
         analyzer.allow_system = allow_system
-        analyzer.advise_loop_temps = strict     # التخفيف أ: تحذير استشاري مع --strict وحده
         # التشغيل يفحص الملف الرئيسي كاملاً والمستدعى فقط من الوحدات المستوردة؛ --check يفحص كل شيء
         analyzer.check_unused_in_imports = False
         errors, warnings = analyzer.analyze_program(program)

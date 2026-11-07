@@ -170,7 +170,6 @@ class SemanticAnalyzer:
         self.error_sources = {}         # اسم الدالة → {(الصنف، البيانات، القيد): موضعه}
         self.error_switches = []        # (حالات، المصدر، القيد، الوصف، الوحدة)
         self.error_bindings = [{}]      # «خ» في والا خ: → (المصدر، القيد)
-        self.advise_loop_temps = False  # --strict: تحذير استشاري لنص يُبنى في حلقة ولا يُحرَّر (التخفيف أ، docs/v1-readiness.md)
         self.unsafe_depth = 0           # > 0 داخل كتلة خطر أو جسم دالة خطر
         self.unsafe_sites = {"block": set(), "function": set()}     # مواضعها في برنامج المستخدم (للخلاصة)
         self.element_context = 0        # > 0 أثناء حلّ نوع العنصر في مؤشر[...] و شريحة[...] (تُقبل أنواع الحجم الثابت)
@@ -346,6 +345,11 @@ class SemanticAnalyzer:
                 self.enter_module(module.key)
                 self.current_scope = self.main_scope
                 self.analyze_block(module.nodes)
+        if not self.errors:
+            # تحليلة الهروب الواحدة: ملخص لكل دالة، وتحذيرا الذاكرة E0471 وE0472 (0.13.0، memory_check.py)، قبل فحص
+            # الدوال غير المستدعاة (ما لا يُستدعى لا يسرّب)
+            from .memory_check import MemoryCheck
+            MemoryCheck(self).run(program, nodes if program is None else None)
         self.finalize()
         self.check_error_sets()
         if program is not None:
@@ -2272,7 +2276,6 @@ class SemanticAnalyzer:
             self.pop_narrowing()
             self.loop_depth -= 1
             self.in_loop = old_in_loop
-        self.check_loop_temps(node.body)
         # الجسم قد لا يُنفَّذ ولا مرة، إلا في «طالما صواب» التي لا يُخرَج منها إلا من داخل الجسم
         always_enters = isinstance(node.condition, BoolNode) and node.condition.value is True
         if not always_enters:
@@ -2327,79 +2330,9 @@ class SemanticAnalyzer:
         finally:
             self.loop_depth -= 1
             self.in_loop = old_in_loop
-        self.check_loop_temps(node.body)
         # الحلقة قد لا تدور ولا مرة: ما أُسند داخلها (ومتغيرها نفسه) غير مضمون بعدها
         self.assigned = before
         return None
-
-    # المدمجات التي تبني نصاً جديداً من المخصص (الافتراضي إن لم يُمرَّر غيره)
-    LOOP_TEXT_BUILDERS = frozenset({"نص", "دمج_نصوص", "قص", "استبدال", "حروف_كبيرة", "حروف_صغيرة"})
-    # ما يُستعمل فيه النص فلا يحتفظ به (كالتحرير الآلي في codegen.TEMP_CONSUMERS)
-    LOOP_TEXT_READERS = frozenset({"اطبع", "طول", "يحوي", "بحث", "يبدأ_بـ", "ينتهي_بـ", "حلل"})
-
-    def check_loop_temps(self, body):
-        """
-        التخفيف أ (مع --strict، استشاري): متغير يُسند إليه نص جديد من الافتراضي في كل دورة، ولا يُحرَّر في الحلقة، ولا يُستعمل
-        إلا فيما لا يحتفظ به (اطبع، طول، مقارنة، جزء من دمج): كل دورة تترك نصاً حتى الخروج. ما عدا ذلك (يُضاف إلى قائمة،
-        يُمرَّر إلى دالة، يُرجَع، يُبنى بمخصص صريح، أو يُلحق بنفسه) لا يُحذَّر منه: قد يكون مقصوداً.
-        """
-        if not self.advise_loop_temps or self.in_std_module():
-            return
-        built, freed, escapes = {}, set(), set()
-
-        def builds_text(expr, name):
-            if isinstance(expr, BinaryOpNode) and expr.op == "+" and getattr(expr, "sem_type", None) == "str":
-                parts, stack = [], [expr]
-                while stack:
-                    e = stack.pop()
-                    if isinstance(e, BinaryOpNode) and e.op == "+":
-                        stack += [e.left, e.right]
-                    else:
-                        parts.append(e)
-                if all(isinstance(p, StringNode) for p in parts):
-                    return False            # يُطوى ثابتاً بلا حجز
-                return not any(isinstance(p, VarNode) and p.name == name for p in parts)   # الإلحاق بالنفس يُستثنى
-            return (isinstance(expr, FuncCallNode) and expr.qualifier is None and expr.name in self.LOOP_TEXT_BUILDERS
-                    and not getattr(expr, "sem_allocator_last", False)
-                    and resolve_builtin(expr.name, self.current_scope) is not None)
-
-        def uses(node, parent):
-            if isinstance(node, VarNode):
-                reader = (isinstance(parent, FuncCallNode) and parent.name in self.LOOP_TEXT_READERS) or (
-                    isinstance(parent, BinaryOpNode) and parent.op in ("+", "==", "!=", "<", ">", "<=", ">="))
-                if not reader:
-                    escapes.add(node.name)
-                return
-            if isinstance(node, FuncCallNode) and node.name == "حرر" and node.args and isinstance(node.args[0], VarNode):
-                freed.add(node.args[0].name)
-                return
-            if isinstance(node, DeferNode):
-                uses(node.stmt, node)
-                return
-            if isinstance(node, (FuncDefNode, StructDefNode)):
-                return
-            if isinstance(node, AssignNode):
-                if node.expected_type is None and builds_text(node.value_expr, node.var_name) \
-                        and getattr(node, "sem_var_type", None) == "str":
-                    built.setdefault(node.var_name, node)
-                uses(node.value_expr, node)
-                return
-            for value in vars(node).values() if isinstance(node, ASTNode) else ():
-                for item in (value if isinstance(value, (list, tuple)) else [value]):
-                    if isinstance(item, ASTNode) and not isinstance(item, TypeExpr):
-                        uses(item, node)
-
-        for statement in body:
-            uses(statement, None)
-        for name, node in built.items():
-            if name in freed or name in escapes or getattr(node, "loop_temp_warned", False):
-                continue
-            node.loop_temp_warned = True        # الحلقة الخارجية تحوي جسم الداخلية: تحذير واحد للجملة
-            self.warn(f"النص '{name}' يُبنى في كل دورة من المخصص الافتراضي ولا يُحرَّر: يبقى كله حتى خروج البرنامج", node,
-                      hint=f"إن لم تحتج قيمته بعد الدورة فاكتب بعد بنائه:  خاتمه حرر({name})؛ وإن احتجت آخر قيمة فحرّر "
-                           f"السابقة قبل استبدالها، أو ابنه في ساحة للحلقة.",
-                      length=len(name))
-            self.warnings[-1].advisory = True
 
     def check_loop_variable(self, node, elem_type):
         """متغير الحلقة لا يتجاوز ثابتاً ولا يغيّر نوع متغير موجود في النطاق نفسه."""

@@ -1361,7 +1361,6 @@
 | `E0267` | القيمة … مكررة في 'حالات' | 0 | `semantic_analyzer.py (visit_SwitchNode)` | — |
 | `E0268` | المتغير '…' قد يُستخدم هنا قبل إسناد قيمة له | 0 | `semantic_analyzer.py (check_assigned)` | `tests/programs/امان/غير_مهيأ_قائمة.م` |
 | `E0269` | المفتاح … مكرر في القاموس | 0 | `semantic_analyzer.py (dict_literal)` | — |
-| `E0270` | النص '…' يُبنى في كل دورة من المخصص الافتراضي ولا يُحرَّر: يبقى كله حتى خروج البرنامج | 0 | `semantic_analyzer.py (check_loop_temps)` | `tests/programs/ذاكرة/نصوص.م` |
 | `E0271` | تعريف … '…' هنا يحجب '…' المستورد من '…' | 0 | `modules.py (warn_shadowed_imports)` | `tests/programs/اخطاء/دلالي_رياضيات.م` |
 | `E0272` | نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر | 0 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
 | `E0273` | هذا الإسناد يُنشئ متغيراً محلياً يحجب المتغير العام '…' | 0 | `semantic_analyzer.py (warn_shadowed_global)` | `tests/programs/امان/ترتيب_اسناد_مركب.م` |
@@ -1370,6 +1369,9 @@
 | `E0276` | … '…' … الدالة المدمجة بالاسم نفسه | 0 | `semantic_analyzer.py (warn_builtin_name)` | `tests/programs/اخطاء/تحذير_اسم_محجوز.م` |
 | `E0400` | (في دالة لم تُستدعَ) … | 0 | `semantic_analyzer.py (demote_unused)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
 | `E0452` | 'حاله _' لا تصلها قيمة: كل أخطاء '…' مذكورة | 0 | `semantic_analyzer.py (check_error_sets)` | `tests/programs/اخطاء/سياق_الخطأ.م` |
+| `E0471` | لا دليل على تحرير … '…': … | 0 | `memory_check.py (check_body)` | `tests/programs/ذاكرة/تحذيرات_الذاكرة.م` |
+| `E0472` | … '…' يُحجز في كل … ولا يُحرَّر: … | 0 | `memory_check.py (check_body)` | `tests/programs/ذاكرة/تحذيرات_الذاكرة.م` |
+| `E0473` | 'حرر(…)' يعيد القائمة وحدها: أجزاء 'تقسيم' فيها تبقى بلا مالك | 0 | `memory_check.py (check_body)` | `tests/programs/ذاكرة/تحذيرات_الذاكرة.م` |
 
 ## توليد الكود
 
@@ -1502,4 +1504,4 @@
 | `E0443` | الدالة الخارجية '…' أرجعت NULL، والنوع 'نص' لا يكون لاشيء: صرّح بإرجاعها 'نص؟' | 3 | `codegen.py (call_extern)` | — |
 | `E0462` | القيمة %llu خارج مدى '…' (من … إلى …) | 3 | `codegen.py (numeric_cast)` | `tests/programs/اخطاء/تشغيل_طبيعي64_لا_يتسع.م` |
 
-الرسائل: 464، ولها مثال من البرامج المرجعية: 264.
+الرسائل: 466، ولها مثال من البرامج المرجعية: 266.
