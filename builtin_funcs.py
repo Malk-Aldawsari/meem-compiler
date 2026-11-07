@@ -609,31 +609,49 @@ class DictHas(Builtin):
         return cg.builder.icmp_signed(">=", idx, I64(0), name="has_key"), "bool"
 
 
+def _dict_value_type(cg, node):
+    t = getattr(node.args[0], "sem_type", None)
+    return t[2] if isinstance(t, tuple) and t[0] == "dict" else None
+
+
 @register
 class DictDelete(Builtin):
     releases = True
     names = ("احذف",)
     usage = "احذف(القاموس, المفتاح)"
-    summary = "يحذف مفتاحاً من القاموس (خطأ تشغيل إن لم يكن موجوداً)"
+    summary = ("يحذف مفتاحاً من القاموس ويرجع قيمته (منذ 0.13.0؛ خطأ تشغيل إن لم يكن موجوداً). القيمة المحذوفة لك: "
+               "حرّرها إن كانت نصاً أو حاوية لا تحتاجها")
+    returns_label = "نوع قيم القاموس"
+    returns = UNKNOWN
     min_args = 2
     max_args = 2
 
     def check(self, an, node, arg_types):
         _check_dict_and_key(an, node, arg_types)
 
+    def result_type(self, arg_types):
+        t = arg_types[0]
+        return t[2] if isinstance(t, tuple) and t[0] == "dict" else "void"
+
     def emit(self, cg, node):
         rt, hdr, key, key_t = _eval_dict_and_key(cg, node)
-        removed = cg.builder.call(rt["delete"], [hdr, key])
-        cg.emit_missing_key_error(cg.builder.not_(removed), key, key_t, node)
-        return None, "void"
+        b = cg.builder
+        val_t = _dict_value_type(cg, node)
+        slot = b.call(rt["lookup"], [hdr, key])
+        cg.emit_missing_key_error(b.icmp_unsigned("==", slot, ir.Constant(slot.type, None)), key, key_t, node)
+        value = cg.value_from_slot(slot, val_t)
+        if cg.is_aggregate(val_t):
+            value = cg.materialize(value, val_t)        # الهيكل والمصفوفة: نسخة قبل أن يُخلى موضعها
+        cg.builder.call(rt["delete"], [hdr, key])
+        return value, val_t
 
 
 @register
 class Copy(Builtin):
     names = ("نسخ",)
     usage = "نسخ(القيمة[, المخصص])"
-    summary = ("نسخة عميقة مستقلة من قائمة أو قاموس أو هيكل أو مصفوفة (بكل ما بداخلها من حاويات)، من المخصص إن مُرّر "
-               "وإلا من الافتراضي؛ النصوص فيها مشتركة لا تُنسخ")
+    summary = ("نسخة عميقة مستقلة من قائمة أو قاموس أو هيكل أو مصفوفة (بكل ما بداخلها من حاويات)، أو نسخة من نص "
+               "(منذ 0.13.0)، من المخصص إن مُرّر وإلا من الافتراضي؛ النصوص داخل الحاويات مشتركة لا تُنسخ")
     returns_label = "نوع الوسيط نفسه"
     returns = UNKNOWN
     pure = True
@@ -641,10 +659,10 @@ class Copy(Builtin):
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
-        if not is_aggregate_like(t):
+        if not is_aggregate_like(t) and t != "str":
             an.raise_error(
-                f"'نسخ' تعمل مع القوائم والقواميس والهياكل والمصفوفات لكن وُجد النوع '{type_to_arabic(t)}'",
-                node.args[0], hint="القيم المفردة والنصوص تُنسخ تلقائياً عند الإسناد.",
+                f"'نسخ' تعمل مع القوائم والقواميس والهياكل والمصفوفات والنصوص لكن وُجد النوع '{type_to_arabic(t)}'",
+                node.args[0], hint="القيم المفردة تُنسخ تلقائياً عند الإسناد.",
             )
 
     def result_type(self, arg_types):
@@ -656,6 +674,9 @@ class Copy(Builtin):
             # قيمة حرفية: تُبنى في المخصص مباشرة (نسخها العميق لا يختلف عنها)، بلا نسخة مؤقتة من الافتراضي
             return cg.with_string_allocator(node, lambda: cg.eval_expr(node.args[0]))
         val, t = cg.eval_expr(node.args[0])
+        if t == "str":
+            # نص مستقل بمخزنه (منذ 0.13.0، قرار المالك 7): يبقى بعد تحرير الأصل أو بنيته، ويُحرَّر بـ حرر
+            return cg.with_string_allocator(node, lambda: cg.emit_to_string([(val, t)], node)), "str"
         if not is_aggregate_like(t):
             raise cg.error(f"'نسخ' لا تعمل مع النوع '{type_to_arabic(t)}'", node)
         return cg.with_string_allocator(node, lambda: cg.emit_deep_copy(val, t, node)), t

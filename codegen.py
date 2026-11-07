@@ -712,32 +712,125 @@ class CodeGenerator:
         finally:
             self.alloc_ctx_stack.pop()
 
-    # التحرير الآلي للمؤقت غير المسند (التخفيف ب، منذ 0.8.0): ناتج '+' على نصين يُمرَّر مباشرة إلى مستهلك لا يحتفظ
-    # بقيمته يعود إلى المخصص الافتراضي حين ينتهي المستهلك. المستهلكون: هذه المدمجات، والمقارنات
-    TEMP_CONSUMERS = frozenset({"اطبع", "طول", "يحوي", "بحث", "يبدأ_بـ", "ينتهي_بـ", "حلل"})
+    # التحرير الآلي للمؤقت (التخفيف ب منذ 0.8.0، ومعمَّماً منذ 0.13.0: design-memory-visibility القسم 5.2): حجز جديد بلا
+    # اسم، وسيطاً مباشراً لمستهلك لا يحتفظ بقيمته (يقرؤها أو ينسخها)، يُعاد إلى الافتراضي حين ينتهي المستهلك.
+    # المستهلكون: هذه المدمجات (لا نص: نص(نص) يرجع وسيطه؛ ولا جزء ولا قص_الفراغات: عرض؛ ولا نسخ: تشارك النصوص؛ ولا اضف
+    # ولا ادرج: تخزّن)، والمقارنات، وأجزاء سلسلة '+'، ومفتاح القاموس، وما يُكرَّر عليه بـ لكل.
+    TEMP_CONSUMERS = frozenset({"اطبع", "طول", "يحوي", "بحث", "يبدأ_بـ", "ينتهي_بـ", "حلل", "يوجد", "احذف", "قص",
+                                "استبدال", "حروف_كبيرة", "حروف_صغيرة", "تقسيم", "دمج", "دمج_نصوص"})
+    # مدمجات تبني نصاً جديداً من الافتراضي (نص: لغير النص)، وحاويات جديدة: تقسيم أجزاؤها نسخ (تُعاد معها)، والبقية سطحية
+    TEMP_STR_BUILDERS = frozenset({"نص", "قص", "استبدال", "حروف_كبيرة", "حروف_صغيرة", "دمج", "دمج_نصوص"})
+    TEMP_LIST_BUILDERS = {"تقسيم": "deep_str", "قيم": "shallow", "نسخ": "shallow"}
+
+    def temp_kind(self, node):
+        """
+        هل العقدة حجز جديد من الافتراضي بلا اسم؟ "str" (مخزن نص)، "shallow" (حاوية وحدها)، "deep_str" (قائمة وأجزاؤها
+        النصية)، أو None. ما كُتب فيه مخصص لا يُعاد هنا (حجزه من غير الافتراضي).
+        """
+        if isinstance(node, BinaryOpNode):
+            parts = self.concat_parts(node)
+            if parts is None or all(isinstance(p, StringNode) for p in parts):
+                return None
+            return "str"
+        if isinstance(node, (ListNode, DictNode)):
+            t = getattr(node, "sem_type", None)
+            return "shallow" if isinstance(t, tuple) and t[0] in ("list", "dict") else None
+        if not isinstance(node, FuncCallNode) or node.qualifier is not None or not node.args:
+            return None
+        builtin = resolve_builtin(node.name, self.symbol_table)
+        if builtin is None or BUILTINS.get(node.name) is not builtin or self.allocator_arg(node) is not None:
+            return None
+        name = builtin.names[0]
+        if name in self.TEMP_STR_BUILDERS:
+            if name == "نص" and getattr(node.args[0], "sem_type", None) == "str":
+                return None
+            return "str"
+        if name == "مفاتيح":
+            # المفاتيح النصية نسخ (مقيس: design-memory-visibility القسم 2) فتُعاد مع القائمة
+            t = getattr(node.args[0], "sem_type", None)
+            if not (isinstance(t, tuple) and t[0] == "dict"):
+                return None
+            return "deep_str" if t[1] == "str" else "shallow"
+        if name in self.TEMP_LIST_BUILDERS:
+            t = getattr(node, "sem_type", None)
+            if name == "نسخ" and t == "str":
+                return "str"
+            if name == "نسخ" and not (isinstance(t, tuple) and t[0] in ("list", "dict")):
+                return None
+            return self.TEMP_LIST_BUILDERS[name]
+        return None
 
     def with_temps(self, children, consumer, emit):
-        """يولّد المستهلك (emit) ثم يعيد كل دمج نصين غير ثابت كان وسيطاً مباشراً له (انظر TEMP_CONSUMERS)."""
-        marked = [c for c in children if isinstance(c, BinaryOpNode) and getattr(c, "sem_type", None) == "str"
-                  and (parts := self.concat_parts(c)) is not None and not all(isinstance(p, StringNode) for p in parts)]
+        """يولّد المستهلك (emit) ثم يعيد كل حجز جديد بلا اسم كان وسيطاً مباشراً له (انظر TEMP_CONSUMERS)."""
+        marked = [c for c in children if c is not None and self.temp_kind(c) is not None]
         if not marked:
             return emit()
         for child in marked:
-            child.free_after_use = True
+            child.free_after_use = self.temp_kind(child)
         self.temp_frames.append([])
         try:
             result = emit()
         finally:
             frame = self.temp_frames.pop()
-        for text, origin in frame:
+        for value, vtype, kind, origin in frame:
             if self.builder.block.is_terminated:
                 break
+            self.free_temp(value, vtype, kind, origin)
+        return result
+
+    def free_temp(self, value, vtype, kind, origin):
+        """يعيد مؤقتاً إلى الافتراضي بحسب نوعه (with_temps، ولكل على مؤقت، ومفتاح القاموس)."""
+        b = self.builder
+        if kind == "str":
             if self.debug_mem:
                 runtime = self.allocators()
-                runtime.free(runtime.default_value(), self.builder.extract_value(text, 2), origin)
+                runtime.free(runtime.default_value(), b.extract_value(value, 2), origin)
             else:
-                self.str_free_buffer(self.builder, text)
-        return result
+                self.str_free_buffer(b, value)
+            return
+        if kind == "deep_str" and isinstance(vtype, tuple) and vtype[0] == "list" and vtype[1] == "str":
+            fn = self.current_func
+            count = b.load(b.gep(value, [I32(0), I32(1)]))
+            data = b.load(b.gep(value, [I32(0), I32(0)]))
+            idx = self.alloca(I32, name="temp_free_idx")
+            b.store(I32(0), idx)
+            cond_bb, body_bb, done_bb = (fn.append_basic_block(n) for n in ("tmpfree_cond", "tmpfree_body", "tmpfree_done"))
+            b.branch(cond_bb)
+            b.position_at_end(cond_bb)
+            i = b.load(idx)
+            b.cbranch(b.icmp_unsigned("<", i, count), body_bb, done_bb)
+            b.position_at_end(body_bb)
+            self.free_temp(b.load(b.gep(data, [i])), "str", "str", origin)
+            b = self.builder
+            b.store(b.add(b.load(idx), I32(1)), idx)
+            b.branch(cond_bb)
+            b.position_at_end(done_bb)
+        b = self.builder
+        b.call(self.box_free_fn(vtype), [b.bitcast(value, I8P)])
+        if self.debug_mem:
+            header = self.mem_header(b.gep(b.bitcast(value, I8P), [I64(-8)]))
+            line, file_name = self.site(origin)
+            b.store(line, b.gep(header, [I32(0), I32(3)]))
+            b.store(file_name, b.gep(header, [I32(0), I32(5)]))
+
+    def loop_reads_only(self, body, name):
+        """هل متغير الحلقة لا يُستعمل إلا قراءةً (وسيط مستهلك، أو مقارنة، أو جزء دمج)؟ وإلا فقد يُخزَّن عنصر المؤقت."""
+        ok = [True]
+
+        def walk(node, parent):
+            if isinstance(node, VarNode) and node.name == name:
+                reader = ((isinstance(parent, FuncCallNode) and parent.name in self.TEMP_CONSUMERS)
+                          or (isinstance(parent, BinaryOpNode) and parent.op in ("+", "==", "!=", "<", ">", "<=", ">=")))
+                if not reader:
+                    ok[0] = False
+                return
+            for value in vars(node).values() if isinstance(node, ASTNode) else ():
+                for item in (value if isinstance(value, (list, tuple)) else [value]):
+                    if isinstance(item, ASTNode):
+                        walk(item, node)
+        for statement in body:
+            walk(statement, None)
+        return ok[0]
 
     def str_free_buffer(self, b, val, allocator=None):
         """
@@ -1570,6 +1663,10 @@ class CodeGenerator:
 
         if mentions(rest) or (self.has_dangerous_call(rest) and not self.is_private_local(first)):
             return False
+        self.with_temps(rest, node, lambda: self._append_parts(rest, info, node))
+        return True
+
+    def _append_parts(self, rest, info, node):
         parts = [self.concat_part(part) for part in rest]
         pieces, tail = self.text_pieces(parts, node)
         b = self.builder
@@ -1581,7 +1678,6 @@ class CodeGenerator:
         data = b.extract_value(longer, 0)
         self.write_pieces(b.gep(data, [start]), pieces)
         b.store(longer, info["ptr"])
-        return True
 
     def non_null_str(self, val):
         """نص آمن للتمرير لدوال C: المؤشر الفارغ (لاشيء) يُعامل كنص فارغ."""
@@ -3087,6 +3183,9 @@ class CodeGenerator:
             if cast is not None and res[1] != cast:
                 # وسيط مدمجة يتسع في النوع الذي تنتظره (المحلل: accepts_number)
                 res = (self.coerce(res[0], res[1], cast, node), cast)
+            kind = getattr(node, "free_after_use", None)
+            if kind and self.temp_frames and res[0] is not None:
+                self.temp_frames[-1].append((res[0], res[1], kind, node))     # يُعاد بعد مستهلكه (with_temps)
         except CompilerError:
             raise
         except Exception as e:
@@ -3281,6 +3380,9 @@ class CodeGenerator:
             if (isinstance(located[1], tuple) and located[1][0] in ("ptr", "slice")) or is_sized(slot_type):
                 return self.load_element(slot, slot_type)
             val = self.check_freed_container(self.value_from_slot(slot, slot_type), slot_type, ("elem",), node, "عنصر")
+            if (isinstance(located[1], tuple) and located[1][0] == "dict" and self.temp_kind(node.index_expr) == "str"
+                    and not self.is_aggregate(slot_type)):
+                self.free_temp(located[2], "str", "str", node.index_expr)   # المفتاح المبني: القراءة لا تحتفظ به
             return val, slot_type
 
         elif isinstance(node, UncheckedNode):
@@ -3322,9 +3424,8 @@ class CodeGenerator:
                 return self.str_literal("".join(p.value for p in parts)), "str"
             if parts is not None:
                 # '+' على نصين: مسار الدمج نفسه الذي يسلكه '..'
-                text = self.emit_to_string([self.concat_part(p) for p in parts], node)
-                if getattr(node, "free_after_use", False) and self.temp_frames:
-                    self.temp_frames[-1].append((text, node))
+                text = self.with_temps(parts, node,
+                                       lambda: self.emit_to_string([self.concat_part(p) for p in parts], node))
                 return text, "str"
 
             def compute():
@@ -4046,6 +4147,8 @@ class CodeGenerator:
                 self.store_element(val, val_type, slot, storage_t, node, unchecked=unchecked)
             elif kind == "dict":
                 self.dict_set(container_val, container_type, idx_val, idx_type, val, val_type, node)
+                if self.temp_kind(node.index_expr) == "str":
+                    self.free_temp(idx_val, "str", "str", node.index_expr)   # القاموس ينسخ مفتاحه (القرار 3، 0.7.0)
             else:
                 if idx_type != "int":
                     raise self.error(f"فهرس القائمة أو المصفوفة يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
@@ -4083,7 +4186,7 @@ class CodeGenerator:
                     f"لا يمكن تعديل قيمة الثابت '{target.name}'", target, length=len(target.name),
                 )
             if (node.op == "+" and isinstance(target, VarNode) and self.lookup_var(target.name, target)["type"] == "str"
-                    and self.emit_append(target, [node.value_expr], node)):
+                    and self.emit_append(target, self.concat_parts(node.value_expr) or [node.value_expr], node)):
                 return None             # نص += ذيل: الإلحاق في المكان، كما في ن = ن + ذيل
             dict_target = None
             if isinstance(target, FuncCallNode) and is_sized(self.sem(target.args[0])[1] if is_pointer(getattr(target.args[0], "sem_type", None)) else None):
@@ -4179,9 +4282,17 @@ class CodeGenerator:
                 return self.execute_range_loop(node)
 
             iter_val, iter_type = self.eval_expr(node.iterable_expr)
+            # ما يُكرَّر عليه حجزاً جديداً بلا اسم (لكل ك في تقسيم(...)): يُعاد بعد الحلقة (0.13.0)؛ وأجزاء القائمة معها إن
+            # لم يُستعمل متغير الحلقة إلا قراءةً (وإلا فقد خُزّن عنصر منها)
+            loop_temp = self.temp_kind(node.iterable_expr)
+            if loop_temp == "deep_str" and not self.loop_reads_only(node.body, node.item_name):
+                loop_temp = "shallow"
             if iter_type == "str":
                 # النص يبقى حياً طوال الحلقة ولو أسند جسمها إلى المتغير الذي جاء منه
-                return self.execute_string_loop(node, iter_val)
+                self.execute_string_loop(node, iter_val)
+                if loop_temp == "str" and not self.builder.block.is_terminated:
+                    self.free_temp(iter_val, iter_type, "str", node.iterable_expr)
+                return None
             if isinstance(iter_type, tuple) and iter_type[0] == "slice":
                 return self.execute_slice_loop(node, iter_val, iter_type)
             if not (isinstance(iter_type, tuple) and iter_type[0] in ("array", "list", "dict")):
@@ -4266,6 +4377,8 @@ class CodeGenerator:
             self.builder.branch(loop_cond_bb)
 
             self.builder.position_at_end(loop_after_bb)
+            if loop_temp in ("shallow", "deep_str") and kind in ("list", "dict"):
+                self.free_temp(iter_val, iter_type, loop_temp, node.iterable_expr)
 
     def execute_string_loop(self, node, str_val):
         """لكل ح في نص: يمر على حروف النص (نقاط ترميز) مرة واحدة، بموضع بايت يتقدم حرفاً حرفاً."""
