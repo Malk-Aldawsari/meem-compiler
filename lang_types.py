@@ -123,7 +123,7 @@ EXTERN_TYPES = {
     "نص_سي": (C_STRING, {"c": "ptr", "type": C_STRING}),
     "فراغ": ("void", {"c": "void"}),
 }
-C_NUMERIC_NAMES = {"i8": "int8_t", "i16": "int16_t", "i32": "int32_t (int)", "int": "int64_t (long)",
+C_NUMERIC_NAMES = {"i8": "int8_t", "i16": "int16_t", "i32": "int32_t (int)", "int": "int64_t (long في لينكس x86-64 وحده؛ long في ويندوز 4 بايتات: عدد32)",
                    "u8": "uint8_t", "u16": "uint16_t", "u32": "uint32_t", "u64": "uint64_t (size_t)",
                    "f32": "float", "float": "double"}
 for _name, _internal in ARABIC_TYPES.items():

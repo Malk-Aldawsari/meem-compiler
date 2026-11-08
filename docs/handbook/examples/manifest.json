@@ -1095,6 +1095,78 @@
    "path": "docs/handbook/language/02-types.md#3",
    "title": "الأنواع",
    "topic": "language",
+   "tags": [
+    "حرر",
+    "هيكل",
+    "داله",
+    "لكل"
+   ],
+   "flags": [],
+   "stdout": "4\nلاشيء\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/language/02-types.md#4",
+   "title": "الأنواع",
+   "topic": "language",
+   "tags": [
+    "حرر",
+    "داله",
+    "لكل"
+   ],
+   "flags": [],
+   "stdout": "3 2 (خارج: 2, باقي: 1) 2\n3.0\n4.0\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/language/02-types.md#5",
+   "title": "الأنواع",
+   "topic": "language",
+   "tags": [
+    "هيكل",
+    "داله"
+   ],
+   "flags": [],
+   "stdout": "12.5\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/language/02-types.md#6",
+   "title": "الأنواع",
+   "topic": "language",
+   "tags": [
+    "هيكل",
+    "داله"
+   ],
+   "flags": [],
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي E0179] سطر 7:11 - الوسيط للمعامل 'م' في الدالة 'سرعة' يجب أن يكون من النوع 'هيكل متر' لكن مُرّر 'هيكل ثانية'\n   7 | اطبع(سرعة(ثانية(8.0), متر(100.0)))\n     |           ^\n  تلميح: 'متر' و 'ثانية' هيكلان مختلفان وإن تطابقت حقولهما: نوع الهيكل اسمه لا شكل حقوله. أنشئ القيمة بـ متر(...).\n",
+   "exit": 2,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/language/02-types.md#7",
+   "title": "الأنواع",
+   "topic": "language",
+   "tags": [
+    "حرر"
+   ],
+   "flags": [],
+   "stdout": "6 9 217 6 [ميم]\n9 ميم: 3\n255 10 17\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/language/02-types.md#8",
+   "title": "الأنواع",
+   "topic": "language",
    "tags": [],
    "flags": [],
    "stdout": "",
@@ -1202,6 +1274,21 @@
   },
   {
    "path": "docs/handbook/language/05-functions.md#3",
+   "title": "الدوال",
+   "topic": "language",
+   "tags": [
+    "حرر",
+    "داله",
+    "قاموس"
+   ],
+   "flags": [],
+   "stdout": "10 -1\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/language/05-functions.md#4",
    "title": "الدوال",
    "topic": "language",
    "tags": [
@@ -1352,6 +1439,39 @@
    "topic": "language",
    "tags": [
     "خارجي",
+    "هيكل_سي",
+    "هيكل",
+    "داله",
+    "مؤشر"
+   ],
+   "flags": [],
+   "stdout": "0\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/language/10-ffi.md#3",
+   "title": "استدعاء C (FFI)",
+   "topic": "language",
+   "tags": [
+    "خارجي",
+    "هيكل_سي",
+    "هيكل",
+    "داله"
+   ],
+   "flags": [],
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي E0477] سطر 4:36 - الهيكل 'زوج' بالقيمة في نوع الإرجاع للدالة الخارجية 'قسم_c': ميم لا تمرّر الهياكل إلى C بالقيمة\n   4 | خارجي داله قسم_c(ا عدد32, ب عدد32) زوج باسم \"div\"\n     |                                    ^~~\n  تلميح: مرّر مؤشراً إليه: مؤشر[زوج]، والهيكل بتخطيط C (هيكل_سي). وإن كانت دالة C تأخذه أو ترجعه بالقيمة فاكتب لها غلافاً صغيراً في C يأخذ مؤشراً ويكتب فيه.\n",
+   "exit": 2,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/language/10-ffi.md#4",
+   "title": "استدعاء C (FFI)",
+   "topic": "language",
+   "tags": [
+    "خارجي",
     "داله"
    ],
    "flags": [],
@@ -1403,6 +1523,30 @@
   },
   {
    "path": "docs/handbook/language/12-enums.md#3",
+   "title": "التعداد",
+   "topic": "language",
+   "tags": [
+    "لكل"
+   ],
+   "flags": [],
+   "stdout": "غير_موجود 404 2 خطأ_الخادم\nيسار = -1\nوسط = 0\nيمين = 1\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/language/12-enums.md#4",
+   "title": "التعداد",
+   "topic": "language",
+   "tags": [],
+   "flags": [],
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي E0481] سطر 2:5 - قيمة العضو 'احمر' (300) خارج مدى 'طبيعي8' (من 0 إلى 255)\n   2 |     احمر = 300\n     |     ^~~~\n  تلميح: وسّع عرض التعداد (تعداد الاسم: عدد64) أو صغّر القيمة.\n",
+   "exit": 2,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/language/12-enums.md#5",
    "title": "التعداد",
    "topic": "language",
    "tags": [],
@@ -1698,6 +1842,23 @@
    "version": "0.13.0"
   },
   {
+   "path": "docs/handbook/stdlib/README.md#1",
+   "title": "المكتبة القياسية",
+   "topic": "stdlib",
+   "tags": [
+    "خاتمه",
+    "حرر",
+    "داله",
+    "استورد",
+    "طالما"
+   ],
+   "flags": [],
+   "stdout": "2\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
    "path": "docs/handbook/stdlib/builtins.md#1",
    "title": "المدمجات",
    "topic": "stdlib",
@@ -1833,7 +1994,7 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "6 2 لاشيء\n",
+   "stdout": "98\n",
    "stderr": "",
    "exit": 0,
    "version": "0.13.0"
@@ -1842,9 +2003,11 @@
    "path": "docs/handbook/stdlib/builtins.md#13",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "حرر"
+   ],
    "flags": [],
-   "stdout": "[ا, ب, , ج]\n",
+   "stdout": "[97, 98]\n",
    "stderr": "",
    "exit": 0,
    "version": "0.13.0"
@@ -1853,11 +2016,9 @@
    "path": "docs/handbook/stdlib/builtins.md#14",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [
-    "حرر"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "42\n",
+   "stdout": "6 2 لاشيء\n",
    "stderr": "",
    "exit": 0,
    "version": "0.13.0"
@@ -1868,7 +2029,7 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "بالعالم|مرحبا\n",
+   "stdout": "6 لاشيء\n",
    "stderr": "",
    "exit": 0,
    "version": "0.13.0"
@@ -1879,7 +2040,7 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "-128 4\n",
+   "stdout": "[ا, ب, , ج]\n",
    "stderr": "",
    "exit": 0,
    "version": "0.13.0"
@@ -1892,7 +2053,7 @@
     "حرر"
    ],
    "flags": [],
-   "stdout": "4\n",
+   "stdout": "42\n",
    "stderr": "",
    "exit": 0,
    "version": "0.13.0"
@@ -1903,13 +2064,59 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "8 4 1\n",
+   "stdout": "بالعالم|مرحبا\n",
    "stderr": "",
    "exit": 0,
    "version": "0.13.0"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#19",
+   "title": "المدمجات",
+   "topic": "stdlib",
+   "tags": [],
+   "flags": [],
+   "stdout": "ميم\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/builtins.md#20",
+   "title": "المدمجات",
+   "topic": "stdlib",
+   "tags": [],
+   "flags": [],
+   "stdout": "-128 4\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/builtins.md#21",
+   "title": "المدمجات",
+   "topic": "stdlib",
+   "tags": [
+    "حرر"
+   ],
+   "flags": [],
+   "stdout": "4\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/builtins.md#22",
+   "title": "المدمجات",
+   "topic": "stdlib",
+   "tags": [],
+   "flags": [],
+   "stdout": "8 4 1\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/builtins.md#23",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -1922,7 +2129,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#20",
+   "path": "docs/handbook/stdlib/builtins.md#24",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -1933,7 +2140,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#21",
+   "path": "docs/handbook/stdlib/builtins.md#25",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -1944,7 +2151,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#22",
+   "path": "docs/handbook/stdlib/builtins.md#26",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -1955,7 +2162,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#23",
+   "path": "docs/handbook/stdlib/builtins.md#27",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -1970,7 +2177,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#24",
+   "path": "docs/handbook/stdlib/builtins.md#28",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -1981,7 +2188,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#25",
+   "path": "docs/handbook/stdlib/builtins.md#29",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -1992,7 +2199,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#26",
+   "path": "docs/handbook/stdlib/builtins.md#30",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2003,7 +2210,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#27",
+   "path": "docs/handbook/stdlib/builtins.md#31",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2014,7 +2221,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#28",
+   "path": "docs/handbook/stdlib/builtins.md#32",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -2029,7 +2236,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#29",
+   "path": "docs/handbook/stdlib/builtins.md#33",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -2043,7 +2250,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#30",
+   "path": "docs/handbook/stdlib/builtins.md#34",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -2058,7 +2265,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#31",
+   "path": "docs/handbook/stdlib/builtins.md#35",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -2076,7 +2283,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#32",
+   "path": "docs/handbook/stdlib/builtins.md#36",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2087,7 +2294,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#33",
+   "path": "docs/handbook/stdlib/builtins.md#37",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2098,7 +2305,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#34",
+   "path": "docs/handbook/stdlib/builtins.md#38",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2109,7 +2316,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#35",
+   "path": "docs/handbook/stdlib/builtins.md#39",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2120,7 +2327,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#36",
+   "path": "docs/handbook/stdlib/builtins.md#40",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -2133,7 +2340,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#37",
+   "path": "docs/handbook/stdlib/builtins.md#41",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2144,7 +2351,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#38",
+   "path": "docs/handbook/stdlib/builtins.md#42",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2155,7 +2362,18 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#39",
+   "path": "docs/handbook/stdlib/builtins.md#43",
+   "title": "المدمجات",
+   "topic": "stdlib",
+   "tags": [],
+   "flags": [],
+   "stdout": "3 6\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/builtins.md#44",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2166,7 +2384,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#40",
+   "path": "docs/handbook/stdlib/builtins.md#45",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2177,7 +2395,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#41",
+   "path": "docs/handbook/stdlib/builtins.md#46",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2188,7 +2406,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#42",
+   "path": "docs/handbook/stdlib/builtins.md#47",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -2201,7 +2419,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#43",
+   "path": "docs/handbook/stdlib/builtins.md#48",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2212,7 +2430,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#44",
+   "path": "docs/handbook/stdlib/builtins.md#49",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2223,7 +2441,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#45",
+   "path": "docs/handbook/stdlib/builtins.md#50",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -2236,7 +2454,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#46",
+   "path": "docs/handbook/stdlib/builtins.md#51",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2247,7 +2465,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#47",
+   "path": "docs/handbook/stdlib/builtins.md#52",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -2260,7 +2478,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#48",
+   "path": "docs/handbook/stdlib/builtins.md#53",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2271,7 +2489,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#49",
+   "path": "docs/handbook/stdlib/builtins.md#54",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -2284,7 +2502,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#50",
+   "path": "docs/handbook/stdlib/builtins.md#55",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -2298,7 +2516,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#51",
+   "path": "docs/handbook/stdlib/builtins.md#56",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -2311,7 +2529,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#52",
+   "path": "docs/handbook/stdlib/builtins.md#57",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2322,7 +2540,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#53",
+   "path": "docs/handbook/stdlib/builtins.md#58",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2333,7 +2551,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#54",
+   "path": "docs/handbook/stdlib/builtins.md#59",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -2347,7 +2565,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#55",
+   "path": "docs/handbook/stdlib/builtins.md#60",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2358,7 +2576,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#56",
+   "path": "docs/handbook/stdlib/builtins.md#61",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2369,7 +2587,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#57",
+   "path": "docs/handbook/stdlib/builtins.md#62",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
@@ -2383,7 +2601,20 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#58",
+   "path": "docs/handbook/stdlib/builtins.md#63",
+   "title": "المدمجات",
+   "topic": "stdlib",
+   "tags": [
+    "حرر"
+   ],
+   "flags": [],
+   "stdout": "ميم\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.13.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/builtins.md#64",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2394,7 +2625,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#59",
+   "path": "docs/handbook/stdlib/builtins.md#65",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2405,7 +2636,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#60",
+   "path": "docs/handbook/stdlib/builtins.md#66",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],
@@ -2416,7 +2647,7 @@
    "version": "0.13.0"
   },
   {
-   "path": "docs/handbook/stdlib/builtins.md#61",
+   "path": "docs/handbook/stdlib/builtins.md#67",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [],

@@ -535,6 +535,16 @@ $ meem --version --json
 رموز الخروج (0 و1 و2 و3)، و`related` و`imports` و`files`، ومعنى `file` و`path`، و`--list-types`، و`meem build --json`.
 وسلوك البرامج الصحيحة بلا تحذير في 0.7: كما هو، إلا ناتج `"\x.."` و`"\u...."` و`"\r"` في النصوص (صارت صيغاً).
 
+## ما تغيّر في 0.14.0 (للمحرر والموقع)
+
+- **`E0472` خطأ** (`severity: "error"`، رمز 2)، لم يعد تحذيراً استشارياً.
+- **`features`** الجديدة في `--list-keywords --json`: `number-bases`، `enum-values`، `opaque-c-struct`، `tuples`، `optional-struct`،
+  `file-reader-writer`، `binary-files`، `text-bytes`، `system-error`، `fallible-function-pointers`. **لا كلمة جديدة** في `keywords`.
+- **الحرفيات** `0x...` و`0b...` أعداد (التلوين)، والحرفية الناقصة `E0475` (`phase: "lexical"`).
+- **نوع الصف** يظهر في الرسائل بصيغته المكتوبة `(خارج عدد64, باقي عدد64)`، ونوع الهيكل `هيكل اسم` كما كان.
+- **المعرّفات الجديدة** `E0474`–`E0495`، و`E0116` اعتُزل؛ والفهرس في [handbook/errors/catalog.md](handbook/errors/catalog.md).
+- لا تغيير في العقد (`contract` يبقى 2) ولا في `--check --json` (3) ولا في رموز الخروج.
+
 ## ما تغيّر في 0.13.0 (للمحرر والموقع)
 
 لا كسر في `contract` (2) ولا `check_json` (3) ولا `language_info` (2). الجديد:
