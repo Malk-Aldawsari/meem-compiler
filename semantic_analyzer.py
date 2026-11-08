@@ -159,6 +159,8 @@ class SemanticAnalyzer:
         self.defining_struct = None     # الهيكل الذي يُحلَّل نوع أحد حقوله الآن
         self.struct_table = {}          # اسم الهيكل -> تخطيطه؛ يُعلَّق على كل تعريف ليقرأه المولّد
         self.c_structs = {}             # هيكل_سي: اسمه -> معبّأ؟ (يُعلَّق مع جدول الهياكل)
+        self.opaque_structs = set()     # هيكل_سي بلا جسم (0.14.0): يُستعمل مؤشراً وحده
+        self.opaque_pointee = None      # اسم الهيكل الذي يُحَل الآن نوعاً مباشراً لـ مؤشر[...]
         # برنامج متعدد الملفات (modules.Program): لكل وحدة نطاقها الأعلى ونصها. None لبرنامج من ملف واحد
         self.allow_ffi = True           # --no-ffi: تصريح «خارجي» خارج المكتبة القياسية خطأ
         self.allow_system = True        # --no-system: استيراد ملفات ونظام في برنامج المستخدم خطأ (للملعب)
@@ -312,9 +314,20 @@ class SemanticAnalyzer:
                 self.no_default_headers.add(id(module_nodes[0]))
         # التعدادات (تعداد الاسم:) تُعرف قبل التحليل: نوع يُذكر قبل سطر تعريفه كالهياكل (docs/enums.md)
         lang_types.ENUMS.clear()
+        lang_types.ENUM_INFO.clear()
         for n in all_nodes:
             if isinstance(n, EnumDefNode) and n.name not in lang_types.ENUMS:
                 lang_types.ENUMS[n.name] = [m for m, _l, _c in n.members]
+                # القيم والعرض (0.14.0): تُحسب هنا لأن النوع يُذكر قبل سطره؛ وتُفحص في visit_EnumDefNode
+                width_name = str(n.width) if n.width is not None else None
+                width = lang_types.TYPE_ALIASES.get(width_name, width_name)
+                width = ARABIC_TYPES.get(width, None) if width is not None else "i32"
+                values, previous = [], -1
+                for given in n.values:
+                    previous = given if given is not None else previous + 1
+                    values.append(previous)
+                lang_types.ENUM_INFO[n.name] = {
+                    "values": values, "width": width if lang_types.is_integer(width) else "i32"}
         # أسماء الأخطاء (اخطاء:) في كل ملفات البرنامج: عامة، تُعرف قبل تحليل أي ملف (docs/errors-design.md)
         lang_types.ERROR_NAMES[:] = list(STANDARD_ERRORS)
         for n in all_nodes:
@@ -931,6 +944,8 @@ class SemanticAnalyzer:
                     hint="اكتب مؤشر[عدد64] أو مؤشر[اسم_هيكل].", length=len(type_name), column=column,
                 )
             return internal
+        if type_name in self.opaque_structs and type_name != self.opaque_pointee:
+            self.opaque_by_value(type_name, node, column)
         if self.current_scope.contains_struct(type_name):
             # نوع الهيكل الكامل إن تحدد؛ وإلا (حقول بلا أنواع لم يُنشأ بعد) مواصفة بالاسم
             known = self.current_scope.get_struct(type_name)["type"]
@@ -1010,10 +1025,12 @@ class SemanticAnalyzer:
                 bad_form()
             arg = args[0]
             self.element_context += 1
+            self.opaque_pointee = getattr(arg, "base", None) if not getattr(arg, "args", ()) else None
             try:
                 pointee = self.resolve_declared(arg, node)
             finally:
                 self.element_context -= 1
+                self.opaque_pointee = None
             arg_column = getattr(arg, "column", column)
             if pointee in ("void", "none"):
                 self.raise_error(
@@ -2260,6 +2277,9 @@ class SemanticAnalyzer:
             return None
         if is_pointer(container_type):
             self.require_unsafe("فهرسة المؤشر م[ف]", node)
+            if isinstance(container_type[1], tuple) and container_type[1][0] == "struct" \
+                    and container_type[1][1] in self.opaque_structs:
+                self.opaque_by_value(container_type[1][1], node)
         if not is_integer(idx_type):
             self.raise_error(
                 f"الفهرس يجب أن يكون عدداً صحيحاً لكن وُجد '{type_to_arabic(idx_type)}'", node.index_expr)
@@ -2666,6 +2686,8 @@ class SemanticAnalyzer:
         self.struct_defs.append((name, sdef))
         if node.c_layout:
             self.c_structs[name] = node.packed      # قبل حقوله: مؤشر[الاسم] نفسه حقل C
+        if getattr(node, "opaque", False):
+            self.opaque_structs.add(name)
         for field in node.fields:
             try:
                 ftype = self.struct_field_type(name, field)
@@ -2689,6 +2711,8 @@ class SemanticAnalyzer:
             return self.is_c_type(t[1])
         if isinstance(t, tuple) and t[0] == "array":
             return self.is_c_type(t[1])
+        if lang_types.is_enum(t):
+            return True             # التعداد عدد صحيح بعرضه (0.14.0): حقل في هيكل_سي كـ enum في C
         return isinstance(t, tuple) and t[0] == "struct" and t[1] in self.c_structs
 
     def check_c_field(self, struct_name, field, ftype):
@@ -2832,7 +2856,17 @@ class SemanticAnalyzer:
         line, column = call.arg_name_positions[position]
         return VarNode(call.arg_names[position], line=line, column=column)
 
+    def opaque_by_value(self, name, node, column=None):
+        """الهيكل المبهم (هيكل_سي بلا جسم، 0.14.0) بالقيمة: لا حقول له ولا حجم يعرفه ميم."""
+        self.raise_error(
+            f"الهيكل المبهم '{name}' لا يُستعمل بالقيمة: لا حقول له ولا حجم", node,
+            hint=f"استعمله مؤشراً: مؤشر[{name}]، يأتي من دالة C ويُمرَّر إليها ويُقارن بـ لاشيء؛ ولا يُفك بـ محتوى ولا يُفهرس.",
+            length=len(name), column=column,
+        )
+
     def analyze_struct_init(self, node, name, args):
+        if name in self.opaque_structs:
+            self.opaque_by_value(name, node)
         sdef = self.current_scope.get_struct(name)
         fields = sdef["fields"]
         arg_names = node.arg_names
@@ -2997,6 +3031,24 @@ class SemanticAnalyzer:
         first = self.struct_sites.setdefault(node.name, site)
         if first != site:
             self.raise_error(f"التعداد '{node.name}' معرَّف بالفعل (السطر {first[0]})", node, length=len("تعداد"))
+        if node.width is not None:
+            width_name = lang_types.TYPE_ALIASES.get(str(node.width), str(node.width))
+            if not lang_types.is_integer(ARABIC_TYPES.get(width_name)):
+                self.report(f"عرض التعداد '{node.name}' نوع صحيح بحجمه لا '{node.width}'", node,
+                            hint="العرض: عدد8 عدد16 عدد32 عدد64 طبيعي8 طبيعي16 طبيعي32 طبيعي64 (أو بايت):  تعداد لون: طبيعي8",
+                            length=len(str(node.width)), column=getattr(node.width, "column", None))
+        info = lang_types.ENUM_INFO.get(node.name, {"values": [], "width": "i32"})
+        low, high = lang_types.int_bounds(info["width"])
+        by_value = {}
+        for (member, line, column), value in zip(node.members, info["values"]):
+            at = VarNode(member, line=line, column=column)
+            if not low <= value <= high:
+                self.report(f"قيمة العضو '{member}' ({value}) خارج مدى '{type_to_arabic(info['width'])}' (من {low} إلى {high})",
+                            at, hint="وسّع عرض التعداد (تعداد الاسم: عدد64) أو صغّر القيمة.", length=len(member))
+            elif value in by_value:
+                self.report(f"القيمة {value} مكررة في التعداد '{node.name}': العضوان '{by_value[value]}' و'{member}'", at,
+                            hint="لكل عضو قيمة مختلفة؛ والعضو بلا قيمة يأخذ قيمة السابق + 1.", length=len(member))
+            by_value.setdefault(value, member)
         seen = set()
         for name, line, column in node.members:
             if name in seen:
@@ -3166,6 +3218,17 @@ class SemanticAnalyzer:
                 if target is not None and is_pointer(target) and self.is_c_type(target[1]):
                     entry = (target, {"c": "ptr", "type": target})
             bad = None
+            base = getattr(texpr, "base", None)
+            if entry is None and not getattr(texpr, "args", ()) and base and self.current_scope.contains_struct(base):
+                # الهيكل بالقيمة (0.14.0، design-types-survey القرار 8): C تمرّره بقواعد ABI لا يكتبها المجمّع بعد
+                # (هيكل {عدد32, عدد32} يعود في سجل واحد، فالتوقيع الساذج يعطي نتيجة خاطئة صامتة)؛ فخطأ واضح
+                self.raise_error(
+                    f"الهيكل '{text}' بالقيمة في {what} للدالة الخارجية '{name}': ميم لا تمرّر الهياكل إلى C بالقيمة",
+                    node,
+                    hint=f"مرّر مؤشراً إليه: مؤشر[{text}]، والهيكل بتخطيط C (هيكل_سي). وإن كانت دالة C تأخذه أو ترجعه "
+                         "بالقيمة فاكتب لها غلافاً صغيراً في C يأخذ مؤشراً ويكتب فيه.",
+                    length=len(text), column=getattr(texpr, "column", None),
+                )
             if entry is None:
                 bad = "لا يُمرَّر إلى C"
             elif entry[1]["c"] == "void" and not is_return:

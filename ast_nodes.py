@@ -246,6 +246,7 @@ class StructDefNode(ASTNode):
         self.fields = fields            # قائمة StructFieldNode
         self.c_layout = False           # هيكل_سي: تخطيط C، وحقوله أنواع C فقط
         self.packed = False             # هيكل_سي معبّأ: بلا حشو
+        self.opaque = False             # هيكل_سي بلا جسم (0.14.0): نوع C مبهم، يُستعمل مؤشراً وحده
 
 class StructInitNode(ASTNode):
     def __init__(self, struct_name, args, line=0, column=0):
@@ -326,11 +327,16 @@ class CallExprNode(ASTNode):
         self.args = args
 
 class EnumDefNode(ASTNode):
-    """تعداد الاسم:  ثم عضو في كل سطر (docs/enums.md). رقم العضو موضعه من 0."""
-    def __init__(self, name, members, line=0, column=0):
+    """
+    تعداد الاسم[: العرض]:  ثم عضو في كل سطر، «الاسم» أو «الاسم = عدد» (docs/enums.md). بلا قيمة: موضعه من 0، أو السابق
+    + 1 بعد عضو بقيمة (كـ C). والعرض نوع صحيح بحجمه (عدد32 افتراضياً، 0.14.0).
+    """
+    def __init__(self, name, members, line=0, column=0, values=None, width=None):
         super().__init__(line, column)
         self.name = name
         self.members = members          # [(الاسم، السطر، العمود)]
+        self.values = values or [None] * len(members)   # قيمة مكتوبة لكل عضو أو None (0.14.0)
+        self.width = width              # TypeExpr العرض أو None (0.14.0)
 
 
 class ErrorSetNode(ASTNode):

@@ -74,7 +74,9 @@ def get_llvm_type(vtype):
             return ir.LiteralStructType([get_llvm_type(vtype[1]).as_pointer(), ir.IntType(64),
                                          ir.IntType(8).as_pointer()])
         if kind == 'enum':
-            return ir.IntType(32)                   # رقم العضو (lang_types.ENUMS)
+            # قيمة العضو في عرض التعداد (0.14.0؛ بلا عرض مكتوب i32 وقيمته موضعه، كما كان)
+            from . import lang_types as _lt
+            return ir.IntType(_lt.NUMERIC_INFO[_lt.enum_width(vtype[1])][0])
         if kind == 'opt':
             # ن؟ (0.11.0، docs/design-0.11.md القسم 14.2): ما تمثيله مؤشر بالتمثيل نفسه ولاشيء المؤشر الفارغ؛
             # والقيم { موجود i1، القيمة } ولاشيء موجود = 0

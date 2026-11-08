@@ -155,6 +155,21 @@ ERROR_NAMES = list(STANDARD_ERRORS)
 
 # التعدادات: اسم التعداد -> أسماء أعضائه بترتيبها؛ يملؤه المحلل الدلالي لكل ترجمة ويقرؤه المولّد (الطباعة)
 ENUMS = {}
+# قيمة كل عضو وعرض التعداد (0.14.0، design-types-survey القرار 5): {الاسم: {"values": [عدد...]، "width": "i32"...}}.
+# التعداد يُخزَّن بقيمة عضوه في عرضه؛ وبلا قيم مكتوبة القيمة موضعه والعرض i32، كما كان قبل 0.14.0
+ENUM_INFO = {}
+
+
+def enum_width(name):
+    """النوع الصحيح الداخلي لعرض التعداد (i32 افتراضياً)."""
+    info = ENUM_INFO.get(name)
+    return info["width"] if info else "i32"
+
+
+def enum_values(name):
+    """قيم الأعضاء بترتيب تعريفها."""
+    info = ENUM_INFO.get(name)
+    return list(info["values"]) if info else list(range(len(ENUMS.get(name, ()))))
 
 
 def is_enum(t):

@@ -46,8 +46,8 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             "call-expression", "enum-iteration",
             # 0.8.0: معرّفات الرسائل الثابتة (id)، وصيغ \r و\xHH و\uHHHH
             "message-ids", "numeric-escapes",
-            # 0.14.0: الحرفيات السداسية والثنائية (0xFF، 0b1010)
-            "number-bases")
+            # 0.14.0: الحرفيات السداسية والثنائية (0xFF، 0b1010)، وقيم أعضاء التعداد وعرضه، والهيكل المبهم (هيكل_سي بلا جسم)
+            "number-bases", "enum-values", "opaque-c-struct")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في

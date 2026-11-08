@@ -803,6 +803,9 @@ class Deref(Builtin):
 
     def check(self, an, node, arg_types):
         _require_pointer(an, node, arg_types[0], "محتوى")
+        target = arg_types[0][1] if isinstance(arg_types[0], tuple) and len(arg_types[0]) > 1 else None
+        if isinstance(target, tuple) and target[0] == "struct" and target[1] in an.opaque_structs:
+            an.opaque_by_value(target[1], node)
 
     def result_type(self, arg_types):
         from .lang_types import value_type

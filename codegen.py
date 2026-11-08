@@ -2364,18 +2364,23 @@ class CodeGenerator:
             self._error_name = fn
         return self._error_name
 
+    def enum_const(self, enum, index):
+        """ثابت العضو رقم index (موضعه) من التعداد: قيمته بعرض التعداد (0.14.0)."""
+        return ir.Constant(get_llvm_type(("enum", enum)), lang_types.enum_values(enum)[index])
+
     def enum_name_fn(self, enum):
-        """i8* (i32): اسم عضو التعداد برقمه، للطباعة و نص(...)."""
+        """i8* (قيمة العضو بعرض التعداد): اسم العضو، للطباعة و نص(...)."""
         cache = self.__dict__.setdefault("_enum_names", {})
         if enum not in cache:
-            fn = ir.Function(self.module, ir.FunctionType(I8P, [I32]), name=f"_meem_enum_names_{len(cache)}")
+            fn = ir.Function(self.module, ir.FunctionType(I8P, [get_llvm_type(("enum", enum))]),
+                             name=f"_meem_enum_names_{len(cache)}")
             fn.linkage = "internal"
             b = ir.IRBuilder(fn.append_basic_block("entry"))
             unknown_bb = fn.append_basic_block("unknown")
             switch = b.switch(fn.args[0], unknown_bb)
             for index, member in enumerate(lang_types.ENUMS[enum]):
                 bb = fn.append_basic_block(f"m_{index}")
-                switch.add_case(I32(index), bb)
+                switch.add_case(self.enum_const(enum, index), bb)
                 b.position_at_end(bb)
                 b.ret(self.string_pool.get_global_string_ptr(b, member))
             b.position_at_end(unknown_bb)
@@ -3350,18 +3355,25 @@ class CodeGenerator:
             return I32(node.sem_error_code), "error"
 
         elif isinstance(node, GetFieldNode) and getattr(node, "sem_enum_value", None) is not None:
-            return I32(node.sem_enum_value[1]), ("enum", node.sem_enum_value[0])
+            return self.enum_const(*node.sem_enum_value), ("enum", node.sem_enum_value[0])
 
         elif isinstance(node, FuncCallNode) and getattr(node, "sem_enum_conversion", None) is not None:
             name = node.sem_enum_conversion
             val, _ = self.eval_expr(node.args[0])
             b = self.builder
-            count = len(lang_types.ENUMS[name])
-            outside = b.or_(b.icmp_signed("<", val, I64(0)), b.icmp_signed(">=", val, I64(count)))
+            values = lang_types.enum_values(name)
+            if values == list(range(len(values))):
+                outside = b.or_(b.icmp_signed("<", val, I64(0)), b.icmp_signed(">=", val, I64(len(values))))
+            else:
+                # قيم مكتوبة (0.14.0): العدد عضو إن ساوى قيمة أحد الأعضاء
+                inside = ir.Constant(ir.IntType(1), 0)
+                for value in values:
+                    inside = b.or_(inside, b.icmp_signed("==", val, I64(value)))
+                outside = b.not_(inside)
             result_t = ("fallible", ("enum", name))
             code = b.select(outside, I32(lang_types.error_code("خارج_المدى")), I32(0))
             result = b.insert_value(ir.Constant(get_llvm_type(result_t), None), code, 0)
-            member = b.trunc(b.select(outside, I64(0), val), I32)
+            member = b.trunc(b.select(outside, I64(values[0]), val), get_llvm_type(("enum", name)))
             return b.insert_value(result, member, 1), result_t
 
         elif isinstance(node, TryNode):
@@ -4537,13 +4549,21 @@ class CodeGenerator:
         b.position_at_end(after_bb)
 
     def execute_enum_loop(self, node):
-        """لكل ل في لون: الأعضاء بترتيب تعريفها (أرقامها من 0)."""
+        """لكل ل في لون: الأعضاء بترتيب تعريفها؛ والمتغير قيمة العضو (من جدول ثابت للقيم المكتوبة، 0.14.0)."""
         name = node.sem_enum_iter
         count = len(lang_types.ENUMS[name])
         b = self.builder
+        member_t = get_llvm_type(("enum", name))
+        values = lang_types.enum_values(name)
+        table = None
+        if values != list(range(count)):
+            table_t = ir.ArrayType(member_t, count)
+            table = ir.GlobalVariable(self.module, table_t, name=self.module.get_unique_name("_enum_values"))
+            table.linkage, table.global_constant = "internal", True
+            table.initializer = ir.Constant(table_t, [ir.Constant(member_t, v) for v in values])
         counter = self.alloca(I32, name="enum_idx")
         b.store(I32(0), counter)
-        item_alloc = self.new_var_slot(I32, node.item_name)
+        item_alloc = self.new_var_slot(member_t, node.item_name)
         self.symbol_table.set(node.item_name, item_alloc, ("enum", name))
         cond_bb = self.current_func.append_basic_block("enum_cond")
         body_bb = self.current_func.append_basic_block("enum_body")
@@ -4554,7 +4574,11 @@ class CodeGenerator:
         current = b.load(counter)
         b.cbranch(b.icmp_signed("<", current, I32(count)), body_bb, after_bb)
         b.position_at_end(body_bb)
-        b.store(current, item_alloc)
+        if table is not None:
+            b.store(b.load(b.gep(table, [I32(0), current])), item_alloc)
+        else:
+            b.store(b.trunc(current, member_t) if member_t.width < 32 else
+                    (b.sext(current, member_t) if member_t.width > 32 else current), item_alloc)
         self.push_loop(step_bb, after_bb)
         self.execute_block(node.body)
         self.loop_stack.pop()

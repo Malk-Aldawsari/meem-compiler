@@ -545,25 +545,46 @@ class Parser:
                 t_enum = self.consume(TOKEN_IDENT, "تعداد")
                 name_tok = self.name()
                 self.consume(TOKEN_PUNCT, ":")
-                enum_hint = "الصيغة:  تعداد الاسم:  ثم عضو في كل سطر بمسافة بادئة"
+                enum_hint = ("الصيغة:  تعداد الاسم:  أو  تعداد الاسم: طبيعي8  ثم عضو في كل سطر بمسافة بادئة: "
+                             "الاسم  أو  الاسم = 5")
+                width = None
+                if self.peek() is not None and self.peek().type == TOKEN_IDENT:
+                    # تعداد لون: طبيعي8 (0.14.0): عرض العضو في الذاكرة وفي C
+                    width = self.parse_type(f"عرض التعداد '{name_tok.value}'", hint=enum_hint)
                 self.skip_newlines()
                 if not (self.peek() and self.peek().type == TOKEN_INDENT):
                     raise self.error(f"التعداد '{name_tok.value}' بحاجة إلى عضو واحد على الأقل في سطر تالٍ", t_enum,
                                      hint=enum_hint)
                 self.consume(TOKEN_INDENT)
-                members = []
+                members, values = [], []
                 while self.peek() and self.peek().type != TOKEN_DEDENT:
                     if self.peek().type == TOKEN_NEWLINE:
                         self.pos += 1
                         continue
                     member = self.name(what="اسم عضو في التعداد", hint=enum_hint)
                     members.append((member.value, member.line, member.column))
+                    value = None
+                    if self.is_punct("="):
+                        # احمر = 5 (0.14.0): عدد صحيح حرفي، بإشارة سالبة اختيارية (والسداسي 0x...)
+                        self.consume(TOKEN_PUNCT, "=")
+                        negative = False
+                        if self.peek() is not None and self.peek().type == TOKEN_OP and self.peek().value == "-":
+                            self.consume(TOKEN_OP, "-")
+                            negative = True
+                        number = self.peek()
+                        if number is None or number.type != TOKEN_NUMBER:
+                            raise self.error(f"قيمة عضو التعداد '{member.value}' عدد صحيح حرفي", number or member,
+                                             hint="مثل:  احمر = 5   أو   ادنى = -1   أو   علم = 0x10")
+                        self.consume(TOKEN_NUMBER)
+                        value = -number.value if negative else number.value
+                    values.append(value)
                     end = self.peek()
                     if end is not None and end.type not in (TOKEN_NEWLINE, TOKEN_DEDENT):
-                        raise self.error("عضو واحد في كل سطر (بلا قيمة: رقم العضو موضعه)", end, hint=enum_hint)
+                        raise self.error("عضو واحد في كل سطر: الاسم، أو الاسم = قيمة", end, hint=enum_hint)
                 if self.peek() and self.peek().type == TOKEN_DEDENT:
                     self.consume(TOKEN_DEDENT)
-                return EnumDefNode(name_tok.value, members, line=t_enum.line, column=t_enum.column)
+                return EnumDefNode(name_tok.value, members, line=t_enum.line, column=t_enum.column,
+                                   values=values, width=width)
 
         # اخطاء:  ثم اسم خطأ في كل سطر («اخطاء» محجوزة منذ 0.11.0)
         if tok.type == TOKEN_IDENT and tok.value == "اخطاء":
@@ -641,7 +662,16 @@ class Parser:
                 what=f"اسم الهيكل بعد '{tok.value}'",
                 hint="الصيغة: هيكل_سي الاسم:   أو   هيكل_سي معبّأ الاسم:" if c_layout else "الصيغة: هيكل الاسم:",
             )
-            self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الهيكل؟")
+            nxt_tok = self.peek()
+            if c_layout and (nxt_tok is None or nxt_tok.type in (TOKEN_NEWLINE, TOKEN_DEDENT)):
+                # هيكل_سي ملف_c  (بلا نقطتين ولا حقول، 0.14.0): نوع C مبهم، كـ struct FILE; في C. يُستعمل مؤشراً وحده
+                if packed:
+                    raise self.error("الهيكل المبهم بلا حقول لا يكون معبّأ", t_struct,
+                                     hint=f"احذف 'معبّأ':  هيكل_سي {struct_name_tok.value}")
+                struct = StructDefNode(struct_name_tok.value, [], line=t_struct.line, column=t_struct.column)
+                struct.c_layout, struct.opaque = True, True
+                return struct
+            self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الهيكل؟ (وهيكل_سي بلا جسم نوع مبهم)")
 
             self.skip_newlines()
 

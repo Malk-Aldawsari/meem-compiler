@@ -492,7 +492,9 @@ class NumericConversion(Builtin):
             cg._unchecked = unchecked
         if value_t == "char":
             value, value_t = value, "u32"
-        elif value_t == "bool" or lang_types.is_enum(value_t):
+        elif lang_types.is_enum(value_t):
+            value_t = lang_types.enum_width(value_t[1])     # قيمة العضو بعرض التعداد وإشارته (0.14.0)
+        elif value_t == "bool":
             value, value_t = cg.builder.zext(value, ir.IntType(32)) if value.type.width < 32 else value, "u32"
         return cg.numeric_cast(value, value_t, self.target, node, checked=not unchecked), self.target
 
