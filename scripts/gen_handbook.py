@@ -500,6 +500,7 @@ def scanned_messages():
 def build_catalog():
     """الفهرس: كل رسالة بمعرّفها الثابت من سجلّ message_ids.py، وأول برنامج مرجعي يطبعها (بمعرّفها في خرجه)."""
     from my_compiler.message_ids import MESSAGES
+    from my_compiler import memory_policy
     ids = {(phase, text): ident for ident, phase, text in MESSAGES}
     outputs = reference_outputs()
     entries = []
@@ -507,6 +508,8 @@ def build_catalog():
         ident = ids.get((entry["phase"], entry["message"]))
         marker = f" {ident}]" if ident else None
         entry["id"] = ident or "—"
+        if ident in memory_policy.LEVELS and memory_policy.severity(ident) == "error":
+            entry["exit"] = 2       # درجة ذاكرة صارت خطأ بإعداد memory_policy (E0472 منذ 0.14.0)
         entry["example"] = next((path for path, out in outputs if marker and marker in out), None)
         entries.append(entry)
     entries.sort(key=lambda e: (PHASE_ORDER.get(e["phase"], 9), e["id"]))

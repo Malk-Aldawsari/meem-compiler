@@ -481,7 +481,7 @@ class MemoryCheck:
 
     def warn(self, message, node, hint, length):
         """تحذير الذاكرة، أو خطأ إن جعلت memory_policy شدّة درجته خطأ (المعرّف من نص الرسالة)."""
-        message_id = message_ids.message_id("تحذير", message)
+        message_id = message_ids.message_id("تحذير", message, fallback=("دلالي",))
         if memory_policy.severity(message_id) == "error":
             self.an.report(message, node, hint=hint, length=length)
             return
