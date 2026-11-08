@@ -247,6 +247,14 @@ class CaseNode(ASTNode):
         self.body = body
         self.is_default = is_default
 
+class TaggedUnionPatternNode(ASTNode):
+    """حاله شكل.دائرة(نق): — نمط فك تعداد موسوم (0.15.0)."""
+    def __init__(self, enum_name, member_name, bindings, line=0, column=0):
+        super().__init__(line, column)
+        self.enum_name = enum_name      # "شكل"
+        self.member_name = member_name  # "دائرة"
+        self.bindings = bindings        # ["نق", "_", "ط"]
+
 class SwitchNode(ASTNode):
     def __init__(self, expr, cases, line=0, column=0):
         super().__init__(line, column)
@@ -290,12 +298,13 @@ class SetFieldNode(ASTNode):
         self.value_expr = value_expr
 
 class FuncDefNode(ASTNode):
-    def __init__(self, name, params, return_type, body, line=0, column=0):
+    def __init__(self, name, params, return_type, body, type_params=None, line=0, column=0):
         super().__init__(line, column)
         self.name = name
         self.params = params
         self.return_type = return_type
         self.body = body
+        self.type_params = type_params or []  # معاملات النوع الصريحة: ["ن", "م", ...]
         self.unsafe = False         # خطر داله: جسمها منطقة خطرة، واستدعاؤها من منطقة خطرة فقط
         # يملؤه المحلل الدلالي للدوال التي ترجع حاوية أو هيكلاً:
         # (أنواع الوسائط) -> النوع الدقيق المُرجَع، ويقرؤه مولّد الكود
@@ -353,12 +362,14 @@ class EnumDefNode(ASTNode):
     تعداد الاسم[: العرض]:  ثم عضو في كل سطر، «الاسم» أو «الاسم = عدد» (docs/enums.md). بلا قيمة: موضعه من 0، أو السابق
     + 1 بعد عضو بقيمة (كـ C). والعرض نوع صحيح بحجمه (عدد32 افتراضياً، 0.14.0).
     """
-    def __init__(self, name, members, line=0, column=0, values=None, width=None):
+    def __init__(self, name, members, line=0, column=0, values=None, width=None, payloads=None):
         super().__init__(line, column)
         self.name = name
         self.members = members          # [(الاسم، السطر، العمود)]
         self.values = values or [None] * len(members)   # قيمة مكتوبة لكل عضو أو None (0.14.0)
         self.width = width              # TypeExpr العرض أو None (0.14.0)
+        # payloads[i] = [(field_name, TypeExpr)] للعضو i، أو [] إن لم يكن له حمولة (0.15.0)
+        self.payloads = payloads if payloads is not None else [[] for _ in members]
 
 
 class ErrorSetNode(ASTNode):

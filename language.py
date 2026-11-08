@@ -51,7 +51,9 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.14.0: الصفوف بأسماء النتائج والتفكيك (في الإسناد وفي لكل)، والهيكل والصف الاختياريان
             "tuples", "optional-struct",
             # 0.14.0: القارئ والكاتب والملفات الثنائية (ملفات)، والنص بالبايت، وجسر errno، ومؤشرات الدوال التي ترجع !ن
-            "file-reader-writer", "binary-files", "text-bytes", "system-error", "fallible-function-pointers")
+            "file-reader-writer", "binary-files", "text-bytes", "system-error", "fallible-function-pointers",
+            # 0.15.0: الاتحاد الموسوم (تعداد بحمولة)، والدوال المعمَّمة
+            "tagged-union", "generic-functions")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في

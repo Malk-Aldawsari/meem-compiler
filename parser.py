@@ -14,7 +14,7 @@ from .ast_nodes import (
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, UnsafeBlockNode, UncheckedNode,
     NoDefaultNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode, ErrorContextNode,
-    TypeArgNode, TupleNode, DestructureNode,
+    TypeArgNode, TupleNode, DestructureNode, TaggedUnionPatternNode,
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
 from .builtin_funcs import BUILTINS, is_keyword_builtin
@@ -293,8 +293,23 @@ class Parser:
         return StructFieldNode(name_tok.value, type_expr, default, line=name_tok.line, column=name_tok.column)
 
     def parse_signature(self, sig_hint):
-        """الاسم(المعامل النوع, ...) نوع_الإرجاع — يرجع (رمز الاسم، المعاملات، نوع الإرجاع)."""
+        """الاسم[ن](المعامل النوع, ...) نوع_الإرجاع — يرجع (رمز الاسم، المعاملات، نوع الإرجاع، معاملات_النوع)."""
         func_name_tok = self.name(what="اسم الدالة بعد 'داله'", hint=sig_hint)
+        # معاملات النوع الصريحة: داله اكبر[ن](ا ن, ب ن) ن:
+        type_params = []
+        if self.is_punct("["):
+            self.consume(TOKEN_PUNCT, "[")
+            tp_hint = "معاملات النوع أسماء مفصولة بفواصل: داله اكبر[ن](ا ن, ب ن) ن:"
+            while True:
+                tp_tok = self.name(what="اسم معامل النوع", hint=tp_hint)
+                type_params.append(tp_tok.value)
+                if self.is_punct(","):
+                    self.consume(TOKEN_PUNCT, ",")
+                elif self.is_punct("]"):
+                    break
+                else:
+                    raise self.error("متوقع ',' أو ']' بعد اسم معامل النوع", self.peek() or tp_tok, hint=tp_hint)
+            self.consume(TOKEN_PUNCT, "]", hint="هل نسيت إغلاق معاملات النوع بـ ']'؟")
         self.consume(TOKEN_OP, "(", hint=sig_hint)
         params = []
         if not self.is_op(")"):
@@ -314,7 +329,7 @@ class Parser:
             "نوع الإرجاع بعد ')'",
             hint="اكتب نوع الإرجاع (مثل: عدد64، نص، قائمة[عدد64]، فراغ) ثم ':'.",
         )
-        return func_name_tok, params, ret_type
+        return func_name_tok, params, ret_type, type_params
 
     def is_punct(self, value):
         tok = self.peek()
@@ -528,7 +543,7 @@ class Parser:
             if self.peek() and self.peek().type == TOKEN_STRING:
                 library = self.consume(TOKEN_STRING).value
             self.consume(TOKEN_IDENT, "داله", hint=extern_hint)
-            name_tok, params, ret_type = self.parse_signature(extern_hint)
+            name_tok, params, ret_type, _ = self.parse_signature(extern_hint)
             c_name = None
             if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "باسم":
                 self.consume(TOKEN_IDENT, "باسم")
@@ -551,7 +566,7 @@ class Parser:
                     f"الدوال المتداخلة غير مدعومة: تعريف دالة داخل الدالة '{self.enclosing_function}'", t_func,
                     hint="عرّف الدالة في المستوى الأعلى من الملف (خارج أي دالة)، ومرّر لها ما تحتاجه معاملات.",
                 )
-            func_name_tok, params, ret_type = self.parse_signature(sig_hint)
+            func_name_tok, params, ret_type, type_params = self.parse_signature(sig_hint)
             self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الدالة؟")
 
             self.enclosing_function = func_name_tok.value
@@ -559,7 +574,8 @@ class Parser:
                 body = self.parse_block(f"الدالة '{func_name_tok.value}'")
             finally:
                 self.enclosing_function = None
-            return FuncDefNode(func_name_tok.value, params, ret_type, body, line=t_func.line, column=t_func.column)
+            return FuncDefNode(func_name_tok.value, params, ret_type, body,
+                               type_params=type_params, line=t_func.line, column=t_func.column)
 
         # تعداد الاسم:  ثم عضو في كل سطر («تعداد» محجوزة منذ 0.11.0؛ في غير هذه الصيغة خطأ الكلمة المحجوزة)
         if tok.type == TOKEN_IDENT and tok.value == "تعداد":
@@ -581,13 +597,28 @@ class Parser:
                     raise self.error(f"التعداد '{name_tok.value}' بحاجة إلى عضو واحد على الأقل في سطر تالٍ", t_enum,
                                      hint=enum_hint)
                 self.consume(TOKEN_INDENT)
-                members, values = [], []
+                members, values, payloads = [], [], []
                 while self.peek() and self.peek().type != TOKEN_DEDENT:
                     if self.peek().type == TOKEN_NEWLINE:
                         self.pos += 1
                         continue
                     member = self.name(what="اسم عضو في التعداد", hint=enum_hint)
                     members.append((member.value, member.line, member.column))
+                    # حمولة العضو (0.15.0): دائرة(نق كسر64, طول كسر64)
+                    payload = []
+                    if self.is_op("("):
+                        self.consume(TOKEN_OP, "(")
+                        payload_hint = f"حمولة عضو التعداد '{member.value}': (اسم_حقل نوع, ...)"
+                        while not self.is_op(")"):
+                            field_tok = self.name(what="اسم حقل في حمولة التعداد", hint=payload_hint)
+                            field_type = self.parse_type(f"نوع الحقل '{field_tok.value}'", hint=payload_hint)
+                            payload.append((field_tok.value, field_type))
+                            if self.is_punct(","):
+                                self.consume(TOKEN_PUNCT, ",")
+                            else:
+                                break
+                        self.consume(TOKEN_OP, ")", hint=payload_hint)
+                    payloads.append(payload)
                     value = None
                     if self.is_punct("="):
                         # احمر = 5 (0.14.0): عدد صحيح حرفي، بإشارة سالبة اختيارية (والسداسي 0x...)
@@ -605,11 +636,12 @@ class Parser:
                     values.append(value)
                     end = self.peek()
                     if end is not None and end.type not in (TOKEN_NEWLINE, TOKEN_DEDENT):
-                        raise self.error("عضو واحد في كل سطر: الاسم، أو الاسم = قيمة", end, hint=enum_hint)
+                        raise self.error("عضو واحد في كل سطر: الاسم أو الاسم(حقل نوع) أو الاسم = قيمة", end,
+                                         hint=enum_hint)
                 if self.peek() and self.peek().type == TOKEN_DEDENT:
                     self.consume(TOKEN_DEDENT)
                 return EnumDefNode(name_tok.value, members, line=t_enum.line, column=t_enum.column,
-                                   values=values, width=width)
+                                   values=values, width=width, payloads=payloads)
 
         # اخطاء:  ثم اسم خطأ في كل سطر («اخطاء» محجوزة منذ 0.11.0)
         if tok.type == TOKEN_IDENT and tok.value == "اخطاء":
@@ -768,8 +800,41 @@ class Parser:
                             is_default = True
                         else:
                             while True:
-                                pat_expr = self.parse_logical_and()
-                                patterns.append(pat_expr)
+                                # نمط تعداد موسوم: اسم_تعداد.اسم_عضو(ربط1, ربط2)
+                                if (self.peek() and self.peek().type == TOKEN_IDENT
+                                        and self.pos + 1 < len(self.tokens)
+                                        and self.tokens[self.pos + 1].type == TOKEN_PUNCT
+                                        and self.tokens[self.pos + 1].value == "."
+                                        and self.pos + 2 < len(self.tokens)
+                                        and self.tokens[self.pos + 2].type == TOKEN_IDENT
+                                        and self.pos + 3 < len(self.tokens)
+                                        and self.tokens[self.pos + 3].type == TOKEN_OP
+                                        and self.tokens[self.pos + 3].value == "("):
+                                    t_pat = self.peek()
+                                    enum_name = self.consume(TOKEN_IDENT).value
+                                    self.consume(TOKEN_PUNCT, ".")
+                                    member_name = self.consume(TOKEN_IDENT).value
+                                    self.consume(TOKEN_OP, "(")
+                                    bindings = []
+                                    tu_hint = f"حاله {enum_name}.{member_name}(ربط1, ربط2): أسماء للحقول أو _"
+                                    while not self.is_op(")"):
+                                        if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "_":
+                                            self.consume(TOKEN_IDENT, "_")
+                                            bindings.append("_")
+                                        else:
+                                            binding_tok = self.name(what="اسم ربط في حمولة حاله", hint=tu_hint)
+                                            bindings.append(binding_tok.value)
+                                        if self.is_punct(","):
+                                            self.consume(TOKEN_PUNCT, ",")
+                                        else:
+                                            break
+                                    self.consume(TOKEN_OP, ")", hint=tu_hint)
+                                    patterns.append(TaggedUnionPatternNode(
+                                        enum_name, member_name, bindings,
+                                        line=t_pat.line, column=t_pat.column))
+                                else:
+                                    pat_expr = self.parse_logical_and()
+                                    patterns.append(pat_expr)
                                 if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "او":
                                     self.consume(TOKEN_IDENT, "او")
                                 else:

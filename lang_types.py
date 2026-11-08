@@ -183,6 +183,22 @@ def is_enum(t):
     return isinstance(t, tuple) and bool(t) and t[0] == "enum"
 
 
+def is_tagged_union(name):
+    """هل التعداد موسوماً (له حمولة في عضو واحد على الأقل)؟"""
+    return bool(ENUM_INFO.get(name, {}).get("is_tagged_union", False))
+
+
+def member_payload(enum_name, member_index):
+    """قائمة حقول الحمولة [(اسم_الحقل، النوع_الداخلي)] للعضو رقم member_index، أو [] إن لم تكن له حمولة."""
+    info = ENUM_INFO.get(enum_name)
+    if info is None:
+        return []
+    payloads = info.get("payloads", [])
+    if member_index < len(payloads):
+        return payloads[member_index]
+    return []
+
+
 def error_code(name):
     return ERROR_NAMES.index(name) + 1
 
@@ -259,6 +275,8 @@ def type_to_arabic(t):
             if t[1] == "struct":
                 return f"هيكل {struct_display(t[2])}"
             return INTERNAL_TO_ARABIC.get(t[1], t[1])
+        if t[0] == "param":
+            return t[1]  # معامل النوع باسمه
     return str(t)
 
 
@@ -356,9 +374,16 @@ def is_kind_spec(t):
     return isinstance(t, tuple) and bool(t) and t[0] == "kind"
 
 
+def is_type_param(t):
+    """معامل نوع صريح: ("param", "ن") من داله اسم[ن](...)."""
+    return isinstance(t, tuple) and len(t) == 2 and t[0] == "param"
+
+
 def is_concrete(t):
     """نوع محدد بالكامل: لا مواصفة 'kind' بداخله ولا نوع مجهول."""
     if t == UNKNOWN or is_kind_spec(t):
+        return False
+    if is_type_param(t):
         return False
     if isinstance(t, tuple) and t and t[0] in ("list", "dict", "array", "ptr", "slice"):
         return all(is_concrete(x) for x in t[1:] if not isinstance(x, int))
@@ -381,6 +406,8 @@ def spec_matches(spec, actual):
     """
     if actual == UNKNOWN or spec == UNKNOWN:
         return True
+    if is_type_param(spec):
+        return True  # معامل النوع يطابق أي نوع; التحقق الحقيقي في unify_type_params
     if is_kind_spec(spec):
         if not isinstance(actual, tuple):
             return False
@@ -401,6 +428,46 @@ def spec_matches(spec, actual):
             for a, b in zip(spec[1:], actual[1:])
         )
     return spec == actual
+
+
+def substitute_type_params(t, bindings):
+    """يستبدل معاملات النوع ("param", "ن") في النوع t بقيمها في bindings."""
+    if not bindings:
+        return t
+    if is_type_param(t):
+        return bindings.get(t[1], t)
+    if isinstance(t, tuple) and t:
+        return (t[0],) + tuple(substitute_type_params(e, bindings) for e in t[1:])
+    return t
+
+
+def unify_type_params(spec, actual, bindings):
+    """
+    يوحّد spec مع actual لاستخراج ربط معاملات النوع.
+    يرجع bindings (dict) عند النجاح، أو اسم المعامل المتعارض عند الفشل.
+    """
+    if actual == UNKNOWN or spec == UNKNOWN:
+        return bindings
+    if is_type_param(spec):
+        param_name = spec[1]
+        if param_name in bindings:
+            existing = bindings[param_name]
+            if existing != actual:
+                return param_name  # تعارض
+        else:
+            bindings[param_name] = actual
+        return bindings
+    if not isinstance(spec, tuple) or not isinstance(actual, tuple):
+        return bindings
+    if spec[0] != actual[0] or len(spec) != len(actual):
+        return bindings
+    for s, a in zip(spec[1:], actual[1:]):
+        if isinstance(s, int) or isinstance(a, int):
+            continue
+        result = unify_type_params(s, a, bindings)
+        if isinstance(result, str):
+            return result  # تعارض
+    return bindings
 
 
 def index_assign_is_array_form(existing_type):

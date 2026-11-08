@@ -21,6 +21,70 @@ class _StructTypes(dict):
 
 STRUCT_LLVM_TYPES = _StructTypes()
 
+# أنواع LLVM للتعدادات الموسومة: اسم التعداد -> نوعه. يُفرغ عند بدء كل ترجمة.
+_TAGGED_UNION_LLVM_TYPES = {}
+
+
+def _llvm_type_align(t):
+    """محاذاة ABI للنوع t في x86-64 (بالبايت)."""
+    if isinstance(t, ir.IntType):
+        return min(t.width // 8, 8)
+    if isinstance(t, ir.FloatType):
+        return 4
+    if isinstance(t, ir.DoubleType):
+        return 8
+    if isinstance(t, ir.PointerType):
+        return 8
+    if isinstance(t, ir.ArrayType):
+        return _llvm_type_align(t.element)
+    if isinstance(t, ir.LiteralStructType):
+        return max((_llvm_type_align(e) for e in t.elements), default=1)
+    return 8
+
+
+def _llvm_type_size(t):
+    """حجم ABI للنوع t في x86-64 (بالبايت)، مع الحشو النهائي."""
+    if isinstance(t, ir.IntType):
+        return t.width // 8
+    if isinstance(t, ir.FloatType):
+        return 4
+    if isinstance(t, ir.DoubleType):
+        return 8
+    if isinstance(t, ir.PointerType):
+        return 8
+    if isinstance(t, ir.ArrayType):
+        return _llvm_type_size(t.element) * t.count
+    if isinstance(t, ir.LiteralStructType):
+        offset, max_align = 0, 1
+        for elem in t.elements:
+            a = _llvm_type_align(elem)
+            max_align = max(max_align, a)
+            offset = (offset + a - 1) & ~(a - 1)
+            offset += _llvm_type_size(elem)
+        return (offset + max_align - 1) & ~(max_align - 1)
+    return 8
+
+
+def _tagged_union_llvm_type(name):
+    """نوع LLVM للتعداد الموسوم: {وسم i64، حمولة [N x i8]} حيث N = أكبر حجم حمولة مقرَّب لأعلى لمضاعف 8."""
+    cached = _TAGGED_UNION_LLVM_TYPES.get(name)
+    if cached is not None:
+        return cached
+    from . import lang_types as _lt
+    payloads = _lt.ENUM_INFO[name].get("payloads", [])
+    max_size = 0
+    for payload in payloads:
+        if payload:
+            field_llvm_types = [get_llvm_type(ft) for _fn, ft in payload]
+            payload_struct = ir.LiteralStructType(field_llvm_types)
+            size = _llvm_type_size(payload_struct)
+            if size > max_size:
+                max_size = size
+    n = max(((max_size + 7) // 8) * 8, 8)   # مضاعف 8 على الأقل
+    tu_type = ir.LiteralStructType([ir.IntType(64), ir.ArrayType(ir.IntType(8), n)])
+    _TAGGED_UNION_LLVM_TYPES[name] = tu_type
+    return tu_type
+
 
 def dict_header_type(key_type, val_type):
     """
@@ -74,8 +138,11 @@ def get_llvm_type(vtype):
             return ir.LiteralStructType([get_llvm_type(vtype[1]).as_pointer(), ir.IntType(64),
                                          ir.IntType(8).as_pointer()])
         if kind == 'enum':
-            # قيمة العضو في عرض التعداد (0.14.0؛ بلا عرض مكتوب i32 وقيمته موضعه، كما كان)
             from . import lang_types as _lt
+            if _lt.is_tagged_union(vtype[1]):
+                # التعداد الموسوم (0.15.0): {وسم i64، حمولة [N x i8]} حيث N = أكبر حجم حمولة (محاذاة 8 بايت)
+                return _tagged_union_llvm_type(vtype[1])
+            # التعداد البسيط: قيمة العضو في عرض التعداد (0.14.0؛ بلا عرض مكتوب i32)
             return ir.IntType(_lt.NUMERIC_INFO[_lt.enum_width(vtype[1])][0])
         if kind == 'opt':
             # ن؟ (0.11.0، docs/design-0.11.md القسم 14.2): ما تمثيله مؤشر بالتمثيل نفسه ولاشيء المؤشر الفارغ؛

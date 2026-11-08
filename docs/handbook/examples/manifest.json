@@ -1549,6 +1549,33 @@
    "path": "docs/handbook/language/12-enums.md#5",
    "title": "التعداد",
    "topic": "language",
+   "tags": [
+    "ساحة",
+    "داله"
+   ],
+   "flags": [],
+   "stdout": "3.14159\n12.0\n0.0\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.14.0"
+  },
+  {
+   "path": "docs/handbook/language/12-enums.md#6",
+   "title": "التعداد",
+   "topic": "language",
+   "tags": [
+    "داله"
+   ],
+   "flags": [],
+   "stdout": "نجح:42\nفشل:404\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.14.0"
+  },
+  {
+   "path": "docs/handbook/language/12-enums.md#7",
+   "title": "التعداد",
+   "topic": "language",
    "tags": [],
    "flags": [],
    "stdout": "",
@@ -1621,6 +1648,32 @@
    "stdout": "",
    "stderr": "\n[خطأ دلالي E0204] سطر 3:9 - كتلة 'والا' يُنتظر منها قيمة من النوع 'عدد64'\n   3 | ك = ف() والا خ:\n     |         ^~~~\n  تلميح: اجعل آخر سطر في كل مسار من الكتلة القيمة البديلة (أو ارجع أو توقف أو تجاوز). مثال:\n    ن = حلل(نص_ما, عدد64) والا خ:\n        اطبع(\"ليس عدداً\")\n        0\n",
    "exit": 2,
+   "version": "0.14.0"
+  },
+  {
+   "path": "docs/handbook/language/14-generics.md#1",
+   "title": "الدوال المعمّمة",
+   "topic": "language",
+   "tags": [
+    "داله"
+   ],
+   "flags": [],
+   "stdout": "20\n1.5\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.14.0"
+  },
+  {
+   "path": "docs/handbook/language/14-generics.md#2",
+   "title": "الدوال المعمّمة",
+   "topic": "language",
+   "tags": [
+    "داله"
+   ],
+   "flags": [],
+   "stdout": "نص\n3.14\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.14.0"
   },
   {

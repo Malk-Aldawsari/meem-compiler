@@ -1048,7 +1048,7 @@
 | `E0025` | تعريف حقل غير صالح داخل الهيكل | 2 | `parser.py (parse_struct_field)` | — |
 | `E0026` | رمز غير صالح في هذا الموضع: … | 2 | `parser.py (parse_primary)` | — |
 | `E0027` | رمز غير متوقع … بعد نهاية الجملة | 2 | `parser.py (parse_statement)` | — |
-| `E0028` | عضو واحد في كل سطر: الاسم، أو الاسم = قيمة | 2 | `parser.py (_parse_statement)` | — |
+| `E0028` | عضو واحد في كل سطر: الاسم أو الاسم(حقل نوع) أو الاسم = قيمة | 2 | `parser.py (_parse_statement)` | — |
 | `E0029` | متوقع 'حاله' داخل كتلة 'حالات' لكن وُجد … | 2 | `parser.py (_parse_statement)` | — |
 | `E0030` | متوقع استدعاء أو إسناد بعد 'خاتمه' | 2 | `parser.py (_parse_statement)` | `tests/programs/اخطاء/خاتمه_اخطاء.م` |
 | `E0031` | متوقع اسم الدالة في C بين علامتي اقتباس بعد 'باسم' | 2 | `parser.py (_parse_statement)` | `tests/programs/اخطاء/نحوي_خارجي3.م` |
@@ -1068,6 +1068,7 @@
 | `E0483` | قيمة عضو التعداد '…' عدد صحيح حرفي | 2 | `parser.py (_parse_statement)` | — |
 | `E0484` | الصف حقلان فأكثر | 2 | `parser.py (parse_tuple_type)` | `tests/programs/اخطاء/صف_بحقل_واحد.م` |
 | `E0485` | الحقل '…' مكرر في الصف | 2 | `parser.py (parse_tuple_type)` | — |
+| `E0505` | متوقع ',' أو ']' بعد اسم معامل النوع | 2 | `parser.py (parse_signature)` | `tests/programs/اخطاء/معمّمة_اخطاء.م` |
 
 ## دلالي
 
@@ -1293,7 +1294,7 @@
 | `E0256` | … مخصص (من النوع 'مخصص') لا '…' | 2 | `allocators.py (require_allocator)` | `tests/programs/اخطاء/طبقة_منخفضة_اخطاء.م` |
 | `E0257` | … يجب أن يكون قيمة منطقية (صواب/خطاء) لكنه من النوع '…' | 2 | `semantic_analyzer.py (check_condition)` | `tests/programs/اخطاء/دلالي_متعدد.م` |
 | `E0258` | …: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي) | 2 | `semantic_analyzer.py (no_default_error)` | `tests/programs/اخطاء/بلا_افتراضي_اخطاء.م` |
-| `E0388` | 'حالات' على التعداد '…' لا تذكر: … | 2 | `semantic_analyzer.py (visit_SwitchNode)` | `tests/programs/اخطاء/تعداد_اخطاء.م` |
+| `E0388` | 'حالات' على التعداد '…' لا تذكر: … | 2 | `semantic_analyzer.py (visit_SwitchNode)` | `tests/programs/اخطاء/اتحاد_موسوم_اخطاء2.م` |
 | `E0389` | آلية العدّ المرجعي استُعملت (…) وهي ممنوعة بـ MEEM_FORBID_RC | 2 | `codegen.py (forbid_rc)` | — |
 | `E0390` | استيراد دائري: … | 2 | `modules.py (resolve_import)` | `tests/programs/متعدد/7_دائري.م` |
 | `E0391` | الحقل '…' في الهيكل '…' بلا نوع | 2 | `semantic_analyzer.py (untyped_field_error)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
@@ -1363,6 +1364,15 @@
 | `E0491` | نوع الحقل '…' في الصف غير صالح: '…' | 2 | `semantic_analyzer.py (resolve_tuple_type)` | — |
 | `E0493` | 'نص_من_بايتات' تأخذ شريحة[بايت] لا '…' | 2 | `collection_builtins.py (check)` | — |
 | `E0495` | '_شريحة_بيانات' تأخذ شريحة لا '…' | 2 | `std_intrinsics.py (check)` | — |
+| `E0496` | التعداد الموسوم '…' لا يذكر نفسه بالقيمة: استعمل مؤشر[…] | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/اخطاء/اتحاد_موسوم_اخطاء.م` |
+| `E0497` | العضو '…' في التعداد '…' له … حقول لكن الحاله اعطت … | 2 | `semantic_analyzer.py (visit_SwitchNode)` | `tests/programs/اخطاء/اتحاد_موسوم_اخطاء2.م` |
+| `E0498` | العضو '…' في التعداد الموسوم '…' له حمولة: ابنِه بأقواس مثل ….…(…) | 2 | `semantic_analyzer.py (enum_member)` | — |
+| `E0499` | التعداد الموسوم '…': العرض لا يُحدَّد للتعداد الموسوم (وسمه دائماً i64) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `E0500` | العضو '…' في التعداد '…' لا حمولة له: استعمله بلا أقواس | 2 | `semantic_analyzer.py (visit_CallExprNode)` | — |
+| `E0501` | اسم الحقل '…' مكرر في حمولة العضو '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `E0502` | التعداد '…' لا يطابق تعداد التعبير '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `E0503` | العضو '…' في '…' يتطلب … لكن مُرّر … | 2 | `semantic_analyzer.py (visit_CallExprNode)` | — |
+| `E0504` | نمط 'حاله ….…(...)' يتطلب تعداداً موسوماً لكن التعبير من النوع '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
 
 ## تحذير
 
@@ -1525,4 +1535,4 @@
 | `E0492` | الموضع %lld في منتصف حرف: القطع بالبايت يكون على حدّ حرف UTF-8 | 3 | `collection_builtins.py (_utf8_boundary_check)` | `tests/programs/اخطاء/جزء_بايت_منتصف_حرف.م` |
 | `E0494` | ملفات: الملف استُعمل بعد إغلاقه | 3 | `stdlib/ملفات.م` | `tests/programs/اخطاء/ملف_بعد_اغلاقه.م` |
 
-الرسائل: 487، ولها مثال من البرامج المرجعية: 280.
+الرسائل: 497، ولها مثال من البرامج المرجعية: 283.

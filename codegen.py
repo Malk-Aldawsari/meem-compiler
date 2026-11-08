@@ -30,6 +30,7 @@ from .ast_nodes import (
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, ImportNode, StructFieldNode, DeferNode,
     ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode, ErrorContextNode,
     DefaultAllocatorNode, UnsafeBlockNode, UncheckedNode, NoDefaultNode, TupleNode, DestructureNode,
+    TaggedUnionPatternNode,
 )
 from .diagnostics import (
     CompilerError, PHASE_CODEGEN, PHASE_INTERNAL, MAX_SNIPPET_WIDTH, did_you_mean, display_names,
@@ -313,6 +314,8 @@ class CodeGenerator:
         self.structs = {}               # اسم الهيكل -> (أسماء الحقول، أنواعها)
         STRUCT_LLVM_TYPES.clear()
         STRUCT_LLVM_TYPES.context = self.module.context
+        from .values import _TAGGED_UNION_LLVM_TYPES
+        _TAGGED_UNION_LLVM_TYPES.clear()
         self.module.triple = binding.get_default_triple()
         self.string_pool = StringPool(self.module)
 
@@ -361,6 +364,7 @@ class CodeGenerator:
         self._copy_fns = {}
         self._runtime_fail_fn = None
         self._struct_print_fns = {}
+        self._tagged_union_print_fns = {}
         self._cyclic_types = {}
         self._print_stack = None        # رأس مكدس الحاويات الجاري طباعتها (لكشف البنية الدائرية)
         self._print_seen_fn = None
@@ -894,6 +898,8 @@ class CodeGenerator:
 
     @staticmethod
     def is_aggregate(t):
+        if isinstance(t, tuple) and t[0] == "enum" and lang_types.is_tagged_union(t[1]):
+            return True
         return isinstance(t, tuple) and t[0] in ("array", "struct", "slice")
 
     # ---------------------------------------------------------------- الطبقة المنخفضة: عناصر الذاكرة الخام
@@ -2419,6 +2425,27 @@ class CodeGenerator:
             cache[enum] = fn
         return cache[enum]
 
+    def _declare_tagged_union_bindings(self, tu_ptr, enum_name, pattern):
+        """يُعلن متغيرات الربط لحمولة تعداد موسوم في جسم حاله."""
+        b = self.builder
+        payload = lang_types.member_payload(enum_name, pattern.sem_member_index)
+        if not payload:
+            return
+        field_llvm_types = [get_llvm_type(ft) for _fn, ft in payload]
+        payload_struct_type = ir.LiteralStructType(field_llvm_types)
+        bytes_ptr = b.gep(tu_ptr, [I32(0), I32(1)])
+        payload_ptr = b.bitcast(bytes_ptr, payload_struct_type.as_pointer())
+        for i, (binding, (field_name, field_type)) in enumerate(zip(pattern.bindings, payload)):
+            if binding == "_":
+                continue
+            field_ptr = b.gep(payload_ptr, [I32(0), I32(i)])
+            if self.is_aggregate(field_type):
+                # قيمة مركّبة: المؤشر نفسه (لا تُنسخ)
+                self.declare_var(binding, field_ptr, field_type)
+            else:
+                val = b.load(field_ptr, name=f"tu_{binding}")
+                self.declare_var(binding, val, field_type)
+
     def error_site(self, code, node):
         """
         موضع الخطأ في مساره (docs/design-0.11.md القسم 2.3): أول موضع منشؤه، في كل الأوضاع؛ وما بعده (جرّب يمرّره، أو
@@ -3389,7 +3416,20 @@ class CodeGenerator:
             return self.eval_tuple(node)
 
         elif isinstance(node, GetFieldNode) and getattr(node, "sem_enum_value", None) is not None:
-            return self.enum_const(*node.sem_enum_value), ("enum", node.sem_enum_value[0])
+            enum_nm, member_idx = node.sem_enum_value
+            if lang_types.is_tagged_union(enum_nm):
+                # عضو بلا حمولة: أنشئ هيكل {وسم, حمولة صفرية} في الذاكرة
+                tu_type = get_llvm_type(("enum", enum_nm))
+                tu_ptr = self.alloca(tu_type, name=f"tu_{enum_nm}_{member_idx}")
+                b = self.builder
+                b.store(I64(member_idx), b.gep(tu_ptr, [I32(0), I32(0)]))
+                # تصفير كامل الحمولة
+                payload_ptr = b.gep(tu_ptr, [I32(0), I32(1)])
+                n_bytes = tu_type.elements[1].count
+                b.store(ir.Constant(ir.ArrayType(ir.IntType(8), n_bytes),
+                                    [ir.Constant(ir.IntType(8), 0)] * n_bytes), payload_ptr)
+                return tu_ptr, ("enum", enum_nm)
+            return self.enum_const(enum_nm, member_idx), ("enum", enum_nm)
 
         elif isinstance(node, FuncCallNode) and getattr(node, "sem_enum_conversion", None) is not None:
             name = node.sem_enum_conversion
@@ -3519,6 +3559,30 @@ class CodeGenerator:
                 f"الدالة أو الهيكل '{name}' غير معرّف", node,
                 hint=did_you_mean(name, candidates), length=len(name),
             )
+
+        elif isinstance(node, CallExprNode) and getattr(node, "sem_tagged_union_ctor", None) is not None:
+            # بناء تعداد موسوم: شكل.دائرة(1.0) → {وسم i64، حمولة [N x i8]}
+            enum_nm, member_idx = node.sem_tagged_union_ctor
+            tu_type = get_llvm_type(("enum", enum_nm))
+            tu_ptr = self.alloca(tu_type, name=f"tu_{enum_nm}")
+            b = self.builder
+            tag_ptr = b.gep(tu_ptr, [I32(0), I32(0)])
+            b.store(I64(member_idx), tag_ptr)
+            payload = lang_types.member_payload(enum_nm, member_idx)
+            if payload:
+                field_llvm_types = [get_llvm_type(ft) for _fn, ft in payload]
+                payload_struct_type = ir.LiteralStructType(field_llvm_types)
+                bytes_ptr = b.gep(tu_ptr, [I32(0), I32(1)])
+                payload_ptr = b.bitcast(bytes_ptr, payload_struct_type.as_pointer())
+                for i, (arg, (_fn, ft)) in enumerate(zip(node.args, payload)):
+                    val, vtype = self.eval_expr(arg)
+                    val = self.coerce(val, vtype, ft, arg)
+                    field_ptr = b.gep(payload_ptr, [I32(0), I32(i)])
+                    if self.is_aggregate(ft):
+                        b.store(b.load(val), field_ptr)
+                    else:
+                        b.store(val, field_ptr)
+            return tu_ptr, ("enum", enum_nm)
 
         elif isinstance(node, CallExprNode):
             # ق[0](س)، ع.ف(س): قيمة التعبير مؤشر الدالة نفسه
@@ -3650,6 +3714,73 @@ class CodeGenerator:
             pfmt(")" if is_tuple else " }")
             self.builder.ret_void()
             self.alloca_builder.branch(body_bb)
+        finally:
+            self.builder, self.alloca_builder, self.current_func = saved
+        return fn
+
+    def tagged_union_print_fn(self, enum_name):
+        """دالة تطبع تعداداً موسوماً (بلا سطر جديد): اسم_عضو(حقل: قيمة, ...)"""
+        fn = self._tagged_union_print_fns.get(enum_name)
+        if fn is not None:
+            return fn
+        VOID = ir.VoidType()
+        tu_type = get_llvm_type(("enum", enum_name))
+        fn = ir.Function(self.module, ir.FunctionType(VOID, [tu_type.as_pointer()]),
+                         name=self.module.get_unique_name(f"_print_tu_{enum_name}"))
+        fn.linkage = "internal"
+        self._tagged_union_print_fns[enum_name] = fn   # يُحجز قبل بناء جسمه
+
+        saved = (self.builder, self.alloca_builder, self.current_func)
+        alloca_bb = fn.append_basic_block("allocas")
+        entry_bb = fn.append_basic_block("entry")
+        self.alloca_builder = ir.IRBuilder(alloca_bb)
+        self.builder = ir.IRBuilder(entry_bb)
+        self.current_func = fn
+        try:
+            pool = self.string_pool
+            b = self.builder
+            val = fn.args[0]
+
+            def pfmt(text, *args):
+                b.call(self.printf, [pool.get_global_string_ptr(b, text)] + list(args))
+
+            members = lang_types.ENUMS[enum_name]
+            payloads = lang_types.ENUM_INFO[enum_name].get("payloads", [])
+            tag = b.load(b.gep(val, [I32(0), I32(0)]))
+            end_bb = fn.append_basic_block("tu_print_end")
+            unknown_bb = fn.append_basic_block("tu_print_unknown")
+            switch = b.switch(tag, unknown_bb)
+
+            for idx, (member_name, payload) in enumerate(zip(members, payloads + [[]] * (len(members) - len(payloads)))):
+                member_bb = fn.append_basic_block(f"tu_m_{idx}")
+                switch.add_case(I64(idx), member_bb)
+                b.position_at_end(member_bb)
+                member_str = pool.get_global_string_ptr(b, member_name)
+                b.call(self.printf, [pool.get_global_string_ptr(b, "%s")] + [member_str])
+                if payload:
+                    pfmt("(")
+                    field_llvm_types = [get_llvm_type(ft) for _fn2, ft in payload]
+                    payload_struct_type = ir.LiteralStructType(field_llvm_types)
+                    bytes_ptr = b.gep(val, [I32(0), I32(1)])
+                    payload_ptr = b.bitcast(bytes_ptr, payload_struct_type.as_pointer())
+                    for fi, (field_name, field_type) in enumerate(payload):
+                        pfmt(f"{field_name}: ")
+                        f_ptr = b.gep(payload_ptr, [I32(0), I32(fi)])
+                        if self.is_aggregate(field_type):
+                            self.emit_print_single_inline(f_ptr, field_type)
+                        else:
+                            self.emit_print_single_inline(b.load(f_ptr), field_type)
+                        if fi < len(payload) - 1:
+                            pfmt(", ")
+                    pfmt(")")
+                b.branch(end_bb)
+
+            b.position_at_end(unknown_bb)
+            pfmt("<تعداد مجهول>")
+            b.branch(end_bb)
+            b.position_at_end(end_bb)
+            b.ret_void()
+            self.alloca_builder.branch(entry_bb)
         finally:
             self.builder, self.alloca_builder, self.current_func = saved
         return fn
@@ -3801,6 +3932,11 @@ class CodeGenerator:
             text, length = error_context.runtime(self).format(val)       # الخطأ كله: الاسم والرسالة والسبب (0.11.0)
             pfmt(f"%.*s{nl}", b.trunc(length, I32), text)
         elif lang_types.is_enum(val_type):
+            if lang_types.is_tagged_union(val_type[1]):
+                b.call(self.tagged_union_print_fn(val_type[1]), [val])
+                if newline:
+                    pfmt("\n")
+                return
             pfmt(f"%s{nl}", b.call(self.enum_name_fn(val_type[1]), [val]))
         elif is_pointer(val_type) or val_type == "rawptr":
             # العنوان لا يُطبع (غير حتمي) والطباعة لا تتبع المؤشر: نص ثابت
@@ -4186,6 +4322,17 @@ class CodeGenerator:
 
         elif isinstance(node, SwitchNode):
             target_val, target_type = self.eval_expr(node.expr)
+            is_tagged = lang_types.is_enum(target_type) and lang_types.is_tagged_union(target_type[1])
+
+            # للتعداد الموسوم: استخرج الوسم من الهيكل {i64, [N x i8]}
+            if is_tagged:
+                b = self.builder
+                tag_val = b.load(b.gep(target_val, [I32(0), I32(0)]))
+                compare_val = tag_val
+                compare_type = "int"
+            else:
+                compare_val = target_val
+                compare_type = target_type
 
             end_bb = self.current_func.append_basic_block("switch_end")
 
@@ -4224,8 +4371,17 @@ class CodeGenerator:
                 self.builder.position_at_end(curr_test_bb)
 
                 for p_idx, pattern in enumerate(case.patterns):
-                    pat_val, pat_type = self.eval_expr(pattern)
-                    match_cond, _ = self.apply_bin_op(target_val, target_type, pat_val, pat_type, "==", pattern)
+                    if isinstance(pattern, TaggedUnionPatternNode):
+                        member_idx = pattern.sem_member_index
+                        pat_val = I64(member_idx)
+                        match_cond = self.builder.icmp_signed("==", compare_val, pat_val)
+                    elif is_tagged and getattr(pattern, "sem_enum_value", None) is not None:
+                        # عضو بلا حمولة في تعداد موسوم: قارن الوسم i64 بالفهرس
+                        member_idx = pattern.sem_enum_value[1]
+                        match_cond = self.builder.icmp_signed("==", compare_val, I64(member_idx))
+                    else:
+                        pat_val, pat_type = self.eval_expr(pattern)
+                        match_cond, _ = self.apply_bin_op(compare_val, compare_type, pat_val, pat_type, "==", pattern)
 
                     if p_idx == len(case.patterns) - 1:
                         self.builder.cbranch(match_cond, body_bb, next_failure_bb)
@@ -4238,7 +4394,16 @@ class CodeGenerator:
                 body_bb = case_bodies[idx]
                 self.builder.position_at_end(body_bb)
 
+                # للحالة الموسومة: أعلن روابط الحمولة في نطاق جديد ثم أعد الجدول
+                saved_table = self.symbol_table
+                if is_tagged:
+                    tu_patterns = [p for p in case.patterns if isinstance(p, TaggedUnionPatternNode)]
+                    if tu_patterns:
+                        self.symbol_table = SymbolTable(parent=saved_table)
+                        self._declare_tagged_union_bindings(target_val, target_type[1], tu_patterns[0])
+
                 self.execute_block(case.body)
+                self.symbol_table = saved_table
 
                 if not self.builder.block.is_terminated:
                     self.builder.branch(end_bb)

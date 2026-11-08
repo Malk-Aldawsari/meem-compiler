@@ -29,6 +29,7 @@ from .lang_types import (
     is_function_type,
     EXTERN_TYPES, NUMERIC_TYPE_NAMES, REMOVED_TYPE_NAMES, is_sized, is_slice, value_type, C_STRING, is_integer, peer_type, widens,
     is_fallible, STANDARD_ERRORS, is_enum,
+    is_type_param, unify_type_params, substitute_type_params,
 )
 from . import lang_types
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
@@ -45,6 +46,7 @@ from .ast_nodes import (
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, DefaultAllocatorNode, UnsafeBlockNode,
     NoDefaultNode,
     UncheckedNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, ErrorContextNode, EnumDefNode, CallExprNode,
+    TaggedUnionPatternNode,
 )
 
 
@@ -143,6 +145,7 @@ class SemanticAnalyzer:
         self.loop_depth = 0
         self.current_func = None
         self.current_func_ret_type = None
+        self.current_type_params = set()   # معاملات النوع الصريحة للدالة التي يُحلَّل تعريفها الآن
         self.function_infos = []
         # المتغيرات المسندة حتماً عند النقطة الحالية: مجموعة للبرنامج الرئيسي ثم واحدة لكل دالة قيد
         # التحليل. التعريف يُسجَّل في النطاق عند أول إسناد ولو كان في فرع قد لا يُنفَّذ؛ هذه المجموعات
@@ -328,8 +331,12 @@ class SemanticAnalyzer:
                 for given in n.values:
                     previous = given if given is not None else previous + 1
                     values.append(previous)
+                is_tagged = any(bool(p) for p in n.payloads)
                 lang_types.ENUM_INFO[n.name] = {
-                    "values": values, "width": width if lang_types.is_integer(width) else "i32"}
+                    "values": values, "width": width if lang_types.is_integer(width) else "i32",
+                    "is_tagged_union": is_tagged,
+                    "payloads": [],           # يُملأ بالأنواع المحلولة في visit_EnumDefNode
+                }
         # أسماء الأخطاء (اخطاء:) في كل ملفات البرنامج: عامة، تُعرف قبل تحليل أي ملف (docs/errors-design.md)
         lang_types.ERROR_NAMES[:] = list(STANDARD_ERRORS)
         for n in all_nodes:
@@ -885,6 +892,8 @@ class SemanticAnalyzer:
         """
         column = getattr(type_name, "column", None) or column
         args = getattr(type_name, "args", ())
+        if not args and str(type_name) in self.current_type_params:
+            return ("param", str(type_name))
         if getattr(type_name, "fields", None) is not None:
             return self.resolve_tuple_type(type_name, node, column)
         if getattr(type_name, "optional", False):
@@ -2493,11 +2502,12 @@ class SemanticAnalyzer:
     def visit_SwitchNode(self, node):
         try:
             target_type = self.analyze_value(node.expr)
-            if is_aggregate_like(target_type):
+            is_tagged = is_enum(target_type) and lang_types.is_tagged_union(target_type[1])
+            if not is_tagged and is_aggregate_like(target_type):
                 self.raise_error(
                     f"لا يمكن استخدام النوع '{type_to_arabic(target_type)}' في 'حالات'",
                     node.expr,
-                    hint="'حالات' تعمل مع الأعداد والنصوص والرموز والقيم المنطقية.",
+                    hint="'حالات' تعمل مع الأعداد والنصوص والرموز والقيم المنطقية والتعدادات الموسومة.",
                 )
             if target_type == "float":
                 self.raise_error(
@@ -2508,47 +2518,150 @@ class SemanticAnalyzer:
         except CompilerError as e:
             self.errors.append(e)
             target_type = UNKNOWN
+            is_tagged = False
 
         seen_default = False
         seen_patterns = {}
+        is_tagged = is_enum(target_type) and lang_types.is_tagged_union(target_type[1])
+        enum_name = target_type[1] if is_tagged else None
+        members_list = lang_types.ENUMS.get(enum_name, []) if is_tagged else []
+
         for case in node.cases:
             if case.is_default:
                 if seen_default:
                     self.report("الفرع الافتراضي 'حاله _' مكرر", case, hint="يُسمح بفرع افتراضي واحد فقط.")
                 seen_default = True
             for pattern in case.patterns:
-                try:
-                    pt = self.analyze_value(pattern)
-                    if (target_type != UNKNOWN and pt != UNKNOWN
-                            and not (is_numeric(target_type) and is_numeric(pt))
-                            and pt != target_type):
-                        self.raise_error(
-                            f"نوع الحالة '{type_to_arabic(pt)}' لا يطابق نوع التعبير '{type_to_arabic(target_type)}'",
-                            pattern,
-                        )
-                except CompilerError as e:
-                    self.errors.append(e)
-                if isinstance(pattern, (StringNode, NumberNode, CharNode, BoolNode)):
-                    pid = (type(pattern).__name__, pattern.value)
-                    if pid in seen_patterns:
-                        self.warn(
-                            f"القيمة {pattern.value!r} مكررة في 'حالات'", pattern,
-                            hint="سيُنفَّذ أول فرع مطابق فقط.",
-                        )
-                    seen_patterns[pid] = True
+                if isinstance(pattern, TaggedUnionPatternNode):
+                    # نمط تعداد موسوم: تحقق من الاسم والعضو وعدد الروابط
+                    if target_type == UNKNOWN:
+                        continue
+                    if not is_tagged:
+                        self.report(
+                            f"نمط 'حاله {pattern.enum_name}.{pattern.member_name}(...)' يتطلب تعداداً موسوماً"
+                            f" لكن التعبير من النوع '{type_to_arabic(target_type)}'", pattern)
+                        continue
+                    if pattern.enum_name != enum_name:
+                        self.report(
+                            f"التعداد '{pattern.enum_name}' لا يطابق تعداد التعبير '{enum_name}'", pattern,
+                            length=len(pattern.enum_name))
+                        continue
+                    if pattern.member_name not in members_list:
+                        self.report(
+                            f"التعداد '{enum_name}' لا عضو فيه باسم '{pattern.member_name}'", pattern,
+                            hint=did_you_mean(pattern.member_name, members_list),
+                            length=len(pattern.member_name))
+                        continue
+                    idx = members_list.index(pattern.member_name)
+                    payload = lang_types.member_payload(enum_name, idx)
+                    if len(pattern.bindings) != len(payload):
+                        self.report(
+                            f"العضو '{pattern.member_name}' في التعداد '{enum_name}' له {len(payload)} حقول"
+                            f" لكن الحاله اعطت {len(pattern.bindings)}",
+                            pattern, length=len(pattern.member_name))
+                        continue
+                    # علّم الحالة بالوسم والحقول للمولّد
+                    pattern.sem_member_index = idx
+                    pattern.sem_payload_types = payload
+                    # الروابط المسمّاة تُضاف إلى النطاق في جسم الحالة
+                    case.sem_tu_bindings = [
+                        (bname, ft) for bname, (_, ft) in zip(pattern.bindings, payload)
+                        if bname != "_"
+                    ]
+                    case.sem_tu_target_name = pattern.enum_name
+                    case.sem_tu_member_index = idx
+                    seen_patterns[("tu", enum_name, pattern.member_name)] = True
+                else:
+                    try:
+                        pt = self.analyze_value(pattern)
+                        if (target_type != UNKNOWN and pt != UNKNOWN
+                                and not (is_numeric(target_type) and is_numeric(pt))
+                                and pt != target_type):
+                            self.raise_error(
+                                f"نوع الحالة '{type_to_arabic(pt)}' لا يطابق نوع التعبير '{type_to_arabic(target_type)}'",
+                                pattern,
+                            )
+                    except CompilerError as e:
+                        self.errors.append(e)
+                    if isinstance(pattern, (StringNode, NumberNode, CharNode, BoolNode)):
+                        pid = (type(pattern).__name__, pattern.value)
+                        if pid in seen_patterns:
+                            self.warn(
+                                f"القيمة {pattern.value!r} مكررة في 'حالات'", pattern,
+                                hint="سيُنفَّذ أول فرع مطابق فقط.",
+                            )
+                        seen_patterns[pid] = True
+
         if is_enum(target_type) and not seen_default:
-            covered = {getattr(p, "sem_enum_value", (None, None))[1] for c in node.cases for p in c.patterns}
-            missing = [m for i, m in enumerate(lang_types.ENUMS[target_type[1]]) if i not in covered]
+            if is_tagged:
+                # التعداد الموسوم: الاكتمال بالنمط اسم_تعداد.عضو(...)
+                covered = set()
+                for c in node.cases:
+                    for p in c.patterns:
+                        if isinstance(p, TaggedUnionPatternNode) and p.enum_name == enum_name:
+                            if hasattr(p, "sem_member_index"):
+                                covered.add(p.sem_member_index)
+                        elif hasattr(p, "sem_enum_value") and p.sem_enum_value is not None:
+                            covered.add(p.sem_enum_value[1])
+                missing = [m for i, m in enumerate(members_list) if i not in covered]
+            else:
+                covered = {getattr(p, "sem_enum_value", (None, None))[1] for c in node.cases for p in c.patterns}
+                missing = [m for i, m in enumerate(lang_types.ENUMS[target_type[1]]) if i not in covered]
             if missing:
                 self.report(
                     f"'حالات' على التعداد '{target_type[1]}' لا تذكر: " + "، ".join(missing), node,
                     hint="اذكر كل عضو في 'حاله'، أو أضف  حاله _:  لما بقي.", length=len("حالات"))
+
         restrictions = None
         if target_type == "error":
             restrictions = self.error_switch(node)
-        self.analyze_branches([case.body for case in node.cases], may_skip=not seen_default,
-                              error_restrictions=restrictions)
+
+        # تحليل أجسام الحالات مع حقن روابط الحمولة في نطاق كل حالة
+        if is_tagged:
+            self._analyze_tagged_union_branches(node.cases, may_skip=not seen_default,
+                                                error_restrictions=restrictions)
+        else:
+            self.analyze_branches([case.body for case in node.cases], may_skip=not seen_default,
+                                  error_restrictions=restrictions)
         return None
+
+    def _analyze_tagged_union_branches(self, cases, may_skip, error_restrictions=None):
+        """تحليل أجسام الحالات الموسومة مع إدخال روابط الحمولة في النطاق (نسخة من analyze_branches)."""
+        before = set(self.assigned)
+        outcomes = [before] if may_skip else []
+        narrow_outcomes = []
+        if may_skip:
+            narrow_outcomes.append(dict(self.narrowing[-1]))
+        saved_scope = self.current_scope
+        for index, case in enumerate(cases):
+            self.assigned = set(before)
+            # حقن روابط الحمولة في نطاق جسم الحالة
+            tu_bindings = getattr(case, "sem_tu_bindings", [])
+            if tu_bindings:
+                self.current_scope = SymbolTable(parent=saved_scope)
+                for bname, btype in tu_bindings:
+                    self.current_scope.define(bname, Symbol(bname, btype))
+                    self.assigned.add(bname)
+            self.push_narrowing({})
+            bindings = dict(self.error_bindings[-1])
+            if error_restrictions and index < len(error_restrictions):
+                bindings.update(error_restrictions[index])
+            self.error_bindings.append(bindings)
+            try:
+                self.analyze_block(case.body)
+            finally:
+                self.pop_narrowing()
+                self.error_bindings.pop()
+                self.current_scope = saved_scope
+            if not self.terminates(case.body):
+                outcomes.append(self.assigned)
+                narrow_outcomes.append(self.last_block_narrowing)
+        if outcomes:
+            self.assigned = set.intersection(*outcomes)
+        if narrow_outcomes:
+            common = {k: v for k, v in narrow_outcomes[0].items()
+                      if all(o.get(k) == v for o in narrow_outcomes[1:])}
+            self.narrowing[-1].update(common)
 
     # ------------------------------------------------- مجموعات الأخطاء (0.11.0، القسم 2.7)
 
@@ -3115,7 +3228,16 @@ class SemanticAnalyzer:
                 f"التعداد '{obj.name}' لا عضو فيه باسم '{node.field_name}'", node,
                 hint=did_you_mean(node.field_name, members, extra="أعضاؤه: " + "، ".join(members)),
             )
-        return obj.name, members.index(node.field_name)
+        idx = members.index(node.field_name)
+        payload = lang_types.member_payload(obj.name, idx)
+        if payload:
+            self.raise_error(
+                f"العضو '{node.field_name}' في التعداد الموسوم '{obj.name}' له حمولة: ابنِه بأقواس"
+                f" مثل  {obj.name}.{node.field_name}({', '.join(fn for fn, _ft in payload)})",
+                node, length=len(node.field_name),
+                hint=f"الصيغة:  {obj.name}.{node.field_name}({', '.join(fn + ' = ...' for fn, _ft in payload[:2])}{'...' if len(payload) > 2 else ''})"
+            )
+        return obj.name, idx
 
     def visit_EnumDefNode(self, node):
         if self.current_func is not None:
@@ -3150,6 +3272,41 @@ class SemanticAnalyzer:
                 self.report(f"العضو '{name}' مكرر في التعداد '{node.name}'", VarNode(name, line=line, column=column),
                             length=len(name))
             seen.add(name)
+        # الحمولة (0.15.0): تحليل أنواع الحقول وتسجيلها في ENUM_INFO
+        if lang_types.is_tagged_union(node.name):
+            if node.width is not None:
+                self.report(f"التعداد الموسوم '{node.name}': العرض لا يُحدَّد للتعداد الموسوم (وسمه دائماً i64)",
+                            node, length=len(str(node.width)), column=getattr(node.width, "column", None))
+            resolved_payloads = []
+            for (member, m_line, m_col), payload in zip(node.members, node.payloads):
+                resolved_fields = []
+                field_names_seen = set()
+                for field_name, field_type_expr in payload:
+                    at = VarNode(field_name, line=m_line, column=m_col)
+                    if field_name in field_names_seen:
+                        self.report(f"اسم الحقل '{field_name}' مكرر في حمولة العضو '{member}'", at,
+                                    length=len(field_name))
+                    field_names_seen.add(field_name)
+                    try:
+                        ft = self.resolve_declared(field_type_expr, at)
+                    except CompilerError as e:
+                        self.errors.append(e)
+                        ft = UNKNOWN
+                    # لا تعداد موسوم بالقيمة (يجب استعمال مؤشر)
+                    if (isinstance(ft, tuple) and ft[0] == "enum" and ft[1] == node.name
+                            and not lang_types.is_tagged_union(ft[1])):
+                        pass  # هذا التعداد البسيط
+                    elif (isinstance(ft, tuple) and ft[0] == "enum" and ft[1] == node.name):
+                        self.report(
+                            f"التعداد الموسوم '{node.name}' لا يذكر نفسه بالقيمة: استعمل مؤشر[{node.name}]",
+                            at, length=len(field_name))
+                        ft = UNKNOWN
+                    if ft != UNKNOWN:
+                        resolved_fields.append((field_name, ft))
+                resolved_payloads.append(resolved_fields)
+            lang_types.ENUM_INFO[node.name]["payloads"] = resolved_payloads
+        else:
+            lang_types.ENUM_INFO[node.name]["payloads"] = [[] for _ in node.members]
         return None
 
     def visit_GetFieldNode(self, node):
@@ -3200,6 +3357,7 @@ class SemanticAnalyzer:
             self.forbid_when_no_unsafe("الدالة الخطرة 'خطر داله'", node, length=3)
             self.note_unsafe_site("function", node)
 
+        self.current_type_params = set(node.type_params)
         param_specs = []
         seen = []
         for pname, ptype in node.params:
@@ -3237,6 +3395,8 @@ class SemanticAnalyzer:
             ret_type = spec
         except CompilerError as e:
             self.errors.append(e)
+        finally:
+            self.current_type_params = set()
 
         info = {
             "node": node,
@@ -4226,6 +4386,34 @@ class SemanticAnalyzer:
         if uniform is not None or isinstance(node, FuncCallNode):
             return uniform
         callee = node.callee
+        # بناء تعداد موسوم: شكل.دائرة(1.0) → CallExprNode(GetFieldNode(VarNode("شكل"), "دائرة"), [FloatNode(1.0)])
+        if (isinstance(callee, GetFieldNode) and isinstance(callee.obj_expr, VarNode)
+                and callee.obj_expr.name in lang_types.ENUMS
+                and self.current_scope.lookup(callee.obj_expr.name) is None):
+            enum_nm = callee.obj_expr.name
+            member_nm = callee.field_name
+            if lang_types.is_tagged_union(enum_nm):
+                members = lang_types.ENUMS[enum_nm]
+                if member_nm not in members:
+                    self.raise_error(
+                        f"التعداد '{enum_nm}' لا عضو فيه باسم '{member_nm}'", callee,
+                        hint=did_you_mean(member_nm, members), length=len(member_nm))
+                idx = members.index(member_nm)
+                payload = lang_types.member_payload(enum_nm, idx)
+                if not payload:
+                    self.raise_error(
+                        f"العضو '{member_nm}' في التعداد '{enum_nm}' لا حمولة له: استعمله بلا أقواس",
+                        callee, length=len(member_nm))
+                if len(node.args) != len(payload):
+                    need = f"{len(payload)} {'وسيط' if len(payload) == 1 else 'وسطاء'}"
+                    got = f"{len(node.args)} {'وسيط' if len(node.args) == 1 else 'وسطاء'}"
+                    self.raise_error(
+                        f"العضو '{member_nm}' في '{enum_nm}' يتطلب {need} لكن مُرّر {got}", node,
+                        length=len(member_nm))
+                for arg, (field_name, field_type) in zip(node.args, payload):
+                    self.analyze_expected(arg, field_type)
+                node.sem_tagged_union_ctor = (enum_nm, idx)
+                return ("enum", enum_nm)
         if isinstance(callee, GetFieldNode) and isinstance(callee.obj_expr, VarNode) \
                 and self.current_scope.lookup(callee.obj_expr.name) is None:
             # اسم.دالة(...) واسم ليس وحدة مستوردة (حلّها المحمِّل) ولا متغيراً
