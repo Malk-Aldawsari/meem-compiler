@@ -35,7 +35,7 @@ from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
 from . import lowlevel              # noqa: F401  (يسجّل مدمجات الطبقة المنخفضة)
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from .allocators import ALLOCATOR_CONSTANTS, is_default_allocator, require_allocator
-from .ast_nodes import ASTNode, TypeExpr
+from .ast_nodes import ASTNode, TypeExpr, TypeArgNode
 from .ast_nodes import (
     NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ArrayNode,
@@ -855,10 +855,10 @@ class SemanticAnalyzer:
             bad = "مؤشر يقبل لاشيء أصلاً: اكتبه بلا ؟"
         elif isinstance(inner, tuple) and inner[0] in ("struct", "array", "slice") or \
                 (is_kind_spec(inner) and inner[1] == "struct"):
-            bad = "الهيكل والمصفوفة لا يكونان اختياريين في 0.11 (استعمل مؤشر[الهيكل] أو قائمة)"
+            bad = "الهيكل والمصفوفة لا يكونان اختياريين (استعمل مؤشر[الهيكل] أو قائمة)"
         if bad:
             self.raise_error(f"النوع '{type_name}' غير صالح: '{inner_expr}' {bad}", node,
-                             hint="ن؟ لنوع قيمة أو نص أو حاوية: عدد؟   نص؟   قائمة[نص]؟   تعداد؟",
+                             hint="ن؟ لنوع قيمة أو نص أو حاوية: عدد64؟   نص؟   قائمة[نص]؟   تعداد؟",
                              length=len(str(type_name)), column=column)
         return ("opt", inner)
 
@@ -1051,7 +1051,7 @@ class SemanticAnalyzer:
             if not is_dict_key(key):
                 self.raise_error(
                     f"نوع المفتاح '{args[0]}' غير مدعوم في القواميس", node,
-                    hint="المفاتيح المدعومة: نص، عدد، رمز، منطقي، تعداد.",
+                    hint="المفاتيح المدعومة: نص، والأعداد الصحيحة بأحجامها (عدد64، طبيعي8...)، ورمز، ومنطقي، وتعداد.",
                     length=len(args[0]), column=getattr(args[0], "column", column),
                 )
             return ("dict", key, value)
@@ -1241,7 +1241,7 @@ class SemanticAnalyzer:
             self.raise_error(
                 f"نوع المفتاح '{type_to_arabic(first_k)}' غير مدعوم في القواميس",
                 bad_key,
-                hint="المفاتيح المدعومة: نص، عدد، رمز، منطقي، تعداد.",
+                hint="المفاتيح المدعومة: نص، والأعداد الصحيحة بأحجامها (عدد64، طبيعي8...)، ورمز، ومنطقي، وتعداد.",
             )
 
         seen = {}
@@ -1818,6 +1818,7 @@ class SemanticAnalyzer:
                         length=len(node.var_name),
                     )
             self.warn_shadowed_global(node)
+            self.warn_type_name(node.var_name, node, "المتغير")
             symbol = Symbol(node.var_name, var_type)
             symbol.def_line = node.line
             symbol.def_node = node
@@ -2213,6 +2214,8 @@ class SemanticAnalyzer:
     def type_argument(self, arg, call):
         """وسيط هو نوع مكتوب (احجز(عدد, 10)، حوّل(م, مؤشر[بايت])): يُحل نوعاً، ولا يُحلَّل تعبيراً."""
         def written(node):
+            if isinstance(node, TypeArgNode):
+                return node.texpr
             if isinstance(node, VarNode):
                 return TypeExpr(node.name, (), line=node.line, column=node.column)
             if isinstance(node, IndexNode) and isinstance(node.var_name, str):
@@ -2321,6 +2324,7 @@ class SemanticAnalyzer:
         old_in_loop = self.in_loop
         self.in_loop = True
         self.loop_depth += 1
+        self.warn_type_name(node.item_name, node, "متغير الحلقة")
         self.current_scope.define(node.item_name, Symbol(node.item_name, elem_type))
         node.sem_item_type = elem_type          # الشجرة المنوَّعة: نوع متغير الحلقة
         before = set(self.assigned)
@@ -3055,6 +3059,8 @@ class SemanticAnalyzer:
             if pname in seen:
                 self.report(f"اسم المعامل '{pname}' مكرر في الدالة '{node.name}'", node)
             seen.append(pname)
+            if not self.in_std_module():
+                self.warn_type_name(pname, node, "المعامل")
             try:
                 pcol = getattr(ptype, "column", None)
                 spec = self.resolve_declared(ptype, node, column=pcol)
@@ -3703,6 +3709,23 @@ class SemanticAnalyzer:
             error.related = [related_position("shadowing_definition", definition.line, definition.column,
                                               file=error.file, path=error.path)]
         raise error
+
+    def warn_type_name(self, name, node, what):
+        """
+        متغير أو معامل باسم نوع (0.14.0، design-types-survey 1.6): أسماء الأنواع ليست محجوزة، فـ«عدد64 = 3» و«نقطة = 3»
+        بعد «هيكل نقطة» كانا يُقبلان بلا كلمة. يبقى مقبولاً (لا كسر)، ويحذَّر: القارئ لا يعرف أهو نوع أم قيمة.
+        """
+        if name in ARABIC_TYPES or name in lang_types.TYPE_ALIASES:
+            kind = "النوع المدمج"
+        elif self.current_scope.contains_struct(name):
+            kind = "الهيكل"
+        elif name in lang_types.ENUMS:
+            kind = "التعداد"
+        else:
+            return
+        self.warn(f"{what} '{name}' باسم {kind} '{name}'", node,
+                  hint=f"الاسم نفسه نوعاً وقيمةً يلتبس على القارئ؛ سمّه اسماً يصف ما فيه (مثل {name}_الحالي).",
+                  length=len(name))
 
     def warn_builtin_name(self, name, node, what):
         builtin = BUILTINS.get(name)

@@ -42,6 +42,13 @@ class TypeExpr(str):
     def __deepcopy__(self, memo):
         return self         # ثابت لا يتغير: نسخ جسم الدالة لكل نسخة منوَّعة يشترك فيه
 
+class TypeArgNode(ASTNode):
+    """وسيط هو نوع مركّب مكتوب لمدمجة تأخذ نوعاً (حجم_النوع(مصفوفة[كسر64, 3])، 0.14.0): يُقرأ نوعاً لا تعبيراً."""
+    def __init__(self, texpr, line=0, column=0):
+        super().__init__(line, column)
+        self.texpr = texpr
+
+
 class NumberNode(ASTNode):
     def __init__(self, value, line=0, column=0):
         super().__init__(line, column)

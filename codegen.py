@@ -1852,7 +1852,7 @@ class CodeGenerator:
         if not is_dict_key(key_t):
             raise self.error(
                 f"نوع المفتاح '{type_to_arabic(key_t)}' غير مدعوم في القواميس", node,
-                hint="المفاتيح المدعومة: نص، عدد، رمز، منطقي، تعداد.",
+                hint="المفاتيح المدعومة: نص، والأعداد الصحيحة بأحجامها (عدد64، طبيعي8...)، ورمز، ومنطقي، وتعداد.",
             )
         if val_t == "void":
             raise self.error("لا يمكن تخزين قيمة من النوع 'فراغ' في قاموس", node)

@@ -14,6 +14,7 @@ from .ast_nodes import (
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, UnsafeBlockNode, UncheckedNode,
     NoDefaultNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode, ErrorContextNode,
+    TypeArgNode,
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
 from .builtin_funcs import BUILTINS, is_keyword_builtin
@@ -148,6 +149,17 @@ class Parser:
                              hint=f"سمّه  {tok.value}_  أو اسماً يصف ما فيه.")
         return tok
 
+    def binding(self, tok):
+        """
+        اسم متغير أو معامل أو ثابت (لا حقل): اسم دالة مدمجة لا تُستدعى إلا بقوسين (اطبع، طول، اضف) لا يكونه (0.14.0)،
+        لأن كل ذكر له بلا قوسين يُقرأ استدعاءً ناقصاً. كان يُقبل معاملاً ثم ينكسر أول استعمال له برسالة لا تذكر السبب.
+        """
+        if tok is not None and tok.type == TOKEN_IDENT and is_keyword_builtin(tok.value):
+            raise self.error(f"'{tok.value}' اسم دالة مدمجة ولا يكون اسم متغير أو معامل", tok,
+                             hint=f"سمّه اسماً آخر ({tok.value}_ أو اسماً يصف ما فيه)؛ و{tok.value}(...) تبقى الدالة "
+                                  f"المدمجة. اسم حقل الهيكل بهذا الاسم يجوز (س.{tok.value}).")
+        return tok
+
     def name(self, what=None, hint=None):
         """يستهلك اسماً يعرّفه البرنامج (متغير، دالة، معامل، حقل، هيكل، تعداد وأعضاؤه، خطأ، اسم مستعار)."""
         return self.check_name(self.consume(TOKEN_IDENT, what=what, hint=hint))
@@ -262,7 +274,7 @@ class Parser:
         params = []
         if not self.is_op(")"):
             while True:
-                param_name_tok = self.name(what="اسم المعامل", hint=sig_hint)
+                param_name_tok = self.binding(self.name(what="اسم المعامل", hint=sig_hint))
                 param_type = self.parse_type(
                     f"نوع المعامل '{param_name_tok.value}'",
                     hint="كل معامل يُكتب هكذا: الاسم النوع — مثال: داله جمع(أ عدد64, ب عدد64) عدد64:",
@@ -446,10 +458,10 @@ class Parser:
         # تعريف ثابت
         if tok.type == TOKEN_IDENT and tok.value == "ثابت":
             t_const = self.consume(TOKEN_IDENT, "ثابت")
-            var_name_tok = self.name(
+            var_name_tok = self.binding(self.name(
                 what="اسم الثابت بعد 'ثابت'",
                 hint="الصيغة: ثابت الاسم = القيمة   أو   ثابت الاسم النوع = القيمة",
-            )
+            ))
             expected_type = None
             if self.peek() and self.peek().type == TOKEN_IDENT:
                 expected_type = self.parse_type("نوع الثابت")
@@ -465,7 +477,7 @@ class Parser:
             t_global = self.consume(TOKEN_IDENT, "عام")
             names = []
             while True:
-                name_tok = self.name(what="اسم متغير عام", hint="الصيغة: عام الاسم   أو   عام الاسم, الاسم")
+                name_tok = self.binding(self.name(what="اسم متغير عام", hint="الصيغة: عام الاسم   أو   عام الاسم, الاسم"))
                 names.append((name_tok.value, name_tok.column))
                 if self.is_punct(","):
                     self.consume(TOKEN_PUNCT, ",")
@@ -738,7 +750,7 @@ class Parser:
         if tok.type == TOKEN_IDENT and tok.value == "لكل":
             for_hint = "الصيغة: لكل عنصر في المجموعة:"
             t_for = self.consume(TOKEN_IDENT, "لكل")
-            item_tok = self.name(what="اسم المتغير بعد 'لكل'", hint=for_hint)
+            item_tok = self.binding(self.name(what="اسم المتغير بعد 'لكل'", hint=for_hint))
             self.consume(TOKEN_IDENT, "في", hint=for_hint)
             iterable_expr = self.parse_expression()
             self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر الحلقة؟")
@@ -866,7 +878,7 @@ class Parser:
         after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
         if (nxt is not None and nxt.type == TOKEN_IDENT and after is not None and after.type == TOKEN_PUNCT
                 and after.value == ":"):
-            name_tok = self.name()
+            name_tok = self.binding(self.name())
             self.consume(TOKEN_PUNCT, ":")
             body = self.parse_block("كتلة 'والا'")
             self.ended_with_block = True
@@ -978,6 +990,19 @@ class Parser:
             return node
         return self.parse_primary()
 
+    def parse_call_argument(self, call_name, position):
+        """
+        وسيط استدعاء. في موضع نوع لمدمجة تأخذ نوعاً (حجم_النوع، احجز، حوّل...) اسمٌ يتبعه «[» نوع مركّب يُقرأ نوعاً
+        (0.14.0): مصفوفة[كسر64, 3] فيها فاصلة لا تقبلها الفهرسة. والاسم المفرد يبقى تعبيراً كما كان.
+        """
+        builtin = BUILTINS.get(call_name)
+        nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+        if (builtin is not None and position in getattr(builtin, "type_args", ()) and self.peek().type == TOKEN_IDENT
+                and nxt is not None and nxt.type == TOKEN_PUNCT and nxt.value == "["):
+            start = self.peek()
+            return TypeArgNode(self.parse_type("نوع الوسيط"), line=start.line, column=start.column)
+        return self.parse_expression()
+
     def parse_call(self, name_tok):
         """وسائط استدعاء بعد اسمه: ( تعبير, تعبير, حقل = تعبير ... )"""
         call_name = name_tok.value
@@ -1000,7 +1025,7 @@ class Parser:
                 else:
                     arg_names.append(None)
                     arg_name_positions.append(None)
-                args.append(self.parse_expression())
+                args.append(self.parse_call_argument(call_name, len(args)))
                 if self.is_punct(","):
                     comma_tok = self.consume(TOKEN_PUNCT, ",")
                     if self.is_op(")") or self.is_punct(","):
@@ -1089,6 +1114,9 @@ class Parser:
             id_tok = self.check_name(self.consume(TOKEN_IDENT))
             ident_name = id_tok.value
             if is_keyword_builtin(ident_name) and not self.is_op("("):
+                nxt = self.peek()
+                if nxt is not None and nxt.type == TOKEN_PUNCT and (nxt.value == "=" or nxt.value in ASSIGN_OPERATORS):
+                    self.binding(id_tok)          # طول = 3: اسم متغير
                 self.consume(TOKEN_OP, "(", hint=f"الصيغة: {BUILTINS[ident_name].usage}")
             if self.is_op("("):
                 base_node = self.parse_call(id_tok)

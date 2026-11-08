@@ -291,6 +291,29 @@ def tokenize(code):
                     hint=UNSUPPORTED_CHARS[ch],
                 )
 
+            if ch == "0" and i + 1 < n and line[i + 1] in "xXbB":
+                # الحرفية السداسية 0xFF والثنائية 0b1010 (0.14.0، design-types-survey القرار 5): عدد صحيح كالعشرية،
+                # يأخذ النوع المطلوب ويُفحص مداه. الأرقام لاتينية: a-f وA-F للسداسية، و0 و1 للثنائية
+                start = i
+                base, digits = (16, "0123456789abcdefABCDEF") if line[i + 1] in "xX" else (2, "01")
+                i += 2
+                while i < n and line[i] in digits:
+                    i += 1
+                if i == start + 2 or (i < n and (line[i].isalnum() or line[i] == "_")):
+                    end = i
+                    while end < n and (line[end].isalnum() or line[end] == "_"):
+                        end += 1
+                    kind = "السداسية" if base == 16 else "الثنائية"
+                    allowed = "0-9 وa-f" if base == 16 else "0 و1"
+                    raise lex_error(
+                        f"الحرفية {kind} '{line[start:end]}' ناقصة أو فيها ما ليس من أرقامها",
+                        line_num, col_num,
+                        hint=f"أرقام الحرفية {kind} {allowed} بعد {line[start:start + 2]}، مثل "
+                             + ("0xFF8800." if base == 16 else "0b1010."),
+                    )
+                tokens.append(Token(TOKEN_NUMBER, int(line[start + 2:i], base), line=line_num, column=col_num))
+                continue
+
             if ch.isdecimal():
                 start = i
                 while i < n and line[i].isdecimal():
