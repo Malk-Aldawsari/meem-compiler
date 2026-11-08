@@ -35,7 +35,7 @@ from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
 from . import lowlevel              # noqa: F401  (يسجّل مدمجات الطبقة المنخفضة)
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from .allocators import ALLOCATOR_CONSTANTS, is_default_allocator, require_allocator
-from .ast_nodes import ASTNode, TypeExpr, TypeArgNode
+from .ast_nodes import ASTNode, TypeExpr, TypeArgNode, TupleNode, DestructureNode
 from .ast_nodes import (
     NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ArrayNode,
@@ -315,6 +315,8 @@ class SemanticAnalyzer:
         # التعدادات (تعداد الاسم:) تُعرف قبل التحليل: نوع يُذكر قبل سطر تعريفه كالهياكل (docs/enums.md)
         lang_types.ENUMS.clear()
         lang_types.ENUM_INFO.clear()
+        lang_types.TUPLES.clear()
+        SymbolTable.SHARED_STRUCTS.clear()
         for n in all_nodes:
             if isinstance(n, EnumDefNode) and n.name not in lang_types.ENUMS:
                 lang_types.ENUMS[n.name] = [m for m, _l, _c in n.members]
@@ -866,12 +868,12 @@ class SemanticAnalyzer:
             bad = "لا قيمة له تكون أو لا تكون" if inner == "void" else "لا يكون اختيارياً"
         elif nullable_pointer(inner) or inner == C_STRING:
             bad = "مؤشر يقبل لاشيء أصلاً: اكتبه بلا ؟"
-        elif isinstance(inner, tuple) and inner[0] in ("struct", "array", "slice") or \
-                (is_kind_spec(inner) and inner[1] == "struct"):
-            bad = "الهيكل والمصفوفة لا يكونان اختياريين (استعمل مؤشر[الهيكل] أو قائمة)"
+        elif isinstance(inner, tuple) and inner[0] in ("array", "slice"):
+            # الهيكل والصف يكونان اختياريين منذ 0.14.0 (design-types-survey القرار 4)؛ المصفوفة والشريحة لا
+            bad = "المصفوفة والشريحة لا تكونان اختياريتين (استعمل قائمة)"
         if bad:
             self.raise_error(f"النوع '{type_name}' غير صالح: '{inner_expr}' {bad}", node,
-                             hint="ن؟ لنوع قيمة أو نص أو حاوية: عدد64؟   نص؟   قائمة[نص]؟   تعداد؟",
+                             hint="ن؟ لنوع قيمة أو نص أو حاوية أو هيكل أو صف: عدد64؟   نص؟   قائمة[نص]؟   نقطة؟",
                              length=len(str(type_name)), column=column)
         return ("opt", inner)
 
@@ -883,6 +885,8 @@ class SemanticAnalyzer:
         """
         column = getattr(type_name, "column", None) or column
         args = getattr(type_name, "args", ())
+        if getattr(type_name, "fields", None) is not None:
+            return self.resolve_tuple_type(type_name, node, column)
         if getattr(type_name, "optional", False):
             return self.resolve_optional(type_name, args[0], node, column)
         if getattr(type_name, "fallible", False):
@@ -964,6 +968,86 @@ class SemanticAnalyzer:
                 extra="الأنواع المتاحة: عدد64، كسر64 (وبقية الأحجام)، نص، رمز، منطقي، قاموس، قائمة، مصفوفة، أو اسم هيكل معرّف.",
             )
         self.raise_error(f"نوع غير معروف '{type_name}'", node, hint=hint, length=len(type_name), column=column)
+
+    def resolve_tuple_type(self, texpr, node, column):
+        """
+        (خارج عدد64, باقي عدد64): هيكل بلا اسم (0.14.0، design-types-survey القرارات 2–4). اسمه صيغته بالأنواع الداخلية
+        المكتوبة بالعربية، فصفّان بالأسماء والأنواع نفسها بالترتيب نفسه نوع واحد في البرنامج كله (lang_types.TUPLES).
+        """
+        types = []
+        for fname, ftexpr in zip(texpr.fields, texpr.args):
+            self.element_context += 1
+            try:
+                t = self.resolve_declared(ftexpr, node)
+            finally:
+                self.element_context -= 1
+            if t in ("void", "none") or not is_concrete(t) or is_fallible(t):
+                self.raise_error(f"نوع الحقل '{fname}' في الصف غير صالح: '{ftexpr}'", node,
+                                 length=len(str(ftexpr)), column=getattr(ftexpr, "column", column))
+            types.append(t)
+        name = "(" + ", ".join(f"{n} {type_to_arabic(t)}" for n, t in zip(texpr.fields, types)) + ")"
+        if name not in lang_types.TUPLES:
+            layout = (tuple(texpr.fields), tuple(types))
+            lang_types.TUPLES[name] = layout
+            sdef = {"fields": [{"name": n, "type": t, "default": None, "node": None} for n, t in zip(*layout)],
+                    "node": None, "nodes": [], "type": ("struct", name), "module": None, "tuple": True}
+            SymbolTable.SHARED_STRUCTS[name] = sdef
+            self.struct_table[name] = layout
+        return ("struct", name)
+
+    def analyze_tuple(self, node, expected):
+        """قيمة صف (ا, ب) حيث يُنتظر صف: عدد العناصر عدد حقوله، وكل عنصر بنوع حقله."""
+        names, types = lang_types.TUPLES[expected[1]]
+        if len(node.elements) != len(names):
+            self.raise_error(
+                f"الصف '{expected[1]}' {len(names)} حقول لكن القيمة فيها {len(node.elements)}", node,
+                hint=f"اكتب قيمة لكل حقل بالترتيب: ({', '.join(names)})", length=1)
+        for element, fname, ftype in zip(node.elements, names, types):
+            got = self.analyze_expected(element, value_type(ftype))
+            self.check_assignable(value_type(ftype), got, element,
+                                  f"الحقل '{fname}' في الصف من النوع '{type_to_arabic(ftype)}' لكن القيمة "
+                                  f"من النوع '{type_to_arabic(got)}'")
+        node.sem_type = expected
+        return expected
+
+    def visit_TupleNode(self, node):
+        for element in node.elements:
+            self.analyze_value(element)
+        self.raise_error(
+            "قيمة الصف بلا نوع معروف: نوعه من موضعه", node,
+            hint="اكتب الصف حيث يُعرف نوعه: ارجع في دالة نوع إرجاعها صف، أو متغيراً بنوعه:  "
+                 "ن (خارج عدد64, باقي عدد64) = (3, 1)، أو عنصراً في قائمة نوعها معروف.",
+            length=1)
+
+    def visit_DestructureNode(self, node):
+        """خ, ب = قسم(7, 2): الصف في متغير مخفي، ثم إسناد عادي لكل اسم من حقله (والمولّد يُنفّذ sem_expanded)."""
+        hidden = f"·صف{node.line}_{node.column}"
+        holder = AssignNode(hidden, node.value_expr, line=node.line, column=node.column)
+        self.analyze_statement(holder)
+        symbol = self.current_scope.lookup(hidden)
+        value_t = symbol.type if symbol is not None else UNKNOWN
+        if value_t == UNKNOWN:
+            node.sem_expanded = [holder]
+            return None
+        if not lang_types.is_tuple(value_t):
+            self.raise_error(
+                f"التفكيك يكون لصف، والقيمة من النوع '{type_to_arabic(value_t)}'", node.value_expr,
+                hint="خ, ب = ف()  حيث ترجع ف صفاً: داله ف() (خارج عدد64, باقي عدد64):")
+        names, _types = lang_types.TUPLES[value_t[1]]
+        if len(node.targets) != len(names):
+            self.raise_error(
+                f"التفكيك فيه {len(node.targets)} أسماء والصف '{value_t[1]}' فيه {len(names)} حقول", node,
+                hint=f"اسم لكل حقل بالترتيب ({', '.join(names)})، و_ لحقل لا تريده.", length=1)
+        expanded = [holder]
+        for (target, line, column), fname in zip(node.targets, names):
+            if target == "_":
+                continue
+            assign = AssignNode(target, GetFieldNode(VarNode(hidden, line=line, column=column), fname,
+                                                     line=line, column=column), line=line, column=column)
+            self.analyze_statement(assign)
+            expanded.append(assign)
+        node.sem_expanded = expanded
+        return None
 
     def resolve_function_type(self, texpr, node, column):
         """داله(عدد, نص) كسر: نوع مؤشر دالة. المعاملات أنواع قيم كاملة، والإرجاع مثلها أو فراغ."""
@@ -1170,6 +1254,8 @@ class SemanticAnalyzer:
             if isinstance(expr, DictNode) and expected[0] == "dict":
                 expr.sem_type = self.check_literal_allocation(expr, self.dict_literal(expr, expected))
                 return expr.sem_type
+            if isinstance(expr, TupleNode) and lang_types.is_tuple(expected):
+                return self.analyze_tuple(expr, expected)
             if expected[0] == "ptr" and self.is_new_call(expr):
                 result = self.analyze_new(expr, expected[1])
                 if result != UNKNOWN:
@@ -1177,6 +1263,8 @@ class SemanticAnalyzer:
                 return result
         expected_base = expected[1] if isinstance(expected, tuple) and (is_optional(expected) or is_fallible(expected)) \
             else expected
+        if isinstance(expr, TupleNode) and lang_types.is_tuple(expected_base):
+            return self.analyze_tuple(expr, expected_base)
         if expected_base in lang_types.NUMERIC_INFO and self.literal_value(expr) is not None:
             adapted = self.adapt_literal(expr, expected_base)
             if adapted is not None:
@@ -3219,7 +3307,10 @@ class SemanticAnalyzer:
                     entry = (target, {"c": "ptr", "type": target})
             bad = None
             base = getattr(texpr, "base", None)
-            if entry is None and not getattr(texpr, "args", ()) and base and self.current_scope.contains_struct(base):
+            if entry is None and getattr(texpr, "fields", None) is not None:
+                base, text = "()", str(texpr)       # الصف هيكل بلا اسم: القاعدة نفسها
+            if entry is None and (base == "()" or (not getattr(texpr, "args", ()) and base
+                                                    and self.current_scope.contains_struct(base))):
                 # الهيكل بالقيمة (0.14.0، design-types-survey القرار 8): C تمرّره بقواعد ABI لا يكتبها المجمّع بعد
                 # (هيكل {عدد32, عدد32} يعود في سجل واحد، فالتوقيع الساذج يعطي نتيجة خاطئة صامتة)؛ فخطأ واضح
                 self.raise_error(

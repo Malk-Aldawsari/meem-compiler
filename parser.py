@@ -14,7 +14,7 @@ from .ast_nodes import (
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, UnsafeBlockNode, UncheckedNode,
     NoDefaultNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode, ErrorContextNode,
-    TypeArgNode,
+    TypeArgNode, TupleNode, DestructureNode,
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
 from .builtin_funcs import BUILTINS, is_keyword_builtin
@@ -184,6 +184,29 @@ class Parser:
             texpr.mark_column = mark.column
         return texpr
 
+    def parse_tuple_type(self, what):
+        """
+        نوع الصف (0.14.0، design-types-survey القرار 2): (خارج عدد64, باقي عدد64)، حقلان فأكثر بأسماء وأنواع. يُكتب حيث يُكتب
+        نوع: نوع إرجاع، ومتغير، ومعامل، وعنصر قائمة.
+        """
+        tuple_hint = "الصف يُكتب بأسماء حقوله وأنواعها:  (خارج عدد64, باقي عدد64)"
+        open_tok = self.consume(TOKEN_OP, "(")
+        names, types = [], []
+        while True:
+            name_tok = self.name(what="اسم حقل في الصف", hint=tuple_hint)
+            if name_tok.value in names:
+                raise self.error(f"الحقل '{name_tok.value}' مكرر في الصف", name_tok, hint=tuple_hint)
+            names.append(name_tok.value)
+            types.append(self.parse_type(f"نوع الحقل '{name_tok.value}' في الصف", tuple_hint))
+            if not self.is_punct(","):
+                break
+            self.consume(TOKEN_PUNCT, ",")
+        self.consume(TOKEN_OP, ")", hint=tuple_hint)
+        if len(names) < 2:
+            raise self.error("الصف حقلان فأكثر", open_tok,
+                             hint="لقيمة واحدة اكتب نوعها وحده؛ والصف:  (خارج عدد64, باقي عدد64)")
+        return TypeExpr("()", types, line=open_tok.line, column=open_tok.column, fields=names)
+
     def _parse_type_base(self, what, hint=None):
         """
         نوع مكتوب: اسم (عدد، نقطة) أو حاوية بأنواع عناصرها:
@@ -207,6 +230,8 @@ class Parser:
                 self.consume(TOKEN_PUNCT, "}", hint=set_hint)
             inner = self.parse_type(what, hint)
             return TypeExpr("!", [inner], line=bang.line, column=bang.column, fallible=True, error_set=error_set)
+        if self.is_op("("):
+            return self.parse_tuple_type(what)
         name_tok = self.consume(TOKEN_IDENT, what=what, hint=hint)
         if name_tok.value == "داله" and self.is_op("("):
             # نوع الدالة: داله(نوع, ...) نوع_الإرجاع  (مؤشر دالة)
@@ -780,13 +805,36 @@ class Parser:
         if tok.type == TOKEN_IDENT and tok.value == "لكل":
             for_hint = "الصيغة: لكل عنصر في المجموعة:"
             t_for = self.consume(TOKEN_IDENT, "لكل")
-            item_tok = self.binding(self.name(what="اسم المتغير بعد 'لكل'", hint=for_hint))
+            unpack = None
+            if self.is_op("("):
+                # لكل (س, ص) في مواضع: (0.14.0) العنصر صف يُفكّ في أول الجسم
+                self.consume(TOKEN_OP, "(")
+                unpack = self.destructure_targets("اسم في تفكيك عنصر الحلقة")
+                self.consume(TOKEN_OP, ")", hint="الصيغة:  لكل (س, ص) في القائمة:")
+                hidden = f"·عنصر{t_for.line}_{t_for.column}"        # «·» لا تكتبه يد: لا يصطدم باسم في البرنامج
+                item_tok = Token(TOKEN_IDENT, hidden, line=t_for.line, column=t_for.column)
+            else:
+                item_tok = self.binding(self.name(what="اسم المتغير بعد 'لكل'", hint=for_hint))
             self.consume(TOKEN_IDENT, "في", hint=for_hint)
             iterable_expr = self.parse_expression()
             self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر الحلقة؟")
 
             body = self.parse_block("الحلقة 'لكل'")
+            if unpack is not None:
+                body = [DestructureNode(unpack, VarNode(item_tok.value, line=t_for.line, column=t_for.column),
+                                        line=t_for.line, column=t_for.column)] + body
             return ForInNode(item_tok.value, iterable_expr, body, line=t_for.line, column=t_for.column)
+
+        # تفكيك صف (0.14.0): خ, ب = قسم(7, 2)
+        if self.starts_destructure():
+            return self.parse_destructure()
+        # متغير بنوع صف (0.14.0): ن (خارج عدد64, باقي عدد64) = (3, 1). «اسم (اسم نوع» لا يكون استدعاءً: الوسيطان بلا فاصلة
+        if self.starts_tuple_declaration():
+            name_tok = self.binding(self.name())
+            declared = self.parse_type(f"نوع المتغير '{name_tok.value}'")
+            self.consume(TOKEN_PUNCT, "=", hint=f"الصيغة: {name_tok.value} {declared} = القيمة")
+            return AssignNode(name_tok.value, self.parse_expression(), expected_type=declared,
+                              line=name_tok.line, column=name_tok.column)
 
         # التعيينات والتعبير المباشر
         expr = self.parse_expression()
@@ -1020,6 +1068,61 @@ class Parser:
             return node
         return self.parse_primary()
 
+    def starts_tuple_declaration(self):
+        """اسم ثم «(» ثم اسم حقل (ليس كلمة) يتبعه نوع (اسم أو «(»): تعريف متغير بنوع صف."""
+        t = self.tokens[self.pos:self.pos + 6]
+        if len(t) < 4 or t[0].type != TOKEN_IDENT or not (t[1].type == TOKEN_OP and t[1].value == "("):
+            return False
+        if is_keyword_builtin(t[0].value):
+            return False
+        if t[2].type != TOKEN_IDENT or t[2].value in reserved_words() or t[2].value in ("بلا_فحص", "جرّب", "جرب"):
+            return False
+        if t[3].type == TOKEN_IDENT:
+            return True
+        # نوع الحقل صف متداخل: «(» ثم «اسم نوع» مرة أخرى (لا استدعاء ف(غ(...)))
+        return (t[3].type == TOKEN_OP and t[3].value == "(" and len(t) >= 6 and t[4].type == TOKEN_IDENT
+                and t[5].type == TOKEN_IDENT)
+
+    def starts_destructure(self):
+        """اسم (أو _) ثم فاصلة ثم أسماء حتى «=»: تفكيك صف."""
+        i = self.pos
+        count = 0
+        while i < len(self.tokens):
+            tok = self.tokens[i]
+            if tok.type != TOKEN_IDENT:
+                return False
+            count += 1
+            nxt = self.tokens[i + 1] if i + 1 < len(self.tokens) else None
+            if nxt is None or nxt.type != TOKEN_PUNCT:
+                return False
+            if nxt.value == "=":
+                return count >= 2
+            if nxt.value != ",":
+                return False
+            i += 2
+        return False
+
+    def destructure_targets(self, what):
+        targets = []
+        while True:
+            tok = self.peek()
+            if tok is not None and tok.type == TOKEN_IDENT and tok.value == "_":
+                self.consume(TOKEN_IDENT, "_")
+                targets.append(("_", tok.line, tok.column))
+            else:
+                tok = self.binding(self.name(what=what))
+                targets.append((tok.value, tok.line, tok.column))
+            if not self.is_punct(","):
+                return targets
+            self.consume(TOKEN_PUNCT, ",")
+
+    def parse_destructure(self):
+        first = self.peek()
+        targets = self.destructure_targets("اسم في تفكيك الصف")
+        self.consume(TOKEN_PUNCT, "=", hint="الصيغة:  خ, ب = قسم(7, 2)")
+        value = self.parse_expression()
+        return DestructureNode(targets, value, line=first.line, column=first.column)
+
     def parse_call_argument(self, call_name, position):
         """
         وسيط استدعاء. في موضع نوع لمدمجة تأخذ نوعاً (حجم_النوع، احجز، حوّل...) اسمٌ يتبعه «[» نوع مركّب يُقرأ نوعاً
@@ -1154,10 +1257,19 @@ class Parser:
                 base_node = VarNode(ident_name, line=id_tok.line, column=id_tok.column)
 
         elif tok.type == TOKEN_OP and tok.value == "(":
-            self.consume(TOKEN_OP, "(")
+            open_tok = self.consume(TOKEN_OP, "(")
             expr = self.parse_expression()
-            self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق القوس؟")
-            base_node = expr
+            if self.is_punct(","):
+                # قيمة صف (0.14.0): (ا / ب, ا % ب)؛ نوعها من السياق
+                elements = [expr]
+                while self.is_punct(","):
+                    self.consume(TOKEN_PUNCT, ",")
+                    elements.append(self.parse_expression())
+                self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق قوس الصف؟")
+                base_node = TupleNode(elements, line=open_tok.line, column=open_tok.column)
+            else:
+                self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق القوس؟")
+                base_node = expr
 
         elif tok.type in (TOKEN_NEWLINE, TOKEN_DEDENT, TOKEN_INDENT):
             raise self.error(

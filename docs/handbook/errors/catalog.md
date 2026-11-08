@@ -1066,6 +1066,8 @@
 | `E0474` | '…' اسم دالة مدمجة ولا يكون اسم متغير أو معامل | 2 | `parser.py (binding)` | `tests/programs/اخطاء/اسم_مدمجة_معاملا.م` |
 | `E0479` | الهيكل المبهم بلا حقول لا يكون معبّأ | 2 | `parser.py (_parse_statement)` | — |
 | `E0483` | قيمة عضو التعداد '…' عدد صحيح حرفي | 2 | `parser.py (_parse_statement)` | — |
+| `E0484` | الصف حقلان فأكثر | 2 | `parser.py (parse_tuple_type)` | `tests/programs/اخطاء/صف_بحقل_واحد.م` |
+| `E0485` | الحقل '…' مكرر في الصف | 2 | `parser.py (parse_tuple_type)` | — |
 
 ## دلالي
 
@@ -1354,6 +1356,12 @@
 | `E0480` | عرض التعداد '…' نوع صحيح بحجمه لا '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/اخطاء/تعداد_قيم_خاطئة.م` |
 | `E0481` | قيمة العضو '…' (…) خارج مدى '…' (من … إلى …) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/اخطاء/تعداد_قيم_خاطئة.م` |
 | `E0482` | القيمة … مكررة في التعداد '…': العضوان '…' و'…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/اخطاء/تعداد_قيم_خاطئة.م` |
+| `E0486` | قيمة الصف بلا نوع معروف: نوعه من موضعه | 2 | `semantic_analyzer.py (visit_TupleNode)` | `tests/programs/اخطاء/صفوف_خاطئة.م` |
+| `E0487` | الصف '…' … حقول لكن القيمة فيها … | 2 | `semantic_analyzer.py (analyze_tuple)` | — |
+| `E0488` | الحقل '…' في الصف من النوع '…' لكن القيمة من النوع '…' | 2 | `semantic_analyzer.py (analyze_tuple)` | `tests/programs/اخطاء/صفوف_خاطئة.م` |
+| `E0489` | التفكيك يكون لصف، والقيمة من النوع '…' | 2 | `semantic_analyzer.py (visit_DestructureNode)` | `tests/programs/اخطاء/صفوف_خاطئة.م` |
+| `E0490` | التفكيك فيه … أسماء والصف '…' فيه … حقول | 2 | `semantic_analyzer.py (visit_DestructureNode)` | `tests/programs/اخطاء/صفوف_خاطئة.م` |
+| `E0491` | نوع الحقل '…' في الصف غير صالح: '…' | 2 | `semantic_analyzer.py (resolve_tuple_type)` | — |
 
 ## تحذير
 
@@ -1514,4 +1522,4 @@
 | `E0443` | الدالة الخارجية '…' أرجعت NULL، والنوع 'نص' لا يكون لاشيء: صرّح بإرجاعها 'نص؟' | 3 | `codegen.py (call_extern)` | — |
 | `E0462` | القيمة %llu خارج مدى '…' (من … إلى …) | 3 | `codegen.py (numeric_cast)` | `tests/programs/اخطاء/تشغيل_طبيعي64_لا_يتسع.م` |
 
-الرسائل: 476، ولها مثال من البرامج المرجعية: 274.
+الرسائل: 484، ولها مثال من البرامج المرجعية: 279.

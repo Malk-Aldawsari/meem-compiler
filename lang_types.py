@@ -158,6 +158,13 @@ ENUMS = {}
 # قيمة كل عضو وعرض التعداد (0.14.0، design-types-survey القرار 5): {الاسم: {"values": [عدد...]، "width": "i32"...}}.
 # التعداد يُخزَّن بقيمة عضوه في عرضه؛ وبلا قيم مكتوبة القيمة موضعه والعرض i32، كما كان قبل 0.14.0
 ENUM_INFO = {}
+# الصفوف (0.14.0، design-types-survey القرارات 2–4): هياكل بلا اسم، اسمها صيغتها «(خارج عدد64, باقي عدد64)»؛ صفّان بالأسماء
+# والأنواع نفسها نوع واحد. {الاسم: (أسماء الحقول، أنواعها)}، يملؤه المحلل ويسجّله المولّد قبل توليد الشيفرة
+TUPLES = {}
+
+
+def is_tuple(t):
+    return isinstance(t, tuple) and len(t) == 2 and t[0] == "struct" and t[1] in TUPLES
 
 
 def enum_width(name):
@@ -226,6 +233,8 @@ def type_to_arabic(t):
         return INTERNAL_TO_ARABIC.get(t, t)
     if isinstance(t, tuple):
         if t[0] == "struct":
+            if t[1] in TUPLES:
+                return t[1]                 # الصف باسمه المكتوب (0.14.0)
             return f"هيكل {struct_display(t[1])}"
         if t[0] == "array":
             return f"مصفوفة[{type_to_arabic(t[1])}، الحجم {t[2]}]"

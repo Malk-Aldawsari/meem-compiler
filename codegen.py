@@ -29,7 +29,7 @@ from .ast_nodes import (
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, ImportNode, StructFieldNode, DeferNode,
     ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode, ErrorContextNode,
-    DefaultAllocatorNode, UnsafeBlockNode, UncheckedNode, NoDefaultNode,
+    DefaultAllocatorNode, UnsafeBlockNode, UncheckedNode, NoDefaultNode, TupleNode, DestructureNode,
 )
 from .diagnostics import (
     CompilerError, PHASE_CODEGEN, PHASE_INTERNAL, MAX_SNIPPET_WIDTH, did_you_mean, display_names,
@@ -1014,8 +1014,15 @@ class CodeGenerator:
         return b.extract_value(val, 0)
 
     def opt_value(self, val, t):
-        """القيمة الداخلية (بعد الفحص)."""
-        return val if lang_types.is_pointer_like(t[1]) else self.builder.extract_value(val, 1)
+        """القيمة الداخلية (بعد الفحص). الهيكل والصف (0.14.0) يُعادان في موضع مؤقت: القيمة المركّبة مؤشر إلى موضعها."""
+        if lang_types.is_pointer_like(t[1]):
+            return val
+        inner = self.builder.extract_value(val, 1)
+        if self.is_aggregate(t[1]):
+            slot = self.alloca(get_llvm_type(t[1]), name="opt_inner")
+            self.builder.store(inner, slot)
+            return slot
+        return inner
 
     def opt_none(self, t):
         return self.STR_NULL if t[1] == "str" else ir.Constant(get_llvm_type(t), None)
@@ -1024,6 +1031,8 @@ class CodeGenerator:
         if lang_types.is_pointer_like(t[1]):
             return val
         b = self.builder
+        if self.is_aggregate(t[1]) and isinstance(val.type, ir.PointerType):
+            val = b.load(val)                   # الهيكل والصف: قيمته من موضعه (0.14.0)
         return b.insert_value(b.insert_value(ir.Constant(get_llvm_type(t), None), I1(1), 0), val, 1)
 
     def numeric_cast(self, val, from_t, to_t, node, checked=True):
@@ -1263,6 +1272,28 @@ class CodeGenerator:
                 # هيكل_سي: حقول LLVM بترتيبها ومحاذاة المنصة هي تخطيط C نفسه؛ والمعبّأ بلا حشو
                 llvm_ty.packed = packed.get(name, False)
                 llvm_ty.set_body(*[get_llvm_type(t) for t in self.structs[name][1]])
+
+    def register_tuples(self):
+        """الصفوف (0.14.0) هياكل بلا تعريف في البرنامج: تُسجَّل من سجل المحلل (lang_types.TUPLES) قبل التوليد."""
+        for name, layout in lang_types.TUPLES.items():
+            self.structs.setdefault(name, layout)
+            llvm_ty = STRUCT_LLVM_TYPES[name]
+            if llvm_ty.is_opaque:
+                llvm_ty.set_body(*[get_llvm_type(t) for t in layout[1]])
+
+    def eval_tuple(self, node):
+        """قيمة صف (ا, ب): موضع بنوع الصف، وكل عنصر في حقله بنوعه (كإنشاء الهيكل بالترتيب)."""
+        tuple_type = self.sem(node)
+        field_types = self.struct_layout(tuple_type)[1]
+        slot = self.alloca(get_llvm_type(tuple_type), name="tuple")
+        for idx, ((value, vtype), ftype) in enumerate(zip(self.eval_all(node.elements), field_types)):
+            b = self.builder
+            if is_sized(ftype):
+                self.store_element(value, vtype, b.gep(slot, [I32(0), I32(idx)]), ftype, node)
+                continue
+            value = self.coerce(value, vtype, ftype, node)
+            self.store_typed(value, ftype, self.builder.gep(slot, [I32(0), I32(idx)]))
+        return slot, tuple_type
 
     def struct_layout(self, struct_type):
         """(أسماء الحقول، أنواعها) لنوع هيكل، من سجل الهياكل."""
@@ -3354,6 +3385,9 @@ class CodeGenerator:
         elif isinstance(node, ErrorValueNode):
             return I32(node.sem_error_code), "error"
 
+        elif isinstance(node, TupleNode):
+            return self.eval_tuple(node)
+
         elif isinstance(node, GetFieldNode) and getattr(node, "sem_enum_value", None) is not None:
             return self.enum_const(*node.sem_enum_value), ("enum", node.sem_enum_value[0])
 
@@ -3601,7 +3635,8 @@ class CodeGenerator:
                 self.builder.call(self.printf, [pool.get_global_string_ptr(self.builder, text)])
 
             field_names, field_types = self.struct_layout(struct_type)
-            pfmt(f"{struct_display(name)} {{ ")
+            is_tuple = name in lang_types.TUPLES
+            pfmt("(" if is_tuple else f"{struct_display(name)} {{ ")      # الصف: (خارج: 3, باقي: 1)
             for idx, f_name in enumerate(field_names):
                 f_type = field_types[idx]
                 pfmt(f"{f_name}: ")
@@ -3612,7 +3647,7 @@ class CodeGenerator:
                     self.emit_print_single_inline(self.value_from_slot(f_ptr, f_type), f_type)
                 if idx < len(field_names) - 1:
                     pfmt(", ")
-            pfmt(" }")
+            pfmt(")" if is_tuple else " }")
             self.builder.ret_void()
             self.alloca_builder.branch(body_bb)
         finally:
@@ -4084,6 +4119,11 @@ class CodeGenerator:
 
         elif isinstance(node, NoDefaultNode):
             pass                        # ترويسة يفحصها المحلل الدلالي وحده
+
+        elif isinstance(node, DestructureNode):
+            # خ, ب = ف() (0.14.0): ما وسّعه المحلل، الصف في متغير مخفي ثم إسناد لكل اسم
+            for stmt in node.sem_expanded:
+                self.execute_statement(stmt)
 
         elif isinstance(node, StructDefNode):
             # مع الحقول نطاق التعريف: القيم الافتراضية تُقيَّم فيه لا في نطاق موضع الإنشاء
@@ -4685,6 +4725,7 @@ class CodeGenerator:
             # حرر بالافتراضي يفحص مالك الكتلة في وضع الكشف: حالات المخصصات تلزم قبل أول حرر (لا تطبع شيئاً
             # لبرنامج لا يستعمل المخصصات)
             self.allocators()
+        self.register_tuples()
         try:
             if hasattr(ast_nodes, "modules"):
                 self.execute_program(ast_nodes)

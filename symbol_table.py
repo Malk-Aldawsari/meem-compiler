@@ -61,11 +61,16 @@ class SymbolTable:
     def define_struct(self, name, fields):
         self.structs[name] = fields
 
+    # الصفوف (0.14.0): هياكل بلا اسم تُسجَّل مرة للبرنامج كله، فتُرى في كل وحدة ونطاق (آخر السلسلة)
+    SHARED_STRUCTS = {}
+
     def get_struct(self, name):
         if name in self.structs:
             return self.structs[name]
         if self.parent:
             return self.parent.get_struct(name)
+        if name in SymbolTable.SHARED_STRUCTS:
+            return SymbolTable.SHARED_STRUCTS[name]
         raise SyntaxError(f"الهيكل '{name}' غير معرف!")
 
     def lookup_struct(self, name):
@@ -73,14 +78,14 @@ class SymbolTable:
             return self.structs[name]
         if self.parent:
             return self.parent.lookup_struct(name)
-        return None
+        return SymbolTable.SHARED_STRUCTS.get(name)
 
     def contains_struct(self, name):
         if name in self.structs:
             return True
         if self.parent:
             return self.parent.contains_struct(name)
-        return False
+        return name in SymbolTable.SHARED_STRUCTS
 
     def define_function(self, name, func_info):
         self.functions[name] = func_info

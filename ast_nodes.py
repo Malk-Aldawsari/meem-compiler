@@ -15,8 +15,11 @@ class TypeExpr(str):
       args : وسائط النوع، كل منها TypeExpr أو عدد صحيح (حجم المصفوفة)
     """
     def __new__(cls, base, args=(), line=0, column=0, qualifier=None, function=False, fallible=False, optional=False,
-                error_set=None):
-        if fallible and error_set is not None:
+                error_set=None, fields=None):
+        if fields is not None:
+            # الصف (0.14.0): (خارج عدد64, باقي عدد64) بأسماء حقوله وأنواعها
+            text = "(" + ", ".join(f"{n} {a}" for n, a in zip(fields, args)) + ")"
+        elif fallible and error_set is not None:
             text = f"!{{{', '.join(error_set)}}} {args[0]}"     # !{ا, ب} ن: مجموعة أخطاء معلنة (0.11.0)
         elif fallible:
             text = f"!{args[0]}"                # !ن: نوع إرجاع دالة قد تفشل (docs/errors-design.md)
@@ -32,6 +35,7 @@ class TypeExpr(str):
         self.fallible = fallible
         self.optional = optional
         self.error_set = tuple(error_set) if error_set is not None else None
+        self.fields = tuple(fields) if fields is not None else None     # أسماء حقول الصف، أو None
         self.base = base
         self.qualifier = qualifier      # الوحدة في نوع مؤهَّل (مكتبه.نقطة)؛ يحلّه محمِّل الوحدات
         self.args = tuple(args)
@@ -41,6 +45,24 @@ class TypeExpr(str):
 
     def __deepcopy__(self, memo):
         return self         # ثابت لا يتغير: نسخ جسم الدالة لكل نسخة منوَّعة يشترك فيه
+
+class TupleNode(ASTNode):
+    """قيمة صف (0.14.0): (ا / ب, ا % ب). نوعها صف من السياق (نوع الإرجاع، أو المتغير، أو عنصر القائمة)."""
+    def __init__(self, elements, line=0, column=0):
+        super().__init__(line, column)
+        self.elements = elements
+
+
+class DestructureNode(ASTNode):
+    """
+    تفكيك صف (0.14.0): خ, ب = قسم(7, 2). targets: [(الاسم أو "_"، السطر، العمود)] بترتيب حقول الصف. المحلل يوسّعها إلى
+    إسنادات عادية (sem_expanded): الصف في متغير مخفي، ثم كل اسم من حقله.
+    """
+    def __init__(self, targets, value_expr, line=0, column=0):
+        super().__init__(line, column)
+        self.targets = targets
+        self.value_expr = value_expr
+
 
 class TypeArgNode(ASTNode):
     """وسيط هو نوع مركّب مكتوب لمدمجة تأخذ نوعاً (حجم_النوع(مصفوفة[كسر64, 3])، 0.14.0): يُقرأ نوعاً لا تعبيراً."""
