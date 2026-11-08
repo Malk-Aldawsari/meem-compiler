@@ -719,6 +719,9 @@ class Resolver:
                 else:
                     imported = self.qualified(qualifier, node.name, node, "callable")
                     if imported is not None:
+                        if imported.is_std and imported.name in STD_DISPATCH and node.name in STD_DISPATCH[imported.name]:
+                            # دالة واحدة لنوعين (ملفات.اغلق للقارئ والكاتب، 0.14.0): المحلل يختار بنوع الوسيط
+                            node.std_dispatch = (node.name, imported.internal)
                         node.name = imported.internal(node.name)
                 node.qualifier = None
             else:
@@ -747,6 +750,13 @@ class Resolver:
             if isinstance(value, (ASTNode, list, tuple)) and not isinstance(value, TypeExpr):
                 setattr(node, key, self.visit(value))
         return node
+
+
+# دوال وحدات قياسية تختار المحلل تنفيذها بنوع الوسيط (لا تحميل للدوال في اللغة): الوحدة -> الاسم -> {نوع: الدالة}
+# و"*join": وسائطها بعد الأول تُدمج نصاً واحداً بـ دمج_نصوص (ملفات.اكتب(ك, "س=", 3)، design-0.11 القسم 3.3)
+STD_DISPATCH = {
+    "ملفات": {"اغلق": {"كاتب": "_اغلق_كاتب"}, "اكتب": "*join", "اكتب_سطر": "*join"},
+}
 
 
 def load_program(main_path, main_code, overlays=None, check_extension=False):

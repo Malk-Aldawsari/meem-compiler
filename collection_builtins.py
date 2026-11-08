@@ -742,3 +742,207 @@ class Values(_DictView):
 for _name in ("بحث", "يحوي", "قص_الفراغات", "يبدأ_بـ", "ينتهي_بـ", "ادرج", "رتب", "اعكس", "مفاتيح", "قيم",
               "نص_سي", "من_نص_سي", "رتب_ب"):
     type(BUILTINS[_name]).shadow_advisory = True
+
+
+# ------------------------------------------------------------------ النص بالبايت (0.14.0، design-0.11 القسم 4)
+# المواضع بالحرف للنص قيمةً (طول، جزء، بحث، ن[ف])، وبالبايت للنص بيانات (الملفات الثنائية والشبكة وC).
+
+def _req_text_arg(an, node, position, t):
+    from .builtin_funcs import _require
+    _require(an, node, position, t, "str", "نصاً")
+
+
+def _req_int_arg(an, node, position, t):
+    from .builtin_funcs import _require
+    _require(an, node, position, t, "int", "عدداً صحيحاً")
+
+
+def _utf8_boundary_check(cg, data, size, pos, node):
+    """الموضع بالبايت على حدّ حرف UTF-8 (لا بايت تتمة 10xxxxxx)، وإلا خطأ تشغيل."""
+    b = cg.builder
+    inside = b.and_(b.icmp_signed(">", pos, I64(0)), b.icmp_signed("<", pos, size))
+    safe = b.select(inside, pos, I64(0))
+    byte = b.load(b.gep(data, [safe]))
+    continuation = b.icmp_unsigned("==", b.and_(byte, ir.IntType(8)(0xC0)), ir.IntType(8)(0x80))
+    cg.emit_runtime_error_if(b.and_(inside, continuation), node,
+                             "الموضع %lld في منتصف حرف: القطع بالبايت يكون على حدّ حرف UTF-8", [pos])
+
+
+@register
+class ByteLength(Builtin):
+    names = ("طول_بايت",)
+    usage = "طول_بايت(النص)"
+    summary = "عدد بايتات النص بترميز UTF-8 (لا عدد أحرفه كـ طول)، بلا كلفة: طول_بايت(\"ميم\") = 6"
+    min_args = max_args = 1
+    returns = "int"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        _req_text_arg(an, node, 1, arg_types[0])
+
+    def emit(self, cg, node):
+        _, _data, size = _text(cg, node.args[0])
+        return size, "int"
+
+
+@register
+class ByteAt(Builtin):
+    names = ("بايت_عند",)
+    usage = "بايت_عند(النص, الموضع)"
+    summary = "البايت رقم الموضع (من 0) في النص، عدداً من 0 إلى 255؛ خارج النص خطأ تشغيل"
+    min_args = max_args = 2
+    returns = "int"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        _req_text_arg(an, node, 1, arg_types[0])
+        _req_int_arg(an, node, 2, arg_types[1])
+
+    def emit(self, cg, node):
+        _, data, size = _text(cg, node.args[0])
+        pos, _ = cg.eval_expr(node.args[1])
+        b = cg.builder
+        outside = b.or_(b.icmp_signed("<", pos, I64(0)), b.icmp_signed(">=", pos, size))
+        cg.emit_runtime_error_if(outside, node.args[1], "الفهرس %lld خارج الحدود (الحجم %lld)", [pos, size])
+        b = cg.builder
+        return b.zext(b.load(b.gep(data, [pos])), I64), "int"
+
+
+@register
+class ByteSlice(Builtin):
+    names = ("جزء_بايت",)
+    usage = "جزء_بايت(النص, البداية, النهاية)   أو   جزء_بايت(النص, البداية)"
+    summary = ("جزء من النص بمواضع البايت، عرضاً بلا حجز كـ جزء؛ والحدّان على حدّ حرف UTF-8 وإلا خطأ تشغيل، فالنص يبقى "
+               "صالحاً. الخارج عن النص يُقصّ إلى طرفيه")
+    min_args = 2
+    max_args = 3
+    returns = "str"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        _req_text_arg(an, node, 1, arg_types[0])
+        for position, t in enumerate(arg_types[1:], 2):
+            _req_int_arg(an, node, position, t)
+
+    def emit(self, cg, node):
+        value, data, size = _text(cg, node.args[0])
+        start, _ = cg.eval_expr(node.args[1])
+        end = cg.eval_expr(node.args[2])[0] if len(node.args) == 3 else size
+        b = cg.builder
+
+        def clamp(v):
+            v = b.select(b.icmp_signed("<", v, I64(0)), I64(0), v)
+            return b.select(b.icmp_signed(">", v, size), size, v)
+        lo, hi = clamp(start), clamp(end)
+        hi = b.select(b.icmp_signed("<", hi, lo), lo, hi)
+        _utf8_boundary_check(cg, data, size, lo, node.args[1])
+        _utf8_boundary_check(cg, data, size, hi, node.args[2] if len(node.args) == 3 else node)
+        b = cg.builder
+        view = b.insert_value(value, b.gep(data, [lo]), 0)
+        return b.insert_value(view, b.sub(hi, lo), 1), "str"
+
+
+@register
+class ByteFind(Builtin):
+    names = ("بحث_بايت",)
+    usage = "بحث_بايت(النص, الجزء)   أو   بحث_بايت(النص, الجزء, من)"
+    summary = "موضع أول ظهور للجزء في النص بالبايت (من الموضع من إن مُرّر)، أو لاشيء إن لم يوجد"
+    min_args = 2
+    max_args = 3
+    returns = ("opt", "int")
+    returns_label = "عدد64؟"
+    pure = True
+
+    def check(self, an, node, arg_types):
+        _req_text_arg(an, node, 1, arg_types[0])
+        _req_text_arg(an, node, 2, arg_types[1])
+        if len(arg_types) == 3:
+            _req_int_arg(an, node, 3, arg_types[2])
+
+    def emit(self, cg, node):
+        _, hay, hay_len = _text(cg, node.args[0])
+        _, needle, needle_len = _text(cg, node.args[1])
+        b = cg.builder
+        start = cg.eval_expr(node.args[2])[0] if len(node.args) == 3 else I64(0)
+        b = cg.builder
+        start = b.select(b.icmp_signed("<", start, I64(0)), I64(0), start)
+        start = b.select(b.icmp_signed(">", start, hay_len), hay_len, start)
+        offset = _text_offset(cg, b.gep(hay, [start]), b.sub(hay_len, start), needle, needle_len)
+        b = cg.builder
+        result_t = ("opt", "int")
+        found = cg.opt_wrap(b.add(offset, start), result_t)
+        return b.select(b.icmp_signed("<", offset, I64(0)), cg.opt_none(result_t), found), result_t
+
+
+@register
+class TextBytes(Builtin):
+    names = ("بايتات_نص",)
+    usage = "بايتات_نص(النص[, المخصص])"
+    summary = "نسخة من بايتات النص شريحةً شريحة[بايت] (للكتابة الثنائية والشبكة وC)؛ تُحرَّر بـ حرر(ش[, المخصص])"
+    min_args = 1
+    max_args = 2
+    returns = ("slice", "u8")
+    returns_label = "شريحة[بايت]"
+    takes_allocator = True
+
+    def check(self, an, node, arg_types):
+        _req_text_arg(an, node, 1, arg_types[0])
+
+    def emit(self, cg, node):
+        from .lowlevel import allocate_block, new_slice
+        _, data, size = _text(cg, node.args[0])
+        block, owner, count = allocate_block(cg, node, "u8", False, count=size, allocator_arg=1)
+        b = cg.builder
+        b.call(cg.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64])), [block, data, size])
+        return new_slice(cg, ("slice", "u8"), block, count, owner), ("slice", "u8")
+
+
+@register
+class TextFromBytes(Builtin):
+    names = ("نص_من_بايتات",)
+    usage = "نص_من_بايتات(الشريحة[, المخصص])"
+    summary = ("نص مستقل من بايتات شريحة[بايت] بعد فحص UTF-8؛ ليس_نصا إن لم تكن UTF-8 أو فيها بايت صفري. يملكه المستدعي "
+               "ويحرره بـ حرر")
+    min_args = 1
+    max_args = 2
+    returns = ("fallible", "str")
+    returns_label = "!نص"
+    takes_allocator = True
+
+    def check(self, an, node, arg_types):
+        if arg_types[0] not in (("slice", "u8"), UNKNOWN):
+            an.raise_error(f"'نص_من_بايتات' تأخذ شريحة[بايت] لا '{type_to_arabic(arg_types[0])}'", node.args[0])
+
+    def emit(self, cg, node):
+        from .std_intrinsics import check_text_fn
+        from .lang_types import error_code
+        value, _ = cg.eval_expr(node.args[0])
+        b = cg.builder
+        if isinstance(value.type, ir.PointerType):
+            value = b.load(value)               # الشريحة قيمة مركّبة: مؤشر إلى موضعها
+        data = b.bitcast(b.extract_value(value, 0), I8P)
+        size = b.extract_value(value, 1)
+        bad = b.icmp_signed("!=", b.call(check_text_fn(cg), [data, size]), I64(0))
+        result_t = ("fallible", "str")
+        slot = cg.alloca(get_llvm_type(result_t), name="text_from_bytes")
+        b.store(ir.Constant(get_llvm_type(result_t), None), slot)
+        bad_bb = cg.current_func.append_basic_block("not_text")
+        ok_bb = cg.current_func.append_basic_block("is_text")
+        done_bb = cg.current_func.append_basic_block("text_done")
+        b.cbranch(bad, bad_bb, ok_bb)
+        b.position_at_end(bad_bb)
+        failed = b.insert_value(ir.Constant(get_llvm_type(result_t), None), I32(error_code("ليس_نصا")), 0)
+        b.store(failed, slot)
+        b.branch(done_bb)
+        b.position_at_end(ok_bb)
+
+        def build_copy():
+            text = cg.alloc_call(cg.builder, cg.runtime("str_alloc"), [size])
+            cg.builder.call(cg.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64])), [text, data, size])
+            return cg.fresh_str(text)
+        text_value = cg.with_string_allocator(node, build_copy)
+        b = cg.builder
+        b.store(b.insert_value(ir.Constant(get_llvm_type(result_t), None), text_value, 1), slot)
+        b.branch(done_bb)
+        b.position_at_end(done_bb)
+        return b.load(slot), result_t

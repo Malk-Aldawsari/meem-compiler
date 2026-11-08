@@ -1060,8 +1060,15 @@ class SemanticAnalyzer:
                                  hint="أنواع معاملات الدالة كاملة: عدد، قائمة[نص]، اسم_هيكل...",
                                  length=len(str(p)), column=getattr(p, "column", column))
             resolved.append(t)
-        r = self.resolve_declared(ret, node)
-        if r == "none" or not is_concrete(r):
+        # الإرجاع قد يكون !ن (0.14.0، design-0.11 القسم 2.5): الاستدعاء عبره ناتجه !ن يُعالَج بـ جرّب أو والا. والمجموعة
+        # المكتوبة (!{ا} ن) تُقبل للتوثيق ولا يُفحص احتواؤها بعد: الاستدعاء عبر المؤشر مجموعته مفتوحة
+        saved = getattr(self, "allow_fallible_type", False)
+        self.allow_fallible_type = True
+        try:
+            r = self.resolve_declared(ret, node)
+        finally:
+            self.allow_fallible_type = saved
+        if r == "none" or not is_concrete(r) or (is_fallible(r) and not is_concrete(r[1])):
             self.raise_error(f"نوع الإرجاع '{ret}' في '{texpr}' غير صالح", node,
                              hint="نوع الإرجاع كامل، أو فراغ لدالة لا ترجع قيمة.",
                              length=len(str(ret)), column=getattr(ret, "column", column))
@@ -3767,7 +3774,36 @@ class SemanticAnalyzer:
                      "التصريح بنوع العناصر يحسم ذلك، مثل: قائمة[نص].",
             )
 
+    def apply_std_dispatch(self, node):
+        """
+        ملفات.اغلق(ك) و ملفات.اكتب(ك, قيم...) (0.14.0): دالة وحدة قياسية واحدة لعدة أنواع، بلا تحميل في اللغة.
+        الاسم ونوع الوسيط الأول يختاران تنفيذها في الوحدة؛ والقيم بعد الأول في «*join» تُدمج نصاً واحداً بـ دمج_نصوص.
+        """
+        from .modules import STD_DISPATCH, SEPARATOR
+        member, internal = node.std_dispatch
+        node.std_dispatch = None
+        module = next(m for m, table in STD_DISPATCH.items() if member in table)
+        rule = STD_DISPATCH[module][member]
+        if rule == "*join":
+            rest = node.args[1:]
+            if len(rest) == 1 and isinstance(rest[0], StringNode):
+                return
+            if rest:
+                joined = FuncCallNode("دمج_نصوص", rest, line=rest[0].line, column=rest[0].column)
+                node.args = node.args[:1] + [joined]
+                node.arg_names = node.arg_names[:1] + [None]
+            return
+        if not node.args:
+            return
+        first = self.analyze_value(node.args[0])
+        if isinstance(first, tuple) and first and first[0] == "struct":
+            short = first[1].rsplit(SEPARATOR, 1)[-1]
+            if short in rule:
+                node.name = internal(rule[short])
+
     def visit_FuncCallNode(self, node):
+        if getattr(node, "std_dispatch", None):
+            self.apply_std_dispatch(node)
         name = node.name
         scope = self.current_scope
         internal = BUILTINS.get(name)
@@ -4091,9 +4127,7 @@ class SemanticAnalyzer:
         if fnode.unsafe:
             self.require_unsafe(f"أخذ الدالة الخطرة '{name}' قيمة", node, length=len(name))
         specs, ret = tuple(info["param_specs"]), info["ret_type"]
-        if is_fallible(ret):
-            self.raise_error(f"الدالة '{name}' ترجع '{type_to_arabic(ret)}': مؤشر دالة ترجع خطأ غير مدعوم بعد", node,
-                             length=len(name), hint="غلّفها بدالة تعالج الخطأ (والا) وخذ تلك قيمة.")
+        # دالة ترجع !ن تُؤخذ قيمة منذ 0.14.0 (design-0.11 القسم 2.5)، ونوعها داله(...) !ن: المطابقة في الفشل تامة
         if UNKNOWN in specs or ret == UNKNOWN:
             return UNKNOWN
         if not all(is_concrete(t) for t in specs) or not is_concrete(ret):

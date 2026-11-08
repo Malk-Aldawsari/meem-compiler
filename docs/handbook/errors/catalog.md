@@ -1152,7 +1152,6 @@
 | `E0113` | الخطأ '…' من المجموعة القياسية: لا يُعرَّف | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
 | `E0114` | الدالة '…' ترجع '!فراغ': ارجع وحدها أو ارجع خطأ.اسم | 2 | `semantic_analyzer.py (fallible_return)` | — |
 | `E0115` | الدالة '…' ترجع '!…': ارجع قيمة أو خطأ | 2 | `semantic_analyzer.py (fallible_return)` | — |
-| `E0116` | الدالة '…' ترجع '…': مؤشر دالة ترجع خطأ غير مدعوم بعد | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/اخطاء/لا_رسالة_متتالية.م` |
 | `E0117` | الدالة '…' تُرجع '…' في موضع و '…' في موضع آخر | 2 | `semantic_analyzer.py (check_container_return)` | `tests/programs/اخطاء/دلالي_دفعة_ا.م` |
 | `E0118` | الدالة '…' غير معرفة | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
 | `E0119` | الدالة '…' لا تُؤخذ قيمة: أنواع معاملاتها أو إرجاعها غير محددة بالكامل | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/اخطاء/دالة_عامة_قيمة.م` |
@@ -1362,6 +1361,8 @@
 | `E0489` | التفكيك يكون لصف، والقيمة من النوع '…' | 2 | `semantic_analyzer.py (visit_DestructureNode)` | `tests/programs/اخطاء/صفوف_خاطئة.م` |
 | `E0490` | التفكيك فيه … أسماء والصف '…' فيه … حقول | 2 | `semantic_analyzer.py (visit_DestructureNode)` | `tests/programs/اخطاء/صفوف_خاطئة.م` |
 | `E0491` | نوع الحقل '…' في الصف غير صالح: '…' | 2 | `semantic_analyzer.py (resolve_tuple_type)` | — |
+| `E0493` | 'نص_من_بايتات' تأخذ شريحة[بايت] لا '…' | 2 | `collection_builtins.py (check)` | — |
+| `E0495` | '_شريحة_بيانات' تأخذ شريحة لا '…' | 2 | `std_intrinsics.py (check)` | — |
 
 ## تحذير
 
@@ -1446,7 +1447,7 @@
 |---|---|---|---|---|
 | `E0319` | 'نص_سي' على نص قيمته لاشيء (هل حُرّر بـ حرر؟) | 3 | `lowlevel.py (emit)` | — |
 | `E0320` | الشريحة أطول من كتلتها: طولها %lld عنصراً والكتلة %lld بايتاً | 3 | `lowlevel.py (emit)` | — |
-| `E0321` | الفهرس %lld خارج الحدود (الحجم %lld) | 3 | `codegen.py (emit_bounds_check)` | `tests/programs/اخطاء/تشغيل_فهرس_خارج_الحدود.م` |
+| `E0321` | الفهرس %lld خارج الحدود (الحجم %lld) | 3 | `collection_builtins.py (emit)` | `tests/programs/اخطاء/تشغيل_فهرس_خارج_الحدود.م` |
 | `E0322` | الفهرس %lld خارج الكتلة (عدد عناصرها %lld) | 3 | `codegen.py (low_level_slot)` | `tests/programs/كشف_الذاكرة/كتلة_فهرس_خارجها.م` |
 | `E0323` | الفهرس %lld خارج حدود الشريحة (طولها %lld) | 3 | `codegen.py (low_level_slot)` | `tests/programs/اخطاء/تشغيل_شريحة_حدود.م` |
 | `E0324` | الفهرس %lld خارج حدود القائمة (طولها %lld) | 3 | `collection_builtins.py (_emit_list_remove)` | `tests/programs/اخطاء/احذف_خارج_القائمة.م` |
@@ -1521,5 +1522,7 @@
 | `E0431` | تحرير مزدوج: النص حُرّر من قبل (عبر اسم آخر يحمله) | 3 | `codegen.py (emit_free_str)` | `tests/programs/ذاكرة/كاشف_تحرير_نص_مرتين.م` |
 | `E0443` | الدالة الخارجية '…' أرجعت NULL، والنوع 'نص' لا يكون لاشيء: صرّح بإرجاعها 'نص؟' | 3 | `codegen.py (call_extern)` | — |
 | `E0462` | القيمة %llu خارج مدى '…' (من … إلى …) | 3 | `codegen.py (numeric_cast)` | `tests/programs/اخطاء/تشغيل_طبيعي64_لا_يتسع.م` |
+| `E0492` | الموضع %lld في منتصف حرف: القطع بالبايت يكون على حدّ حرف UTF-8 | 3 | `collection_builtins.py (_utf8_boundary_check)` | `tests/programs/اخطاء/جزء_بايت_منتصف_حرف.م` |
+| `E0494` | ملفات: الملف استُعمل بعد إغلاقه | 3 | `stdlib/ملفات.م` | `tests/programs/اخطاء/ملف_بعد_اغلاقه.م` |
 
-الرسائل: 484، ولها مثال من البرامج المرجعية: 279.
+الرسائل: 487، ولها مثال من البرامج المرجعية: 280.
