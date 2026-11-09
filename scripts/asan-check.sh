@@ -38,7 +38,11 @@ while IFS= read -r -d '' src; do
 done < <(find "$REPO/tests/programs" -name '*.م' -print0 | sort -z)
 echo "IR: $count برنامجاً" | tee "$WORK/ASAN.txt"
 
-"$ENGINE" run --rm -v "$WORK:$WORK" -w "$WORK/ir" -e DEBIAN_FRONTEND=noninteractive \
+# حدود الموارد وفق سياسة CLAUDE.md
+read -r -a LIMITS <<< "$("$HERE/container-limits.sh")"
+echo "حدود الحاوية: ${LIMITS[*]}"
+
+"$ENGINE" run --rm "${LIMITS[@]}" -v "$WORK:$WORK" -w "$WORK/ir" -e DEBIAN_FRONTEND=noninteractive \
     docker.io/library/ubuntu:22.04 bash -uo pipefail -c '
         apt-get update -qq && apt-get install -y -qq --no-install-recommends clang-14 libc6-dev >/dev/null || exit 9
         ok=0; diff=0; asan=0; fail=0
