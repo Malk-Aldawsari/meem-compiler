@@ -26,6 +26,13 @@ WORK="$REPO/build/bundle-container/$(printf %s "$IMAGE" | tr -c "A-Za-z0-9._-" "
 mkdir -p "$OUT" "$WORK"
 OUT="$(cd "$OUT" && pwd)"
 
+# أرشيفات الإصدارات الموسومة لا يُكتب فوقها ولا في مجلدها: الحزمة المبنية تُنشأ في مجلد خاص بها،
+# وأرشيف الوسم يُصنع بـ scripts/package-release.sh وحده (قرار المالك 2026-11-09)
+if compgen -G "$OUT/meem-*-linux-x86_64.tar.xz" > /dev/null; then
+    echo "رفض: '$OUT' فيه أرشيف إصدار موسوم. ابنِ في مجلد آخر (مثل build/gate)." >&2
+    exit 1
+fi
+
 # حدود الموارد وفق سياسة CLAUDE.md
 read -r -a LIMITS <<< "$("$HERE/container-limits.sh")"
 echo "حدود الحاوية: ${LIMITS[*]}"
@@ -33,6 +40,7 @@ echo "حدود الحاوية: ${LIMITS[*]}"
 "$ENGINE" run --rm "${LIMITS[@]}" -v "$REPO:$REPO" -v "$OUT:$OUT" -w "$REPO" \
     -e BUNDLE_WORK="$WORK" -e TOOLCHAIN_DEST="$WORK/toolchain" \
     -e LLVMLITE_VERSION -e PYINSTALLER_VERSION -e PATCHELF_VERSION -e STRIP -e TOOLCHAIN \
+    -e MEEM_COMMIT -e MEEM_DIRTY \
     -e DEBIAN_FRONTEND=noninteractive -e LANG=C.UTF-8 \
     "$IMAGE" bash -euo pipefail -c '
         apt-get update -qq

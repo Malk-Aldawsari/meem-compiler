@@ -73,9 +73,13 @@ if [ "$OS-$ARCH" = "linux-x86_64" ] && [ "${TOOLCHAIN:-1}" = 1 ]; then
 fi
 
 # هوية البناء تُضمَّن في الحزمة: meem --version يحملها (0.4.0+35c346d، ومع شجرة معدَّلة ‎.dirty)
-COMMIT="$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo "")"
-DIRTY=false
-[ -n "$(git -C "$REPO" status --porcelain 2>/dev/null)" ] && DIRTY=true
+# MEEM_COMMIT وMEEM_DIRTY يُجاوزان قراءة git: يلزمان حين يُبنى من شجرة عمل (git worktree) لا يصلها
+# git داخل الحاوية، فيحسبهما المنادي على الجهاز (scripts/package-release.sh)
+COMMIT="${MEEM_COMMIT:-$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo "")}"
+DIRTY="${MEEM_DIRTY:-false}"
+if [ -z "${MEEM_DIRTY:-}" ] && [ -n "$(git -C "$REPO" status --porcelain 2>/dev/null)" ]; then
+    DIRTY=true
+fi
 printf '{"commit": "%s", "dirty": %s}\n' "$COMMIT" "$DIRTY" > "$STAGE/build_info.json"
 "$VPY" -m PyInstaller --noconfirm --onedir --console --name meem \
     --distpath "$STAGE/dist" --workpath "$STAGE/work" --specpath "$STAGE" \

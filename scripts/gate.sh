@@ -33,9 +33,12 @@ if [ $# -ge 2 ]; then
     BUNDLE="$(cd "$2" && pwd)"
 else
     note "== بناء الحزمة"
-    "$REPO/scripts/build-bundle-container.sh" "$REPO/build/gate" > "$LOGS/bundle.log" 2>&1
+    # مجلد لكل إيداع: بناء البوابة لا يُزيل حزمة إيداع آخر (كان يُكتب فوق build/gate فتُفقد حزمة
+    # الإصدار السابق التي تلزم مقارنة الأداء — قرار المالك 2026-11-09)
+    GATE_OUT="$REPO/build/gate/$(git -C "$REPO" rev-parse --short HEAD)"
+    "$REPO/scripts/build-bundle-container.sh" "$GATE_OUT" > "$LOGS/bundle.log" 2>&1
     note "  خروج البناء: $?"
-    BUNDLE="$REPO/build/gate/meem-linux-x86_64"
+    BUNDLE="$GATE_OUT/meem-linux-x86_64"
 fi
 note "  الحزمة: $("$BUNDLE/meem" --version)"
 
