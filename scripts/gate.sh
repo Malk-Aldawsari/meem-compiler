@@ -61,7 +61,11 @@ for IMAGE in docker.io/library/debian:12-slim docker.io/library/ubuntu:22.04; do
     NAME="meem-gate-$(printf %s "$IMAGE" | tr -c 'A-Za-z0-9' '-')"
     note "== البذور $SEEDS×4 في $IMAGE"
     "$ENGINE" rm -f -t 0 "$NAME" >/dev/null 2>&1
-    "$ENGINE" run -d --name "$NAME" --network=none -v /tmp:/tmp -v "$BUNDLE:$BUNDLE:ro" "$IMAGE" sleep infinity >/dev/null
+    # حدود الموارد وفق سياسة CLAUDE.md (حاوية واحدة في كل وقت: الحلقة متسلسلة)
+    read -r -a LIMITS <<< "$("$REPO/scripts/container-limits.sh")"
+    note "  الحدود: ${LIMITS[*]}"
+    "$ENGINE" run -d --name "$NAME" --network=none "${LIMITS[@]}" \
+        -v /tmp:/tmp -v "$BUNDLE:$BUNDLE:ro" "$IMAGE" sleep infinity >/dev/null
     note "  $("$ENGINE" exec "$NAME" ldd --version | head -1)"
     seeds "seeds-$(printf %s "$IMAGE" | tr -c 'A-Za-z0-9' '_')" "[\"$(command -v "$ENGINE")\", \"exec\", \"-i\", \"$NAME\", \"$BUNDLE/meem\"]"
     "$ENGINE" rm -f -t 0 "$NAME" >/dev/null 2>&1

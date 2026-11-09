@@ -26,7 +26,11 @@ WORK="$REPO/build/bundle-container/$(printf %s "$IMAGE" | tr -c "A-Za-z0-9._-" "
 mkdir -p "$OUT" "$WORK"
 OUT="$(cd "$OUT" && pwd)"
 
-"$ENGINE" run --rm -v "$REPO:$REPO" -v "$OUT:$OUT" -w "$REPO" \
+# حدود الموارد وفق سياسة CLAUDE.md
+read -r -a LIMITS <<< "$("$HERE/container-limits.sh")"
+echo "حدود الحاوية: ${LIMITS[*]}"
+
+"$ENGINE" run --rm "${LIMITS[@]}" -v "$REPO:$REPO" -v "$OUT:$OUT" -w "$REPO" \
     -e BUNDLE_WORK="$WORK" -e TOOLCHAIN_DEST="$WORK/toolchain" \
     -e LLVMLITE_VERSION -e PYINSTALLER_VERSION -e PATCHELF_VERSION -e STRIP -e TOOLCHAIN \
     -e DEBIAN_FRONTEND=noninteractive -e LANG=C.UTF-8 \
