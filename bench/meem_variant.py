@@ -11,8 +11,7 @@
   native    توليد الكود لمعالج هذا الجهاز وميزاته (المجمّع اليوم يولّد لـ x86-64 العام).
   nobounds  بلا فحص حدود الفهرسة.
   nodepth   بلا عدّاد عمق العودية ولا فحصه.
-  norc      بلا عدّ مرجعي: لا زيادة ولا نقصان (فلا تحرير: كل قيمة مُدارة تتسرّب). «نسخة افتراضية بلا عدّ».
-  countrc   يعدّ عمليات الزيادة والنقصان المنفَّذة فعلاً ويطبعها على stderr عند نهاية الملف المبني.
+(أُزيل norc وcountrc: كانا يقيسان العدّ المرجعي، وقد أُزيل من اللغة في 0.7.0 — docs/refcount.md.)
 """
 import os
 import sys
@@ -70,53 +69,6 @@ if "nodepth" in VARIANT:
 
 if "nobounds" in VARIANT:
     codegen.CodeGenerator.emit_bounds_check = lambda self, idx_val, count_i64, node: None
-
-if "norc" in VARIANT:
-    for name in ("emit_str_retain", "emit_str_release", "emit_box_retain"):
-        setattr(runtime_lib, name, lambda cg, b, value: None)
-        if hasattr(codegen, name):
-            setattr(codegen, name, lambda cg, b, value: None)
-    runtime_lib.emit_box_release = lambda cg, b, box, free_fn: None
-    if hasattr(codegen, "emit_box_release"):
-        codegen.emit_box_release = lambda cg, b, box, free_fn: None
-
-if "countrc" in VARIANT:
-    def counter(cg, name):
-        cache = cg.__dict__.setdefault("_bench_counters", {})
-        if name not in cache:
-            cache[name] = ir.GlobalVariable(cg.module, I64, name=f"_bench_{name}")
-            cache[name].linkage = "internal"
-            cache[name].initializer = I64(0)
-        return cache[name]
-
-    def counted(original, name):
-        def emit(cg, b, value, *rest):
-            slot = counter(cg, name)
-            # نص حرفي (خالد) أو لاشيء يُعدّ أيضاً: العملية تُنفَّذ عليه كغيره
-            b.store(b.add(b.load(slot), I64(1)), slot)
-            return original(cg, b, value, *rest)
-        return emit
-
-    for name, kind in (("emit_str_retain", "inc"), ("emit_box_retain", "inc"),
-                       ("emit_str_release", "dec"), ("emit_box_release", "dec")):
-        wrapped = counted(getattr(runtime_lib, name), kind)
-        setattr(runtime_lib, name, wrapped)
-        if hasattr(codegen, name):
-            setattr(codegen, name, wrapped)
-
-    original_startup = target_os.PosixTarget.emit_startup
-
-    def emit_startup(self, cg, program, line_buffered=True):
-        wrapper = ir.Function(cg.module, program.function_type, name="_bench_program")
-        b = ir.IRBuilder(wrapper.append_basic_block("entry"))
-        result = b.call(program, [])
-        text = cg.string_pool.get_global_string_ptr(b, "[عدّ] زيادة %lld، نقصان %lld\n")
-        self.flush_output(cg, b)
-        self.error_printf(cg, b, [text, b.load(counter(cg, "inc")), b.load(counter(cg, "dec"))])
-        b.ret(result)
-        return original_startup(self, cg, wrapper, line_buffered)
-
-    target_os.PosixTarget.emit_startup = emit_startup
 
 sys.argv = ["meem"] + sys.argv[1:]
 main.run()

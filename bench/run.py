@@ -38,7 +38,7 @@ BENCHMARKS = [
     ("6", "قاموس: مليون مفتاح", "6_قاموس.م", None, "6_dict"),
     ("7", "قيم مُدارة كثيرة الحركة", "7_مدار.م", None, None),
 ]
-VARIANTS = [("بلا فحوص", "nobounds", ["--wrap-overflow"]), ("بلا عدّ", "norc", [])]
+VARIANTS = [("بلا فحوص", "nobounds", ["--fast"])]
 
 
 def meem_env(variant=None):
@@ -128,12 +128,6 @@ def main():
                     runs[name] = measure([exe("v")], rounds)
                 except RuntimeError as e:
                     runs[name] = {"error": str(e)[-200:]}
-            try:
-                build_meem(source, exe("count"), [], "countrc")
-                proc = subprocess.run([exe("count")], capture_output=True, cwd=ROOT)
-                row["rc_ops"] = proc.stderr.decode("utf-8").strip().splitlines()[-1]
-            except (RuntimeError, IndexError) as e:
-                row["rc_ops"] = f"تعذّر: {e}"
 
         reference = runs["مبني"]["out"]
         row["outputs_match"] = all(r.get("out", reference) == reference for r in runs.values())
@@ -144,7 +138,7 @@ def main():
                 continue
             print(f"  {name:<18} {r['wall']:7.3f} ث  ±{r['stdev']:.3f}  معالج {r['cpu']:7.3f}  ×{r['wall'] / base:5.2f}"
                   f"  ذاكرة {r['peak_mb']} م.ب", flush=True)
-        print(f"  المخرجات متطابقة: {row['outputs_match']}" + (f"   {row.get('rc_ops', '')}"))
+        print(f"  المخرجات متطابقة: {row['outputs_match']}")
         row["load"] = [min(LOADS), max(LOADS)] if LOADS else None
         print(f"  حمل الجهاز قبل الجولات: من {min(LOADS):.2f} إلى {max(LOADS):.2f}")
     if "--json" in args:
@@ -157,3 +151,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # خروج حاسم: القياس ينتهي وقد كُتب JSON، لكن المفسّر بقي حياً بلا استهلاك معالج (خيط غير خفي من
+    # llvmlite/LLVM في بعض التشغيلات، 2026-11-09). التدفّقان يُفرَغان أولاً فلا يُفقد خرج.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
