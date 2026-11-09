@@ -36,7 +36,7 @@ from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
 from . import lowlevel              # noqa: F401  (يسجّل مدمجات الطبقة المنخفضة)
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from .allocators import ALLOCATOR_CONSTANTS, is_default_allocator, require_allocator
-from .ast_nodes import ASTNode, TypeExpr, TypeArgNode, TupleNode, DestructureNode
+from .ast_nodes import ASTNode, TypeExpr, TypeArgNode, TupleNode, DestructureNode, GenericArgsNode
 from .ast_nodes import (
     NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ArrayNode,
@@ -128,6 +128,16 @@ def hoist_c_structs(nodes):
 # استدعاءات لا ترجع (6.1 في docs/design-0.11.md): تُعدّ قفزاً في آخر مسار كتلة «والا» وفي فحص الإرجاع
 NORETURN_CALLS = frozenset({"خطا_قاتل", "نظام.انهِ"})
 
+# حد عمق نسخ المعمَّم (0.16.0، design-generics 3): «هيكل س[ن]: داخل مؤشر[س[قائمة[ن]]]» ينسخ بلا نهاية،
+# فيُرفض عند هذا العمق برسالته لا بـ E0385 المضلِّلة. وفوق GENERIC_INSTANCE_WARN نسخة تحذير استشاري (س9).
+GENERIC_DEPTH_LIMIT = 10
+GENERIC_INSTANCE_WARN = 256
+
+
+def mangle_generic(name, type_args):
+    """اسم نسخة المعمَّم: «زوج[نص,عدد64]». ثابت مشتق من الأنواع لا من عدّاد (design-generics 4)."""
+    return f"{name}[{','.join(type_to_arabic(t) for t in type_args)}]"
+
 class SemanticAnalyzer:
     def __init__(self, source_code: str = ""):
         self.source_code = source_code
@@ -158,6 +168,14 @@ class SemanticAnalyzer:
         self.fixes = []
         self.struct_defs = []           # (الاسم، تعريفه) لكل هيكل، للفحص الختامي
         self.struct_sites = {}          # اسم الهيكل -> (سطر، عمود) تعريفه الوحيد
+        # الهياكل والتعدادات المعمَّمة (0.16.0، design-generics القسم 3): القالب يُسجَّل باسمه بلا معاملات،
+        # ولكل تركيبة أنواع ملموسة نسخة باسم مشوَّه «الاسم[نوع,نوع]» هي نوع مستقل (هيكل أو تعداد عادي).
+        self.generic_struct_templates = {}      # الاسم -> {type_params, node, module}
+        self.generic_enum_templates = {}        # الاسم -> {type_params, node, module}
+        self.generic_instances = {}             # (الاسم، أنواع ملموسة) -> الاسم المشوَّه
+        self.generic_depth = 0                  # عمق النسخ الجاري (حد GENERIC_DEPTH_LIMIT)
+        self.generic_binding_stack = []          # ربط معاملات النوع للنسخة التي تُبنى الآن
+        self.generic_warned = set()             # أسماء حُذِّر لها فوق 256 نسخة (تحذير واحد لكل اسم)
         self.forward_structs = set()    # أسماء هياكل المستوى الأعلى التي يجوز ذكرها قبل تعريفها
         self.defining_struct = None     # الهيكل الذي يُحلَّل نوع أحد حقوله الآن
         self.struct_table = {}          # اسم الهيكل -> تخطيطه؛ يُعلَّق على كل تعريف ليقرأه المولّد
@@ -321,6 +339,9 @@ class SemanticAnalyzer:
         lang_types.TUPLES.clear()
         SymbolTable.SHARED_STRUCTS.clear()
         for n in all_nodes:
+            # التعداد المعمَّم (0.16.0): القالب ليس نوعاً؛ نسخه تُسجَّل عند استعمالها
+            if isinstance(n, EnumDefNode) and n.type_params:
+                continue
             if isinstance(n, EnumDefNode) and n.name not in lang_types.ENUMS:
                 lang_types.ENUMS[n.name] = [m for m, _l, _c in n.members]
                 # القيم والعرض (0.14.0): تُحسب هنا لأن النوع يُذكر قبل سطره؛ وتُفحص في visit_EnumDefNode
@@ -337,6 +358,18 @@ class SemanticAnalyzer:
                     "is_tagged_union": is_tagged,
                     "payloads": [],           # يُملأ بالأنواع المحلولة في visit_EnumDefNode
                 }
+        # قوالب المعمَّم (0.16.0): تُعرف قبل التحليل كالتعدادات، فنوع معمَّم يُذكر في توقيع قبل سطر تعريفه
+        self.generic_struct_templates.clear()
+        self.generic_enum_templates.clear()
+        self.generic_instances.clear()
+        self.generic_warned.clear()
+        for n in all_nodes:
+            if isinstance(n, StructDefNode) and n.type_params:
+                self.generic_struct_templates.setdefault(
+                    n.struct_name, {"type_params": list(n.type_params), "node": n, "module": None})
+            elif isinstance(n, EnumDefNode) and n.type_params:
+                self.generic_enum_templates.setdefault(
+                    n.name, {"type_params": list(n.type_params), "node": n, "module": None})
         # أسماء الأخطاء (اخطاء:) في كل ملفات البرنامج: عامة، تُعرف قبل تحليل أي ملف (docs/errors-design.md)
         lang_types.ERROR_NAMES[:] = list(STANDARD_ERRORS)
         for n in all_nodes:
@@ -916,7 +949,9 @@ class SemanticAnalyzer:
                 inner = self.resolve_declared(args[0], node, column)
             finally:
                 self.allow_fallible_type = True
-            if inner in ("none", "error") or is_fallible(inner) or not is_concrete(inner):
+            # معامل نوع بعد '!' يجوز (داله ف[ن](...) !ن): يكتمل لكل نسخة (design-generics 8)
+            pending = is_type_param(inner) or lang_types.is_pending_generic(inner)
+            if inner in ("none", "error") or is_fallible(inner) or not (is_concrete(inner) or pending):
                 self.raise_error(
                     f"نوع الإرجاع '{type_name}' غير صالح", node,
                     hint="بعد '!' نوع كامل أو فراغ: !عدد64   !نص   !قائمة[نص]   !فراغ",
@@ -1088,6 +1123,9 @@ class SemanticAnalyzer:
         if getattr(texpr, "function", False):
             return self.resolve_function_type(texpr, node, column)
         base = texpr.base
+        # نوع معمَّم مكتوب في موضع نوع (0.16.0): زوج[نص, عدد64] و نتيجة[ن] في توقيع أو حقل أو تصريح
+        if base in self.generic_struct_templates or base in self.generic_enum_templates:
+            return self.resolve_generic_type(texpr, base, node, column)
         kind = ARABIC_TYPES.get(base)
         forms = {"list": "قائمة[نوع_العناصر]", "dict": "قاموس[نوع_المفتاح, نوع_القيمة]",
                  "array": "مصفوفة[نوع_العناصر, الحجم]", "ptr": "مؤشر[نوع_ما_يشير_إليه]",
@@ -2541,7 +2579,7 @@ class SemanticAnalyzer:
                             f"نمط 'حاله {pattern.enum_name}.{pattern.member_name}(...)' يتطلب تعداداً موسوماً"
                             f" لكن التعبير من النوع '{type_to_arabic(target_type)}'", pattern)
                         continue
-                    if pattern.enum_name != enum_name:
+                    if not self.enum_pattern_matches(pattern.enum_name, enum_name):
                         self.report(
                             f"التعداد '{pattern.enum_name}' لا يطابق تعداد التعبير '{enum_name}'", pattern,
                             length=len(pattern.enum_name))
@@ -2568,7 +2606,7 @@ class SemanticAnalyzer:
                         (bname, ft) for bname, (_, ft) in zip(pattern.bindings, payload)
                         if bname != "_"
                     ]
-                    case.sem_tu_target_name = pattern.enum_name
+                    case.sem_tu_target_name = enum_name
                     case.sem_tu_member_index = idx
                     seen_patterns[("tu", enum_name, pattern.member_name)] = True
                 else:
@@ -2598,7 +2636,7 @@ class SemanticAnalyzer:
                 covered = set()
                 for c in node.cases:
                     for p in c.patterns:
-                        if isinstance(p, TaggedUnionPatternNode) and p.enum_name == enum_name:
+                        if isinstance(p, TaggedUnionPatternNode) and self.enum_pattern_matches(p.enum_name, enum_name):
                             if hasattr(p, "sem_member_index"):
                                 covered.add(p.sem_member_index)
                         elif hasattr(p, "sem_enum_value") and p.sem_enum_value is not None:
@@ -2844,9 +2882,411 @@ class SemanticAnalyzer:
 
     # ------------------------------------------------------------- الهياكل
 
+    # ------------------------------------------- الهياكل والتعدادات المعمَّمة (0.16.0)
+
+    def register_generic_template(self, node, name, type_params, registry, what, dup_fmt):
+        """يسجّل قالب هيكل أو تعداد معمَّم. لا نسخة تُولَّد حتى أول استعمال (design-generics 4)."""
+        site = (node.line, node.column)
+        first = self.struct_sites.setdefault(name, site)
+        if first != site:
+            # نص رسالة التكرار كما هو للهيكل (E0165) وللتعداد (E0103)
+            self.raise_error(dup_fmt.format(name=name, line=first[0]), node, length=len(name))
+        seen = set()
+        for param in type_params:
+            if param in seen:
+                self.raise_error(f"معامل النوع '{param}' مكرر في {what} '{name}'", node, length=len(param))
+            seen.add(param)
+            if param in ARABIC_TYPES or param in lang_types.TYPE_ALIASES:
+                self.raise_error(
+                    f"معامل النوع '{param}' في {what} '{name}' باسم نوع مدمج", node,
+                    hint="سمّ معاملات النوع بحرف أو اسم ليس نوعاً مدمجاً (العرف: ن، م، ق).", length=len(param))
+        registry[name] = {"type_params": list(type_params), "node": node,
+                          "module": self.module.key if self.module is not None else None}
+        return None
+
+    def is_generic_name(self, name):
+        return name in self.generic_struct_templates or name in self.generic_enum_templates
+
+    def generic_instance_count(self, name):
+        return sum(1 for key in self.generic_instances if key[0] == name)
+
+    def check_generic_budget(self, name, node, what):
+        """حد العمق (النسخ الذي لا ينتهي) وتحذير فوق 256 نسخة (س9، استشاري)."""
+        if self.generic_depth >= GENERIC_DEPTH_LIMIT:
+            self.raise_error(
+                f"نسخ {what} المعمَّم '{name}' لا ينتهي: كل نسخة تطلب نسخة بنوع أكبر "
+                f"(حد العمق {GENERIC_DEPTH_LIMIT})", node, length=len(name),
+                hint="النوع يكبر مع كل نسخة. اجعل الحقل العودي مؤشر[الاسم[ن]] بالمعاملات نفسها، "
+                     "لا بنوع مركّب منها.")
+        count = self.generic_instance_count(name)
+        if count >= GENERIC_INSTANCE_WARN and name not in self.generic_warned:
+            self.generic_warned.add(name)
+            self.warn(
+                f"{what} المعمَّم '{name}' تجاوز {GENERIC_INSTANCE_WARN} نسخة", node,
+                hint="كل نسخة شيفرة مستقلة في الملف المبني؛ قلّل تركيبات الأنواع إن كبر حجم الناتج أو زمن الترجمة.",
+                length=len(name))
+
+    def generic_bindings(self, name, type_params, type_args, node, what):
+        """يربط معاملات النوع بالأنواع الملموسة، ويرفض العدد المختلف."""
+        if len(type_args) != len(type_params):
+            need = noun_phrase(len(type_params), "معامل نوع واحد", "معاملي نوع", "معاملات نوع", "معامل نوع")
+            self.raise_error(
+                f"{what} '{name}' يأخذ {need} ({'، '.join(type_params)}) لكن مُرّر {len(type_args)}",
+                node, length=len(name),
+                hint=f"اكتبه بمعاملاته: {name}[{', '.join(type_params)}]")
+        return dict(zip(type_params, type_args))
+
+    def instantiate_generic_struct(self, name, type_args, node):
+        """ينشئ (أو يعيد) نسخة الهيكل المعمَّم لهذه الأنواع: هيكل عادي باسم مشوَّه."""
+        key = (name,) + tuple(type_args)
+        existing = self.generic_instances.get(key)
+        if existing is not None and self.current_scope.contains_struct(existing):
+            return ("struct", existing)
+        self.check_generic_budget(name, node, "الهيكل")
+        template = self.generic_struct_templates[name]
+        bindings = self.generic_bindings(name, template["type_params"], type_args, node, "الهيكل")
+        mangled = mangle_generic(name, type_args)
+        self.generic_instances[key] = mangled
+        tnode = template["node"]
+        # الاسم يُسجَّل قبل حقوله كي يُكشف الهيكل الذي يذكر نفسه في نوع أحد حقوله
+        sdef = {"fields": [], "node": tnode, "nodes": [tnode], "type": None,
+                "module": template["module"], "name": mangled}
+        self.current_scope.define_struct(mangled, sdef)
+        self.struct_defs.append((mangled, sdef))
+        saved_params, saved_defining = self.current_type_params, self.defining_struct
+        self.current_type_params = set(template["type_params"])
+        self.generic_binding_stack.append(bindings)
+        self.generic_depth += 1
+        try:
+            for field in tnode.fields:
+                ftype = self.generic_field_type(mangled, field, bindings)
+                sdef["fields"].append({"name": field.name, "type": ftype,
+                                       "default": field.default, "node": field})
+        finally:
+            self.current_type_params, self.defining_struct = saved_params, saved_defining
+            self.generic_binding_stack.pop()
+            self.generic_depth -= 1
+        self.finish_struct_type(mangled, sdef)
+        return ("struct", mangled)
+
+    def instantiate_generic_enum(self, name, type_args, node):
+        """ينشئ (أو يعيد) نسخة التعداد المعمَّم: تعداد عادي باسم مشوَّه في ENUMS وENUM_INFO."""
+        key = (name,) + tuple(type_args)
+        existing = self.generic_instances.get(key)
+        if existing is not None and existing in lang_types.ENUMS:
+            return ("enum", existing)
+        self.check_generic_budget(name, node, "التعداد")
+        template = self.generic_enum_templates[name]
+        bindings = self.generic_bindings(name, template["type_params"], type_args, node, "التعداد")
+        mangled = mangle_generic(name, type_args)
+        self.generic_instances[key] = mangled
+        tnode = template["node"]
+        values, previous = [], -1
+        for given in tnode.values:
+            previous = given if given is not None else previous + 1
+            values.append(previous)
+        lang_types.ENUMS[mangled] = [m for m, _l, _c in tnode.members]
+        lang_types.ENUM_INFO[mangled] = {
+            "values": values, "width": "i32",
+            "is_tagged_union": any(bool(p) for p in tnode.payloads),
+            "payloads": [],
+        }
+        saved_params = self.current_type_params
+        self.current_type_params = set(template["type_params"])
+        self.generic_binding_stack.append(bindings)
+        self.generic_depth += 1
+        try:
+            resolved = []
+            for (member, m_line, m_col), payload in zip(tnode.members, tnode.payloads):
+                fields = []
+                for field_name, field_texpr in payload:
+                    at = VarNode(field_name, line=m_line, column=m_col)
+                    try:
+                        ft = self.finalize_generic(
+                            substitute_type_params(self.resolve_declared(field_texpr, at), bindings), at)
+                    except CompilerError as e:
+                        self.errors.append(e)
+                        ft = UNKNOWN
+                    fields.append((field_name, ft))
+                resolved.append(fields)
+            lang_types.ENUM_INFO[mangled]["payloads"] = resolved
+        finally:
+            self.current_type_params = saved_params
+            self.generic_binding_stack.pop()
+            self.generic_depth -= 1
+        return ("enum", mangled)
+
+    def finalize_generic(self, t, node):
+        """بعد التعويض: كل ("generic", الاسم, وسائط) اكتملت وسائطه يصير نسخة ملموسة."""
+        if not isinstance(t, tuple) or not t:
+            return t
+        if t[0] == "generic":
+            base = t[1]
+            args = [self.finalize_generic(a, node) for a in t[2:]]
+            if any(not is_concrete(a) for a in args):
+                return ("generic", base) + tuple(args)
+            if base in self.generic_struct_templates:
+                return self.instantiate_generic_struct(base, args, node)
+            return self.instantiate_generic_enum(base, args, node)
+        return (t[0],) + tuple(e if isinstance(e, int) else self.finalize_generic(e, node) for e in t[1:])
+
+    def generic_field_type(self, mangled, field, bindings):
+        """نوع حقل في نسخة: يُحلّ بمعاملات القالب ثم تُستبدل بالأنواع الملموسة."""
+        if field.type_expr is None:
+            self.report(f"الحقل '{field.name}' في الهيكل المعمَّم بلا نوع", field,
+                        hint=f"حقول الهياكل المعمَّمة تُكتب بأنواعها:  {field.name} ن", length=len(field.name))
+            return UNKNOWN
+        self.defining_struct = mangled
+        self.element_context += 1
+        try:
+            raw = self.resolve_declared(field.type_expr, field)
+        except CompilerError as e:
+            self.errors.append(e)
+            return UNKNOWN
+        finally:
+            self.defining_struct = None
+            self.element_context -= 1
+        ftype = self.finalize_generic(substitute_type_params(raw, bindings), field)
+        if not is_concrete(ftype):
+            self.raise_error(
+                f"نوع الحقل '{field.name}' غير محدد بالكامل: '{field.type_expr}'", field,
+                hint="اكتب نوع العناصر، مثل: قائمة[ن]   قاموس[نص, ن]", length=len(str(field.type_expr)),
+                column=field.type_expr.column)
+        return ftype
+
+    def enum_pattern_matches(self, pattern_name, enum_name):
+        """
+        اسم التعداد في نمط 'حاله': اسمه نفسه، أو — للمعمَّم — اسم قالبه بلا معاملات
+        (حاله نتيجة.تم(ق) على قيمة من نتيجة[عدد64])، فالنمط يُقرأ كما كُتب التعريف.
+        """
+        if pattern_name == enum_name:
+            return True
+        return (pattern_name in self.generic_enum_templates
+                and isinstance(enum_name, str) and enum_name.startswith(pattern_name + "["))
+
+    def generic_enum_ctor(self, callee):
+        """
+        يتعرّف على بناء عضو في تعداد معمَّم: نتيجة.تم(...) أو نتيجة[عدد64].تم(...).
+        يرجع (اسم التعداد، اسم العضو، تعابير أنواع صريحة أو None) أو None.
+        """
+        if not isinstance(callee, GetFieldNode):
+            return None
+        obj = callee.obj_expr
+        if isinstance(obj, VarNode) and obj.name in self.generic_enum_templates \
+                and self.current_scope.lookup(obj.name) is None:
+            return obj.name, callee.field_name, None
+        if isinstance(obj, GenericArgsNode) and obj.name in self.generic_enum_templates:
+            return obj.name, callee.field_name, obj.type_exprs
+        if isinstance(obj, IndexNode) and isinstance(obj.var_name, str) \
+                and obj.var_name in self.generic_enum_templates \
+                and self.current_scope.lookup(obj.var_name) is None:
+            texpr = self.index_as_type(obj.index_expr)
+            if texpr is not None:
+                return obj.var_name, callee.field_name, [texpr]
+        return None
+
+    def analyze_generic_enum_ctor(self, node, callee, name, member, texprs):
+        """بناء عضو تعداد معمَّم: يستنتج معاملات النوع من الحمولة، أو يأخذها صريحة، ثم ينسخ."""
+        template = self.generic_enum_templates[name]
+        tnode = template["node"]
+        members = [m for m, _l, _c in tnode.members]
+        if member not in members:
+            self.raise_error(f"التعداد '{name}' لا عضو فيه باسم '{member}'", callee,
+                             hint=did_you_mean(member, members), length=len(member))
+        idx = members.index(member)
+        payload = tnode.payloads[idx]
+        if not payload:
+            self.raise_error(f"العضو '{member}' في التعداد '{name}' لا حمولة له: استعمله بلا أقواس",
+                             callee, length=len(member))
+        if len(node.args) != len(payload):
+            need = f"{len(payload)} {'وسيط' if len(payload) == 1 else 'وسطاء'}"
+            got = f"{len(node.args)} {'وسيط' if len(node.args) == 1 else 'وسطاء'}"
+            self.raise_error(f"العضو '{member}' في '{name}' يتطلب {need} لكن مُرّر {got}", node,
+                             length=len(member))
+        if texprs is not None:
+            type_args = self.generic_explicit_args(texprs, callee)
+        else:
+            type_args = self.infer_enum_args(node, name, member, payload, template, callee)
+        enum_type = self.instantiate_generic_enum(name, type_args, node)
+        mangled = enum_type[1]
+        for arg, (_fn, ftype) in zip(node.args, lang_types.member_payload(mangled, idx)):
+            self.analyze_expected(arg, ftype)
+        node.sem_tagged_union_ctor = (mangled, idx)
+        return enum_type
+
+    def infer_enum_args(self, node, name, member, payload, template, at):
+        """يستنتج معاملات النوع من حمولة العضو المبنيّ: نتيجة.تم(5) يعطي ن = عدد64."""
+        type_params = template["type_params"]
+        bindings = {}
+        saved = self.current_type_params
+        self.current_type_params = set(type_params)
+        errors_before, warnings_before, fixes_before = len(self.errors), len(self.warnings), len(self.fixes)
+        try:
+            for arg, (_fn, field_texpr) in zip(node.args, payload):
+                if self.is_empty_literal(arg):
+                    continue        # [] و{} بلا عناصر لا تحددان معامل النوع
+                try:
+                    spec = self.resolve_declared(field_texpr, at)
+                    actual = self.analyze_value(arg)
+                except CompilerError:
+                    continue
+                if actual not in (UNKNOWN, None):
+                    unify_type_params(spec, actual, bindings)
+        finally:
+            self.current_type_params = saved
+            del self.errors[errors_before:]
+            del self.warnings[warnings_before:]
+            del self.fixes[fixes_before:]
+        missing = [p for p in type_params if p not in bindings]
+        if missing:
+            shown = [(type_to_source(bindings[p]) or str(p)) if p in bindings else str(p) for p in type_params]
+            self.raise_error(
+                f"تعذّر استنتاج معامل النوع '{missing[0]}' في '{name}'", node, length=len(member),
+                hint=f"حمولة العضو '{member}' لا تحدده. اكتب الأنواع صراحةً:  "
+                     f"{name}[{', '.join(shown)}].{member}(...)")
+        return [bindings[p] for p in type_params]
+
+    def resolve_generic_type(self, texpr, base, node, column):
+        """
+        نوع معمَّم مكتوب: زوج[نص, عدد64]. وداخل دالة أو هيكل معمَّم قد يكون وسيطه معامل نوع
+        (نتيجة[ن])، فيُترك مواصفةً غير ملموسة تُستبدل عند النسخ.
+        """
+        generic = self.generic_struct_templates.get(base) or self.generic_enum_templates[base]
+        what = "الهيكل" if base in self.generic_struct_templates else "التعداد"
+        args = texpr.args
+        if any(isinstance(a, int) for a in args):
+            self.raise_error(f"معاملات النوع في '{texpr}' أنواع لا أعداد", node,
+                             length=len(str(texpr)), column=column)
+        type_args = [self.resolve_declared(a, node) for a in args]
+        self.generic_bindings(base, generic["type_params"], type_args, node, what)
+        if self.generic_binding_stack:
+            # داخل نسخة تُبنى الآن: معاملاتها معروفة، فـ عقدة[ن] في حقلها هي النسخة نفسها
+            bindings = self.generic_binding_stack[-1]
+            type_args = [substitute_type_params(t, bindings) for t in type_args]
+        if any(not is_concrete(t) for t in type_args):
+            # وسيطه معامل نوع: النوع يكتمل عند نسخ الدالة أو الهيكل الحاوي
+            return ("generic", base) + tuple(type_args)
+        if base in self.generic_struct_templates:
+            return self.instantiate_generic_struct(base, type_args, node)
+        return self.instantiate_generic_enum(base, type_args, node)
+
+    def explicit_generic_call(self, callee):
+        """
+        يحسم الأقواس المربعة قبل الاستدعاء: اسم هيكل معمَّم ← معاملات نوع صريحة، وإلا فهرسة
+        (design-generics 2.3، س1). يرجع (الاسم، تعابير الأنواع) أو None.
+        """
+        if isinstance(callee, GenericArgsNode):
+            if callee.name in self.generic_struct_templates and self.current_scope.lookup(callee.name) is None:
+                return callee.name, callee.type_exprs
+            return None
+        # نوع واحد: صندوق[عدد64](...) تأتي IndexNode بالاسم نصّاً وبالنوع تعبيراً
+        if isinstance(callee, IndexNode) and isinstance(callee.var_name, str) \
+                and callee.var_name in self.generic_struct_templates \
+                and self.current_scope.lookup(callee.var_name) is None:
+            texpr = self.index_as_type(callee.index_expr)
+            if texpr is not None:
+                return callee.var_name, [texpr]
+        return None
+
+    @staticmethod
+    def index_as_type(expr):
+        """تعبير الفهرسة مقروءاً نوعاً: عدد64 (VarNode) و قائمة[نص] (IndexNode) و نص؟. أو None."""
+        if isinstance(expr, VarNode):
+            return TypeExpr(expr.name, line=expr.line, column=expr.column)
+        if isinstance(expr, TypeArgNode):
+            return expr.texpr
+        if isinstance(expr, IndexNode) and isinstance(expr.var_name, str):
+            inner = SemanticAnalyzer.index_as_type(expr.index_expr)
+            if inner is not None:
+                return TypeExpr(expr.var_name, (inner,), line=expr.line, column=expr.column)
+        return None
+
+    def generic_explicit_args(self, texprs, node):
+        """أنواع مكتوبة صريحة بين قوسين مربعين: زوج[نص, عدد64](...)."""
+        args = []
+        for texpr in texprs:
+            args.append(self.resolve_declared(texpr, node))
+        return args
+
+    def analyze_generic_struct_init(self, node, name, args, explicit=None):
+        """
+        بناء هيكل معمَّم: زوج("عمر", 31) يستنتج [نص, عدد64] من قيم الحقول (design-generics 3)،
+        و زوج[نص, عدد64](...) يكتبها صراحةً. ثم البناء كهيكل عادي بالاسم المشوَّه.
+        """
+        template = self.generic_struct_templates[name]
+        type_params = template["type_params"]
+        if explicit is not None:
+            type_args = explicit
+        else:
+            type_args = self.infer_generic_args(node, name, args, template, type_params, "الهيكل")
+        struct_type = self.instantiate_generic_struct(name, type_args, node)
+        result = self.analyze_struct_init(node, struct_type[1], args)
+        # الصيغة الصريحة تأتي CallExprNode: تُعلَّم ليبنيها المولّد هيكلاً لا استدعاءً غير مباشر
+        if not isinstance(node, FuncCallNode):
+            node.sem_generic_struct = name
+        return result
+
+    def infer_generic_args(self, node, name, args, template, type_params, what):
+        """
+        يستنتج معاملات النوع من قيم البناء بالتوحيد: الحقل 'اول ا' مع الوسيط "عمر" يعطي ا = نص.
+        الوسائط تُحلَّل هنا بلا نوع متوقع، وتُعاد تحليلها بأنواع الحقول في البناء الفعلي.
+        """
+        fields = template["node"].fields
+        bindings = {}
+        saved = self.current_type_params
+        self.current_type_params = set(type_params)
+        errors_before, warnings_before = len(self.errors), len(self.warnings)
+        fixes_before = len(self.fixes)
+        try:
+            for field, (arg, arg_name) in zip(fields, zip(args, node.arg_names)):
+                if arg_name is not None:
+                    break           # القيم المسمّاة: ترتيبها ليس ترتيب الحقول؛ تُوحَّد أدناه
+                if field.type_expr is None or self.is_empty_literal(arg):
+                    continue        # [] و{} بلا عناصر لا تحددان معامل النوع (design-generics 2.4)
+                try:
+                    spec = self.resolve_declared(field.type_expr, field)
+                    actual = self.analyze_value(arg)
+                except CompilerError:
+                    continue
+                if actual not in (UNKNOWN, None):
+                    unify_type_params(spec, actual, bindings)
+            # القيم المسمّاة (اسم = قيمة): كل واحدة مع حقلها باسمه
+            field_by_name = {f.name: f for f in fields}
+            for arg, arg_name in zip(args, node.arg_names):
+                if arg_name is None or arg_name not in field_by_name:
+                    continue
+                field = field_by_name[arg_name]
+                if field.type_expr is None or self.is_empty_literal(arg):
+                    continue
+                try:
+                    spec = self.resolve_declared(field.type_expr, field)
+                    actual = self.analyze_value(arg)
+                except CompilerError:
+                    continue
+                if actual not in (UNKNOWN, None):
+                    unify_type_params(spec, actual, bindings)
+        finally:
+            self.current_type_params = saved
+            # الاستنتاج تمرير استطلاعي: أخطاؤه وتحذيراته تظهر في البناء الفعلي بأنواع الحقول
+            del self.errors[errors_before:]
+            del self.warnings[warnings_before:]
+            del self.fixes[fixes_before:]
+        missing = [p for p in type_params if p not in bindings]
+        if missing:
+            shown = [(type_to_source(bindings[p]) or str(p)) if p in bindings else str(p) for p in type_params]
+            self.raise_error(
+                f"تعذّر استنتاج معامل النوع '{missing[0]}' في '{name}'", node, length=len(name),
+                hint=f"القيم الممرَّرة لا تحدده (القائمة الفارغة مثلاً). اكتب الأنواع صراحةً:  "
+                     f"{name}[{', '.join(shown)}](...)")
+        return [bindings[p] for p in type_params]
+
     def visit_StructDefNode(self, node):
         scope = self.current_scope
         name = node.struct_name
+        if node.type_params:
+            return self.register_generic_template(
+                node, name, node.type_params, self.generic_struct_templates, "الهيكل",
+                "الهيكل '{name}' معرّف بالفعل (السطر {line})")
         # اسم الهيكل فريد في البرنامج كله (النوع يُعرف باسمه) ولو عُرّف داخل دالة
         site = (node.line, node.column)
         first = self.struct_sites.setdefault(name, site)
@@ -3029,7 +3469,8 @@ class SemanticAnalyzer:
         """الشجرة المنوَّعة: أسماء الحقول وأنواعها تُعلَّق على تعريف الهيكل (في كل نسخ دالته) ليقرأها المولّد."""
         if sdef["type"] is not None:
             layout = (tuple(f["name"] for f in sdef["fields"]), tuple(f["type"] for f in sdef["fields"]))
-            self.struct_table[sdef["node"].struct_name] = layout
+            # نسخة هيكل معمَّم: الاسم المشوَّه في sdef، لا اسم عقدة القالب (0.16.0)
+            self.struct_table[sdef.get("name") or sdef["node"].struct_name] = layout
             for def_node in sdef["nodes"]:
                 def_node.sem_struct = layout
                 # جدول كل الهياكل (يكتمل بنهاية التحليل): تعريف قد يذكر هيكلاً يأتي بعده
@@ -3242,6 +3683,10 @@ class SemanticAnalyzer:
     def visit_EnumDefNode(self, node):
         if self.current_func is not None:
             self.raise_error("'تعداد' في المستوى الأعلى من الملف فقط", node, length=len("تعداد"))
+        if node.type_params:
+            return self.register_generic_template(
+                node, node.name, node.type_params, self.generic_enum_templates, "التعداد",
+                "التعداد '{name}' معرَّف بالفعل (السطر {line})")
         if self.current_scope.contains_struct(node.name):
             self.raise_error(f"الاسم '{node.name}' معرَّف هيكلاً بالفعل", node, length=len("تعداد"))
         site = (node.line, node.column)
@@ -3974,7 +4419,8 @@ class SemanticAnalyzer:
                              hint="الأسماء التي تبدأ بشرطة سفلية داخلية للمكتبة القياسية؛ استورد الوحدة واستعمل دوالها.")
         is_builtin = resolve_builtin(name, scope) is not None
         named = next((i for i, n in enumerate(node.arg_names) if n is not None), None)
-        if named is not None and (is_builtin or not scope.contains_struct(name)):
+        if named is not None and (is_builtin or not (scope.contains_struct(name)
+                                                     or name in self.generic_struct_templates)):
             for a in node.args:
                 self.analyze_value(a)
             self.raise_error(
@@ -3998,6 +4444,9 @@ class SemanticAnalyzer:
                 self.raise_error(f"'{name}(...)' تأخذ عدداً (رقم العضو من 0) لا '{type_to_arabic(at)}'", node.args[0])
             node.sem_enum_conversion = name
             return ("fallible", ("enum", name))
+        if name in self.generic_struct_templates and scope.lookup(name) is None:
+            # بناء هيكل معمَّم بالاستنتاج: زوج("عمر", 31) (0.16.0)
+            return self.analyze_generic_struct_init(node, name, node.args)
         if scope.contains_struct(name):
             t = self.analyze_struct_init(node, name, node.args)
             return t
@@ -4062,20 +4511,25 @@ class SemanticAnalyzer:
 
     def warn_type_name(self, name, node, what):
         """
-        متغير أو معامل باسم نوع (0.14.0، design-types-survey 1.6): أسماء الأنواع ليست محجوزة، فـ«عدد64 = 3» و«نقطة = 3»
-        بعد «هيكل نقطة» كانا يُقبلان بلا كلمة. يبقى مقبولاً (لا كسر)، ويحذَّر: القارئ لا يعرف أهو نوع أم قيمة.
+        متغير أو معامل باسم نوع أو دالة (0.14.0، design-types-survey 1.6؛ Q2 لـ0.16.0): أسماء الأنواع والدوال
+        ليست محجوزة، لكن الاسم المشترك يلتبس على القارئ. يبقى مقبولاً (لا كسر)، ويحذَّر.
         """
         if name in ARABIC_TYPES or name in lang_types.TYPE_ALIASES:
             kind = "النوع المدمج"
+            hint = f"الاسم نفسه نوعاً وقيمةً يلتبس على القارئ؛ سمّه اسماً يصف ما فيه (مثل {name}_الحالي)."
         elif self.current_scope.contains_struct(name):
             kind = "الهيكل"
+            hint = f"الاسم نفسه نوعاً وقيمةً يلتبس على القارئ؛ سمّه اسماً يصف ما فيه (مثل {name}_الحالي)."
         elif name in lang_types.ENUMS:
             kind = "التعداد"
+            hint = f"الاسم نفسه نوعاً وقيمةً يلتبس على القارئ؛ سمّه اسماً يصف ما فيه (مثل {name}_الحالي)."
+        elif self.current_scope.contains_function(name):
+            kind = "الدالة"
+            hint = f"المتغير يحجب الدالة '{name}'؛ سمّه اسماً يصف ما فيه (مثل {name}_القيمة)."
         else:
             return
         self.warn(f"{what} '{name}' باسم {kind} '{name}'", node,
-                  hint=f"الاسم نفسه نوعاً وقيمةً يلتبس على القارئ؛ سمّه اسماً يصف ما فيه (مثل {name}_الحالي).",
-                  length=len(name))
+                  hint=hint, length=len(name))
 
     def warn_builtin_name(self, name, node, what):
         builtin = BUILTINS.get(name)
@@ -4243,6 +4697,8 @@ class SemanticAnalyzer:
         # الشجرة المنوَّعة: نسخة الدالة التي يستدعيها هذا الموضع (أنواع معاملاتها بعد التحويل)
         node.sem_instance = key
         self.instantiate(info, key, node)
+        # الدالة المعمَّمة: نوع الإرجاع المكتوب بمعاملات النوع (ن، ن؟، !ن، قائمة[ن]) يصير نوع هذه النسخة
+        ret_spec = self.instance_return_type(info, resolved, node)
         if not isinstance(ret_spec, tuple) or is_optional(ret_spec):
             return ret_spec
 
@@ -4257,9 +4713,26 @@ class SemanticAnalyzer:
             return UNKNOWN
         return concrete
 
+    def instance_return_type(self, info, param_types, node):
+        """
+        نوع إرجاع نسخة دالة معمَّمة: معاملات النوع في النوع المعلن تُستبدل بأنواع وسائط هذه النسخة
+        (design-generics 8). يرجع النوع المعلن كما هو لدالة بلا معاملات نوع.
+        """
+        declared = info["ret_type"]
+        if not getattr(info["node"], "type_params", None):
+            return declared
+        bindings = {}
+        for spec, actual in zip(info["param_specs"], param_types):
+            unify_type_params(spec, actual, bindings)
+        if not bindings:
+            return declared
+        return self.finalize_generic(substitute_type_params(declared, bindings), node)
+
     def instantiate(self, info, key, node):
         """يحلّل نسخة الدالة لهذه الأنواع إن لم تُحلَّل بعد (لاستدعاء، أو لأخذ الدالة قيمة)."""
-        fnode, ret_spec, name = info["node"], info["ret_type"], info["node"].name
+        fnode, name = info["node"], info["node"].name
+        # فحص «لا تُرجع قيمة» بنوع إرجاع هذه النسخة: المعمَّمة المعلنة 'ن' نوعها هنا ملموس
+        ret_spec = self.instance_return_type(info, list(key), node)
         if key in info["instances"]:
             return
         info["instances"][key] = "analyzing"
@@ -4382,6 +4855,21 @@ class SemanticAnalyzer:
 
     def visit_CallExprNode(self, node):
         """ق[0](س)، ع.ف(س)، صانع()(س): التعبير قبل القوسين قيمة من نوع داله(...)."""
+        # المعمَّم (0.16.0) قبل الاستدعاء الموحَّد: اسم النوع ليس متغيراً، فتحليل الأقواس المربعة فهرسةً يخطئ.
+        # معاملات نوع صريحة (س1): زوج[نص, عدد64](...) و صندوق[عدد64](...). والواحدة IndexNode تُحسم
+        # بالاسم: اسم نوع معمَّم ← معاملات نوع، وإلا فهرسة (design-generics 2.3)
+        if not isinstance(node, FuncCallNode):
+            explicit = self.explicit_generic_call(node.callee)
+            if explicit is not None:
+                gname, texprs = explicit
+                type_args = self.generic_explicit_args(texprs, node.callee)
+                if getattr(node, "arg_names", None) is None:
+                    node.arg_names = [None] * len(node.args)
+                return self.analyze_generic_struct_init(node, gname, node.args, explicit=type_args)
+            # بناء عضو في تعداد معمَّم: نتيجة.تم(5) بالاستنتاج، و نتيجة[عدد64].تم(5) صريحاً
+            generic_enum = self.generic_enum_ctor(node.callee)
+            if generic_enum is not None:
+                return self.analyze_generic_enum_ctor(node, node.callee, *generic_enum)
         uniform = self.try_uniform_call(node)
         if uniform is not None or isinstance(node, FuncCallNode):
             return uniform
@@ -4488,16 +4976,18 @@ class SemanticAnalyzer:
     def _analyze_function_body(self, info, fnode, param_types):
         # الأب هو النطاق العام: الدوال ترى المتغيرات العامة المعرّفة قبل استدعائها
         self.current_scope = SymbolTable(parent=self.main_scope)
+        # الدالة المعمَّمة: الجسم يُفحص بنوع إرجاع هذه النسخة لا بالمكتوب بمعاملات النوع
+        ret_type = self.instance_return_type(info, param_types, fnode)
         self.current_func = {
-            "name": fnode.name, "ret_type": info["ret_type"], "node": fnode,
+            "name": fnode.name, "ret_type": ret_type, "node": fnode,
             "key": tuple(param_types), "global_reads": set(),
         }
-        self.current_func_ret_type = info["ret_type"]
+        self.current_func_ret_type = ret_type
         self.loop_depth = 0
         self.in_loop = False
-        if isinstance(info["ret_type"], tuple) and is_concrete(info["ret_type"]):
+        if isinstance(ret_type, tuple) and is_concrete(ret_type):
             # نوع إرجاع مصرّح به كاملاً (قائمة[عدد]): معروف قبل تحليل الجسم، فتعمل العودية بلا قيود
-            fnode.return_types[tuple(param_types)] = info["ret_type"]
+            fnode.return_types[tuple(param_types)] = ret_type
         # لكل نسخة من الدالة (تركيبة أنواع وسائط) نسخة من جسمها تحمل أنواعها هي؛ الجسم الأصلي
         # مشترك بين النسخ فلا يصلح لحمل نوع واحد لكل تعبير.
         body = copy.deepcopy(fnode.body)

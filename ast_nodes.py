@@ -112,6 +112,17 @@ class IndexNode(ASTNode):
         self.var_name = var_name
         self.index_expr = index_expr
 
+class GenericArgsNode(ASTNode):
+    """
+    معاملات نوع صريحة بأكثر من نوع في موضع تعبير (0.16.0): زوج[نص, عدد64]("س", 1).
+    الفاصلة داخل الأقواس المربعة ليست فهرسة (الفهرسة فهرس واحد)، فلا التباس. والنوع الواحد
+    (صندوق[عدد64](...)) يبقى IndexNode يحسمه المحلل الدلالي بالاسم (design-generics 2.3).
+    """
+    def __init__(self, name, type_exprs, line=0, column=0):
+        super().__init__(line, column)
+        self.name = name
+        self.type_exprs = type_exprs
+
 class BinaryOpNode(ASTNode):
     def __init__(self, left, op, right, line=0, column=0):
         super().__init__(line, column)
@@ -274,6 +285,7 @@ class StructDefNode(ASTNode):
         super().__init__(line, column)
         self.struct_name = struct_name
         self.fields = fields            # قائمة StructFieldNode
+        self.type_params = []           # معاملات النوع ["ا", "ب"] للهياكل المعمَّمة (0.16.0)
         self.c_layout = False           # هيكل_سي: تخطيط C، وحقوله أنواع C فقط
         self.packed = False             # هيكل_سي معبّأ: بلا حشو
         self.opaque = False             # هيكل_سي بلا جسم (0.14.0): نوع C مبهم، يُستعمل مؤشراً وحده
@@ -362,7 +374,7 @@ class EnumDefNode(ASTNode):
     تعداد الاسم[: العرض]:  ثم عضو في كل سطر، «الاسم» أو «الاسم = عدد» (docs/enums.md). بلا قيمة: موضعه من 0، أو السابق
     + 1 بعد عضو بقيمة (كـ C). والعرض نوع صحيح بحجمه (عدد32 افتراضياً، 0.14.0).
     """
-    def __init__(self, name, members, line=0, column=0, values=None, width=None, payloads=None):
+    def __init__(self, name, members, line=0, column=0, values=None, width=None, payloads=None, type_params=None):
         super().__init__(line, column)
         self.name = name
         self.members = members          # [(الاسم، السطر، العمود)]
@@ -370,6 +382,7 @@ class EnumDefNode(ASTNode):
         self.width = width              # TypeExpr العرض أو None (0.14.0)
         # payloads[i] = [(field_name, TypeExpr)] للعضو i، أو [] إن لم يكن له حمولة (0.15.0)
         self.payloads = payloads if payloads is not None else [[] for _ in members]
+        self.type_params = type_params or []   # معاملات النوع ["ن"] للتعدادات المعمَّمة (0.16.0)
 
 
 class ErrorSetNode(ASTNode):

@@ -136,6 +136,8 @@ class Gen:
         self.er = random.Random(seed * 104729 + 3)
         # النوع الاختياري وسياق الخطأ ومجموعاته (0.11.0): مولّد مستقل كذلك، بعد الأقسام القديمة كلها
         self.qr = random.Random(seed * 15485863 + 5)
+        # الاتحاد الموسوم (0.15.0) والمعمَّم (0.16.0): مولّد مستقل، فبرامج البذور كما كانت إلى ما قبل هذا القسم
+        self.tr = random.Random(seed * 32452843 + 7)
         self.mem_bug = None         # "مزدوج" / "قراءة" / "كتابة" / "قائمة" / "قاموس" / "نص": خطأ ذاكرة مزروع
         self.vars = {"int": [], "float": [], "bool": [], "str": [], "list": [], "dict": [], "sdict": [],
                      "struct": [], "flist": [], "array": []}
@@ -1182,6 +1184,75 @@ class Gen:
         self.lang += lang
         self.py += py
 
+    def unions_and_generics(self):
+        """
+        (0.15.0 و0.16.0) الاتحاد الموسوم والمعمَّم: تعداد بحمولة يُبنى ويُفكّ بـ'حالات' بالربط؛ وهيكل معمَّم
+        يُبنى بالاستنتاج وبمعاملات صريحة بأكثر من نوع؛ وتعداد معمَّم بنسختين. المرجع يحاكي الحمولة بصف
+        (اسم العضو، حقوله) و'حالات' بالربط على عناصره، والهيكل بالصنف St.
+        """
+        r = self.tr
+        lang, py = [], []
+
+        # الاتحاد الموسوم: عضوان بحمولة وعضو بلا حمولة
+        shape, area = self.name("شكل"), self.name("قياس")
+        side, w, h = r.randint(1, 9), r.randint(1, 9), r.randint(1, 9)
+        lang += [f"تعداد {shape}:", "    مربع(ضلع عدد64)", "    مستطيل(عرض عدد64, طول عدد64)", "    نقطة",
+                 f"داله {area}(ش {shape}) عدد64:", "    حالات ش:", "        حاله " + shape + ".مربع(ض):",
+                 "            ارجع ض * ض", "        حاله " + shape + ".مستطيل(ع, ط):", "            ارجع ع * ط",
+                 "        حاله " + shape + ".نقطة:", "            ارجع 0"]
+        py += [f"def {area}(ش):", "    if ش[0] == 'مربع':", "        return mul(ش[1], ش[1])",
+               "    if ش[0] == 'مستطيل':", "        return mul(ش[1], ش[2])", "    return 0"]
+        for lit, pylit in ((f"{shape}.مربع({side})", f"('مربع', {side})"),
+                           (f"{shape}.مستطيل({w}, {h})", f"('مستطيل', {w}, {h})"),
+                           (f"{shape}.نقطة", "('نقطة',)")):
+            v = self.name("ش")
+            lang += [f"{v} = {lit}", f'اطبع({area}({v}))']
+            py += [f"{v} = {pylit}", f'out({area}({v}))']
+
+        # هيكل معمَّم: الاستنتاج من قيم البناء، ثم معاملان صريحان
+        pair = self.name("زوج")
+        n1, s1 = r.randint(-50, 50), r.choice(["ألف", "باء", "جيم", "دال"])
+        f1 = round(r.uniform(-5, 5), 2)
+        lang += [f"هيكل {pair}[ا, ب]:", "    اول ا", "    ثان ب"]
+        a = self.name("ز")
+        lang += [f'{a} = {pair}({n1}, "{s1}")', f'اطبع({a}.اول, " ", {a}.ثان)']
+        py += [f"{a} = St({pair!r}, اول={n1}, ثان={s1!r})", f'out({a}.اول, " ", {a}.ثان)']
+        b = self.name("ز")
+        lang += [f"{b} = {pair}[كسر64, منطقي]({f1!r}, صواب)", f'اطبع({b}.اول, " ", {b}.ثان)']
+        py += [f"{b} = St({pair!r}, اول={f1!r}, ثان=True)", f'out({b}.اول, " ", {b}.ثان)']
+        # الاستنتاج مع حاوية، والقيم المسمّاة
+        c = self.name("ز")
+        items = [r.randint(0, 9) for _ in range(r.randint(1, 3))]
+        lang += [f"{c} = {pair}(اول = {items!r}, ثان = {len(items)})".replace("'", ""),
+                 f'اطبع(طول({c}.اول), " ", {c}.ثان, " ", {c}.اول[0])']
+        py += [f"{c} = St({pair!r}, اول={items!r}, ثان={len(items)})",
+               f'out(len({c}.اول), " ", {c}.ثان, " ", {c}.اول[0])']
+        # دالة تأخذ نسخة بعينها
+        taker = self.name("خذ")
+        lang += [f"داله {taker}(ض {pair}[عدد64, نص]) نص:", "    ارجع ض.ثان", f"اطبع({taker}({a}))"]
+        py += [f"def {taker}(ض):", "    return ض.ثان", f"out({taker}({a}))"]
+
+        # تعداد معمَّم بنسختين
+        res, show = self.name("نتيجة"), self.name("اظهر")
+        ok_i, bad_i = r.randint(0, 99), r.randint(1, 40)
+        ok_s = r.choice(["نعم", "تم", "جاهز"])
+        lang += [f"تعداد {res}[ن]:", "    تم(قيمة ن)", "    فشل(سطر عدد64)",
+                 f"داله {show}(ر {res}[عدد64]) عدد64:", "    حالات ر:", f"        حاله {res}.تم(ق):",
+                 "            ارجع ق", f"        حاله {res}.فشل(س):", "            ارجع -س"]
+        py += [f"def {show}(ر):", "    if ر[0] == 'تم':", "        return ر[1]", "    return neg(ر[1])"]
+        v1, v2, v3 = self.name("ر"), self.name("ر"), self.name("ر")
+        lang += [f"{v1} = {res}[عدد64].تم({ok_i})", f"{v2} = {res}[عدد64].فشل({bad_i})",
+                 f'اطبع({show}({v1}), " ", {show}({v2}))']
+        py += [f"{v1} = ('تم', {ok_i})", f"{v2} = ('فشل', {bad_i})",
+               f'out({show}({v1}), " ", {show}({v2}))']
+        # نسخة النص: الاستنتاج من الحمولة
+        lang += [f'{v3} = {res}.تم("{ok_s}")', "حالات " + v3 + ":", f"    حاله {res}.تم(ق):",
+                 '        اطبع("نص: ", ق)', f"    حاله {res}.فشل(س):", '        اطبع("رقم: ", س)']
+        py += [f"{v3} = ('تم', {ok_s!r})", f"if {v3}[0] == 'تم':", f'    out("نص: ", {v3}[1])',
+               "else:", f'    out("رقم: ", {v3}[1])']
+        self.lang += lang
+        self.py += py
+
     def program(self):
         # الساحة العامة (0.7.0): تُعاد عند نهاية البرنامج، فما يُحجز منها يعيش حتى الخروج
         for line in (f"{self.ARENA} = ساحة(النظام)", f"خاتمه اعد({self.ARENA})"):
@@ -1211,6 +1282,7 @@ class Gen:
         self.dict_features()
         self.errors_enums_allocators()
         self.optional_and_error_context()
+        self.unions_and_generics()
         for kind in self.vars:
             for v in self.vars[kind]:
                 self.emit(0, f"اطبع({v})", f"out({v})")

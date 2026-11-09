@@ -53,7 +53,9 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.14.0: القارئ والكاتب والملفات الثنائية (ملفات)، والنص بالبايت، وجسر errno، ومؤشرات الدوال التي ترجع !ن
             "file-reader-writer", "binary-files", "text-bytes", "system-error", "fallible-function-pointers",
             # 0.15.0: الاتحاد الموسوم (تعداد بحمولة)، والدوال المعمَّمة
-            "tagged-union", "generic-functions")
+            "tagged-union", "generic-functions",
+            # 0.16.0: الهياكل والتعدادات المعمَّمة، ومعاملات النوع الصريحة عند البناء
+            "generic-types", "explicit-type-arguments")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في

@@ -14,7 +14,7 @@ from .ast_nodes import (
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, UnsafeBlockNode, UncheckedNode,
     NoDefaultNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode, ErrorContextNode,
-    TypeArgNode, TupleNode, DestructureNode, TaggedUnionPatternNode,
+    TypeArgNode, TupleNode, DestructureNode, TaggedUnionPatternNode, GenericArgsNode,
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
 from .builtin_funcs import BUILTINS, is_keyword_builtin
@@ -292,14 +292,43 @@ class Parser:
             raise self.error("تعريف حقل غير صالح داخل الهيكل", end, hint=field_hint)
         return StructFieldNode(name_tok.value, type_expr, default, line=name_tok.line, column=name_tok.column)
 
-    def parse_signature(self, sig_hint):
-        """الاسم[ن](المعامل النوع, ...) نوع_الإرجاع — يرجع (رمز الاسم، المعاملات، نوع الإرجاع، معاملات_النوع)."""
-        func_name_tok = self.name(what="اسم الدالة بعد 'داله'", hint=sig_hint)
-        # معاملات النوع الصريحة: داله اكبر[ن](ا ن, ب ن) ن:
+    def try_generic_args(self, node, bracket_tok):
+        """
+        معاملات نوع صريحة بأكثر من نوع بعد اسم (0.16.0): زوج[نص, عدد64](...). الفاصلة داخل '[' بعد اسم
+        ليست فهرسة (الفهرسة فهرس واحد)، فتُقرأ أنواعاً. ترجع العقدة، أو None فتُقرأ فهرسةً كما كانت.
+        '[' مستهلكة مسبقاً؛ وعند الفشل يُستعاد الموضع إلى ما بعدها.
+        """
+        if not isinstance(node, VarNode):
+            return None
+        save = self.pos
+        try:
+            texprs = []
+            while True:
+                texprs.append(self.parse_type("معامل نوع صريح"))
+                if self.is_punct(","):
+                    self.consume(TOKEN_PUNCT, ",")
+                    continue
+                break
+            if len(texprs) < 2 or not self.is_punct("]"):
+                self.pos = save
+                return None
+            self.consume(TOKEN_PUNCT, "]")
+            # يتبعها '(' لبناء هيكل، أو '.' لعضو تعداد معمَّم (اما[نص, عدد64].يسار(...))
+            after = self.peek()
+            if not (self.is_op("(") or (after is not None and after.type == TOKEN_PUNCT and after.value == ".")):
+                self.pos = save
+                return None
+        except CompilerError:
+            self.pos = save
+            return None
+        return GenericArgsNode(node.name, texprs, line=bracket_tok.line, column=bracket_tok.column)
+
+    def parse_type_params(self, example):
+        """معاملات النوع بين قوسين مربعين بعد اسم دالة أو هيكل أو تعداد: [ن, م]. فارغة إن لم تكن."""
         type_params = []
         if self.is_punct("["):
             self.consume(TOKEN_PUNCT, "[")
-            tp_hint = "معاملات النوع أسماء مفصولة بفواصل: داله اكبر[ن](ا ن, ب ن) ن:"
+            tp_hint = f"معاملات النوع أسماء مفصولة بفواصل: {example}"
             while True:
                 tp_tok = self.name(what="اسم معامل النوع", hint=tp_hint)
                 type_params.append(tp_tok.value)
@@ -310,6 +339,13 @@ class Parser:
                 else:
                     raise self.error("متوقع ',' أو ']' بعد اسم معامل النوع", self.peek() or tp_tok, hint=tp_hint)
             self.consume(TOKEN_PUNCT, "]", hint="هل نسيت إغلاق معاملات النوع بـ ']'؟")
+        return type_params
+
+    def parse_signature(self, sig_hint):
+        """الاسم[ن](المعامل النوع, ...) نوع_الإرجاع — يرجع (رمز الاسم، المعاملات، نوع الإرجاع، معاملات_النوع)."""
+        func_name_tok = self.name(what="اسم الدالة بعد 'داله'", hint=sig_hint)
+        # معاملات النوع الصريحة: داله اكبر[ن](ا ن, ب ن) ن:
+        type_params = self.parse_type_params("داله اكبر[ن](ا ن, ب ن) ن:")
         self.consume(TOKEN_OP, "(", hint=sig_hint)
         params = []
         if not self.is_op(")"):
@@ -543,7 +579,11 @@ class Parser:
             if self.peek() and self.peek().type == TOKEN_STRING:
                 library = self.consume(TOKEN_STRING).value
             self.consume(TOKEN_IDENT, "داله", hint=extern_hint)
-            name_tok, params, ret_type, _ = self.parse_signature(extern_hint)
+            name_tok, params, ret_type, extern_tparams = self.parse_signature(extern_hint)
+            if extern_tparams:
+                # دالة C نوع واحد بتوقيع ثابت؛ والمعمَّمة بميم تستدعيها بأنواعها الملموسة (design-generics 8)
+                raise self.error(f"الدالة الخارجية '{name_tok.value}' لا تكون معمَّمة", t_extern,
+                                 hint="احذف معاملات النوع؛ ونوع المعامل في C يُكتب ملموساً.")
             c_name = None
             if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "باسم":
                 self.consume(TOKEN_IDENT, "باسم")
@@ -581,10 +621,12 @@ class Parser:
         if tok.type == TOKEN_IDENT and tok.value == "تعداد":
             nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
             colon = self.tokens[self.pos + 2] if self.pos + 2 < len(self.tokens) else None
+            # بعد الاسم ':' أو '[' لمعاملات النوع (تعداد نتيجة[ن]:، 0.16.0)
             if (nxt is not None and nxt.type == TOKEN_IDENT and colon is not None and colon.type == TOKEN_PUNCT
-                    and colon.value == ":"):
+                    and colon.value in (":", "[")):
                 t_enum = self.consume(TOKEN_IDENT, "تعداد")
                 name_tok = self.name()
+                enum_type_params = self.parse_type_params("تعداد نتيجة[ن]:  ثم عضو بحمولة في كل سطر")
                 self.consume(TOKEN_PUNCT, ":")
                 enum_hint = ("الصيغة:  تعداد الاسم:  أو  تعداد الاسم: طبيعي8  ثم عضو في كل سطر بمسافة بادئة: "
                              "الاسم  أو  الاسم = 5")
@@ -641,7 +683,8 @@ class Parser:
                 if self.peek() and self.peek().type == TOKEN_DEDENT:
                     self.consume(TOKEN_DEDENT)
                 return EnumDefNode(name_tok.value, members, line=t_enum.line, column=t_enum.column,
-                                   values=values, width=width, payloads=payloads)
+                                   values=values, width=width, payloads=payloads,
+                                   type_params=enum_type_params)
 
         # اخطاء:  ثم اسم خطأ في كل سطر («اخطاء» محجوزة منذ 0.11.0)
         if tok.type == TOKEN_IDENT and tok.value == "اخطاء":
@@ -719,6 +762,11 @@ class Parser:
                 what=f"اسم الهيكل بعد '{tok.value}'",
                 hint="الصيغة: هيكل_سي الاسم:   أو   هيكل_سي معبّأ الاسم:" if c_layout else "الصيغة: هيكل الاسم:",
             )
+            # معاملات النوع [ن, م] للهياكل المعمَّمة (0.16.0): هيكل زوج[ا, ب]:
+            type_params = self.parse_type_params("هيكل زوج[ا, ب]:  ثم حقل بنوعه في كل سطر")
+            if type_params and c_layout:
+                raise self.error(f"هيكل_سي '{struct_name_tok.value}' لا يكون معمَّماً", t_struct,
+                                 hint="تخطيط C نوع واحد بحجم ثابت؛ المعمَّم في ميم وحدها.")
             nxt_tok = self.peek()
             if c_layout and (nxt_tok is None or nxt_tok.type in (TOKEN_NEWLINE, TOKEN_DEDENT)):
                 # هيكل_سي ملف_c  (بلا نقطتين ولا حقول، 0.14.0): نوع C مبهم، كـ struct FILE; في C. يُستعمل مؤشراً وحده
@@ -745,6 +793,7 @@ class Parser:
 
             struct = StructDefNode(struct_name_tok.value, fields, line=t_struct.line, column=t_struct.column)
             struct.c_layout, struct.packed = c_layout, packed
+            struct.type_params = type_params
             return struct
 
         # شرط اذا / غير ذلك
@@ -1363,6 +1412,10 @@ class Parser:
                 node = GetFieldNode(node, field_tok.value, line=dot_tok.line, column=dot_tok.column)
             elif self.peek().type == TOKEN_PUNCT and self.peek().value == "[":
                 bracket_tok = self.consume(TOKEN_PUNCT, "[")
+                generic = self.try_generic_args(node, bracket_tok)
+                if generic is not None:
+                    node = generic
+                    continue
                 idx_expr = self.parse_expression()
                 self.consume(TOKEN_PUNCT, "]", hint="هل نسيت إغلاق الفهرس بـ ']'؟")
                 if isinstance(node, VarNode):

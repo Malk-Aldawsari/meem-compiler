@@ -1279,6 +1279,48 @@ class CodeGenerator:
                 llvm_ty.packed = packed.get(name, False)
                 llvm_ty.set_body(*[get_llvm_type(t) for t in self.structs[name][1]])
 
+    def build_struct(self, node, name, b):
+        """
+        يبني قيمة هيكل من وسائط الإنشاء. name اسم التعريف الذي منه أسماء الحقول وقيمها الافتراضية
+        (وللهيكل المعمَّم هو القالب)، وأنواع الحقول من نوع النسخة الذي علّقه المحلل على موضع الإنشاء.
+        """
+        struct_fields, defining_table = self.symbol_table.get_struct(name)
+        evaluated_args = self.eval_all(node.args)
+        if len(evaluated_args) > len(struct_fields):
+            raise self.error(
+                f"الهيكل '{name}' يملك {len(struct_fields)} حقول فقط لكن مُرّر {len(evaluated_args)} قيمة",
+                node, length=len(name),
+            )
+        struct_type_info = self.sem(node)
+        field_types = self.struct_layout(struct_type_info)[1]
+        struct_ptr = self.alloca(get_llvm_type(struct_type_info), name=f"struct_{name}")
+        # لكل حقل: الوسيط الذي يملؤه (بالترتيب أو بالاسم، كما ربطها المحلل) أو قيمته الافتراضية
+        field_args = node.sem_field_args
+        for idx, field in enumerate(struct_fields):
+            if field_args[idx] is not None:
+                f_val, f_type = evaluated_args[field_args[idx]]
+            elif field.default is not None:
+                # (هيكل معرّف داخل دالة: نطاق تعريفه هو نطاق نسخة الدالة الجارية)
+                here = self.symbol_table
+                if defining_table.parent is self.root_table:
+                    self.symbol_table = defining_table
+                try:
+                    f_val, f_type = self.eval_expr(field.default)
+                finally:
+                    self.symbol_table = here
+            elif lang_types.is_optional(field_types[idx]):
+                f_val, f_type = self.opt_none(field_types[idx]), field_types[idx]    # ن؟ يبدأ لاشيء
+            else:
+                # الحقل بلا قيمة ولا افتراضي يرفضه المحلل الدلالي (منذ 0.8.0 لا ملء بالصفر)
+                raise self.error(f"الحقل '{field.name}' بلا قيمة", node, kind=PHASE_INTERNAL)
+            if is_sized(field_types[idx]):
+                self.store_element(f_val, f_type, b.gep(struct_ptr, [I32(0), I32(idx)]), field_types[idx], node)
+                b = self.builder
+                continue
+            f_val = self.coerce(f_val, f_type, field_types[idx], node)
+            self.store_typed(f_val, field_types[idx], b.gep(struct_ptr, [I32(0), I32(idx)]))
+        return struct_ptr, struct_type_info
+
     def register_tuples(self):
         """الصفوف (0.14.0) هياكل بلا تعريف في البرنامج: تُسجَّل من سجل المحلل (lang_types.TUPLES) قبل التوليد."""
         for name, layout in lang_types.TUPLES.items():
@@ -3499,44 +3541,7 @@ class CodeGenerator:
                 return builtin.emit(self, node)
 
             if self.symbol_table.contains_struct(name):
-                struct_fields, defining_table = self.symbol_table.get_struct(name)
-                evaluated_args = self.eval_all(node.args)
-                if len(evaluated_args) > len(struct_fields):
-                    raise self.error(
-                        f"الهيكل '{name}' يملك {len(struct_fields)} حقول فقط لكن مُرّر {len(evaluated_args)} قيمة",
-                        node, length=len(name),
-                    )
-
-                # نوع الهيكل (ومنه أنواع حقوله) هو ما علّقه المحلل على موضع الإنشاء
-                struct_type_info = self.sem(node)
-                field_types = self.struct_layout(struct_type_info)[1]
-                struct_ptr = self.alloca(get_llvm_type(struct_type_info), name=f"struct_{name}")
-                # لكل حقل: الوسيط الذي يملؤه (بالترتيب أو بالاسم، كما ربطها المحلل) أو قيمته الافتراضية
-                field_args = node.sem_field_args
-                for idx, field in enumerate(struct_fields):
-                    if field_args[idx] is not None:
-                        f_val, f_type = evaluated_args[field_args[idx]]
-                    elif field.default is not None:
-                        # (هيكل معرّف داخل دالة: نطاق تعريفه هو نطاق نسخة الدالة الجارية)
-                        here = self.symbol_table
-                        if defining_table.parent is self.root_table:
-                            self.symbol_table = defining_table
-                        try:
-                            f_val, f_type = self.eval_expr(field.default)
-                        finally:
-                            self.symbol_table = here
-                    elif lang_types.is_optional(field_types[idx]):
-                        f_val, f_type = self.opt_none(field_types[idx]), field_types[idx]    # ن؟ يبدأ لاشيء
-                    else:
-                        # الحقل بلا قيمة ولا افتراضي يرفضه المحلل الدلالي (منذ 0.8.0 لا ملء بالصفر)
-                        raise self.error(f"الحقل '{field.name}' بلا قيمة", node, kind=PHASE_INTERNAL)
-                    if is_sized(field_types[idx]):
-                        self.store_element(f_val, f_type, b.gep(struct_ptr, [I32(0), I32(idx)]), field_types[idx], node)
-                        b = self.builder
-                        continue
-                    f_val = self.coerce(f_val, f_type, field_types[idx], node)
-                    self.store_typed(f_val, field_types[idx], b.gep(struct_ptr, [I32(0), I32(idx)]))
-                return struct_ptr, struct_type_info
+                return self.build_struct(node, name, b)
 
             elif self.symbol_table.contains_function(name):
                 temp_args = getattr(node, "sem_temp_args", ())
@@ -3583,6 +3588,10 @@ class CodeGenerator:
                     else:
                         b.store(val, field_ptr)
             return tu_ptr, ("enum", enum_nm)
+
+        elif isinstance(node, CallExprNode) and getattr(node, "sem_generic_struct", None) is not None:
+            # بناء هيكل معمَّم بمعاملات نوع صريحة (0.16.0): زوج[نص, عدد64]("س", 1)
+            return self.build_struct(node, node.sem_generic_struct, self.builder)
 
         elif isinstance(node, CallExprNode):
             # ق[0](س)، ع.ف(س): قيمة التعبير مؤشر الدالة نفسه

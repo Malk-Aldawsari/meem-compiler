@@ -1068,7 +1068,9 @@
 | `E0483` | قيمة عضو التعداد '…' عدد صحيح حرفي | 2 | `parser.py (_parse_statement)` | — |
 | `E0484` | الصف حقلان فأكثر | 2 | `parser.py (parse_tuple_type)` | `tests/programs/اخطاء/صف_بحقل_واحد.م` |
 | `E0485` | الحقل '…' مكرر في الصف | 2 | `parser.py (parse_tuple_type)` | — |
-| `E0505` | متوقع ',' أو ']' بعد اسم معامل النوع | 2 | `parser.py (parse_signature)` | `tests/programs/اخطاء/معمّمة_اخطاء.م` |
+| `E0505` | متوقع ',' أو ']' بعد اسم معامل النوع | 2 | `parser.py (parse_type_params)` | `tests/programs/اخطاء/معمّمة_اخطاء.م` |
+| `E0511` | هيكل_سي '…' لا يكون معمَّماً | 2 | `parser.py (_parse_statement)` | — |
+| `E0515` | الدالة الخارجية '…' لا تكون معمَّمة | 2 | `parser.py (_parse_statement)` | — |
 
 ## دلالي
 
@@ -1139,7 +1141,7 @@
 | `E0099` | الاسم '…' معرَّف بالفعل | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/اخطاء/دلالي_خارجي.م` |
 | `E0100` | الاسم '…' معرَّف في أكثر من ملف مستورد: … | 2 | `semantic_analyzer.py (imported_constant)` | `tests/programs/متعدد/12b_هياكل_خطأ.م` |
 | `E0101` | الاسم '…' معرَّف هيكلاً بالفعل | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `E0102` | التعداد '…' لا عضو فيه باسم '…' | 2 | `semantic_analyzer.py (enum_member)` | `tests/programs/اخطاء/تعداد_اخطاء.م` |
+| `E0102` | التعداد '…' لا عضو فيه باسم '…' | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | `tests/programs/اخطاء/تعداد_اخطاء.م` |
 | `E0103` | التعداد '…' معرَّف بالفعل (السطر …) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
 | `E0104` | التعداد '…' معرَّف في أكثر من ملف مستورد: … | 2 | `modules.py (enum_name)` | `tests/programs/متعدد/25b_تعداد_مستورد_خطأ.م` |
 | `E0105` | الثابت '…' غير معرَّف في وحدته | 2 | `semantic_analyzer.py (visit_VarNode)` | — |
@@ -1279,7 +1281,7 @@
 | `E0241` | نوع الإرجاع '…' غير صالح | 2 | `semantic_analyzer.py (resolve_declared)` | — |
 | `E0242` | نوع الإرجاع '…' في '…' غير صالح | 2 | `semantic_analyzer.py (resolve_function_type)` | — |
 | `E0243` | نوع الحالة '…' لا يطابق نوع التعبير '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `E0244` | نوع الحقل '…' غير محدد بالكامل: '…' | 2 | `semantic_analyzer.py (struct_field_type)` | `tests/programs/اخطاء/دلالي_هياكل_اسمية.م` |
+| `E0244` | نوع الحقل '…' غير محدد بالكامل: '…' | 2 | `semantic_analyzer.py (generic_field_type)` | `tests/programs/اخطاء/دلالي_هياكل_اسمية.م` |
 | `E0245` | نوع القيمة المرجعة '…' لا يطابق '…' في نوع الإرجاع '!…' للدالة '…' | 2 | `semantic_analyzer.py (fallible_return)` | — |
 | `E0246` | نوع القيمة المرجعة '…' لا يطابق نوع الإرجاع المعلن '…' للدالة '…' | 2 | `semantic_analyzer.py (visit_ReturnNode)` | `tests/programs/اخطاء/دلالي_انواع.م` |
 | `E0247` | نوع المعامل '…' في '…' غير صالح | 2 | `semantic_analyzer.py (resolve_function_type)` | — |
@@ -1368,11 +1370,18 @@
 | `E0497` | العضو '…' في التعداد '…' له … حقول لكن الحاله اعطت … | 2 | `semantic_analyzer.py (visit_SwitchNode)` | `tests/programs/اخطاء/اتحاد_موسوم_اخطاء2.م` |
 | `E0498` | العضو '…' في التعداد الموسوم '…' له حمولة: ابنِه بأقواس مثل ….…(…) | 2 | `semantic_analyzer.py (enum_member)` | — |
 | `E0499` | التعداد الموسوم '…': العرض لا يُحدَّد للتعداد الموسوم (وسمه دائماً i64) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `E0500` | العضو '…' في التعداد '…' لا حمولة له: استعمله بلا أقواس | 2 | `semantic_analyzer.py (visit_CallExprNode)` | — |
+| `E0500` | العضو '…' في التعداد '…' لا حمولة له: استعمله بلا أقواس | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | — |
 | `E0501` | اسم الحقل '…' مكرر في حمولة العضو '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
 | `E0502` | التعداد '…' لا يطابق تعداد التعبير '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `E0503` | العضو '…' في '…' يتطلب … لكن مُرّر … | 2 | `semantic_analyzer.py (visit_CallExprNode)` | — |
+| `E0503` | العضو '…' في '…' يتطلب … لكن مُرّر … | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | — |
 | `E0504` | نمط 'حاله ….…(...)' يتطلب تعداداً موسوماً لكن التعبير من النوع '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `E0506` | تعذّر استنتاج معامل النوع '…' في '…' | 2 | `semantic_analyzer.py (infer_enum_args)` | `tests/programs/اخطاء/معمّم_اخطاء.م` |
+| `E0507` | … '…' يأخذ … (…) لكن مُرّر … | 2 | `semantic_analyzer.py (generic_bindings)` | `tests/programs/اخطاء/معمّم_اخطاء.م` |
+| `E0508` | نسخ … المعمَّم '…' لا ينتهي: كل نسخة تطلب نسخة بنوع أكبر (حد العمق …) | 2 | `semantic_analyzer.py (check_generic_budget)` | — |
+| `E0509` | معامل النوع '…' مكرر في … '…' | 2 | `semantic_analyzer.py (register_generic_template)` | — |
+| `E0510` | معامل النوع '…' في … '…' باسم نوع مدمج | 2 | `semantic_analyzer.py (register_generic_template)` | — |
+| `E0512` | الحقل '…' في الهيكل المعمَّم بلا نوع | 2 | `semantic_analyzer.py (generic_field_type)` | — |
+| `E0513` | معاملات النوع في '…' أنواع لا أعداد | 2 | `semantic_analyzer.py (resolve_generic_type)` | — |
 
 ## تحذير
 
@@ -1400,7 +1409,8 @@
 | `E0471` | لا دليل على تحرير … '…': … | 0 | `memory_check.py (check_body)` | `tests/programs/ذاكرة/تحذيرات_الذاكرة.م` |
 | `E0472` | … '…' يُحجز في كل … ولا يُحرَّر: … | 2 | `memory_check.py (check_body)` | `tests/programs/ذاكرة/تحذيرات_الذاكرة.م` |
 | `E0473` | 'حرر(…)' يعيد القائمة وحدها: أجزاء 'تقسيم' فيها تبقى بلا مالك | 0 | `memory_check.py (check_body)` | `tests/programs/ذاكرة/تحذيرات_الذاكرة.م` |
-| `E0476` | … '…' باسم … '…' | 0 | `semantic_analyzer.py (warn_type_name)` | `tests/programs/فحص/اسم_نوع_متغيرا.م` |
+| `E0476` | … '…' باسم … '…' | 0 | `semantic_analyzer.py (warn_type_name)` | `tests/programs/امان/غير_مهيأ_قيم.م` |
+| `E0514` | … المعمَّم '…' تجاوز … نسخة | 0 | `semantic_analyzer.py (check_generic_budget)` | — |
 
 ## توليد الكود
 
@@ -1414,7 +1424,7 @@
 | `E0282` | 'محتوى' تتطلب مؤشراً لكن وُجد النوع '…' | 2 | `codegen.py (deref_slot)` | — |
 | `E0283` | 'مدى' تتطلب من وسيط واحد إلى ثلاثة وسطاء | 2 | `codegen.py (execute_range_loop)` | — |
 | `E0284` | استدعاء '…' بلا نسخة دالة من المحلل الدلالي | 2 | `codegen.py (call_function)` | — |
-| `E0285` | الحقل '…' بلا قيمة | 2 | `codegen.py (_eval_expr)` | — |
+| `E0285` | الحقل '…' بلا قيمة | 2 | `codegen.py (build_struct)` | — |
 | `E0286` | الدالة '…' تتطلب … وسيطاً لكن مُرّر … | 2 | `codegen.py (call_function)` | — |
 | `E0287` | الدالة أو الهيكل '…' غير معرّف | 2 | `codegen.py (_eval_expr)` | — |
 | `E0288` | الدالة من نوع 'فراغ' ولا يمكنها إرجاع قيمة | 2 | `codegen.py (_execute_statement)` | — |
@@ -1427,7 +1437,7 @@
 | `E0295` | النوع '…' لا يدعم تعيين الفهرس | 2 | `codegen.py (_execute_statement)` | — |
 | `E0296` | النوع '…' لا يملك حقولاً | 2 | `codegen.py (eval_slot)` | — |
 | `E0297` | الهيكل '…' لا يملك حقلاً باسم '…' | 2 | `codegen.py (eval_slot)` | — |
-| `E0298` | الهيكل '…' يملك … حقول فقط لكن مُرّر … قيمة | 2 | `codegen.py (_eval_expr)` | — |
+| `E0298` | الهيكل '…' يملك … حقول فقط لكن مُرّر … قيمة | 2 | `codegen.py (build_struct)` | — |
 | `E0299` | تعذّر توليد الكود لهذه الجملة (…): … | 2 | `codegen.py (wrap_internal_error)` | — |
 | `E0300` | حدود 'مدى' يجب أن تكون أعداداً صحيحة لكن وُجد النوع '…' | 2 | `codegen.py (execute_range_loop)` | — |
 | `E0301` | عقدة '…' بلا نوع من المحلل الدلالي (…) | 2 | `codegen.py (sem)` | — |
@@ -1535,4 +1545,4 @@
 | `E0492` | الموضع %lld في منتصف حرف: القطع بالبايت يكون على حدّ حرف UTF-8 | 3 | `collection_builtins.py (_utf8_boundary_check)` | `tests/programs/اخطاء/جزء_بايت_منتصف_حرف.م` |
 | `E0494` | ملفات: الملف استُعمل بعد إغلاقه | 3 | `stdlib/ملفات.م` | `tests/programs/اخطاء/ملف_بعد_اغلاقه.م` |
 
-الرسائل: 497، ولها مثال من البرامج المرجعية: 283.
+الرسائل: 507، ولها مثال من البرامج المرجعية: 285.

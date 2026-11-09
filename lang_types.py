@@ -379,11 +379,16 @@ def is_type_param(t):
     return isinstance(t, tuple) and len(t) == 2 and t[0] == "param"
 
 
+def is_pending_generic(t):
+    """نسخة معمَّم لم تكتمل بعد: ("generic", الاسم, وسائطه) وفيها معامل نوع (0.16.0)."""
+    return isinstance(t, tuple) and len(t) >= 2 and t[0] == "generic"
+
+
 def is_concrete(t):
     """نوع محدد بالكامل: لا مواصفة 'kind' بداخله ولا نوع مجهول."""
     if t == UNKNOWN or is_kind_spec(t):
         return False
-    if is_type_param(t):
+    if is_type_param(t) or is_pending_generic(t):
         return False
     if isinstance(t, tuple) and t and t[0] in ("list", "dict", "array", "ptr", "slice"):
         return all(is_concrete(x) for x in t[1:] if not isinstance(x, int))

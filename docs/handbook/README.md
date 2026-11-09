@@ -21,7 +21,7 @@
 | [errors/](errors/) | [فهرس كل رسالة](errors/catalog.md) (مولَّد) و[الأخطاء الشائعة بسببها وإصلاحها](errors/common.md) |
 | [tools/](tools/) | [خيارات سطر الأوامر](tools/options.md) (مولَّدة) و[مخطط `--check --json`](tools/check-json.md) |
 | [learn/](learn/README.md) | منهج مقترح للمبتدئ |
-| [migration/](migration/0.6-to-0.7.md) | الترحيل من 0.6 إلى 0.7، و[إلى معالجة الأخطاء](migration/errors.md)، و[من 0.7 إلى 0.8](migration/0.7-to-0.8.md)، و[من 0.9 إلى 0.10](migration/0.9-to-0.10.md)، و[من 0.10 إلى 0.11](migration/0.10-to-0.11.md)، و[من 0.11 إلى 0.12](migration/0.11-to-0.12.md)، و[من 0.12 إلى 0.13](migration/0.12-to-0.13.md)، و[من 0.13 إلى 0.14](migration/0.13-to-0.14.md) |
+| [migration/](migration/0.6-to-0.7.md) | الترحيل من 0.6 إلى 0.7، و[إلى معالجة الأخطاء](migration/errors.md)، و[من 0.7 إلى 0.8](migration/0.7-to-0.8.md)، و[من 0.9 إلى 0.10](migration/0.9-to-0.10.md)، و[من 0.10 إلى 0.11](migration/0.10-to-0.11.md)، و[من 0.11 إلى 0.12](migration/0.11-to-0.12.md)، و[من 0.12 إلى 0.13](migration/0.12-to-0.13.md)، و[من 0.13 إلى 0.14](migration/0.13-to-0.14.md)، و[من 0.14 إلى 0.15](migration/0.14-to-0.15.md)، و[من 0.15 إلى 0.16](migration/0.15-to-0.16.md) |
 | [glossary.md](glossary.md) | المصطلحات العربية والإنجليزية |
 | [examples/manifest.json](examples/manifest.json) | كل مثال: المسار والعنوان والموضوع والوسوم والناتج ورمز الخروج والإصدار |
 
