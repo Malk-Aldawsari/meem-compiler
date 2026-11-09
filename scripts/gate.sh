@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# my_compiler/scripts/gate.sh — بوابة الدمج: المجموعة الكاملة، وحزمة على glibc 2.35، وفحص القبول، والبذور 500×4 بالحزمة
-# على الجهاز وداخل حاويتي Debian 12 وUbuntu 22.04. كل خطوة في سجلّها، والخلاصة في GATE.txt.
+# my_compiler/scripts/gate.sh — بوابة الدمج: المجموعة الكاملة، والاختبارات الثقيلة، وحزمة على glibc 2.35، وValgrind،
+# وفحص القبول، والبذور 500×4 بالحزمة على الجهاز وداخل حاويتي Debian 12 وUbuntu 22.04.
+# كل خطوة في سجلّها، والخلاصة في GATE.txt.
 #
 #   scripts/gate.sh مجلد_السجلات [مجلد_الحزمة]
 #
@@ -24,6 +25,10 @@ note "الإيداع: $(git -C "$REPO" rev-parse --short HEAD)  البداية: 
 note "== المجموعة الكاملة"
 (cd "$LANG_ROOT" && "$PY" -m my_compiler.tests > "$LOGS/suite.log" 2>&1); note "  $(grep -E '^Ran|^OK|^FAILED' "$LOGS/suite.log" | tr '\n' ' ')"
 
+note "== الاختبارات الثقيلة"
+(cd "$LANG_ROOT" && "$PY" -m unittest my_compiler.tests.test_stress > "$LOGS/stress.log" 2>&1)
+note "  $(grep -E '^Ran|^OK|^FAILED' "$LOGS/stress.log" | tr '\n' ' ')"
+
 if [ $# -ge 2 ]; then
     BUNDLE="$(cd "$2" && pwd)"
 else
@@ -33,6 +38,10 @@ else
     BUNDLE="$REPO/build/gate/meem-linux-x86_64"
 fi
 note "  الحزمة: $("$BUNDLE/meem" --version)"
+
+note "== Valgrind"
+"$REPO/scripts/valgrind-check.sh" "$LOGS/valgrind" "$BUNDLE" > "$LOGS/valgrind.log" 2>&1
+note "  $(grep -E '^نجح:|^كل الفحوص|^الفاشلة' "$LOGS/valgrind/VALGRIND.txt" 2>/dev/null | tr '\n' ' ')"
 
 note "== فحص القبول"
 "$PY" "$REPO/scripts/test-bundle.py" "$BUNDLE" --readonly > "$LOGS/accept.log" 2>&1
