@@ -26,6 +26,7 @@ import os
 from llvmlite import ir
 
 from .values import get_llvm_type, dict_header_type
+from . import lang_types
 from .runtime_lib import FnBuilder, compile_fast, box_alloc, box_allocator, mem_alloc, mem_realloc, _copy_bytes, ALLOC_CTX
 
 I1 = ir.IntType(1)
@@ -118,7 +119,36 @@ def hash_str_fn(cg):
     return _shared(cg, "hash_str", build)
 
 
+def aggregate_key_fields(cg, key_t):
+    """
+    حقول مفتاح مركّب تُجزَّأ وتُقارَن واحداً واحداً (0.17.0، design-generics 5.7):
+    الهيكل حقوله بأنواعها، والتعداد الموسوم وسمه ثم بايتات حمولته (مصفَّرة عند البناء فالحشو محدَّد).
+    يرجع [(الفهرس، النوع)] أو None لمفتاح ليس مركّباً.
+    """
+    if not (isinstance(key_t, tuple) and key_t and key_t[0] in ("struct", "enum")):
+        return None
+    if key_t[0] == "enum":
+        if not lang_types.is_tagged_union(key_t[1]):
+            return None             # تعداد بلا حمولة عدد صحيح: المسار العادي
+        return [(0, "عدد64"), (1, "بايتات")]
+    return list(enumerate(cg.struct_layout(key_t)[1]))
+
+
 def emit_hash(cg, b, key, key_t):
+    fields = aggregate_key_fields(cg, key_t)
+    if fields is not None:
+        # دمج تجزئات الحقول: h = مزج(h * 31 + تجزئة الحقل)، فمفتاحان متساويان يتجزّآن سواءً
+        acc = I64(FNV_OFFSET)
+        for idx, ftype in fields:
+            part = b.extract_value(key, idx)
+            if ftype == "بايتات":
+                # [N x i8]: تُجزَّأ بايتاً بايتاً بلا حلقة (N ثابت صغير)
+                for i in range(part.type.count):
+                    byte = b.zext(b.extract_value(part, i), I64)
+                    acc = b.add(b.mul(acc, I64(31)), byte)
+                continue
+            acc = b.add(b.mul(acc, I64(31)), emit_hash(cg, b, part, ftype))
+        return b.call(hash_int_fn(cg), [acc])
     if key_t == "str":
         return b.call(hash_str_fn(cg), [b.extract_value(key, 0), b.extract_value(key, 1)])
     wide = key if key.type == I64 else b.zext(key, I64)
@@ -272,6 +302,39 @@ def build_helpers(cg, key_t, val_t, tag):
             result.add_incoming(I1(0), start_bb)
             result.add_incoming(bytes_equal, cmp_end)
             return result
+        fields = aggregate_key_fields(cg, key_t)
+        if fields is not None:
+            # مفتاح مركّب: حقلاً حقلاً، وحقل النص بمقارنة بايتاته (0.17.0)
+            result = None
+            for idx, ftype in fields:
+                ls, rs = b.extract_value(stored, idx), b.extract_value(key, idx)
+                if ftype == "بايتات":
+                    for i in range(ls.type.count):
+                        part = b.icmp_unsigned("==", b.extract_value(ls, i), b.extract_value(rs, i))
+                        result = part if result is None else b.and_(result, part)
+                    continue
+                part = key_equal_of(b, ls, rs, ftype)
+                result = part if result is None else b.and_(result, part)
+            return result if result is not None else I1(1)
+        return b.icmp_unsigned("==", stored, key)
+
+    def key_equal_of(b, stored, key, t):
+        """مساواة قيمتين من النوع t داخل مقارنة مفتاح مركّب."""
+        if t == "str":
+            memcmp = cg.extern("memcmp", ir.FunctionType(I32, [I8P, I8P, I64]))
+            n = b.extract_value(key, 1)
+            same_len = b.icmp_unsigned("==", b.extract_value(stored, 1), n)
+            # الطول مختلف ← غير متساويين؛ وإلا بايتات بطول المفتاح (memcmp بطول صفر يرجع 0)
+            bytes_equal = b.icmp_signed("==", b.call(memcmp, [b.extract_value(stored, 0),
+                                                             b.extract_value(key, 0), n]), I32(0))
+            return b.and_(same_len, bytes_equal)
+        nested = aggregate_key_fields(cg, t)
+        if nested is not None:
+            result = None
+            for idx, ftype in nested:
+                part = key_equal_of(b, b.extract_value(stored, idx), b.extract_value(key, idx), ftype)
+                result = part if result is None else b.and_(result, part)
+            return result if result is not None else I1(1)
         return b.icmp_unsigned("==", stored, key)
 
     # ---------------- موضع مفتاح: رقم مدخله أو -1. مع جدول الفهارس يكتب في probe زوجاً: [0] الخانة التي انتهى عندها

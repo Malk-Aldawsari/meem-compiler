@@ -482,9 +482,15 @@ class MemoryCheck:
     def warn(self, message, node, hint, length):
         """تحذير الذاكرة، أو خطأ إن جعلت memory_policy شدّة درجته خطأ (المعرّف من نص الرسالة)."""
         message_id = message_ids.message_id("تحذير", message, fallback=("دلالي",))
+        # --strict-memory (0.17.0): «لا دليل على التحرير» خطأ. افتراضي للمكتبة القياسية وحدها
+        in_std = self.an.module is not None and getattr(self.an.module, "is_std", False)
+        if (self.an.strict_memory or in_std) and memory_policy.strict_memory_promotes(message_id):
+            self.an.report(message, node, hint=hint, length=length)
+            return
         if memory_policy.severity(message_id) == "error":
             self.an.report(message, node, hint=hint, length=length)
             return
-        self.an.warn(message, node, hint=hint, length=length)
-        if not memory_policy.strict_promotes(message_id):
+        # warn يرجع False إن أسقطته سياسة التحذيرات (غير مثبت، بلا --warn-unproven)
+        if self.an.warn(message, node, hint=hint, length=length) \
+                and not memory_policy.strict_promotes(message_id):
             self.an.warnings[-1].advisory = True

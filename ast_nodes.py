@@ -286,6 +286,8 @@ class StructDefNode(ASTNode):
         self.struct_name = struct_name
         self.fields = fields            # قائمة StructFieldNode
         self.type_params = []           # معاملات النوع ["ا", "ب"] للهياكل المعمَّمة (0.16.0)
+        self.type_constraints = {}      # قيود معاملات النوع: الاسم -> أسماء السمات (0.17.0)
+        self.implements = ()            # سمات يعلن الهيكل تحقيقها: يحقق س و ص (0.17.0)
         self.c_layout = False           # هيكل_سي: تخطيط C، وحقوله أنواع C فقط
         self.packed = False             # هيكل_سي معبّأ: بلا حشو
         self.opaque = False             # هيكل_سي بلا جسم (0.14.0): نوع C مبهم، يُستعمل مؤشراً وحده
@@ -317,6 +319,7 @@ class FuncDefNode(ASTNode):
         self.return_type = return_type
         self.body = body
         self.type_params = type_params or []  # معاملات النوع الصريحة: ["ن", "م", ...]
+        self.type_constraints = {}      # قيود معاملات النوع: الاسم -> أسماء السمات (0.17.0)
         self.unsafe = False         # خطر داله: جسمها منطقة خطرة، واستدعاؤها من منطقة خطرة فقط
         # يملؤه المحلل الدلالي للدوال التي ترجع حاوية أو هيكلاً:
         # (أنواع الوسائط) -> النوع الدقيق المُرجَع، ويقرؤه مولّد الكود
@@ -383,6 +386,36 @@ class EnumDefNode(ASTNode):
         # payloads[i] = [(field_name, TypeExpr)] للعضو i، أو [] إن لم يكن له حمولة (0.15.0)
         self.payloads = payloads if payloads is not None else [[] for _ in members]
         self.type_params = type_params or []   # معاملات النوع ["ن"] للتعدادات المعمَّمة (0.16.0)
+        self.type_constraints = {}      # قيود معاملات النوع: الاسم -> أسماء السمات (0.17.0)
+        self.implements = ()            # سمات يعلن التعداد تحقيقها (0.17.0)
+
+
+class TraitDefNode(ASTNode):
+    """
+    سمة قابل_للمقارنة[ن]:  ثم  داله <(ا ن, ب ن) منطقي  في كل سطر (0.17.0، design-generics 5.2).
+    تواقيع بلا جسم؛ ومعامل النوع يقوم مقام «النوع نفسه» فلا كلمة لـ Self.
+      type_param : اسم معامل النوع ("ن")
+      methods    : [(الاسم، [(اسم المعامل، نوعه)]، نوع الإرجاع، السطر، العمود)]
+      requires   : أسماء سمات تطلبها هذه السمة (سمة قابل_للتجزئة[ن] يحقق قابل_للمساواة:)
+    """
+    def __init__(self, name, type_param, methods, requires=(), line=0, column=0):
+        super().__init__(line, column)
+        self.name = name
+        self.type_param = type_param
+        self.methods = methods
+        self.requires = tuple(requires)
+
+
+class ImplementsNode(ASTNode):
+    """
+    إعلان تحقيق لنوع معرَّف في مكان آخر (0.17.0، design-generics 5.3): جملة في المستوى الأعلى
+        نقطة يحقق قابل_للطباعة
+    وتجوز في وحدة النوع أو وحدة السمة وحدهما (قاعدة اليتيم).
+    """
+    def __init__(self, type_name, traits, line=0, column=0):
+        super().__init__(line, column)
+        self.type_name = type_name
+        self.traits = tuple(traits)
 
 
 class ErrorSetNode(ASTNode):

@@ -51,6 +51,14 @@ git clone -q --shared --no-checkout "$REPO" "$SRC"
 git -C "$SRC" checkout -q --detach "$COMMIT"
 [ -z "$(git -C "$SRC" status --porcelain)" ] || { echo "النسخة غير نظيفة" >&2; exit 1; }
 
+# خزينة التنزيلات تُنسخ من المستودع: سلسلة الأدوات تُحمَّل مرة ويتحقق السكربت من تجزئتها، وبعض
+# المصادر الخارجية تزول من الشبكة (حزمة musl في ألباين تُستبدل بإصدار أحدث فيصير الرابط 404)
+if [ -d "$REPO/build/downloads" ]; then
+    mkdir -p "$SRC/build/downloads"
+    cp -a "$REPO/build/downloads/." "$SRC/build/downloads/"
+    echo "   خزينة التنزيلات: $(ls "$SRC/build/downloads" | wc -l) ملفاً"
+fi
+
 echo "== بناء الحزمة في حاوية (من الوسم، لا من شجرتك)"
 mkdir -p "$STAGE"
 MEEM_COMMIT="$COMMIT" MEEM_DIRTY=false \

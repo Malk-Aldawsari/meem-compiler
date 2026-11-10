@@ -15,6 +15,7 @@ from .ast_nodes import (
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, UnsafeBlockNode, UncheckedNode,
     NoDefaultNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode, ErrorContextNode,
     TypeArgNode, TupleNode, DestructureNode, TaggedUnionPatternNode, GenericArgsNode,
+    TraitDefNode, ImplementsNode,
 )
 from .diagnostics import CompilerError, CompilationFailed, PHASE_SYNTAX
 from .builtin_funcs import BUILTINS, is_keyword_builtin
@@ -34,7 +35,7 @@ TOKEN_TYPE_DESC = {
 
 # الجمل المركبة (تنتهي بكتلة) — لا يُفحص ما بعدها على نفس السطر
 COMPOUND_STATEMENTS = (FuncDefNode, StructDefNode, IfNode, SwitchNode, WhileNode, ForInNode, UnsafeBlockNode,
-                       ErrorSetNode, EnumDefNode)
+                       ErrorSetNode, EnumDefNode, TraitDefNode)
 # ما يُكتب بعد «خاتمه»: استدعاء أو إسناد (لا جملة تحكم ولا تعريف ولا خاتمه أخرى)
 DEFERRABLE_STATEMENTS = (FuncCallNode, AssignNode, AugAssignNode, IndexAssignNode, SetFieldNode, DerefAssignNode)
 
@@ -43,6 +44,9 @@ MAX_SYNTAX_ERRORS = 20
 # كلمات تبقى اسماً عادياً مع أنها ليست سياقية في KEYWORDS: «خطأ» قيمة خطأ قبل '.' وحدها (docs/errors-design.md)
 NAME_KEYWORDS = frozenset({"خطأ"})
 _RESERVED = None
+
+
+OPERATOR_METHODS = frozenset({"<", "<=", ">", ">=", "==", "!=", "+", "-", "*", "/", "%"})
 
 
 def reserved_words():
@@ -324,14 +328,21 @@ class Parser:
         return GenericArgsNode(node.name, texprs, line=bracket_tok.line, column=bracket_tok.column)
 
     def parse_type_params(self, example):
-        """معاملات النوع بين قوسين مربعين بعد اسم دالة أو هيكل أو تعداد: [ن, م]. فارغة إن لم تكن."""
-        type_params = []
+        """
+        معاملات النوع بين قوسين مربعين بعد اسم دالة أو هيكل أو تعداد: [ن, م]، ولكل منها قيد اختياري
+        [ن يحقق قابل_للمقارنة و قابل_للطباعة] (0.17.0، design-generics 5.4: الفصل بـ«و»).
+        يرجع (الأسماء، {الاسم: أسماء السمات}). فارغان إن لم تكن.
+        """
+        type_params, constraints = [], {}
         if self.is_punct("["):
             self.consume(TOKEN_PUNCT, "[")
             tp_hint = f"معاملات النوع أسماء مفصولة بفواصل: {example}"
             while True:
                 tp_tok = self.name(what="اسم معامل النوع", hint=tp_hint)
                 type_params.append(tp_tok.value)
+                traits = self.parse_trait_constraint(tp_tok.value)
+                if traits:
+                    constraints[tp_tok.value] = traits
                 if self.is_punct(","):
                     self.consume(TOKEN_PUNCT, ",")
                 elif self.is_punct("]"):
@@ -339,13 +350,55 @@ class Parser:
                 else:
                     raise self.error("متوقع ',' أو ']' بعد اسم معامل النوع", self.peek() or tp_tok, hint=tp_hint)
             self.consume(TOKEN_PUNCT, "]", hint="هل نسيت إغلاق معاملات النوع بـ ']'؟")
-        return type_params
+        return type_params, constraints
+
+    def operator_or_name(self, hint):
+        """اسم دالة في سمة: اسم عادي، أو اسم عامل (داله < و داله ==) كما في design-numerics 8.2."""
+        tok = self.peek()
+        if tok is not None and tok.type == TOKEN_OP and tok.value in OPERATOR_METHODS:
+            return self.consume(TOKEN_OP)
+        return self.name(what="اسم الدالة في السمة", hint=hint)
+
+    def parse_method_signature(self, name, hint):
+        """(المعامل النوع, ...) نوع_الإرجاع — توقيع بلا جسم في سمة."""
+        self.consume(TOKEN_OP, "(", hint=hint)
+        params = []
+        if not self.is_op(")"):
+            while True:
+                p_tok = self.name(what="اسم المعامل", hint=hint)
+                p_type = self.parse_type(f"نوع المعامل '{p_tok.value}'", hint=hint)
+                params.append((p_tok.value, p_type))
+                if self.is_punct(","):
+                    self.consume(TOKEN_PUNCT, ",")
+                else:
+                    break
+        self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق قوس المعاملات؟")
+        ret = self.parse_type(f"نوع إرجاع '{name}' بعد ')'", hint=hint)
+        return params, ret
+
+    def parse_trait_constraint(self, owner):
+        """«يحقق سمة [و سمة ...]» بعد اسم معامل نوع أو اسم نوع. يرجع أسماء السمات، أو () إن لم تكن."""
+        tok = self.peek()
+        if tok is None or tok.type != TOKEN_IDENT or tok.value != "يحقق":
+            return ()
+        self.consume(TOKEN_IDENT, "يحقق")
+        hint = f"الصيغة: {owner} يحقق قابل_للمقارنة   أو   {owner} يحقق قابل_للمقارنة و قابل_للتجزئة"
+        traits = []
+        while True:
+            traits.append(self.name(what="اسم السمة بعد 'يحقق'", hint=hint).value)
+            nxt = self.peek()
+            if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value == "و":
+                self.consume(TOKEN_IDENT, "و")
+                continue
+            break
+        return tuple(traits)
 
     def parse_signature(self, sig_hint):
         """الاسم[ن](المعامل النوع, ...) نوع_الإرجاع — يرجع (رمز الاسم، المعاملات، نوع الإرجاع، معاملات_النوع)."""
-        func_name_tok = self.name(what="اسم الدالة بعد 'داله'", hint=sig_hint)
+        # اسم عادي، أو اسم عامل (داله < و داله ==): عوامل أنواع المبرمج (design-numerics 8.2)
+        func_name_tok = self.operator_or_name(sig_hint)
         # معاملات النوع الصريحة: داله اكبر[ن](ا ن, ب ن) ن:
-        type_params = self.parse_type_params("داله اكبر[ن](ا ن, ب ن) ن:")
+        type_params, type_constraints = self.parse_type_params("داله اكبر[ن](ا ن, ب ن) ن:")
         self.consume(TOKEN_OP, "(", hint=sig_hint)
         params = []
         if not self.is_op(")"):
@@ -365,7 +418,7 @@ class Parser:
             "نوع الإرجاع بعد ')'",
             hint="اكتب نوع الإرجاع (مثل: عدد64، نص، قائمة[عدد64]، فراغ) ثم ':'.",
         )
-        return func_name_tok, params, ret_type, type_params
+        return func_name_tok, params, ret_type, type_params, type_constraints
 
     def is_punct(self, value):
         tok = self.peek()
@@ -579,7 +632,7 @@ class Parser:
             if self.peek() and self.peek().type == TOKEN_STRING:
                 library = self.consume(TOKEN_STRING).value
             self.consume(TOKEN_IDENT, "داله", hint=extern_hint)
-            name_tok, params, ret_type, extern_tparams = self.parse_signature(extern_hint)
+            name_tok, params, ret_type, extern_tparams, _ = self.parse_signature(extern_hint)
             if extern_tparams:
                 # دالة C نوع واحد بتوقيع ثابت؛ والمعمَّمة بميم تستدعيها بأنواعها الملموسة (design-generics 8)
                 raise self.error(f"الدالة الخارجية '{name_tok.value}' لا تكون معمَّمة", t_extern,
@@ -606,7 +659,7 @@ class Parser:
                     f"الدوال المتداخلة غير مدعومة: تعريف دالة داخل الدالة '{self.enclosing_function}'", t_func,
                     hint="عرّف الدالة في المستوى الأعلى من الملف (خارج أي دالة)، ومرّر لها ما تحتاجه معاملات.",
                 )
-            func_name_tok, params, ret_type, type_params = self.parse_signature(sig_hint)
+            func_name_tok, params, ret_type, type_params, type_constraints = self.parse_signature(sig_hint)
             self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الدالة؟")
 
             self.enclosing_function = func_name_tok.value
@@ -614,19 +667,23 @@ class Parser:
                 body = self.parse_block(f"الدالة '{func_name_tok.value}'")
             finally:
                 self.enclosing_function = None
-            return FuncDefNode(func_name_tok.value, params, ret_type, body,
-                               type_params=type_params, line=t_func.line, column=t_func.column)
+            fn = FuncDefNode(func_name_tok.value, params, ret_type, body,
+                             type_params=type_params, line=t_func.line, column=t_func.column)
+            fn.type_constraints = type_constraints
+            return fn
 
         # تعداد الاسم:  ثم عضو في كل سطر («تعداد» محجوزة منذ 0.11.0؛ في غير هذه الصيغة خطأ الكلمة المحجوزة)
         if tok.type == TOKEN_IDENT and tok.value == "تعداد":
             nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
             colon = self.tokens[self.pos + 2] if self.pos + 2 < len(self.tokens) else None
-            # بعد الاسم ':' أو '[' لمعاملات النوع (تعداد نتيجة[ن]:، 0.16.0)
-            if (nxt is not None and nxt.type == TOKEN_IDENT and colon is not None and colon.type == TOKEN_PUNCT
-                    and colon.value in (":", "[")):
+            # بعد الاسم ':' أو '[' لمعاملات النوع (0.16.0) أو 'يحقق' لإعلان التحقيق (0.17.0)
+            if (nxt is not None and nxt.type == TOKEN_IDENT and colon is not None
+                    and ((colon.type == TOKEN_PUNCT and colon.value in (":", "["))
+                         or (colon.type == TOKEN_IDENT and colon.value == "يحقق"))):
                 t_enum = self.consume(TOKEN_IDENT, "تعداد")
                 name_tok = self.name()
-                enum_type_params = self.parse_type_params("تعداد نتيجة[ن]:  ثم عضو بحمولة في كل سطر")
+                enum_type_params, enum_constraints = self.parse_type_params("تعداد نتيجة[ن]:  ثم عضو بحمولة في كل سطر")
+                enum_implements = self.parse_trait_constraint(name_tok.value)
                 self.consume(TOKEN_PUNCT, ":")
                 enum_hint = ("الصيغة:  تعداد الاسم:  أو  تعداد الاسم: طبيعي8  ثم عضو في كل سطر بمسافة بادئة: "
                              "الاسم  أو  الاسم = 5")
@@ -682,9 +739,61 @@ class Parser:
                                          hint=enum_hint)
                 if self.peek() and self.peek().type == TOKEN_DEDENT:
                     self.consume(TOKEN_DEDENT)
-                return EnumDefNode(name_tok.value, members, line=t_enum.line, column=t_enum.column,
-                                   values=values, width=width, payloads=payloads,
-                                   type_params=enum_type_params)
+                enum_node = EnumDefNode(name_tok.value, members, line=t_enum.line, column=t_enum.column,
+                                        values=values, width=width, payloads=payloads,
+                                        type_params=enum_type_params)
+                enum_node.type_constraints = enum_constraints
+                enum_node.implements = enum_implements
+                return enum_node
+
+        # سمة الاسم[ن]:  ثم توقيع دالة بلا جسم في كل سطر (0.17.0، design-generics 5.2)
+        if tok.type == TOKEN_IDENT and tok.value == "سمة":
+            t_trait = self.consume(TOKEN_IDENT, "سمة")
+            trait_hint = ("الصيغة:  سمة قابل_للمقارنة[ن]:  ثم في كل سطر بمسافة بادئة:  "
+                          "داله <(ا ن, ب ن) منطقي")
+            trait_name_tok = self.name(what="اسم السمة بعد 'سمة'", hint=trait_hint)
+            params, _ = self.parse_type_params("سمة قابل_للمقارنة[ن]:")
+            if len(params) != 1:
+                raise self.error(
+                    f"السمة '{trait_name_tok.value}' لها معامل نوع واحد", t_trait,
+                    hint="معامل السمة يقوم مقام النوع نفسه:  سمة قابل_للمقارنة[ن]:")
+            # سمة تطلب سمة (س6): سمة قابل_للتجزئة[ن] يحقق قابل_للمساواة:
+            requires = self.parse_trait_constraint(trait_name_tok.value)
+            self.consume(TOKEN_PUNCT, ":", hint=trait_hint)
+            self.skip_newlines()
+            if not (self.peek() and self.peek().type == TOKEN_INDENT):
+                raise self.error(f"السمة '{trait_name_tok.value}' بحاجة إلى توقيع دالة في سطر تالٍ",
+                                 t_trait, hint=trait_hint)
+            self.consume(TOKEN_INDENT)
+            methods = []
+            while self.peek() and self.peek().type != TOKEN_DEDENT:
+                if self.peek().type == TOKEN_NEWLINE:
+                    self.pos += 1
+                    continue
+                t_m = self.peek()
+                if not (t_m.type == TOKEN_IDENT and t_m.value == "داله"):
+                    raise self.error("أسطر السمة تواقيع دوال بلا جسم", t_m, hint=trait_hint)
+                self.consume(TOKEN_IDENT, "داله")
+                m_name_tok = self.operator_or_name(trait_hint)
+                m_params, m_ret = self.parse_method_signature(m_name_tok.value, trait_hint)
+                methods.append((m_name_tok.value, m_params, m_ret, m_name_tok.line, m_name_tok.column))
+                end = self.peek()
+                if end is not None and end.type not in (TOKEN_NEWLINE, TOKEN_DEDENT):
+                    raise self.error("توقيع واحد في كل سطر، بلا ':' ولا جسم", end, hint=trait_hint)
+            if self.peek() and self.peek().type == TOKEN_DEDENT:
+                self.consume(TOKEN_DEDENT)
+            if not methods:
+                raise self.error(f"السمة '{trait_name_tok.value}' بلا تواقيع", t_trait, hint=trait_hint)
+            return TraitDefNode(trait_name_tok.value, params[0], methods, requires=requires,
+                                line=t_trait.line, column=t_trait.column)
+
+        # الاسم يحقق سمة [و سمة]:  إعلان تحقيق لنوع معرَّف في مكان آخر (0.17.0، design-generics 5.3)
+        nxt2 = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+        if (tok.type == TOKEN_IDENT and tok.value not in reserved_words()
+                and nxt2 is not None and nxt2.type == TOKEN_IDENT and nxt2.value == "يحقق"):
+            name_tok = self.name()
+            traits = self.parse_trait_constraint(name_tok.value)
+            return ImplementsNode(name_tok.value, traits, line=name_tok.line, column=name_tok.column)
 
         # اخطاء:  ثم اسم خطأ في كل سطر («اخطاء» محجوزة منذ 0.11.0)
         if tok.type == TOKEN_IDENT and tok.value == "اخطاء":
@@ -763,10 +872,15 @@ class Parser:
                 hint="الصيغة: هيكل_سي الاسم:   أو   هيكل_سي معبّأ الاسم:" if c_layout else "الصيغة: هيكل الاسم:",
             )
             # معاملات النوع [ن, م] للهياكل المعمَّمة (0.16.0): هيكل زوج[ا, ب]:
-            type_params = self.parse_type_params("هيكل زوج[ا, ب]:  ثم حقل بنوعه في كل سطر")
+            type_params, struct_constraints = self.parse_type_params("هيكل زوج[ا, ب]:  ثم حقل بنوعه في كل سطر")
             if type_params and c_layout:
                 raise self.error(f"هيكل_سي '{struct_name_tok.value}' لا يكون معمَّماً", t_struct,
                                  hint="تخطيط C نوع واحد بحجم ثابت؛ المعمَّم في ميم وحدها.")
+            # إعلان التحقيق (0.17.0): هيكل نقطة يحقق قابل_للمقارنة و قابل_للتجزئة:
+            struct_implements = self.parse_trait_constraint(struct_name_tok.value)
+            if struct_implements and c_layout:
+                raise self.error(f"هيكل_سي '{struct_name_tok.value}' لا يحقق سمات", t_struct,
+                                 hint="السمات لأنواع ميم؛ وهيكل_سي تخطيط C يُمرَّر إلى خارجي.")
             nxt_tok = self.peek()
             if c_layout and (nxt_tok is None or nxt_tok.type in (TOKEN_NEWLINE, TOKEN_DEDENT)):
                 # هيكل_سي ملف_c  (بلا نقطتين ولا حقول، 0.14.0): نوع C مبهم، كـ struct FILE; في C. يُستعمل مؤشراً وحده
@@ -794,6 +908,8 @@ class Parser:
             struct = StructDefNode(struct_name_tok.value, fields, line=t_struct.line, column=t_struct.column)
             struct.c_layout, struct.packed = c_layout, packed
             struct.type_params = type_params
+            struct.type_constraints = struct_constraints
+            struct.implements = struct_implements
             return struct
 
         # شرط اذا / غير ذلك

@@ -18,7 +18,7 @@ import re
 
 from .diagnostics import (
     CompilerError, PHASE_SEMANTIC, SEVERITY_WARNING, did_you_mean, suggest_similar, normalize_arabic,
-    NAME_DISPLAY, related_position,
+    NAME_DISPLAY, related_position, lookup_id,
 )
 from .symbol_table import SymbolTable, Symbol
 from .lang_types import (
@@ -32,11 +32,13 @@ from .lang_types import (
     is_type_param, unify_type_params, substitute_type_params,
 )
 from . import lang_types
+from . import warning_policy
 from .builtin_funcs import BUILTINS, resolve_builtin, is_range_call
 from . import lowlevel              # noqa: F401  (يسجّل مدمجات الطبقة المنخفضة)
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from .allocators import ALLOCATOR_CONSTANTS, is_default_allocator, require_allocator
-from .ast_nodes import ASTNode, TypeExpr, TypeArgNode, TupleNode, DestructureNode, GenericArgsNode
+from .ast_nodes import (ASTNode, TypeExpr, TypeArgNode, TupleNode, DestructureNode, GenericArgsNode,
+                        TraitDefNode, ImplementsNode)
 from .ast_nodes import (
     NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
     VarNode, IndexNode, BinaryOpNode, UnaryOpNode, ArrayNode,
@@ -134,6 +136,21 @@ GENERIC_DEPTH_LIMIT = 10
 GENERIC_INSTANCE_WARN = 256
 
 
+# السمات القياسية (0.17.0، design-generics 5.3 و16.7): تعريفها في المجمّع لا في برنامج المستخدم، فالأنواع
+# المدمجة تحققها مسبقاً. «عددي» بلا تواقيع يكتبها المبرمج: للمدمجة وحدها (BUILTIN_ONLY_TRAITS).
+def _std_trait(methods, requires=()):
+    return {"param": "ن", "methods": methods, "requires": tuple(requires), "node": None, "standard": True}
+
+
+STANDARD_TRAIT_DEFS = {
+    "قابل_للمساواة": _std_trait([("==", (("ا", "ن"), ("ب", "ن")), "منطقي")]),
+    "قابل_للمقارنة": _std_trait([("<", (("ا", "ن"), ("ب", "ن")), "منطقي")], ("قابل_للمساواة",)),
+    "قابل_للتجزئة": _std_trait([("تجزئة", (("س", "ن"),), "طبيعي64")], ("قابل_للمساواة",)),
+    "قابل_للطباعة": _std_trait([("نص", (("س", "ن"),), "نص")]),
+    "عددي": _std_trait([]),
+}
+
+
 def mangle_generic(name, type_args):
     """اسم نسخة المعمَّم: «زوج[نص,عدد64]». ثابت مشتق من الأنواع لا من عدّاد (design-generics 4)."""
     return f"{name}[{','.join(type_to_arabic(t) for t in type_args)}]"
@@ -176,6 +193,10 @@ class SemanticAnalyzer:
         self.generic_depth = 0                  # عمق النسخ الجاري (حد GENERIC_DEPTH_LIMIT)
         self.generic_binding_stack = []          # ربط معاملات النوع للنسخة التي تُبنى الآن
         self.generic_warned = set()             # أسماء حُذِّر لها فوق 256 نسخة (تحذير واحد لكل اسم)
+        # السمات (0.17.0): مواضع التعريف، وتحقيقات تُفحص عند نهاية التحليل (الدوال موجودة أو تُشتق)
+        self.trait_sites = {}
+        self.pending_impls = []
+        self.derived = {}                        # مفتاح النوع -> أسماء الدوال المشتقة تلقائياً
         self.forward_structs = set()    # أسماء هياكل المستوى الأعلى التي يجوز ذكرها قبل تعريفها
         self.defining_struct = None     # الهيكل الذي يُحلَّل نوع أحد حقوله الآن
         self.struct_table = {}          # اسم الهيكل -> تخطيطه؛ يُعلَّق على كل تعريف ليقرأه المولّد
@@ -187,6 +208,9 @@ class SemanticAnalyzer:
         self.allow_system = True        # --no-system: استيراد ملفات ونظام في برنامج المستخدم خطأ (للملعب)
         # الطبقة المنخفضة (docs/low-level.md)
         self.allow_unsafe = True        # --no-unsafe: «خطر» خارج المكتبة القياسية خطأ
+        self.warn_unproven = False      # --warn-unproven: يعرض ما لا يثبته المجمّع (warning_policy)
+        # --strict-memory (درجة الذاكرة 2): كل حجز يلزمه تحرير مثبت. افتراضي للمكتبة القياسية وحدها
+        self.strict_memory = False
         self.advise_manual = False      # --strict: تحذير استشاري عند جديد/حرر/محتوى واستدعاء «خارجي» في برنامج المستخدم
         self.narrowing = [{}]           # تضييق ن؟ (القسم 14.1): مكدس {مفتاح المتغير: النوع الداخلي}، مستوى لكل كتلة
         # مجموعات الأخطاء (0.11.0، docs/design-0.11.md القسم 2.7): ما قد ترجعه كل دالة، وحالات على الأخطاء تُفحص بعد التحليل
@@ -230,6 +254,16 @@ class SemanticAnalyzer:
         self.errors.append(self.make_error(message, node, hint, length, notes, column, fix))
 
     def warn(self, message, node, hint=None, length=None):
+        """
+        تحذير، ومصيره من warning_policy (قرار المالك 2026-11-09): المؤكد يصير خطأ ترجمة، وما لا
+        يثبته المجمّع لا يُعرض إلا مع --warn-unproven.
+        """
+        fate = warning_policy.severity(lookup_id(PHASE_SEMANTIC, SEVERITY_WARNING, message))
+        if fate == "error":
+            self.errors.append(self.make_error(message, node, hint=hint, length=length))
+            return False
+        if fate == "unproven" and not self.warn_unproven:
+            return False
         line = getattr(node, "line", 0)
         col = getattr(node, "column", 0)
         warning = CompilerError(
@@ -238,6 +272,7 @@ class SemanticAnalyzer:
             file=self.file_label(), path=self.module.path if self.module is not None else None,
         )
         self.warnings.append(warning)
+        return True
 
     def removed_form(self, message, node, hint, length=None):
         """صيغة أُزيلت في 0.8.0 (كانت مهجورة بتحذير): خطأ ترجمة لا يوقف الفحص، و--fix يكتب البديل (self.fixes)."""
@@ -337,6 +372,20 @@ class SemanticAnalyzer:
         lang_types.ENUMS.clear()
         lang_types.ENUM_INFO.clear()
         lang_types.TUPLES.clear()
+        # السمات (0.17.0): تُعرف قبل التحليل كالتعدادات، فسمة تُذكر في قيد قبل سطر تعريفها؛ وتحقيق
+        # الأنواع المدمجة يعلنه المجمّع (design-generics 5.3)
+        lang_types.TRAITS.clear()
+        lang_types.TRAIT_IMPLS.clear()
+        lang_types.TRAIT_IMPLS.update(lang_types.builtin_trait_impls())
+        lang_types.TRAITS.update(STANDARD_TRAIT_DEFS)
+        for n in all_nodes:
+            if isinstance(n, TraitDefNode):
+                lang_types.TRAITS.setdefault(n.name, {
+                    "param": n.type_param,
+                    "methods": [(m[0], m[1], m[2]) for m in n.methods],
+                    "requires": n.requires,
+                    "node": n,
+                })
         SymbolTable.SHARED_STRUCTS.clear()
         for n in all_nodes:
             # التعداد المعمَّم (0.16.0): القالب ليس نوعاً؛ نسخه تُسجَّل عند استعمالها
@@ -1206,7 +1255,8 @@ class SemanticAnalyzer:
             if not is_dict_key(key):
                 self.raise_error(
                     f"نوع المفتاح '{args[0]}' غير مدعوم في القواميس", node,
-                    hint="المفاتيح المدعومة: نص، والأعداد الصحيحة بأحجامها (عدد64، طبيعي8...)، ورمز، ومنطقي، وتعداد.",
+                    hint="المفاتيح المدعومة: نص، والأعداد الصحيحة بأحجامها (عدد64، طبيعي8...)، ورمز، ومنطقي، وتعداد؛ "
+                         "ونوع المبرمج إن أعلن 'يحقق قابل_للتجزئة' في تعريفه (فتُشتق تجزئته ومساواته).",
                     length=len(args[0]), column=getattr(args[0], "column", column),
                 )
             return ("dict", key, value)
@@ -1400,7 +1450,8 @@ class SemanticAnalyzer:
             self.raise_error(
                 f"نوع المفتاح '{type_to_arabic(first_k)}' غير مدعوم في القواميس",
                 bad_key,
-                hint="المفاتيح المدعومة: نص، والأعداد الصحيحة بأحجامها (عدد64، طبيعي8...)، ورمز، ومنطقي، وتعداد.",
+                hint="المفاتيح المدعومة: نص، والأعداد الصحيحة بأحجامها (عدد64، طبيعي8...)، ورمز، ومنطقي، وتعداد؛ "
+                         "ونوع المبرمج إن أعلن 'يحقق قابل_للتجزئة' في تعريفه (فتُشتق تجزئته ومساواته).",
             )
 
         seen = {}
@@ -1723,11 +1774,15 @@ class SemanticAnalyzer:
                             length=oplen,
                         )
                     return "bool"
+                # نوع المبرمج يحقق 'قابل_للمساواة' (0.17.0): '==' دالته المكتوبة أو المشتقة حقلاً حقلاً
+                if self.trait_operator(node, op, left_type, right_type):
+                    return "bool"
                 if is_aggregate_like(left_type) or is_aggregate_like(right_type):
                     self.raise_error(
                         "المقارنة المباشرة للقوائم والمصفوفات والقواميس والهياكل غير مدعومة",
                         node,
-                        hint="قارن العناصر واحداً واحداً (مثل م[0] == ن[0]).",
+                        hint="قارن العناصر واحداً واحداً (مثل م[0] == ن[0])، أو أعلن 'يحقق قابل_للمساواة' "
+                             "في تعريف الهيكل فيُشتق '=='.",
                         length=oplen,
                     )
                 if is_numeric(left_type) and is_numeric(right_type):
@@ -1746,6 +1801,9 @@ class SemanticAnalyzer:
                 return "bool"
             if left_type == "str" and right_type == "str":
                 return "bool"           # بترتيب نقاط الترميز (لا ترتيباً معجمياً عربياً)
+            # نوع المبرمج يحقق 'قابل_للمقارنة' (0.17.0): '<' دالته، و'>' و'<=' و'>=' تُشتق منها
+            if self.trait_operator(node, op, left_type, right_type):
+                return "bool"
             if left_type != right_type:
                 self.raise_error(
                     f"لا يمكن مقارنة أنواع مختلفة '{type_to_arabic(left_type)}' و '{type_to_arabic(right_type)}'",
@@ -1754,6 +1812,8 @@ class SemanticAnalyzer:
             self.raise_error(
                 f"المقارنة '{op}' غير مدعومة للنوع '{type_to_arabic(left_type)}'",
                 node, length=oplen,
+                hint=f"أعلن 'يحقق قابل_للمقارنة' في تعريف النوع وعرّف  داله <("
+                     f"ا {type_to_source(left_type) or ''}, ب {type_to_source(left_type) or ''}) منطقي",
             )
 
         # العمليات الحسابية
@@ -2882,6 +2942,136 @@ class SemanticAnalyzer:
 
     # ------------------------------------------------------------- الهياكل
 
+    # ----------------------------------------------------- السمات (0.17.0)
+
+    # العوامل على أنواع المبرمج عبر السمات (0.17.0، design-generics 5.2 و5.6)
+    # '>' و'<=' و'>=' تُشتق من '<'، و'!=' من '=='؛ فمن يحقق السمة بدالة واحدة تعمل العوامل الأربعة.
+    TRAIT_OPERATORS = {
+        "==": ("قابل_للمساواة", "==", False), "!=": ("قابل_للمساواة", "==", False),
+        "<": ("قابل_للمقارنة", "<", False), ">": ("قابل_للمقارنة", "<", True),
+        "<=": ("قابل_للمقارنة", "<", False), ">=": ("قابل_للمقارنة", "<", False),
+    }
+
+    def trait_operator(self, node, op, left_type, right_type):
+        """
+        عامل مقارنة على نوع يحقق سمته: يُعلَّق على العقدة ما يناديه المولّد. يرجع True إن حُسم.
+        """
+        entry = self.TRAIT_OPERATORS.get(op)
+        if entry is None or left_type != right_type:
+            return False
+        if not (isinstance(left_type, tuple) and left_type and left_type[0] in ("struct", "enum")):
+            return False
+        if lang_types.is_tuple(left_type):
+            return False            # الصفوف تُقارن بحقولها لا بسمة
+        trait, method, swap = entry
+        if not lang_types.implements(left_type, trait):
+            return False
+        key = lang_types.type_key(left_type)
+        # الدالة المكتوبة أولاً (دوال الملف مسجَّلة قبل تحليل الأجسام)، وإلا الاشتقاق حقلاً حقلاً
+        info = self.root_scope.lookup_function(method) or self.main_scope.lookup_function(method)
+        specs = (info.get("param_specs") or ()) if info is not None else ()
+        if info is not None and len(specs) == 2 and specs[0] == left_type:
+            self.instantiate(info, (left_type, left_type), node)
+            node.sem_trait_op = (op, method, left_type, method, swap)
+            return True
+        if method in self.derived.get(key, ()) or self.can_derive(method, left_type) is None:
+            self.derived.setdefault(key, set()).add(method)
+            node.sem_trait_op = (op, method, left_type, None, swap)
+            return True
+        return False
+
+    def visit_TraitDefNode(self, node):
+        """سمة اسم[ن]: تواقيع بلا جسم. التسجيل سبق التحليل؛ هنا الفحص."""
+        if self.current_func is not None:
+            self.raise_error("'سمة' في المستوى الأعلى من الملف فقط", node, length=len("سمة"))
+        if node.name in STANDARD_TRAIT_DEFS:
+            self.raise_error(
+                f"'{node.name}' سمة قياسية في المجمّع ولا تُعرَّف في البرنامج", node, length=len(node.name),
+                hint="السمات القياسية: " + "، ".join(lang_types.STANDARD_TRAITS))
+        site = (node.line, node.column)
+        first = self.trait_sites.setdefault(node.name, site)
+        if first != site:
+            self.raise_error(f"السمة '{node.name}' معرَّفة بالفعل (السطر {first[0]})", node, length=len(node.name))
+        if self.current_scope.contains_struct(node.name) or node.name in lang_types.ENUMS:
+            self.raise_error(f"الاسم '{node.name}' معرَّف نوعاً بالفعل", node, length=len(node.name))
+        for required in node.requires:
+            if required not in lang_types.TRAITS:
+                self.raise_error(
+                    f"السمة '{required}' غير معرَّفة", node, length=len(required),
+                    hint=did_you_mean(required, list(lang_types.TRAITS)))
+        seen = set()
+        for m_name, m_params, m_ret, m_line, m_col in node.methods:
+            at = VarNode(m_name, line=m_line, column=m_col)
+            if m_name in seen:
+                self.report(f"الدالة '{m_name}' مكررة في السمة '{node.name}'", at, length=len(m_name))
+            seen.add(m_name)
+            if not any(str(ptype) == node.type_param for _pname, ptype in m_params):
+                self.report(
+                    f"الدالة '{m_name}' في السمة '{node.name}' لا تأخذ معاملاً من '{node.type_param}'", at,
+                    hint=f"كل دالة في السمة تعمل على النوع نفسه:  داله {m_name}(س {node.type_param}) ...",
+                    length=len(m_name))
+        return None
+
+    def visit_ImplementsNode(self, node):
+        """الاسم يحقق سمة: إعلان تحقيق لنوع معرَّف في مكان آخر (قاعدة اليتيم، design-generics 5.3)."""
+        if self.current_func is not None:
+            self.raise_error("إعلان التحقيق في المستوى الأعلى من الملف فقط", node, length=len(node.type_name))
+        t = self.named_type_for_impl(node.type_name, node)
+        self.register_impl(t, node.traits, node, declared_here=True)
+        return None
+
+    def named_type_for_impl(self, name, node):
+        """النوع الذي يُعلن تحقيقه: هيكل أو تعداد أو نوع مدمج."""
+        if self.current_scope.contains_struct(name):
+            sdef = self.current_scope.get_struct(name)
+            return sdef["type"] or ("struct", name)
+        if name in lang_types.ENUMS:
+            return ("enum", name)
+        internal = ARABIC_TYPES.get(lang_types.TYPE_ALIASES.get(name, name))
+        if internal is not None:
+            return internal
+        self.raise_error(
+            f"النوع '{name}' غير معرَّف", node, length=len(name),
+            hint="إعلان التحقيق يكون لهيكل أو تعداد أو نوع مدمج.")
+
+    def register_impl(self, t, traits, node, declared_here):
+        """يسجّل تحقيق النوع t للسمات، ويضمّ ما تطلبه كل سمة (س6)."""
+        if t is None or t == UNKNOWN:
+            return
+        key = lang_types.type_key(t)
+        have = lang_types.TRAIT_IMPLS.setdefault(key, set())
+        for name in traits:
+            trait = lang_types.TRAITS.get(name)
+            if trait is None:
+                self.report(f"السمة '{name}' غير معرَّفة", node, length=len(name),
+                            hint=did_you_mean(name, list(lang_types.TRAITS)))
+                continue
+            if name in lang_types.BUILTIN_ONLY_TRAITS:
+                self.report(
+                    f"السمة '{name}' للأنواع المدمجة وحدها ولا يحققها نوع المبرمج", node, length=len(name),
+                    hint="'عددي' تصف الأعداد العشرة؛ عرّف سمتك إن أردت حساباً على نوعك.")
+                continue
+            have.add(name)
+            # السمة تطلب سمة: التحقيق يضمّها (design-generics 5.7، س6)
+            for required in trait["requires"]:
+                have.add(required)
+        self.pending_impls.append((t, tuple(traits), node, declared_here))
+
+    def trait_methods_needed(self, traits):
+        """كل تواقيع السمات المطلوبة ومعها ما تضمّه، بلا تكرار."""
+        out, seen = [], set()
+        stack = list(traits)
+        while stack:
+            name = stack.pop(0)
+            trait = lang_types.TRAITS.get(name)
+            if trait is None or name in seen:
+                continue
+            seen.add(name)
+            stack.extend(trait["requires"])
+            for m in trait["methods"]:
+                out.append((name, m))
+        return out
+
     # ------------------------------------------- الهياكل والتعدادات المعمَّمة (0.16.0)
 
     def register_generic_template(self, node, name, type_params, registry, what, dup_fmt):
@@ -3348,7 +3538,9 @@ class SemanticAnalyzer:
                             hint=f"حقول هيكل_سي تُكتب بأنواعها:  {field.name} عدد32", length=len(field.name))
             elif node.c_layout and ftype not in (None, UNKNOWN):
                 self.check_c_field(name, field, ftype)
-        self.finish_struct_type(name, sdef)
+        struct_type = self.finish_struct_type(name, sdef)
+        if node.implements:
+            self.register_impl(struct_type or ("struct", name), node.implements, node, declared_here=True)
         return None
 
     def is_c_type(self, t):
@@ -3752,6 +3944,8 @@ class SemanticAnalyzer:
             lang_types.ENUM_INFO[node.name]["payloads"] = resolved_payloads
         else:
             lang_types.ENUM_INFO[node.name]["payloads"] = [[] for _ in node.members]
+        if node.implements:
+            self.register_impl(("enum", node.name), node.implements, node, declared_here=True)
         return None
 
     def visit_GetFieldNode(self, node):
@@ -4694,6 +4888,8 @@ class SemanticAnalyzer:
             return UNKNOWN if isinstance(ret_spec, tuple) and not is_optional(ret_spec) else ret_spec
 
         key = tuple(resolved)
+        # القيد على معامل النوع (0.17.0): النوع الملموس في هذا الاستدعاء يحقق سمات القيد، وإلا خطأ بموضعه
+        self.check_type_constraints(info, resolved, node, name)
         # الشجرة المنوَّعة: نسخة الدالة التي يستدعيها هذا الموضع (أنواع معاملاتها بعد التحويل)
         node.sem_instance = key
         self.instantiate(info, key, node)
@@ -4712,6 +4908,31 @@ class SemanticAnalyzer:
                 )
             return UNKNOWN
         return concrete
+
+    def check_type_constraints(self, info, param_types, node, name):
+        """
+        القيد `[ن يحقق قابل_للمقارنة]`: النوع الذي حلّ محل ن في هذا الاستدعاء يحقق السمة، وإلا
+        الخطأ عند الاستدعاء بسلسلته (design-generics 10، المثال 2).
+        """
+        constraints = getattr(info["node"], "type_constraints", None)
+        if not constraints:
+            return
+        bindings = {}
+        for spec, actual in zip(info["param_specs"], param_types):
+            unify_type_params(spec, actual, bindings)
+        for param, traits in constraints.items():
+            actual = bindings.get(param)
+            if actual is None or actual == UNKNOWN:
+                continue
+            missing = lang_types.missing_traits(actual, traits)
+            if not missing:
+                continue
+            shown = type_to_arabic(actual)
+            written = type_to_source(actual) or shown
+            self.raise_error(
+                f"'{written}' لا يحقق '{missing[0]}' التي تطلبها '{name}'", node, length=len(name),
+                hint=f"أعلن التحقيق في تعريف النوع:  هيكل {written} يحقق {missing[0]}:  "
+                     f"ثم عرّف دوال السمة، أو اتركها تُشتق بترتيب الحقول.")
 
     def instance_return_type(self, info, param_types, node):
         """
@@ -5002,8 +5223,66 @@ class SemanticAnalyzer:
 
     # --------------------------------------------------------------- الختام
 
+    def verify_impls(self):
+        """
+        لكل تحقيق معلن: إما دالة مكتوبة بتوقيع السمة، أو اشتقاق تلقائي حقلاً حقلاً (design-generics 5.5).
+        يُعلَّق ما يُشتق على جدول الاشتقاق ليولّده المولّد.
+        """
+        for t, traits, node, _declared in self.pending_impls:
+            type_name = type_to_arabic(t)
+            # ما يُكتب في المصدر: «نقطة» لا «هيكل نقطة»
+            written = type_to_source(t) or type_name
+            for trait_name, (m_name, m_params, m_ret) in self.trait_methods_needed(traits):
+                if self.impl_function_exists(m_name, t, len(m_params)):
+                    continue
+                reason = self.can_derive(m_name, t)
+                if reason is None:
+                    self.derived.setdefault(lang_types.type_key(t), set()).add(m_name)
+                    continue
+                self.report(
+                    f"'{type_name}' يعلن '{trait_name}' ولا دالة '{m_name}' له ولا تُشتق: {reason}", node,
+                    hint=f"اكتب الدالة:  داله {m_name}("
+                         + ", ".join(f"{p} {written if str(ty) == 'ن' else ty}" for p, ty in m_params)
+                         + f") {m_ret}",
+                    length=len(type_name))
+
+    def impl_function_exists(self, m_name, t, arity):
+        """هل في البرنامج دالة بهذا الاسم أول معاملها من النوع t (الاستدعاء الموحَّد: س.ف())؟"""
+        info = self.root_scope.lookup_function(m_name) or self.main_scope.lookup_function(m_name)
+        if info is None:
+            return False
+        specs = info.get("param_specs") or ()
+        return len(specs) == arity and bool(specs) and specs[0] == t
+
+    def can_derive(self, m_name, t):
+        """None إن كان الاشتقاق ممكناً، وإلا سبب المنع نصاً (design-generics 5.5)."""
+        if isinstance(t, tuple) and t[0] == "struct":
+            fields = self.current_scope.lookup_struct(t[1])
+            if fields is None:
+                return f"الهيكل '{t[1]}' غير معروف"
+            need = {"==": "قابل_للمساواة", "<": "قابل_للمقارنة",
+                    "تجزئة": "قابل_للتجزئة", "نص": "قابل_للطباعة"}.get(m_name)
+            if need is None:
+                return f"لا اشتقاق لـ'{m_name}'"
+            for field in fields["fields"]:
+                ft = field["type"]
+                if ft in (None, UNKNOWN):
+                    return f"نوع الحقل '{field['name']}' غير معروف"
+                if not lang_types.implements(ft, need):
+                    return f"الحقل '{field['name']}' من النوع '{type_to_arabic(ft)}' لا يحقق '{need}'"
+            return None
+        if lang_types.is_enum(t):
+            # التعداد الموسوم: == يُشتق بالوسم ثم الحمولة (0.17.0)؛ وبلا حمولة بالوسم وحده
+            if m_name in ("==", "نص"):
+                return None
+            if m_name == "تجزئة":
+                return None
+            return f"لا اشتقاق لـ'{m_name}' للتعداد"
+        return f"'{type_to_arabic(t)}' لا يُشتق له"
+
     def finalize(self):
         """يفحص الدوال التي لم تُستدعَ أبداً بأنواعها المعلنة؛ أخطاؤها تصبح تحذيرات."""
+        self.verify_impls()
         for name, sdef in self.struct_defs:
             if sdef["type"] is not None:
                 continue

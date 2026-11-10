@@ -21,8 +21,9 @@ LEVELS = {
     "E0472": {"severity": "error", "strict_promotes": False},
 }
 
-# الدرجة (2) --strict-memory: مؤجلة إلى 0.16 (قرار المالك 5)؛ لا خيار لها في 0.13.0
-STRICT_MEMORY = None
+# الدرجة (2) --strict-memory (0.17.0، قرار المالك 5): كل حجز يلزمه تحرير مثبت في وحدته، فدرجات
+# «لا دليل على التحرير» تصير أخطاء. اختيارية لبرنامج المستخدم، وافتراضية للمكتبة القياسية وحدها.
+STRICT_MEMORY = ("E0471", "E0473")
 
 # الدرجة (3) --debug-mem=fail: رمز خروج البرنامج إن بقيت كتل عند الخروج (قرار المالك 9)
 DEBUG_MEM_FAIL_EXIT = 4
@@ -34,3 +35,8 @@ def severity(message_id):
 
 def strict_promotes(message_id):
     return LEVELS[message_id]["strict_promotes"]
+
+
+def strict_memory_promotes(message_id):
+    """هل يرفع --strict-memory هذه الدرجة إلى خطأ؟ (الدرجة 2: التحرير مثبت أو لا يُقبل)"""
+    return message_id in (STRICT_MEMORY or ())

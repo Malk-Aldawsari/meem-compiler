@@ -1155,6 +1155,12 @@ class CodeGenerator:
             val = self.builder.load(val)
         self.builder.store(val, ptr)
 
+    def load_typed(self, ptr, vtype):
+        """قراءة خام مقابلة لـ store_typed: الهياكل والمصفوفات قيمتها موضعها، وغيرها يُحمَّل."""
+        if self.is_aggregate(vtype):
+            return ptr
+        return self.builder.load(ptr)
+
     # ---------------------------------------------------------------- ملكية القيم المُدارة
     # دوال وقت التشغيل التي تخص العدّ المرجعي وحده (runtime_lib)؛ لا يطلبها شيء منذ الخطوة 4 من ترحيل 0.7.0
     RC_RUNTIME = frozenset({"rc_alloc", "rc_report_sites", "str_retain", "str_release", "str_free", "box_retain",
@@ -1956,6 +1962,9 @@ class CodeGenerator:
         key = self.coerce(key, key_type, key_t, node)
         if key_t == "str":
             self.require_str(key, node)         # فحص لاشيء؛ القاموس يأخذ قيمة النص نفسها
+        # مفتاح من نوع المبرمج (0.17.0): دوال القاموس تأخذ قيمة المفتاح، والهياكل قيمتها موضعها
+        if self.is_aggregate(key_t):
+            key = self.builder.load(key)
         return key
 
     def dict_lookup_slot(self, hdr, dict_type, key, key_type, node):
@@ -1977,9 +1986,13 @@ class CodeGenerator:
                                        lambda: [self.wide_int(key, key_t)[0]])
         elif key_t == "char":
             self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", [self.get_char_str_ptr(key)])
-        elif isinstance(key_t, tuple) and key_t[0] == "enum":
+        elif isinstance(key_t, tuple) and key_t[0] == "enum" and not lang_types.is_tagged_union(key_t[1]):
             self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس",
                                        lambda: [self.builder.call(self.enum_name_fn(key_t[1]), [key])])
+        elif self.is_aggregate(key_t) or (isinstance(key_t, tuple) and key_t[0] == "enum"):
+            # مفتاح من نوع المبرمج (0.17.0): لا طباعة لقيمته في رسالة الخطأ، فنوعه يكفي للتشخيص
+            self.emit_runtime_error_if(
+                missing, node, f"مفتاح من النوع '{type_to_arabic(key_t)}' غير موجود في القاموس", [])
         else:
             self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", [self.get_bool_str_ptr(key)])
 
@@ -2089,6 +2102,10 @@ class CodeGenerator:
 
     def apply_bin_op(self, left_val, left_type, right_val, right_type, op, node=None):
         b = self.builder
+        # عامل على نوع يحقق سمته (0.17.0): المحلل علّق ما يناديه، أو أنه مشتق فيُبنى حقلاً حقلاً
+        trait_op = getattr(node, "sem_trait_op", None) if node is not None else None
+        if trait_op is not None:
+            return self.emit_trait_op(trait_op, left_val, right_val, left_type, node)
         if (left_type == "none" or right_type == "none") and op in ("==", "!="):
             return self.none_compare(left_val, left_type, right_val, right_type, op)
 
@@ -2625,6 +2642,75 @@ class CodeGenerator:
             self.builder.store(call_res, tmp)
             return tmp, ret_type
         return call_res, ret_type
+
+    def emit_trait_op(self, trait_op, left_val, right_val, t, node):
+        """
+        عامل سمة (0.17.0): '==' و'<' دالةً مكتوبة أو مشتقة، و'!=' و'>' و'<=' و'>=' تُبنى منهما:
+            ا > ب  ≡  ب < ا        ا <= ب ≡ !(ب < ا)      ا >= ب ≡ !(ا < ب)      ا != ب ≡ !(ا == ب)
+        """
+        op, method, _t, written, swap = trait_op
+        b = self.builder
+        a, c = (right_val, left_val) if swap else (left_val, right_val)
+        if written is None:
+            base = self.emit_derived_compare(method, a, c, t, node)
+        else:
+            fn, _ret = self.function_instance(written, [t, t], "bool", node)
+            base = b.call(fn, [self.pass_arg(a, t), self.pass_arg(c, t)], name="trait_op")
+        if op in ("!=", "<="):
+            return b.not_(base, name="trait_not"), "bool"
+        if op == ">=":
+            # ا >= ب ≡ !(ا < ب): بُنيت base على (ا, ب) بلا تبديل
+            return b.not_(base, name="trait_not"), "bool"
+        return base, "bool"
+
+    def pass_arg(self, val, t):
+        """قيمة تُمرَّر إلى دالة: الهياكل والحاويات كما يمرّرها الاستدعاء العادي."""
+        return val
+
+    def emit_derived_compare(self, method, left_val, right_val, t, node):
+        """'==' أو '<' مشتقة: حقلاً حقلاً للهيكل، وبالوسم ثم الحمولة للتعداد الموسوم."""
+        b = self.builder
+        if lang_types.is_enum(t):
+            name = t[1]
+            if not lang_types.is_tagged_union(name):
+                return b.icmp_unsigned("==" if method == "==" else "<", left_val, right_val, name="enum_cmp")
+            # الاتحاد الموسوم: الوسم أولاً، ثم بايتات الحمولة (نسخة واحدة بحجم ثابت)
+            lt = b.load(b.gep(left_val, [I32(0), I32(0)]))
+            rt = b.load(b.gep(right_val, [I32(0), I32(0)]))
+            if method == "<":
+                return b.icmp_signed("<", lt, rt, name="tu_lt")
+            same_tag = b.icmp_unsigned("==", lt, rt, name="tu_tag_eq")
+            size = self.tagged_union_payload_size(name)
+            cmp = self.memcmp_bytes(b.gep(left_val, [I32(0), I32(1)]), b.gep(right_val, [I32(0), I32(1)]), size)
+            return b.and_(same_tag, cmp, name="tu_eq")
+        names, types = self.struct_layout(t)
+        result = None
+        for idx, ftype in enumerate(types):
+            lv = self.load_typed(b.gep(left_val, [I32(0), I32(idx)]), ftype)
+            rv = self.load_typed(b.gep(right_val, [I32(0), I32(idx)]), ftype)
+            part, _ = self.apply_bin_op(lv, ftype, rv, ftype, "==" if method == "==" else "<", None)
+            b = self.builder
+            result = part if result is None else b.and_(result, part, name="derived_and")
+        if result is None:
+            return ir.Constant(ir.IntType(1), 1 if method == "==" else 0)
+        return result
+
+    def memcmp_bytes(self, left_ptr, right_ptr, size):
+        """هل البايتات المتساوية العدد متطابقة؟ (مقارنة بايتاً بايتاً، للأحجام الصغيرة الثابتة)."""
+        b = self.builder
+        lp = b.bitcast(left_ptr, ir.IntType(8).as_pointer())
+        rp = b.bitcast(right_ptr, ir.IntType(8).as_pointer())
+        result = ir.Constant(ir.IntType(1), 1)
+        for i in range(size):
+            lv = b.load(b.gep(lp, [I32(i)]))
+            rv = b.load(b.gep(rp, [I32(i)]))
+            result = b.and_(result, b.icmp_unsigned("==", lv, rv), name="byte_eq")
+        return result
+
+    def tagged_union_payload_size(self, name):
+        """عدد بايتات الحمولة في نوع LLVM للتعداد الموسوم."""
+        tu_type = get_llvm_type(("enum", name))
+        return tu_type.elements[1].count
 
     def function_instance(self, func_name, arg_types, ret_type_info, node=None):
         """نسخة الدالة لهذه الأنواع (تُولَّد عند أول طلب): (دالة LLVM، نوع ما ترجعه)."""
@@ -3573,6 +3659,9 @@ class CodeGenerator:
             b = self.builder
             tag_ptr = b.gep(tu_ptr, [I32(0), I32(0)])
             b.store(I64(member_idx), tag_ptr)
+            # تصفير الحمولة قبل ملء حقولها: بايتات الحشو تصير محدَّدة، فمقارنة '==' المشتقة سليمة
+            # (0.17.0) ولا تتبع ما تركه المكدس. العضو بلا حمولة يُصفَّر أصلاً في مساره.
+            b.store(ir.Constant(tu_type.elements[1], None), b.gep(tu_ptr, [I32(0), I32(1)]))
             payload = lang_types.member_payload(enum_nm, member_idx)
             if payload:
                 field_llvm_types = [get_llvm_type(ft) for _fn, ft in payload]

@@ -131,6 +131,12 @@ OPTIONS = (
      "description": "محتوى الملف المستورَد «مسار» يُقرأ من «ملف» (نسخة لم تُحفظ بعد)"},
     {"name": "--strict", "value": None, "scope": "run", "since": None,
      "description": "كل تحذير خطأ يمنع التنفيذ (عدا التحذيرات الاستشارية)"},
+    {"name": "--warn-unproven", "value": None, "scope": "run", "since": "0.17.0",
+     "description": "يعرض ما لا يثبته المجمّع (لا دليل على تحرير، وقد يُستخدم قبل إسناد، وعدد نسخ المعمَّم): "
+                    "خارج الوضع الافتراضي بقرار المالك (my_compiler/warning_policy.py)"},
+    {"name": "--strict-memory", "value": None, "scope": "run", "since": "0.17.0",
+     "description": "درجة الذاكرة الثانية: كل حجز يلزمه تحرير مثبت في الوحدة نفسها. افتراضي للمكتبة القياسية "
+                    "وحدها، واختياري لبرنامج المستخدم"},
     {"name": "--debug-mem", "value": "fail", "optional": True, "scope": "run", "since": None,
      "description": "الكاشف وتقرير بما لم يُحرَّر عند النهاية (الكاشف وحده افتراضي في التشغيل المباشر منذ 0.10.0)؛ "
                     "و--debug-mem=fail (منذ 0.13.0): ما بقي عند الخروج يُفشل التشغيل برمز 4"},
@@ -542,6 +548,8 @@ def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, ov
         analyzer.allow_unsafe = allow_unsafe
         analyzer.no_default_flag = no_default
         analyzer.allow_system = allow_system
+        analyzer.warn_unproven = warn_unproven
+        analyzer.strict_memory = strict_memory
         errors, warnings = analyzer.analyze_program(program)
     except CompilationFailed as e:
         errors, warnings = e.errors, e.warnings
@@ -691,6 +699,8 @@ def run():
     no_default = "--no-default-allocator" in args
     as_json = "--json" in args
     strict = "--strict" in args
+    warn_unproven = "--warn-unproven" in args
+    strict_memory = "--strict-memory" in args
 
     if "--help" in args:
         print(HELP)
@@ -796,6 +806,8 @@ def run():
         analyzer.allow_unsafe = allow_unsafe
         analyzer.no_default_flag = no_default
         analyzer.allow_system = allow_system
+        analyzer.warn_unproven = warn_unproven
+        analyzer.strict_memory = strict_memory
         # التشغيل يفحص الملف الرئيسي كاملاً والمستدعى فقط من الوحدات المستوردة؛ --check يفحص كل شيء
         analyzer.check_unused_in_imports = False
         errors, warnings = analyzer.analyze_program(program)
