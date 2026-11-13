@@ -274,6 +274,18 @@ class SemanticAnalyzer:
         self.warnings.append(warning)
         return True
 
+    def warn_advisory(self, message, node, hint=None, length=None, extra_hint=None):
+        """
+        تحذير استشاري (لا يصير خطأ مع --strict). يمرّ بسياسة التحذيرات كغيره، فقد تُسقطه أو ترفعه
+        خطأً؛ ولا يُلمس warnings[-1] إلا إن بقي تحذيراً فعلاً.
+        """
+        if not self.warn(message, node, hint=hint, length=length):
+            return False
+        self.warnings[-1].advisory = True
+        if extra_hint:
+            self.warnings[-1].hint = (self.warnings[-1].hint or "") + extra_hint
+        return True
+
     def removed_form(self, message, node, hint, length=None):
         """صيغة أُزيلت في 0.8.0 (كانت مهجورة بتحذير): خطأ ترجمة لا يوقف الفحص، و--fix يكتب البديل (self.fixes)."""
         error = self.make_error(message, node, hint + " (أو شغّل --fix فيكتبها عنك)", length)
@@ -2059,13 +2071,12 @@ class SemanticAnalyzer:
         if defined_at is None or defined_at >= self.current_func["node"].line:
             return
         name = node.var_name
-        self.warn(
+        self.warn_advisory(
             f"هذا الإسناد يُنشئ متغيراً محلياً يحجب المتغير العام '{name}'", node,
             hint=f"إن قصدت تعديل العام فأضف «عام {name}» في أول الدالة؛ "
                  "وإن قصدت متغيراً محلياً فاختر له اسماً آخر.",
             length=len(name),
         )
-        self.warnings[-1].advisory = True
 
     # ------------------------------------------------------------- الفهرسة
 
@@ -2910,9 +2921,11 @@ class SemanticAnalyzer:
                 self.report(f"'حالات' على خطأ '{desc}' لا تذكر: " + "، ".join(missing), node, length=len("حالات"),
                             hint="أضف  " + "  و".join(f"حاله خطأ.{m}:" for m in missing[:3]) + "  أو  حاله _:")
             elif default and not missing:
-                self.warn(f"'حاله _' لا تصلها قيمة: كل أخطاء '{desc}' مذكورة", next(c for c in node.cases if c.is_default),
-                          hint="احذفها، أو أبقها إن أردت ما قد يُضاف إلى الدالة لاحقاً.", length=len("حاله"))
-                self.warnings[-1].advisory = True       # لا يصير خطأ مع --strict: حماية مما يُضاف لاحقاً
+                # لا يصير خطأ مع --strict: حماية مما يُضاف لاحقاً
+                self.warn_advisory(f"'حاله _' لا تصلها قيمة: كل أخطاء '{desc}' مذكورة",
+                                   next(c for c in node.cases if c.is_default),
+                                   hint="احذفها، أو أبقها إن أردت ما قد يُضاف إلى الدالة لاحقاً.",
+                                   length=len("حاله"))
             self.demote_unused(errors_before, unused)
 
     def demote_unused(self, errors_before, unused):
@@ -4736,14 +4749,14 @@ class SemanticAnalyzer:
             )
         else:
             verb = "تحجب" if what == "الدالة" else "يحجب"
-            self.warn(
+            advisory = getattr(builtin, "shadow_advisory", False)
+            # مدمجة أُضيفت بعد 0.7.0: برنامج كان صحيحاً مع --strict يبقى صحيحاً (التحذير استشاري)
+            emit = self.warn_advisory if advisory else self.warn
+            emit(
                 f"{what} '{name}' {verb} الدالة المدمجة بالاسم نفسه", node,
-                hint=f"بعد هذا التعريف لن تكون الدالة المدمجة '{name}' متاحة.",
+                hint=f"بعد هذا التعريف لن تكون الدالة المدمجة '{name}' متاحة."
+                     + (" (تحذير استشاري مع --strict: المدمجة أحدث من برنامجك، ولا يمنع التنفيذ.)" if advisory else ""),
             )
-            if getattr(builtin, "shadow_advisory", False):
-                # مدمجة أُضيفت بعد 0.7.0: برنامج كان صحيحاً مع --strict يبقى صحيحاً (التحذير استشاري)
-                self.warnings[-1].advisory = True
-                self.warnings[-1].hint += " (تحذير استشاري مع --strict: المدمجة أحدث من برنامجك، ولا يمنع التنفيذ.)"
 
     def analyze_builtin(self, node, in_loop_header=False):
         """فحص موحّد لاستدعاء دالة مدمجة: عدد الوسائط ثم أنواعها (حسب الجدول)."""
@@ -4761,11 +4774,10 @@ class SemanticAnalyzer:
         # --no-unsafe يمنع «خطر» وحدها: جديد وحرر ومحتوى عمليات عادية بالمخصص (docs/manual-memory.md، القسم 3)
         if builtin.special in ("new", "deref", "free") and not self.in_std_module():
             if self.advise_manual:
-                self.warn(
+                self.warn_advisory(
                     f"'{name}' ذاكرة يدوية: التحرير المزدوج والاستعمال بعد التحرير لا يُكشفان إلا مع --debug-mem", node,
                     hint="تحذير استشاري مع --strict: لا يمنع التنفيذ.", length=len(name),
                 )
-                self.warnings[-1].advisory = True
 
         count = len(node.args)
         if builtin.takes_allocator and arg_types and arg_types[-1] == "allocator":
