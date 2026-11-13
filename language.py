@@ -55,7 +55,9 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.15.0: الاتحاد الموسوم (تعداد بحمولة)، والدوال المعمَّمة
             "tagged-union", "generic-functions",
             # 0.16.0: الهياكل والتعدادات المعمَّمة، ومعاملات النوع الصريحة عند البناء
-            "generic-types", "explicit-type-arguments")
+            "generic-types", "explicit-type-arguments",
+            # 0.17.0: السمات والقيود والاشتقاق، ومكتبة المجموعات بميم، وخيارا التحذيرات والذاكرة
+            "traits", "collections-library", "warn-unproven", "strict-memory")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في

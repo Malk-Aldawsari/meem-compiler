@@ -63,24 +63,34 @@ class ToolTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_strict_turns_warnings_into_errors(self):
-        # البرنامج بالصيغ القديمة لا يُترجم منذ 0.8.0 (أخطاء)؛ والمصحَّح فيه تحذير واحد: الحقل بلا نوع ليس منه بعد
+        """
+        منذ 0.17.0 لا تحذير في الوضع الافتراضي (warning_policy): المؤكد خطأ، وما لا يثبته المجمّع
+        خلف --warn-unproven. فدور --strict صار رفع ما يعرضه ذلك الخيار.
+        """
         fixed = self.path.replace(".م", "_مصحح.م")
         self.assertEqual(run(self.path, "--fix")[0], 0)
         with open(fixed, "a", encoding="utf-8") as f:
-            f.write("س = 1\nس + 1\n")                 # تحذير غير استشاري: تعبير لا يؤدي عملاً
+            f.write("اذا خطاء:\n    ق_ = 1\nاطبع(ق_)\n")       # E0268: غير مثبت، فلا يظهر افتراضياً
+        # الوضع الافتراضي: البرنامج يعمل بلا تحذير
         code, out, err = run(fixed)
         self.assertEqual(code, 0)
-        self.assertIn("[تحذير دلالي", err)
+        self.assertNotIn("[تحذير", err)
         self.assertIn("[4, 5, 6][1][]{}", out)
 
-        code, out, err = run(fixed, "--strict")
+        # بالخيار: تحذير ولا يمنع التنفيذ
+        code, out, err = run(fixed, "--warn-unproven")
+        self.assertEqual(code, 0)
+        self.assertIn("[تحذير دلالي E0268", err)
+
+        # ومعه --strict: خطأ يمنع التنفيذ
+        code, out, err = run(fixed, "--warn-unproven", "--strict")
         self.assertEqual(code, 2)                       # لم يُنفَّذ شيء
         self.assertEqual(out, "")                       # ناتج البرنامج نفسه لا يظهر، والخطأ على stderr
         self.assertIn("[خطأ دلالي", err)
         self.assertIn("--strict", err)
         self.assertNotIn("[تحذير", err)
 
-        code, out, _ = run(fixed, "--check", "--json", "--strict")
+        code, out, _ = run(fixed, "--check", "--json", "--strict", "--warn-unproven")
         self.assertEqual(code, 2)
         self.assertIn('"warnings": 0', out)
 

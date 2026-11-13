@@ -3004,6 +3004,26 @@ class SemanticAnalyzer:
             return True
         return False
 
+    def check_constraints_declared(self, node):
+        """
+        القيد يُفحص عند التعريف (design-generics 5.1، س3): السمة معرَّفة، ولا تُكتب على اسم ليس
+        معامل نوع، ولا سمة للمدمجة وحدها. وفحص الجسم نفسه يقع عند النسخ (10، المثال 1).
+        """
+        constraints = getattr(node, "type_constraints", None) or {}
+        params = set(getattr(node, "type_params", ()) or ())
+        for param, traits in constraints.items():
+            if param not in params:
+                self.report(f"'{param}' ليس معامل نوع في '{self.definition_name(node)}'", node,
+                            length=len(param))
+            for name in traits:
+                if name not in lang_types.TRAITS:
+                    self.report(f"السمة '{name}' غير معرَّفة", node, length=len(name),
+                                hint=did_you_mean(name, list(lang_types.TRAITS)))
+
+    @staticmethod
+    def definition_name(node):
+        return getattr(node, "name", None) or getattr(node, "struct_name", "")
+
     def visit_TraitDefNode(self, node):
         """سمة اسم[ن]: تواقيع بلا جسم. التسجيل سبق التحليل؛ هنا الفحص."""
         if self.current_func is not None:
@@ -3114,6 +3134,7 @@ class SemanticAnalyzer:
                 self.raise_error(
                     f"معامل النوع '{param}' في {what} '{name}' باسم نوع مدمج", node,
                     hint="سمّ معاملات النوع بحرف أو اسم ليس نوعاً مدمجاً (العرف: ن، م، ق).", length=len(param))
+        self.check_constraints_declared(node)
         registry[name] = {"type_params": list(type_params), "node": node,
                           "module": self.module.key if self.module is not None else None}
         return None
@@ -4032,6 +4053,7 @@ class SemanticAnalyzer:
 
         self.current_type_params = set(node.type_params)
         self.type_param_bindings = {}
+        self.check_constraints_declared(node)
         param_specs = []
         seen = []
         for pname, ptype in node.params:

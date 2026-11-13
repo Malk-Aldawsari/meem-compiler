@@ -536,7 +536,8 @@ def read_source(source_file, as_json=False):
 
 
 def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, overlays=None,
-                 allow_unsafe=True, no_default=False, allow_system=True, from_stdin=False):
+                 allow_unsafe=True, no_default=False, allow_system=True, from_stdin=False,
+                 warn_unproven=False, strict_memory=False):
     """--check: يحلل الكود دون توليد كود أو تنفيذ، ويرجع رمز الخروج."""
     errors, warnings = [], []
     imports, files = [], []
@@ -775,7 +776,8 @@ def run():
         # بايتات لا نص: مدخل ليس UTF-8 خطأ نظيف لا انهيار (decode_source)
         code_text = decode_source(sys.stdin.buffer.read(), name, as_json)
         sys.exit(check_source(code_text, name, as_json, strict, allow_ffi, overlays, allow_unsafe, no_default,
-                                  allow_system, from_stdin=True))
+                                  allow_system, from_stdin=True, warn_unproven=warn_unproven,
+                                  strict_memory=strict_memory))
 
     if not positional:
         print(USAGE, file=sys.stderr)
@@ -794,7 +796,8 @@ def run():
 
     if "--check" in args:
         sys.exit(check_source(code_text, source_file, as_json, strict, allow_ffi, overlays, allow_unsafe,
-                                  no_default, allow_system))
+                                  no_default, allow_system, warn_unproven=warn_unproven,
+                                  strict_memory=strict_memory))
 
     try:
         # 1 + 2. التحليل اللفظي والنحوي للملف وكل ما يستورده، وحلّ الأسماء بين الوحدات
