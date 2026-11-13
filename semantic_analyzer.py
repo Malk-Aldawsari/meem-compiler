@@ -4280,20 +4280,33 @@ class SemanticAnalyzer:
                     return True
         return False
 
-    @staticmethod
-    def covers_enum(switch):
-        """هل أنماط حالات كلها لون.عضو لتعداد واحد، وتذكر كل أعضائه؟ (يُعرف من النص قبل التحليل)"""
+    def covers_enum(self, switch):
+        """
+        هل أنماط حالات كلها لتعداد واحد وتذكر كل أعضائه؟ (يُعرف من النص قبل التحليل)
+        يقبل الشكلين: «لون.عضو» بلا حمولة، و«تعداد.عضو(ربط)» للاتحاد الموسوم (0.15.0)؛ وللمعمَّم
+        يُقرأ اسم القالب فأعضاؤه هي أعضاء كل نسخه (0.17.0).
+        """
         names, members = set(), set()
         for case in switch.cases:
             for p in case.patterns:
-                if not (isinstance(p, GetFieldNode) and isinstance(p.obj_expr, VarNode)):
+                if isinstance(p, TaggedUnionPatternNode):
+                    names.add(p.enum_name)
+                    members.add(p.member_name)
+                elif isinstance(p, GetFieldNode) and isinstance(p.obj_expr, VarNode):
+                    names.add(p.obj_expr.name)
+                    members.add(p.field_name)
+                else:
                     return False
-                names.add(p.obj_expr.name)
-                members.add(p.field_name)
         if len(names) != 1:
             return False
         enum = names.pop()
-        return enum in lang_types.ENUMS and members >= set(lang_types.ENUMS[enum])
+        all_members = lang_types.ENUMS.get(enum)
+        if all_members is None:
+            template = self.generic_enum_templates.get(enum)
+            if template is None:
+                return False
+            all_members = [m for m, _line, _col in template["node"].members]
+        return members >= set(all_members)
 
     def visit_DeferNode(self, node):
         """
@@ -4794,14 +4807,13 @@ class SemanticAnalyzer:
             )
         else:
             verb = "تحجب" if what == "الدالة" else "يحجب"
-            advisory = getattr(builtin, "shadow_advisory", False)
             # مدمجة أُضيفت بعد 0.7.0: برنامج كان صحيحاً مع --strict يبقى صحيحاً (التحذير استشاري)
-            emit = self.warn_advisory if advisory else self.warn
-            emit(
-                f"{what} '{name}' {verb} الدالة المدمجة بالاسم نفسه", node,
-                hint=f"بعد هذا التعريف لن تكون الدالة المدمجة '{name}' متاحة."
-                     + (" (تحذير استشاري مع --strict: المدمجة أحدث من برنامجك، ولا يمنع التنفيذ.)" if advisory else ""),
-            )
+            advisory = getattr(builtin, "shadow_advisory", False)
+            hint = f"بعد هذا التعريف لن تكون الدالة المدمجة '{name}' متاحة."
+            if advisory:
+                hint += " (تحذير استشاري مع --strict: المدمجة أحدث من برنامجك، ولا يمنع التنفيذ.)"
+            if self.warn(f"{what} '{name}' {verb} الدالة المدمجة بالاسم نفسه", node, hint=hint) and advisory:
+                self.warnings[-1].advisory = True
 
     def analyze_builtin(self, node, in_loop_header=False):
         """فحص موحّد لاستدعاء دالة مدمجة: عدد الوسائط ثم أنواعها (حسب الجدول)."""

@@ -66,37 +66,13 @@
    "topic": "errors",
    "tags": [],
    "flags": [],
-   "stdout": "0\n",
-   "stderr": "\n[تحذير دلالي E0268] سطر 3:6 - المتغير 'س' قد يُستخدم هنا قبل إسناد قيمة له\n   3 | اطبع(س)\n     |      ^\n  تلميح: أسند له قيمة ابتدائية قبل الشرط أو الحلقة التي تعرّفه؛ إن لم يُنفَّذ ذلك المسار فقيمته صفر أو فارغة.\n",
-   "exit": 0,
-   "version": "0.16.0"
-  },
-  {
-   "path": "docs/handbook/errors/catalog.md#7",
-   "title": "فهرس رسائل الأخطاء والتحذيرات",
-   "topic": "errors",
-   "tags": [
-    "داله"
-   ],
-   "flags": [],
-   "stdout": "س\n",
-   "stderr": "\n[تحذير دلالي E0276] سطر 5:1 - الدالة 'دمج' تحجب الدالة المدمجة بالاسم نفسه\n   5 | داله دمج(ا نص) نص:\n     | ^\n  تلميح: بعد هذا التعريف لن تكون الدالة المدمجة 'دمج' متاحة.\n",
-   "exit": 0,
-   "version": "0.16.0"
-  },
-  {
-   "path": "docs/handbook/errors/catalog.md#8",
-   "title": "فهرس رسائل الأخطاء والتحذيرات",
-   "topic": "errors",
-   "tags": [],
-   "flags": [],
    "stdout": "",
    "stderr": "[خطأ تشغيل E0353] سطر 1:5 - خطأ لم يُعالَج: صيغة_خاطئة: «ليس عدداً» ليس عدداً\n  نشأ في: سطر 1\n  ن = جرّب حلل(\"ليس عدداً\", عدد64)\n",
    "exit": 3,
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#9",
+   "path": "docs/handbook/errors/catalog.md#7",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -109,7 +85,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#10",
+   "path": "docs/handbook/errors/catalog.md#8",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -120,7 +96,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#11",
+   "path": "docs/handbook/errors/catalog.md#9",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -131,7 +107,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#12",
+   "path": "docs/handbook/errors/catalog.md#10",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -144,7 +120,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#13",
+   "path": "docs/handbook/errors/catalog.md#11",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -157,18 +133,18 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#14",
+   "path": "docs/handbook/errors/catalog.md#12",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
    "flags": [],
-   "stdout": "1\n",
-   "stderr": "\n[تحذير دلالي E0274] سطر 2:3 - هذا التعبير لا يؤدي أي عمل كجملة مستقلة\n   2 | س + 1\n     |   ^\n  تلميح: استخدم اطبع(...) لعرض القيمة، أو أسندها إلى متغير.\n",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي E0274] سطر 2:3 - هذا التعبير لا يؤدي أي عمل كجملة مستقلة\n   2 | س + 1\n     |   ^\n  تلميح: استخدم اطبع(...) لعرض القيمة، أو أسندها إلى متغير.\n",
+   "exit": 2,
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#15",
+   "path": "docs/handbook/errors/catalog.md#13",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -182,7 +158,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#16",
+   "path": "docs/handbook/errors/catalog.md#14",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -196,7 +172,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#17",
+   "path": "docs/handbook/errors/catalog.md#15",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -210,7 +186,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#18",
+   "path": "docs/handbook/errors/catalog.md#16",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -224,7 +200,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#19",
+   "path": "docs/handbook/errors/catalog.md#17",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -237,7 +213,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#20",
+   "path": "docs/handbook/errors/catalog.md#18",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -248,20 +224,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#21",
-   "title": "فهرس رسائل الأخطاء والتحذيرات",
-   "topic": "errors",
-   "tags": [
-    "داله"
-   ],
-   "flags": [],
-   "stdout": "0\n",
-   "stderr": "\n[تحذير دلالي E0273] سطر 3:5 - هذا الإسناد يُنشئ متغيراً محلياً يحجب المتغير العام 'عداد'\n   3 |     عداد = 5\n     |     ^~~~\n  تلميح: إن قصدت تعديل العام فأضف «عام عداد» في أول الدالة؛ وإن قصدت متغيراً محلياً فاختر له اسماً آخر.\n",
-   "exit": 0,
-   "version": "0.16.0"
-  },
-  {
-   "path": "docs/handbook/errors/catalog.md#22",
+   "path": "docs/handbook/errors/catalog.md#19",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -274,7 +237,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#23",
+   "path": "docs/handbook/errors/catalog.md#20",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -287,7 +250,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#24",
+   "path": "docs/handbook/errors/catalog.md#21",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -300,7 +263,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#25",
+   "path": "docs/handbook/errors/catalog.md#22",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -313,7 +276,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#26",
+   "path": "docs/handbook/errors/catalog.md#23",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -324,7 +287,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#27",
+   "path": "docs/handbook/errors/catalog.md#24",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -335,7 +298,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#28",
+   "path": "docs/handbook/errors/catalog.md#25",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -348,7 +311,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#29",
+   "path": "docs/handbook/errors/catalog.md#26",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -361,7 +324,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#30",
+   "path": "docs/handbook/errors/catalog.md#27",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -374,7 +337,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#31",
+   "path": "docs/handbook/errors/catalog.md#28",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -385,7 +348,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#32",
+   "path": "docs/handbook/errors/catalog.md#29",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -396,7 +359,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#33",
+   "path": "docs/handbook/errors/catalog.md#30",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -409,7 +372,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#34",
+   "path": "docs/handbook/errors/catalog.md#31",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -422,18 +385,18 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#35",
+   "path": "docs/handbook/errors/catalog.md#32",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
    "flags": [],
-   "stdout": "تم\n",
-   "stderr": "\n[تحذير دلالي E0272] سطر 1:1 - نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر\n   1 | جديد(5)\n     | ^~~~\n  تلميح: أسند المؤشر إلى متغير: م = جديد(...)\n",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[خطأ دلالي E0272] سطر 1:1 - نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر\n   1 | جديد(5)\n     | ^~~~\n  تلميح: أسند المؤشر إلى متغير: م = جديد(...)\n",
+   "exit": 2,
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#36",
+   "path": "docs/handbook/errors/catalog.md#33",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -444,7 +407,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#37",
+   "path": "docs/handbook/errors/catalog.md#34",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -457,7 +420,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#38",
+   "path": "docs/handbook/errors/catalog.md#35",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -468,7 +431,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#39",
+   "path": "docs/handbook/errors/catalog.md#36",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -481,7 +444,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#40",
+   "path": "docs/handbook/errors/catalog.md#37",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -492,7 +455,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#41",
+   "path": "docs/handbook/errors/catalog.md#38",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -503,7 +466,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#42",
+   "path": "docs/handbook/errors/catalog.md#39",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -514,7 +477,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#43",
+   "path": "docs/handbook/errors/catalog.md#40",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -527,7 +490,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#44",
+   "path": "docs/handbook/errors/catalog.md#41",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -538,18 +501,18 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#45",
+   "path": "docs/handbook/errors/catalog.md#42",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0146] سطر 4:15 - المقارنة '<' غير مدعومة للنوع 'لون'\n   4 | اطبع(لون.احمر < لون.اخضر)\n     |               ^\n",
+   "stderr": "\n[خطأ دلالي E0146] سطر 4:15 - المقارنة '<' غير مدعومة للنوع 'لون'\n   4 | اطبع(لون.احمر < لون.اخضر)\n     |               ^\n  تلميح: أعلن 'يحقق قابل_للمقارنة' في تعريف النوع وعرّف  داله <(ا لون, ب لون) منطقي\n",
    "exit": 2,
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#46",
+   "path": "docs/handbook/errors/catalog.md#43",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -562,7 +525,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#47",
+   "path": "docs/handbook/errors/catalog.md#44",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -573,7 +536,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#48",
+   "path": "docs/handbook/errors/catalog.md#45",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -584,7 +547,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#49",
+   "path": "docs/handbook/errors/catalog.md#46",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -595,7 +558,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#50",
+   "path": "docs/handbook/errors/catalog.md#47",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -608,7 +571,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#51",
+   "path": "docs/handbook/errors/catalog.md#48",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -621,7 +584,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#52",
+   "path": "docs/handbook/errors/catalog.md#49",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -632,7 +595,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#53",
+   "path": "docs/handbook/errors/catalog.md#50",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -643,7 +606,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#54",
+   "path": "docs/handbook/errors/catalog.md#51",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
@@ -656,7 +619,7 @@
    "version": "0.16.0"
   },
   {
-   "path": "docs/handbook/errors/catalog.md#55",
+   "path": "docs/handbook/errors/catalog.md#52",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [],
@@ -975,8 +938,8 @@
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[تحذير دلالي E0266] سطر 1:1 - الدالة 'اشارة' قد تنتهي دون إرجاع قيمة\n   1 | داله اشارة(س عدد64) نص:\n     | ^~~~~\n  تلميح: أضف 'ارجع قيمة' في نهاية الدالة وفي كل مسار من مسارات الشروط.\n[خطأ تشغيل E0339] سطر 1:1 - انتهت الدالة 'اشارة' دون إرجاع قيمة من النوع 'نص' (أضف 'ارجع' في كل المسارات)\n  داله اشارة(س عدد64) نص:\n",
-   "exit": 3,
+   "stderr": "\n[خطأ دلالي E0266] سطر 1:1 - الدالة 'اشارة' قد تنتهي دون إرجاع قيمة\n   1 | داله اشارة(س عدد64) نص:\n     | ^~~~~\n  تلميح: أضف 'ارجع قيمة' في نهاية الدالة وفي كل مسار من مسارات الشروط.\n",
+   "exit": 2,
    "version": "0.16.0"
   },
   {
@@ -999,7 +962,7 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0147] سطر 1:13 - المقارنة المباشرة للقوائم والمصفوفات والقواميس والهياكل غير مدعومة\n   1 | اطبع([1, 2] == [1, 2])\n     |             ^~\n  تلميح: قارن العناصر واحداً واحداً (مثل م[0] == ن[0]).\n",
+   "stderr": "\n[خطأ دلالي E0147] سطر 1:13 - المقارنة المباشرة للقوائم والمصفوفات والقواميس والهياكل غير مدعومة\n   1 | اطبع([1, 2] == [1, 2])\n     |             ^~\n  تلميح: قارن العناصر واحداً واحداً (مثل م[0] == ن[0])، أو أعلن 'يحقق قابل_للمساواة' في تعريف الهيكل فيُشتق '=='.\n",
    "exit": 2,
    "version": "0.16.0"
   },
@@ -1593,7 +1556,7 @@
    ],
    "flags": [],
    "stdout": "40\nأُلغيت العملية\nالرصيد لا يكفي\n0\n43 -1\n",
-   "stderr": "\n[تحذير دلالي E0452] سطر 20:9 - 'حاله _' لا تصلها قيمة: كل أخطاء 'سحبان(...)' مذكورة\n  20 |         حاله _:\n     |         ^~~~\n  تلميح: احذفها، أو أبقها إن أردت ما قد يُضاف إلى الدالة لاحقاً.\n",
+   "stderr": "",
    "exit": 0,
    "version": "0.16.0"
   },
@@ -1711,6 +1674,47 @@
    ],
    "flags": [],
    "stdout": "تم: 5\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.16.0"
+  },
+  {
+   "path": "docs/handbook/language/14-generics.md#6",
+   "title": "المعمّم: الدوال والهياكل والتعدادات",
+   "topic": "language",
+   "tags": [
+    "هيكل",
+    "داله"
+   ],
+   "flags": [],
+   "stdout": "صواب صواب\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.16.0"
+  },
+  {
+   "path": "docs/handbook/language/14-generics.md#7",
+   "title": "المعمّم: الدوال والهياكل والتعدادات",
+   "topic": "language",
+   "tags": [
+    "داله"
+   ],
+   "flags": [],
+   "stdout": "3 ا\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.16.0"
+  },
+  {
+   "path": "docs/handbook/language/14-generics.md#8",
+   "title": "المعمّم: الدوال والهياكل والتعدادات",
+   "topic": "language",
+   "tags": [
+    "هيكل",
+    "قاموس"
+   ],
+   "flags": [],
+   "stdout": "1 10\n",
    "stderr": "",
    "exit": 0,
    "version": "0.16.0"
@@ -1899,6 +1903,34 @@
    ],
    "flags": [],
    "stdout": "تم: 5\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.16.0"
+  },
+  {
+   "path": "docs/handbook/migration/0.16-to-0.17.md#1",
+   "title": "الترحيل من 0.16 إلى 0.17",
+   "topic": "migration",
+   "tags": [
+    "هيكل",
+    "داله"
+   ],
+   "flags": [],
+   "stdout": "1 3\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.16.0"
+  },
+  {
+   "path": "docs/handbook/migration/0.16-to-0.17.md#2",
+   "title": "الترحيل من 0.16 إلى 0.17",
+   "topic": "migration",
+   "tags": [
+    "حرر",
+    "استورد"
+   ],
+   "flags": [],
+   "stdout": "4 9\n",
    "stderr": "",
    "exit": 0,
    "version": "0.16.0"
@@ -3487,6 +3519,110 @@
    ],
    "flags": [],
    "stdout": "صواب\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.16.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/مجموعات.md#1",
+   "title": "الوحدة `مجموعات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [],
+   "stdout": "3\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.16.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/مجموعات.md#2",
+   "title": "الوحدة `مجموعات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [],
+   "stdout": "2\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.16.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/مجموعات.md#3",
+   "title": "الوحدة `مجموعات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [],
+   "stdout": "2\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.16.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/مجموعات.md#4",
+   "title": "الوحدة `مجموعات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [],
+   "stdout": "3\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.16.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/مجموعات.md#5",
+   "title": "الوحدة `مجموعات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [],
+   "stdout": "1\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.16.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/مجموعات.md#6",
+   "title": "الوحدة `مجموعات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [],
+   "stdout": "2\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.16.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/مجموعات.md#7",
+   "title": "الوحدة `مجموعات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [],
+   "stdout": "صواب\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.16.0"
+  },
+  {
+   "path": "docs/handbook/stdlib/مجموعات.md#8",
+   "title": "الوحدة `مجموعات`",
+   "topic": "stdlib",
+   "tags": [
+    "استورد"
+   ],
+   "flags": [],
+   "stdout": "1\n",
    "stderr": "",
    "exit": 0,
    "version": "0.16.0"

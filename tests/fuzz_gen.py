@@ -414,7 +414,8 @@ class Gen:
                 self.emit(ind, f"{v} قاموس[عدد64, عدد64] = {{}}", f"{v} = {{}}")
                 self.vars[kind].append(v)
                 return
-            items = [(self.int_e(1), self.int_e(1)) for _ in range(self.r.randint(1, 3))]
+            items = self.distinct_keys([(self.int_e(1), self.int_e(1))
+                                        for _ in range(self.r.randint(1, 3))])
             literal = f"{{{', '.join(f'{k}: {x}' for (k, _), (x, _) in items)}}}"
             if self.arena(0.3):
                 literal = f"نسخ({literal}, {self.ARENA})"        # قاموس يكبر من الساحة
@@ -422,10 +423,25 @@ class Gen:
                       f"{v} = {{{', '.join(f'{pk}: {px}' for (_, pk), (_, px) in items)}}}")
         else:
             v = self.name("ذ")
-            items = [(self.lit_str(), self.int_e(1)) for _ in range(self.r.randint(1, 3))]
+            items = self.distinct_keys([(self.lit_str(), self.int_e(1))
+                                        for _ in range(self.r.randint(1, 3))])
             self.emit(ind, f"{v} = {{{', '.join(f'{k}: {x}' for (k, _), (x, _) in items)}}}",
                       f"{v} = {{{', '.join(f'{pk}: {px}' for (_, pk), (_, px) in items)}}}")
         self.vars[kind].append(v)
+
+    @staticmethod
+    def distinct_keys(items):
+        """
+        حرفية قاموس بمفاتيح متمايزة: المفتاح المكرر خطأ ترجمة منذ 0.17.0 (E0269 في warning_policy)،
+        والمرجع بايثون يحفظ الأخير وحده فيختلف الناتج أصلاً. المقارنة بنص المفتاح كما يُكتب.
+        """
+        seen, out = set(), []
+        for key, value in items:
+            if key[0] in seen:
+                continue
+            seen.add(key[0])
+            out.append((key, value))
+        return out
 
     def mutate(self, ind, in_loop_over=None):
         r = self.r

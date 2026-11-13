@@ -3,7 +3,10 @@
 مقارنة إصدارين على برامج bench/ نفسها: لكلٍّ مبني (meem build) ومباشر، الزمن (وسيط الحائط) وأقصى ذاكرة؛ والمخرجات
 يجب أن تتطابق. الإصدار الأول حزمة (أمر meem جاهز)، والثاني مجمّع هذه الشجرة.
 
-    python bench/compare.py --old /مسار/meem-0.7.0/meem [--old-src مجلد] [--rounds 3] [--only 1,2] [--json ملف]
+    python bench/compare.py --old /مسار/meem-0.7.0/meem [--new /مسار/meem] [--old-src مجلد]
+                            [--new-src مجلد] [--rounds 3] [--only 1,2] [--json ملف]
+--new: أمر المجمّع «الجديد»؛ بلا هذا الخيار هو مجمّع هذه الشجرة. بحزمتين يُقارن إصدارٌ بإصدار
+    (0.15 بـ0.16 مثلاً) بلا أن تدخل الشجرة في القياس.
 --old-src: مصادر bench/ للإصدار القديم حين تغيّرت اللغة بينهما (0.12.0: عدد ← عدد64)، مثل ما يخرجه
     git archive v0.11.0 bench | tar -x -C مجلد --strip-components=1
 """
@@ -22,11 +25,13 @@ PY = sys.executable
 def main():
     args = sys.argv[1:]
     old = args[args.index("--old") + 1]
+    new = args[args.index("--new") + 1] if "--new" in args else None
     rounds = int(args[args.index("--rounds") + 1]) if "--rounds" in args else 3
     only = args[args.index("--only") + 1].split(",") if "--only" in args else None
     old_src = os.path.abspath(args[args.index("--old-src") + 1]) if "--old-src" in args else bench.HERE
+    new_src = os.path.abspath(args[args.index("--new-src") + 1]) if "--new-src" in args else bench.HERE
     os.makedirs(bench.WORK, exist_ok=True)
-    compilers = {"old": [old], "new": [PY, "-m", "my_compiler.main"]}
+    compilers = {"old": [old], "new": [new] if new else [PY, "-m", "my_compiler.main"]}
     version = {k: subprocess.run(c + ["--version"], capture_output=True, cwd=bench.ROOT, env=bench.meem_env())
                .stdout.decode().strip() for k, c in compilers.items()}
     print(f"القديم: {version['old']}   الجديد: {version['new']}")
@@ -39,7 +44,7 @@ def main():
         outputs = []
         for name, command in compilers.items():
             exe = os.path.join(bench.WORK, f"c{key}_{name}")
-            path = os.path.join(old_src if name == "old" else bench.HERE, source)
+            path = os.path.join(old_src if name == "old" else new_src, source)
             proc = subprocess.run(command + ["build", path, "-o", exe], capture_output=True,
                                   cwd=bench.ROOT, env=bench.meem_env())
             if proc.returncode != 0:
