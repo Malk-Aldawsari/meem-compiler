@@ -1333,13 +1333,14 @@
 | `E0531` | إعلان التحقيق في المستوى الأعلى من الملف فقط | 2 | `semantic_analyzer.py (visit_ImplementsNode)` | — |
 | `E0532` | 'سمة' في المستوى الأعلى من الملف فقط | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
 | `E0533` | الاسم '…' معرَّف نوعاً بالفعل | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `—` | النوع '…' غير معرَّف | 2 | `semantic_analyzer.py (named_type_for_impl)` | — |
+| `E0535` | النوع '…' غير معرَّف | 2 | `semantic_analyzer.py (named_type_for_impl)` | — |
 
 ## تحذير
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
 | `E0259` | '…' اسم وحدة قياسية؛ استُوردت القياسية لا الملف … | 0 | `modules.py (locate)` | — |
+| `E0260` | '…' ذاكرة يدوية: التحرير المزدوج والاستعمال بعد التحرير لا يُكشفان إلا مع --debug-mem | 0 | `semantic_analyzer.py (analyze_builtin)` | — |
 | `E0261` | '…' مذكور في 'خاتمه' تُنفَّذ بعد هذا الإرجاع: قد يرجع ما حرّرته | 0 | `semantic_analyzer.py (visit_ReturnNode)` | — |
 | `E0262` | إسناد جديد إلى '…' بعد ذكره في 'خاتمه': الخاتمة ستعمل على القيمة الجديدة لا القديمة | 0 | `semantic_analyzer.py (visit_AssignNode)` | `tests/programs/اخطاء/خاتمه_تحذيرات.م` |
 | `E0263` | الاسم '…' محجوز لدالة مدمجة | 0 | `semantic_analyzer.py (warn_builtin_name)` | `tests/programs/اخطاء/تحذير_اسم_محجوز.م` |
@@ -1351,9 +1352,12 @@
 | `E0269` | المفتاح … مكرر في القاموس | 0 | `semantic_analyzer.py (dict_literal)` | — |
 | `E0271` | تعريف … '…' هنا يحجب '…' المستورد من '…' | 0 | `modules.py (warn_shadowed_imports)` | `tests/programs/اخطاء/دلالي_رياضيات.م` |
 | `E0272` | نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر | 0 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
+| `E0273` | هذا الإسناد يُنشئ متغيراً محلياً يحجب المتغير العام '…' | 0 | `semantic_analyzer.py (warn_shadowed_global)` | — |
 | `E0274` | هذا التعبير لا يؤدي أي عمل كجملة مستقلة | 0 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/اخطاء/تحذيرات.م` |
 | `E0275` | هذا الكود لن يُنفَّذ أبداً | 0 | `semantic_analyzer.py (_analyze_block)` | — |
+| `E0276` | … '…' … الدالة المدمجة بالاسم نفسه | 0 | `semantic_analyzer.py (warn_builtin_name)` | — |
 | `E0400` | (في دالة لم تُستدعَ) … | 0 | `semantic_analyzer.py (demote_unused)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
+| `E0452` | 'حاله _' لا تصلها قيمة: كل أخطاء '…' مذكورة | 0 | `semantic_analyzer.py (check_error_sets)` | — |
 | `E0471` | لا دليل على تحرير … '…': … | 0 | `memory_check.py (check_body)` | — |
 | `E0472` | … '…' يُحجز في كل … ولا يُحرَّر: … | 2 | `memory_check.py (check_body)` | `tests/programs/ذاكرة/تحذيرات_الذاكرة.م` |
 | `E0473` | 'حرر(…)' يعيد القائمة وحدها: أجزاء 'تقسيم' فيها تبقى بلا مالك | 0 | `memory_check.py (check_body)` | — |
@@ -1492,6 +1496,6 @@
 | `E0462` | القيمة %llu خارج مدى '…' (من … إلى …) | 3 | `codegen.py (numeric_cast)` | `tests/programs/اخطاء/تشغيل_طبيعي64_لا_يتسع.م` |
 | `E0492` | الموضع %lld في منتصف حرف: القطع بالبايت يكون على حدّ حرف UTF-8 | 3 | `collection_builtins.py (_utf8_boundary_check)` | `tests/programs/اخطاء/جزء_بايت_منتصف_حرف.م` |
 | `E0494` | ملفات: الملف استُعمل بعد إغلاقه | 3 | `stdlib/ملفات.م` | `tests/programs/اخطاء/ملف_بعد_اغلاقه.م` |
-| `—` | مفتاح من النوع '…' غير موجود في القاموس | 3 | `codegen.py (emit_missing_key_error)` | — |
+| `E0534` | مفتاح من النوع '…' غير موجود في القاموس | 3 | `codegen.py (emit_missing_key_error)` | — |
 
-الرسائل: 523، ولها مثال من البرامج المرجعية: 277.
+الرسائل: 527، ولها مثال من البرامج المرجعية: 277.
