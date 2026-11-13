@@ -606,8 +606,10 @@ class Resolver:
                     length=len(base), column=texpr.column,
                 )
                 return texpr
-        elif (not texpr.args and base not in ARABIC_TYPES and base not in TYPE_ALIASES
+        elif (base not in ARABIC_TYPES and base not in TYPE_ALIASES
               and base not in REMOVED_TYPE_NAMES and base not in ("!", "؟")):
+            # الاسم المركّب الذي ليس حاوية مدمجة هو نوع معمَّم من هذا الملف أو من مستورد
+            # (كومة[ن]، 0.17.0): يُؤهَّل كالاسم المفرد. وقبلها كانت الأقواس تعني حاوية دائماً.
             base = self.type_name(base, node, texpr.column)
         args = [a if isinstance(a, int) else self.type_expr(a, node) for a in texpr.args]
         return TypeExpr(base, args, line=texpr.line, column=texpr.column, function=getattr(texpr, "function", False),

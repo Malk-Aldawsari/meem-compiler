@@ -173,6 +173,7 @@ class SemanticAnalyzer:
         self.current_func = None
         self.current_func_ret_type = None
         self.current_type_params = set()   # معاملات النوع الصريحة للدالة التي يُحلَّل تعريفها الآن
+        self.type_param_bindings = {}      # ربطها بأنواع النسخة الجارية (جسم الدالة المعمَّمة)
         self.function_infos = []
         # المتغيرات المسندة حتماً عند النقطة الحالية: مجموعة للبرنامج الرئيسي ثم واحدة لكل دالة قيد
         # التحليل. التعريف يُسجَّل في النطاق عند أول إسناد ولو كان في فرع قد لا يُنفَّذ؛ هذه المجموعات
@@ -388,6 +389,7 @@ class SemanticAnalyzer:
         # الأنواع المدمجة يعلنه المجمّع (design-generics 5.3)
         lang_types.TRAITS.clear()
         lang_types.TRAIT_IMPLS.clear()
+        lang_types.GENERIC_INSTANCE_ARGS.clear()
         lang_types.TRAIT_IMPLS.update(lang_types.builtin_trait_impls())
         lang_types.TRAITS.update(STANDARD_TRAIT_DEFS)
         for n in all_nodes:
@@ -987,7 +989,8 @@ class SemanticAnalyzer:
         column = getattr(type_name, "column", None) or column
         args = getattr(type_name, "args", ())
         if not args and str(type_name) in self.current_type_params:
-            return ("param", str(type_name))
+            # داخل نسخة: المعامل مربوط بنوعها الملموس؛ وفي التعريف يبقى مواصفةً
+            return self.type_param_bindings.get(str(type_name), ("param", str(type_name)))
         if getattr(type_name, "fields", None) is not None:
             return self.resolve_tuple_type(type_name, node, column)
         if getattr(type_name, "optional", False):
@@ -1235,6 +1238,10 @@ class SemanticAnalyzer:
                 self.raise_error(
                     f"لا يمكن إنشاء مؤشر إلى '{arg}'", node, length=len(str(arg)), column=arg_column,
                 )
+            # داخل تعريف معمَّم: مؤشر[كومة[ن]] و مؤشر[ن] يكتملان عند النسخ (0.17.0)
+            if not is_concrete(pointee) and self.current_type_params \
+                    and (is_type_param(pointee) or lang_types.is_pending_generic(pointee)):
+                return ("ptr", pointee)
             if not is_concrete(pointee):
                 if is_kind_spec(pointee) and pointee[1] == "struct":
                     hint = (f"الهيكل '{pointee[2]}' معرّف بحقول بلا أنواع فلم يتحدد نوعه بعد؛ "
@@ -1264,6 +1271,10 @@ class SemanticAnalyzer:
             if len(args) != 2:
                 bad_form()
             key, value = element(args[0]), element(args[1])
+            # داخل تعريف معمَّم: قاموس[ن, منطقي] يُفحص مفتاحه عند النسخ بنوع ملموس (0.17.0)،
+            # والقيد [ن يحقق قابل_للتجزئة] هو ما يضمنه عند التعريف
+            if (is_type_param(key) or lang_types.is_pending_generic(key)) and self.current_type_params:
+                return ("dict", key, value)
             if not is_dict_key(key):
                 self.raise_error(
                     f"نوع المفتاح '{args[0]}' غير مدعوم في القواميس", node,
@@ -3150,6 +3161,7 @@ class SemanticAnalyzer:
         bindings = self.generic_bindings(name, template["type_params"], type_args, node, "الهيكل")
         mangled = mangle_generic(name, type_args)
         self.generic_instances[key] = mangled
+        lang_types.GENERIC_INSTANCE_ARGS[mangled] = (name, tuple(type_args))
         tnode = template["node"]
         # الاسم يُسجَّل قبل حقوله كي يُكشف الهيكل الذي يذكر نفسه في نوع أحد حقوله
         sdef = {"fields": [], "node": tnode, "nodes": [tnode], "type": None,
@@ -3158,6 +3170,7 @@ class SemanticAnalyzer:
         self.struct_defs.append((mangled, sdef))
         saved_params, saved_defining = self.current_type_params, self.defining_struct
         self.current_type_params = set(template["type_params"])
+        saved_bindings, self.type_param_bindings = self.type_param_bindings, {}
         self.generic_binding_stack.append(bindings)
         self.generic_depth += 1
         try:
@@ -3167,6 +3180,7 @@ class SemanticAnalyzer:
                                        "default": field.default, "node": field})
         finally:
             self.current_type_params, self.defining_struct = saved_params, saved_defining
+            self.type_param_bindings = saved_bindings
             self.generic_binding_stack.pop()
             self.generic_depth -= 1
         self.finish_struct_type(mangled, sdef)
@@ -3183,6 +3197,7 @@ class SemanticAnalyzer:
         bindings = self.generic_bindings(name, template["type_params"], type_args, node, "التعداد")
         mangled = mangle_generic(name, type_args)
         self.generic_instances[key] = mangled
+        lang_types.GENERIC_INSTANCE_ARGS[mangled] = (name, tuple(type_args))
         tnode = template["node"]
         values, previous = [], -1
         for given in tnode.values:
@@ -3196,6 +3211,7 @@ class SemanticAnalyzer:
         }
         saved_params = self.current_type_params
         self.current_type_params = set(template["type_params"])
+        saved_bindings, self.type_param_bindings = self.type_param_bindings, {}
         self.generic_binding_stack.append(bindings)
         self.generic_depth += 1
         try:
@@ -3215,6 +3231,7 @@ class SemanticAnalyzer:
             lang_types.ENUM_INFO[mangled]["payloads"] = resolved
         finally:
             self.current_type_params = saved_params
+            self.type_param_bindings = saved_bindings
             self.generic_binding_stack.pop()
             self.generic_depth -= 1
         return ("enum", mangled)
@@ -3323,6 +3340,7 @@ class SemanticAnalyzer:
         bindings = {}
         saved = self.current_type_params
         self.current_type_params = set(type_params)
+        saved_bindings, self.type_param_bindings = self.type_param_bindings, {}
         errors_before, warnings_before, fixes_before = len(self.errors), len(self.warnings), len(self.fixes)
         try:
             for arg, (_fn, field_texpr) in zip(node.args, payload):
@@ -3337,6 +3355,7 @@ class SemanticAnalyzer:
                     unify_type_params(spec, actual, bindings)
         finally:
             self.current_type_params = saved
+            self.type_param_bindings = saved_bindings
             del self.errors[errors_before:]
             del self.warnings[warnings_before:]
             del self.fixes[fixes_before:]
@@ -3438,6 +3457,7 @@ class SemanticAnalyzer:
         bindings = {}
         saved = self.current_type_params
         self.current_type_params = set(type_params)
+        saved_bindings, self.type_param_bindings = self.type_param_bindings, {}
         errors_before, warnings_before = len(self.errors), len(self.warnings)
         fixes_before = len(self.fixes)
         try:
@@ -3470,6 +3490,7 @@ class SemanticAnalyzer:
                     unify_type_params(spec, actual, bindings)
         finally:
             self.current_type_params = saved
+            self.type_param_bindings = saved_bindings
             # الاستنتاج تمرير استطلاعي: أخطاؤه وتحذيراته تظهر في البناء الفعلي بأنواع الحقول
             del self.errors[errors_before:]
             del self.warnings[warnings_before:]
@@ -4010,6 +4031,7 @@ class SemanticAnalyzer:
             self.note_unsafe_site("function", node)
 
         self.current_type_params = set(node.type_params)
+        self.type_param_bindings = {}
         param_specs = []
         seen = []
         for pname, ptype in node.params:
@@ -4049,6 +4071,7 @@ class SemanticAnalyzer:
             self.errors.append(e)
         finally:
             self.current_type_params = set()
+            self.type_param_bindings = {}
 
         info = {
             "node": node,
@@ -4884,7 +4907,9 @@ class SemanticAnalyzer:
                         f"'{type_to_arabic(spec)}' لكن مُرّر '{type_to_arabic(at)}'",
                         arg, hint=self.struct_mismatch_hint(spec, at) or self.pointer_mismatch_hint(spec, at),
                     )
-                resolved.append(spec if is_pointer(spec) else at)
+                # المعمَّم: المواصفة فيها معامل نوع أو نسخة لم تكتمل، فنوع هذه النسخة هو الفعلي
+                keep_spec = is_pointer(spec) and is_concrete(spec)
+                resolved.append(spec if keep_spec else at)
             else:
                 if not is_assignable(spec, at):
                     hint = "لا يوجد تحويل تلقائي من كسر إلى عدد." if (spec == "int" and at == "float") else None
@@ -5211,6 +5236,12 @@ class SemanticAnalyzer:
         self.current_scope = SymbolTable(parent=self.main_scope)
         # الدالة المعمَّمة: الجسم يُفحص بنوع إرجاع هذه النسخة لا بالمكتوب بمعاملات النوع
         ret_type = self.instance_return_type(info, param_types, fnode)
+        # ومعاملات نوعها تُربط بأنواع النسخة، فنوع مكتوب في الجسم (ق قائمة[ن] = []) يكتمل (0.17.0)
+        self.current_type_params = set(getattr(fnode, "type_params", ()) or ())
+        self.type_param_bindings = {}
+        if self.current_type_params:
+            for spec, actual in zip(info["param_specs"], param_types):
+                unify_type_params(spec, actual, self.type_param_bindings)
         self.current_func = {
             "name": fnode.name, "ret_type": ret_type, "node": fnode,
             "key": tuple(param_types), "global_reads": set(),

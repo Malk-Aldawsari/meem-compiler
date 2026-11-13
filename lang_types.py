@@ -441,6 +441,18 @@ def is_pending_generic(t):
     return isinstance(t, tuple) and len(t) >= 2 and t[0] == "generic"
 
 
+# نسخ المعمَّم المولَّدة: الاسم المشوَّه -> (اسم القالب، وسائطه الملموسة). يملؤه المحلل عند كل نسخة،
+# وبه يُوحَّد نوع مكتوب «كومة[ن]» مع نسخة ملموسة «كومة[عدد64]» (0.17.0)
+GENERIC_INSTANCE_ARGS = {}
+
+
+def generic_instance_of(t):
+    """(اسم القالب، وسائطه) لنسخة معمَّم ملموسة، أو None لغيرها."""
+    if isinstance(t, tuple) and len(t) >= 2 and t[0] in ("struct", "enum"):
+        return GENERIC_INSTANCE_ARGS.get(t[1])
+    return None
+
+
 def is_concrete(t):
     """نوع محدد بالكامل: لا مواصفة 'kind' بداخله ولا نوع مجهول."""
     if t == UNKNOWN or is_kind_spec(t):
@@ -470,6 +482,10 @@ def spec_matches(spec, actual):
         return True
     if is_type_param(spec):
         return True  # معامل النوع يطابق أي نوع; التحقق الحقيقي في unify_type_params
+    if is_pending_generic(spec):
+        # «كومة[ن]» تطابق أي نسخة من «كومة»؛ وسائطها تُفحص في unify_type_params
+        instance = generic_instance_of(actual)
+        return instance is not None and instance[0] == spec[1] and len(instance[1]) == len(spec) - 2
     if is_kind_spec(spec):
         if not isinstance(actual, tuple):
             return False
@@ -518,6 +534,16 @@ def unify_type_params(spec, actual, bindings):
                 return param_name  # تعارض
         else:
             bindings[param_name] = actual
+        return bindings
+    # نوع معمَّم مكتوب بمعاملات (كومة[ن]) مع نسخة ملموسة (كومة[عدد64]): تُوحَّد وسائطهما (0.17.0)
+    if is_pending_generic(spec):
+        instance = generic_instance_of(actual)
+        if instance is None or instance[0] != spec[1] or len(instance[1]) != len(spec) - 2:
+            return bindings
+        for s, a in zip(spec[2:], instance[1]):
+            result = unify_type_params(s, a, bindings)
+            if isinstance(result, str):
+                return result
         return bindings
     if not isinstance(spec, tuple) or not isinstance(actual, tuple):
         return bindings
