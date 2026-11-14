@@ -8,6 +8,9 @@
   رسالة يكتبها البرنامج نفسه (`خطا_قاتل` في شيفرتك) بلا معرّف.
 - **رمز الخروج:** 2 لأخطاء الترجمة (لا يُنفَّذ شيء)، 3 لأخطاء التشغيل، 1 لسطر الأوامر، 0 للتحذير (يصير 2 مع
   `--strict` إلا الاستشاري). ([cli.md](../../cli.md))
+- **ما في قسم «تحذير» ورمز خروجه 2** تحذير صار **خطأ ترجمة** بسياسة التحذيرات (منذ 0.17.0،
+  `my_compiler/warning_policy.py`): مرحلته في السجلّ تبقى «تحذير» لأن معرّفه لا يتغير. وما بقي منها برمز 0
+  إمّا خلف `--warn-unproven` فلا يُعرض افتراضياً، وإمّا تحذير افتراضي.
 - **مثال يسببها:** أول برنامج مرجعي في `tests/programs/` يطبع معرّفها؛ «—» حين لا برنامج يطبعها بعد. الأخطاء الشائعة
   بسببها وإصلاحها مشغَّلين في [common.md](common.md).
 - رسائل `توليد الكود` غير رمز خارجي مفقود شبكة أمان: لا يبلغها برنامج يمرّ من الفحص الدلالي.
@@ -1339,29 +1342,29 @@
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
-| `E0259` | '…' اسم وحدة قياسية؛ استُوردت القياسية لا الملف … | 0 | `modules.py (locate)` | — |
+| `E0259` | '…' اسم وحدة قياسية؛ استُوردت القياسية لا الملف … | 2 | `modules.py (locate)` | — |
 | `E0260` | '…' ذاكرة يدوية: التحرير المزدوج والاستعمال بعد التحرير لا يُكشفان إلا مع --debug-mem | 0 | `semantic_analyzer.py (analyze_builtin)` | — |
 | `E0261` | '…' مذكور في 'خاتمه' تُنفَّذ بعد هذا الإرجاع: قد يرجع ما حرّرته | 0 | `semantic_analyzer.py (visit_ReturnNode)` | — |
-| `E0262` | إسناد جديد إلى '…' بعد ذكره في 'خاتمه': الخاتمة ستعمل على القيمة الجديدة لا القديمة | 0 | `semantic_analyzer.py (visit_AssignNode)` | `tests/programs/اخطاء/خاتمه_تحذيرات.م` |
-| `E0263` | الاسم '…' محجوز لدالة مدمجة | 0 | `semantic_analyzer.py (warn_builtin_name)` | `tests/programs/اخطاء/تحذير_اسم_محجوز.م` |
-| `E0264` | الحجم المحدد (…) يختلف عن عدد العناصر (…) | 0 | `semantic_analyzer.py (visit_ArrayNode)` | — |
-| `E0265` | الدالة '…' أُعيد تعريفها | 0 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
-| `E0266` | الدالة '…' قد تنتهي دون إرجاع قيمة | 0 | `semantic_analyzer.py (visit_FuncDefNode)` | `tests/programs/اخطاء/دلالي_دفعة_ا.م` |
-| `E0267` | القيمة … مكررة في 'حالات' | 0 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `E0262` | إسناد جديد إلى '…' بعد ذكره في 'خاتمه': الخاتمة ستعمل على القيمة الجديدة لا القديمة | 2 | `semantic_analyzer.py (visit_AssignNode)` | `tests/programs/اخطاء/خاتمه_تحذيرات.م` |
+| `E0263` | الاسم '…' محجوز لدالة مدمجة | 2 | `semantic_analyzer.py (warn_builtin_name)` | `tests/programs/اخطاء/تحذير_اسم_محجوز.م` |
+| `E0264` | الحجم المحدد (…) يختلف عن عدد العناصر (…) | 2 | `semantic_analyzer.py (visit_ArrayNode)` | — |
+| `E0265` | الدالة '…' أُعيد تعريفها | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
+| `E0266` | الدالة '…' قد تنتهي دون إرجاع قيمة | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | `tests/programs/اخطاء/دلالي_دفعة_ا.م` |
+| `E0267` | القيمة … مكررة في 'حالات' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
 | `E0268` | المتغير '…' قد يُستخدم هنا قبل إسناد قيمة له | 0 | `semantic_analyzer.py (check_assigned)` | — |
-| `E0269` | المفتاح … مكرر في القاموس | 0 | `semantic_analyzer.py (dict_literal)` | — |
-| `E0271` | تعريف … '…' هنا يحجب '…' المستورد من '…' | 0 | `modules.py (warn_shadowed_imports)` | `tests/programs/اخطاء/دلالي_رياضيات.م` |
-| `E0272` | نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر | 0 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
+| `E0269` | المفتاح … مكرر في القاموس | 2 | `semantic_analyzer.py (dict_literal)` | — |
+| `E0271` | تعريف … '…' هنا يحجب '…' المستورد من '…' | 2 | `modules.py (warn_shadowed_imports)` | `tests/programs/اخطاء/دلالي_رياضيات.م` |
+| `E0272` | نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر | 2 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/اخطاء/دلالي_مؤشرات.م` |
 | `E0273` | هذا الإسناد يُنشئ متغيراً محلياً يحجب المتغير العام '…' | 0 | `semantic_analyzer.py (warn_shadowed_global)` | — |
-| `E0274` | هذا التعبير لا يؤدي أي عمل كجملة مستقلة | 0 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/اخطاء/تحذيرات.م` |
-| `E0275` | هذا الكود لن يُنفَّذ أبداً | 0 | `semantic_analyzer.py (_analyze_block)` | — |
+| `E0274` | هذا التعبير لا يؤدي أي عمل كجملة مستقلة | 2 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/اخطاء/تحذيرات.م` |
+| `E0275` | هذا الكود لن يُنفَّذ أبداً | 2 | `semantic_analyzer.py (_analyze_block)` | — |
 | `E0276` | … '…' … الدالة المدمجة بالاسم نفسه | 0 | `semantic_analyzer.py (warn_builtin_name)` | — |
 | `E0400` | (في دالة لم تُستدعَ) … | 0 | `semantic_analyzer.py (demote_unused)` | `tests/programs/اخطاء/اخطاء_سوء_استعمال.م` |
 | `E0452` | 'حاله _' لا تصلها قيمة: كل أخطاء '…' مذكورة | 0 | `semantic_analyzer.py (check_error_sets)` | — |
 | `E0471` | لا دليل على تحرير … '…': … | 0 | `memory_check.py (check_body)` | — |
 | `E0472` | … '…' يُحجز في كل … ولا يُحرَّر: … | 2 | `memory_check.py (check_body)` | `tests/programs/ذاكرة/تحذيرات_الذاكرة.م` |
 | `E0473` | 'حرر(…)' يعيد القائمة وحدها: أجزاء 'تقسيم' فيها تبقى بلا مالك | 0 | `memory_check.py (check_body)` | — |
-| `E0476` | … '…' باسم … '…' | 0 | `semantic_analyzer.py (warn_type_name)` | `tests/programs/فحص/اسم_نوع_متغيرا.م` |
+| `E0476` | … '…' باسم … '…' | 2 | `semantic_analyzer.py (warn_type_name)` | `tests/programs/فحص/اسم_نوع_متغيرا.م` |
 | `E0514` | … المعمَّم '…' تجاوز … نسخة | 0 | `semantic_analyzer.py (check_generic_budget)` | — |
 
 ## توليد الكود

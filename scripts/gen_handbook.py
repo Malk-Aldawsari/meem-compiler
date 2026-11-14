@@ -26,13 +26,25 @@ PROJECT = os.path.dirname(ROOT)
 HANDBOOK = os.path.join(ROOT, "docs", "handbook")
 # حزمة الإصدار التي يُقارن بها كل مثال؛ MEEM_RELEASE لحزمة في غير dist/ (مثل حزمة الإصدار المفكوكة)
 RELEASE = os.environ.get("MEEM_RELEASE") or os.path.join(ROOT, "dist", "meem-linux-x86_64", "meem")
-RELEASE_VERSION = "0.14.0"
 PAIR = re.compile(r"```ميم\n(.*?)```\s*\n\s*```(الناتج|خطأ)\n(.*?)```", re.S)
 
 sys.path.insert(0, PROJECT)
 from my_compiler import language                          # noqa: E402  (يسجّل كل المدمجات)
 from my_compiler import __version__ as DEV_VERSION         # noqa: E402  (إصدار الشجرة: ما ليس في حزمة الإصدار)
 from my_compiler.builtin_funcs import BUILTINS             # noqa: E402
+
+
+def release_version():
+    """رقم إصدار حزمة المقارنة نفسها (`meem --version`)، لا ثابتاً مكتوباً باليد يتقادم مع كل إصدار."""
+    try:
+        out = subprocess.run([RELEASE, "--version"], capture_output=True, text=True, timeout=120).stdout
+    except (OSError, subprocess.SubprocessError):
+        return DEV_VERSION
+    found = re.search(r"(\d+\.\d+\.\d+)", out)
+    return found.group(1) if found else DEV_VERSION
+
+
+RELEASE_VERSION = release_version()
 
 # مثال لكل مدمجة: مصدر يُشغَّل ويُسجَّل ناتجه
 BUILTIN_EXAMPLES = {
@@ -507,7 +519,7 @@ def scanned_messages():
 def build_catalog():
     """الفهرس: كل رسالة بمعرّفها الثابت من سجلّ message_ids.py، وأول برنامج مرجعي يطبعها (بمعرّفها في خرجه)."""
     from my_compiler.message_ids import MESSAGES
-    from my_compiler import memory_policy
+    from my_compiler import memory_policy, warning_policy
     ids = {(phase, text): ident for ident, phase, text in MESSAGES}
     outputs = reference_outputs()
     entries = []
@@ -517,6 +529,8 @@ def build_catalog():
         entry["id"] = ident or "—"
         if ident in memory_policy.LEVELS and memory_policy.severity(ident) == "error":
             entry["exit"] = 2       # درجة ذاكرة صارت خطأ بإعداد memory_policy (E0472 منذ 0.14.0)
+        elif warning_policy.severity(ident) == "error":
+            entry["exit"] = 2       # تحذير صار خطأ ترجمة بسياسة التحذيرات (0.17.0، warning_policy.py)
         entry["example"] = next((path for path, out in outputs if marker and marker in out), None)
         entries.append(entry)
     entries.sort(key=lambda e: (PHASE_ORDER.get(e["phase"], 9), e["id"]))
@@ -532,6 +546,9 @@ def catalog_page(entries):
              "  رسالة يكتبها البرنامج نفسه (`خطا_قاتل` في شيفرتك) بلا معرّف.",
              "- **رمز الخروج:** 2 لأخطاء الترجمة (لا يُنفَّذ شيء)، 3 لأخطاء التشغيل، 1 لسطر الأوامر، 0 للتحذير (يصير 2 مع",
              "  `--strict` إلا الاستشاري). ([cli.md](../../cli.md))",
+             "- **ما في قسم «تحذير» ورمز خروجه 2** تحذير صار **خطأ ترجمة** بسياسة التحذيرات (منذ 0.17.0،",
+             "  `my_compiler/warning_policy.py`): مرحلته في السجلّ تبقى «تحذير» لأن معرّفه لا يتغير. وما بقي منها برمز 0",
+             "  إمّا خلف `--warn-unproven` فلا يُعرض افتراضياً، وإمّا تحذير افتراضي.",
              "- **مثال يسببها:** أول برنامج مرجعي في `tests/programs/` يطبع معرّفها؛ «—» حين لا برنامج يطبعها بعد. الأخطاء الشائعة",
              "  بسببها وإصلاحها مشغَّلين في [common.md](common.md).",
              "- رسائل `توليد الكود` غير رمز خارجي مفقود شبكة أمان: لا يبلغها برنامج يمرّ من الفحص الدلالي.", ""]
