@@ -50,6 +50,27 @@ note "== فحص القبول"
 "$PY" "$REPO/scripts/test-bundle.py" "$BUNDLE" --readonly > "$LOGS/accept.log" 2>&1
 note "  خروج: $?  $(grep -E 'نجح: ' "$LOGS/accept.log" | tail -1)"
 
+# مقارنة الأداء بالإصدار السابق (قرار المالك 2026-11-14): أرشيف أحدث وسم قبل هذا يُفكّ وتُقارن
+# حزمته بهذه الحزمة على برامج bench نفسها. بلا أرشيف سابق تُتخطّى الخطوة ولا تُفشل البوابة.
+note "== مقارنة الأداء بالإصدار السابق"
+PREV_TAG="$(git -C "$REPO" tag --sort=-v:refname --merged HEAD | grep -v "^$(git -C "$REPO" describe --tags --exact-match HEAD 2>/dev/null)$" | head -1)"
+PREV_ARCHIVE=""
+if [ -n "$PREV_TAG" ]; then
+    PREV_ARCHIVE="$REPO/build/release/meem-${PREV_TAG#v}-linux-x86_64.tar.xz"
+fi
+if [ -n "$PREV_TAG" ] && [ -f "$PREV_ARCHIVE" ]; then
+    PREV_DIR="$LOGS/prev"
+    mkdir -p "$PREV_DIR"
+    tar -xf "$PREV_ARCHIVE" -C "$PREV_DIR"
+    PREV_MEEM="$PREV_DIR/meem-${PREV_TAG#v}-linux-x86_64/meem"
+    note "  السابق: $PREV_TAG ($("$PREV_MEEM" --version))"
+    (cd "$LANG_ROOT" && "$PY" "$REPO/bench/compare.py" --old "$PREV_MEEM" --new "$BUNDLE/meem" \
+        --rounds "${BENCH_ROUNDS:-3}" --json "$LOGS/bench-compare.json" > "$LOGS/bench-compare.log" 2>&1)
+    note "  $("$PY" "$REPO/scripts/bench-verdict.py" "$LOGS/bench-compare.json" 2>&1 | tail -1)"
+else
+    note "  تُخطَّت: لا أرشيف للإصدار السابق (${PREV_TAG:-بلا وسم سابق})"
+fi
+
 seeds() {   # $1 اسم السجلّ، والباقي أمر المجمّع (JSON)
     local log="$LOGS/$1.log"; shift
     (cd "$LANG_ROOT" && FUZZ_SEEDS="$SEEDS" MEEM_COMMAND="$1" "$PY" -m unittest my_compiler.tests.test_differential \
