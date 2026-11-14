@@ -2684,15 +2684,31 @@ class CodeGenerator:
             cmp = self.memcmp_bytes(b.gep(left_val, [I32(0), I32(1)]), b.gep(right_val, [I32(0), I32(1)]), size)
             return b.and_(same_tag, cmp, name="tu_eq")
         names, types = self.struct_layout(t)
-        result = None
-        for idx, ftype in enumerate(types):
-            lv = self.load_typed(b.gep(left_val, [I32(0), I32(idx)]), ftype)
-            rv = self.load_typed(b.gep(right_val, [I32(0), I32(idx)]), ftype)
-            part, _ = self.apply_bin_op(lv, ftype, rv, ftype, "==" if method == "==" else "<", None)
+
+        def field(idx, ftype, side):
+            return self.load_typed(b.gep(side, [I32(0), I32(idx)]), ftype)
+
+        if method == "==":
+            # '==' المشتقة: كل الحقول متساوية
+            result = None
+            for idx, ftype in enumerate(types):
+                part, _ = self.apply_bin_op(field(idx, ftype, left_val), ftype,
+                                            field(idx, ftype, right_val), ftype, "==", None)
+                b = self.builder
+                result = part if result is None else b.and_(result, part, name="derived_and")
+            return result if result is not None else ir.Constant(ir.IntType(1), 1)
+        # '<' المشتقة **معجمية بترتيب الحقول** (design-generics 5.5): أول حقل يختلف يحكم.
+        #     ا < ب  ≡  ا0 < ب0  او  (ا0 == ب0 و (ا1 < ب1 او ...))
+        result = ir.Constant(ir.IntType(1), 0)      # الحقول كلها متساوية ← ليس أصغر
+        for idx in reversed(range(len(types))):
+            ftype = types[idx]
+            less, _ = self.apply_bin_op(field(idx, ftype, left_val), ftype,
+                                        field(idx, ftype, right_val), ftype, "<", None)
             b = self.builder
-            result = part if result is None else b.and_(result, part, name="derived_and")
-        if result is None:
-            return ir.Constant(ir.IntType(1), 1 if method == "==" else 0)
+            equal, _ = self.apply_bin_op(field(idx, ftype, left_val), ftype,
+                                         field(idx, ftype, right_val), ftype, "==", None)
+            b = self.builder
+            result = b.or_(less, b.and_(equal, result), name="derived_lex")
         return result
 
     def memcmp_bytes(self, left_ptr, right_ptr, size):

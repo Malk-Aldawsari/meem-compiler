@@ -138,6 +138,8 @@ class Gen:
         self.qr = random.Random(seed * 15485863 + 5)
         # الاتحاد الموسوم (0.15.0) والمعمَّم (0.16.0): مولّد مستقل، فبرامج البذور كما كانت إلى ما قبل هذا القسم
         self.tr = random.Random(seed * 32452843 + 7)
+        # السمات (0.17.0): مولّد مستقل كذلك، فبرامج البذور كما كانت إلى ما قبل هذا القسم
+        self.sr = random.Random(seed * 49979687 + 11)
         self.mem_bug = None         # "مزدوج" / "قراءة" / "كتابة" / "قائمة" / "قاموس" / "نص": خطأ ذاكرة مزروع
         self.vars = {"int": [], "float": [], "bool": [], "str": [], "list": [], "dict": [], "sdict": [],
                      "struct": [], "flist": [], "array": []}
@@ -1269,6 +1271,44 @@ class Gen:
         self.lang += lang
         self.py += py
 
+    def traits_section(self):
+        """
+        (0.17.0) السمات: سمة بتواقيعها، وهيكل يعلن تحقيقها فتُكتب '<' وتُشتق '==' و'تجزئة'، وقيد على
+        معامل نوع، ومفتاح قاموس من نوع المبرمج. المرجع يحاكي الهيكل بالصنف St ويقارن حقوله صراحةً.
+        """
+        r = self.sr
+        lang, py = [], []
+        trait, grade, pick = self.name("قابل_للوصف"), self.name("درجة"), self.name("اصغر")
+        a, b = r.randint(-40, 40), r.randint(-40, 40)
+        tag = r.choice(["ألف", "باء", "جيم"])
+        describe = f"وصف_{grade}"
+        lang += [f"سمة {trait}[ن]:", f"    داله {describe}(س ن) نص",
+                 f"هيكل {grade} يحقق قابل_للمقارنة و قابل_للتجزئة و {trait}:",
+                 "    قيمة عدد64", "    وسم نص",
+                 f"داله <(ا {grade}, ب {grade}) منطقي:", "    ارجع ا.قيمة < ب.قيمة",
+                 f"داله {describe}(س {grade}) نص:", '    ارجع س.وسم + ":" + نص(س.قيمة)',
+                 f"داله {pick}[ن يحقق قابل_للمقارنة](ا ن, ب ن) ن:", "    اذا ا < ب:",
+                 "        ارجع ا", "    ارجع ب"]
+        # المرجع: الدالة المكتوبة '<' على الحقل قيمة، و'==' المشتقة على الحقلين
+        py += [f"def {describe}(س):", '    return cat(س.وسم, ":", س.قيمة)',
+               f"def {pick}_s(ا, ب):", "    return ا if ا.قيمة < ب.قيمة else ب"]
+        x, y = self.name("د"), self.name("د")
+        lang += [f'{x} = {grade}({a}, "{tag}")', f'{y} = {grade}({b}, "{tag}")',
+                 f'اطبع({describe}({pick}({x}, {y})))',
+                 f'اطبع({x} == {y}, " ", {x} == {grade}({a}, "{tag}"), " ", {pick}({a}, {b}))']
+        py += [f"{x} = St({grade!r}, قيمة={a}, وسم={tag!r})",
+               f"{y} = St({grade!r}, قيمة={b}, وسم={tag!r})",
+               f"out({describe}({pick}_s({x}, {y})))",
+               f'out({a == b}, " ", True, " ", {min(a, b)})']
+        # مفتاح قاموس من نوع المبرمج: التجزئة والمساواة مشتقتان حقلاً حقلاً
+        table = self.name("جد")
+        lang += [f"{table} قاموس[{grade}, عدد64] = {{}}", f"{table}[{x}] = {a}", f"{table}[{y}] = {b}",
+                 f'اطبع(طول({table}), " ", {table}[{x}])']
+        # مفتاحان متساويان (a == b) يندمجان، فالقيمة الأخيرة هي b
+        py += [f'out({1 if a == b else 2}, " ", {b if a == b else a})']
+        self.lang += lang
+        self.py += py
+
     def program(self):
         # الساحة العامة (0.7.0): تُعاد عند نهاية البرنامج، فما يُحجز منها يعيش حتى الخروج
         for line in (f"{self.ARENA} = ساحة(النظام)", f"خاتمه اعد({self.ARENA})"):
@@ -1299,6 +1339,7 @@ class Gen:
         self.errors_enums_allocators()
         self.optional_and_error_context()
         self.unions_and_generics()
+        self.traits_section()
         for kind in self.vars:
             for v in self.vars[kind]:
                 self.emit(0, f"اطبع({v})", f"out({v})")
