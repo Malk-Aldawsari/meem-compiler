@@ -331,15 +331,17 @@ class Parser:
         """
         معاملات النوع بين قوسين مربعين بعد اسم دالة أو هيكل أو تعداد: [ن, م]، ولكل منها قيد اختياري
         [ن يحقق قابل_للمقارنة و قابل_للطباعة] (0.17.0، design-generics 5.4: الفصل بـ«و»).
-        يرجع (الأسماء، {الاسم: أسماء السمات}). فارغان إن لم تكن.
+        يرجع (الأسماء، {الاسم: أسماء السمات}، مواضع الأسماء). والمواضع بترتيب الأسماء، كل منها
+        (سطر، عمود)، فتشير رسائل الخطأ إلى المعامل المخطئ نفسه لا إلى أول السطر (0.17.1).
         """
-        type_params, constraints = [], {}
+        type_params, constraints, sites = [], {}, []
         if self.is_punct("["):
             self.consume(TOKEN_PUNCT, "[")
             tp_hint = f"معاملات النوع أسماء مفصولة بفواصل: {example}"
             while True:
                 tp_tok = self.name(what="اسم معامل النوع", hint=tp_hint)
                 type_params.append(tp_tok.value)
+                sites.append((tp_tok.line, tp_tok.column))
                 traits = self.parse_trait_constraint(tp_tok.value)
                 if traits:
                     constraints[tp_tok.value] = traits
@@ -350,7 +352,7 @@ class Parser:
                 else:
                     raise self.error("متوقع ',' أو ']' بعد اسم معامل النوع", self.peek() or tp_tok, hint=tp_hint)
             self.consume(TOKEN_PUNCT, "]", hint="هل نسيت إغلاق معاملات النوع بـ ']'؟")
-        return type_params, constraints
+        return type_params, constraints, sites
 
     def operator_or_name(self, hint):
         """اسم دالة في سمة: اسم عادي، أو اسم عامل (داله < و داله ==) كما في design-numerics 8.2."""
@@ -398,7 +400,7 @@ class Parser:
         # اسم عادي، أو اسم عامل (داله < و داله ==): عوامل أنواع المبرمج (design-numerics 8.2)
         func_name_tok = self.operator_or_name(sig_hint)
         # معاملات النوع الصريحة: داله اكبر[ن](ا ن, ب ن) ن:
-        type_params, type_constraints = self.parse_type_params("داله اكبر[ن](ا ن, ب ن) ن:")
+        type_params, type_constraints, type_sites = self.parse_type_params("داله اكبر[ن](ا ن, ب ن) ن:")
         self.consume(TOKEN_OP, "(", hint=sig_hint)
         params = []
         if not self.is_op(")"):
@@ -418,7 +420,7 @@ class Parser:
             "نوع الإرجاع بعد ')'",
             hint="اكتب نوع الإرجاع (مثل: عدد64، نص، قائمة[عدد64]، فراغ) ثم ':'.",
         )
-        return func_name_tok, params, ret_type, type_params, type_constraints
+        return func_name_tok, params, ret_type, type_params, type_constraints, type_sites
 
     def is_punct(self, value):
         tok = self.peek()
@@ -455,11 +457,31 @@ class Parser:
         return statements
 
     def synchronize(self, start):
-        """بعد خطأ نحوي: نتجاوز بقية السطر ونكمل لنجد أخطاء أخرى."""
+        """
+        بعد خطأ نحوي: نتجاوز بقية السطر، **وكتلته المضمَّنة إن فتح كتلة**، ونكمل لنجد أخطاء أخرى.
+        جسم الكتلة ليس جملاً مستقلة (حقول هيكل، وأعضاء تعداد...)، فقراءته جملاً تُولّد أخطاء
+        متتالية لا معنى لها (E0027 بعد E0511 مثلاً). 0.17.1.
+        """
         if self.pos <= start:
             self.pos = start + 1
         while self.peek() and self.peek().type != TOKEN_NEWLINE:
             self.pos += 1
+        save = self.pos
+        while self.peek() and self.peek().type == TOKEN_NEWLINE:
+            self.pos += 1
+        if not (self.peek() and self.peek().type == TOKEN_INDENT):
+            self.pos = save         # لا كتلة بعده: نبقى عند نهاية السطر كما كان
+            return
+        depth = 0
+        while self.peek():
+            kind = self.peek().type
+            self.pos += 1
+            if kind == TOKEN_INDENT:
+                depth += 1
+            elif kind == TOKEN_DEDENT:
+                depth -= 1
+                if depth == 0:
+                    return
 
     # --------------------------------------------------------------- الجمل
 
@@ -632,10 +654,11 @@ class Parser:
             if self.peek() and self.peek().type == TOKEN_STRING:
                 library = self.consume(TOKEN_STRING).value
             self.consume(TOKEN_IDENT, "داله", hint=extern_hint)
-            name_tok, params, ret_type, extern_tparams, _ = self.parse_signature(extern_hint)
+            name_tok, params, ret_type, extern_tparams, _, extern_sites = self.parse_signature(extern_hint)
             if extern_tparams:
                 # دالة C نوع واحد بتوقيع ثابت؛ والمعمَّمة بميم تستدعيها بأنواعها الملموسة (design-generics 8)
-                raise self.error(f"الدالة الخارجية '{name_tok.value}' لا تكون معمَّمة", t_extern,
+                raise self.error(f"الدالة الخارجية '{name_tok.value}' لا تكون معمَّمة",
+                                 Token(TOKEN_IDENT, extern_tparams[0], *extern_sites[0]),
                                  hint="احذف معاملات النوع؛ ونوع المعامل في C يُكتب ملموساً.")
             c_name = None
             if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "باسم":
@@ -659,7 +682,7 @@ class Parser:
                     f"الدوال المتداخلة غير مدعومة: تعريف دالة داخل الدالة '{self.enclosing_function}'", t_func,
                     hint="عرّف الدالة في المستوى الأعلى من الملف (خارج أي دالة)، ومرّر لها ما تحتاجه معاملات.",
                 )
-            func_name_tok, params, ret_type, type_params, type_constraints = self.parse_signature(sig_hint)
+            func_name_tok, params, ret_type, type_params, type_constraints, type_sites = self.parse_signature(sig_hint)
             self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الدالة؟")
 
             self.enclosing_function = func_name_tok.value
@@ -670,6 +693,7 @@ class Parser:
             fn = FuncDefNode(func_name_tok.value, params, ret_type, body,
                              type_params=type_params, line=t_func.line, column=t_func.column)
             fn.type_constraints = type_constraints
+            fn.type_param_sites = type_sites
             return fn
 
         # تعداد الاسم:  ثم عضو في كل سطر («تعداد» محجوزة منذ 0.11.0؛ في غير هذه الصيغة خطأ الكلمة المحجوزة)
@@ -682,7 +706,7 @@ class Parser:
                          or (colon.type == TOKEN_IDENT and colon.value == "يحقق"))):
                 t_enum = self.consume(TOKEN_IDENT, "تعداد")
                 name_tok = self.name()
-                enum_type_params, enum_constraints = self.parse_type_params("تعداد نتيجة[ن]:  ثم عضو بحمولة في كل سطر")
+                enum_type_params, enum_constraints, enum_sites = self.parse_type_params("تعداد نتيجة[ن]:  ثم عضو بحمولة في كل سطر")
                 enum_implements = self.parse_trait_constraint(name_tok.value)
                 self.consume(TOKEN_PUNCT, ":")
                 enum_hint = ("الصيغة:  تعداد الاسم:  أو  تعداد الاسم: طبيعي8  ثم عضو في كل سطر بمسافة بادئة: "
@@ -743,6 +767,7 @@ class Parser:
                                         values=values, width=width, payloads=payloads,
                                         type_params=enum_type_params)
                 enum_node.type_constraints = enum_constraints
+                enum_node.type_param_sites = enum_sites
                 enum_node.implements = enum_implements
                 return enum_node
 
@@ -752,7 +777,7 @@ class Parser:
             trait_hint = ("الصيغة:  سمة قابل_للمقارنة[ن]:  ثم في كل سطر بمسافة بادئة:  "
                           "داله <(ا ن, ب ن) منطقي")
             trait_name_tok = self.name(what="اسم السمة بعد 'سمة'", hint=trait_hint)
-            params, _ = self.parse_type_params("سمة قابل_للمقارنة[ن]:")
+            params, _, _trait_sites = self.parse_type_params("سمة قابل_للمقارنة[ن]:")
             if len(params) != 1:
                 raise self.error(
                     f"السمة '{trait_name_tok.value}' لها معامل نوع واحد", t_trait,
@@ -872,9 +897,10 @@ class Parser:
                 hint="الصيغة: هيكل_سي الاسم:   أو   هيكل_سي معبّأ الاسم:" if c_layout else "الصيغة: هيكل الاسم:",
             )
             # معاملات النوع [ن, م] للهياكل المعمَّمة (0.16.0): هيكل زوج[ا, ب]:
-            type_params, struct_constraints = self.parse_type_params("هيكل زوج[ا, ب]:  ثم حقل بنوعه في كل سطر")
+            type_params, struct_constraints, struct_sites = self.parse_type_params("هيكل زوج[ا, ب]:  ثم حقل بنوعه في كل سطر")
             if type_params and c_layout:
-                raise self.error(f"هيكل_سي '{struct_name_tok.value}' لا يكون معمَّماً", t_struct,
+                raise self.error(f"هيكل_سي '{struct_name_tok.value}' لا يكون معمَّماً",
+                                 Token(TOKEN_IDENT, type_params[0], *struct_sites[0]),
                                  hint="تخطيط C نوع واحد بحجم ثابت؛ المعمَّم في ميم وحدها.")
             # إعلان التحقيق (0.17.0): هيكل نقطة يحقق قابل_للمقارنة و قابل_للتجزئة:
             struct_implements = self.parse_trait_constraint(struct_name_tok.value)
@@ -909,6 +935,7 @@ class Parser:
             struct.c_layout, struct.packed = c_layout, packed
             struct.type_params = type_params
             struct.type_constraints = struct_constraints
+            struct.type_param_sites = struct_sites
             struct.implements = struct_implements
             return struct
 

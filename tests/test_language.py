@@ -163,6 +163,35 @@ class LanguageTableTests(unittest.TestCase):
         self.assertEqual(info, json.loads(json.dumps(language.describe_language(), ensure_ascii=False)))
         self.assertIn("غير ذلك اذا", [c["words"] for c in info["compound_keywords"]])
 
+    def test_builtins_declare_their_type_argument_positions(self):
+        """
+        (0.17.1، طلب وكيل المحرر) كل مدمجة تعلن type_args: مواضع الوسائط التي تُكتب أنواعاً لا
+        قيماً، فلا يعرض المحرر أسماء المتغيرات في موضع نوع. والمعلن يطابق جدول المدمجات نفسه.
+        """
+        info = language.describe_language()
+        for b in info["builtins"]:
+            self.assertIn("type_args", b, b["name"])
+            self.assertIsInstance(b["type_args"], list, b["name"])
+            self.assertEqual(b["type_args"], sorted(set(b["type_args"])), b["name"])
+            for position in b["type_args"]:
+                self.assertIsInstance(position, int, b["name"])
+                self.assertGreaterEqual(position, 0, b["name"])
+                if b["max_args"] is not None:
+                    self.assertLess(position, b["max_args"], b["name"])
+        declared = {b["name"]: b["type_args"] for b in info["builtins"]}
+        self.assertEqual(declared["احجز"], [0])            # احجز(عدد64, 10): الأول نوع
+        self.assertEqual(declared["حجم_النوع"], [0])
+        self.assertEqual(declared["اطبع"], [])             # قيم كلها
+        # والمعلن هو ما في جدول المدمجات، لا نسخة منه تتقادم
+        for name, positions in declared.items():
+            self.assertEqual(positions, list(BUILTINS[name].type_args), name)
+
+    def test_features_name_the_number_exponent(self):
+        """(0.17.1) الأُسّ في الحرفيات (1e9، منذ 0.12.0) لم يكن معلَناً في features فأُعلن."""
+        info = language.describe_language()
+        self.assertIn("number-exponent", info["features"])
+        self.assertEqual(len(info["features"]), len(set(info["features"])))
+
     def test_check_reads_source_from_stdin_without_running_it(self):
         env = dict(os.environ, PYTHONPATH=PROJECT_ROOT)
         source = 'اطبع("لا يجب أن يُطبع")\nاطبع(غير_معرف)\n'

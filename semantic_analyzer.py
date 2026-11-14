@@ -3126,13 +3126,18 @@ class SemanticAnalyzer:
             # نص رسالة التكرار كما هو للهيكل (E0165) وللتعداد (E0103)
             self.raise_error(dup_fmt.format(name=name, line=first[0]), node, length=len(name))
         seen = set()
-        for param in type_params:
+        # مواضع المعاملات (0.17.1): الرسالة تشير إلى المعامل المخطئ نفسه لا إلى أول السطر
+        sites = getattr(node, "type_param_sites", None) or []
+        for index, param in enumerate(type_params):
+            at = node
+            if index < len(sites):
+                at = VarNode(param, line=sites[index][0], column=sites[index][1])
             if param in seen:
-                self.raise_error(f"معامل النوع '{param}' مكرر في {what} '{name}'", node, length=len(param))
+                self.raise_error(f"معامل النوع '{param}' مكرر في {what} '{name}'", at, length=len(param))
             seen.add(param)
             if param in ARABIC_TYPES or param in lang_types.TYPE_ALIASES:
                 self.raise_error(
-                    f"معامل النوع '{param}' في {what} '{name}' باسم نوع مدمج", node,
+                    f"معامل النوع '{param}' في {what} '{name}' باسم نوع مدمج", at,
                     hint="سمّ معاملات النوع بحرف أو اسم ليس نوعاً مدمجاً (العرف: ن، م، ق).", length=len(param))
         self.check_constraints_declared(node)
         registry[name] = {"type_params": list(type_params), "node": node,

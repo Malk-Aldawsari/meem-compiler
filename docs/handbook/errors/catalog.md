@@ -1002,8 +1002,8 @@
 | `E0484` | الصف حقلان فأكثر | 2 | `parser.py (parse_tuple_type)` | `tests/programs/اخطاء/صف_بحقل_واحد.م` |
 | `E0485` | الحقل '…' مكرر في الصف | 2 | `parser.py (parse_tuple_type)` | — |
 | `E0505` | متوقع ',' أو ']' بعد اسم معامل النوع | 2 | `parser.py (parse_type_params)` | `tests/programs/اخطاء/معمّمة_اخطاء.م` |
-| `E0511` | هيكل_سي '…' لا يكون معمَّماً | 2 | `parser.py (_parse_statement)` | — |
-| `E0515` | الدالة الخارجية '…' لا تكون معمَّمة | 2 | `parser.py (_parse_statement)` | — |
+| `E0511` | هيكل_سي '…' لا يكون معمَّماً | 2 | `parser.py (_parse_statement)` | `tests/programs/اخطاء/هيكل_سي_معمّم.م` |
+| `E0515` | الدالة الخارجية '…' لا تكون معمَّمة | 2 | `parser.py (_parse_statement)` | `tests/programs/اخطاء/خارجي_معمّم.م` |
 | `E0525` | السمة '…' لها معامل نوع واحد | 2 | `parser.py (_parse_statement)` | — |
 | `E0526` | السمة '…' بحاجة إلى توقيع دالة في سطر تالٍ | 2 | `parser.py (_parse_statement)` | — |
 | `E0527` | أسطر السمة تواقيع دوال بلا جسم | 2 | `parser.py (_parse_statement)` | — |
@@ -1317,8 +1317,8 @@
 | `E0506` | تعذّر استنتاج معامل النوع '…' في '…' | 2 | `semantic_analyzer.py (infer_enum_args)` | `tests/programs/اخطاء/معمّم_اخطاء.م` |
 | `E0507` | … '…' يأخذ … (…) لكن مُرّر … | 2 | `semantic_analyzer.py (generic_bindings)` | `tests/programs/اخطاء/معمّم_اخطاء.م` |
 | `E0508` | نسخ … المعمَّم '…' لا ينتهي: كل نسخة تطلب نسخة بنوع أكبر (حد العمق …) | 2 | `semantic_analyzer.py (check_generic_budget)` | — |
-| `E0509` | معامل النوع '…' مكرر في … '…' | 2 | `semantic_analyzer.py (register_generic_template)` | — |
-| `E0510` | معامل النوع '…' في … '…' باسم نوع مدمج | 2 | `semantic_analyzer.py (register_generic_template)` | — |
+| `E0509` | معامل النوع '…' مكرر في … '…' | 2 | `semantic_analyzer.py (register_generic_template)` | `tests/programs/اخطاء/معمّم_معامل_مكرر.م` |
+| `E0510` | معامل النوع '…' في … '…' باسم نوع مدمج | 2 | `semantic_analyzer.py (register_generic_template)` | `tests/programs/اخطاء/معمّم_معامل_مدمج.م` |
 | `E0512` | الحقل '…' في الهيكل المعمَّم بلا نوع | 2 | `semantic_analyzer.py (generic_field_type)` | — |
 | `E0513` | معاملات النوع في '…' أنواع لا أعداد | 2 | `semantic_analyzer.py (resolve_generic_type)` | — |
 | `E0516` | السمة '…' غير معرَّفة | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
@@ -1498,4 +1498,4 @@
 | `E0494` | ملفات: الملف استُعمل بعد إغلاقه | 3 | `stdlib/ملفات.م` | `tests/programs/اخطاء/ملف_بعد_اغلاقه.م` |
 | `E0534` | مفتاح من النوع '…' غير موجود في القاموس | 3 | `codegen.py (emit_missing_key_error)` | — |
 
-الرسائل: 527، ولها مثال من البرامج المرجعية: 277.
+الرسائل: 527، ولها مثال من البرامج المرجعية: 281.

@@ -57,7 +57,9 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             # 0.16.0: الهياكل والتعدادات المعمَّمة، ومعاملات النوع الصريحة عند البناء
             "generic-types", "explicit-type-arguments",
             # 0.17.0: السمات والقيود والاشتقاق، ومكتبة المجموعات بميم، وخيارا التحذيرات والذاكرة
-            "traits", "collections-library", "warn-unproven", "strict-memory")
+            "traits", "collections-library", "warn-unproven", "strict-memory",
+            # 0.17.1: الأُسّ في الحرفيات العشرية (1e9 و1.5e-3، منذ 0.12.0 ولم تكن معلَنة)
+            "number-exponent")
 
 
 # عقد الأدوات (docs/tools-contract.md): رقم يزيد عند أي تغيير كاسر في خرج --json أو في معاني حقوله أو في
@@ -238,6 +240,9 @@ def _builtins():
             "returns": None if returns == "void" else builtin.returns_label or type_to_arabic(returns),
             "reserved": builtin.keyword,              # اسم محجوز لا يصلح اسماً لمتغير
             "loop_only": builtin.loop_only,
+            # مواضع الوسائط التي تُكتب أنواعاً لا قيماً (احجز(عدد64, 10)، حجم_النوع(نقطة)): من 0،
+            # يقرؤها المحرر فلا يعرض أسماء المتغيرات في موضع نوع (0.17.1، طلب وكيل المحرر)
+            "type_args": list(builtin.type_args),
         })
     return out
 
