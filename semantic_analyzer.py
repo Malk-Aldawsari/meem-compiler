@@ -1800,6 +1800,24 @@ class SemanticAnalyzer:
                 # نوع المبرمج يحقق 'قابل_للمساواة' (0.17.0): '==' دالته المكتوبة أو المشتقة حقلاً حقلاً
                 if self.trait_operator(node, op, left_type, right_type):
                     return "bool"
+                # اتحاد موسوم بلا 'قابل_للمساواة': كان يُقبل ويرجع خطاء دائماً (عطب 0.17.x). خطأ بتلميح.
+                for side_type in (left_type, right_type):
+                    if is_enum(side_type) and lang_types.is_tagged_union(side_type[1]):
+                        self.raise_error(
+                            f"'{op}' بين قيمتين من الاتحاد الموسوم '{type_to_arabic(side_type)}' يحتاج "
+                            "'يحقق قابل_للمساواة'", node,
+                            hint=f"أعلن  تعداد {side_type[1]} يحقق قابل_للمساواة:  فيُشتق '==' بالوسم ثم "
+                                 "الحمولة؛ أو فكّ القيمتين بـ 'حالات' وقارن حمولتيهما.",
+                            length=oplen,
+                        )
+                if is_optional(left_type) and is_optional(right_type):
+                    # لا يولّد المولّد مقارنة لاثنتين اختياريتين: كان E0289 يصل المستخدم من مرحلة التوليد
+                    self.raise_error(
+                        f"'{op}' بين قيمتين اختياريتين ('{type_to_arabic(left_type)}') غير مدعومة", node,
+                        hint="افحص 'لاشيء' أولاً (اذا س != لاشيء) فيُضيَّق النوع داخل الكتلة، أو قارن بعد "
+                             "البديل: (س والا 0) == (ص والا 0).",
+                        length=oplen,
+                    )
                 if is_aggregate_like(left_type) or is_aggregate_like(right_type):
                     self.raise_error(
                         "المقارنة المباشرة للقوائم والمصفوفات والقواميس والهياكل غير مدعومة",
@@ -2374,8 +2392,10 @@ class SemanticAnalyzer:
             )
         if target_type == "int" and val_type == "float":
             self.raise_error(
-                f"ناتج '{op_text}' هنا من النوع 'كسر' ولا يمكن تخزينه في موضع من النوع 'عدد'",
-                node, hint="لا يوجد تحويل تلقائي من كسر إلى عدد.", length=len(op_text),
+                f"ناتج '{op_text}' هنا من النوع '{type_to_arabic(val_type)}' ولا يمكن تخزينه في موضع "
+                f"من النوع '{type_to_arabic(target_type)}'",
+                node, hint="لا تحويل تلقائي من الكسر إلى الصحيح: قرّب بـ رياضيات.بتر أو ارضيه أو سقف أو قرب.",
+                length=len(op_text),
             )
         if (node.op in ("/", "%") and target_type == "int" and val_type == "int"
                 and self._const_int_value(node.value_expr) == 0):
@@ -2463,7 +2483,7 @@ class SemanticAnalyzer:
                 return TypeExpr(node.var_name, (written(node.index_expr),), line=node.line,
                                 column=max(1, node.column - len(node.var_name)))
             self.raise_error(
-                f"الوسيط هنا نوع مكتوب (عدد، بايت، اسم هيكل، مؤشر[...]، شريحة[...]) لا قيمة", node,
+                "الوسيط هنا نوع مكتوب (عدد64، بايت، اسم هيكل، مؤشر[...]، شريحة[...]) لا قيمة", node,
                 hint=f"الصيغة: {BUILTINS[call.name].usage}",
             )
         texpr = written(arg)
@@ -2629,9 +2649,9 @@ class SemanticAnalyzer:
                     node.expr,
                     hint="'حالات' تعمل مع الأعداد والنصوص والرموز والقيم المنطقية والتعدادات الموسومة.",
                 )
-            if target_type == "float":
+            if lang_types.is_float_type(target_type):
                 self.raise_error(
-                    "لا يمكن استخدام النوع 'كسر' في 'حالات'", node.expr,
+                    f"لا يمكن استخدام نوع الكسر '{type_to_arabic(target_type)}' في 'حالات'", node.expr,
                     hint="مساواة الكسور لا يُعتمد عليها؛ قارن بـ 'اذا' ومدى (مثل: اذا س > 1.4 و س < 1.6). "
                          "'حالات' تعمل مع الأعداد والنصوص والرموز والقيم المنطقية.",
                 )
@@ -3887,6 +3907,10 @@ class SemanticAnalyzer:
                 hint="الوصول بالنقطة يعمل على مؤشر إلى هيكل (ويفك مستوى واحداً فقط)؛ "
                      "لغيره اكتب محتوى(المؤشر).",
             )
+        if lang_types.is_pending_generic(obj_type):
+            # نسخة معمَّم لم تكتمل: أثر خطأ سابق (تعذّر استنتاج معامل النوع، E0506) بُلّغ في موضعه،
+            # فلا رسالة ثانية هنا عن «نوع لا يملك حقولاً» (0.17.3)
+            return UNKNOWN
         if not (isinstance(obj_type, tuple) and obj_type[0] == "struct"):
             self.raise_error(
                 f"النوع '{type_to_arabic(obj_type)}' لا يملك حقولاً", node,
@@ -4522,7 +4546,8 @@ class SemanticAnalyzer:
             vt = self.analyze_value(value)
             if vt not in (UNKNOWN, "str", "int", "float", "bool", "char", "error") and not is_enum(vt):
                 self.raise_error(
-                    f"'مع' تأخذ قيماً مفردة (نص، عدد، كسر، منطقي، رمز، تعداد، خطأ) لكن وُجد '{type_to_arabic(vt)}'",
+                    f"'مع' تأخذ قيماً مفردة (نص، عدد صحيح، كسر عشري، منطقي، رمز، تعداد، خطأ) لكن وُجد "
+                    f"'{type_to_arabic(vt)}'",
                     value, hint=self.optional_hint(vt) or "أرفق عنصراً أو حقلاً منها، أو طوله.")
         return "error"
 

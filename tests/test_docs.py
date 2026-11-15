@@ -155,7 +155,8 @@ FENCE = re.compile(r"^```(\S*)")
 INLINE = re.compile(r"`([^`\n]+)`")
 TOKEN = re.compile(r"\w+")
 # توقيعات مدمجات اسم وسيطها «عدد» (نصها في builtin_funcs.BUILTINS، والصفحة مولَّدة منه): اسم وسيط لا اسم نوع
-USAGE_SIGNATURES = ("احجز(نوع, عدد", "احجز_خام(نوع, عدد", "حاول_احجز(نوع, عدد")
+USAGE_SIGNATURES = ("احجز(نوع, عدد", "احجز_خام(نوع, عدد", "حاول_احجز(نوع, عدد", "احجز(ن, عدد",
+                    "وسّع(م, عدد", "احجز_محاذى(ن, عدد", "انسخ_ذاكرة(الى, من, عدد", "صفّر(م, عدد")
 NUMBER_WORDS = {9: "تسعة", 10: "عشرة", 11: "أحد عشر", 12: "اثنا عشر", 13: "ثلاثة عشر",
                 14: "أربعة عشر", 15: "خمسة عشر"}
 
@@ -211,6 +212,31 @@ class HandbookTruthTests(unittest.TestCase):
                         found.append(f"{rel}:{number}: '{token}' أُزيل — اكتب "
                                      f"'{REMOVED_TYPE_NAMES[token]}' ({code.strip()[:60]})")
         self.assertEqual(found, [], "أسماء مزالة في الكتاب:\n" + "\n".join(found))
+
+    def test_removed_type_names_are_not_written_in_current_docs(self):
+        """وثائق docs/ الحالية بلا اسم مزال؛ وسجلّات التصميم مستثناة بسطر في رأسها يقول ذلك."""
+        sys.path.insert(0, PROJECT_ROOT)
+        from my_compiler.lang_types import REMOVED_TYPE_NAMES
+        found = []
+        for rel in doc_pages():
+            if rel.startswith("handbook" + os.sep) or os.path.basename(rel).startswith("release-"):
+                continue        # الكتاب له فحصه، ووثائق الإصدارات سجلّ ما كان في إصداره
+            path = os.path.join(DOCS, rel)
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            if "سجل تصميم تاريخي" in text:
+                continue        # سجلّ تصميم: السطر في رأسه يقول إن أسماءه قد تكون قديمة
+            lines = text.split("\n")
+            for number, code in meem_code(text):
+                if any(sig in code for sig in USAGE_SIGNATURES) or "<" in code:
+                    continue        # اسم وسيط «عدد»، أو قالب خرج فيه <عدد الكتل> نصاً
+                if any(mark in lines[number - 1] for mark in ("أُزيل", "مزال")):
+                    continue
+                for token in TOKEN.findall(code):
+                    if token in REMOVED_TYPE_NAMES:
+                        found.append(f"{rel}:{number}: '{token}' أُزيل — اكتب "
+                                     f"'{REMOVED_TYPE_NAMES[token]}' ({code.strip()[:60]})")
+        self.assertEqual(found, [], "أسماء مزالة في وثائق حالية:\n" + "\n".join(found))
 
     def test_handbook_says_the_version_it_describes(self):
         """ترويسة الكتاب تذكر إصدار المجمّع نفسه: «يصف 0.17.2» لا إصداراً سابقاً."""

@@ -530,7 +530,7 @@ class WrapTo(Builtin):
 class ToStr(Builtin):
     names = ("نص",)
     usage = "نص(القيمة[, المخصص])"
-    summary = "يحوّل قيمة مفردة (عدد، كسر، منطقي، رمز، لاشيء) إلى نص؛ النص يبقى كما هو"
+    summary = ("يحوّل قيمة مفردة (عدد64 وأخواتها، كسر64، منطقي، رمز، لاشيء) إلى نص؛ النص يبقى كما هو")
     returns = "str"
     pure = True
     takes_allocator = True

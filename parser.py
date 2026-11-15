@@ -252,14 +252,13 @@ class Parser:
             self.consume(TOKEN_OP, ")", hint=fn_hint)
             ret = self.parse_type("نوع إرجاع الدالة بعد ')'", fn_hint)
             return TypeExpr("داله", params + [ret], line=name_tok.line, column=name_tok.column, function=True)
-        qualifier = None
+        qualifier, start_tok = None, name_tok
         after_dot = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
         if self.is_punct(".") and after_dot is not None and after_dot.type == TOKEN_IDENT:
-            # نوع مؤهَّل: وحدة.هيكل
+            # نوع مؤهَّل: وحدة.هيكل، ومعمَّماً كذلك: وحدة.كومة[عدد64] (0.17.3)
             self.consume(TOKEN_PUNCT, ".")
-            qualifier, start_tok = name_tok.value, name_tok
+            qualifier = name_tok.value
             name_tok = self.consume(TOKEN_IDENT)
-            return TypeExpr(name_tok.value, (), line=start_tok.line, column=name_tok.column, qualifier=qualifier)
         args = []
         if self.is_punct("["):
             self.consume(TOKEN_PUNCT, "[")
@@ -275,7 +274,7 @@ class Parser:
                 else:
                     break
             self.consume(TOKEN_PUNCT, "]", hint=f"هل نسيت إغلاق نوع '{name_tok.value}[...]' بـ ']'؟ {type_hint}")
-        return TypeExpr(name_tok.value, args, line=name_tok.line, column=name_tok.column)
+        return TypeExpr(name_tok.value, args, line=start_tok.line, column=name_tok.column, qualifier=qualifier)
 
     def parse_struct_field(self):
         """حقل هيكل:  الاسم النوع   أو   الاسم النوع = قيمة_افتراضية   (والقديمة: الاسم [= قيمة])."""

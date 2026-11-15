@@ -1,7 +1,7 @@
 {
  "generated_by": "scripts/gen_handbook.py",
  "release": "0.17.1",
- "development": "0.17.2",
+ "development": "0.17.3",
  "examples": [
   {
    "path": "docs/handbook/errors/catalog.md#1",
@@ -2020,7 +2020,7 @@
    "stdout": "3 3\n2 صواب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.2"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#1",

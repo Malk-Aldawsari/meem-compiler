@@ -1160,7 +1160,7 @@
 | `E0178` | الوسيط رقم … لـ '…' يجب أن يكون … لكن وُجد النوع '…' | 2 | `builtin_funcs.py (_require)` | `tests/programs/اخطاء/دلالي_نصوص_ونسخ.م` |
 | `E0179` | الوسيط للمعامل '…' في الدالة '…' يجب أن يكون من النوع '…' لكن مُرّر '…' | 2 | `semantic_analyzer.py (analyze_call)` | `tests/programs/اخطاء/دلالي_انواع.م` |
 | `E0180` | الوسيط للمعامل '…' في الدالة الخارجية '…' يجب أن يكون من النوع '…' (…) لكن مُرّر '…' | 2 | `semantic_analyzer.py (analyze_extern_call)` | `tests/programs/اخطاء/دلالي_خارجي.م` |
-| `E0181` | الوسيط هنا نوع مكتوب (عدد، بايت، اسم هيكل، مؤشر[...]، شريحة[...]) لا قيمة | 2 | `semantic_analyzer.py (written)` | — |
+| `E0181` | الوسيط هنا نوع مكتوب (عدد64، بايت، اسم هيكل، مؤشر[...]، شريحة[...]) لا قيمة | 2 | `semantic_analyzer.py (written)` | — |
 | `E0182` | تصريح 'خارجي' في المستوى الأعلى من الملف فقط، لا داخل دالة | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/اخطاء/دلالي_خارجي.م` |
 | `E0183` | تصريح 'خارجي' ممنوع بالخيار --no-ffi | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/خارجي/ممنوع.م` |
 | `E0184` | تعذّر تحديد نوع ما تُرجعه الدالة '…' عند هذا الاستدعاء العودي | 2 | `semantic_analyzer.py (analyze_call)` | `tests/programs/اخطاء/دلالي_دفعة_ا.م` |
@@ -1196,7 +1196,7 @@
 | `E0214` | لا يمكن إنشاء … من النوع '…': نوع العناصر غير محدد بالكامل | 2 | `semantic_analyzer.py (empty_literal_type)` | `tests/programs/اخطاء/دلالي_هياكل_اسمية.م` |
 | `E0215` | لا يمكن استخدام 'اضف' مع القاموس … | 2 | `builtin_funcs.py (check)` | `tests/programs/اخطاء/دلالي_مدمجة.م` |
 | `E0216` | لا يمكن استخدام الثابت '…' متغيراً للحلقة | 2 | `semantic_analyzer.py (check_loop_variable)` | `tests/programs/دقة/حلقة_وثابت.م` |
-| `E0217` | لا يمكن استخدام النوع 'كسر' في 'حالات' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | `tests/programs/اخطاء/حالات_على_كسر.م` |
+| `E0217` | لا يمكن استخدام نوع الكسر '…' في 'حالات' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | `tests/programs/اخطاء/حالات_على_كسر.م` |
 | `E0218` | لا يمكن استخدام النوع '…' في 'حالات' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
 | `E0219` | لا يمكن الإسناد إلى '….…': ما تصدّره الوحدة '…' ثوابت ودوال وهياكل، ولا يُعدَّل من خارجها | 2 | `modules.py (visit)` | `tests/programs/متعدد/13b_ثوابت_خطأ.م` |
 | `E0220` | لا يمكن التكرار على النوع '…' | 2 | `semantic_analyzer.py (visit_ForInNode)` | `tests/programs/اخطاء/دلالي_هل_تقصد.م` |
@@ -1217,7 +1217,7 @@
 | `E0235` | مفتاح القاموس من النوع '…' لا '…' | 2 | `collection_builtins.py (_check_container_search)` | — |
 | `E0236` | مفتاح القاموس ينبغي أن يكون من النوع '…' وليس '…' | 2 | `semantic_analyzer.py (visit_IndexNode)` | `tests/programs/اخطاء/دلالي_مدمجة.م` |
 | `E0237` | مقارن 'رتب_ب' من النوع '…' لكن وُجد '…' | 2 | `collection_builtins.py (check)` | `tests/programs/اخطاء/دلالي_رتب_ب.م` |
-| `E0238` | ناتج '…' هنا من النوع 'كسر' ولا يمكن تخزينه في موضع من النوع 'عدد' | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | `tests/programs/اخطاء/دلالي_مدمجة.م` |
+| `E0238` | ناتج '…' هنا من النوع '…' ولا يمكن تخزينه في موضع من النوع '…' | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | `tests/programs/اخطاء/دلالي_مدمجة.م` |
 | `E0239` | نفي البتات '~' على الأعداد الصحيحة فقط لكن وُجد النوع '…' | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | `tests/programs/اخطاء/عمليات_البتات_اخطاء.م` |
 | `E0240` | نوع الإرجاع 'لاشيء' غير مدعوم؛ استخدم 'فراغ' للدوال التي لا تُرجع قيمة | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
 | `E0241` | نوع الإرجاع '…' غير صالح | 2 | `semantic_analyzer.py (resolve_declared)` | — |
@@ -1274,7 +1274,7 @@
 | `E0444` | النوع 'نص_او_لاشيء' أُزيل: اكتب نص؟ | 2 | `semantic_analyzer.py (c_type)` | `tests/programs/اخطاء/دلالي_خارجي.م` |
 | `E0445` | 'مع' و'بسبب' تتبعان قيمة خطأ لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | `tests/programs/اخطاء/سياق_اخطاء.م` |
 | `E0446` | 'بسبب' تأخذ قيمة من النوع 'خطأ' لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | `tests/programs/اخطاء/سياق_اخطاء.م` |
-| `E0447` | 'مع' تأخذ قيماً مفردة (نص، عدد، كسر، منطقي، رمز، تعداد، خطأ) لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | `tests/programs/اخطاء/سياق_اخطاء.م` |
+| `E0447` | 'مع' تأخذ قيماً مفردة (نص، عدد صحيح، كسر عشري، منطقي، رمز، تعداد، خطأ) لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | `tests/programs/اخطاء/سياق_اخطاء.م` |
 | `E0449` | 'حالات' على خطأ '…' لا تذكر: … | 2 | `semantic_analyzer.py (check_error_sets)` | — |
 | `E0450` | مجموعة أخطاء '…' غير معروفة هنا: أضف حاله _ | 2 | `semantic_analyzer.py (check_error_sets)` | — |
 | `E0451` | '…' لا ترجع الخطأ '…' | 2 | `semantic_analyzer.py (check_error_sets)` | — |
@@ -1337,6 +1337,8 @@
 | `E0532` | 'سمة' في المستوى الأعلى من الملف فقط | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
 | `E0533` | الاسم '…' معرَّف نوعاً بالفعل | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
 | `E0535` | النوع '…' غير معرَّف | 2 | `semantic_analyzer.py (named_type_for_impl)` | — |
+| `E0536` | '…' بين قيمتين من الاتحاد الموسوم '…' يحتاج 'يحقق قابل_للمساواة' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/اخطاء/اتحاد_موسوم_مساواة.م` |
+| `E0537` | '…' بين قيمتين اختياريتين ('…') غير مدعومة | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/اخطاء/اختياري_مساواة.م` |
 
 ## تحذير
 
@@ -1501,4 +1503,4 @@
 | `E0494` | ملفات: الملف استُعمل بعد إغلاقه | 3 | `stdlib/ملفات.م` | `tests/programs/اخطاء/ملف_بعد_اغلاقه.م` |
 | `E0534` | مفتاح من النوع '…' غير موجود في القاموس | 3 | `codegen.py (emit_missing_key_error)` | — |
 
-الرسائل: 527، ولها مثال من البرامج المرجعية: 281.
+الرسائل: 529، ولها مثال من البرامج المرجعية: 283.

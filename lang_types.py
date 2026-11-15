@@ -334,6 +334,11 @@ def type_to_arabic(t):
             return INTERNAL_TO_ARABIC.get(t[1], t[1])
         if t[0] == "param":
             return t[1]  # معامل النوع باسمه
+        if t[0] == "generic":
+            # نسخة معمَّم لم تكتمل: ("generic", الاسم, وسائطه...)، تُعرض كما تُكتب (كومة[ن])
+            # لا تمثيلاً داخلياً (0.17.3)
+            args = ", ".join(str(a) if isinstance(a, int) else type_to_arabic(a) for a in t[2:])
+            return f"{t[1]}[{args}]" if args else str(t[1])
     return str(t)
 
 
