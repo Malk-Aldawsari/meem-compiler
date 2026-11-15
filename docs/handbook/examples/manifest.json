@@ -2009,6 +2009,20 @@
    "version": "0.17.1"
   },
   {
+   "path": "docs/handbook/stdlib/README.md#2",
+   "title": "المكتبة القياسية",
+   "topic": "stdlib",
+   "tags": [
+    "حرر",
+    "استورد"
+   ],
+   "flags": [],
+   "stdout": "3 3\n2 صواب\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.17.2"
+  },
+  {
    "path": "docs/handbook/stdlib/builtins.md#1",
    "title": "المدمجات",
    "topic": "stdlib",
