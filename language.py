@@ -69,142 +69,168 @@ TOOLS_CONTRACT_VERSION = 2
 # دور كل كلمة مفتاحية، بأسماء ثابتة لا تُترجم
 KEYWORD_ROLES = {
     "if": "if", "match": "switch", "case": "case", "_": "default_case",
-    "while": "while", "for": "for", "في": "for_in",
+    "while": "while", "for": "for", "in": "for_in",
+    "elif": "else_if", "else": "else",
     "danger": "unsafe", "unchecked": "unchecked", "no_default": "no_default",
     "stop": "break", "skip": "continue", "return": "return", "closure": "defer",
     "func": "function_definition", "struct": "struct_definition", "cstruct": "c_struct_definition", "packed": "packed_modifier", "const": "constant_declaration",
     "global": "global_declaration", "import": "import", "as": "alias", "private": "private_modifier",
-    "extern": "extern_declaration", "و": "and", "or": "or",
-    "try": "try", "iferr": "catch", "err_closure": "errdefer", "خطأ": "error_value", "errors": "error_set",
+    "extern": "extern_declaration", "and": "and", "or": "or",
+    "try": "try", "iferr": "catch", "err_closure": "errdefer", "error": "error_value", "errors": "error_set",
     "enum": "enum_definition",
-    "from": "error_cause", "مع": "error_message",
+    "from": "error_cause", "with": "error_message",
     "trait": "trait_definition", "impl": "implements",
 }
-COMPOUND_ROLES = {"غير ذلك": "else", "غير ذلك if": "else_if"}
+COMPOUND_ROLES = {}      # 0.18.0: no compound keyword (else and elif are single words)
 
 
 class Keyword:
-    def __init__(self, word, kind, description, aliases=(), opens_block=False, contextual=False):
+    def __init__(self, word, kind, description, aliases=(), opens_block=False, contextual=False,
+                 dedent=False):
         self.role = KEYWORD_ROLES[word]   # دور الكلمة في اللغة، ثابت للأدوات (لا يُقرأ من نص الوصف)
         self.word = word
         self.kind = kind                  # control | loop | definition | declaration | jump | logic
         self.description = description
         self.aliases = tuple(aliases)     # صيغ إملائية يقبلها المحلل اللفظي
         self.opens_block = opens_block    # سطرها ينتهي بـ ':' ويتبعه جسم بمسافة بادئة
-        self.contextual = contextual      # تبقى اسماً عادياً خارج صيغتها (مثل: عام = 2024)
+        self.contextual = contextual      # تبقى اسماً عادياً خارج صيغتها (مثل: global = 2024)
+        self.dedent = dedent              # سطرها يعود مستوىً إلى الخارج (else وelif)
 
 
 KEYWORDS = [
-    Keyword("if", "control", "شرط:  if الشرط:", aliases=("إذا",), opens_block=True),
-    Keyword("match", "control", "مطابقة قيمة:  match التعبير:", opens_block=True),
-    Keyword("case", "control", "فرع داخل match:  case قيمة:   أو   case قيمة or قيمة:   أو   case _:", opens_block=True),
-    Keyword("_", "control", "الفرع default في match:  case _:"),
-    Keyword("while", "loop", "حلقة شرطية:  while الشرط:", opens_block=True),
-    Keyword("for", "loop", "حلقة على عناصر:  for عنصر في المجموعة:", opens_block=True),
-    Keyword("في", "loop", "تفصل متغير الحلقة عن المجموعة:  for عنصر في المجموعة:"),
-    Keyword("stop", "jump", "الخروج من الحلقة الحالية"),
-    Keyword("skip", "jump", "الانتقال إلى الدورة التالية من الحلقة"),
-    Keyword("return", "jump", "إرجاع قيمة من الدالة:  return القيمة"),
+    Keyword("if", "control", "a condition:  if condition:", opens_block=True),
+    Keyword("elif", "control", "an alternative condition:  elif condition:", opens_block=True, dedent=True),
+    Keyword("else", "control", "the branch taken when the condition fails:  else:", opens_block=True, dedent=True),
+    Keyword("match", "control", "match a value:  match expression:", opens_block=True),
+    Keyword("case", "control",
+            "a branch inside match:  case value:   or   case value or value:   or   case _:", opens_block=True),
+    Keyword("_", "control", "the default branch in match:  case _:"),
+    Keyword("while", "loop", "a conditional loop:  while condition:", opens_block=True),
+    Keyword("for", "loop", "a loop over items:  for item in items:", opens_block=True),
+    Keyword("in", "loop", "separates the loop variable from the items:  for item in items:"),
+    Keyword("stop", "jump", "leave the current loop"),
+    Keyword("skip", "jump", "go on to the loop's next turn"),
+    Keyword("return", "jump", "return a value from the function:  return value"),
     Keyword("closure", "jump",
-            "تأجيل استدعاء أو إسناد إلى الخروج من الكتلة (نهايتها أو return أو stop أو skip):  closure free(م)"),
-    Keyword("try", "jump", "يمرّر خطأ تعبير !ن إلى مستدعي الدالة، وإلا ناتجه الناجح:  س = try ف(...)",
-            aliases=("جرب",)),
+            "defer a call or an assignment to the exit of the block (its end, or return or stop or "
+            "skip):  closure free(p)"),
+    Keyword("try", "jump",
+            "pass the error of a !T expression to the function's caller, and otherwise its successful "
+            "value:  x = try f(...)"),
     Keyword("iferr", "control",
-            "يعالج خطأ تعبير !ن:  ف(...) iferr قيمة_بديلة   أو   ف(...) iferr خ:  ثم كتلة فيها stderr «خ»"),
+            "handle the error of a !T expression:  f(...) iferr fallback   or   f(...) iferr e:  then a "
+            "block that has the error \"e\""),
     Keyword("err_closure", "jump",
-            "مثل closure، ولا تُنفَّذ إلا إن خرجت الدالة بخطأ:  err_closure free(م)"),
-    Keyword("خطأ", "declaration", "قيمة خطأ:  خطأ.NotFound   (ونوع المتغير الذي يحمل خطأً)"),
-    Keyword("from", "control", "cause stderr (منذ 0.11.0):  return خطأ.اسم from خ   (stderr السابق يُحفظ ويُطبع بعده)"),
-    Keyword("مع", "control", "message stderr (منذ 0.11.0):  return خطأ.اسم مع \"تفصيل\", قيمة   (القيم كوسائط print)"),
-    Keyword("enum", "definition", "تعريف enum:  enum لون:  ثم عضو في كل سطر؛ والقيمة لون.احمر", opens_block=True),
+            "like closure, and only runs if the function left with an error:  err_closure free(p)"),
+    Keyword("error", "declaration", "an error value:  error.NotFound   (and the type of a variable holding an error)"),
+    Keyword("from", "control",
+            "the error's cause (since 0.11.0):  return error.name from e   (the earlier error is kept "
+            "and printed after it)"),
+    Keyword("with", "control",
+            "the error's message (since 0.11.0):  return error.name with \"detail\", value   (the values "
+            "are print's arguments)"),
+    Keyword("enum", "definition", "define an enum:  enum Color:  then one member per line; the value is Color.red",
+            opens_block=True),
     Keyword("trait", "definition",
-            "تعريف trait (قدرة بدوال بلا جسم):  trait Comparable[ن]:  ثم  func <(ا ن, ب ن) bool", opens_block=True),
+            "define a trait (a capability as functions with no body):  trait Comparable[T]:  then  "
+            "func <(a T, b T) bool", opens_block=True),
     Keyword("impl", "definition",
-            "إعلان تحقيق trait:  struct نقطة impl Comparable:   أو قيد معامل نوع:  func max[ن impl Comparable](...)"),
-    Keyword("errors", "declaration", "تعريف أخطاء البرنامج:  errors:  ثم اسم خطأ في كل سطر", opens_block=True),
-    Keyword("unchecked", "control", "داخل danger: فهرسة بلا فحص حدود، وتحويل Numeric يقطع بلا فحص range:  unchecked ك[ف]، unchecked u8(س)",
-            contextual=True),
+            "declare that a trait is implemented:  struct Point impl Comparable:   or a type-parameter "
+            "constraint:  func max[T impl Comparable](...)"),
+    Keyword("errors", "declaration", "define the program's errors:  errors:  then one error name per line",
+            opens_block=True),
+    Keyword("unchecked", "control",
+            "inside danger: indexing with no bounds check, and a numeric conversion that truncates with "
+            "no range check:  unchecked a[i], unchecked u8(x)", contextual=True),
     Keyword("no_default", "declaration",
-            "ترويسة في أول الوحدة: كل حجز فيها يذكر مخصصه (لا default، ولا وسيط allocator متروك، ولا + على نصين متغيرين، "
-            "ولا [...] و{} إلا داخل list_of ونسخ بمخصص)", contextual=True),
-    Keyword("danger", "definition", "منطقة الطبقة المنخفضة:  danger:  ثم كتلة، أو  danger func الاسم(...) النوع:", opens_block=True),
-    Keyword("func", "definition", "تعريف دالة:  func الاسم(المعامل النوع, ...) نوع_الإرجاع:", opens_block=True),
-    Keyword("struct", "definition", "تعريف struct:  struct الاسم:  ثم حقل في كل سطر:  اسم_الحقل النوع [= قيمة افتراضية]", opens_block=True),
+            "a header at the top of the unit: every allocation in it names its allocator (no default, "
+            "no omitted allocator argument, no + on two non-constant strings, and no [...] or {} except "
+            "inside list_of and copy with an allocator)", contextual=True),
+    Keyword("danger", "definition",
+            "the low-level region:  danger:  then a block, or  danger func name(...) type:", opens_block=True),
+    Keyword("func", "definition", "define a function:  func name(parameter type, ...) return_type:", opens_block=True),
+    Keyword("struct", "definition",
+            "define a struct:  struct Name:  then one field per line:  field_name type [= default value]",
+            opens_block=True),
     Keyword("cstruct", "definition",
-            "struct بتخطيط C (ترتيب الحقول ومحاذاة المنصة) حقوله أنواع C، يُمرَّر مؤشره إلى extern:  cstruct الاسم:   "
-            "وللهيكل بلا حشو:  cstruct packed الاسم:", opens_block=True, contextual=True),
-    Keyword("packed", "declaration", "بعد cstruct: struct بلا حشو بين الحقول:  cstruct packed الاسم:", contextual=True),
-    Keyword("const", "declaration", "تعريف const لا يتغير:  const الاسم = القيمة"),
-    Keyword("global", "declaration", "داخل دالة: الإسناد إلى الاسم يعدّل المتغير العام:  global الاسم, الاسم"),
+            "a struct with C layout (field order and the platform's alignment) whose fields are C types, "
+            "and whose pointer is passed to extern:  cstruct Name:   and with no padding:  "
+            "cstruct packed Name:", opens_block=True, contextual=True),
+    Keyword("packed", "declaration", "after cstruct: a struct with no padding between the fields:  "
+            "cstruct packed Name:", contextual=True),
+    Keyword("const", "declaration", "define a constant that never changes:  const name = value"),
+    Keyword("global", "declaration",
+            "inside a function: assigning to the name changes the global variable:  global name, name"),
     Keyword("import", "declaration",
-            "استيراد وحدة أو ملف:  import math   أو   import \"ادوات/نصوص\"   (في أول الملف)"),
+            "import a module or a file:  import math   or   import \"tools/text\"   (at the top of the file)"),
     Keyword("as", "declaration",
-            "اسم مؤهَّل للوحدة المستوردة:  import مكتبه as م   ثم   م.دالة(...)؛ واسم الدالة في C بعد تصريح extern",
-            contextual=True),
+            "a qualified name for the imported module:  import library as lib   then   lib.function(...); "
+            "and the function's name in C after an extern declaration", contextual=True),
     Keyword("extern", "definition",
-            "تصريح دالة من مكتبة C:  extern \"m\" func sqrt(س f64) f64 as \"sqrt\"   (بلا جسم)"),
-    Keyword("private", "declaration", "قبل تعريف دالة أو struct أو const: لا يراه من يستورد الملف:  private func مساعدة(...)"),
-    Keyword("و", "logic", "true إن تحقق الطرفان (لا يُقيَّم الأيمن إن كان الأيسر خاطئاً)"),
-    Keyword("or", "logic", "true إن تحقق أحد الطرفين (لا يُقيَّم الأيمن إن كان الأيسر صواباً)"),
+            "declare a function from a C library:  extern \"m\" func sqrt(x f64) f64 as \"sqrt\"   (with no body)"),
+    Keyword("private", "declaration",
+            "before a function, a struct or a const: whoever imports the file does not see it:  "
+            "private func helper(...)"),
+    Keyword("and", "logic", "true when both sides hold (the right side is not evaluated if the left is false)"),
+    Keyword("or", "logic", "true when either side holds (the right side is not evaluated if the left is true)"),
 ]
 
-# كلمات مركبة يعاملها المحلل اللفظي كرمز واحد أو كتتابع ثابت
-COMPOUND_KEYWORDS = [
-    {"words": "غير ذلك", "kind": "control", "opens_block": True, "dedent": True,
-     "description": "فرع الشرط إن لم يتحقق:  غير ذلك:"},
-    {"words": "غير ذلك if", "kind": "control", "opens_block": True, "dedent": True,
-     "description": "شرط بديل:  غير ذلك if الشرط:"},
-]
+COMPOUND_KEYWORDS = []      # 0.18.0: else and elif are single words, so there is no compound keyword
 
 CONSTANTS = [
-    {"word": "true", "type": "bool", "description": "القيمة المنطقية الصحيحة"},
-    {"word": "false", "type": "bool", "description": "القيمة المنطقية الخاطئة"},
-    {"word": "nil", "type": "nil", "description": "غياب القيمة"},
+    {"word": "true", "type": "bool", "description": "the true boolean value"},
+    {"word": "false", "type": "bool", "description": "the false boolean value"},
+    {"word": "nil", "type": "nil", "description": "the absence of a value"},
 ]
 ALLOCATOR_CONSTANT_INFO = [
-    {"word": "system", "type": "allocator", "description": "allocator system (malloc/free) — منذ 0.7.0"},
+    {"word": "system", "type": "allocator", "description": "the system allocator (malloc/free) — since 0.7.0"},
     {"word": "default", "type": "allocator",
-     "description": "المخصص default للبرنامج: system، وكاشف حوله في التشغيل المباشر (منذ 0.10.0) ومع --debug — منذ 0.7.0"},
+     "description": "the program's default allocator: system, with a tracker around it in a direct run (since 0.10.0) and with --debug — since 0.7.0"},
 ]
 
 TYPE_DESCRIPTIONS = {
-    "raw_pointer": "pointer من مكتبة C (void *): يُخزَّن ويُمرَّر ويُقارن بـ nil، ولا يُفك ولا يُحرَّر بـ free",
-    "slice": "pointer وطول على كتلة لا يملكها (من alloc أو chunk أو raw_slice): فهرستها بفحص حدود، وطول(ش) عدد عناصرها:  ش = alloc(byte, 16)",
-    "خطأ": "قيمة خطأ باسمها (خطأ.NotFound، أو اسم من errors:): تُقارن بـ == وتُطبع اسمها؛ وهي «خ» في  ف() iferr خ:",
-    "str": "str بين علامتي تنصيص مزدوجتين",
-    "char": "حرف واحد بين علامتي تنصيص مفردتين",
-    "i64": "عدد randint 64 بتاً بإشارة (نوع العدد الصحيح الحرفي، والأطوال والفهارس)",
-    "i8": "عدد randint 8 بتات بإشارة (من -128 إلى 127)", "i16": "عدد randint 16 بتاً بإشارة",
-    "i32": "عدد randint 32 بتاً بإشارة (int في C)",
-    "u8": "عدد طبيعي 8 بتات بلا إشارة (من 0 إلى 255)، واسمه الآخر byte", "u16": "عدد طبيعي 16 بتاً",
-    "u32": "عدد طبيعي 32 بتاً", "u64": "عدد طبيعي 64 بتاً (size_t في C)",
-    "f64": "عدد كسري 64 بتاً (double؛ نوع الكسر الحرفي)", "f32": "عدد كسري 32 بتاً (float)",
-    "bool": "true أو false",
-    "void": "نوع إرجاع الدالة التي لا تُرجع قيمة",
-    "nil": "نوع القيمة nil",
-    "map": "map {مفتاح: قيمة}",
-    "list": "list [عناصر] قابلة للزيادة",
-    "array": "array ثابتة الحجم، تُنسخ عند الإسناد:  الاسم array[نوع_العناصر, الحجم] = [عناصر]",
-    "pointer": "pointer إلى خانة على الكومة تُنشأ بـ new(قيمة) وتُحرَّر بـ free(م) يدوياً؛ يُقرأ ما فيها بـ deref(م)، "
-            "وقيمته nil حين لا يشير إلى شيء:  الاسم pointer[نوع_ما_يشير_إليه] = new(قيمة)",
-    "allocator": "allocator ذاكرة يُمرَّر صراحة لما يحجز (منذ 0.7.0): system، default، arena(الاصل)، tracker(الاصل)؛ "
-            "معامل allocator آخرَ المعاملات يجوز تركه فيُمرَّر default",
+    "raw_pointer": "a pointer from the C library (void *): it is stored, passed and compared with nil, "
+            "and never dereferenced or freed with free",
+    "slice": "a pointer and a length over a block it does not own (from alloc or chunk or raw_slice): "
+            "indexing it is bounds-checked, and len(s) is how many items it holds:  s = alloc(byte, 16)",
+    "error": "an error value by its name (error.NotFound, or a name from errors:): compared with == and "
+            "printed by name; and it is \"e\" in  f() iferr e:",
+    "str": "text between double quotes",
+    "char": "a single character between single quotes",
+    "i64": "a signed 64-bit integer (the type of an integer literal, and of lengths and indexes)",
+    "i8": "a signed 8-bit integer (-128 to 127)", "i16": "a signed 16-bit integer",
+    "i32": "a signed 32-bit integer (int in C)",
+    "u8": "an unsigned 8-bit integer (0 to 255), also named byte", "u16": "an unsigned 16-bit integer",
+    "u32": "an unsigned 32-bit integer", "u64": "an unsigned 64-bit integer (size_t in C)",
+    "f64": "a 64-bit fraction (double; the type of a fraction literal)", "f32": "a 32-bit fraction (float)",
+    "bool": "true or false",
+    "void": "the return type of a function that returns no value",
+    "nil": "the type of the value nil",
+    "map": "a map {key: value}",
+    "list": "a list [items] that can grow",
+    "array": "a fixed-size array, copied on assignment:  name array[item_type, size] = [items]",
+    "pointer": "a pointer to a slot on the heap, made with new(value) and freed with free(p) by hand; what "
+            "is in it is read with deref(p), and its value is nil when it points at nothing:  "
+            "name pointer[pointee_type] = new(value)",
+    "allocator": "a memory allocator passed explicitly to whatever allocates (since 0.7.0): system, "
+            "default, arena(parent), tracker(parent); an allocator parameter in last place may be left "
+            "out and the default is passed",
 }
 
 OPERATOR_INFO = {
-    "+": ("arithmetic", "جمع عددين، أو join نصين في str new (لا يجمع نوعين مختلفين)"), "-": ("arithmetic", "طرح أو سالب"), "*": ("arithmetic", "ضرب"),
-    "/": ("arithmetic", "قسمة"), "%": ("arithmetic", "باقي القسمة"),
-    "==": ("comparison", "يساوي"), "!=": ("comparison", "لا يساوي"), "<": ("comparison", "أصغر من"),
-    ">": ("comparison", "أكبر من"), "<=": ("comparison", "أصغر من أو يساوي"),
-    ">=": ("comparison", "أكبر من أو يساوي"),
-    "!": ("logical", "نفي"),
-    "=": ("assignment", "إسناد"), "+=": ("assignment", "زيادة عدد، أو إلحاق str بنص"), "-=": ("assignment", "إنقاص"),
-    "*=": ("assignment", "ضرب وإسناد"), "/=": ("assignment", "قسمة وإسناد"),
-    "%=": ("assignment", "باقٍ وإسناد"),
+    "+": ("arithmetic", "add two numbers, or join two strings into a new str (it does not add two different types)"), "-": ("arithmetic", "subtract, or negate"), "*": ("arithmetic", "multiply"),
+    "/": ("arithmetic", "divide"), "%": ("arithmetic", "the remainder of a division"),
+    "==": ("comparison", "equal to"), "!=": ("comparison", "not equal to"), "<": ("comparison", "less than"),
+    ">": ("comparison", "greater than"), "<=": ("comparison", "less than or equal to"),
+    ">=": ("comparison", "greater than or equal to"),
+    "!": ("logical", "logical not"),
+    "=": ("assignment", "assignment"), "+=": ("assignment", "add to a number, or append a str to a str"), "-=": ("assignment", "subtract and assign"),
+    "*=": ("assignment", "multiply and assign"), "/=": ("assignment", "divide and assign"),
+    "%=": ("assignment", "take the remainder and assign"),
     # عمليات البتات (0.7.0): على عدد بالمتمم الثنائي، تلتف دائماً؛ أسبقيتها فوق المقارنة وتحت الجمع
-    "&": ("bitwise", "«و» على البتات"), "|": ("bitwise", "«أو» على البتات"), "^": ("bitwise", "«أو» الحصرية على البتات"),
-    "~": ("bitwise", "نفي البتات"), "<<": ("bitwise", "إزاحة يساراً (مقدارها من 0 إلى 63، وما خرج يسقط)"),
-    ">>": ("bitwise", "إزاحة يميناً حسابية تحفظ الإشارة (مقدارها من 0 إلى 63)"),
+    "&": ("bitwise", "bitwise and"), "|": ("bitwise", "bitwise or"), "^": ("bitwise", "bitwise exclusive or"),
+    "~": ("bitwise", "bitwise not"), "<<": ("bitwise", "shift left (by 0 to the type's width minus one; what leaves is dropped)"),
+    ">>": ("bitwise", "arithmetic shift right, keeping the sign (by 0 to the type's width minus one)"),
 }
 
 
@@ -248,12 +274,12 @@ def _builtins():
 
 
 def describe_language():
-    """وصف اللغة كاملاً كقاموس جاهز للتحويل إلى JSON."""
+    """The whole language description as a dict ready for JSON."""
     return {
         "version": LANGUAGE_INFO_VERSION,
         "contract": TOOLS_CONTRACT_VERSION,
         "features": list(FEATURES),
-        "file_extension": ".م",
+        "file_extension": ".meem",
         "comment": "#",
         "indent": {"unit": 4, "tab_width": lexer.TAB_WIDTH},
         "string": {"quote": '"', "char_quote": "'", "escapes": sorted(lexer._ESCAPES),
@@ -271,11 +297,11 @@ def describe_language():
         ],
         # أنواع الحاويات تُكتب مع أنواع عناصرها؛ والاسم وحده (قائمة) يعني «أي قائمة»
         "type_forms": [
-            {"form": "list[نوع_العناصر]", "example": "اسماء list[str] = []"},
-            {"form": "map[نوع_المفتاح, نوع_القيمة]", "example": "اعمار map[str, i64] = {}"},
-            {"form": "array[نوع_العناصر, الحجم]", "example": "جدول array[i64, 3] = [1, 2, 3]"},
-            {"form": "pointer[نوع_ما_يشير_إليه]", "example": "م pointer[i64] = new(42)"},
-            {"form": "func(أنواع_المعاملات) نوع_الإرجاع", "example": "ف func(i64) i64 = ضاعف"},
+            {"form": "list[item_type]", "example": "names list[str] = []"},
+            {"form": "map[key_type, value_type]", "example": "ages map[str, i64] = {}"},
+            {"form": "array[item_type, size]", "example": "table array[i64, 3] = [1, 2, 3]"},
+            {"form": "pointer[pointee_type]", "example": "p pointer[i64] = new(42)"},
+            {"form": "func(parameter_types) return_type", "example": "f func(i64) i64 = double"},
         ],
         # أنواع تواقيع الدوال الخارجية (خارجي) وما يقابلها في C
         "extern_types": [{"word": word, "c_type": EXTERN_C_NAMES[word]} for word in EXTERN_TYPES],
@@ -288,7 +314,7 @@ def describe_language():
 
 
 def describe_types():
-    """أنواع اللغة وحدها (--list-types): الأنواع، صيغ الأنواع المركّبة، وأنواع تواقيع الدوال الخارجية."""
+    """The language's types only (--list-types): the types, the compound type forms, and the types allowed in extern signatures."""
     info = describe_language()
     return {
         "version": info["version"], "contract": info["contract"],
@@ -297,53 +323,53 @@ def describe_types():
 
 
 def format_types_text(info):
-    lines = ["== الأنواع =="]
+    lines = ["== Types =="]
     for t in info["types"]:
         lines.append(f"  {t['word']:<12} {t['description']}")
-    lines.append("\n== صيغ الأنواع المركّبة ==")
+    lines.append("\n== Compound type forms ==")
     for form in info["type_forms"]:
-        lines.append(f"  {form['form']:<32} مثال: {form['example']}")
-    lines.append("\n== أنواع تواقيع الدوال الخارجية (extern) ==")
+        lines.append(f"  {form['form']:<32} example: {form['example']}")
+    lines.append("\n== Types allowed in extern signatures ==")
     for t in info["extern_types"]:
         lines.append(f"  {t['word']:<14} {t['c_type']}")
     return "\n".join(lines)
 
 
 def format_language_text(info):
-    """عرض نصي مقروء لوصف اللغة (الخيار --list-keywords بلا --json)."""
+    """A readable text rendering of the language description (--list-keywords without --json)."""
     lines = []
 
     def section(title):
         lines.append("")
         lines.append(f"== {title} ==")
 
-    section("الكلمات المفتاحية")
+    section("Keywords")
     for kw in info["keywords"]:
         names = " / ".join([kw["word"]] + kw["aliases"])
-        mark = "  [سياقية: تبقى اسماً عادياً في غير موضعها]" if kw["contextual"] else ""
+        mark = "  [contextual: an ordinary name outside its own form]" if kw["contextual"] else ""
         lines.append(f"  {names:<12} {kw['description']}{mark}")
     for kw in info["compound_keywords"]:
         lines.append(f"  {kw['words']:<12} {kw['description']}")
-    section("الأنواع")
+    section("Types")
     for t in info["types"]:
         lines.append(f"  {t['word']:<12} {t['description']}")
     for form in info["type_forms"]:
-        lines.append(f"  {form['form']:<32} مثال: {form['example']}")
-    section("القيم الثابتة")
+        lines.append(f"  {form['form']:<32} example: {form['example']}")
+    section("Constants")
     for c in info["constants"]:
         lines.append(f"  {c['word']:<12} {c['description']}")
-    section("الدوال المدمجة")
+    section("Builtins")
     for b in info["builtins"]:
         names = " / ".join([b["name"]] + b["aliases"])
         returns = f" ← {b['returns']}" if b["returns"] else ""
         lines.append(f"  {names:<14} {b['summary']}{returns}")
-        lines.append(f"  {'':<14} الصيغة: {b['usage']}")
-    section("المعاملات")
+        lines.append(f"  {'':<14} form: {b['usage']}")
+    section("Operators")
     for op in info["operators"]:
         lines.append(f"  {op['symbol']:<4} {op['description']}")
-    section("أخرى")
-    lines.append(f"  التعليق يبدأ بـ {info['comment']} إلى نهاية السطر")
-    lines.append(f"  المسافة البادئة: {info['indent']['unit']} مسافات للمستوى")
+    section("Other")
+    lines.append(f"  a comment starts with {info['comment']} and runs to the end of the line")
+    lines.append(f"  indentation: {info['indent']['unit']} spaces per level")
     return "\n".join(lines).lstrip("\n")
 
 

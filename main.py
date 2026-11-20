@@ -54,62 +54,76 @@ def use_utf8_ctype():
 
 PROGRAM = "meem"
 
-HELP = """meem — مجمّع لغة ميم
+HELP = """meem — the Meem language compiler
 
-الاستعمال:
-  meem ملف.م [خيارات]            ترجمة الملف وتشغيله
-  meem ملف.م [خيارات] -- وسائط   ما بعد «--» وسائط للبرنامج نفسه (نظام.وسائط)
-  meem --check ملف.م [خيارات]    فحص الملف دون تنفيذه
-  meem build ملف.م [-o ناتج]     بناء ملف تنفيذي مستقل يعمل بلا ميم ولا بايثون (خياراته أدناه)
-  meem --fix ملف.م               كتابة نسخة بالصيغ الجديدة (ملف_مصحح.م) بجوار الأصل
-  meem --version [--json]        رقم الإصدار
-  meem --self-test               فحص ذاتي سريع للتثبيت: سطر واحد بالنجاح، أو رمز خروج 1 برسالة تحدد السبب
-  meem --help                    هذه المساعدة
+Usage:
+  meem file.meem [options]            compile the file and run it
+  meem file.meem [options] -- args    what follows "--" are the program's own arguments (os.args)
+  meem --check file.meem [options]    check the file without running it
+  meem build file.meem [-o out]       build a standalone executable that runs without Meem or Python
+  meem --fix file.meem                write a copy in the new forms (file_fixed.meem) beside the original
+  meem --version [--json]             the version number
+  meem --self-test                    a quick self-check of the installation: one line on success,
+                                      or exit code 1 with a message naming the cause
+  meem --help                         this help
 
-خيارات التشغيل:
-  --strict          كل تحذير خطأ يمنع التنفيذ (عدا التحذيرات الاستشارية)
-  --debug-mem       الكاشف (افتراضي في التشغيل المباشر) وتقرير عند النهاية بما لم يُحرَّر من الخانات والكتل
-  --release         بلا كاشف الذاكرة: أسرع وأخف (الافتراضي مع build)؛ الاستعمال بعد التحرير سلوك غير معرَّف
-  --fast            إصدار سريع: بلا كاشف، والتجاوز يلتف، وبلا فحص حدود الفهرسة (الفهرسة خارجها سلوك غير معرَّف)
-  --no-ffi          رفض أي تصريح «خارجي» (دالة من مكتبة C) خارج المكتبة القياسية
-  --no-system       رفض استيراد وحدتي ملفات ونظام في برنامج المستخدم (للملعب)
-  --emit-ir[=ملف]   حفظ شيفرة LLVM IR في الملف المذكور، أو بجوار المصدر بامتداد .ll (وإن تعذّرت الكتابة
-                    هناك ففي المجلد المؤقت للنظام، ويُذكر مساره)
-  --full-buffered   عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب
-  --debug           تنقيح: كاشف الذاكرة (مع build يُبنى فيه)، والتفاصيل الكاملة عند خطأ داخلي في المجمّع
+Run options:
+  --strict          every warning is an error that stops the run (except advisory warnings)
+  --debug-mem       the tracker (on by default in a direct run) and a report at the end of what was
+                    never freed, slots and blocks
+  --release         no memory tracker: faster and lighter (the default with build); use after free is
+                    undefined behaviour
+  --fast            a fast build: no tracker, overflow wraps, and no index bounds checks (indexing
+                    outside them is undefined behaviour)
+  --no-ffi          reject any "extern" declaration (a C library function) outside the standard library
+  --no-system       reject importing the fs and os modules in a user program (for the playground)
+  --no-unsafe       reject "danger" blocks and functions
+  --no-default-allocator   every allocation must name its allocator
+  --warn-unproven   show what the compiler cannot prove (no evidence of a free, may be used before
+                    assignment, how many generic instances): outside the default mode
+  --strict-memory   memory level two: every allocation needs a proven free in the same unit
+  --emit-ir[=file]  save the LLVM IR in the named file, or beside the source with a .ll extension
+  --version         the version number
 
-خيارات البناء (مع build، ومعها خيارات التشغيل عدا --emit-ir بلا مسار):
-  -o ناتج           اسم الملف الناتج (الافتراضي: اسم المصدر بلا امتداده، بجواره)
-  -O0               بناء بلا تحسين O2 (البناء محسَّن افتراضياً): أسرع بناءً وأبطأ تنفيذاً
-  --cpu=native      تعليمات معالج هذا الجهاز: أسرع، وقد لا يعمل الملف على معالج أقدم
-  --static          ربط ساكن: ملف واحد بلا أي اعتماد (الافتراضي مع الرابط المضمَّن حين لا مكتبة C خارجية)
-  --dynamic         ربط حركي بمكتبة C للنظام (وهو ما يلزم لبرنامج يستعمل عبر «خارجي» مكتبة C أخرى)
-  --emit-obj        التوقف عند الملف الكائني (ناتج.o) بلا ربط
-  --target هدف      بناء لهدف آخر (x86_64-linux-musl، x86_64-linux-gnu)
-  --link-arg وسيط   وسيط إضافي للرابط؛ يتكرر
-  --json            نتيجة البناء وتشخيصاته بصيغة JSON
+Build options (with build; the run options also apply, except --emit-ir with no path):
+  -o out            the output file name (the default: the source's name without its extension, beside it)
+  -O0               build with no O2 optimization (a build is optimized by default): faster to build, slower to run
+  --cpu=native      this machine's processor instructions: faster, and the file may not run on an older one
+  --static          static linking: one file with no dependency (the default with the bundled linker
+                    when no external C library is used)
+  --dynamic         dynamic linking against the system C library (needed by a program that uses
+                    another C library through "extern")
+  --emit-obj        stop at the object file (out.o) without linking
+  --target target   build for another target (x86_64-linux-musl, x86_64-linux-gnu)
+  --link-arg arg    an extra argument for the linker; repeatable
+  --json            the build's result and diagnostics as JSON
 
-خيارات الفحص (مع --check):
-  --json            خرج منظّم JSON
-  --stdin           قراءة الشيفرة من الإدخال القياسي؛ الملف المذكور يحدد الاسم ومجلد الاستيراد فقط
-  --overlay مسار=ملف  اقرأ محتوى الملف المستورَد «مسار» من «ملف» (لمحتوى لم يُحفظ بعد)؛ يتكرر
+Check options (with --check):
+  --json            structured JSON output
+  --stdin           read the code from standard input; the named file only sets the name and the
+                    import directory
+  --overlay path=file  read the imported file "path" from "file" (for content not yet saved); repeatable
 
-للأدوات (كلها تقبل --json):
-  meem --list-keywords           كلمات اللغة وأنواعها وثوابتها ودوالها المدمجة ومعاملاتها
-  meem --list-types              الأنواع وصيغها وأنواع تواقيع الدوال الخارجية
-  meem --list-options            خيارات سطر الأوامر كلها: ما يأخذه كلٌّ منها ومتى أُضيف
-  meem --list-modules [ملف.م]    الوحدات التي يجدها «استورد» من مجلد الملف (أو المجلد الحالي)
-  meem --list-module اسم|مسار    دوال وحدة وهياكلها وثوابتها العلنية بتواقيعها وتعليقات شرحها
+For tools (all of them accept --json):
+  meem --list-keywords           the language's keywords, types, constants, builtins and operators
+  meem --list-types              the types, their forms, and the types allowed in extern signatures
+  meem --list-options            every command-line option: what it takes and when it was added
+  meem --list-modules [file.meem]  the modules "import" can find from the file's directory (or the
+                                 current one)
+  meem --list-module name|path   a module's public functions, structs and constants with their
+                                 signatures and doc comments
 
-رموز الخروج:
-  0  نجاح                         2  أخطاء ترجمة (لفظية، نحوية، دلالية، ربط): لم يُنفَّذ شيء
-  1  خطأ في سطر الأوامر أو خطأ داخلي   3  خطأ تشغيل من البرنامج نفسه
+Exit codes:
+  0  success                       2  compile errors (lexical, syntax, semantic, link): nothing ran
+  1  a command-line error or an internal error   3  a runtime error from the program itself
 
-المسارات: مسار الملف نسبي للمجلد الحالي كأي أمر. الاستيراد داخل الملف يُحل نسبةً لمجلد ذلك الملف،
-لا للمجلد الحالي. الوحدات تُبحث في: المكتبة القياسية، مجلد الملف، مكتبات/ بجوار الملف الرئيسي، ثم مجلدات
-متغير البيئة MEEM_PATH. التفاصيل في docs/cli.md، وعقد خرج الأدوات في docs/tools-contract.md."""
+Paths: the file's path is relative to the current directory, as with any command. An import inside a
+file is resolved relative to that file's directory, not the current one. Modules are looked for in:
+the standard library, the file's directory, lib/ beside the main file, then the directories in the
+MEEM_PATH environment variable. The details are in docs/cli.md, and the tools' output contract in
+docs/tools-contract.md."""
 
-USAGE = "خطأ: يرجى تحديد الملف المصدر. مثال:  meem الرئيسي.م\nللمساعدة:  meem --help"
+USAGE = "error: please name the source file. For example:  meem main.meem\nFor help:  meem --help"
 
 # ===================================================================
 #  خيارات سطر الأوامر: مصدرها الواحد. المحلل (parse_args) يقرؤها، و meem --list-options [--json] يعرضها للأدوات.
@@ -121,77 +135,79 @@ USAGE = "خطأ: يرجى تحديد الملف المصدر. مثال:  meem ا
 # ===================================================================
 OPTION_LIST_VERSION = 1
 OPTIONS = (
-    {"name": "--check", "value": None, "scope": "tool", "since": None, "description": "فحص الملف دون تنفيذه"},
+    {"name": "--check", "value": None, "scope": "tool", "since": None, "description": "check the file without running it"},
     {"name": "--fix", "value": None, "scope": "tool", "since": None,
-     "description": "كتابة نسخة بالصيغ الجديدة (ملف_مصحح.م) بجوار الأصل"},
-    {"name": "--json", "value": None, "scope": "any", "since": None, "description": "خرج منظّم JSON للأمر المرافق"},
+     "description": "write a copy in the new forms (file_fixed.meem) beside the original"},
+    {"name": "--json", "value": None, "scope": "any", "since": None, "description": "structured JSON output for the command it accompanies"},
     {"name": "--stdin", "value": None, "scope": "check", "since": None,
-     "description": "قراءة الشيفرة من الإدخال القياسي؛ الملف المذكور يحدد الاسم ومجلد الاستيراد"},
-    {"name": "--overlay", "value": "مسار=ملف", "scope": "check", "since": None, "repeat": True,
-     "description": "محتوى الملف المستورَد «مسار» يُقرأ من «ملف» (نسخة لم تُحفظ بعد)"},
+     "description": "read the code from standard input; the named file only sets the name and the import directory"},
+    {"name": "--overlay", "value": "path=file", "scope": "check", "since": None, "repeat": True,
+     "description": "the imported file 'path' is read from 'file' (a copy not yet saved)"},
     {"name": "--strict", "value": None, "scope": "run", "since": None,
-     "description": "كل تحذير خطأ يمنع التنفيذ (عدا التحذيرات الاستشارية)"},
+     "description": "every warning is an error that stops the run (except advisory warnings)"},
     {"name": "--warn-unproven", "value": None, "scope": "run", "since": "0.17.0",
-     "description": "يعرض ما لا يثبته المجمّع (لا دليل على تحرير، وقد يُستخدم قبل إسناد، وعدد نسخ المعمَّم): "
-                    "خارج الوضع الافتراضي بقرار المالك (my_compiler/warning_policy.py)"},
+     "description": "show what the compiler cannot prove (no evidence of a free, may be used before "
+                    "assignment, how many generic instances): outside the default mode "
+                    "(my_compiler/warning_policy.py)"},
     {"name": "--strict-memory", "value": None, "scope": "run", "since": "0.17.0",
-     "description": "درجة الذاكرة الثانية: كل حجز يلزمه تحرير مثبت في الوحدة نفسها. افتراضي للمكتبة القياسية "
-                    "وحدها، واختياري لبرنامج المستخدم"},
+     "description": "memory level two: every allocation needs a proven free in the same unit. The "
+                    "default for the standard library only, and optional for a user program"},
     {"name": "--debug-mem", "value": "fail", "optional": True, "scope": "run", "since": None,
-     "description": "الكاشف وتقرير بما لم يُحرَّر عند النهاية (الكاشف وحده افتراضي في التشغيل المباشر منذ 0.10.0)؛ "
-                    "و--debug-mem=fail (منذ 0.13.0): ما بقي عند الخروج يُفشل التشغيل برمز 4"},
+     "description": "the tracker and a report of what was never freed at the end (the tracker alone is "
+                    "the default in a direct run since 0.10.0); and --debug-mem=fail (since 0.13.0): "
+                    "whatever is left at exit fails the run with code 4"},
     {"name": "--release", "value": None, "scope": "run", "since": "0.10.0",
-     "description": "بلا كاشف الذاكرة: أسرع وأخف، والاستعمال بعد التحرير سلوك غير معرَّف (الافتراضي مع build)"},
+     "description": "no memory tracker: faster and lighter, and use after free is undefined behaviour (the default with build)"},
     {"name": "--fast", "value": None, "scope": "run", "since": "0.12.0",
-     "description": "إصدار سريع: بلا كاشف، والتجاوز يلتف (معرَّف)، وبلا فحص حدود فهرسة القوائم والمصفوفات "
-                    "(الفهرسة خارجها سلوك غير معرَّف)"},
+     "description": "a fast build: no tracker, overflow wraps (defined), and no bounds checks when "
+                    "indexing lists and arrays (indexing outside them is undefined behaviour)"},
     {"name": "--check-overflow", "value": None, "scope": "run", "since": None,
-     "description": "مقبول للتوافق ولا أثر له (كشف التجاوز مفعّل افتراضياً)"},
+     "description": "accepted for compatibility and does nothing (overflow checking is on by default)"},
     {"name": "--no-ffi", "value": None, "scope": "run", "since": None,
-     "description": "رفض أي تصريح «خارجي» خارج المكتبة القياسية"},
+     "description": "reject any 'extern' declaration outside the standard library"},
     {"name": "--no-default-allocator", "value": None, "scope": "run", "since": "0.7.0",
-     "description": "وضع بلا_افتراضي للبرنامج كله عدا المكتبة القياسية: كل حجز يذكر مخصصه"},
+     "description": "no_default mode for the whole program except the standard library: every allocation names its allocator"},
     {"name": "--no-system", "value": None, "scope": "run", "since": "0.7.0",
-     "description": "رفض استيراد وحدتي ملفات ونظام في برنامج المستخدم (لا ملفات ولا بيئة ولا وسائط)، للملعب"},
+     "description": "reject importing the fs and os modules in a user program (no files, no environment, no arguments), for the playground"},
     {"name": "--no-unsafe", "value": None, "scope": "run", "since": "0.7.0",
-     "description": "رفض المنطقة «خطر» (الطبقة المنخفضة) خارج المكتبة القياسية، للملعب"},
-    {"name": "--emit-ir", "value": "ملف", "optional": True, "scope": "run", "since": None,
-     "description": "حفظ شيفرة LLVM IR في الملف المذكور، أو بجوار المصدر بامتداد .ll"},
+     "description": "reject the 'danger' region (the low-level layer) outside the standard library, for the playground"},
+    {"name": "--emit-ir", "value": "file", "optional": True, "scope": "run", "since": None,
+     "description": "save the LLVM IR in the named file, or beside the source with a .ll extension"},
     {"name": "--full-buffered", "value": None, "scope": "run", "since": None,
-     "description": "عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب"},
+     "description": "do not flush the output on every line when it goes to a file or a pipe"},
     {"name": "--debug", "value": None, "scope": "run", "since": None,
-     "description": "تنقيح: كاشف الذاكرة (منذ 0.10.0، وهو ما يلزم لـ build)، والتفاصيل الكاملة عند خطأ داخلي في المجمّع"},
+     "description": "debugging: the memory tracker (since 0.10.0, which is what build needs), and full details on an internal compiler error"},
     {"name": "--", "value": "args...", "scope": "run", "since": "0.5.1",
-     "description": "ما بعده وسائط للبرنامج نفسه (نظام.وسائط)، لا خيارات للمجمّع"},
-    {"name": "-o", "value": "ناتج", "scope": "build", "since": "0.5.0", "description": "اسم الملف الناتج"},
+     "description": "what follows are the program's own arguments (os.args), not compiler options"},
+    {"name": "-o", "value": "out", "scope": "build", "since": "0.5.0", "description": "the output file's name"},
     {"name": "-O", "value": None, "scope": "build", "since": "0.5.2",
-     "description": "مقبول للتوافق ولا أثر له: البناء محسَّن افتراضياً (O2) منذ 0.6.0"},
+     "description": "accepted for compatibility and does nothing: a build is optimized (O2) by default since 0.6.0"},
     {"name": "-O0", "value": None, "scope": "build", "since": "0.6.0",
-     "description": "بناء بلا تحسين O2: أسرع بناءً وأبطأ تنفيذاً (تحسين التشغيل المباشر الخفيف نفسه)"},
+     "description": "build with no O2 optimization: faster to build and slower to run (the same light optimization as a direct run)"},
     {"name": "--cpu=native", "value": None, "scope": "build", "since": "0.6.0",
-     "description": "تعليمات معالج هذا الجهاز: أسرع، وقد لا يعمل الملف على معالج أقدم (للبناء المحلي)"},
-    {"name": "--static", "value": None, "scope": "build", "since": "0.5.0", "description": "ربط ساكن: ملف بلا اعتماد"},
+     "description": "this machine's processor instructions: faster, and the file may not run on an older processor (for a local build)"},
+    {"name": "--static", "value": None, "scope": "build", "since": "0.5.0", "description": "static linking: a file with no dependency"},
     {"name": "--dynamic", "value": None, "scope": "build", "since": "0.5.0",
-     "description": "ربط حركي بمكتبة C للنظام"},
+     "description": "dynamic linking against the system C library"},
     {"name": "--emit-obj", "value": None, "scope": "build", "since": "0.5.0",
-     "description": "التوقف عند الملف الكائني بلا ربط"},
-    {"name": "--target", "value": "هدف", "scope": "build", "since": "0.5.0",
-     "description": "بناء لهدف آخر (x86_64-linux-musl، x86_64-linux-gnu)"},
-    {"name": "--link-arg", "value": "وسيط", "scope": "build", "since": "0.5.0", "repeat": True,
-     "description": "وسيط إضافي للرابط"},
-    {"name": "--version", "value": None, "scope": "tool", "since": None, "description": "رقم الإصدار"},
-    {"name": "--help", "value": None, "scope": "tool", "since": None, "description": "المساعدة"},
-    {"name": "--self-test", "value": None, "scope": "tool", "since": "0.4.0", "description": "فحص ذاتي سريع للتثبيت"},
+     "description": "stop at the object file without linking"},
+    {"name": "--target", "value": "target", "scope": "build", "since": "0.5.0",
+     "description": "build for another target (x86_64-linux-musl, x86_64-linux-gnu)"},
+    {"name": "--link-arg", "value": "arg", "scope": "build", "since": "0.5.0", "repeat": True,
+     "description": "an extra argument for the linker"},
+    {"name": "--version", "value": None, "scope": "tool", "since": None, "description": "the version number"},
+    {"name": "--help", "value": None, "scope": "tool", "since": None, "description": "the help"},
+    {"name": "--self-test", "value": None, "scope": "tool", "since": "0.4.0", "description": "a quick self-check of the installation"},
     {"name": "--list-keywords", "value": None, "scope": "tool", "since": None,
-     "description": "كلمات اللغة وأنواعها وثوابتها ودوالها المدمجة ومعاملاتها"},
+     "description": "the language's keywords, types, constants, builtins and operators"},
     {"name": "--list-types", "value": None, "scope": "tool", "since": None,
-     "description": "الأنواع وصيغها وأنواع تواقيع الدوال الخارجية"},
+     "description": "the types, their forms, and the types allowed in extern signatures"},
     {"name": "--list-modules", "value": None, "scope": "tool", "since": None,
-     "description": "الوحدات التي يجدها «استورد» من مجلد الملف أو المجلد الحالي"},
+     "description": "the modules 'import' can find from the file's directory or the current one"},
     {"name": "--list-module", "value": None, "scope": "tool", "since": None,
-     "description": "واجهة وحدة: دوالها وهياكلها وثوابتها بتواقيعها وتعليقات شرحها (الاسم أو المسار وسيط موضعي)"},
+     "description": "a module's interface: its functions, structs and constants with their signatures and doc comments (the name or the path is a positional argument)"},
     {"name": "--list-options", "value": None, "scope": "tool", "since": "0.5.2",
-     "description": "خيارات سطر الأوامر هذه، بما يأخذه كلٌّ منها ومتى أُضيف"},
+     "description": "these command-line options, with what each takes and when it was added"},
 )
 PROGRAM_ARGS = "--"         # مفتاح وسائط البرنامج في قيم الخيارات
 FLAGS = {o["name"] for o in OPTIONS if o["value"] is None or o.get("optional")}
@@ -213,7 +229,7 @@ def format_options_text(info):
     lines = []
     for o in info["options"]:
         name = o["name"] + (f"[={o['value']}]" if o["value_optional"] else f" {o['value']}" if o["takes_value"] else "")
-        lines.append(f"  {name:<22} {o['description']}" + (f"  (منذ {o['since']})" if o["since"] else ""))
+        lines.append(f"  {name:<22} {o['description']}" + (f"  (since {o['since']})" if o["since"] else ""))
     return "\n".join(lines)
 
 
@@ -312,7 +328,7 @@ def build_identity():
 
 
 def build_version():
-    """رقم الإصدار مع ما يميّز هذا البناء: 0.5.0+35c346d، ومع شجرة معدَّلة 0.5.0+35c346d.dirty"""
+    """the version number مع ما يميّز هذا البناء: 0.5.0+35c346d، ومع شجرة معدَّلة 0.5.0+35c346d.dirty"""
     from . import __version__
     commit, dirty = build_identity()
     if not commit:
