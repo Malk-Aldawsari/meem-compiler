@@ -63,20 +63,20 @@ def _text(cg, arg):
     b = cg.builder
     data = b.extract_value(value, 0)
     cg.emit_runtime_error_if(b.icmp_unsigned("==", data, ir.Constant(I8P, None)), arg,
-                             "لا يمكن استخدام نص قيمته لاشيء هنا (هل حُرّر بـ حرر؟)")
+                             "a str whose value is nil cannot be used here (was it freed with free?)")
     cg.check_str_live(value, arg)
     return value, data, cg.builder.extract_value(value, 1)
 
 
 def _require_text(an, node, position, t):
     if t not in ("str", UNKNOWN):
-        an.raise_error(f"الوسيط رقم {position} لـ '{node.name}' يجب أن يكون نصاً لكن وُجد النوع '{type_to_arabic(t)}'",
+        an.raise_error(f"argument number {position} to '{node.name}' must be a str but the type '{type_to_arabic(t)}' was found",
                        node.args[position - 1])
 
 
 def _require_index(an, node, position, t):
     if t not in ("int", UNKNOWN):
-        an.raise_error(f"الموضع في '{node.name}' عدد صحيح لا '{type_to_arabic(t)}'", node.args[position - 1])
+        an.raise_error(f"the position in '{node.name}' is an integer, not '{type_to_arabic(t)}'", node.args[position - 1])
 
 
 # ------------------------------------------------------------------ دوال وقت التشغيل
@@ -284,19 +284,18 @@ def _check_container_search(an, node, arg_types, allow_dict):
         return
     if allow_dict and _is_dict(container):
         if not is_assignable(container[1], wanted):
-            an.raise_error(f"مفتاح القاموس من النوع '{type_to_arabic(container[1])}' لا '{type_to_arabic(wanted)}'",
+            an.raise_error(f"the map's key is of type '{type_to_arabic(container[1])}', not '{type_to_arabic(wanted)}'",
                            node.args[1])
         return
     if not _is_list(container):
         what = "نصاً أو قائمة أو قاموساً" if allow_dict else "نصاً أو قائمة"
-        an.raise_error(f"'{node.name}' تأخذ {what} لكن وُجد النوع '{type_to_arabic(container)}'", node.args[0])
+        an.raise_error(f"'{node.name}' takes {what} but the type '{type_to_arabic(container)}' was found", node.args[0])
     if container[1] not in SEARCHABLE:
         an.raise_error(
-            f"'{node.name}' على قائمة عناصرها '{type_to_arabic(container[1])}' غير مدعومة", node.args[0],
-            hint="البحث بالمساواة في قوائم الأعداد والكسور والنصوص والرموز والمنطقي؛ لغيرها اكتب حلقة.")
+            f"'{node.name}' on a list whose items are '{type_to_arabic(container[1])}' is not supported", node.args[0],
+            hint="searching by equality is for lists of integers, fractions, strings, characters and booleans; for anything else write a loop.")
     if not is_assignable(container[1], wanted):
-        an.raise_error(f"القيمة من النوع '{type_to_arabic(wanted)}' والقائمة عناصرها "
-                       f"'{type_to_arabic(container[1])}'", node.args[1])
+        an.raise_error(f"the value is of type '{type_to_arabic(wanted)}' and the list's items are '{type_to_arabic(container[1])}'", node.args[1])
 
 
 def _emit_list_find(cg, node):
@@ -397,7 +396,7 @@ class EndsWith(_Affix):
 
 def _require_list(an, node, t, what=None):
     if t != UNKNOWN and not _is_list(t):
-        an.raise_error(f"'{node.name}' تعمل مع القوائم لكن وُجد النوع '{type_to_arabic(t)}'", node.args[0],
+        an.raise_error(f"'{node.name}' works with lists but the type '{type_to_arabic(t)}' was found", node.args[0],
                        hint=what)
 
 
@@ -431,7 +430,7 @@ class Insert(Builtin):
         p_data, p_count = _list_parts(cg, header)
         count = b.zext(b.load(p_count), I64)
         cg.emit_runtime_error_if(b.or_(b.icmp_signed("<", idx, I64(0)), b.icmp_signed(">", idx, count)), node,
-                                 "موضع الإدراج %lld خارج القائمة (من 0 إلى %lld)", [idx, count])
+                                 "the insert position %lld is outside the list (0 to %lld)", [idx, count])
         b = cg.builder
         value = _storable(cg, val, vtype, elem_t, node)
         emit_list_push(cg, b, cg.current_func, header, value, elem_ty)
@@ -453,7 +452,7 @@ def _emit_list_remove(cg, node):
     p_data, p_count = _list_parts(cg, header)
     count = b.zext(b.load(p_count), I64)
     cg.emit_runtime_error_if(b.or_(b.icmp_signed("<", idx, I64(0)), b.icmp_signed(">=", idx, count)), node,
-                             "الفهرس %lld خارج حدود القائمة (طولها %lld)", [idx, count])
+                             "the index %lld is outside the list's bounds (its length is %lld)", [idx, count])
     b = cg.builder
     data = b.load(p_data)
     moved = b.mul(b.sub(b.sub(count, idx), I64(1)), cg.sizeof(b, elem_ty))
@@ -499,8 +498,8 @@ class Sort(Builtin):
     def check(self, an, node, arg_types):
         _require_list(an, node, arg_types[0])
         if _is_list(arg_types[0]) and arg_types[0][1] not in SORTABLE:
-            an.raise_error(f"'رتب' على قائمة عناصرها '{type_to_arabic(arg_types[0][1])}' غير مدعومة", node.args[0],
-                           hint="الترتيب لقوائم الأعداد والكسور والنصوص.")
+            an.raise_error(f"'sort' on a list whose items are '{type_to_arabic(arg_types[0][1])}' is not supported", node.args[0],
+                           hint="sorting is for lists of integers, fractions and strings.")
 
     def emit(self, cg, node):
         header, list_t = cg.eval_expr(node.args[0])
@@ -535,8 +534,8 @@ class SortBy(Builtin):
         want = ("func", (elem, elem), "bool")
         if arg_types[1] != want:
             an.raise_error(
-                f"مقارن 'sort_by' من النوع '{type_to_arabic(want)}' لكن وُجد '{type_to_arabic(arg_types[1])}'",
-                node.args[1], hint="المقارن دالة تأخذ عنصرين وترجع صواب إن كان الأول قبل الثاني.",
+                f"the comparator of 'sort_by' is of type '{type_to_arabic(want)}' but '{type_to_arabic(arg_types[1])}' was found",
+                node.args[1], hint="a comparator is a function that takes two items and returns true if the first comes before the second.",
             )
 
     def emit(self, cg, node):
@@ -666,7 +665,7 @@ class _DictView(Builtin):
 
     def check(self, an, node, arg_types):
         if arg_types[0] != UNKNOWN and not _is_dict(arg_types[0]):
-            an.raise_error(f"'{node.name}' تعمل مع القواميس لكن وُجد النوع '{type_to_arabic(arg_types[0])}'",
+            an.raise_error(f"'{node.name}' works with maps but the type '{type_to_arabic(arg_types[0])}' was found",
                            node.args[0])
 
     def result_type(self, arg_types):
@@ -760,7 +759,7 @@ def _utf8_boundary_check(cg, data, size, pos, node):
     byte = b.load(b.gep(data, [safe]))
     continuation = b.icmp_unsigned("==", b.and_(byte, ir.IntType(8)(0xC0)), ir.IntType(8)(0x80))
     cg.emit_runtime_error_if(b.and_(inside, continuation), node,
-                             "الموضع %lld في منتصف حرف: القطع بالبايت يكون على حدّ حرف UTF-8", [pos])
+                             "the position %lld is in the middle of a character: cutting by byte happens on a UTF-8 character boundary", [pos])
 
 
 @register
@@ -798,7 +797,7 @@ class ByteAt(Builtin):
         pos, _ = cg.eval_expr(node.args[1])
         b = cg.builder
         outside = b.or_(b.icmp_signed("<", pos, I64(0)), b.icmp_signed(">=", pos, size))
-        cg.emit_runtime_error_if(outside, node.args[1], "الفهرس %lld خارج الحدود (الحجم %lld)", [pos, size])
+        cg.emit_runtime_error_if(outside, node.args[1], "the index %lld is out of bounds (the size is %lld)", [pos, size])
         b = cg.builder
         return b.zext(b.load(b.gep(data, [pos])), I64), "int"
 
@@ -904,7 +903,7 @@ class TextFromBytes(Builtin):
 
     def check(self, an, node, arg_types):
         if arg_types[0] not in (("slice", "u8"), UNKNOWN):
-            an.raise_error(f"'نص_من_بايتات' تأخذ شريحة[بايت] لا '{type_to_arabic(arg_types[0])}'", node.args[0])
+            an.raise_error(f"'str_from_bytes' takes a slice[byte], not '{type_to_arabic(arg_types[0])}'", node.args[0])
 
     def emit(self, cg, node):
         from .std_intrinsics import check_text_fn

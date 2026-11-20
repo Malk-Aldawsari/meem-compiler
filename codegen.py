@@ -415,10 +415,9 @@ class CodeGenerator:
         if isinstance(exc, SyntaxError):
             return self.error(detail, node)
         return self.error(
-            f"تعذّر توليد الكود لهذه الجملة ({type(exc).__name__}): {detail}",
+            f"could not generate code for this statement ({type(exc).__name__}): {detail}",
             node,
-            hint="إن كان الكود صحيحاً فالمشكلة في ميزة غير مدعومة بعد أو في المجمّع نفسه؛ "
-                 "شغّل الأمر مع --debug لعرض التفاصيل الكاملة.",
+            hint="if the code is correct then the problem is a feature that is not supported yet, or the compiler itself; run the command with --debug to see the full details.",
             kind=PHASE_INTERNAL,
         )
 
@@ -660,7 +659,7 @@ class CodeGenerator:
         data = self.builder.extract_value(val, 0)
         is_null = self.builder.icmp_unsigned("==", data, ir.Constant(I8P, None))
         self.emit_runtime_error_if(
-            is_null, node, "لا يمكن استخدام نص قيمته لاشيء هنا (هل حُرّر بـ حرر؟)",
+            is_null, node, "a str whose value is nil cannot be used here (was it freed with free?)",
         )
         self.check_str_live(val, node)
         return self.builder.extract_value(val, 0), self.builder.extract_value(val, 1)
@@ -977,7 +976,7 @@ class CodeGenerator:
                 bad = b.or_(b.icmp_signed("<", idx_val, I64(0)), b.icmp_signed(">=", idx_val, count))
                 # ذاكرة بلا رأس كشف (من C، أو من مخزن_ثابت): لا حجم مسجَّل يُفحص به
                 bad = b.and_(bad, self.mem_tracked(self.mem_header(container_val)))
-                self.emit_runtime_error_if(bad, node, "الفهرس %lld خارج الكتلة (عدد عناصرها %lld)", [idx_val, count])
+                self.emit_runtime_error_if(bad, node, "the index %lld is outside the block (it holds %lld items)", [idx_val, count])
                 b = self.builder
             return b.gep(container_val, [idx_val]), elem_t
         data = b.load(b.gep(container_val, [I32(0), I32(0)]))
@@ -987,7 +986,7 @@ class CodeGenerator:
             b = self.builder
         if not unchecked:
             bad = b.or_(b.icmp_signed("<", idx_val, I64(0)), b.icmp_signed(">=", idx_val, length))
-            self.emit_runtime_error_if(bad, node, "الفهرس %lld خارج حدود الشريحة (طولها %lld)", [idx_val, length])
+            self.emit_runtime_error_if(bad, node, "the index %lld is outside the slice's bounds (its length is %lld)", [idx_val, length])
             b = self.builder
         return b.gep(data, [idx_val]), elem_t
 
@@ -1062,7 +1061,7 @@ class CodeGenerator:
                 finite = b.fcmp_ordered("!=", b.call(self.extern("llvm.fabs.f64", ir.FunctionType(
                     DOUBLE, [DOUBLE])), [val]), ir.Constant(DOUBLE, float("inf")))
                 self.emit_runtime_error_if(b.and_(inf, finite), node,
-                                           f"القيمة أكبر من مدى '{type_to_arabic(to_t)}'")
+                                           f"the value is larger than the range of '{type_to_arabic(to_t)}'")
             return narrow
         if tf:
             return (b.sitofp if fs else b.uitofp)(val, target_ty)
@@ -1074,7 +1073,7 @@ class CodeGenerator:
                 inside = b.and_(b.fcmp_ordered(">=", wide, ir.Constant(DOUBLE, float(low))),
                                 b.fcmp_ordered("<", wide, ir.Constant(DOUBLE, float(high) + 1.0)))
                 self.emit_runtime_error_if(b.not_(inside), node,
-                                           "لا يمكن تحويل الكسر %s إلى عدد: خارج مدى الأعداد الصحيحة أو ليس عدداً",
+                                           "cannot convert the fraction %s to an integer: outside the integer range, or not a number",
                                            lambda: [self.float_text(wide)])
                 b = self.builder
             return (b.fptosi if ts else b.fptoui)(wide, target_ty)
@@ -1088,11 +1087,11 @@ class CodeGenerator:
             if fs:
                 outside = b.or_(b.icmp_signed("<", wide, ir.Constant(wide_ty, max(low, -(1 << 63)))),
                                 b.icmp_signed(">", wide, ir.Constant(wide_ty, min(high, (1 << 63) - 1))))
-                message = f"القيمة %lld خارج مدى '{type_to_arabic(to_t)}' (من {low} إلى {high})"
+                message = f"the value %lld is outside the range of '{type_to_arabic(to_t)}' ({low} to {high})"
             else:
                 outside = b.icmp_unsigned(">", wide, ir.Constant(wide_ty, high)) if high < (1 << 64) - 1 \
                     else ir.Constant(ir.IntType(1), 0)
-                message = f"القيمة %llu خارج مدى '{type_to_arabic(to_t)}' (من {low} إلى {high})"
+                message = f"the value %llu is outside the range of '{type_to_arabic(to_t)}' ({low} to {high})"
             self.emit_runtime_error_if(outside, node, message, [wide])
             b = self.builder
         if tb < fb:
@@ -1139,7 +1138,7 @@ class CodeGenerator:
                 b = self.builder
             return out
         raise self.error(
-            f"لا يمكن تحويل النوع '{type_to_arabic(from_t)}' إلى '{type_to_arabic(to_t)}'", node,
+            f"cannot convert the type '{type_to_arabic(from_t)}' to '{type_to_arabic(to_t)}'", node,
         )
 
     def alloca(self, ty, name=""):
@@ -1172,7 +1171,7 @@ class CodeGenerator:
         كلها تُشغَّل به، فبرنامج أو دالة تعتمد على العدّ تُفشلها.
         """
         if os.environ.get("MEEM_FORBID_RC") == "1":
-            raise CompilerError(f"آلية العدّ المرجعي استُعملت ({what}) وهي ممنوعة بـ MEEM_FORBID_RC",
+            raise CompilerError(f"the reference-counting machinery was used ({what}) and MEEM_FORBID_RC forbids it",
                                 kind=PHASE_INTERNAL)
 
     def box_free_fn(self, t):
@@ -1294,7 +1293,7 @@ class CodeGenerator:
         evaluated_args = self.eval_all(node.args)
         if len(evaluated_args) > len(struct_fields):
             raise self.error(
-                f"الهيكل '{name}' يملك {len(struct_fields)} حقول فقط لكن مُرّر {len(evaluated_args)} قيمة",
+                f"the struct '{name}' has only {len(struct_fields)} fields, got {len(evaluated_args)}",
                 node, length=len(name),
             )
         struct_type_info = self.sem(node)
@@ -1318,7 +1317,7 @@ class CodeGenerator:
                 f_val, f_type = self.opt_none(field_types[idx]), field_types[idx]    # ن؟ يبدأ لاشيء
             else:
                 # الحقل بلا قيمة ولا افتراضي يرفضه المحلل الدلالي (منذ 0.8.0 لا ملء بالصفر)
-                raise self.error(f"الحقل '{field.name}' بلا قيمة", node, kind=PHASE_INTERNAL)
+                raise self.error(f"the field '{field.name}' has no value", node, kind=PHASE_INTERNAL)
             if is_sized(field_types[idx]):
                 self.store_element(f_val, f_type, b.gep(struct_ptr, [I32(0), I32(idx)]), field_types[idx], node)
                 b = self.builder
@@ -1358,7 +1357,7 @@ class CodeGenerator:
         t = getattr(node, attr, _MISSING)
         if t is _MISSING:
             raise self.error(
-                f"عقدة '{type(node).__name__}' بلا نوع من المحلل الدلالي ({attr})", node, kind=PHASE_INTERNAL,
+                f"the node '{type(node).__name__}' has no type from the semantic analyzer ({attr})", node, kind=PHASE_INTERNAL,
             )
         return t
 
@@ -1450,7 +1449,7 @@ class CodeGenerator:
                 names.extend(scope.symbols.keys())
                 scope = scope.parent
             raise self.error(
-                f"المتغير '{name}' غير معرف", node,
+                f"the variable '{name}' is not defined", node,
                 hint=did_you_mean(name, names), length=len(name),
             )
         return self.symbol_table.get(name)
@@ -1569,7 +1568,7 @@ class CodeGenerator:
                 text = b.call(self.enum_name_fn(vtype[1]), [val])
                 pieces.append((text, b.call(strlen, [text])))
             else:
-                raise self.error(f"لا يمكن دمج النوع '{type_to_arabic(vtype)}' مع النصوص", node)
+                raise self.error(f"the type '{type_to_arabic(vtype)}' cannot be joined with strings", node)
         total = I64(0)
         for _text, length in pieces:
             total = b.add(total, length)
@@ -1682,7 +1681,7 @@ class CodeGenerator:
 
     def emit_copy_cycle_error(self, b):
         g = self._copy_globals
-        text, ident = self.runtime_text(f"بنية دائرية لا تُنسخ (حاوية تحوي نفسها، أو تداخل أعمق من {self.max_copy_depth} مستوى)")
+        text, ident = self.runtime_text(f"a cyclic structure is not copied (a container holding itself, or nesting deeper than {self.max_copy_depth} levels)")
         message = self.string_pool.get_global_string_ptr(b, text)
         b.call(self.get_runtime_fail_fn(),
                [b.load(g["line"]), b.load(g["col"]), message, b.load(g["src"]), b.load(g["file"]), I1(0),
@@ -1937,10 +1936,10 @@ class CodeGenerator:
         if not is_dict_key(key_t):
             raise self.error(
                 f"the key type '{type_to_arabic(key_t)}' is not supported in maps", node,
-                hint="المفاتيح المدعومة: نص، والأعداد الصحيحة بأحجامها (عدد64، طبيعي8...)، ورمز، ومنطقي، وتعداد.",
+                hint="the supported keys are: str, the integers with their widths (i64, u8...), char, bool and an enum.",
             )
         if val_t == "void":
-            raise self.error("لا يمكن تخزين قيمة من النوع 'void' في قاموس", node)
+            raise self.error("a value of type 'void' cannot be stored in a map", node)
 
         cache_key = (key_t, val_t)
         if cache_key in self.dict_helpers:
@@ -1980,21 +1979,21 @@ class CodeGenerator:
     def emit_missing_key_error(self, missing, key, key_t, node):
         if key_t == "str":
             # النسخة (إن لزمت) لا تُعاد: الخطأ ينهي البرنامج
-            self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", lambda: [self.str_cstr(key)])
+            self.emit_runtime_error_if(missing, node, "the key '%s' is not in the map", lambda: [self.str_cstr(key)])
         elif lang_types.is_integer(key_t):
-            self.emit_runtime_error_if(missing, node, "المفتاح %lld غير موجود في القاموس",
+            self.emit_runtime_error_if(missing, node, "the key %lld is not in the map",
                                        lambda: [self.wide_int(key, key_t)[0]])
         elif key_t == "char":
-            self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", [self.get_char_str_ptr(key)])
+            self.emit_runtime_error_if(missing, node, "the key '%s' is not in the map", [self.get_char_str_ptr(key)])
         elif isinstance(key_t, tuple) and key_t[0] == "enum" and not lang_types.is_tagged_union(key_t[1]):
-            self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس",
+            self.emit_runtime_error_if(missing, node, "the key '%s' is not in the map",
                                        lambda: [self.builder.call(self.enum_name_fn(key_t[1]), [key])])
         elif self.is_aggregate(key_t) or (isinstance(key_t, tuple) and key_t[0] == "enum"):
             # مفتاح من نوع المبرمج (0.17.0): لا طباعة لقيمته في رسالة الخطأ، فنوعه يكفي للتشخيص
             self.emit_runtime_error_if(
-                missing, node, f"مفتاح من النوع '{type_to_arabic(key_t)}' غير موجود في القاموس", [])
+                missing, node, f"a key of type '{type_to_arabic(key_t)}' is not in the map", [])
         else:
-            self.emit_runtime_error_if(missing, node, "المفتاح '%s' غير موجود في القاموس", [self.get_bool_str_ptr(key)])
+            self.emit_runtime_error_if(missing, node, "the key '%s' is not in the map", [self.get_bool_str_ptr(key)])
 
     # ===================================================================
     #  العمليات الثنائية
@@ -2039,7 +2038,7 @@ class CodeGenerator:
                    {"+": b.uadd_with_overflow, "-": b.usub_with_overflow, "*": b.umul_with_overflow})[op]
         result = checked(left_val, right_val)
         self.emit_runtime_error_if(b.extract_value(result, 1), node,
-                                   f"تجاوز النوع '{type_to_arabic(t)}' في العملية '{op}'")
+                                   f"the type '{type_to_arabic(t)}' overflowed in the operation '{op}'")
         return self.builder.extract_value(result, 0)
 
     def numeric_bin_op(self, left_val, left_type, right_val, right_type, op, node):
@@ -2050,7 +2049,7 @@ class CodeGenerator:
             bits, signed, _ = lang_types.NUMERIC_INFO[t]
             amount = right_val
             outside = b.icmp_unsigned(">", amount, ir.Constant(amount.type, bits - 1))   # السالب كبير بلا إشارة
-            self.emit_runtime_error_if(outside, node, f"مقدار الإزاحة %lld خارج المدى من 0 إلى {bits - 1}",
+            self.emit_runtime_error_if(outside, node, f"the shift amount %lld is outside the range 0 to {bits - 1}",
                                        lambda: [self.numeric_cast(amount, right_type, "int", node, checked=False)])
             b = self.builder
             amount = self.numeric_cast(amount, right_type, t, node, checked=False) if right_type != t else amount
@@ -2082,7 +2081,7 @@ class CodeGenerator:
             if op in ("/", "%"):
                 zero = ir.Constant(left_val.type, 0)
                 self.emit_runtime_error_if(b.icmp_unsigned("==", right_val, zero), node,
-                                           "division by zero" if op == "/" else "باقي القسمة على صفر")
+                                           "division by zero" if op == "/" else "the remainder of a division by zero")
                 b = self.builder
                 if not signed:
                     return (b.udiv if op == "/" else b.urem)(left_val, right_val, name="udiv_tmp"), common
@@ -2092,13 +2091,13 @@ class CodeGenerator:
                                    b.icmp_signed("==", right_val, ir.Constant(left_val.type, -1)))
                 self.emit_runtime_error_if(
                     overflows, node,
-                    f"ناتج '{op}' خارج مدى الأعداد الصحيحة: أصغر عدد صحيح مع المقسوم عليه -1",
+                    f"the result of '{op}' is outside the integer range: the smallest integer with -1 as the divisor",
                 )
                 b = self.builder
                 return (b.sdiv if op == "/" else b.srem)(left_val, right_val, name="div_tmp"), common
             if op in (">", "<", ">=", "<=", "==", "!="):
                 return (b.icmp_signed if signed else b.icmp_unsigned)(op, left_val, right_val, name="cmp_tmp"), "bool"
-        raise self.error(f"العملية '{op}' غير مدعومة للنوع '{type_to_arabic(common)}'", node)
+        raise self.error(f"the operation '{op}' is not supported for the type '{type_to_arabic(common)}'", node)
 
     def apply_bin_op(self, left_val, left_type, right_val, right_type, op, node=None):
         b = self.builder
@@ -2151,12 +2150,12 @@ class CodeGenerator:
             return self.call_extern(node, fnode)
         if len(node.args) != len(fnode.params):
             raise self.error(
-                f"الدالة '{name}' تتطلب {len(fnode.params)} وسيطاً لكن مُرّر {len(node.args)}",
+                f"the function '{name}' needs {len(fnode.params)} arguments, got {len(node.args)}",
                 node, length=len(name),
             )
         # نسخة الدالة (أنواع معاملاتها) ونوع ما تُرجعه: من تعليق المحلل على موضع الاستدعاء
         if not hasattr(node, "sem_instance"):
-            raise self.error(f"استدعاء '{name}' بلا نسخة دالة من المحلل الدلالي", node, kind=PHASE_INTERNAL)
+            raise self.error(f"the call to '{name}' has no function instance from the semantic analyzer", node, kind=PHASE_INTERNAL)
         arg_types = tuple(node.sem_instance)
         arg_vals = [self.coerce(v, t, target, node)
                     for (v, t), target in zip(self.eval_all(node.args), arg_types)]
@@ -2223,8 +2222,7 @@ class CodeGenerator:
                                  else (0, min((1 << ret["bits"]) - 1, (1 << 63) - 1)))
                     self.emit_runtime_error_if(
                         b.or_(b.icmp_signed("<", result, I64(low)), b.icmp_signed(">", result, I64(high))), node,
-                        f"القيمة %lld التي أرجعتها الدالة '{display_names(func_name)}' خارج مدى '{ret['written']}' "
-                        "الذي تنتظره C", [result])
+                        f"the value %lld returned by the function '{display_names(func_name)}' is outside the range of '{ret['written']}' that C expects", [result])
                     b = self.builder
                     if ret["bits"] < 64:
                         result = b.trunc(result, self.C_INT[ret["bits"]])
@@ -2265,8 +2263,7 @@ class CodeGenerator:
                 out_of_range = b.or_(b.icmp_signed("<", val, I64(low)), b.icmp_signed(">", val, I64(high)))
                 self.emit_runtime_error_if(
                     out_of_range, node,
-                    f"القيمة %lld خارج مدى النوع '{spec['written']}' للمعامل '{spec['name']}' "
-                    f"في الدالة الخارجية '{shown}'", [val],
+                    f"the value %lld is outside the range of the type '{spec['written']}' for the parameter '{spec['name']}' in the extern function '{shown}'", [val],
                 )
                 b = self.builder
                 if spec["bits"] < 64:
@@ -2328,7 +2325,7 @@ class CodeGenerator:
             if not ret.get("nullable"):
                 self.emit_runtime_error_if(
                     is_null, node,
-                    f"الدالة الخارجية '{fnode.name}' أرجعت NULL، والنوع 'str' لا يكون لاشيء: صرّح بإرجاعها 'نص؟'")
+                    f"the extern function '{fnode.name}' returned NULL, and the type 'str' is never nil: declare its return as 'str?'")
                 b = self.builder
                 is_null = b.icmp_unsigned("==", result, ir.Constant(I8P, None))
             copy_bb = self.current_func.append_basic_block("ffi_copy")
@@ -2382,8 +2379,7 @@ class CodeGenerator:
                         raise RuntimeError(last_error)
                 except RuntimeError as e:
                     raise fail(
-                        f"المكتبة '{library}' المذكورة في تصريح الدالة الخارجية '{fnode.name}' غير موجودة "
-                        f"أو تعذّر تحميلها ({str(e).strip()})",
+                        f"the library '{library}' named in the extern declaration of '{fnode.name}' is missing or could not be loaded ({str(e).strip()})",
                         "اكتب اسم المكتبة بلا البادئة lib ولا الامتداد (مثل \"m\")، أو مسار ملفها كاملاً.",
                     ) from e
             if library in handles:
@@ -2398,7 +2394,7 @@ class CodeGenerator:
             if not binding.address_of_symbol(c_name):
                 where = f"المكتبة '{library}' ولا في مكتبة C" if library else "مكتبة C"
                 raise fail(
-                    f"الرمز '{c_name}' غير موجود في {where} (تصريح الدالة الخارجية '{fnode.name}')",
+                    f"the symbol '{c_name}' is not in {where} (the extern declaration of '{fnode.name}')",
                     "تأكد من اسم الدالة في C بعد 'as'، ومن اسم المكتبة بعد 'extern'.",
                 )
 
@@ -2531,11 +2527,11 @@ class CodeGenerator:
             self.builder.branch(self.frame.exit_bb)
             return
         if ret is not None:
-            raise self.error("'جرّب' في دالة لا ترجع خطأ", node, kind=PHASE_INTERNAL)
+            raise self.error("'try' in a function that does not return an error", node, kind=PHASE_INTERNAL)
         self.emit_defers(0, on_error=True)
         from . import error_context
         context = error_context.runtime(self)
-        self.emit_runtime_error_if(I1(1), node, "خطأ لم يُعالَج: %s", lambda: [context.format_with_trace(code)[0]])
+        self.emit_runtime_error_if(I1(1), node, "unhandled error: %s", lambda: [context.format_with_trace(code)[0]])
         self.builder.unreachable()
 
     def eval_try(self, node):
@@ -2784,8 +2780,7 @@ class CodeGenerator:
 
             if body is None:
                 raise self.error(
-                    f"لا نسخة محلَّلة للدالة '{func_name}' بالأنواع "
-                    f"({'، '.join(type_to_arabic(t) for t in arg_types)})", node, kind=PHASE_INTERNAL,
+                    f"no analyzed instance of the function '{func_name}' with the types ({'، '.join((type_to_arabic(t) for t in arg_types))})", node, kind=PHASE_INTERNAL,
                 )
             self.execute_block(body)
 
@@ -2881,13 +2876,13 @@ class CodeGenerator:
         b = self.builder
         if freed is None or key in freed:
             self.emit_runtime_error_if(b.icmp_unsigned("==", val, ir.Constant(val.type, None)), node,
-                                       f"الحاوية '{label}' استُعملت بعد تحريرها (قيمتها لاشيء)")
+                                       f"the container '{label}' was used after it was freed (its value is nil)")
         if self.debug_mem:
             # الكاشف: حاوية حُرّرت عبر اسم آخر (أو أُعيدت ساحتها) رأسها محرَّر: «بعد التحرير» لا قراءة نفايات
             with b.if_then(b.icmp_unsigned("!=", val, ir.Constant(val.type, None))):
                 header = self.mem_header(b.gep(b.bitcast(val, I8P), [I64(-8)]))
                 self.emit_runtime_error_if(self.mem_is_freed(header), node,
-                                           f"استعمال القائمة أو القاموس بعد التحرير ({self.freed_history()})",
+                                           f"using the list or the map after it was freed ({self.freed_history()})",
                                            lambda: self.mem_lines(header))
         return val
 
@@ -2906,7 +2901,7 @@ class CodeGenerator:
             with b.if_then(b.icmp_unsigned("!=", iter_val, ir.Constant(iter_val.type, None))):
                 header = self.mem_header(b.gep(b.bitcast(iter_val, I8P), [I64(-8)]))
                 self.emit_runtime_error_if(self.mem_is_freed(header), source,
-                                           f"استعمال القائمة أو القاموس بعد التحرير ({self.freed_history()})",
+                                           f"using the list or the map after it was freed ({self.freed_history()})",
                                            lambda: self.mem_lines(header))
 
     def freed_history(self):
@@ -2923,7 +2918,7 @@ class CodeGenerator:
         with b.if_then(b.icmp_unsigned("!=", owner, ir.Constant(I8P, None))):
             header = self.mem_header(owner)
             self.emit_runtime_error_if(self.mem_is_freed(header), node,
-                                       f"استعمال النص بعد التحرير ({self.freed_history()})",
+                                       f"using the str after it was freed ({self.freed_history()})",
                                        lambda: self.mem_lines(header))
 
     def emit_bounds_check(self, idx_val, count_i64, node):
@@ -2931,7 +2926,7 @@ class CodeGenerator:
             return                      # بلا_فحص (داخل منطقة خطر) أو --fast: الفهرس على عاتق كاتبه
         b = self.builder
         bad = b.or_(b.icmp_signed("<", idx_val, I64(0)), b.icmp_signed(">=", idx_val, count_i64))
-        self.emit_runtime_error_if(bad, node, "الفهرس %lld خارج الحدود (الحجم %lld)", [idx_val, count_i64])
+        self.emit_runtime_error_if(bad, node, "the index %lld is out of bounds (the size is %lld)", [idx_val, count_i64])
 
     def eval_slot(self, node):
         """يرجع (مؤشر موضع التخزين، النوع) لمتغير أو حقل هيكل أو عنصر بالفهرس."""
@@ -2945,7 +2940,7 @@ class CodeGenerator:
         if isinstance(node, FuncCallNode):
             builtin = resolve_builtin(node.name, self.symbol_table)
             if builtin is None or builtin.special != "deref":
-                raise self.error("نتيجة هذا الاستدعاء ليست موضعاً يمكن التعديل عليه", node)
+                raise self.error("this call's result is not a place that can be modified", node)
             return self.deref_slot(node)
 
         if isinstance(node, GetFieldNode):
@@ -2966,7 +2961,7 @@ class CodeGenerator:
         if isinstance(node, IndexNode):
             return self.index_slot(*self.eval_container_and_index(node), node)
 
-        raise self.error("هذا التعبير ليس موضعاً يمكن التعديل عليه", node)
+        raise self.error("this expression is not a place that can be modified", node)
 
     def struct_base(self, obj_val, obj_type, node):
         """
@@ -2983,7 +2978,7 @@ class CodeGenerator:
         """فك مؤشر فارغ خطأ تشغيل (بدل الانهيار)."""
         is_null = self.builder.icmp_unsigned("==", ptr, ir.Constant(ptr.type, None))
         self.emit_runtime_error_if(
-            is_null, node, "فك مؤشر قيمته لاشيء (تحقق منه أولاً: المؤشر != لاشيء)",
+            is_null, node, "dereferencing a pointer whose value is nil (check it first: pointer != nil)",
         )
         if self.debug_mem:
             header = self.mem_header(ptr)
@@ -3125,7 +3120,7 @@ class CodeGenerator:
         """محتوى(مؤشر) كموضع: (عنوان الخانة، نوع ما فيها)، بعد فحص الفراغ."""
         ptr, ptr_type = self.eval_expr(call.args[0])
         if not is_pointer(ptr_type):
-            raise self.error(f"'محتوى' تتطلب مؤشراً لكن وُجد النوع '{type_to_arabic(ptr_type)}'", call)
+            raise self.error(f"'deref' needs a pointer but the type '{type_to_arabic(ptr_type)}' was found", call)
         self.require_pointer(ptr, call)
         self._crossing = None
         return ptr, ptr_type[1]
@@ -3173,10 +3168,10 @@ class CodeGenerator:
             owner = b.load(b.gep(piece, [I32(0), I32(2)]))
             data = b.bitcast(b.load(b.gep(piece, [I32(0), I32(0)])), I8P)
             self.emit_runtime_error_if(b.icmp_unsigned("==", owner, ir.Constant(I8P, None)), node,
-                                       "تحرير شريحة لا تملك كتلة (فارغة، أو حُرّرت من قبل، أو من شريحة_خام)")
+                                       "freeing a slice that owns no block (empty, or already freed, or from raw_slice)")
             b = self.builder
             self.emit_runtime_error_if(b.icmp_unsigned("!=", data, owner), node,
-                                       "تحرير جزء من كتلة: حرّر الشريحة التي أرجعها احجز كاملة")
+                                       "freeing part of a block: free the whole slice that alloc returned")
             b = self.builder
             ptr_type = ("ptr", piece_type[1])
             ptr = b.bitcast(owner, get_llvm_type(ptr_type))
@@ -3186,10 +3181,10 @@ class CodeGenerator:
         else:
             ptr, ptr_type = self.eval_expr(target)
         if not is_pointer(ptr_type):
-            raise self.error(f"'حرر' تتطلب مؤشراً لكن وُجد النوع '{type_to_arabic(ptr_type)}'", node)
+            raise self.error(f"'free' needs a pointer but the type '{type_to_arabic(ptr_type)}' was found", node)
         b = self.builder
         is_null = b.icmp_unsigned("==", ptr, ir.Constant(ptr.type, None))
-        self.emit_runtime_error_if(is_null, node, "تحرير مؤشر قيمته لاشيء (هل حُرّر من قبل؟)")
+        self.emit_runtime_error_if(is_null, node, "freeing a pointer whose value is nil (was it freed before?)")
         b = self.builder
         if len(node.args) > 1 and not allocators.is_default_allocator(node.args[1]):
             # حرر(ص, م) بمخصص صريح (المحلل منع القيم المُدارة في خانته: لا شيء يُتخلى عنه)
@@ -3214,7 +3209,7 @@ class CodeGenerator:
                 foreign = b.and_(b.icmp_unsigned("!=", owner, ir.Constant(I8P, None)),
                                  b.icmp_unsigned("!=", owner, self._allocators.default_value()))
                 self.emit_runtime_error_if(
-                    foreign, node, "تحرير بالمخصص الافتراضي لخانة حُجزت من مخصص آخر: حرّرها به، حرر(المؤشر, المخصص)")
+                    foreign, node, "freeing with the default allocator a slot allocated from another one: free it with that one, free(pointer, allocator)")
                 b = self.builder
             # الذاكرة لا تُعاد (حجر): العنوان لا يُعطى لخانة أخرى، ورأسها يبقى شاهداً على تحريرها
             b.store(I64(self.MEM_FREED), b.gep(header, [I32(0), I32(0)]))
@@ -3246,17 +3241,17 @@ class CodeGenerator:
             box, ctype = self.eval_expr(target)
         b = self.builder
         self.emit_runtime_error_if(b.icmp_unsigned("==", box, ir.Constant(box.type, None)), node,
-                                   "تحرير حاوية قيمتها لاشيء (هل حُرّرت من قبل؟)")
+                                   "freeing a container whose value is nil (was it freed before?)")
         b = self.builder
         if len(node.args) > 1 and not allocators.is_default_allocator(node.args[1]):
             allocator, _ = self.eval_expr(node.args[1])
             self.emit_runtime_error_if(b.icmp_unsigned("!=", box_allocator(self.builder, box), allocator), node,
-                                       "تحرير حاوية بمخصص غير الذي حجزها")
+                                       "freeing a container with an allocator other than the one that allocated it")
         if self.debug_mem:
             # رأس الحاوية حُجز متتبَّعاً: حاوية حُرّرت عبر اسم آخر تحريرٌ مزدوج من المستخدم (لا خطأ داخلي)
             raw = self.builder.gep(self.builder.bitcast(box, I8P), [I64(-8)])
             self.emit_runtime_error_if(self.mem_is_freed(self.mem_header(raw)), node,
-                                       "تحرير مزدوج: الحاوية حُرّرت من قبل (عبر اسم آخر يحملها)")
+                                       "a double free: the container was already freed (under another name holding it)")
         self.builder.call(self.box_free_fn(ctype), [self.builder.bitcast(box, I8P)])
         if self.debug_mem:
             # الرأس شاهد على موضع التحرير (رسالة «بعد التحرير»): الإعادة الداخلية لا تعرف السطر
@@ -3284,18 +3279,18 @@ class CodeGenerator:
         b = self.builder
         owner = b.extract_value(text, 2)
         self.emit_runtime_error_if(b.icmp_unsigned("==", owner, ir.Constant(I8P, None)), node,
-                                   "تحرير نص لا يملك مخزناً (نص حرفيّ، أو لاشيء، أو حُرّر من قبل)")
+                                   "freeing a str that owns no buffer (a literal, or nil, or already freed)")
         if self.debug_mem:
             # الكاشف: مخزن حُرّر عبر اسم آخر تحرير مزدوج (قبل فحص «الجزء»: المخزن المحرَّر مملوء فلا يُقرأ طوله)
             self.emit_runtime_error_if(self.mem_is_freed(self.mem_header(owner)), node,
-                                       "تحرير مزدوج: النص حُرّر من قبل (عبر اسم آخر يحمله)")
+                                       "a double free: the str was already freed (under another name holding it)")
         b = self.builder
         start = b.gep(owner, [I64(STR_BUF_HEAD)])
         used = b.load(b.bitcast(b.gep(owner, [I64(8)]), I64.as_pointer()))
         whole = b.and_(b.icmp_unsigned("==", b.extract_value(text, 0), start),
                        b.icmp_unsigned("==", b.extract_value(text, 1), used))
         self.emit_runtime_error_if(b.not_(whole), node,
-                                   "تحرير جزء من نص: حرّر النص الذي يملأ مخزنه (لا جزءاً منه ولا نصاً أُلحق بعده)، أو أنه حُرّر من قبل عبر اسم آخر")
+                                   "freeing part of a str: free the str that fills its buffer (not a part of it and not one appended after it), or it was already freed under another name")
         b = self.builder
         if len(node.args) > 1 and not allocators.is_default_allocator(node.args[1]):
             allocator, _ = self.eval_expr(node.args[1])
@@ -3333,7 +3328,7 @@ class CodeGenerator:
             return self.dict_lookup_slot(container_val, container_type, idx_val, idx_type, node)
 
         if idx_type != "int":
-            raise self.error(f"فهرس القائمة أو المصفوفة يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
+            raise self.error(f"a list's or an array's index must be an integer, not '{type_to_arabic(idx_type)}'", node)
         elem_type = container_type[1]
         if kind == "array":
             # المصفوفة جزء من موضع حاويتها: العبور هو ما تركه تقييم الحاوية
@@ -3399,12 +3394,12 @@ class CodeGenerator:
     def eval_string_index(self, str_val, idx_val, idx_type, node):
         """نص[ف]: الحرف رقم ف (بعدد الأحرف لا البايتات) كقيمة 'char' في موضع مؤقت."""
         if idx_type != "int":
-            raise self.error(f"فهرس النص يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
+            raise self.error(f"a str's index must be an integer, not '{type_to_arabic(idx_type)}'", node)
         text, size = self.require_str(str_val, node)
         b = self.builder
         # مرور واحد على النص يجد الحرف ويكشف الخروج عن الحدود؛ الطول يُحسب للرسالة في مسار الخطأ وحده
         offset = b.call(self.runtime("utf8_offset_checked"), [text, size, idx_val])
-        self.emit_runtime_error_if(b.icmp_signed("<", offset, I64(0)), node, "الفهرس %lld خارج حدود النص (الطول %lld)",
+        self.emit_runtime_error_if(b.icmp_signed("<", offset, I64(0)), node, "the index %lld is outside the str's bounds (the length is %lld)",
                                    lambda: [idx_val, self.builder.call(self.get_utf8_len_fn(), [text, size])])
         slot = self.alloca(I32, name="str_char")
         self.builder.store(self.builder.call(self.runtime("utf8_decode"), [self.builder.gep(text, [offset])]), slot)
@@ -3627,7 +3622,7 @@ class CodeGenerator:
             if getattr(node, "maybe_unassigned", False) and isinstance(vtype, tuple) and vtype[0] in ("list", "dict"):
                 is_null = b.icmp_unsigned("==", val, ir.Constant(val.type, None))
                 self.emit_runtime_error_if(
-                    is_null, node, f"المتغير '{node.name}' استُخدم قبل إسناد قيمة له",
+                    is_null, node, f"the variable '{node.name}' was used before a value was assigned to it",
                 )
             elif getattr(node, "sem_module", None) is None:
                 val = self.check_freed_container(val, vtype, ("var", node.name), node, node.name)
@@ -3744,7 +3739,7 @@ class CodeGenerator:
                 elif lang_types.is_float_type(vtype):
                     return b.fsub(ir.Constant(val.type, 0.0), val, name="fneg_tmp"), vtype
             raise self.error(
-                f"العملية '{node.op}' غير مدعومة للنوع '{type_to_arabic(vtype)}'", node,
+                f"the operation '{node.op}' is not supported for the type '{type_to_arabic(vtype)}'", node,
             )
 
         elif isinstance(node, BinaryOpNode):
@@ -3779,7 +3774,7 @@ class CodeGenerator:
             return self.build_literal(node)
 
         raise self.error(
-            f"نوع التعبير '{type(node).__name__}' غير مدعوم في توليد الكود", node,
+            f"the expression type '{type(node).__name__}' is not supported in code generation", node,
             kind=PHASE_INTERNAL,
         )
 
@@ -4036,7 +4031,7 @@ class CodeGenerator:
         elif val_type == "none":
             pfmt(f"nil{nl}")
         elif val_type == "void":
-            raise self.error("لا يمكن طباعة قيمة من النوع 'فراغ'", hint="the function called returns no value.")
+            raise self.error("a value of type 'void' cannot be printed", hint="the function called returns no value.")
         elif val_type == "allocator":
             pfmt(f"<allocator>{nl}")
         elif isinstance(val_type, tuple) and val_type[0] == "func":
@@ -4267,8 +4262,8 @@ class CodeGenerator:
         cond_val, cond_type = self.eval_expr(expr)
         if cond_type != "bool":
             raise self.error(
-                f"{what} يجب أن يكون قيمة منطقية لكنه من النوع '{type_to_arabic(cond_type)}'", expr,
-                hint="استخدم مقارنة مثل: س != 0",
+                f"{what} must be a boolean value but it is of type '{type_to_arabic(cond_type)}'", expr,
+                hint="use a comparison like:  x != 0",
             )
         return cond_val
 
@@ -4283,7 +4278,7 @@ class CodeGenerator:
             return "YIELD"
         if isinstance(node, BreakNode):
             if not self.loop_stack:
-                raise self.error("'توقف' خارج حلقة", node)
+                raise self.error("'stop' outside a loop", node)
             continue_bb, break_bb = self.loop_stack[-1]
             self.emit_defers(self.frame.defer_depths[break_bb])
             self.builder.branch(break_bb)
@@ -4291,7 +4286,7 @@ class CodeGenerator:
 
         elif isinstance(node, ContinueNode):
             if not self.loop_stack:
-                raise self.error("'تجاوز' خارج حلقة", node)
+                raise self.error("'skip' outside a loop", node)
             continue_bb, break_bb = self.loop_stack[-1]
             self.emit_defers(self.frame.defer_depths[break_bb])
             self.builder.branch(continue_bb)
@@ -4301,7 +4296,7 @@ class CodeGenerator:
             for name, _column in node.names:
                 entry = self.main_table.symbols.get(name)
                 if entry is None or not self.in_function:
-                    raise self.error(f"لا يوجد متغير عام باسم '{name}' يمكن التصريح به هنا", node)
+                    raise self.error(f"there is no global variable named '{name}' to declare here", node)
                 self.symbol_table.symbols[name] = entry    # الاسم المحلي يشير إلى المتغير العام نفسه
 
         elif isinstance(node, ExternFuncNode):
@@ -4336,19 +4331,19 @@ class CodeGenerator:
 
         elif isinstance(node, ReturnNode):
             if self.current_ret_type is None:
-                raise self.error("'ارجع' خارج دالة", node)
+                raise self.error("'return' outside a function", node)
             if self.shadow_path:
                 # نوع إرجاع النسخة كما رآه المحلل عند هذه الجملة مقابل ما أخذه المولّد من موضع الاستدعاء
                 self.shadow_compare(node, "sem_ret_type", self.current_ret_type, "ret_mismatch")
             if node.value_expr is not None:
                 if self.current_ret_type == "void":
-                    raise self.error("الدالة من نوع 'void' ولا يمكنها إرجاع قيمة", node)
+                    raise self.error("the function is of type 'void' and cannot return a value", node)
                 val, vtype = self.eval_expr(node.value_expr)
                 val = self.coerce(val, vtype, self.current_ret_type, node)
                 self.store_typed(val, self.current_ret_type, self.frame.ret_slot)
             elif self.current_ret_type != "void":
                 raise self.error(
-                    f"يجب أن تُرجع الدالة قيمة من النوع '{type_to_arabic(self.current_ret_type)}'", node,
+                    f"the function must return a value of type '{type_to_arabic(self.current_ret_type)}'", node,
                 )
             # القيمة حُسبت وحُفظت أولاً، ثم خاتمات الكتل كلها حتى جسم الدالة
             self.emit_defers(0)
@@ -4529,8 +4524,8 @@ class CodeGenerator:
             if self.has_assign_target(node.var_name):
                 info = self.symbol_table.get(node.var_name)
                 if info.get("is_const", False):
-                    raise self.error(f"لا يمكن إعادة تعريف الثابت '{node.var_name}'", node)
-                raise self.error(f"المتغير '{node.var_name}' معرف بالفعل ولا يمكن إعادة تعريفه كـ ثابت", node)
+                    raise self.error(f"the constant '{node.var_name}' cannot be defined again", node)
+                raise self.error(f"the variable '{node.var_name}' is already defined and cannot be defined again as a constant", node)
 
             var_type = self.sem(node, "sem_var_type")
             self.declare_var(node.var_name, self.coerce(val, val_type, var_type, node), var_type, is_const=True)
@@ -4576,7 +4571,7 @@ class CodeGenerator:
             container_val, container_type, idx_val, idx_type = self.eval_container_and_index(node)
 
             if not isinstance(container_type, tuple):
-                raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم تعيين الفهرس", node)
+                raise self.error(f"the type '{type_to_arabic(container_type)}' does not support assigning by index", node)
             kind = container_type[0]
 
             if kind in ("ptr", "slice"):
@@ -4593,7 +4588,7 @@ class CodeGenerator:
                     self.free_temp(idx_val, "str", "str", node.index_expr)   # القاموس ينسخ مفتاحه (القرار 3، 0.7.0)
             else:
                 if idx_type != "int":
-                    raise self.error(f"فهرس القائمة أو المصفوفة يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
+                    raise self.error(f"a list's or an array's index must be an integer, not '{type_to_arabic(idx_type)}'", node)
                 elem_type = container_type[1]
                 if not is_sized(elem_type):
                     val = self.coerce(val, val_type, elem_type, node)
@@ -4614,7 +4609,7 @@ class CodeGenerator:
                     if elem_type in lang_types.FLOAT_TYPES:
                         self.tbaa_mark(elem_ptr, "elem." + elem_type)
                 else:
-                    raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم تعيين الفهرس", node)
+                    raise self.error(f"the type '{type_to_arabic(container_type)}' does not support assigning by index", node)
                 self._unchecked = saved_unchecked
                 if is_sized(elem_type):
                     self.store_element(val, val_type, elem_ptr, elem_type, node,
@@ -4743,8 +4738,8 @@ class CodeGenerator:
                 return self.execute_slice_loop(node, iter_val, iter_type)
             if not (isinstance(iter_type, tuple) and iter_type[0] in ("array", "list", "dict")):
                 raise self.error(
-                    f"لا يمكن التكرار على النوع '{type_to_arabic(iter_type)}'", node.iterable_expr,
-                    hint="التكرار متاح للمصفوفات والقوائم والقواميس.",
+                    f"cannot iterate over the type '{type_to_arabic(iter_type)}'", node.iterable_expr,
+                    hint="iteration is available for arrays, lists and maps.",
                 )
             if self.is_aggregate(iter_type) and contains_call(node.body):
                 # مصفوفة مأخوذة من داخل حاوية قد يكبّرها جسم الحلقة: نمرّ على نسخة ثابتة منها
@@ -4916,7 +4911,7 @@ class CodeGenerator:
             val, vtype = self.eval_expr(arg)
             if vtype != "int":
                 raise self.error(
-                    f"حدود 'range' يجب أن تكون أعداداً صحيحة لكن وُجد النوع '{type_to_arabic(vtype)}'", arg,
+                    f"the bounds of 'range' must be integers but the type '{type_to_arabic(vtype)}' was found", arg,
                 )
             bounds.append(val)
         step_val = None
@@ -4928,10 +4923,10 @@ class CodeGenerator:
             start_val, end_val, step_val = bounds
             self.emit_runtime_error_if(
                 self.builder.icmp_signed("==", step_val, I64(0)), call.args[2],
-                "خطوة 'range' لا يمكن أن تكون صفراً",
+                "the step of 'range' cannot be zero",
             )
         else:
-            raise self.error("'مدى' تتطلب من وسيط واحد إلى ثلاثة وسطاء", call, length=len(call.name))
+            raise self.error("'range' takes one to three arguments", call, length=len(call.name))
 
         # العدّاد الداخلي مستقل عن متغير الحلقة: تعديل المتغير داخل الجسم لا يغيّر عدد الدورات
         counter = self.alloca(I64, name="range_idx")
@@ -5118,9 +5113,9 @@ class CodeGenerator:
             first = str(e).strip().splitlines()
             summary = " | ".join(line.strip() for line in first[:3] if line.strip())
             raise CompilerError(
-                f"فشل التحقق من كود LLVM الناتج: {summary}",
+                f"verification of the generated LLVM code failed: {summary}",
                 kind=PHASE_INTERNAL,
-                hint="هذه مشكلة داخلية في المجمّع. شغّل الأمر مع --emit-ir لحفظ الكود الوسيط وفحصه.",
+                hint="this is an internal problem in the compiler. Run the command with --emit-ir to save the intermediate code and inspect it.",
             ) from e
 
         return backing_mod, target_machine

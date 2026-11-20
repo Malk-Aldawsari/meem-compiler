@@ -35,7 +35,7 @@ VOID = ir.VoidType()
 # ولا يُستهلك منه إلا ما يُلمس (عودية بلا توقف تلمسه كله قبل الخطأ)
 PROGRAM_STACK_BYTES = 256 << 20
 SIGNAL_STACK_BYTES = 64 << 10
-STACK_OVERFLOW_MESSAGE = runtime_label("تجاوز عمق العودية: امتلأ مكدس البرنامج (هل للدالة حالة توقف؟)")
+STACK_OVERFLOW_MESSAGE = runtime_label("the recursion depth was exceeded: the program's stack filled up (does the function have a stopping case?)")
 
 
 class PosixTarget:

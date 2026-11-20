@@ -17,17 +17,17 @@ import os
 import difflib
 
 # أسماء المراحل
-PHASE_LEXICAL = "لفظي"
-PHASE_SYNTAX = "نحوي"
-PHASE_SEMANTIC = "دلالي"
-PHASE_CODEGEN = "توليد الكود"
-PHASE_INTERNAL = "داخلي"
+PHASE_LEXICAL = "lexical"
+PHASE_SYNTAX = "syntax"
+PHASE_SEMANTIC = "semantic"
+PHASE_CODEGEN = "codegen"
+PHASE_INTERNAL = "internal"
 
 # أقصى عرض لسطر الكود المعروض مع الخطأ؛ الأطول يُقتطع حول موضع الخطأ
 MAX_SNIPPET_WIDTH = 100
 
-SEVERITY_ERROR = "خطأ"
-SEVERITY_WARNING = "تحذير"
+SEVERITY_ERROR = "error"
+SEVERITY_WARNING = "warning"
 
 # أسماء ثابتة (لا تُترجم) للمراحل في الخرج المنظّم --json
 PHASE_CODES = {
@@ -42,12 +42,12 @@ PHASE_CODES = {
 # المرحلة في سجلّ المعرّفات (message_ids.py) لكل مرحلة تشخيص، وما يُبحث فيه بعدها: رسالة الدلالي قد تأتي من مولّد
 # الكود والعكس، والتحذير المرقّى بـ --strict خطأ بنص تحذير
 _ID_PHASES = {
-    (PHASE_LEXICAL, SEVERITY_ERROR): ("لفظي",),
-    (PHASE_SYNTAX, SEVERITY_ERROR): ("نحوي",),
-    (PHASE_SEMANTIC, SEVERITY_ERROR): ("دلالي", "تحذير", "توليد الكود"),
-    (PHASE_SEMANTIC, SEVERITY_WARNING): ("تحذير", "دلالي"),
-    (PHASE_CODEGEN, SEVERITY_ERROR): ("توليد الكود", "دلالي"),
-    (PHASE_CODEGEN, SEVERITY_WARNING): ("تحذير", "توليد الكود"),
+    (PHASE_LEXICAL, SEVERITY_ERROR): ("lexical",),
+    (PHASE_SYNTAX, SEVERITY_ERROR): ("syntax",),
+    (PHASE_SEMANTIC, SEVERITY_ERROR): ("semantic", "warning", "codegen"),
+    (PHASE_SEMANTIC, SEVERITY_WARNING): ("warning", "semantic"),
+    (PHASE_CODEGEN, SEVERITY_ERROR): ("codegen", "semantic"),
+    (PHASE_CODEGEN, SEVERITY_WARNING): ("warning", "codegen"),
 }
 
 
@@ -171,10 +171,10 @@ class CompilerError(Exception):
         return result
 
     def format_error(self) -> str:
-        label = f"[{self.severity} {self.kind} {self.id}]" if self.id else f"[{self.severity} {self.kind}]"
+        label = f"[{self.kind} {self.severity} {self.id}]" if self.id else f"[{self.kind} {self.severity}]"
         if self.line and self.line > 0:
             # اسم الملف يظهر في برنامج متعدد الملفات فقط؛ برنامج الملف الواحد يبقى بصيغته
-            where = f"{self.file}:{self.line}:{self.column}" if self.file else f"سطر {self.line}:{self.column}"
+            where = f"{self.file}:{self.line}:{self.column}" if self.file else f"line {self.line}:{self.column}"
             head = f"\n{label} {where} - {self.message}"
         elif self.file:
             head = f"\n{label} {self.file} - {self.message}"
@@ -206,9 +206,9 @@ class CompilerError(Exception):
                 out.append(f"{blank}{pad}{pointer}")
 
         for note in self.notes:
-            out.append(f"  ملاحظة: {note}")
+            out.append(f"  note: {note}")
         if self.hint:
-            out.append(f"  تلميح: {self.hint}")
+            out.append(f"  hint: {self.hint}")
         return "\n".join(out)
 
 
@@ -217,14 +217,9 @@ def related_position(kind, line, column=0, file=None, path=None):
     return {"kind": kind, "file": file, "path": path, "line": line, "column": column}
 
 
-def _arabic_count(n: int, one: str, two: str, few: str, many: str) -> str:
-    if n == 1:
-        return one
-    if n == 2:
-        return two
-    if 3 <= n <= 10:
-        return f"{n} {few}"
-    return f"{n} {many}"
+def _count(n: int, noun: str) -> str:
+    """'1 error' / '3 errors': العدد مع الاسم مجموعاً إن زاد على واحد."""
+    return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
 
 
 def dedupe_diagnostics(items):
@@ -256,11 +251,10 @@ class CompilationFailed(Exception):
         items = sorted(self.errors + self.warnings, key=diagnostic_order)
         parts = [e.format_error() for e in items]
         if len(self.errors) > 1 or self.warnings:
-            count = _arabic_count(len(self.errors), "خطأ واحد", "خطآن", "أخطاء", "خطأً")
-            summary = f"\nتعذّر الإكمال: تم العثور على {count}"
+            count = _count(len(self.errors), "error")
+            summary = f"\ncould not finish: {count} found"
             if self.warnings:
-                wcount = _arabic_count(len(self.warnings), "تحذير واحد", "تحذيران", "تحذيرات", "تحذيراً")
-                summary += f" و{wcount}"
+                summary += f", and {_count(len(self.warnings), 'warning')}"
             parts.append(summary + ".")
         return "\n".join(parts)
 
@@ -269,26 +263,19 @@ def format_warnings(warnings) -> str:
     return "\n".join(w.format_error() for w in warnings)
 
 
-_NORMALIZE = str.maketrans({
-    "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ؤ": "و", "ئ": "ي", "ى": "ي", "ة": "ه", "ـ": None,
-    **{chr(c): None for c in range(0x064B, 0x0653)},        # التشكيل: التنوين والحركات والشدة والسكون
-    "ٰ": None,
-})
-
-
-def normalize_arabic(name: str) -> str:
-    """صورة الاسم بعد توحيد الهمزات والتاء المربوطة/الهاء والألف المقصورة وحذف التشكيل والتطويل."""
-    return name.translate(_NORMALIZE)
+def normalize_name(name: str) -> str:
+    """The name's shape with case and underscores dropped: maxValue and max_value are the same shape."""
+    return name.replace("_", "").lower()
 
 
 def suggest_similar(name: str, candidates, cutoff: float = 0.6):
     """
-    يرجع أقرب اسم متشابه من القائمة أو None. اسم يطابق المكتوب بعد التطبيع (أكبر/اكبر، قائمه/قائمة،
-    مَربع/مربع) مقدَّم على أي تشابه آخر: هو الخطأ الإملائي الأشيع في الأسماء العربية.
+    يرجع أقرب اسم متشابه من القائمة أو None. اسم يطابق المكتوب بعد تجاهل حالة الحرف والشرطة
+    السفلية (maxValue/max_value) مقدَّم على أي تشابه آخر: هو الخطأ الأشيع في الأسماء الإنجليزية.
     """
     pool = [c for c in candidates if isinstance(c, str) and c != name]
-    wanted = normalize_arabic(name)
-    same = sorted(c for c in pool if normalize_arabic(c) == wanted)
+    wanted = normalize_name(name)
+    same = sorted(c for c in pool if normalize_name(c) == wanted)
     if same:
         return same[0]
     matches = difflib.get_close_matches(name, pool, n=1, cutoff=cutoff)
@@ -299,5 +286,5 @@ def did_you_mean(name: str, candidates, extra: str = None):
     """يبني نص تلميح 'هل تقصد ...؟' إن وجد اسم قريب."""
     match = suggest_similar(name, candidates)
     if match:
-        return f"هل تقصد '{match}'؟"
+        return f"did you mean '{match}'?"
     return extra

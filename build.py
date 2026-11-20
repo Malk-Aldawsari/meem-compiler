@@ -74,7 +74,7 @@ def find_linker():
             return "cc", path
     raise BuildError(
         "لا رابط لبناء الملف التنفيذي: لا سلسلة أدوات مضمَّنة (toolchain)، ولا مجمّع C (cc) على هذا الجهاز",
-        hint=f"استعمل الحزمة الكاملة من ميم (فيها الرابط)، أو ثبّت مجمّع C، أو حدّد واحداً بالمتغير {CC_ENV}.",
+        hint=f"use the full Meem bundle (it has the linker), or install a C compiler, or name one with the variable {CC_ENV}.",
     )
 
 
@@ -96,15 +96,15 @@ def plan(libraries, static=None, target=None):
         outside = "، ".join(name for name in libraries if name not in C_RUNTIME_LIBRARIES)
         raise BuildError(
             f"البرنامج يستعمل مكتبة C خارج مكتبة C القياسية ({outside}) فلا يُربط ساكناً",
-            hint="احذف --static: الملف يُربط حركياً بمكتبات النظام، ويحتاجها عند التشغيل.",
+            hint="drop --static: the file links dynamically against the system's libraries and needs them at run time.",
         )
     if target and kind == "cc":
         raise BuildError(f"--target يحتاج السلسلة المضمَّنة؛ الرابط المتاح هنا مجمّع C للنظام ({linker})")
     if target == "x86_64-linux-musl" and not static:
-        raise BuildError("الهدف x86_64-linux-musl يُربط ساكناً فقط", hint="احذف --dynamic، أو اختر x86_64-linux-gnu.")
+        raise BuildError("الهدف x86_64-linux-musl يُربط ساكناً فقط", hint="drop --dynamic, or pick x86_64-linux-gnu.")
     if target == "x86_64-linux-gnu" and static and kind == "mold":
         raise BuildError("الهدف x86_64-linux-gnu يُربط حركياً بالسلسلة المضمَّنة (الساكن بمكتبة musl)",
-                         hint="للملف الساكن احذف --target أو اكتب --target x86_64-linux-musl.")
+                         hint="for a static file drop --target, or write --target x86_64-linux-musl.")
     return {"kind": kind, "linker": linker, "static": bool(static), "own_start": kind == "mold" and not static,
             "target": target or (STATIC_TARGET if static and kind != "cc" else (DYNAMIC_TARGET if kind != "cc" else None))}
 
@@ -171,8 +171,7 @@ def link(chosen, object_path, output, libraries, link_args=()):
         shown = " | ".join(line.strip() for line in detail[-6:] if line.strip())
         raise BuildError(
             f"فشل الربط ({os.path.basename(command[0])}): {shown}",
-            hint="رمز غير معرَّف: دالة «خارجي» ليست في مكتبة C التي يُربط بها (musl في الربط الساكن)؛ جرّب --dynamic. "
-                 "مكتبة مفقودة: ثبّتها في النظام، أو مرّر مجلدها بـ --link-arg -L<مجلد>.",
+            hint="an undefined symbol: an \"extern\" function that is not in the C library being linked against (musl in a static link); try --dynamic. A missing library: install it on the system, or pass its directory with --link-arg -L<directory>.",
         )
     if os.name != "nt":
         os.chmod(output, os.stat(output).st_mode | 0o111)

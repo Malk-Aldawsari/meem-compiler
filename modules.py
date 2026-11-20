@@ -233,8 +233,8 @@ class Loader:
                 continue
             if seen_statement:
                 self.errors.append(self.error(
-                    "جملة 'import' بعد جمل أخرى", module, node,
-                    hint="اكتب كل جمل الاستيراد في أول الملف، قبل أي تعريف أو جملة.", length=len("import"),
+                    "an 'import' statement after other statements", module, node,
+                    hint="write every import statement at the top of the file, before any definition or statement.", length=len("import"),
                 ))
                 continue
             imported = self.resolve_import(module, node)
@@ -243,8 +243,8 @@ class Loader:
             alias = node.alias or imported.name
             if alias in aliases:
                 self.errors.append(self.error(
-                    f"الاسم '{alias}' مستعمل لوحدتين مستوردتين في هذا الملف", module, node,
-                    hint=f"أعطِ إحداهما اسماً آخر: استورد {node.shown_target()} باسم اسم_آخر",
+                    f"the name '{alias}' is used for two modules imported in this file", module, node,
+                    hint=f"give one of them another name:  import {node.shown_target()} as other_name",
                     length=len("import"),
                 ))
                 continue
@@ -270,9 +270,8 @@ class Loader:
                 notes = [f"استُورد من {importer.display}، سطر {import_node.line}"]
                 related = [self.at("imported_from", importer, import_node)]
             self.errors.append(self.error(
-                "هذا الملف برنامج لا مكتبة: فيه جملة تنفيذية في المستوى الأعلى", module, node,
-                hint="ملف المكتبة يحوي تعريفات (دوال، هياكل، ثوابت) وتهيئة متغيرات فقط؛ "
-                     "انقل هذه الجملة إلى دالة، أو شغّل الملف برنامجاً مستقلاً بدل استيراده.",
+                "this file is a program, not a library: it has an executable statement at the top level", module, node,
+                hint="a library file holds definitions (functions, structs, constants) and variable initialization only; move this statement into a function, or run the file as a program of its own instead of importing it.",
                 notes=notes, related=related,
             ))
             return
@@ -290,7 +289,7 @@ class Loader:
                 chain = [m.name for m in self.loading[position:]] + [loading.name]
                 self.errors.append(self.error(
                     "استيراد دائري: " + " ← ".join(chain), module, node,
-                    hint="وحدتان لا تستورد كلٌّ منهما الأخرى؛ انقل المشترك بينهما إلى وحدة ثالثة تستوردانها.",
+                    hint="two modules do not each import the other; move what they share into a third module that both import.",
                     length=len("import"),
                 ))
                 return None
@@ -304,7 +303,7 @@ class Loader:
                     code = f.read().decode("utf-8")
         except UnicodeDecodeError:
             self.errors.append(self.error(
-                f"الملف المستورد '{self.shown(path)}' ليس بترميز UTF-8", module, node, length=len("استورد"),
+                f"the imported file '{self.shown(path)}' is not UTF-8", module, node, length=len("استورد"),
             ))
             return None
         return self.load_module(path, code, is_std=is_std, imported_by=(module, node))
@@ -320,8 +319,8 @@ class Loader:
             if self.exists(path):
                 return path, False
             self.errors.append(self.error(
-                f"الملف المستورد غير موجود: {self.shown(path)}", module, node,
-                hint="المسار بين علامتي الاقتباس نسبي لمجلد هذا الملف.", length=len("import"),
+                f"the imported file does not exist: {self.shown(path)}", module, node,
+                hint="the path between the quotes is relative to this file's directory.", length=len("import"),
             ))
             return None
 
@@ -337,18 +336,18 @@ class Loader:
             for clash in [project] + extra:
                 if self.exists(clash):
                     self.errors.append(self.error(
-                        f"'{node.target}' اسم وحدة قياسية، وفي المشروع ملف بالاسم نفسه: {self.shown(clash)}",
+                        f"'{node.target}' is a standard module's name, and the project has a file with the same name: {self.shown(clash)}",
                         module, node,
-                        hint="غيّر اسم الملف؛ أسماء الوحدات القياسية لها الأولوية دائماً فلا يوصل إليه بهذا الاسم.",
+                        hint="rename the file; a standard module's name always wins, so this name will not reach it.",
                         length=len("import"),
                         related=[related_position("conflicting_file", 0, 0, file=self.shown(clash), path=clash)],
                     ))
                     return None
             if self.exists(local) and os.path.realpath(local) != os.path.realpath(standard):
                 self.warn(
-                    f"'{node.target}' اسم وحدة قياسية؛ استُوردت القياسية لا الملف {self.shown(local)}",
+                    f"'{node.target}' is a standard module's name; the standard one was imported, not the file {self.shown(local)}",
                     module, node,
-                    hint=f'لاستيراد ملفك اكتب: استورد "{node.target}"', length=len("import"),
+                    hint=f"to import your file write:  import \"{node.target}\"", length=len("import"),
                     related=[related_position("conflicting_file", 0, 0, file=self.shown(local), path=local)],
                 )
             return standard, True
@@ -362,7 +361,7 @@ class Loader:
         ] if os.path.isdir(here) else stdlib_names()
         places = "، ".join(self.shown(p) for p in searched)
         self.errors.append(self.error(
-            f"الوحدة '{node.target}' غير موجودة", module, node,
+            f"the module '{node.target}' does not exist", module, node,
             hint=did_you_mean(node.target, available, extra="تأكد من اسم الملف ومن وجوده بجوار هذا الملف."),
             notes=[f"بُحث عنها في: المكتبة القياسية، {places}"], length=len("import"),
         ))
@@ -492,8 +491,8 @@ class Resolver:
                 source = providers[0]
                 alias = next(a for _n, m, a in module.imports if m is source)
                 self.loader.warn(
-                    f"تعريف {what} '{name}' هنا يحجب '{name}' المستورد من '{source.name}'", module, node,
-                    hint=f"داخل هذا الملف '{name}' هو تعريفك؛ المستورد يبقى متاحاً بالاسم المؤهَّل {alias}.{name}",
+                    f"defining {what} '{name}' here shadows '{name}' imported from '{source.name}'", module, node,
+                    hint=f"inside this file '{name}' is your definition; the imported one stays available under the qualified name {alias}.{name}",
                     related=[self.loader.at("shadowed", source, self.definition(source, name))],
                 )
 
@@ -554,24 +553,24 @@ class Resolver:
             return imported
         if member in imported.private:
             self.error(
-                f"'{member}' خاص بالوحدة '{imported.name}' (معرَّف فيها بـ 'خاص')", node, length=len(member),
+                f"'{member}' is private to the module '{imported.name}' (defined there with 'private')", node, length=len(member),
             )
         elif member in imported.variables:
             self.error(
-                f"'{member}' متغير خاص بالوحدة '{imported.name}'", node,
-                hint="متغيرات الوحدة غير الثابتة لا تُستورد؛ الوحدة تكشف حالتها بدوال، أو عرّفه 'const'.",
+                f"'{member}' is a variable private to the module '{imported.name}'", node,
+                hint="a module's non-constant variables are not imported; a module exposes its state through functions, or define it as 'const'.",
                 length=len(member),
             )
         elif want == "constant" and imported.exports(member):
             self.error(
-                f"'{alias}.{member}' دالة أو هيكل وليس ثابتاً", node,
-                hint=f"للاستدعاء اكتب {alias}.{member}(...) مع الأقواس.", length=len(member),
+                f"'{alias}.{member}' is a function or a struct, not a constant", node,
+                hint=f"to call it write {alias}.{member}(...) with the brackets.", length=len(member),
             )
         elif want == "callable" and imported.exports_constant(member):
-            self.error(f"'{alias}.{member}' ثابت وليس دالة", node, length=len(member))
+            self.error(f"'{alias}.{member}' is a constant, not a function", node, length=len(member))
         else:
             self.error(
-                f"الوحدة '{imported.name}' لا تحوي '{member}'", node,
+                f"the module '{imported.name}' does not hold '{member}'", node,
                 hint=did_you_mean(member, imported.public_names(),
                                   extra="ما فيها: " + "، ".join(imported.public_names())),
                 length=len(member),
@@ -595,13 +594,13 @@ class Resolver:
                 base = imported.internal(base)
             elif base in imported.private:
                 self.error(
-                    f"'{base}' خاص بالوحدة '{imported.name}' (معرَّف فيها بـ 'خاص')", node,
+                    f"'{base}' is private to the module '{imported.name}' (defined there with 'private')", node,
                     length=len(base), column=texpr.column,
                 )
                 return texpr
             else:
                 self.error(
-                    f"الوحدة '{imported.name}' لا تحوي هيكلاً باسم '{base}'", node,
+                    f"the module '{imported.name}' holds no struct named '{base}'", node,
                     hint=did_you_mean(base, [n for n in imported.structs if n not in imported.private]),
                     length=len(base), column=texpr.column,
                 )
@@ -629,8 +628,8 @@ class Resolver:
             qualified = " أو ".join(f"{alias}.{name}" for _m, alias in found)
             files = " و ".join(f"'{m.display}'" for m, _a in found)
             self.error(
-                f"التعداد '{name}' معرَّف في أكثر من ملف مستورد: {files}", node,
-                hint=f"اكتب الاسم مؤهَّلاً: {qualified}", length=len(name),
+                f"the enum '{name}' is defined in more than one imported file: {files}", node,
+                hint=f"write the name qualified: {qualified}", length=len(name),
                 related=[self.loader.at("candidate", m, self.definition(m, name)) for m, _a in found],
             )
         return name
@@ -647,8 +646,8 @@ class Resolver:
             qualified = " أو ".join(f"{alias}.{name}" for _m, alias in found)
             files = " و ".join(f"'{m.display}'" for m, _a in found)
             self.error(
-                f"الهيكل '{name}' معرَّف في أكثر من ملف مستورد: {files}", node,
-                hint=f"اكتب النوع مؤهَّلاً: {qualified}", length=len(name), column=column,
+                f"the struct '{name}' is defined in more than one imported file: {files}", node,
+                hint=f"write the type qualified: {qualified}", length=len(name), column=column,
                 related=[self.loader.at("candidate", m, self.definition(m, name)) for m, _a in found],
             )
         return name
@@ -688,9 +687,8 @@ class Resolver:
                 and node.obj_expr.name in self.aliases:
             imported = self.aliases[node.obj_expr.name]
             self.error(
-                f"لا يمكن الإسناد إلى '{node.obj_expr.name}.{node.field_name}': ما تصدّره الوحدة '{imported.name}' "
-                "ثوابت ودوال وهياكل، ولا يُعدَّل من خارجها", node,
-                hint="إن احتجت تغيير حالة في الوحدة فاجعلها تكشف دالة تفعل ذلك.",
+                f"cannot assign to '{node.obj_expr.name}.{node.field_name}': what the module '{imported.name}' exports are constants, functions and structs, and they are not changed from outside it", node,
+                hint="if you need to change state in the module, have it expose a function that does so.",
                 length=len(node.obj_expr.name),
             )
 

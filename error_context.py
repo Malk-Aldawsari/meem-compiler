@@ -479,7 +479,7 @@ class ErrorContextRuntime:
         elif vtype == "char":
             text = cg.get_char_str_ptr(val)
         else:
-            raise cg.error(f"لا يمكن إرفاق النوع '{type_to_arabic(vtype)}' برسالة الخطأ", node)
+            raise cg.error(f"the type '{type_to_arabic(vtype)}' cannot be attached to the error's message", node)
         self.append(errval, text, b.call(strlen, [text]))
 
     def errno_of(self, errval):
@@ -525,8 +525,8 @@ def runtime(cg):
 
 def _require_error(an, node, t, what):
     if t not in ("error", UNKNOWN):
-        an.raise_error(f"'{node.name}' تأخذ قيمة خطأ لكن وُجد '{type_to_arabic(t)}'", node.args[0],
-                       hint=f"{what}: «خ» في  ف() والا خ:  أو متغير من النوع خطأ.")
+        an.raise_error(f"'{node.name}' takes an error value but '{type_to_arabic(t)}' was found", node.args[0],
+                       hint=f"{what}: \"e\" in  f() iferr e:  or a variable of type error.")
 
 
 @register

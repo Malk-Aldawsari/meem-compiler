@@ -356,11 +356,11 @@ class MemoryCheck:
             if not frees:
                 if in_function:
                     where, rest = self.confirmed_parts(fname, in_loop)
-                    self.warn(f"{noun} '{var}' يُحجز في كل {where} ولا يُحرَّر: {rest}", node,
+                    self.warn(f"{noun} '{var}' is allocated on every {where} and never freed: {rest}", node,
                               self.confirmed_hint(var, in_loop), len(var))
                 else:
                     reason = "يُحجز في كل دورة، والسابق يضيع عند الدورة التالية دون أن يُحرَّر"
-                    self.warn(f"لا دليل على تحرير {noun} '{var}': {reason}", node,
+                    self.warn(f"no evidence that {noun} '{var}' is freed: {reason}", node,
                               f"اكتب بعده  خاتمه حرر({var})  فيعود في نهاية كل دورة، أو أنشئه مرة قبل الحلقة.",
                               len(var))
                 continue
@@ -371,7 +371,7 @@ class MemoryCheck:
                 continue
             if isinstance(node.value_expr, FuncCallNode) and node.value_expr.name == "split" \
                     and not self.parts_freed(body, var):
-                self.warn(f"'حرر({var})' يعيد القائمة وحدها: أجزاء 'تقسيم' فيها تبقى بلا مالك", node,
+                self.warn(f"'free({var})' returns the list alone: the parts from 'split' inside it are left with no owner", node,
                           f"ابنها في ساحة:  س = ساحة(الافتراضي)  و  تقسيم(..., س)  و  خاتمه اعد(س)؛ وانسخ ما تحتاجه "
                           f"بعدها:  نسخ({var}[0])", len(var))
 

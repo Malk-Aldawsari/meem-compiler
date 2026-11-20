@@ -712,7 +712,7 @@ class AllocatorRuntime:
         b = cg.builder
         kind = b.load(field(b, as_state(b, allocator), 0))
         cg.emit_runtime_error_if(b.icmp_unsigned("==", kind, I64(KIND_DEAD)), node,
-                                 f"{what} من مخصص أُعيد بـ 'اعد'")
+                                 f"{what} from an allocator that was ended with 'reset'")
 
     def create(self, kind, node):
         """ساحة(الاصل) أو كاشف(الاصل): حالة جديدة فوق الأصل المعطى."""
@@ -722,7 +722,7 @@ class AllocatorRuntime:
         b = cg.builder
         state = b.call(self.function("new"), [I64(kind), parent, *cg.site(node)])
         cg.emit_runtime_error_if(b.icmp_unsigned("==", state, ir.Constant(I8P, None)), node,
-                                 "نفدت الذاكرة: تعذّر إنشاء المخصص")
+                                 "out of memory: could not create the allocator")
         return state
 
     def create_fixed(self, node):
@@ -735,7 +735,7 @@ class AllocatorRuntime:
         state_raw = b.call(self.function("new"), [I64(KIND_FIXED), ir.Constant(I8P, None),
                                                   *cg.site(node)])
         cg.emit_runtime_error_if(b.icmp_unsigned("==", state_raw, ir.Constant(I8P, None)), node,
-                                 "نفدت الذاكرة: تعذّر إنشاء المخصص")
+                                 "out of memory: could not create the allocator")
         b = cg.builder
         state = as_state(b, state_raw)
         b.store(data, field(b, state, 2))
@@ -749,7 +749,7 @@ class AllocatorRuntime:
         b = cg.builder
         raw = b.call(self.function("alloc"), [allocator, size, *cg.site(node)])
         cg.emit_runtime_error_if(b.icmp_unsigned("==", raw, ir.Constant(I8P, None)), node,
-                                 "نفدت الذاكرة: تعذّر حجز %lld بايتاً من المخصص", [size])
+                                 "out of memory: could not allocate %lld bytes from the allocator", [size])
         return raw
 
     def free(self, allocator, ptr, node):
@@ -757,9 +757,9 @@ class AllocatorRuntime:
         cg = self.cg
         b = cg.builder
         status = b.call(self.function("free"), [allocator, b.bitcast(ptr, I8P), *cg.site(node)])
-        for code, message in ((FREE_DOUBLE, "تحرير مزدوج: الخانة حُرّرت من قبل"),
-                              (FREE_WRONG_ALLOCATOR, "تحرير بمخصص غير الذي حجز الخانة"),
-                              (FREE_DEAD, "تحرير بمخصص أُعيد بـ 'اعد'")):
+        for code, message in ((FREE_DOUBLE, "a double free: the slot was already freed"),
+                              (FREE_WRONG_ALLOCATOR, "freeing with an allocator other than the one that allocated the slot"),
+                              (FREE_DEAD, "freeing with an allocator that was ended with 'reset'")):
             cg.emit_runtime_error_if(cg.builder.icmp_unsigned("==", status, I32(code)), node, message)
 
 
@@ -771,8 +771,8 @@ def is_default_allocator(node):
 
 def require_allocator(an, arg_type, node, what):
     if arg_type != "allocator":
-        an.raise_error(f"{what} مخصص (من النوع 'allocator') لا '{type_to_arabic(arg_type)}'", node,
-                       hint="المخصصات: النظام، الافتراضي، ساحة(الاصل)، كاشف(الاصل)، مخزن_ثابت(شريحة).")
+        an.raise_error(f"{what} is an allocator (of type 'allocator'), not '{type_to_arabic(arg_type)}'", node,
+                       hint="the allocators: system, default, arena(parent), tracker(parent), fixed_buffer(slice).")
 
 
 @register
@@ -815,8 +815,8 @@ class FixedBuffer(Builtin):
 
     def check(self, an, node, arg_types):
         if arg_types[0] != ("slice", "u8"):
-            an.raise_error(f"'مخزن_ثابت' يأخذ شريحة[بايت] لا '{type_to_arabic(arg_types[0])}'", node.args[0],
-                           hint="مثل:  م = مخزن_ثابت(احجز(بايت, 4096))")
+            an.raise_error(f"'fixed_buffer' takes a slice[byte], not '{type_to_arabic(arg_types[0])}'", node.args[0],
+                           hint="like:  a = fixed_buffer(alloc(byte, 4096))")
 
     def emit(self, cg, node):
         return cg.allocators().create_fixed(node), "allocator"
@@ -838,7 +838,7 @@ class Release(Builtin):
         b = cg.builder
         status = b.call(runtime.function("release"), [allocator, *cg.site(node)])
         cg.emit_runtime_error_if(b.icmp_unsigned("==", status, I32(FREE_DEAD)), node,
-                                 "المخصص أُعيد بـ 'reset' من قبل")
+                                 "the allocator was already ended with 'reset'")
         cg.emit_runtime_error_if(cg.builder.icmp_unsigned("==", status, I32(RELEASE_FORBIDDEN)), node,
-                                 "النظام والافتراضي لا يُعادان: 'reset' للساحة والكاشف")
+                                 "system and default are not reset: 'reset' is for an arena and a tracker")
         return None, "void"

@@ -150,7 +150,7 @@ class Parser:
         """رمز اسمٍ يعرّفه البرنامج أو يستعمله قيمة: الكلمة المحجوزة لا تكون اسماً."""
         if tok is not None and tok.type == TOKEN_IDENT and tok.value in reserved_words():
             raise self.error(f"'{tok.value}' is a reserved word and cannot be a name", tok,
-                             hint=f"سمّه  {tok.value}_  أو اسماً يصف ما فيه.")
+                             hint=f"name it {tok.value}_ or a name that says what is in it.")
         return tok
 
     def binding(self, tok):
@@ -160,8 +160,7 @@ class Parser:
         """
         if tok is not None and tok.type == TOKEN_IDENT and is_keyword_builtin(tok.value):
             raise self.error(f"'{tok.value}' is a builtin's name and cannot be the name of a variable or a parameter", tok,
-                             hint=f"سمّه اسماً آخر ({tok.value}_ أو اسماً يصف ما فيه)؛ و{tok.value}(...) تبقى الدالة "
-                                  f"المدمجة. اسم حقل الهيكل بهذا الاسم يجوز (س.{tok.value}).")
+                             hint=f"give it another name ({tok.value}_ or a name that says what is in it); and {tok.value}(...) stays the builtin. A struct field with this name is fine (x.{tok.value}).")
         return tok
 
     def name(self, what=None, hint=None):
@@ -208,7 +207,7 @@ class Parser:
         self.consume(TOKEN_OP, ")", hint=tuple_hint)
         if len(names) < 2:
             raise self.error("a tuple has two fields or more", open_tok,
-                             hint="لقيمة واحدة اكتب نوعها وحده؛ والصف:  (خارج عدد64, باقي عدد64)")
+                             hint="for one value write its type alone; and a tuple:  (quotient i64, rest i64)")
         return TypeExpr("()", types, line=open_tok.line, column=open_tok.column, fields=names)
 
     def _parse_type_base(self, what, hint=None):
@@ -273,7 +272,7 @@ class Parser:
                     self.consume(TOKEN_PUNCT, ",")
                 else:
                     break
-            self.consume(TOKEN_PUNCT, "]", hint=f"هل نسيت إغلاق نوع '{name_tok.value}[...]' بـ ']'؟ {type_hint}")
+            self.consume(TOKEN_PUNCT, "]", hint=f"did you forget to close the type '{name_tok.value}[...]' with ']'? {type_hint}")
         return TypeExpr(name_tok.value, args, line=start_tok.line, column=name_tok.column, qualifier=qualifier)
 
     def parse_struct_field(self):
@@ -350,7 +349,7 @@ class Parser:
                     break
                 else:
                     raise self.error("expected ',' or ']' after the type-parameter name", self.peek() or tp_tok, hint=tp_hint)
-            self.consume(TOKEN_PUNCT, "]", hint="هل نسيت إغلاق معاملات النوع بـ ']'؟")
+            self.consume(TOKEN_PUNCT, "]", hint="did you forget to close the type parameters with ']'?")
         return type_params, constraints, sites
 
     def operator_or_name(self, hint):
@@ -366,14 +365,14 @@ class Parser:
         params = []
         if not self.is_op(")"):
             while True:
-                p_tok = self.name(what="اسم المعامل", hint=hint)
+                p_tok = self.name(what="the parameter's name", hint=hint)
                 p_type = self.parse_type(f"نوع المعامل '{p_tok.value}'", hint=hint)
                 params.append((p_tok.value, p_type))
                 if self.is_punct(","):
                     self.consume(TOKEN_PUNCT, ",")
                 else:
                     break
-        self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق قوس المعاملات؟")
+        self.consume(TOKEN_OP, ")", hint="did you forget to close the parameter bracket?")
         ret = self.parse_type(f"نوع إرجاع '{name}' بعد ')'", hint=hint)
         return params, ret
 
@@ -404,17 +403,17 @@ class Parser:
         params = []
         if not self.is_op(")"):
             while True:
-                param_name_tok = self.binding(self.name(what="اسم المعامل", hint=sig_hint))
+                param_name_tok = self.binding(self.name(what="the parameter's name", hint=sig_hint))
                 param_type = self.parse_type(
                     f"نوع المعامل '{param_name_tok.value}'",
-                    hint="كل معامل يُكتب هكذا: الاسم النوع — مثال: داله جمع(أ عدد64, ب عدد64) عدد64:",
+                    hint="every parameter is written like this: name type — for example:  func add(a i64, b i64) i64:",
                 )
                 params.append((param_name_tok.value, param_type))
                 if self.is_punct(","):
                     self.consume(TOKEN_PUNCT, ",")
                 else:
                     break
-        self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق قوس المعاملات؟")
+        self.consume(TOKEN_OP, ")", hint="did you forget to close the parameter bracket?")
         ret_type = self.parse_type(
             "نوع الإرجاع بعد ')'",
             hint="write the return type (i64, str, list[i64], void, say) and then ':'.",
@@ -627,7 +626,7 @@ class Parser:
             t_global = self.consume(TOKEN_IDENT, "global")
             names = []
             while True:
-                name_tok = self.binding(self.name(what="اسم متغير عام", hint="the form is:  global name   or   global name, name"))
+                name_tok = self.binding(self.name(what="a global variable's name", hint="the form is:  global name   or   global name, name"))
                 names.append((name_tok.value, name_tok.column))
                 if self.is_punct(","):
                     self.consume(TOKEN_PUNCT, ",")
@@ -679,10 +678,10 @@ class Parser:
             if self.enclosing_function is not None:
                 raise self.error(
                     f"nested functions are not supported: a function defined inside the function '{self.enclosing_function}'", t_func,
-                    hint="عرّف الدالة في المستوى الأعلى من الملف (خارج أي دالة)، ومرّر لها ما تحتاجه معاملات.",
+                    hint="define the function at the top level of the file (outside any function), and pass it what it needs as parameters.",
                 )
             func_name_tok, params, ret_type, type_params, type_constraints, type_sites = self.parse_signature(sig_hint)
-            self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الدالة؟")
+            self.consume(TOKEN_PUNCT, ":", hint="did you forget the ':' at the end of the function's definition line?")
 
             self.enclosing_function = func_name_tok.value
             try:
@@ -751,7 +750,7 @@ class Parser:
                         number = self.peek()
                         if number is None or number.type != TOKEN_NUMBER:
                             raise self.error(f"the value of the enum member '{member.value}' is an integer literal", number or member,
-                                             hint="مثل:  احمر = 5   أو   ادنى = -1   أو   علم = 0x10")
+                                             hint="like:  red = 5   or   lowest = -1   or   flag = 0x10")
                         self.consume(TOKEN_NUMBER)
                         value = -number.value if negative else number.value
                     values.append(value)
@@ -778,7 +777,7 @@ class Parser:
             if len(params) != 1:
                 raise self.error(
                     f"the trait '{trait_name_tok.value}' takes one type parameter", t_trait,
-                    hint="معامل السمة يقوم مقام النوع نفسه:  سمة قابل_للمقارنة[ن]:")
+                    hint="a trait's parameter stands for the type itself:  trait Comparable[T]:")
             # سمة تطلب سمة (س6): سمة قابل_للتجزئة[ن] يحقق قابل_للمساواة:
             requires = self.parse_trait_constraint(trait_name_tok.value)
             self.consume(TOKEN_PUNCT, ":", hint=trait_hint)
@@ -835,7 +834,7 @@ class Parser:
                     if self.peek().type == TOKEN_NEWLINE:
                         self.pos += 1
                         continue
-                    name_tok = self.name(what="اسم خطأ", hint=set_hint)
+                    name_tok = self.name(what="an error name", hint=set_hint)
                     names.append((name_tok.value, name_tok.line, name_tok.column))
                     end = self.peek()
                     if end is not None and end.type not in (TOKEN_NEWLINE, TOKEN_DEDENT):
@@ -912,7 +911,7 @@ class Parser:
                 struct = StructDefNode(struct_name_tok.value, [], line=t_struct.line, column=t_struct.column)
                 struct.c_layout, struct.opaque = True, True
                 return struct
-            self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر تعريف الهيكل؟ (وهيكل_سي بلا جسم نوع مبهم)")
+            self.consume(TOKEN_PUNCT, ":", hint="did you forget the ':' at the end of the struct's definition line? (and a cstruct with no body is an opaque type)")
 
             self.skip_newlines()
 
@@ -1026,7 +1025,7 @@ class Parser:
                                 else:
                                     break
 
-                        self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر الحالة؟")
+                        self.consume(TOKEN_PUNCT, ":", hint="did you forget the ':' at the end of the case's line?")
 
                         case_body = self.parse_block("الحالة")
 
@@ -1035,7 +1034,7 @@ class Parser:
                         raise self.error(
                             f"expected 'case' inside a 'match' block but found {self.describe(self.peek())}",
                             self.peek(),
-                            hint="كل فرع داخل 'match' يبدأ بـ: حاله القيمة:   والفرع الافتراضي: حاله _:",
+                            hint="every branch inside 'match' starts with:  case value:  and the default branch:  case _:",
                         )
 
                 if self.peek() and self.peek().type == TOKEN_DEDENT:
@@ -1047,7 +1046,7 @@ class Parser:
         if tok.type == TOKEN_IDENT and tok.value == "while":
             t_while = self.consume(TOKEN_IDENT, "while")
             condition = self.parse_expression()
-            self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر الحلقة؟")
+            self.consume(TOKEN_PUNCT, ":", hint="did you forget the ':' at the end of the loop's line?")
 
             body = self.parse_block("الحلقة 'طالما'")
             return WhileNode(condition, body, line=t_while.line, column=t_while.column)
@@ -1068,7 +1067,7 @@ class Parser:
                 item_tok = self.binding(self.name(what="a variable name after 'for'", hint=for_hint))
             self.consume(TOKEN_IDENT, "in", hint=for_hint)
             iterable_expr = self.parse_expression()
-            self.consume(TOKEN_PUNCT, ":", hint="هل نسيت ':' في نهاية سطر الحلقة؟")
+            self.consume(TOKEN_PUNCT, ":", hint="did you forget the ':' at the end of the loop's line?")
 
             body = self.parse_block("الحلقة 'لكل'")
             if unpack is not None:
@@ -1115,7 +1114,7 @@ class Parser:
             raise self.error(
                 f"the left side of '{op_tok.value}' cannot be modified",
                 op_tok,
-                hint="يمكن التعديل على متغير، أو عنصر بالفهرس م[ف]، أو حقل هيكل كائن.حقل، أو محتوى(مؤشر).",
+                hint="you can modify a variable, an item by index a[i], a struct's field value.field, or deref(pointer).",
             )
 
         if self.peek() and self.peek().type == TOKEN_PUNCT and self.peek().value == "=":
@@ -1156,7 +1155,7 @@ class Parser:
         return self.error(
             f"the expression is deeper than the compiler supports (more than {MAX_EXPRESSION_DEPTH} levels of brackets or chained operations)",
             tok,
-            hint="قسّم التعبير على عدة جمل باستخدام متغيرات وسيطة.",
+            hint="split the expression across several statements using intermediate variables.",
         )
 
     def binary(self, left, op_tok, right):
@@ -1416,7 +1415,7 @@ class Parser:
                         raise self.extra_comma_error(comma_tok, call_name)
                 else:
                     break
-        self.consume(TOKEN_OP, ")", hint=f"هل نسيت إغلاق قوس استدعاء '{call_name}' أو الفاصلة ',' بين الوسائط؟")
+        self.consume(TOKEN_OP, ")", hint=f"did you forget to close the call bracket of '{call_name}', or a comma ',' between the arguments?")
         return FuncCallNode(call_name, args, line=name_tok.line, column=name_tok.column,
                                  arg_names=arg_names, arg_name_positions=arg_name_positions)
 
@@ -1432,7 +1431,7 @@ class Parser:
                 and after.value == ".":
             t_err = self.consume(TOKEN_IDENT, "error")
             self.consume(TOKEN_PUNCT, ".")
-            name_tok = self.consume(TOKEN_IDENT, what="an error name after 'error.'", hint="مثال: خطأ.غير_موجود")
+            name_tok = self.consume(TOKEN_IDENT, what="an error name after 'error.'", hint="for example: error.NotFound")
             return ErrorValueNode(name_tok.value, line=t_err.line, column=t_err.column)
 
         if tok.type == TOKEN_PUNCT and tok.value == "[":
@@ -1447,7 +1446,7 @@ class Parser:
                             break           # فاصلة أخيرة قبل الإغلاق: قائمة على أسطر (منذ 0.11.0)
                     else:
                         break
-            self.consume(TOKEN_PUNCT, "]", hint="هل نسيت إغلاق القائمة بـ ']' أو الفاصلة ',' بين العناصر؟")
+            self.consume(TOKEN_PUNCT, "]", hint="did you forget to close the list with ']', or a comma ',' between the items?")
             base_node = ListNode(elements, line=start_tok.line, column=start_tok.column)
 
         elif tok.type == TOKEN_PUNCT and tok.value == "{":
@@ -1467,7 +1466,7 @@ class Parser:
                             break           # فاصلة أخيرة قبل الإغلاق: قاموس على أسطر (منذ 0.11.0)
                     else:
                         break
-            self.consume(TOKEN_PUNCT, "}", hint="هل نسيت إغلاق القاموس بـ '}' أو الفاصلة ',' بين العناصر؟")
+            self.consume(TOKEN_PUNCT, "}", hint="did you forget to close the map with '}', or a comma ',' between the items?")
             base_node = DictNode(keys, values, line=start_tok.line, column=start_tok.column)
 
         elif tok.type == TOKEN_STRING:
@@ -1516,10 +1515,10 @@ class Parser:
                 while self.is_punct(","):
                     self.consume(TOKEN_PUNCT, ",")
                     elements.append(self.parse_expression())
-                self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق قوس الصف؟")
+                self.consume(TOKEN_OP, ")", hint="did you forget to close the tuple's bracket?")
                 base_node = TupleNode(elements, line=open_tok.line, column=open_tok.column)
             else:
-                self.consume(TOKEN_OP, ")", hint="هل نسيت إغلاق القوس؟")
+                self.consume(TOKEN_OP, ")", hint="did you forget to close the bracket?")
                 base_node = expr
 
         elif tok.type in (TOKEN_NEWLINE, TOKEN_DEDENT, TOKEN_INDENT):
@@ -1554,7 +1553,7 @@ class Parser:
                     node = generic
                     continue
                 idx_expr = self.parse_expression()
-                self.consume(TOKEN_PUNCT, "]", hint="هل نسيت إغلاق الفهرس بـ ']'؟")
+                self.consume(TOKEN_PUNCT, "]", hint="did you forget to close the index with ']'?")
                 if isinstance(node, VarNode):
                     node = IndexNode(node.name, idx_expr, line=bracket_tok.line, column=bracket_tok.column)
                 else:
@@ -1567,7 +1566,7 @@ class Parser:
                 if named is not None:
                     raise self.error("named values (name = value) are only for building structs, not for calling a function pointer",
                                      Token(TOKEN_IDENT, "", named[0], named[1]),
-                                     hint="مرّر الوسائط بالترتيب.")
+                                     hint="pass the arguments in order.")
                 node = CallExprNode(node, call.args, line=paren.line, column=paren.column)
             else:
                 break

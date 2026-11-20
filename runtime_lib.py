@@ -205,7 +205,7 @@ def str_buffer(cg, b, cap):
     failed_bb, ok_bb = fn.append_basic_block("str_oom"), fn.append_basic_block("str_ok")
     b.cbranch(b.icmp_unsigned("==", owner, ir.Constant(I8P, None)), failed_bb, ok_bb)
     b.position_at_end(failed_bb)
-    _out_of_memory(cg, b, runtime_label("نفدت الذاكرة: تعذّر حجز ذاكرة نص (أو أن مخصصه ساحة أُعيدت بـ 'reset')"))
+    _out_of_memory(cg, b, runtime_label("out of memory: could not allocate a str's memory (or its allocator is an arena that was reset)"))
     b.position_at_end(ok_bb)
     b.store(cap, str_cap_slot(b, owner))
     b.store(I64(0), str_used_slot(b, owner))
@@ -485,7 +485,7 @@ def _out_of_memory(cg, b, line=None):
     """ينهي البرنامج برمز 3 وسطر «نفدت الذاكرة» (line: السطر كاملاً بمعرّفه، وإلا رسالة الحاوية)."""
     cg.target.flush_output(cg, b)
     cg.target.error_printf(cg, b, [cg.string_pool.get_global_string_ptr(
-        b, line or runtime_label("نفدت الذاكرة: تعذّر حجز ذاكرة حاوية (أو أن مخصصها ساحة أُعيدت بـ 'reset')"))])
+        b, line or runtime_label("out of memory: could not allocate a container's memory (or its allocator is an arena that was reset)"))])
     cg.target.exit_process(cg, b, I32(3))
     b.unreachable()
 

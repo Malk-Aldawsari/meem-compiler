@@ -37,8 +37,7 @@ def _expect(an, node, arg_types, wanted):
     for position, (arg, found, want) in enumerate(zip(node.args, arg_types, wanted), 1):
         if not an.accepts_number(arg, found, want):
             an.raise_error(
-                f"الوسيط رقم {position} لـ '{node.name}' يجب أن يكون '{type_to_arabic(want)}' "
-                f"لا '{type_to_arabic(found)}'", arg)
+                f"argument number {position} to '{node.name}' must be '{type_to_arabic(want)}', not '{type_to_arabic(found)}'", arg)
 
 
 class Internal(Builtin):
@@ -440,7 +439,7 @@ class SliceData(Internal):
 
     def check(self, an, node, arg_types):
         if not (isinstance(arg_types[0], tuple) and arg_types[0][0] == "slice"):
-            an.raise_error(f"'_slice_data' تأخذ شريحة لا '{type_to_arabic(arg_types[0])}'", node.args[0])
+            an.raise_error(f"'_slice_data' takes a slice, not '{type_to_arabic(arg_types[0])}'", node.args[0])
 
     def emit(self, cg, node):
         val, _ = cg.eval_expr(node.args[0])

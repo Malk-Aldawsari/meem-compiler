@@ -152,7 +152,7 @@ class Length(Builtin):
         t = arg_types[0]
         if not ((isinstance(t, tuple) and t[0] in CONTAINER_KINDS + ("slice",)) or t == "str"):
             an.raise_error(
-                f"دالة 'len' تعمل فقط مع القوائم والمصفوفات والقواميس والنصوص لكن وُجد النوع '{type_to_arabic(t)}'",
+                f"'len' only works with lists, arrays, maps and strings but the type '{type_to_arabic(t)}' was found",
                 node,
             )
 
@@ -174,7 +174,7 @@ class Length(Builtin):
                 return b.zext(b.load(p_count), I64, name="dict_len"), "int"
             if kind == "slice":
                 return b.load(b.gep(arg_val, [I32(0), I32(1)]), name="slice_len"), "int"
-        raise cg.error(f"دالة 'len' لا تعمل مع النوع '{type_to_arabic(arg_type)}'", node)
+        raise cg.error(f"'len' does not work with the type '{type_to_arabic(arg_type)}'", node)
 
 
 @register
@@ -200,18 +200,18 @@ class Append(Builtin):
         desc = f"'{target.name}'" if named else "الوسيط الأول"
         if not isinstance(t, tuple) or t[0] not in CONTAINER_KINDS:
             an.raise_error(
-                f"'اضف' تعمل مع القوائم فقط لكن {desc} من النوع '{type_to_arabic(t)}'", node,
+                f"'append' only works with lists but {desc} is of type '{type_to_arabic(t)}'", node,
             )
         if t[0] == "array":
             an.raise_error(
-                f"لا يمكن إضافة عنصر إلى المصفوفة {desc} لأن حجمها ثابت", node,
-                hint="استخدم قائمة (مثل [1, 2, 3]) إذا أردت إضافة عناصر لاحقاً.",
+                f"an item cannot be appended to the array {desc} because its size is fixed", node,
+                hint="use a list (like [1, 2, 3]) if you want to append items later.",
             )
         if t[0] == "dict":
             dict_name = target.name if named else "القاموس"
             an.raise_error(
-                f"لا يمكن استخدام 'append' مع القاموس {desc}", node,
-                hint=f"لإضافة عنصر اكتب: {dict_name}[مفتاح] = قيمة",
+                f"'append' cannot be used with the map {desc}", node,
+                hint=f"to add an item write: {dict_name}[key] = value",
             )
         an.check_assignable(
             t[1], val_type, node.args[1],
@@ -224,7 +224,7 @@ class Append(Builtin):
         list_ptr, list_type = cg.eval_expr(node.args[0])
         if not (isinstance(list_type, tuple) and list_type[0] == "list"):
             raise cg.error(
-                f"'اضف' تعمل مع القوائم فقط لكن وُجد النوع '{type_to_arabic(list_type)}'", node,
+                f"'append' only works with lists but the type '{type_to_arabic(list_type)}' was found", node,
             )
         elem_type = list_type[1]
         v_val, v_type = cg.eval_expr(node.args[1])
@@ -284,10 +284,9 @@ class Read(Builtin):
         for position, (arg, t) in enumerate(zip(node.args, arg_types), 1):
             if is_aggregate_like(t):
                 an.raise_error(
-                    f"الوسيط رقم {position} لـ '{node.name}' من النوع '{type_to_arabic(t)}' "
-                    "ولا يمكن وضعه في رسالة",
+                    f"argument number {position} to '{node.name}' is of type '{type_to_arabic(t)}' and cannot be put in a message",
                     arg,
-                    hint="الرسالة تُبنى من نصوص وأعداد وقيم مفردة؛ استخرج عنصراً بالفهرس أو الحقل أولاً.",
+                    hint="a message is built from strings, numbers and single values; take out an item by index or field first.",
                 )
 
     def emit(self, cg, node):
@@ -320,8 +319,8 @@ def removed_conversion(an, node, t, target):
         replacement, fix = f"{target}(س)", [(line, col, len(name), target)]
     else:
         replacement, fix = f"{target}(س)", None
-    an.report(f"'{name}(...)' أُزيلت مع اسم النوع: اكتب {replacement}", node,
-              hint="منذ 0.12.0: التحويل بين الأعداد باسم النوع، وقراءة النص بـ حلل، والكسر إلى صحيح بتقريب مسمّى.",
+    an.report(f"'{name}(...)' was removed along with the type's name: write {replacement}", node,
+              hint="since 0.12.0: converting between numbers is by the type's name, reading text is with parse, and a fraction to an integer takes a named rounding.",
               length=len(name), fix=fix)
 
 
@@ -355,7 +354,7 @@ class ToInt(Builtin):
                               b.fcmp_ordered("<", val, DOUBLE(9223372036854775808.0)))
             cg.emit_runtime_error_if(
                 b.not_(in_range), node.args[0],
-                "لا يمكن تحويل الكسر %s إلى عدد: خارج مدى الأعداد الصحيحة أو ليس عدداً",
+                "cannot convert the fraction %s to an integer: outside the integer range, or not a number",
                 lambda: [cg.float_text(val)],
             )
             return cg.builder.fptosi(val, I64, name="to_int"), "int"
@@ -365,7 +364,7 @@ class ToInt(Builtin):
             return b.zext(val, I64, name="enum_index"), "int"
         if t == "str":
             return cg.emit_parse_number(val, "int", node), ("fallible", "int")
-        raise cg.error(f"لا يمكن تحويل النوع '{type_to_arabic(t)}' إلى عدد", node)
+        raise cg.error(f"cannot convert the type '{type_to_arabic(t)}' to an integer", node)
 
 
 @register
@@ -395,7 +394,7 @@ class ToFloat(Builtin):
             return cg.builder.sitofp(val, DOUBLE, name="to_float"), "float"
         if t == "str":
             return cg.emit_parse_number(val, "float", node), ("fallible", "float")
-        raise cg.error(f"لا يمكن تحويل النوع '{type_to_arabic(t)}' إلى كسر", node)
+        raise cg.error(f"cannot convert the type '{type_to_arabic(t)}' to a fraction", node)
 
 
 @register
@@ -418,12 +417,12 @@ class Parse(Builtin):
 
     def check(self, an, node, arg_types):
         if arg_types[0] != "str":
-            an.raise_error(f"'حلل' تقرأ نصاً لا '{type_to_arabic(arg_types[0])}'", node.args[0],
-                           hint="للتحويل بين الأعداد اكتب اسم النوع: عدد32(س)")
+            an.raise_error(f"'parse' reads text, not '{type_to_arabic(arg_types[0])}'", node.args[0],
+                           hint="to convert between numbers write the type's name: i32(x)")
         target = arg_types[1][1]
         if target not in lang_types.NUMERIC_INFO:
-            an.raise_error(f"'حلل' تقرأ عدداً من الأنواع العددية لا '{type_to_arabic(target)}'", node.args[1],
-                           hint="الأنواع: عدد8 ... عدد64، طبيعي8 ... طبيعي64، كسر32، كسر64")
+            an.raise_error(f"'parse' reads a number of the numeric types, not '{type_to_arabic(target)}'", node.args[1],
+                           hint="the types: i8 ... i64, u8 ... u64, f32, f64")
 
     def emit(self, cg, node):
         from . import error_context
@@ -472,7 +471,7 @@ class WrappingArith(Builtin):
         left, right = arg_types
         for arg, t in zip(node.args, arg_types):
             if not lang_types.is_integer(t):
-                an.raise_error(f"'{node.name}' على الأعداد الصحيحة لا '{type_to_arabic(t)}'", arg)
+                an.raise_error(f"'{node.name}' is for integers, not '{type_to_arabic(t)}'", arg)
         if left != right and an.literal_value(node.args[1]) is not None and an.adapt_literal(node.args[1], left):
             arg_types[1] = left             # الحرفية تكيّفت: النوع الذي يراه result_type
         elif left != right and an.literal_value(node.args[0]) is not None and an.adapt_literal(node.args[0], right):
@@ -480,7 +479,7 @@ class WrappingArith(Builtin):
         elif left != right:
             if lang_types.peer_type(left, right) is None:
                 an.raise_error(f"'{node.name}' between '{type_to_arabic(left)}' and '{type_to_arabic(right)}': no type holds them both",
-                               node, hint="حوّل أحدهما صراحةً", length=len(node.name))
+                               node, hint="convert one of them explicitly", length=len(node.name))
 
     def result_type(self, arg_types):
         left, right = arg_types
@@ -515,7 +514,7 @@ class WrapTo(Builtin):
 
     def check(self, an, node, arg_types):
         if not lang_types.is_integer(arg_types[0]) or not lang_types.is_integer(arg_types[1][1]):
-            an.raise_error("'ملتف' تحوّل عدداً صحيحاً إلى نوع صحيح", node, length=len(node.name))
+            an.raise_error("'wrapping' converts an integer into an integer type", node, length=len(node.name))
 
     def result_type(self, arg_types):
         return arg_types[1][1]
@@ -539,13 +538,13 @@ class ToStr(Builtin):
         t = arg_types[0]
         if is_aggregate_like(t):
             an.raise_error(
-                f"لا يمكن تحويل {type_to_arabic(t)} إلى نص", node.args[0],
-                hint="حوّل العناصر واحداً واحداً، أو اطبعها بـ اطبع(...) مباشرة.",
+                f"cannot convert {type_to_arabic(t)} into a str", node.args[0],
+                hint="convert the items one by one, or print them with print(...) directly.",
             )
         if is_pointer(t) or t == "rawptr":
             an.raise_error(
-                f"لا يمكن تحويل {type_to_arabic(t)} إلى نص", node.args[0],
-                hint="حوّل ما يشير إليه: نص(محتوى(المؤشر))؛ والمؤشر نفسه يُطبع بـ اطبع(...) مباشرة.",
+                f"cannot convert {type_to_arabic(t)} into a str", node.args[0],
+                hint="convert what it points at: str(deref(pointer)); and the pointer itself is printed with print(...) directly.",
             )
 
     def emit(self, cg, node):
@@ -567,13 +566,12 @@ def _check_dict_and_key(an, node, arg_types):
         if isinstance(dict_type, tuple) and dict_type[0] in ("list", "array"):
             hint = f"'{name}' لا تعمل مع القوائم والمصفوفات حالياً؛ مرّ على العناصر بحلقة 'لكل'."
         an.raise_error(
-            f"'{name}' تعمل مع القواميس فقط لكن وُجد النوع '{type_to_arabic(dict_type)}'",
+            f"'{name}' only works with maps but the type '{type_to_arabic(dict_type)}' was found",
             node.args[0], hint=hint,
         )
     if key_type != dict_type[1]:
         an.raise_error(
-            f"مفتاح القاموس ينبغي أن يكون من النوع '{type_to_arabic(dict_type[1])}' "
-            f"وليس '{type_to_arabic(key_type)}'",
+            f"the map's key should be of type '{type_to_arabic(dict_type[1])}', not '{type_to_arabic(key_type)}'",
             node.args[1],
         )
 
@@ -583,7 +581,7 @@ def _eval_dict_and_key(cg, node):
     key, key_type = cg.eval_expr(node.args[1])
     if not (isinstance(dict_type, tuple) and dict_type[0] == "dict"):
         raise cg.error(
-            f"'{node.name}' تعمل مع القواميس فقط لكن وُجد النوع '{type_to_arabic(dict_type)}'", node,
+            f"'{node.name}' only works with maps but the type '{type_to_arabic(dict_type)}' was found", node,
         )
     _, key_t, val_t = dict_type
     rt = cg.dict_runtime(key_t, val_t, node)
@@ -659,8 +657,8 @@ class Copy(Builtin):
         t = arg_types[0]
         if not is_aggregate_like(t) and t != "str":
             an.raise_error(
-                f"'نسخ' تعمل مع القوائم والقواميس والهياكل والمصفوفات والنصوص لكن وُجد النوع '{type_to_arabic(t)}'",
-                node.args[0], hint="القيم المفردة تُنسخ تلقائياً عند الإسناد.",
+                f"'copy' works with lists, maps, structs, arrays and strings but the type '{type_to_arabic(t)}' was found",
+                node.args[0], hint="single values are copied on assignment on their own.",
             )
 
     def result_type(self, arg_types):
@@ -676,7 +674,7 @@ class Copy(Builtin):
             # نص مستقل بمخزنه (منذ 0.13.0، قرار المالك 7): يبقى بعد تحرير الأصل أو بنيته، ويُحرَّر بـ حرر
             return cg.with_string_allocator(node, lambda: cg.emit_to_string([(val, t)], node)), "str"
         if not is_aggregate_like(t):
-            raise cg.error(f"'نسخ' لا تعمل مع النوع '{type_to_arabic(t)}'", node)
+            raise cg.error(f"'copy' does not work with the type '{type_to_arabic(t)}'", node)
         return cg.with_string_allocator(node, lambda: cg.emit_deep_copy(val, t, node)), t
 
 
@@ -693,8 +691,8 @@ class ListFrom(Builtin):
 
     def check(self, an, node, arg_types):
         if not (isinstance(arg_types[0], tuple) and arg_types[0][0] == "list"):
-            an.raise_error(f"'قائمة_من' تأخذ قائمة لا '{type_to_arabic(arg_types[0])}'", node.args[0],
-                           hint="مثل: قائمة_من([1, 2, 3], س)؛ وللقاموس: نسخ(القاموس, س).")
+            an.raise_error(f"'list_of' takes a list, not '{type_to_arabic(arg_types[0])}'", node.args[0],
+                           hint="like: list_of([1, 2, 3], a); and for a map: copy(the_map, a).")
 
     def result_type(self, arg_types):
         return arg_types[0]
@@ -771,7 +769,7 @@ def _require_pointer(an, node, t, what):
         if what == "free" and is_aggregate_like(t):
             hint = "الهياكل والمصفوفات قيم لا تُحرَّر؛ 'free' لخانات 'new' وكتل 'alloc' والنصوص والقوائم والقواميس."
         an.raise_error(
-            f"'{what}' تتطلب مؤشراً لكن الوسيط من النوع '{type_to_arabic(t)}'", node.args[0], hint=hint,
+            f"'{what}' needs a pointer but the argument is of type '{type_to_arabic(t)}'", node.args[0], hint=hint,
         )
 
 
@@ -845,8 +843,8 @@ class Free(Builtin):
             symbol = an.lookup_variable(target.name, target)
             if symbol.is_const:
                 an.raise_error(
-                    f"لا يمكن تحرير الثابت '{target.name}': 'free' يجعل المؤشر لاشيء وهذا تعديل للثابت", target,
-                    hint="عرّف المؤشر متغيراً عادياً، أو حرّر الخانة عبر اسم آخر يحمل العنوان.",
+                    f"the constant '{target.name}' cannot be freed: 'free' makes the pointer nil, which changes the constant", target,
+                    hint="define the pointer as an ordinary variable, or free the slot under another name holding the address.",
                     length=len(target.name),
                 )
 
@@ -863,8 +861,7 @@ def _require(an, node, position, actual, expected, expected_desc):
     """يفحص أن الوسيط رقم position من النوع المتوقع، ويذكر رقمه في رسالة الخطأ."""
     if not an.accepts_number(node.args[position - 1], actual, expected):
         an.raise_error(
-            f"الوسيط رقم {position} لـ '{node.name}' يجب أن يكون {expected_desc} "
-            f"لكن وُجد النوع '{type_to_arabic(actual)}'",
+            f"argument number {position} to '{node.name}' must be {expected_desc} but the type '{type_to_arabic(actual)}' was found",
             node.args[position - 1],
         )
 
@@ -935,7 +932,7 @@ class Split(Builtin):
 
     def emit(self, cg, node):
         text, sep = _eval_strings(cg, node, 2)
-        _emit_not_empty(cg, sep, node.args[1], "فاصل 'split' لا يمكن أن يكون نصاً فارغاً")
+        _emit_not_empty(cg, sep, node.args[1], "the separator of 'split' cannot be an empty string")
         # القطع من المخصص (والقائمة نفسها من الافتراضي حتى ترحيل القوائم)
         return cg.with_string_allocator(node, lambda: cg.alloc_call(cg.builder, cg.runtime("str_split"), [*text, *sep])), \
             ("list", "str")
@@ -960,7 +957,7 @@ class Join(Builtin):
             if isinstance(t, tuple) and t[0] == "list":
                 hint = "حوّل العناصر إلى نصوص أولاً بـ نص() وأضفها إلى قائمة نصوص."
             an.raise_error(
-                f"الوسيط رقم 1 لـ 'join' يجب أن يكون قائمة نصوص لكن وُجد النوع '{type_to_arabic(t)}'",
+                f"argument number 1 to 'join' must be a list of strings but the type '{type_to_arabic(t)}' was found",
                 node.args[0], hint=hint,
             )
         _require(an, node, 2, arg_types[1], "str", "نصاً")
@@ -990,7 +987,7 @@ class Replace(Builtin):
 
     def emit(self, cg, node):
         text, old, new = _eval_strings(cg, node, 3)
-        _emit_not_empty(cg, old, node.args[1], "النص المطلوب استبداله في 'replace' لا يمكن أن يكون فارغاً")
+        _emit_not_empty(cg, old, node.args[1], "the text to replace in 'replace' cannot be empty")
         return cg.with_string_allocator(node, lambda: cg.fresh_str(
             cg.alloc_call(cg.builder, cg.runtime("str_replace"), [*text, *old, *new]))), "str"
 
@@ -1041,8 +1038,8 @@ class JoinPieces(Builtin):
     def check(self, an, node, arg_types):
         for position, (arg, t) in enumerate(zip(node.args, arg_types), 1):
             if is_aggregate_like(t) or is_pointer(t) or t in ("rawptr", "allocator"):
-                an.raise_error(f"الوسيط رقم {position} لـ 'concat' من النوع '{type_to_arabic(t)}' ولا يُدمج في نص",
-                               arg, hint="القطع قيم مفردة: نص، عدد، كسر، منطقي، رمز، لاشيء.")
+                an.raise_error(f"argument number {position} to 'concat' is of type '{type_to_arabic(t)}' and is not joined into a str",
+                               arg, hint="the pieces are single values: a str, an integer, a fraction, a bool, a char, nil.")
 
     def emit(self, cg, node):
         parts = [cg.concat_part(arg) for arg in cg.value_args(node)]
@@ -1100,17 +1097,17 @@ class Range(Builtin):
             if not an.accepts_number(arg, t, "int"):
                 hint = "حوّل الكسر إلى عدد صحيح بتقريب: رياضيات.بتر(...)" if t == "float" else None
                 an.raise_error(
-                    f"حدود 'range' يجب أن تكون أعداداً صحيحة لكن وُجد النوع '{type_to_arabic(t)}'",
+                    f"the bounds of 'range' must be integers but the type '{type_to_arabic(t)}' was found",
                     arg, hint=hint,
                 )
         if len(node.args) == 3 and an._const_int_value(node.args[2]) == 0:
             an.raise_error(
-                "خطوة 'range' لا يمكن أن تكون صفراً", node.args[2],
-                hint="استخدم خطوة موجبة للعدّ تصاعدياً أو سالبة للعدّ تنازلياً.",
+                "the step of 'range' cannot be zero", node.args[2],
+                hint="use a positive step to count up, or a negative one to count down.",
             )
 
     def emit(self, cg, node):
         raise cg.error(
-            "'مدى' تُستخدم فقط في رأس حلقة 'لكل'", node,
+            "'range' is only used in the head of a 'for' loop", node,
             hint=f"the form is: {self.usage}", length=len(node.name),
         )

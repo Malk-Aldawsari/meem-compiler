@@ -65,11 +65,11 @@ def allocate_block(cg, node, elem_t, attempt, count=None, allocator_arg=2):
     too_big = b.icmp_signed(">", count, limit)
     if not attempt:
         bad = b.or_(b.icmp_signed("<", count, I64(0)), too_big)
-        cg.emit_runtime_error_if(bad, node, "عدد عناصر الكتلة %lld غير صالح (سالب أو أكبر من الممكن)", [count])
+        cg.emit_runtime_error_if(bad, node, "the block's item count %lld is invalid (negative, or larger than possible)", [count])
         return _allocate(cg, node, elem_t, elem_ty, attempt, count, size, explicit, allocator)
     # حاول_احجز: السالب خطأ برمجة، وما لا يتسع أبداً (أكبر من الحد) خطأ.لا_ذاكرة كالحجم الذي لا يتسع الآن (6.5)
     cg.emit_runtime_error_if(b.icmp_signed("<", count, I64(0)), node,
-                             "عدد عناصر الكتلة %lld غير صالح (سالب أو أكبر من الممكن)", [count])
+                             "the block's item count %lld is invalid (negative, or larger than possible)", [count])
     b = cg.builder
     big_bb = cg.current_func.append_basic_block("reserve_too_big")
     go_bb = cg.current_func.append_basic_block("reserve_try")
@@ -104,7 +104,7 @@ def _allocate(cg, node, elem_t, elem_ty, attempt, count, size, explicit, allocat
         raw = b.call(runtime.function("alloc"), [allocator, total, *cg.site(node)])
         if not attempt:
             cg.emit_runtime_error_if(b.icmp_unsigned("==", raw, null), node,
-                                     "نفدت الذاكرة: تعذّر حجز كتلة من %lld عنصراً", [count])
+                                     "out of memory: could not allocate a block of %lld items", [count])
         b = cg.builder
         owner = raw
         if cg.debug_mem:
@@ -128,7 +128,7 @@ def _allocate(cg, node, elem_t, elem_ty, attempt, count, size, explicit, allocat
         b.branch(done_bb)
         b.position_at_end(ok_bb)
     else:
-        cg.emit_runtime_error_if(failed, node, "نفدت الذاكرة: تعذّر حجز كتلة من %lld عنصراً", [count])
+        cg.emit_runtime_error_if(failed, node, "out of memory: could not allocate a block of %lld items", [count])
     b = cg.builder
     if cg.debug_mem:
         raw = cg.mem_register(raw, total, node, ("ptr", elem_t), elem_ty)
@@ -156,7 +156,7 @@ class _ReserveBase(Builtin):
             an.require_unsafe(f"'{node.name}'", node, length=len(node.name))
         an.require_raw_element(typed(arg_types[0]), node.args[0], "عناصر الكتلة")
         if not an.accepts_number(node.args[1], arg_types[1], "int"):
-            an.raise_error(f"عدد العناصر في '{node.name}' عدد صحيح لا '{type_to_arabic(arg_types[1])}'", node.args[1])
+            an.raise_error(f"the item count in '{node.name}' is an integer, not '{type_to_arabic(arg_types[1])}'", node.args[1])
         if len(arg_types) == 3:
             require_allocator(an, arg_types[2], node.args[2], f"الوسيط الثالث لـ '{node.name}'")
 
@@ -245,15 +245,15 @@ class ToCString(Builtin):
 
     def check(self, an, node, arg_types):
         if arg_types[0] != "str":
-            an.raise_error(f"'نص_سي' تأخذ نصاً لكن وُجد '{type_to_arabic(arg_types[0])}'", node.args[0],
-                           hint="نص_سي(ن) ينسخ بايتات النص ويضيف صفراً في آخرها.")
+            an.raise_error(f"'c_str' takes a str but '{type_to_arabic(arg_types[0])}' was found", node.args[0],
+                           hint="c_str(s) copies the str's bytes and adds a zero at the end.")
 
     def emit(self, cg, node):
         text, _ = cg.eval_expr(node.args[0])
         b = cg.builder
         data, length = b.extract_value(text, 0), b.extract_value(text, 1)
         cg.emit_runtime_error_if(b.icmp_unsigned("==", data, ir.Constant(I8P, None)), node.args[0],
-                                 "'نص_سي' على نص قيمته لاشيء (هل حُرّر بـ حرر؟)")
+                                 "'c_str' on a str whose value is nil (was it freed with free?)")
         b = cg.builder
         allocator_arg = 1 if getattr(node, "sem_allocator_last", False) else len(node.args)
         block, _owner, _ = allocate_block(cg, node, "u8", False, count=b.add(length, I64(1)),
@@ -275,10 +275,10 @@ class FromCString(Builtin):
     pure = True
 
     def check(self, an, node, arg_types):
-        an.require_unsafe("'من_نص_سي'", node, length=len(node.name))
+        an.require_unsafe("'from_c_str'", node, length=len(node.name))
         if arg_types[0] != C_STRING:
-            an.raise_error(f"'من_نص_سي' تأخذ نص_سي (مؤشر[طبيعي8]) لكن وُجد '{type_to_arabic(arg_types[0])}'",
-                           node.args[0], hint="لمؤشر_خام من C: من_نص_سي(حوّل(خ, نص_سي)).")
+            an.raise_error(f"'from_c_str' takes a c_str (pointer[u8]) but '{type_to_arabic(arg_types[0])}' was found",
+                           node.args[0], hint="for a raw_pointer from C: from_c_str(cast(p, c_str)).")
 
     def emit(self, cg, node):
         ptr, _ = cg.eval_expr(node.args[0])
@@ -311,13 +311,13 @@ class MakeSlice(Builtin):
     pure = True
 
     def check(self, an, node, arg_types):
-        an.require_unsafe("إنشاء 'شريحة'", node, length=len(node.name))
+        an.require_unsafe("building a 'slice'", node, length=len(node.name))
         if not is_pointer(arg_types[0]):
             an.raise_error(
-                f"'شريحة' تأخذ مؤشراً إلى كتلة لكن وُجد '{type_to_arabic(arg_types[0])}'", node.args[0],
-                hint="الصيغة: شريحة(احجز_خام(عدد, 100), 100)؛ واحجز(عدد, 100) يرجع شريحة مباشرة. ولذاكرة من C: شريحة_خام(المؤشر, النوع, الطول).")
+                f"'slice' takes a pointer to a block but '{type_to_arabic(arg_types[0])}' was found", node.args[0],
+                hint="the form: slice(raw_alloc(i64, 100), 100); and alloc(i64, 100) returns a slice directly. For memory from C: raw_slice(pointer, type, length).")
         if not an.accepts_number(node.args[1], arg_types[1], "int"):
-            an.raise_error(f"طول الشريحة عدد صحيح لا '{type_to_arabic(arg_types[1])}'", node.args[1])
+            an.raise_error(f"a slice's length is an integer, not '{type_to_arabic(arg_types[1])}'", node.args[1])
 
     def result_type(self, arg_types):
         return ("slice", arg_types[0][1])
@@ -328,13 +328,13 @@ class MakeSlice(Builtin):
         slice_type = ("slice", ptr_type[1])
         cg.require_pointer(ptr, node)
         b = cg.builder
-        cg.emit_runtime_error_if(b.icmp_signed("<", length, I64(0)), node, "طول الشريحة %lld سالب", [length])
+        cg.emit_runtime_error_if(b.icmp_signed("<", length, I64(0)), node, "the slice's length %lld is negative", [length])
         b = cg.builder
         if cg.debug_mem:
             needed = b.mul(length, cg.sizeof(b, get_llvm_type(ptr_type[1])))
             cg.emit_runtime_error_if(
                 b.icmp_signed(">", needed, cg.block_bytes(ptr)), node,
-                "الشريحة أطول من كتلتها: طولها %lld عنصراً والكتلة %lld بايتاً", [length, cg.block_bytes(ptr)])
+                "the slice is longer than its block: its length is %lld items and the block is %lld bytes", [length, cg.block_bytes(ptr)])
             b = cg.builder
         return new_slice(cg, slice_type, ptr, length, b.bitcast(ptr, I8P)), slice_type
 
@@ -351,12 +351,12 @@ class RawSlice(Builtin):
     type_args = (1,)
 
     def check(self, an, node, arg_types):
-        an.require_unsafe("إنشاء 'شريحة_خام'", node, length=len(node.name))
+        an.require_unsafe("building a 'raw_slice'", node, length=len(node.name))
         if arg_types[0] != "rawptr":
-            an.raise_error(f"'شريحة_خام' تأخذ مؤشر_خام لكن وُجد '{type_to_arabic(arg_types[0])}'", node.args[0])
+            an.raise_error(f"'raw_slice' takes a raw_pointer but '{type_to_arabic(arg_types[0])}' was found", node.args[0])
         an.require_raw_element(typed(arg_types[1]), node.args[1], "عناصر الشريحة")
         if not an.accepts_number(node.args[2], arg_types[2], "int"):
-            an.raise_error(f"طول الشريحة عدد صحيح لا '{type_to_arabic(arg_types[2])}'", node.args[2])
+            an.raise_error(f"a slice's length is an integer, not '{type_to_arabic(arg_types[2])}'", node.args[2])
 
     def result_type(self, arg_types):
         return ("slice", typed(arg_types[1]))
@@ -368,7 +368,7 @@ class RawSlice(Builtin):
         b = cg.builder
         bad = b.or_(b.icmp_signed("<", length, I64(0)),
                     b.and_(b.icmp_unsigned("==", raw, ir.Constant(I8P, None)), b.icmp_signed("!=", length, I64(0))))
-        cg.emit_runtime_error_if(bad, node, "شريحة_خام: طول سالب، أو مؤشر لاشيء بطول %lld", [length])
+        cg.emit_runtime_error_if(bad, node, "raw_slice: a negative length, or a nil pointer with the length %lld", [length])
         b = cg.builder
         data = b.bitcast(raw, get_llvm_type(slice_type[1]).as_pointer())
         return new_slice(cg, slice_type, data, length, ir.Constant(I8P, None)), slice_type
@@ -386,11 +386,11 @@ class SubSlice(Builtin):
 
     def check(self, an, node, arg_types):
         if not is_slice(arg_types[0]):
-            an.raise_error(f"'قطعة' تأخذ شريحة لكن وُجد '{type_to_arabic(arg_types[0])}'", node.args[0],
-                           hint="لجزء من نص استعمل قص(النص, البداية, النهاية).")
+            an.raise_error(f"'piece' takes a slice but '{type_to_arabic(arg_types[0])}' was found", node.args[0],
+                           hint="for part of a str use cut(text, start, end).")
         for position in (1, 2):
             if not an.accepts_number(node.args[position], arg_types[position], "int"):
-                an.raise_error(f"حدّا القطعة عددان صحيحان لا '{type_to_arabic(arg_types[position])}'", node.args[position])
+                an.raise_error(f"a piece's two bounds are integers, not '{type_to_arabic(arg_types[position])}'", node.args[position])
 
     def result_type(self, arg_types):
         return arg_types[0]
@@ -403,7 +403,7 @@ class SubSlice(Builtin):
         length = b.load(b.gep(source, [I32(0), I32(1)]))
         bad = b.or_(b.or_(b.icmp_signed("<", start, I64(0)), b.icmp_signed(">", start, end)),
                     b.icmp_signed(">", end, length))
-        cg.emit_runtime_error_if(bad, node, "القطعة من %lld إلى %lld خارج الشريحة (طولها %lld)", [start, end, length])
+        cg.emit_runtime_error_if(bad, node, "the piece from %lld to %lld is outside the slice (its length is %lld)", [start, end, length])
         b = cg.builder
         data = b.gep(b.load(b.gep(source, [I32(0), I32(0)])), [start])
         return new_slice(cg, slice_type, data, b.sub(end, start), b.load(b.gep(source, [I32(0), I32(2)]))), slice_type
@@ -421,16 +421,15 @@ class Reinterpret(Builtin):
     type_args = (1,)
 
     def check(self, an, node, arg_types):
-        an.require_unsafe("'حوّل'", node, length=len(node.name))
+        an.require_unsafe("'cast'", node, length=len(node.name))
         source, target = arg_types[0], typed(arg_types[1])
         allowed = ((is_pointer(source) and (is_pointer(target) or target == "rawptr"))
                    or (source == "rawptr" and is_pointer(target))      # void * من C إلى مؤشر[ن] (ونص_سي)
                    or (is_slice(source) and is_slice(target)))
         if not allowed:
             an.raise_error(
-                f"لا تحويل من '{type_to_arabic(source)}' إلى '{type_to_arabic(target)}'", node,
-                hint="المتاح: مؤشر[ا] إلى مؤشر[ب]، مؤشر[ن] إلى مؤشر_خام وعكسه، شريحة[ا] إلى شريحة[ب]. ولذاكرة من C: "
-                     "شريحة_خام(المؤشر, النوع, الطول). ولتحويل القيم: عدد64(...)، كسر64(...)، نص(...).",
+                f"no cast from '{type_to_arabic(source)}' to '{type_to_arabic(target)}'", node,
+                hint="what is available: pointer[A] to pointer[B], pointer[T] to raw_pointer and back, slice[A] to slice[B]. For memory from C: raw_slice(pointer, type, length). For converting values: i64(...), f64(...), str(...).",
                 length=len(node.name))
         if is_pointer(target):
             an.require_raw_element(target[1], node.args[1], "ما يشير إليه المؤشر الناتج")
@@ -450,7 +449,7 @@ class Reinterpret(Builtin):
         total = b.mul(b.load(b.gep(value, [I32(0), I32(1)])), old_size)
         cg.emit_runtime_error_if(
             b.icmp_signed("!=", b.srem(total, new_size), I64(0)), node,
-            "حوّل: حجم الشريحة %lld بايتاً لا ينقسم على حجم العنصر الجديد %lld", [total, new_size])
+            "cast: the slice's size of %lld bytes does not divide by the new item's size %lld", [total, new_size])
         b = cg.builder
         data = b.bitcast(b.load(b.gep(value, [I32(0), I32(0)])), get_llvm_type(target[1]).as_pointer())
         return new_slice(cg, target, data, b.sdiv(total, new_size), b.load(b.gep(value, [I32(0), I32(2)]))), target
@@ -471,12 +470,12 @@ class NumericConversion(Builtin):
         if (source in ("char", "bool") or lang_types.is_enum(source)) and lang_types.is_integer(self.target):
             return          # رقم الرمز، وصواب 1 وخطاء 0، ورقم عضو التعداد (كانت عدد(...) قبل 0.12.0)
         if not lang_types.is_numeric(source):
-            an.raise_error(f"'{node.name}' تحوّل عدداً لا '{type_to_arabic(source)}'", node.args[0],
+            an.raise_error(f"'{node.name}' converts a number, not '{type_to_arabic(source)}'", node.args[0],
                            hint="لقراءة نص عدداً: حلل(ن, النوع) والا بديل." if source == "str" else None)
         if lang_types.is_float_type(source) and lang_types.is_integer(self.target):
             line, col = getattr(node, "line", 0), getattr(node, "column", 0)
-            an.report(f"'{node.name}' على كسر يحتاج تقريباً: رياضيات.بتر أو ارضيه أو سقف أو قرب", node,
-                      hint=f"بتر(س) نحو الصفر كما كان عدد(س)، ثم {node.name}(...) إن لزم الحجم",
+            an.report(f"'{node.name}' on a fraction needs a rounding: math.trunc, floor, ceil or round", node,
+                      hint=f"trunc(x) toward zero, as int(x) used to be, and then {node.name}(...) if the width is needed",
                       length=len(node.name), fix=[(line, col, len(node.name), "math.trunc")]
                       if self.target == "int" else None)
 

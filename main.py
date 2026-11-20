@@ -511,9 +511,9 @@ def fix_file(source_file, code_text):
 def too_deep_error(code_text):
     """شبكة أمان: برنامج تجاوز عمق ما تتحمله مراحل المجمّع العودية دون أن يلتقطه حدّ المحلل النحوي."""
     return CompilerError(
-        "البرنامج أعقد مما يدعمه المجمّع (تداخل عميق جداً في التعابير أو الكتل)",
+        "the program is deeper than the compiler supports (very deep nesting in the expressions or the blocks)",
         source_code=code_text, kind="نحوي",
-        hint="قسّم التعابير الطويلة على عدة جمل، وانقل الكتل المتداخلة إلى دوال.",
+        hint="split the long expressions across several statements, and move the nested blocks into functions.",
     )
 
 
@@ -533,7 +533,7 @@ def decode_source(raw, name, as_json=False):
         line_start = raw.rfind(b"\n", 0, e.start) + 1
         column = len(raw[line_start:e.start].decode("utf-8", "replace")) + 1
         shown = os.path.basename(name) if name else "<stdin>"
-        message = f"الملف {shown} ليس بترميز UTF-8 (بايت غير صالح 0x{raw[e.start]:02x} عند الموضع {e.start})"
+        message = f"the file {shown} is not UTF-8 (an invalid byte 0x{raw[e.start]:02x} at position {e.start})"
         error = CompilerError(message, line, column, raw.decode("utf-8", "replace"), kind=PHASE_LEXICAL,
                               hint=ENCODING_HINT)
         if as_json:
@@ -576,7 +576,7 @@ def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, ov
         errors = [too_deep_error(code_text)]
     except Exception as e:          # خطأ داخلي في المجمّع نفسه: يُبلَّغ كتشخيص لا كانهيار
         errors = [CompilerError(
-            f"خطأ داخلي في المجمّع أثناء الفحص ({type(e).__name__}): {e}",
+            f"an internal compiler error during the check ({type(e).__name__}): {e}",
             source_code=code_text, kind=PHASE_INTERNAL,
         )]
     errors = dedupe_diagnostics(errors)
@@ -633,7 +633,7 @@ def build_program(program, code_text, source_file, values, args, check_overflow,
     if os.name == "nt" and not output.lower().endswith(".exe") and "--emit-obj" not in args:
         output += ".exe"
     if os.path.abspath(output) == os.path.abspath(source_file):
-        raise build.BuildError("الملف الناتج هو ملف المصدر نفسه", hint="حدّد اسماً آخر بـ -o")
+        raise build.BuildError("الملف الناتج هو ملف المصدر نفسه", hint="give another name with -o")
     if "--static" in args and "--dynamic" in args:
         raise UsageError("--static و --dynamic لا يجتمعان")
     static = True if "--static" in args else (False if "--dynamic" in args else None)
@@ -893,7 +893,7 @@ def run():
             traceback.print_exc()
         sys.exit(EXIT_COMPILE_ERROR)
     except Exception as e:
-        print(f"\n[خطأ داخلي في المجمّع] {type(e).__name__}: {e}", file=sys.stderr)
+        print(f"\n[internal compiler error] {type(e).__name__}: {e}", file=sys.stderr)
         print("  تلميح: هذا خطأ غير متوقع في المجمّع نفسه؛ شغّل الأمر مع --debug لعرض التفاصيل الكاملة.", file=sys.stderr)
         if debug:
             traceback.print_exc()
