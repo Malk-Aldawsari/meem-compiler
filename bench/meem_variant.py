@@ -10,6 +10,9 @@
   mem2reg   SROA وحدها (ترقية المتغيرات من الذاكرة إلى مسجِّلات) ثم تبسيط.
   native    توليد الكود لمعالج هذا الجهاز وميزاته (المجمّع اليوم يولّد لـ x86-64 العام).
   nobounds  بلا فحص حدود الفهرسة.
+  nooverflow بلا فحص تجاوز الحساب وحده (الحدود باقية).
+  norcline  بلا كتابة سطر المصدر (@_rc_line) في كل جملة.
+  tailcall  بلا 'notail' على النداءات (فيجوز للتحسين تحويل العودية الذيلية حلقة).
   nodepth   بلا عدّاد عمق العودية ولا فحصه.
 (أُزيل norc وcountrc: كانا يقيسان العدّ المرجعي، وقد أُزيل من اللغة في 0.7.0 — docs/refcount.md.)
 """
@@ -67,8 +70,33 @@ if "nodepth" in VARIANT:
 
     binding.parse_assembly = parse_without_depth
 
+if VARIANT & {"norcline", "tailcall"}:
+    # تحويلات على نص IR للقياس: حذف كتابة سطر المصدر في كل جملة، وإلغاء notail عن النداءات
+    import re as _re
+    _previous = binding.parse_assembly
+
+    def parse_transformed(text, *args, **kwargs):
+        if "norcline" in VARIANT:
+            text = _re.sub(r'^\s*store i32 \d+, i32\* @"_rc_line"\n', "", text, flags=_re.M)
+            text = _re.sub(r'^\s*store i8\* [^\n]*, i8\*\* @"_rc_file"\n', "", text, flags=_re.M)
+        if "tailcall" in VARIANT:
+            text = text.replace("notail call", "call")
+        return _previous(text, *args, **kwargs)
+
+    binding.parse_assembly = parse_transformed
+
 if "nobounds" in VARIANT:
     codegen.CodeGenerator.emit_bounds_check = lambda self, idx_val, count_i64, node: None
+
+if "nooverflow" in VARIANT:
+    # بلا فحص تجاوز الحساب وحده، والحدود باقية (--fast يطفئ الاثنين معاً فلا يفصل السببين)
+    original_codegen_init = codegen.CodeGenerator.__init__
+
+    def init_without_overflow(self, *args, **kwargs):
+        original_codegen_init(self, *args, **kwargs)
+        self.check_overflow = False         # check_bounds يبقى كما ضبطه __init__
+
+    codegen.CodeGenerator.__init__ = init_without_overflow
 
 sys.argv = ["meem"] + sys.argv[1:]
 main.run()
