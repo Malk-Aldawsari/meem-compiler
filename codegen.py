@@ -1936,7 +1936,7 @@ class CodeGenerator:
     def dict_runtime(self, key_t, val_t, node=None):
         if not is_dict_key(key_t):
             raise self.error(
-                f"نوع المفتاح '{type_to_arabic(key_t)}' غير مدعوم في القواميس", node,
+                f"the key type '{type_to_arabic(key_t)}' is not supported in maps", node,
                 hint="المفاتيح المدعومة: نص، والأعداد الصحيحة بأحجامها (عدد64، طبيعي8...)، ورمز، ومنطقي، وتعداد.",
             )
         if val_t == "void":
@@ -2082,7 +2082,7 @@ class CodeGenerator:
             if op in ("/", "%"):
                 zero = ir.Constant(left_val.type, 0)
                 self.emit_runtime_error_if(b.icmp_unsigned("==", right_val, zero), node,
-                                           "القسمة على صفر" if op == "/" else "باقي القسمة على صفر")
+                                           "division by zero" if op == "/" else "باقي القسمة على صفر")
                 b = self.builder
                 if not signed:
                     return (b.udiv if op == "/" else b.urem)(left_val, right_val, name="udiv_tmp"), common
@@ -2135,7 +2135,7 @@ class CodeGenerator:
             return self.numeric_bin_op(left_val, left_type, right_val, right_type, op, node)
 
         raise self.error(
-            f"العملية '{op}' غير مدعومة للأنواع '{type_to_arabic(left_type)}' و '{type_to_arabic(right_type)}'",
+            f"the operation '{op}' is not supported for the types '{type_to_arabic(left_type)}' and '{type_to_arabic(right_type)}'",
             node,
         )
 
@@ -2952,12 +2952,12 @@ class CodeGenerator:
             obj_ptr, obj_type = self.eval_expr(node.obj_expr)
             obj_ptr, obj_type = self.struct_base(obj_ptr, obj_type, node)
             if not (isinstance(obj_type, tuple) and obj_type[0] == "struct"):
-                raise self.error(f"النوع '{type_to_arabic(obj_type)}' لا يملك حقولاً", node)
+                raise self.error(f"the type '{type_to_arabic(obj_type)}' has no fields", node)
             struct_name = obj_type[1]
             field_names, field_types = self.struct_layout(obj_type)
             if node.field_name not in field_names:
                 raise self.error(
-                    f"الهيكل '{struct_name}' لا يملك حقلاً باسم '{node.field_name}'", node,
+                    f"the struct '{struct_name}' has no field named '{node.field_name}'", node,
                     hint=did_you_mean(node.field_name, field_names),
                 )
             field_idx = field_names.index(node.field_name)
@@ -3323,7 +3323,7 @@ class CodeGenerator:
             return self.eval_string_index(container_val, idx_val, idx_type, node)
 
         if not isinstance(container_type, tuple):
-            raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم الفهرسة", node)
+            raise self.error(f"the type '{type_to_arabic(container_type)}' does not support indexing", node)
         kind = container_type[0]
 
         if kind in ("ptr", "slice"):
@@ -3354,7 +3354,7 @@ class CodeGenerator:
                 # عنصر كسر وحده: وسم الأعداد الصحيحة والمنطقي لم يُظهر كسباً مقيساً (الغربال 0.368 ← 0.377، docs/performance.md)
                 self.tbaa_mark(elem_ptr, "elem." + elem_type)
         else:
-            raise self.error(f"النوع '{type_to_arabic(container_type)}' لا يدعم الفهرسة", node)
+            raise self.error(f"the type '{type_to_arabic(container_type)}' does not support indexing", node)
         return elem_ptr, elem_type
 
     TBAA_TYPES = ("list.count", "list.data", "elem.float", "elem.f32")
@@ -3418,7 +3418,7 @@ class CodeGenerator:
             val, vtype = self.eval_expr(expr)
             if vtype != "bool":
                 raise self.error(
-                    f"المعامل المنطقي '{node.op}' يتطلب قيماً منطقية لكن وُجد النوع '{type_to_arabic(vtype)}'",
+                    f"the logical operator '{node.op}' needs boolean values but the type '{type_to_arabic(vtype)}' was found",
                     node,
                 )
             return val
@@ -3663,7 +3663,7 @@ class CodeGenerator:
 
             candidates = list(self.symbol_table.functions.keys()) + list(self.symbol_table.structs.keys())
             raise self.error(
-                f"الدالة أو الهيكل '{name}' غير معرّف", node,
+                f"the function or struct '{name}' is not defined", node,
                 hint=did_you_mean(name, candidates), length=len(name),
             )
 
@@ -4036,7 +4036,7 @@ class CodeGenerator:
         elif val_type == "none":
             pfmt(f"nil{nl}")
         elif val_type == "void":
-            raise self.error("لا يمكن طباعة قيمة من النوع 'فراغ'", hint="الدالة المستدعاة لا تُرجع قيمة.")
+            raise self.error("لا يمكن طباعة قيمة من النوع 'فراغ'", hint="the function called returns no value.")
         elif val_type == "allocator":
             pfmt(f"<allocator>{nl}")
         elif isinstance(val_type, tuple) and val_type[0] == "func":
@@ -4387,12 +4387,12 @@ class CodeGenerator:
             obj_ptr, obj_type = self.eval_expr(node.obj_expr)
             obj_ptr, obj_type = self.struct_base(obj_ptr, obj_type, node)
             if not (isinstance(obj_type, tuple) and obj_type[0] == "struct"):
-                raise self.error(f"النوع '{type_to_arabic(obj_type)}' لا يملك حقولاً", node)
+                raise self.error(f"the type '{type_to_arabic(obj_type)}' has no fields", node)
             struct_name = obj_type[1]
             field_names, field_types = self.struct_layout(obj_type)
             if node.field_name not in field_names:
                 raise self.error(
-                    f"الهيكل '{struct_name}' لا يملك حقلاً باسم '{node.field_name}'", node,
+                    f"the struct '{struct_name}' has no field named '{node.field_name}'", node,
                     hint=did_you_mean(node.field_name, field_names),
                 )
             field_idx = field_names.index(node.field_name)
@@ -4546,7 +4546,7 @@ class CodeGenerator:
             if self.has_assign_target(node.var_name):
                 info = self.symbol_table.get(node.var_name)
                 if info.get("is_const", False):
-                    raise self.error(f"لا يمكن تعديل قيمة الثابت '{node.var_name}'", node, length=len(node.var_name))
+                    raise self.error(f"the value of the constant '{node.var_name}' cannot be changed", node, length=len(node.var_name))
                 info["type"] = var_type
                 self.assign(val, var_type, info["ptr"])
             else:
@@ -4629,7 +4629,7 @@ class CodeGenerator:
             target = node.target
             if isinstance(target, VarNode) and self.lookup_var(target.name, target).get("is_const", False):
                 raise self.error(
-                    f"لا يمكن تعديل قيمة الثابت '{target.name}'", target, length=len(target.name),
+                    f"the value of the constant '{target.name}' cannot be changed", target, length=len(target.name),
                 )
             if (node.op == "+" and isinstance(target, VarNode) and self.lookup_var(target.name, target)["type"] == "str"
                     and self.emit_append(target, self.concat_parts(node.value_expr) or [node.value_expr], node)):

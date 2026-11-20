@@ -68,11 +68,40 @@ def sites(paths):
     return out
 
 
+def diagnostic_strings(paths):
+    """قوالب النصوص التي تصل المستخدم: وسيط أول لدالة خطأ/تبليغ، أو قيمة hint= أو what=."""
+    out = set()
+    CALLS = ("raise_error", "report", "error", "warn", "warn_advisory", "lex_error", "no_default_error",
+             "removed_form", "raise", "require_unsafe", "panic")
+    for path in paths:
+        tree = ast.parse(open(path, encoding="utf-8").read())
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+            if name in CALLS and node.args:
+                t = node_template(node.args[0])
+                if t and ARABIC.search(t):
+                    out.add(norm(t))
+            for kw in node.keywords:
+                if kw.arg in ("hint", "what", "message", "description", "summary", "usage"):
+                    t = node_template(kw.value)
+                    if t and ARABIC.search(t):
+                        out.add(norm(t))
+    return out
+
+
 def main():
     mode = sys.argv[1]
     if mode == "list":
         registry = {norm(t): i for i, p, t in MESSAGES}
-        for path, node, t in sites(sys.argv[2:] or sorted(glob.glob("*.py"))):
+        paths = sys.argv[2:] or sorted(glob.glob("*.py"))
+        wanted = diagnostic_strings(paths)
+        seen = set()
+        for path, node, t in sites(paths):
+            if t in seen or (t not in registry and t not in wanted):
+                continue
+            seen.add(t)
             print(f"{registry.get(t, '—')}\t{path}:{node.lineno}\t{t}")
         return
     mapping = json.load(open(sys.argv[2], encoding="utf-8"))

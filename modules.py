@@ -523,8 +523,8 @@ class Resolver:
             qualified = " أو ".join(f"{alias}.{name}" for _m, alias in found)
             files = " و ".join(f"'{m.display}'" for m, _a in found)
             self.error(
-                f"الاسم '{name}' معرَّف في أكثر من ملف مستورد: {files}", node,
-                hint=f"اكتب الاسم مؤهَّلاً لتحديد المقصود: {qualified}", length=length or len(name),
+                f"the name '{name}' is defined in more than one imported file: {files}", node,
+                hint=f"write the name qualified to say which you mean: {qualified}", length=length or len(name),
                 related=[self.loader.at("candidate", m, self.definition(m, name)) for m, _a in found],
             )
         return name
@@ -586,7 +586,7 @@ class Resolver:
         if qualifier is not None:
             if qualifier not in self.aliases:
                 self.error(
-                    f"'{qualifier}' ليست وحدة مستوردة في هذا الملف", node,
+                    f"'{qualifier}' is not a module imported in this file", node,
                     hint=did_you_mean(qualifier, list(self.aliases)), length=len(qualifier), column=texpr.column,
                 )
                 return texpr

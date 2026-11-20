@@ -419,8 +419,7 @@ class Insert(Builtin):
         if _is_list(arg_types[0]):
             an.check_assignable(
                 arg_types[0][1], arg_types[2], node.args[2],
-                f"نوع القيمة '{type_to_arabic(arg_types[2])}' لا يطابق نوع عناصر القائمة "
-                f"'{type_to_arabic(arg_types[0][1])}'", holder=("list",))
+                f"the value's type '{type_to_arabic(arg_types[2])}' does not match the list's item type '{type_to_arabic(arg_types[0][1])}'", holder=("list",))
 
     def emit(self, cg, node):
         header, list_t = cg.eval_expr(node.args[0])

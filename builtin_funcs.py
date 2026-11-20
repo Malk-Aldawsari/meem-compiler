@@ -215,7 +215,7 @@ class Append(Builtin):
             )
         an.check_assignable(
             t[1], val_type, node.args[1],
-            f"نوع القيمة '{type_to_arabic(val_type)}' لا يطابق نوع عناصر القائمة '{type_to_arabic(t[1])}'",
+            f"the value's type '{type_to_arabic(val_type)}' does not match the list's item type '{type_to_arabic(t[1])}'",
             holder=("list",),
         )
 
@@ -479,7 +479,7 @@ class WrappingArith(Builtin):
             arg_types[0] = right
         elif left != right:
             if lang_types.peer_type(left, right) is None:
-                an.raise_error(f"'{node.name}' بين '{type_to_arabic(left)}' و'{type_to_arabic(right)}': لا نوع يسعهما",
+                an.raise_error(f"'{node.name}' between '{type_to_arabic(left)}' and '{type_to_arabic(right)}': no type holds them both",
                                node, hint="حوّل أحدهما صراحةً", length=len(node.name))
 
     def result_type(self, arg_types):
@@ -1112,5 +1112,5 @@ class Range(Builtin):
     def emit(self, cg, node):
         raise cg.error(
             "'مدى' تُستخدم فقط في رأس حلقة 'لكل'", node,
-            hint=f"الصيغة: {self.usage}", length=len(node.name),
+            hint=f"the form is: {self.usage}", length=len(node.name),
         )
