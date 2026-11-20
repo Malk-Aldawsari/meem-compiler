@@ -778,13 +778,13 @@ def run():
         if as_json:
             print(json.dumps(info, ensure_ascii=False, indent=2))
         else:
-            print(f"الوحدة {info['module']} ({info['file']})")
+            print(f"module {info['module']} ({info['file']})")
             for c in info["constants"]:
-                print(f"  ثابت {c['name']} {c['type'] or ''}  {c['summary']}")
+                print(f"  const {c['name']} {c['type'] or ''}  {c['summary']}")
             for st in info["structs"]:
-                print(f"  هيكل {st['name']}  {st['summary']}")
+                print(f"  struct {st['name']}  {st['summary']}")
             for fn in info["functions"]:
-                print(f"  داله {fn['usage']} {fn['returns']}  {fn['summary']}")
+                print(f"  func {fn['usage']} {fn['returns']}  {fn['summary']}")
         sys.exit(EXIT_OK)
 
     if "--check" in args and "--stdin" in args:

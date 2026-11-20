@@ -16,7 +16,7 @@ from .builtin_funcs import BUILTINS
 from . import lowlevel             # noqa: F401  (يسجّل مدمجات الطبقة المنخفضة؛ قبل ما يليه كالمحلل والمولّد)
 from . import std_intrinsics       # noqa: F401  (يسجّل انتهى_الدخل والدوال الداخلية)
 from . import allocators           # noqa: F401  (يسجّل ساحة وكاشف واعد)
-from . import error_context        # noqa: F401  (يسجّل رسالة وسبب ورقم_النظام واسم_الخطأ)
+from . import error_context        # noqa: F401  (registers message, cause, errno and error_name)
 from . import collection_builtins  # noqa: F401  (يسجّل بحث ويحوي ورتب ومفاتيح... ويوسّع احذف للقوائم)
 from .lang_types import ARABIC_TYPES, EXTERN_TYPES, EXTERN_C_NAMES, type_to_arabic
 from . import lexer

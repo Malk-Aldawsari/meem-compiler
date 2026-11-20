@@ -71,7 +71,7 @@ def _shared(cg, name, build):
 class InputEnded(Builtin):
     names = ("eof",)
     usage = "eof()"
-    summary = "هل انتهى الإدخال القياسي (فلا سطر آخر تقرؤه اقرأ)؟"
+    summary = "has standard input ended (so read_line has no further line to read)?"
     min_args = 0
     max_args = 0
     returns = "bool"

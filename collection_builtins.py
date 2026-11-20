@@ -243,12 +243,11 @@ def _storable(cg, val, vtype, elem_t, node):
 @register
 class Find(Builtin):
     names = ("find",)
-    usage = "بحث(النص, الجزء)   أو   بحث(القائمة, القيمة)"
-    summary = ("موضع أول ظهور للجزء في النص (بعدد الأحرف، من 0)، أو فهرس أول عنصر يساوي القيمة في القائمة؛ "
-               "لاشيء إن لم يوجد (عدد؟ منذ 0.11.0، كان -1)")
+    usage = "find(text, part)   or   find(list, value)"
+    summary = "the index of the part's first occurrence in the text (counted in characters, from 0), or the index of the first item equal to the value in the list; nil when it is not there (i64? since 0.11.0, it used to be -1)"
     min_args = max_args = 2
     returns = ("opt", "int")
-    returns_label = "عدد؟"
+    returns_label = "i64?"
     pure = True
 
     def expected_arg(self, index, previous_types):
@@ -310,8 +309,8 @@ def _emit_list_find(cg, node):
 @register
 class Contains(Builtin):
     names = ("contains",)
-    usage = "يحوي(النص, الجزء)   أو   يحوي(القائمة, القيمة)   أو   يحوي(القاموس, المفتاح)"
-    summary = "هل يظهر الجزء في النص، أو القيمة في القائمة، أو المفتاح في القاموس (كـ يوجد)؟"
+    usage = "contains(text, part)   or   contains(list, value)   or   contains(map, key)"
+    summary = "does the part appear in the text, or the value in the list, or the key in the map (as has)?"
     min_args = max_args = 2
     returns = "bool"
     pure = True
@@ -340,9 +339,8 @@ class Contains(Builtin):
 @register
 class Trim(Builtin):
     names = ("trim",)
-    usage = "قص_الفراغات(النص)"
-    summary = ("النص بلا فراغات في أوله وآخره (المسافة و\\t و\\n و\\r و\\v و\\f)، عرضاً على بايتاته نفسها بلا حجز "
-               "(كـ جزء)")
+    usage = "trim(text)"
+    summary = "the text without the spaces at its start and end (space, \t, \n, \r, \v, \f), as a view over its own bytes with no allocation (like sub)"
     returns = "str"
     pure = True
 
@@ -383,15 +381,15 @@ class _Affix(Builtin):
 @register
 class StartsWith(_Affix):
     names = ("starts_with",)
-    usage = "يبدأ_بـ(النص, البادئة)"
-    summary = "هل يبدأ النص بالبادئة؟ (البادئة الفارغة: صواب)"
+    usage = "starts_with(text, prefix)"
+    summary = "does the text start with the prefix? (an empty prefix: true)"
 
 
 @register
 class EndsWith(_Affix):
     names = ("ends_with",)
-    usage = "ينتهي_بـ(النص, اللاحقة)"
-    summary = "هل ينتهي النص باللاحقة؟ (اللاحقة الفارغة: صواب)"
+    usage = "ends_with(text, suffix)"
+    summary = "does the text end with the suffix? (an empty suffix: true)"
     at_end = True
 
 
@@ -406,8 +404,8 @@ def _require_list(an, node, t, what=None):
 @register
 class Insert(Builtin):
     names = ("insert",)
-    usage = "ادرج(القائمة, الموضع, القيمة)"
-    summary = "يدرج القيمة قبل العنصر رقم الموضع (من 0 إلى طول القائمة؛ الطول يعني آخرها كـ اضف)"
+    usage = "insert(list, index, value)"
+    summary = "inserts the value before the item at that index (0 to the list's length; the length means at its end, as append does)"
     min_args = max_args = 3
 
     def expected_arg(self, index, previous_types):
@@ -484,9 +482,10 @@ def _extend_delete():
         return dict_emit(self, cg, node)
 
     cls.check, cls.emit = check, emit
-    cls.usage = "احذف(القاموس, المفتاح)   أو   احذف(القائمة, الموضع)"
-    cls.summary = ("يحذف مفتاحاً من القاموس ويرجع قيمته (منذ 0.13.0؛ خطأ تشغيل إن لم يكن موجوداً، والقيمة لك: حرّرها إن "
-                   "كانت نصاً أو حاوية لا تحتاجها)، أو العنصر رقم الموضع من القائمة (خارجها خطأ تشغيل)")
+    cls.usage = "remove(map, key)   or   remove(list, index)"
+    cls.summary = ("removes a key from the map and returns its value (since 0.13.0; a runtime error when it "
+                   "is not there, and the value is yours: free it if it is a string or a container you do "
+                   "not need), or the item at that index from the list (outside it is a runtime error)")
 
 
 _extend_delete()
@@ -495,9 +494,8 @@ _extend_delete()
 @register
 class Sort(Builtin):
     names = ("sort",)
-    usage = "رتب(القائمة)"
-    summary = ("يرتّب قائمة أعداد أو كسور أو نصوص تصاعدياً في مكانها. الكسر ليس_عدداً في الآخر؛ النصوص بترتيب "
-               "نقاط الترميز (لا ترتيب معجمي عربي)")
+    usage = "sort(list)"
+    summary = "sorts a list of integers, fractions or strings in place, ascending. A not-a-number fraction goes last; strings go by code point (not Arabic dictionary order)"
 
     def check(self, an, node, arg_types):
         _require_list(an, node, arg_types[0])
@@ -520,9 +518,8 @@ class Sort(Builtin):
 @register
 class SortBy(Builtin):
     names = ("sort_by",)
-    usage = "رتب_ب(القائمة, قبل)"
-    summary = ("يرتّب القائمة في مكانها بمقارن: قبل(ا, ب) صواب إن كان ا قبل ب. ترتيب مستقر (المتساويان يبقيان بترتيبهما)، "
-               "ولأي نوع عناصر (منذ 0.8.0)")
+    usage = "sort_by(list, before)"
+    summary = "sorts the list in place with a comparator: before(a, b) is true when a comes before b. A stable sort (equals keep their order), and for any item type (since 0.8.0)"
     min_args = max_args = 2
 
     def expected_arg(self, index, previous_types):
@@ -626,8 +623,8 @@ def _build_merge_sort(cg, elem_t, cmp_ty):
 @register
 class Reverse(Builtin):
     names = ("reverse",)
-    usage = "اعكس(القائمة)"
-    summary = "يعكس ترتيب عناصر القائمة في مكانها"
+    usage = "reverse(list)"
+    summary = "reverses the order of the list's items in place"
 
     def check(self, an, node, arg_types):
         _require_list(an, node, arg_types[0])
@@ -722,18 +719,17 @@ class _DictView(Builtin):
 @register
 class Keys(_DictView):
     names = ("keys",)
-    usage = "مفاتيح(القاموس[, المخصص])"
-    summary = "قائمة جديدة بمفاتيح القاموس بترتيب الإدراج، من المخصص (المتروك الافتراضي)؛ المفاتيح النصية نُسخ"
-    returns_label = "قائمة[نوع المفاتيح]"
+    usage = "keys(map[, allocator])"
+    summary = "a new list of the map's keys in insertion order, from the allocator (if left out, the default); string keys are copies"
+    returns_label = "list[the key type]"
 
 
 @register
 class Values(_DictView):
     names = ("values",)
-    usage = "قيم(القاموس[, المخصص])"
-    summary = ("قائمة جديدة بقيم القاموس بترتيب الإدراج، من المخصص (المتروك الافتراضي)؛ القيم نفسها لا نُسخ "
-               "(قائمة في القاموس هي القائمة نفسها)")
-    returns_label = "قائمة[نوع القيم]"
+    usage = "values(map[, allocator])"
+    summary = "a new list of the map's values in insertion order, from the allocator (if left out, the default); the values themselves are not copied (a list in the map is that same list)"
+    returns_label = "list[the value type]"
     field = 1
 
 
@@ -771,8 +767,8 @@ def _utf8_boundary_check(cg, data, size, pos, node):
 @register
 class ByteLength(Builtin):
     names = ("byte_len",)
-    usage = "طول_بايت(النص)"
-    summary = "عدد بايتات النص بترميز UTF-8 (لا عدد أحرفه كـ طول)، بلا كلفة: طول_بايت(\"ميم\") = 6"
+    usage = "byte_len(text)"
+    summary = "how many bytes the text holds in UTF-8 (not how many characters, as len gives), at no cost"
     min_args = max_args = 1
     returns = "int"
     pure = True
@@ -788,8 +784,8 @@ class ByteLength(Builtin):
 @register
 class ByteAt(Builtin):
     names = ("byte_at",)
-    usage = "بايت_عند(النص, الموضع)"
-    summary = "البايت رقم الموضع (من 0) في النص، عدداً من 0 إلى 255؛ خارج النص خطأ تشغيل"
+    usage = "byte_at(text, index)"
+    summary = "the byte at that index (from 0) in the text, as a number from 0 to 255; outside the text is a runtime error"
     min_args = max_args = 2
     returns = "int"
     pure = True
@@ -811,9 +807,8 @@ class ByteAt(Builtin):
 @register
 class ByteSlice(Builtin):
     names = ("byte_slice",)
-    usage = "جزء_بايت(النص, البداية, النهاية)   أو   جزء_بايت(النص, البداية)"
-    summary = ("جزء من النص بمواضع البايت، عرضاً بلا حجز كـ جزء؛ والحدّان على حدّ حرف UTF-8 وإلا خطأ تشغيل، فالنص يبقى "
-               "صالحاً. الخارج عن النص يُقصّ إلى طرفيه")
+    usage = "byte_slice(text, start, end)   or   byte_slice(text, start)"
+    summary = "a part of the text by byte positions, a view with no allocation like sub; both ends must fall on a UTF-8 character boundary or it is a runtime error, so the text stays valid. What falls outside the text is clipped to its ends"
     min_args = 2
     max_args = 3
     returns = "str"
@@ -845,12 +840,12 @@ class ByteSlice(Builtin):
 @register
 class ByteFind(Builtin):
     names = ("find_byte",)
-    usage = "بحث_بايت(النص, الجزء)   أو   بحث_بايت(النص, الجزء, من)"
-    summary = "موضع أول ظهور للجزء في النص بالبايت (من الموضع من إن مُرّر)، أو لاشيء إن لم يوجد"
+    usage = "find_byte(text, part)   or   find_byte(text, part, from)"
+    summary = "the index of the part's first occurrence in the text in bytes (from the index `from` if passed), or nil when it is not there"
     min_args = 2
     max_args = 3
     returns = ("opt", "int")
-    returns_label = "عدد64؟"
+    returns_label = "i64?"
     pure = True
 
     def check(self, an, node, arg_types):
@@ -877,8 +872,8 @@ class ByteFind(Builtin):
 @register
 class TextBytes(Builtin):
     names = ("bytes",)
-    usage = "بايتات_نص(النص[, المخصص])"
-    summary = "نسخة من بايتات النص شريحةً شريحة[بايت] (للكتابة الثنائية والشبكة وC)؛ تُحرَّر بـ حرر(ش[, المخصص])"
+    usage = "bytes(text[, allocator])"
+    summary = "a copy of the text's bytes as a slice[byte] (for binary writing, the network and C); it is freed with free(s[, allocator])"
     min_args = 1
     max_args = 2
     returns = ("slice", "u8")
@@ -900,9 +895,8 @@ class TextBytes(Builtin):
 @register
 class TextFromBytes(Builtin):
     names = ("str_from_bytes",)
-    usage = "نص_من_بايتات(الشريحة[, المخصص])"
-    summary = ("نص مستقل من بايتات شريحة[بايت] بعد فحص UTF-8؛ ليس_نصا إن لم تكن UTF-8 أو فيها بايت صفري. يملكه المستدعي "
-               "ويحرره بـ حرر")
+    usage = "str_from_bytes(slice[, allocator])"
+    summary = "an independent str from the bytes of a slice[byte] after a UTF-8 check; NotText when they are not UTF-8 or hold a zero byte. The caller owns it and frees it with free"
     min_args = 1
     max_args = 2
     returns = ("fallible", "str")

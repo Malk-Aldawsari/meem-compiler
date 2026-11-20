@@ -119,8 +119,8 @@ def is_range_call(node, scope):
 class Print(Builtin):
     names = ("print",)
     accepts_optional = True             # ن؟ تُطبع قيمتها أو لاشيء (0.11.0)
-    usage = "اطبع(قيمة, قيمة, ...)"
-    summary = "يطبع القيم متتالية بلا فاصل ثم سطراً جديداً"
+    usage = "print(value, value, ...)"
+    summary = "prints the values one after another with no separator, then a newline"
     min_args = 0
     max_args = None
     keyword = True
@@ -142,8 +142,8 @@ class Print(Builtin):
 @register
 class Length(Builtin):
     names = ("len",)
-    usage = "طول(المجموعة)"
-    summary = "عدد عناصر قائمة أو مصفوفة أو قاموس، أو عدد أحرف نص"
+    usage = "len(collection)"
+    summary = "how many items a list, an array or a map holds, or how many characters a str holds"
     returns = "int"
     pure = True
     keyword = True
@@ -180,8 +180,8 @@ class Length(Builtin):
 @register
 class Append(Builtin):
     names = ("append",)
-    usage = "اضف(القائمة, القيمة)"
-    summary = "يضيف قيمة إلى نهاية القائمة"
+    usage = "append(list, value)"
+    summary = "appends a value to the end of the list"
     min_args = 2
     max_args = 2
     keyword = True
@@ -270,13 +270,12 @@ class Append(Builtin):
 @register
 class Read(Builtin):
     names = ("read_line", "read_line")
-    usage = 'اقرأ()   أو   اقرأ("message", قيمة, ...)'
-    summary = ("يقرأ سطراً من إدخال المستخدم (بعد عرض رسالة اختيارية)؛ لاشيء عند نهاية الإدخال (نص؟ منذ 0.11.0، "
-               "كان نصاً فارغاً لا يُفرَّق من سطر فارغ)")
+    usage = 'read_line()   or   read_line("message", value, ...)'
+    summary = "reads a line from the user's input (after showing an optional message); nil at the end of the input (str? since 0.11.0, it used to be an empty string indistinguishable from an empty line)"
     min_args = 0
     max_args = None
     returns = ("opt", "str")
-    returns_label = "نص؟"
+    returns_label = "str?"
     joins_args = True
     takes_allocator = True
 
@@ -407,9 +406,8 @@ class Parse(Builtin):
     """
     names = ("parse",)
     error_set = ("InvalidFormat", "OutOfRange")
-    usage = "حلل(النص, النوع)"
-    summary = ("يقرأ النص عدداً من النوع المكتوب (عدد64، طبيعي8، كسر64...): !النوع، وخطأ.صيغة_خاطئة لنص ليس "
-               "عدداً، وخطأ.خارج_المدى لعدد لا يتسع فيه")
+    usage = "parse(text, type)"
+    summary = "reads the text as a number of the written type (i64, u8, f64...): !type, with error.InvalidFormat for text that is not a number, and error.OutOfRange for a number that does not fit in it"
     returns = UNKNOWN
     min_args = max_args = 2
     type_args = (1,)
@@ -495,10 +493,12 @@ class WrappingArith(Builtin):
         return cg.int_arith(self.op, lv, rv, node, t, wrap=True), t
 
 
-for _name, _op, _what in (("wrapping_add", "+", "جمع"), ("wrapping_sub", "-", "طرح"), ("wrapping_mul", "*", "ضرب")):
+for _name, _op, _what in (("wrapping_add", "+", "adds"), ("wrapping_sub", "-", "subtracts"),
+                          ("wrapping_mul", "*", "multiplies")):
     register(type(f"Wrap_{_op}", (WrappingArith,), {
-        "names": (_name,), "op": _op, "usage": f"{_name}(ا, ب)",
-        "summary": f"{_what} صحيحين بالتفاف معرَّف عند التجاوز (المتمم الثنائي بعرض نوعهما)، بلا خطأ تشغيل",
+        "names": (_name,), "op": _op, "usage": f"{_name}(a, b)",
+        "summary": f"{_what} two integers with defined wrapping on overflow (two's complement at their "
+                   f"type's width), with no runtime error",
     }))
 
 
@@ -506,8 +506,8 @@ for _name, _op, _what in (("wrapping_add", "+", "جمع"), ("wrapping_sub", "-",
 class WrapTo(Builtin):
     """ملتف(س, النوع): القيمة في نوع صحيح أضيق بقطع بتاتها (الالتفاف)، لا بفحص المدى كالتحويل باسم النوع."""
     names = ("wrapping",)
-    usage = "ملتف(القيمة, النوع)"
-    summary = "القيمة في النوع الصحيح المكتوب بقطع بتاتها (التفاف معرَّف): ملتف(300, بايت) هو 44"
+    usage = "wrapping(value, type)"
+    summary = "the value in the written integer type by cutting its bits (defined wrapping): wrapping(300, byte) is 44"
     min_args = max_args = 2
     type_args = (1,)
     pure = True
@@ -529,8 +529,8 @@ class WrapTo(Builtin):
 @register
 class ToStr(Builtin):
     names = ("str",)
-    usage = "نص(القيمة[, المخصص])"
-    summary = ("يحوّل قيمة مفردة (عدد64 وأخواتها، كسر64، منطقي، رمز، لاشيء) إلى نص؛ النص يبقى كما هو")
+    usage = "str(value[, allocator])"
+    summary = "turns one single value (i64 and its siblings, f64, bool, char, nil) into text; a str stays as it is"
     returns = "str"
     pure = True
     takes_allocator = True
@@ -593,8 +593,8 @@ def _eval_dict_and_key(cg, node):
 @register
 class DictHas(Builtin):
     names = ("has",)
-    usage = "يوجد(القاموس, المفتاح)"
-    summary = "هل المفتاح موجود في القاموس؟"
+    usage = "has(map, key)"
+    summary = "is the key in the map?"
     min_args = 2
     max_args = 2
     returns = "bool"
@@ -619,9 +619,8 @@ class DictDelete(Builtin):
     releases = True
     names = ("remove",)
     usage = "احذف(القاموس, المفتاح)"
-    summary = ("يحذف مفتاحاً من القاموس ويرجع قيمته (منذ 0.13.0؛ خطأ تشغيل إن لم يكن موجوداً). القيمة المحذوفة لك: "
-               "حرّرها إن كانت نصاً أو حاوية لا تحتاجها")
-    returns_label = "نوع قيم القاموس"
+    summary = "removes a key from the map and returns its value (since 0.13.0; a runtime error when it is not there, and the value is yours: free it if it is a string or a container you do not need), or the item at that index from the list (outside it is a runtime error)"
+    returns_label = "the map's value type"
     returns = UNKNOWN
     min_args = 2
     max_args = 2
@@ -649,10 +648,9 @@ class DictDelete(Builtin):
 @register
 class Copy(Builtin):
     names = ("copy",)
-    usage = "نسخ(القيمة[, المخصص])"
-    summary = ("نسخة عميقة مستقلة من قائمة أو قاموس أو هيكل أو مصفوفة (بكل ما بداخلها من حاويات)، أو نسخة من نص "
-               "(منذ 0.13.0)، من المخصص إن مُرّر وإلا من الافتراضي؛ النصوص داخل الحاويات مشتركة لا تُنسخ")
-    returns_label = "نوع الوسيط نفسه"
+    usage = "copy(value[, allocator])"
+    summary = "an independent deep copy of a list, a map, a struct or an array (with every container inside it), or a copy of a str (since 0.13.0), from the allocator if passed and otherwise from the default; strings inside containers are shared, not copied"
+    returns_label = "the same type as the argument"
     returns = UNKNOWN
     pure = True
     takes_allocator = True
@@ -685,10 +683,9 @@ class Copy(Builtin):
 @register
 class ListFrom(Builtin):
     names = ("list_of",)
-    usage = "قائمة_من(القائمة, المخصص)"
-    summary = ("قائمة جديدة من المخصص بعناصر القائمة نفسها (نسخة مستوى واحد: الحاويات والنصوص فيها مشتركة)؛ تكبر من "
-               "مخصصها وتُحرَّر بـ حرر (0.7.0)")
-    returns_label = "نوع القائمة نفسه"
+    usage = "list_of(list, allocator)"
+    summary = "a new list from the allocator with the same items as the list (a one-level copy: the containers and strings in it are shared); it grows from its allocator and is freed with free (0.7.0)"
+    returns_label = "the same list type"
     min_args = max_args = 1
     returns = UNKNOWN
     pure = True
@@ -727,8 +724,8 @@ class ListFrom(Builtin):
 @register
 class Fatal(Builtin):
     names = ("panic",)
-    usage = "خطا_قاتل(الرسالة)"
-    summary = "ينهي البرنامج بخطأ تشغيل (رمز الخروج 3) برسالته: لخطأ المبرمج الذي لا يُكمَل بعده"
+    usage = "panic(message)"
+    summary = "ends the program with a runtime error (exit code 3) and its message: for a programmer's mistake that cannot be carried on from"
 
     def check(self, an, node, arg_types):
         _require(an, node, 1, arg_types[0], "str", "نصاً (رسالة الخطأ)")
@@ -781,9 +778,9 @@ def _require_pointer(an, node, t, what):
 @register
 class New(Builtin):
     names = ("new",)
-    usage = "جديد(القيمة[, المخصص])"
-    summary = "يحجز خانة جديدة على الكومة فيها القيمة ويرجع مؤشراً إليها (من المخصص إن مُرّر، وإلا من الافتراضي)"
-    returns_label = "مؤشر[نوع القيمة]"
+    usage = "new(value[, allocator])"
+    summary = "allocates a new slot on the heap holding the value and returns a pointer to it (from the allocator if passed, otherwise from the default)"
+    returns_label = "pointer[the value's type]"
     returns = UNKNOWN
     max_args = 2
     special = "new"         # نوع النتيجة يقرره المحلل (semantic_analyzer.analyze_new)
@@ -795,9 +792,9 @@ class New(Builtin):
 @register
 class Deref(Builtin):
     names = ("deref",)
-    usage = "محتوى(المؤشر)"
-    summary = "الخانة التي يشير إليها المؤشر: تُقرأ ويُسند إليها (محتوى(م) = قيمة)"
-    returns_label = "نوع ما يشير إليه المؤشر"
+    usage = "deref(pointer)"
+    summary = "the slot the pointer points at: it is read and assigned to (deref(p) = value)"
+    returns_label = "the pointee's type"
     returns = UNKNOWN
     special = "deref"
 
@@ -821,8 +818,8 @@ class Deref(Builtin):
 class Free(Builtin):
     releases = True
     names = ("free",)
-    usage = "حرر(المؤشر[, المخصص])"
-    summary = "يحرر الخانة التي يشير إليها المؤشر ويجعل المؤشر لاشيء (بالمخصص الذي حجزها؛ المتروك الافتراضي)"
+    usage = "free(pointer[, allocator])"
+    summary = "frees the slot the pointer points at and makes the pointer nil (with the allocator that allocated it; if left out, the default)"
     max_args = 2
     special = "free"
 
@@ -896,8 +893,8 @@ def _emit_not_empty(cg, text, node, message):
 @register
 class Slice(Builtin):
     names = ("substr",)
-    usage = "قص(النص, البداية, النهاية[, المخصص])   أو   قص(النص, البداية)"
-    summary = "جزء من النص من البداية إلى ما قبل النهاية (بعدد الأحرف)"
+    usage = "substr(text, start, end[, allocator])   or   substr(text, start)"
+    summary = "a part of the text from start up to but not including end (counted in characters)"
     min_args = 2
     max_args = 3
     returns = "str"
@@ -923,8 +920,8 @@ class Slice(Builtin):
 @register
 class Split(Builtin):
     names = ("split",)
-    usage = "تقسيم(النص, الفاصل[, المخصص])"
-    summary = "يقسّم النص عند كل ظهور للفاصل إلى قائمة نصوص"
+    usage = "split(text, separator[, allocator])"
+    summary = "splits the text at every occurrence of the separator into a list of strings"
     min_args = 2
     max_args = 2
     returns = ("list", "str")
@@ -947,8 +944,8 @@ class Split(Builtin):
 @register
 class Join(Builtin):
     names = ("join",)
-    usage = "دمج(قائمة_النصوص, الفاصل[, المخصص])"
-    summary = "يدمج قائمة نصوص في نص واحد يفصل بينها الفاصل"
+    usage = "join(strings, separator[, allocator])"
+    summary = "joins a list of strings into one string with the separator between them"
     min_args = 2
     max_args = 2
     returns = "str"
@@ -978,8 +975,8 @@ class Join(Builtin):
 @register
 class Replace(Builtin):
     names = ("replace",)
-    usage = "استبدال(النص, القديم, الجديد[, المخصص])"
-    summary = "يستبدل كل ظهور للنص القديم بالجديد"
+    usage = "replace(text, old, new[, allocator])"
+    summary = "replaces every occurrence of the old text with the new one"
     min_args = 3
     max_args = 3
     returns = "str"
@@ -1017,25 +1014,24 @@ class _CaseConversion(Builtin):
 @register
 class Upper(_CaseConversion):
     names = ("upper",)
-    usage = "حروف_كبيرة(النص[, المخصص])"
-    summary = "يحوّل الحروف اللاتينية إلى كبيرة"
+    usage = "upper(text[, allocator])"
+    summary = "turns Latin letters into upper case"
     runtime_name = "str_upper"
 
 
 @register
 class Lower(_CaseConversion):
     names = ("lower",)
-    usage = "حروف_صغيرة(النص[, المخصص])"
-    summary = "يحوّل الحروف اللاتينية إلى صغيرة"
+    usage = "lower(text[, allocator])"
+    summary = "turns Latin letters into lower case"
     runtime_name = "str_lower"
 
 
 @register
 class JoinPieces(Builtin):
     names = ("concat",)
-    usage = "دمج_نصوص(قطعة, قطعة, ...[, المخصص])"
-    summary = ("يبني نصاً جديداً من قيم مفردة (نصوص وأعداد وكسور ومنطقي ورموز) كما يدمجها '+'، من المخصص إن مُرّر "
-               "وإلا من الافتراضي (0.7.0)")
+    usage = "concat(part, part, ...[, allocator])"
+    summary = "builds a new string from single values (strings, integers, fractions, booleans and characters) as '+' joins them, from the allocator if passed and otherwise from the default (0.7.0)"
     min_args = 1
     max_args = None
     returns = "str"
@@ -1056,9 +1052,8 @@ class JoinPieces(Builtin):
 @register
 class TextPart(Builtin):
     names = ("sub",)
-    usage = "جزء(النص, البداية, النهاية)   أو   جزء(النص, البداية)"
-    summary = ("جزء من النص (بعدد الأحرف) عرضاً على بايتاته نفسها، بلا حجز ولا نسخ (0.7.0)؛ يعيش ما عاش النص الأصل، "
-               "ولا يُحرَّر")
+    usage = "sub(text, start, end)   or   sub(text, start)"
+    summary = "a part of the text (counted in characters) as a view over its own bytes, with no allocation and no copy (0.7.0); it lives as long as the original text does, and is never freed"
     min_args = 2
     max_args = 3
     returns = "str"
@@ -1094,8 +1089,8 @@ class TextPart(Builtin):
 @register
 class Range(Builtin):
     names = ("range",)
-    usage = "لكل ع في مدى(النهاية):   أو   مدى(البداية, النهاية)   أو   مدى(البداية, النهاية, الخطوة)"
-    summary = "أعداد متتالية لحلقة لكل، من البداية إلى ما قبل النهاية"
+    usage = "for i in range(end):   or   range(start, end)   or   range(start, end, step)"
+    summary = "consecutive numbers for a for loop, from start up to but not including end"
     min_args = 1
     max_args = 3
     loop_only = True

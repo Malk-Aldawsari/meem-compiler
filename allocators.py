@@ -778,8 +778,8 @@ def require_allocator(an, arg_type, node, what):
 @register
 class Arena(Builtin):
     names = ("arena",)
-    usage = "ساحة(الاصل)"
-    summary = "مخصص يأخذ كتلاً من أصله ويحجز منها بالتتابع؛ اعد(س) يعيدها كلها دفعة واحدة (حرر وحده لا يعيد شيئاً)"
+    usage = "arena(parent)"
+    summary = "an allocator that takes blocks from its parent and allocates from them in sequence; reset(a) returns them all at once (free alone returns nothing)"
     returns = "allocator"
     min_args = max_args = 1
 
@@ -793,9 +793,8 @@ class Arena(Builtin):
 @register
 class Detector(Builtin):
     names = ("tracker",)
-    usage = "كاشف(الاصل)"
-    summary = ("مخصص يلفّ أصله ويسجّل كل كتلة: يكشف التحرير المزدوج والتحرير بمخصص آخر، ويبلّغ عمّا لم يُحرَّر "
-               "عند اعد أو عند نهاية البرنامج")
+    usage = "tracker(parent)"
+    summary = "an allocator that wraps its parent and records every block: it catches a double free and a free with another allocator, and reports whatever was not freed at reset or at the end of the program"
     returns = "allocator"
     min_args = max_args = 1
 
@@ -809,9 +808,8 @@ class Detector(Builtin):
 @register
 class FixedBuffer(Builtin):
     names = ("fixed_buffer",)
-    usage = "مخزن_ثابت(شريحة_بايتات)"
-    summary = ("مخصص يحجز بالتتابع من بايتات شريحة معطاة، بلا نظام؛ الحجز منه بعد امتلائه خطأ تشغيل (أو خطأ.لا_ذاكرة مع "
-               "حاول_احجز). حرر به لا يعيد شيئاً")
+    usage = "fixed_buffer(byte_slice)"
+    summary = "an allocator that allocates in sequence from the bytes of a given slice, with no system call; allocating from it after it fills is a runtime error (or error.OutOfMemory with try_alloc). free on it returns nothing"
     returns = "allocator"
     min_args = max_args = 1
 
@@ -827,8 +825,8 @@ class FixedBuffer(Builtin):
 @register
 class Release(Builtin):
     names = ("reset",)
-    usage = "اعد(المخصص)"
-    summary = "ينهي ساحة (يعيد كل كتلها إلى أصلها) أو كاشفاً (يبلّغ عمّا لم يُحرَّر)؛ لا يُستعمل المخصص بعدها"
+    usage = "reset(allocator)"
+    summary = "ends an arena (returning all of its blocks to its parent) or a tracker (reporting whatever was not freed); the allocator is not used afterwards"
     min_args = max_args = 1
 
     def check(self, an, node, arg_types):

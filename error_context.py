@@ -532,11 +532,12 @@ def _require_error(an, node, t, what):
 @register
 class ErrorMessage(Builtin):
     names = ("message",)
-    usage = "رسالة(خ[, المخصص])"
-    summary = ("نسخة من رسالة الخطأ (ما بعد «مع» عند إنشائه) نصاً من المخصص، أو لاشيء إن لم تكن له رسالة أو كُتب فوق "
-               "سياقه (منذ 0.12.0؛ كانت نصاً فارغاً). ورسالة «مع \"\"» الفارغة لاشيء كذلك")
+    usage = "message(e[, allocator])"
+    summary = ("a copy of the error's message (what followed 'with' when it was made) as text from "
+               "the allocator, or nil when it has no message or its context was overwritten (since "
+               "0.12.0; it used to be an empty string). An empty message is nil too")
     returns = ("opt", "str")
-    returns_label = "نص؟"
+    returns_label = "str?"
     takes_allocator = True
 
     def check(self, an, node, arg_types):
@@ -566,10 +567,10 @@ class ErrorMessage(Builtin):
 @register
 class ErrorCause(Builtin):
     names = ("cause",)
-    usage = "سبب(خ)"
-    summary = "الخطأ السابق الذي سبّب هذا (بعد «بسبب» عند إنشائه)، أو لاشيء"
+    usage = "cause(e)"
+    summary = "the earlier error that caused this one (after \"from\" when it was made), or nil"
     returns = ("opt", "error")
-    returns_label = "خطأ؟"
+    returns_label = "error?"
     pure = True
 
     def check(self, an, node, arg_types):
@@ -587,8 +588,8 @@ class ErrorCause(Builtin):
 @register
 class ErrorSystemNumber(Builtin):
     names = ("errno",)
-    usage = "رقم_النظام(خ)"
-    summary = "رقم خطأ النظام (errno) المرفق بالخطأ، أو 0"
+    usage = "errno(e)"
+    summary = "the system error number (errno) carried by the error, or 0"
     returns = "int"
     pure = True
 
@@ -603,8 +604,8 @@ class ErrorSystemNumber(Builtin):
 @register
 class ErrorName(Builtin):
     names = ("error_name",)
-    usage = "اسم_الخطأ(خ)"
-    summary = "اسم الخطأ وحده نصاً (بلا رسالته وسببه)، بلا حجز: لمفتاح قاموس أو مقارنة"
+    usage = "error_name(e)"
+    summary = "the error's name alone as text (without its message and cause), with no allocation: for a map key or a comparison"
     returns = "str"
     pure = True
 

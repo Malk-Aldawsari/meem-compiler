@@ -117,13 +117,13 @@ EXTERN_TYPES = {
     "bool": ("bool", {"c": "bool"}),
     "char": ("char", {"c": "char32"}),
     "str": ("str", {"c": "str"}),
-    "str؟": (("opt", "str"), {"c": "str", "nullable": True}),     # منذ 0.11.0 (كان نص_او_لاشيء للمعاملات وحدها)
+    "str?": (("opt", "str"), {"c": "str", "nullable": True}),     # منذ 0.11.0 (كان نص_او_لاشيء للمعاملات وحدها)
     "owned_str": ("str", {"c": "str", "owned": True}),
     "raw_pointer": ("rawptr", {"c": "rawptr"}),
     "c_str": (C_STRING, {"c": "ptr", "type": C_STRING}),
     "void": ("void", {"c": "void"}),
 }
-C_NUMERIC_NAMES = {"i8": "int8_t", "i16": "int16_t", "i32": "int32_t (int)", "int": "int64_t (long في لينكس x86-64 وحده؛ long في ويندوز 4 بايتات: i32)",
+C_NUMERIC_NAMES = {"i8": "int8_t", "i16": "int16_t", "i32": "int32_t (int)", "int": "int64_t (long on Linux x86-64 only; long on Windows is 4 bytes: i32)",
                    "u8": "uint8_t", "u16": "uint16_t", "u32": "uint32_t", "u64": "uint64_t (size_t)",
                    "f32": "float", "float": "double"}
 for _name, _internal in ARABIC_TYPES.items():
@@ -134,9 +134,10 @@ for _name, _internal in ARABIC_TYPES.items():
                                 "signed": _signed})
 EXTERN_TYPES["byte"] = EXTERN_TYPES["u8"]
 EXTERN_C_NAMES = {
-    "bool": "bool", "char": "uint32_t (نقطة ترميز)",
-    "str": "const char * (UTF-8، يُنسخ عند الإرجاع؛ لا يكون NULL)", "str؟": "const char * يقبل NULL (nil)",
-    "owned_str": "char * يُنسخ ثم يُحرَّر بـ free (إرجاع)", "raw_pointer": "void *", "c_str": "char * منتهٍ بصفر، يمرّ كما هو (لا copy)", "void": "void (إرجاع)",
+    "bool": "bool", "char": "uint32_t (a code point)",
+    "str": "const char * (UTF-8, copied on return; never NULL)", "str?": "const char * accepting NULL (nil)",
+    "owned_str": "char * copied and then freed with free (on return)", "raw_pointer": "void *",
+    "c_str": "char * ending in a zero, passed as it is (no copy)", "void": "void (on return)",
 }
 EXTERN_C_NAMES.update({name: C_NUMERIC_NAMES[internal] for name, internal in ARABIC_TYPES.items()
                        if internal in NUMERIC_INFO})
@@ -301,7 +302,7 @@ def struct_display(name):
 
 def type_to_arabic(t):
     if t == UNKNOWN:
-        return "غير معروف"
+        return "unknown"
     if isinstance(t, str):
         return INTERNAL_TO_ARABIC.get(t, t)
     if isinstance(t, tuple):

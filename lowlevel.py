@@ -197,36 +197,35 @@ class _ReserveBase(Builtin):
 @register
 class Reserve(_ReserveBase):
     names = ("alloc",)
-    usage = "احجز(نوع, عدد[, المخصص])"
-    summary = ("يحجز كتلة من عناصر متجاورة مصفَّرة ويرجع شريحة عليها (فهرستها بفحص حدود)؛ من المخصص إن مُرّر وإلا "
-               "من الافتراضي، وتُحرَّر بـ حرر(الشريحة[, المخصص])")
-    returns_label = "شريحة[النوع]"
+    usage = "alloc(type, count[, allocator])"
+    summary = "allocates a block of adjacent zeroed items and returns a slice over it (indexing it is bounds-checked); from the allocator if passed and otherwise from the default, and it is freed with free(slice[, allocator])"
+    returns_label = "slice[type]"
 
 
 @register
 class TryReserve(_ReserveBase):
     error_set = ("OutOfMemory",)
     names = ("try_alloc",)
-    usage = "حاول_احجز(نوع, عدد[, المخصص])"
-    summary = "مثل احجز، لكنه يرجع !شريحة: خطأ.لا_ذاكرة إن تعذّر الحجز بدل خطأ التشغيل"
-    returns_label = "!شريحة[النوع]"
+    usage = "try_alloc(type, count[, allocator])"
+    summary = "like alloc, but it returns !slice: error.OutOfMemory when the allocation fails, instead of the runtime error"
+    returns_label = "!slice[type]"
     attempt = True
 
 
 @register
 class RawReserve(_ReserveBase):
     names = ("alloc_raw",)
-    usage = "احجز_خام(نوع, عدد[, المخصص])"
-    summary = ("يحجز كتلة ويرجع مؤشراً إلى أولها، فهرسته بلا فحص حدود (داخل خطر)؛ تُحرَّر بـ حرر(المؤشر[, المخصص])")
-    returns_label = "مؤشر[النوع]"
+    usage = "alloc_raw(type, count[, allocator])"
+    summary = "allocates a block and returns a pointer to its start, whose indexing is not bounds-checked (inside danger); it is freed with free(pointer[, allocator])"
+    returns_label = "pointer[type]"
     raw = True
 
 
 @register
 class TypeSize(Builtin):
     names = ("size_of",)
-    usage = "حجم_النوع(نوع)"
-    summary = "عدد البايتات التي يأخذها عنصر من هذا النوع في كتلة أو شريحة"
+    usage = "size_of(type)"
+    summary = "how many bytes one item of this type takes in a block or a slice"
     returns = "int"
     pure = True
     type_args = (0,)
@@ -238,9 +237,8 @@ class TypeSize(Builtin):
 @register
 class ToCString(Builtin):
     names = ("c_str",)
-    usage = "نص_سي(النص[, المخصص])"
-    summary = ("نسخة من النص منتهية بصفر لدوال C (char *، النوع نص_سي)، تُحجز من المخصص إن مُرّر وإلا من الافتراضي؛ "
-               "تُحرَّر بـ حرر(خ[, المخصص])")
+    usage = "c_str(text[, allocator])"
+    summary = "a copy of the text ending in a zero for C functions (char *, the type c_str), allocated from the allocator if passed and otherwise from the default; it is freed with free(s[, allocator])"
     returns = C_STRING
     returns_label = "c_str"
     takes_allocator = True
@@ -270,11 +268,10 @@ class ToCString(Builtin):
 @register
 class FromCString(Builtin):
     names = ("from_c_str",)
-    usage = "من_نص_سي(خ)"
-    summary = ("نص يعرض بايتات نص_سي بلا نسخ، طوله حتى أول صفر (داخل خطر)؛ يبقى صالحاً ما بقيت الذاكرة. "
-               "نص_سي قيمته لاشيء يعطي لاشيء (نص؟ منذ 0.11.0)")
+    usage = "from_c_str(s)"
+    summary = "a str viewing the bytes of a c_str with no copy, its length up to the first zero (inside danger); it stays valid as long as the memory does. A c_str whose value is nil gives nil (str? since 0.11.0)"
     returns = ("opt", "str")
-    returns_label = "نص؟"
+    returns_label = "str?"
     pure = True
 
     def check(self, an, node, arg_types):
@@ -306,9 +303,9 @@ class FromCString(Builtin):
 @register
 class MakeSlice(Builtin):
     names = ("slice",)
-    usage = "شريحة(مؤشر, الطول)"
-    summary = "شريحة فوق كتلة: مؤشر وطول، لا تملك الكتلة؛ فهرستها بفحص حدود (تُنشأ داخل خطر)"
-    returns_label = "شريحة[نوع عناصر الكتلة]"
+    usage = "slice(pointer, length)"
+    summary = "a slice over a block: a pointer and a length that do not own the block; indexing it is bounds-checked (made inside danger)"
+    returns_label = "slice[the block's item type]"
     min_args = max_args = 2
     returns = UNKNOWN
     pure = True
@@ -345,9 +342,9 @@ class MakeSlice(Builtin):
 @register
 class RawSlice(Builtin):
     names = ("raw_slice",)
-    usage = "شريحة_خام(مؤشر_خام, نوع, الطول)"
-    summary = "شريحة فوق ذاكرة جاءت من مكتبة C (داخل خطر؛ الطول على مسؤولية كاتبها)"
-    returns_label = "شريحة[النوع]"
+    usage = "raw_slice(raw_pointer, type, length)"
+    summary = "a slice over memory that came from a C library (inside danger; the length is the writer's responsibility)"
+    returns_label = "slice[type]"
     min_args = max_args = 3
     returns = UNKNOWN
     pure = True
@@ -380,9 +377,9 @@ class RawSlice(Builtin):
 @register
 class SubSlice(Builtin):
     names = ("chunk",)
-    usage = "قطعة(شريحة, من, الى)"
-    summary = "جزء من شريحة: من الفهرس «من» إلى ما قبل «الى»، على الذاكرة نفسها (بفحص الحدود)"
-    returns_label = "شريحة من النوع نفسه"
+    usage = "chunk(slice, from, to)"
+    summary = "a part of a slice: from the index `from` up to but not including `to`, over the same memory (bounds-checked)"
+    returns_label = "a slice of the same type"
     min_args = max_args = 3
     returns = UNKNOWN
     pure = True
@@ -415,9 +412,9 @@ class SubSlice(Builtin):
 @register
 class Reinterpret(Builtin):
     names = ("convert", "convert")
-    usage = "حوّل(قيمة, نوع)"
-    summary = "يعيد تفسير مؤشر أو شريحة بنوع آخر: مؤشر[ا] إلى مؤشر[ب] أو مؤشر_خام، شريحة[ا] إلى شريحة[ب] (داخل خطر)"
-    returns_label = "النوع المطلوب"
+    usage = "convert(value, type)"
+    summary = "reinterprets a pointer or a slice as another type: pointer[A] to pointer[B] or raw_pointer, slice[A] to slice[B] (inside danger)"
+    returns_label = "the requested type"
     min_args = max_args = 2
     returns = UNKNOWN
     pure = True
@@ -506,9 +503,10 @@ def _register_conversions():
     for internal, written in names.items():
         register(type(f"To_{internal}", (NumericConversion,), {
             "names": tuple(written), "target": internal,
-            "usage": f"{written[0]}(قيمة)",
-            "summary": (f"القيمة بالنوع '{written[0]}': التوسيع لا يفشل، والتضييق خارج المدى خطأ تشغيل، وداخل بلا_فحص "
-                        "يلتف؛ والكسر إلى صحيح يحتاج اختيار التقريب (رياضيات.بتر ...)"),
+            "usage": f"{written[0]}(value)",
+            "summary": (f"the value in the type '{written[0]}': widening never fails, narrowing outside the "
+                        "range is a runtime error, and inside unchecked it wraps; and a fraction to an "
+                        "integer needs a named rounding (math.trunc ...)"),
             "returns": internal,
         }))
 
