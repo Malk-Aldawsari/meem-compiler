@@ -2831,7 +2831,7 @@ class SemanticAnalyzer:
         if isinstance(expr, FuncCallNode):
             source = self.error_source(expr)
             if source[0] == "names":
-                return source, None                                 # _خطأ_النظام() ونظائرها: مجموعتها
+                return source, None                                 # _os_last_error() ونظائرها: مجموعتها
         return ("open",), None
 
     def contribute_error(self, source, restrict, node):

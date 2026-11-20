@@ -32,7 +32,7 @@ ARABIC_TYPES = {
     "raw_pointer": "rawptr",
     "allocator": "allocator",        # 0.7.0: مقبض مخصص (allocators.py)
     "slice": "slice",
-    "خطأ": "error",             # بعد 0.7.0: قيمة خطأ (docs/errors-design.md)
+    "error": "error",           # بعد 0.7.0: قيمة خطأ (docs/errors-design.md)
 }
 
 # الأنواع العددية العشرة، أنواع قيم كاملة (0.12.0): الاسم الداخلي -> (البتات، بإشارة؟، كسر؟). كانت «عدد32» وأخواتها

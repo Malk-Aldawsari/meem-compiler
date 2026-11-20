@@ -1,0 +1,138 @@
+# collections — a stack, a queue and a set, written in Meem with generic types (since 0.17.0,
+# design-generics section 9).
+# Status: experimental (the interface may change before it is declared stable).
+#
+# All three are generic structs holding a list or a map, so what holds for the containers holds for
+# them: they are created with stack_of, queue_of and set_of, and their memory is returned with
+# free_stack, free_queue and free_set (each frees its field: the list or the table).
+# Set[T] requires that T implement the Hashable trait.
+#
+# Freeing takes the struct by value, and the field is a reference, so the original is freed:
+# `free_stack(s)` for a stack on the stack frame, and `free_stack(deref(p))` then `free(p)` for one
+# allocated with `new`. Do not use a container after freeing it (the tracker sees use-after-free).
+# A container whose list came from an allocator other than the default is freed by hand:
+# `free(s.items, a)`.
+#
+# **What catches a container you did not free is the tracker (--debug-mem), not --strict-memory**:
+# the allocation happens inside this module, not in your program, and --strict-memory asks for a
+# proven free inside the module that allocates, so it passes a program that forgets free_stack.
+# Run your program with --debug-mem and it names what never came back, with the line that allocated.
+
+## Stack: last in, first out. Its items are a list, and its last item is the top of the stack.
+struct Stack[T]:
+    items list[T]
+
+## Queue: first in, first out. It is taken from the front with pop_front.
+struct Queue[T]:
+    items list[T]
+
+## Set: membership without repetition, over map[T, bool], so T's hash and equality are the map's.
+struct Set[T]:
+    table map[T, bool]
+
+## A stack from items (and for an empty one pass an empty list with its type written:
+## `items list[i64] = []`).
+## The item type is inferred from the list, so it is not written explicitly.
+## example: stack_len(stack_of([1, 2, 3]))  ←  3
+func stack_of[T](items list[T]) Stack[T]:
+    return Stack(items)
+
+## A queue from items, the first of them the front of the queue.
+## example: queue_len(queue_of([1, 2]))  ←  2
+func queue_of[T](items list[T]) Queue[T]:
+    return Queue(items)
+
+## A set from the items of a list (a repeat is merged). It requires that T implement Hashable.
+## example: set_len(set_of([3, 1, 3]))  ←  2
+func set_of[T impl Hashable](items list[T]) Set[T]:
+    table map[T, bool] = {}
+    for item in items:
+        table[item] = true
+    return Set(table)
+
+## Puts `item` on top of the stack.
+## usage: s = new(stack_of([1]))  then  push(s, 2)  and its top becomes 2
+func push[T](s pointer[Stack[T]], item T) void:
+    append(deref(s).items, item)
+
+## Takes the top of the stack and returns it, or nil when the stack is empty.
+## usage: s = new(stack_of([1, 2]))  then  pop(s) iferr -1  gives 2
+func pop[T](s pointer[Stack[T]]) T?:
+    last = len(deref(s).items) - 1
+    if last < 0:
+        return nil
+    value = deref(s).items[last]
+    remove(deref(s).items, last)
+    return value
+
+## The top of the stack without taking it, or nil.
+## example: top(stack_of([1, 2, 3])) iferr -1  ←  3
+func top[T](s Stack[T]) T?:
+    if len(s.items) == 0:
+        return nil
+    return s.items[len(s.items) - 1]
+
+## How many items the stack holds.
+## example: stack_len(stack_of([5]))  ←  1
+func stack_len[T](s Stack[T]) i64:
+    return len(s.items)
+
+## Returns the stack's memory to the default allocator: it frees the list of items, so the stack is
+## not used after it.
+## usage: s = stack_of([1, 2])  then  free_stack(s)  (and for one from `new`: free_stack(deref(s)) then free(s))
+func free_stack[T](s Stack[T]) void:
+    free(s.items)
+
+## Puts `item` at the back of the queue.
+## usage: q = new(queue_of([1]))  then  push_back(q, 2)  and its back becomes 2
+func push_back[T](q pointer[Queue[T]], item T) void:
+    append(deref(q).items, item)
+
+## Takes the front of the queue and returns it, or nil when the queue is empty.
+## usage: q = new(queue_of([1, 2]))  then  pop_front(q) iferr -1  gives 1
+func pop_front[T](q pointer[Queue[T]]) T?:
+    if len(deref(q).items) == 0:
+        return nil
+    value = deref(q).items[0]
+    remove(deref(q).items, 0)
+    return value
+
+## How many items the queue holds.
+## example: queue_len(queue_of([5, 6]))  ←  2
+func queue_len[T](q Queue[T]) i64:
+    return len(q.items)
+
+## Returns the queue's memory to the default allocator: it frees the list of items, so the queue is
+## not used after it.
+## usage: q = queue_of([1, 2])  then  free_queue(q)
+func free_queue[T](q Queue[T]) void:
+    free(q.items)
+
+## Adds `item` to the set (what is already there is not repeated).
+## usage: s = new(set_of([1]))  then  set_add(s, 2)  and its length becomes 2
+func set_add[T impl Hashable](s pointer[Set[T]], item T) void:
+    deref(s).table[item] = true
+
+## Is `item` in the set?
+## example: set_has(set_of([1, 2]), 2)  ←  true
+func set_has[T impl Hashable](s Set[T], item T) bool:
+    return has(s.table, item)
+
+## Removes `item` if it is there; returns whether it was.
+## usage: s = new(set_of([1]))  then  set_remove(s, 1)  gives true
+func set_remove[T impl Hashable](s pointer[Set[T]], item T) bool:
+    if has(deref(s).table, item):
+        remove(deref(s).table, item)
+        return true
+    return false
+
+## How many items the set holds.
+## example: set_len(set_of([1, 1]))  ←  1
+func set_len[T impl Hashable](s Set[T]) i64:
+    return len(s.table)
+
+## Returns the set's memory to the default allocator: it frees its table, so the set is not used
+## after it.
+## usage: s = set_of([1, 2])  then  free_set(s)
+func free_set[T impl Hashable](s Set[T]) void:
+    free(s.table)

@@ -19,13 +19,13 @@ _ESCAPES = {
 
 # رموز غير مدعومة في اللغة، مع تلميح مناسب لكل منها
 UNSUPPORTED_CHARS = {
-    ";": "لا حاجة للفاصلة المنقوطة ';' — اكتب كل جملة في سطر مستقل.",
-    "؛": "الفاصلة المنقوطة العربية غير مدعومة — اكتب كل جملة في سطر مستقل.",
-    "،": "استخدم الفاصلة اللاتينية ',' للفصل بين العناصر.",
-    "?": "النوع الاختياري يُكتب بعلامة الاستفهام العربية: نص؟   عدد؟",
-    "@": "الرمز '@' غير مدعوم في الكود.",
-    "$": "الرمز '$' غير مدعوم في الكود.",
-    "\\": "الشرطة المائلة العكسية '\\' لا تُستخدم إلا داخل النصوص.",
+    ";": "no semicolon ';' is needed — write each statement on its own line.",
+    "؛": "the Arabic semicolon is not supported — write each statement on its own line.",
+    "،": "use the ASCII comma ',' to separate items.",
+    "؟": "the optional type is written with '?': str?   i64?",
+    "@": "'@' is not supported in code.",
+    "$": "'$' is not supported in code.",
+    "\\": "the backslash '\\' is only used inside strings.",
 }
 
 # جداول الرموز: يعمل بها المحلل اللفظي نفسه، ويقرؤها language.py لوصف اللغة للمحرر
@@ -36,7 +36,7 @@ SINGLE_OPERATORS = ("+", "-", "*", "/", "%", "(", ")", "!", "<", ">")
 # عمليات البتات (0.7.0، القرار 6): على عدد بالمتمم الثنائي في 64 بتاً، وتلتف دائماً
 BIT_OPERATORS = ("&", "|", "^", "~")
 SHIFT_OPERATORS = ("<<", ">>")
-OPTIONAL_MARK = "؟"                 # النوع الاختياري: نص؟ (منذ 0.11.0)
+OPTIONAL_MARK = "?"                 # the optional type: str? (since 0.11.0; "؟" until 0.17)
 PUNCTUATION = ("[", "]", "{", "}", ",", "=", ":", ".", OPTIONAL_MARK)
 # التبويب يساوي هذا العدد من المسافات عند حساب المسافة البادئة
 TAB_WIDTH = 4

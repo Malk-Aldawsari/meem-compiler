@@ -1,0 +1,75 @@
+# path — join the parts of a path, and take the file name, its extension and its directory from a
+# path (since 0.8.0). Text only: it never touches the file system.
+# Status: experimental (the interface may change before it is declared stable).
+#
+# The separator is "/" (Linux). file_name, extension and dir_name are views over the path itself:
+# they allocate nothing, are not freed, and live as long as the path does.
+
+# Nothing in this module allocates from the default allocator: what allocates takes its allocator
+# (docs/allocators.md)
+no_default
+
+# The position of the last "/" in the path, counted in characters, or -1
+private func _last_separator(p str) i64:
+    at = -1
+    index = 0
+    for c in p:
+        if c == '/':
+            at = index
+        index += 1
+    return at
+
+## The two paths joined by one separator: a "/" between them unless the first already ends in one.
+## A second path that is absolute (starts with "/") is returned on its own, and an empty first path
+## returns the second. The text comes from the allocator `a` if passed, otherwise from the default.
+## example: join("data", "log.txt")  ←  data/log.txt
+## example: join("data/", "log.txt")  ←  data/log.txt
+## example: join("data", "/tmp/x")  ←  /tmp/x
+func join(first str, second str, a allocator) str:
+    if first == "" or starts_with(second, "/"):
+        return concat(second, a)
+    if ends_with(first, "/"):
+        return concat(first, second, a)
+    return concat(first, "/", second, a)
+
+## The last part of the path, after the last "/": the whole path when it holds no separator, and nil
+## when it ends in one (since 0.12.0; it used to be the empty string).
+## example: file_name("data/2026/log.txt") iferr ""  ←  log.txt
+## example: file_name("log.txt") iferr ""  ←  log.txt
+## example: file_name("data/") == nil  ←  true
+func file_name(p str) str?:
+    after = _last_separator(p) + 1
+    if after == len(p):
+        return nil
+    return sub(p, after)
+
+## The directory: what comes before the last "/", nil when the path holds no separator (since
+## 0.12.0; it used to be the empty string), and "/" for a path at the root.
+## example: dir_name("data/2026/log.txt") iferr ""  ←  data/2026
+## example: dir_name("/log.txt") iferr ""  ←  /
+## example: dir_name("log.txt") == nil  ←  true
+func dir_name(p str) str?:
+    at = _last_separator(p)
+    if at == 0:
+        return sub(p, 0, 1)
+    if at < 0:
+        return nil
+    return sub(p, 0, at)
+
+## The file name's extension with its dot: from the last "." in the last part; nil when that part
+## holds no dot, or the dot is its first character (a hidden file such as .bashrc), or the path ends
+## in a separator (since 0.12.0; it used to be the empty string).
+## example: extension("images/trip.png") iferr ""  ←  .png
+## example: extension("backup.tar.gz") iferr ""  ←  .gz
+## example: extension(".bashrc") == nil  ←  true
+func extension(p str) str?:
+    name = file_name(p) iferr ""
+    at = -1
+    index = 0
+    for c in name:
+        if c == '.':
+            at = index
+        index += 1
+    if at <= 0:
+        return nil
+    return sub(name, at)

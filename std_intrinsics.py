@@ -86,7 +86,7 @@ class InputEnded(Builtin):
 
 @register
 class ProgramArguments(Internal):
-    names = ("_نظام_وسائط",)
+    names = ("_os_args",)
     min_args = 0
     max_args = 0
     returns = ("list", "str")
@@ -118,7 +118,7 @@ class ProgramArguments(Internal):
 
 @register
 class Clock(Internal):
-    names = ("_نظام_ساعة",)
+    names = ("_os_clock",)
     wanted = ("bool",)
     returns = "float"
 
@@ -215,7 +215,7 @@ def random_between_fn(cg):
 
 @register
 class RandomSeed(Internal):
-    names = ("_عشوائي_بذرة",)
+    names = ("_random_seed",)
     wanted = ("int",)
 
     def emit(self, cg, node):
@@ -225,7 +225,7 @@ class RandomSeed(Internal):
 
 @register
 class RandomBetween(Internal):
-    names = ("_عشوائي_بين",)
+    names = ("_random_between",)
     min_args = max_args = 2
     wanted = ("int", "int")
     returns = "int"
@@ -236,7 +236,7 @@ class RandomBetween(Internal):
 
 @register
 class RandomFloat(Internal):
-    names = ("_عشوائي_كسر",)
+    names = ("_random_float",)
     min_args = max_args = 0
     returns = "float"
 
@@ -253,7 +253,7 @@ class RandomFloat(Internal):
 
 @register
 class FormatFixed(Internal):
-    names = ("_نص_نسق",)
+    names = ("_str_format",)
     min_args = max_args = 2
     wanted = ("float", "int")
     returns = "str"
@@ -280,9 +280,9 @@ class FormatFixed(Internal):
 
 @register
 class Truncate(Internal):
-    """_بتر_كسر(س): الكسر إلى عدد64 بحذف الجزء العشري (نحو الصفر)؛ خارج المدى أو NaN خطأ تشغيل. أساس رياضيات.بتر
+    """_trunc_float(س): الكسر إلى عدد64 بحذف الجزء العشري (نحو الصفر)؛ خارج المدى أو NaN خطأ تشغيل. أساس رياضيات.بتر
     وارضيه وسقف وقرب (0.12.0: الكسر إلى صحيح لا يكون بلا اختيار التقريب، design-numerics القسم 3أ)."""
-    names = ("_بتر_كسر",)
+    names = ("_trunc_float",)
     min_args = max_args = 1
     wanted = ("float",)
     returns = "int"
@@ -295,7 +295,7 @@ class Truncate(Internal):
 
 @register
 class TextFromMemory(Internal):
-    names = ("_نص_من_ذاكرة",)
+    names = ("_str_from_memory",)
     min_args = max_args = 2
     wanted = ("rawptr", "int")
     returns = "str"
@@ -320,7 +320,7 @@ class TextFromMemory(Internal):
 
 @register
 class TextViewOfC(Internal):
-    names = ("_نص_عرض_c",)
+    names = ("_str_view_c",)
     min_args = max_args = 1
     wanted = ("rawptr",)
     returns = "str"
@@ -409,7 +409,7 @@ def check_text_fn(cg):
 
 @register
 class CheckTextBytes(Internal):
-    names = ("_ذاكرة_فحص_نص",)
+    names = ("_mem_check_str",)
     min_args = max_args = 2
     wanted = ("rawptr", "int")
     returns = "int"
@@ -420,7 +420,7 @@ class CheckTextBytes(Internal):
 
 @register
 class PointerOffset(Internal):
-    names = ("_مؤشر_ازاحة",)
+    names = ("_pointer_offset",)
     min_args = max_args = 2
     wanted = ("rawptr", "int")
     returns = "rawptr"
@@ -434,13 +434,13 @@ class PointerOffset(Internal):
 @register
 class SliceData(Internal):
     """مؤشر بيانات الشريحة (أياً كان نوع عنصرها) لدوال C (fread وfwrite)، 0.14.0."""
-    names = ("_شريحة_بيانات",)
+    names = ("_slice_data",)
     min_args = max_args = 1
     returns = "rawptr"
 
     def check(self, an, node, arg_types):
         if not (isinstance(arg_types[0], tuple) and arg_types[0][0] == "slice"):
-            an.raise_error(f"'_شريحة_بيانات' تأخذ شريحة لا '{type_to_arabic(arg_types[0])}'", node.args[0])
+            an.raise_error(f"'_slice_data' تأخذ شريحة لا '{type_to_arabic(arg_types[0])}'", node.args[0])
 
     def emit(self, cg, node):
         val, _ = cg.eval_expr(node.args[0])
@@ -453,7 +453,7 @@ class SliceData(Internal):
 @register
 class MemoryByte(Internal):
     """البايت رقم ف (0–255) في ذاكرة من C، بلا فحص (مخزن getline في اقرأ_سطر، 0.14.0)."""
-    names = ("_ذاكرة_بايت",)
+    names = ("_mem_byte",)
     min_args = max_args = 2
     wanted = ("rawptr", "int")
     returns = "int"
@@ -467,7 +467,7 @@ class MemoryByte(Internal):
 @register
 class StandardStream(Internal):
     """FILE* للدخل (0) والخرج (1) والخطأ (2) القياسية (ملفات.الدخل() وأخواتها، 0.14.0): الخرج مخزن اطبع نفسه."""
-    names = ("_ملفات_مجرى",)
+    names = ("_fs_stream",)
     min_args = max_args = 1
     wanted = ("int",)
     returns = "rawptr"
@@ -487,7 +487,7 @@ ERRNO_ERRORS = {2: "NotFound", 1: "PermissionDenied", 13: "PermissionDenied", 17
 
 @register
 class SystemError(Internal):
-    names = ("_خطأ_النظام",)
+    names = ("_os_last_error",)
     # ما يترجم إليه errno (ERRNO_ERRORS) وما لا يقابله شيء
     error_set = ("NotFound", "PermissionDenied", "AlreadyExists", "NotAFile", "NotADirectory", "OutOfMemory", "SystemFailure")
     min_args = max_args = 0

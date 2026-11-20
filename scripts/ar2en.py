@@ -166,20 +166,49 @@ def split_code(line):
     return parts
 
 
-def translate_code(text, unknown, names_seen):
+def normalise(text):
+    """What is the same in every pass: the compound keywords, Arabic punctuation, Arabic-Indic digits."""
     for arabic, english in COMPOUND:              # «غير ذلك اذا» before «غير ذلك» and «اذا»
         text = text.replace(arabic, english)
     text = text.replace("؟", "?").replace("،", ",").replace("؛", ";")
-    text = "".join(DIGITS.get(ch, ch) for ch in text)
+    return "".join(DIGITS.get(ch, ch) for ch in text)
+
+
+def identifier_map(source):
+    """
+    {Arabic identifier: ASCII name} for one file, **with collisions resolved**: `س` and `ص` both
+    transliterate to `s`, so the second becomes `s2`. Without this the translated program would
+    silently merge two different variables into one.
+    """
+    found = []
+    for line in source.split("\n"):
+        for code, part in split_code(line):
+            if not code:
+                continue
+            for word in WORD.findall(normalise(part)):
+                if word not in NAMES and ARABIC.search(word) and word not in found:
+                    found.append(word)
+    mapping, taken = {}, set()
+    for name in found:
+        ascii_name = transliterate(name)
+        if ascii_name in taken:
+            n = 2
+            while f"{ascii_name}{n}" in taken:
+                n += 1
+            ascii_name = f"{ascii_name}{n}"
+        taken.add(ascii_name)
+        mapping[name] = ascii_name
+    return mapping
+
+
+def translate_code(text, unknown, mapping):
+    text = normalise(text)
 
     def one(match):
         word = match.group(0)
         if word in NAMES:
             return NAMES[word]
-        if ARABIC.search(word):
-            names_seen.add(word)
-            return transliterate(word)
-        return word
+        return mapping.get(word, word)
 
     text = WORD.sub(one, text)
     if ARABIC.search(text):
@@ -189,11 +218,12 @@ def translate_code(text, unknown, names_seen):
 
 def translate(source):
     """(translated text, identifiers transliterated, lines that kept Arabic in code)."""
-    unknown, names_seen, out = [], set(), []
+    mapping = identifier_map(source)
+    unknown, out = [], []
     for line in source.split("\n"):
-        out.append("".join(part if not code else translate_code(part, unknown, names_seen)
+        out.append("".join(part if not code else translate_code(part, unknown, mapping)
                            for code, part in split_code(line)))
-    return "\n".join(out), sorted(names_seen), unknown
+    return "\n".join(out), sorted(mapping), unknown
 
 
 def target_path(path, out_dir, root=None, in_place=False):
@@ -201,7 +231,8 @@ def target_path(path, out_dir, root=None, in_place=False):
     if in_place or out_dir is None:
         return base
     if root is None:
-        return os.path.join(out_dir, os.path.basename(base))
+        # a single file: --out is the output file itself (a directory only if it already is one)
+        return os.path.join(out_dir, os.path.basename(base)) if os.path.isdir(out_dir) else out_dir
     return os.path.join(out_dir, os.path.relpath(base, root))
 
 

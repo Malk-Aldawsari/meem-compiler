@@ -299,7 +299,7 @@ def module_page(name):
         lines += [f"## `{fn['name']}`", "", f"**التوقيع:** `{fn['usage']}`" + (f" ← `{fn['returns']}`" if fn.get("returns") else ""), ""]
         examples = []
         for doc in fn.get("doc", []):
-            m = re.match(r"\s*مثال:\s*(.+?)\s+←\s+(.+)$", doc)
+            m = re.match(r"\s*example:\s*(.+?)\s+←\s+(.+)$", doc)
             if m:
                 examples.append((m.group(1), m.group(2)))
             else:
