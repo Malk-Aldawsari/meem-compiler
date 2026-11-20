@@ -78,12 +78,12 @@ def unescape(text):
             if len(digits) != width or any(d not in _HEX for d in digits):
                 written = next((k for k, d in enumerate(digits) if d not in _HEX), len(digits))
                 raise EscapeError(
-                    f"الصيغة '\\{kind}' تتطلب {'رقمين' if width == 2 else 'أربعة أرقام'} ست عشرية بعدها",
+                    f"the form '\\{kind}' needs {'رقمين' if width == 2 else 'أربعة أرقام'} hex digits after it",
                     f"مثل {form}؛ ولشرطة مائلة عكسية في النص اكتب \\\\.", i, 2 + written)
             code = int(digits, 16)
             if 0xD800 <= code <= 0xDFFF:
-                raise EscapeError(f"'\\u{digits}' نصف زوج بديل (surrogate) لا حرف",
-                                  "اكتب الحرف نفسه في النص، أو نقطة ترميزه خارج D800 إلى DFFF.", i, 2 + width)
+                raise EscapeError(f"'\\u{digits}' is half a surrogate pair, not a character",
+                                  "write the character itself in the text, or a code point outside D800 to DFFF.", i, 2 + width)
             out.append(chr(code))
             i += 2 + width
             continue
@@ -166,11 +166,11 @@ def tokenize(code):
                 indent_stack.pop()
                 tokens.append(Token(TOKEN_DEDENT, indent_stack[-1], line=line_num, column=1))
             if not indent_stack or indent != indent_stack[-1]:
-                known = " أو ".join(str(x) for x in reversed(open_levels))
+                known = " or ".join(str(x) for x in reversed(open_levels))
                 raise lex_error(
-                    f"المسافة البادئة ({indent}) لا تطابق أي مستوى سابق",
+                    f"the indentation ({indent}) does not match any earlier level",
                     line_num, 1,
-                    hint=f"للعودة إلى كتلة سابقة استخدم نفس عدد مسافاتها تماماً (المستويات المفتوحة الآن: {known}).",
+                    hint=f"to come back to an earlier block use exactly the same number of spaces it has (the levels open now: {known}).",
                     length=max(1, indent),
                 )
 
@@ -208,9 +208,9 @@ def tokenize(code):
                         i += 1
                 if i >= n:
                     raise lex_error(
-                        "علامة تنصيص مزدوجة غير مغلقة",
+                        "an unclosed double quote",
                         line_num, col_num,
-                        hint='أضف " في نهاية النص.',
+                        hint="add a \" at the end of the text.",
                         length=n - start,
                     )
                 i += 1
@@ -228,18 +228,18 @@ def tokenize(code):
                         i += 1
                 if i >= n:
                     raise lex_error(
-                        "علامة تنصيص مفردة غير مغلقة",
+                        "an unclosed single quote",
                         line_num, col_num,
-                        hint="أضف ' في نهاية الرمز.",
+                        hint="add a ' at the end of the character.",
                         length=n - start,
                     )
                 i += 1
                 raw_content = decode(line[start + 1 : i - 1], col_num + 1)
                 if len(raw_content) != 1:
                     raise lex_error(
-                        "الرمز المفرد يجب أن يحتوي على حرف واحد فقط",
+                        "a single-quoted character must hold exactly one character",
                         line_num, col_num,
-                        hint='للنصوص الأطول من حرف استخدم علامات التنصيص المزدوجة "..." بدلاً من \'...\'.',
+                        hint="for text longer than one character use double quotes \"...\" instead of '...'.",
                         length=i - start,
                     )
                 tokens.append(Token(TOKEN_CHAR, raw_content, line=line_num, column=col_num))
@@ -247,18 +247,17 @@ def tokenize(code):
 
             if line[i:i + 3] == "...":
                 raise lex_error(
-                    "'...' (عدد وسائط متغير) غير مدعوم: لا دوال متغيرة الوسائط في ميم ولا في تصريح «خارجي»",
+                    "'...' (a variable number of arguments) is not supported: Meem has no variadic functions, and neither does an \"extern\" declaration",
                     line_num, col_num,
-                    hint="لطباعة قيم كثيرة: اطبع(ا, \" \", ب)؛ ولدالة C متغيرة الوسائط (printf): اكتب في C غلافاً بعدد "
-                         "ثابت من المعاملات وصرّح به",
+                    hint="to print many values: print(a, \" \", b); and for a variadic C function (printf): write a wrapper in C with a fixed number of parameters and declare that",
                     length=3,
                 )
 
             if i + 1 < n and line[i:i + 2] == REMOVED_CONCAT_OPERATOR:
                 raise lex_error(
-                    "العامل '..' أُلغي من اللغة: استخدم \"+\" بين نصين، أو الفاصلة داخل اطبع",
+                    "the '..' operator was removed from the language: use \"+\" between two strings, or a comma inside print",
                     line_num, col_num,
-                    hint='"العدد " + نص(5)   أو   اطبع("العدد ", 5)',
+                    hint="\"the number \" + str(5) or print(\"the number \", 5)",
                     length=2,
                 )
 
@@ -286,7 +285,7 @@ def tokenize(code):
 
             if ch in UNSUPPORTED_CHARS:
                 raise lex_error(
-                    f"الرمز '{ch}' غير مدعوم",
+                    f"the character '{ch}' is not supported",
                     line_num, col_num,
                     hint=UNSUPPORTED_CHARS[ch],
                 )
@@ -306,7 +305,7 @@ def tokenize(code):
                     kind = "السداسية" if base == 16 else "الثنائية"
                     allowed = "0-9 وa-f" if base == 16 else "0 و1"
                     raise lex_error(
-                        f"الحرفية {kind} '{line[start:end]}' ناقصة أو فيها ما ليس من أرقامها",
+                        f"the {kind} literal '{line[start:end]}' is incomplete or holds something that is not one of its digits",
                         line_num, col_num,
                         hint=f"أرقام الحرفية {kind} {allowed} بعد {line[start:start + 2]}، مثل "
                              + ("0xFF8800." if base == 16 else "0b1010."),
@@ -375,8 +374,8 @@ def tokenize(code):
     if open_brackets:
         bracket, line_num, col_num = open_brackets[0]
         raise lex_error(
-            f"القوس '{bracket}' فُتح في السطر {line_num} ولم يُغلق", line_num, col_num,
-            hint=f"أغلقه بـ '{CLOSING[bracket]}'؛ التعبير بين قوسين يمتد على أسطر حتى يُغلق، فما بعده كله يُقرأ داخله.",
+            f"the bracket '{bracket}' was opened on line {line_num} and never closed", line_num, col_num,
+            hint=f"close it with '{CLOSING[bracket]}'; an expression in brackets runs across lines until it is closed, so everything after it is read inside it.",
         )
 
     while len(indent_stack) > 1:
