@@ -205,7 +205,7 @@ def str_buffer(cg, b, cap):
     failed_bb, ok_bb = fn.append_basic_block("str_oom"), fn.append_basic_block("str_ok")
     b.cbranch(b.icmp_unsigned("==", owner, ir.Constant(I8P, None)), failed_bb, ok_bb)
     b.position_at_end(failed_bb)
-    _out_of_memory(cg, b, runtime_label("نفدت الذاكرة: تعذّر حجز ذاكرة نص (أو أن مخصصه ساحة أُعيدت بـ 'اعد')"))
+    _out_of_memory(cg, b, runtime_label("نفدت الذاكرة: تعذّر حجز ذاكرة نص (أو أن مخصصه ساحة أُعيدت بـ 'reset')"))
     b.position_at_end(ok_bb)
     b.store(cap, str_cap_slot(b, owner))
     b.store(I64(0), str_used_slot(b, owner))
@@ -485,7 +485,7 @@ def _out_of_memory(cg, b, line=None):
     """ينهي البرنامج برمز 3 وسطر «نفدت الذاكرة» (line: السطر كاملاً بمعرّفه، وإلا رسالة الحاوية)."""
     cg.target.flush_output(cg, b)
     cg.target.error_printf(cg, b, [cg.string_pool.get_global_string_ptr(
-        b, line or runtime_label("نفدت الذاكرة: تعذّر حجز ذاكرة حاوية (أو أن مخصصها ساحة أُعيدت بـ 'اعد')"))])
+        b, line or runtime_label("نفدت الذاكرة: تعذّر حجز ذاكرة حاوية (أو أن مخصصها ساحة أُعيدت بـ 'reset')"))])
     cg.target.exit_process(cg, b, I32(3))
     b.unreachable()
 
@@ -950,14 +950,14 @@ def _build_str_join(cg):
 
     total = f.var(I64, I64(0))
     # العنصر لاشيء يُدمج «لاشيء» كما في الدمج بـ +
-    none_text = cg.string_pool.get_global_string_ptr(b, "لاشيء")
+    none_text = cg.string_pool.get_global_string_ptr(b, "nil")
 
     def piece(i):
         item = b.load(b.gep(data, [i]))
         text = b.extract_value(item, 0)
         missing = b.icmp_unsigned("==", text, ir.Constant(I8P, None))
         return (b.select(missing, none_text, text),
-                b.select(missing, I64(len("لاشيء".encode("utf-8"))), b.extract_value(item, 1)))
+                b.select(missing, I64(len("nil".encode("utf-8"))), b.extract_value(item, 1)))
 
     f.count_loop(count, lambda i: b.store(b.add(b.load(total), piece(i)[1]), total))
     gaps = b.select(b.icmp_signed(">", count, I64(0)), b.sub(count, I64(1)), I64(0))

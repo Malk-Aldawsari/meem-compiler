@@ -128,7 +128,7 @@ def hoist_c_structs(nodes):
     return list(nodes[:first]) + late + rest
 
 # استدعاءات لا ترجع (6.1 في docs/design-0.11.md): تُعدّ قفزاً في آخر مسار كتلة «والا» وفي فحص الإرجاع
-NORETURN_CALLS = frozenset({"خطا_قاتل", "نظام.انهِ"})
+NORETURN_CALLS = frozenset({"panic", "os.exit"})
 
 # حد عمق نسخ المعمَّم (0.16.0، design-generics 3): «هيكل س[ن]: داخل مؤشر[س[قائمة[ن]]]» ينسخ بلا نهاية،
 # فيُرفض عند هذا العمق برسالته لا بـ E0385 المضلِّلة. وفوق GENERIC_INSTANCE_WARN نسخة تحذير استشاري (س9).
@@ -143,11 +143,11 @@ def _std_trait(methods, requires=()):
 
 
 STANDARD_TRAIT_DEFS = {
-    "قابل_للمساواة": _std_trait([("==", (("ا", "ن"), ("ب", "ن")), "منطقي")]),
-    "قابل_للمقارنة": _std_trait([("<", (("ا", "ن"), ("ب", "ن")), "منطقي")], ("قابل_للمساواة",)),
-    "قابل_للتجزئة": _std_trait([("تجزئة", (("س", "ن"),), "طبيعي64")], ("قابل_للمساواة",)),
-    "قابل_للطباعة": _std_trait([("نص", (("س", "ن"),), "نص")]),
-    "عددي": _std_trait([]),
+    "Equatable": _std_trait([("==", (("ا", "ن"), ("ب", "ن")), "bool")]),
+    "Comparable": _std_trait([("<", (("ا", "ن"), ("ب", "ن")), "bool")], ("Equatable",)),
+    "Hashable": _std_trait([("hash", (("س", "ن"),), "u64")], ("Equatable",)),
+    "Printable": _std_trait([("str", (("س", "ن"),), "str")]),
+    "Numeric": _std_trait([]),
 }
 
 
@@ -474,7 +474,7 @@ class SemanticAnalyzer:
             program.freed_containers = self.freed_containers
         return self.errors, self.warnings
 
-    SYSTEM_MODULES = ("ملفات", "نظام")
+    SYSTEM_MODULES = ("fs", "os")
 
     def check_system_imports(self, program):
         """--no-system: برنامج المستخدم لا يستورد وحدتي الملفات والنظام (لا ملفات ولا بيئة ولا وسائط ولا إنهاء)."""
@@ -539,11 +539,11 @@ class SemanticAnalyzer:
                     self.narrowing[-1].update(self.narrowing_facts(stmt.condition, False))
             if len(self.errors) == errors_before:   # لا نحذّر بعد جملة خاطئة أصلاً
                 if isinstance(stmt, ReturnNode):
-                    terminated_by = "ارجع"
+                    terminated_by = "return"
                 elif isinstance(stmt, BreakNode):
-                    terminated_by = "توقف"
+                    terminated_by = "stop"
                 elif isinstance(stmt, ContinueNode):
-                    terminated_by = "تجاوز"
+                    terminated_by = "skip"
         return res
 
     # ----------------------------------------------- «قد يُستخدم قبل إسناده»
@@ -628,7 +628,7 @@ class SemanticAnalyzer:
             if symbol is None or key is None or not is_optional(symbol.type):
                 return {}
             return {key: symbol.type[1]}
-        if cond.op == "و" and positive or cond.op == "او" and not positive:
+        if cond.op == "and" and positive or cond.op == "or" and not positive:
             facts = dict(self.narrowing_facts(cond.left, positive))
             facts.update(self.narrowing_facts(cond.right, positive))
             return facts
@@ -723,16 +723,16 @@ class SemanticAnalyzer:
                 )
             if getattr(node, "unchecked", None) is not None:
                 # بلا_فحص قبل جملة إسناد إلى عنصر: كالصيغة داخل التعبير، في منطقة خطر وحدها
-                self.require_unsafe("الفهرسة 'بلا_فحص'", node, length=len("بلا_فحص"))
+                self.require_unsafe("الفهرسة 'بلا_فحص'", node, length=len("unchecked"))
                 if not isinstance(node, (IndexAssignNode, AugAssignNode)):
                     self.raise_error("'بلا_فحص' تسبق إسناداً إلى عنصر: بلا_فحص حاوية[فهرس] = قيمة", node,
-                                     length=len("بلا_فحص"))
+                                     length=len("unchecked"))
             result = self.analyze(node)
             if is_fallible(result):
                 self.fallible_misuse(node, result, discarded=True)
             if self.is_new_call(node):
                 self.warn(
-                    "نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر", node,
+                    "نتيجة 'new' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر", node,
                     hint="أسند المؤشر إلى متغير: م = جديد(...)", length=len(node.name),
                 )
             if isinstance(node, (AssignNode, ConstAssignNode)):
@@ -876,7 +876,7 @@ class SemanticAnalyzer:
         )
 
     def is_undeclared_global(self, name):
-        """اسم يُقرأ داخل دالة من النطاق العام دون تصريح 'عام' ودون متغير محلي يحجبه."""
+        """اسم يُقرأ داخل دالة من النطاق العام دون تصريح 'global' ودون متغير محلي يحجبه."""
         return (self.current_func is not None
                 and not self.current_scope.contains_locally(name)
                 and self.main_scope.contains_locally(name))
@@ -885,7 +885,7 @@ class SemanticAnalyzer:
         """الرمز الذي سيُسند إليه، أو None إن كان الإسناد سينشئ متغيراً جديداً.
 
         داخل الدوال: الإسناد إلى اسم غير محلي ينشئ متغيراً محلياً (يحجب العام إن وُجد)،
-        إلا إذا قرأت الدالة المتغير العام قبل ذلك — فهذا خطأ يُرجَّح أن المقصود به 'عام'.
+        إلا إذا قرأت الدالة المتغير العام قبل ذلك — فهذا خطأ يُرجَّح أن المقصود به 'global'.
         """
         if self.current_func is None or self.current_scope.contains_locally(name):
             return self.current_scope.lookup(name)
@@ -897,7 +897,7 @@ class SemanticAnalyzer:
         if self.current_func is None:
             self.raise_error(
                 "'عام' تُستخدم داخل الدوال فقط", node,
-                hint="خارج الدوال كل المتغيرات عامة أصلاً.", length=len("عام"),
+                hint="خارج الدوال كل المتغيرات عامة أصلاً.", length=len("global"),
             )
         scope = self.current_scope
         for name, column in node.names:
@@ -940,7 +940,7 @@ class SemanticAnalyzer:
                     hint="استخدمها كجملة مستقلة فقط.", length=len(name),
                 )
             self.raise_error(
-                f"الدالة '{name}' من نوع 'فراغ' ولا تُرجع قيمة يمكن استخدامها",
+                f"الدالة '{name}' من نوع 'void' ولا تُرجع قيمة يمكن استخدامها",
                 node,
                 hint="استدعِها كجملة مستقلة، أو غيّر نوع إرجاعها إذا أردت استخدام نتيجتها.",
                 length=len(name) if isinstance(node, FuncCallNode) else 1,
@@ -1024,7 +1024,7 @@ class SemanticAnalyzer:
             return ("fallible", inner)
         if args:
             return self.resolve_container_type(type_name, node, column)
-        if type_name == "نص_سي":
+        if type_name == "c_str":
             return C_STRING
         if not args and type_name in lang_types.ENUMS and not self.current_scope.contains_struct(type_name):
             return ("enum", str(type_name))
@@ -1045,14 +1045,14 @@ class SemanticAnalyzer:
             internal = ARABIC_TYPES[type_name]
             if internal == "slice":
                 self.raise_error(
-                    "النوع 'شريحة' يتطلب نوع عناصرها", node,
+                    "النوع 'slice' يتطلب نوع عناصرها", node,
                     hint="اكتب شريحة[عدد64] أو شريحة[بايت] أو شريحة[اسم_هيكل].", length=len(type_name), column=column,
                 )
             if internal in ("dict", "list", "array"):
                 return ("kind", internal)
             if internal == "ptr":
                 self.raise_error(
-                    "النوع 'مؤشر' يتطلب نوع ما يشير إليه", node,
+                    "النوع 'pointer' يتطلب نوع ما يشير إليه", node,
                     hint="اكتب مؤشر[عدد64] أو مؤشر[اسم_هيكل].", length=len(type_name), column=column,
                 )
             return internal
@@ -1279,7 +1279,7 @@ class SemanticAnalyzer:
                 self.raise_error(
                     f"نوع المفتاح '{args[0]}' غير مدعوم في القواميس", node,
                     hint="المفاتيح المدعومة: نص، والأعداد الصحيحة بأحجامها (عدد64، طبيعي8...)، ورمز، ومنطقي، وتعداد؛ "
-                         "ونوع المبرمج إن أعلن 'يحقق قابل_للتجزئة' في تعريفه (فتُشتق تجزئته ومساواته).",
+                         "ونوع المبرمج إن أعلن 'impl Hashable' في تعريفه (فتُشتق تجزئته ومساواته).",
                     length=len(args[0]), column=getattr(args[0], "column", column),
                 )
             return ("dict", key, value)
@@ -1474,7 +1474,7 @@ class SemanticAnalyzer:
                 f"نوع المفتاح '{type_to_arabic(first_k)}' غير مدعوم في القواميس",
                 bad_key,
                 hint="المفاتيح المدعومة: نص، والأعداد الصحيحة بأحجامها (عدد64، طبيعي8...)، ورمز، ومنطقي، وتعداد؛ "
-                         "ونوع المبرمج إن أعلن 'يحقق قابل_للتجزئة' في تعريفه (فتُشتق تجزئته ومساواته).",
+                         "ونوع المبرمج إن أعلن 'impl Hashable' في تعريفه (فتُشتق تجزئته ومساواته).",
             )
 
         seen = {}
@@ -1540,7 +1540,7 @@ class SemanticAnalyzer:
         if holder and holder[0] == "list":
             return f"صرّح بنوع عناصر القائمة عند تعريفها، مثل: الاسم قائمة[{wanted}] = [لاشيء]"
         if holder and holder[0] == "dict":
-            key = type_to_source(holder[1]) or "نص"
+            key = type_to_source(holder[1]) or "str"
             return f"صرّح بنوع قيم القاموس عند تعريفه، مثل: الاسم قاموس[{key}, {wanted}] = {{...}}"
         if holder and holder[0] == "field":
             return f"اكتب نوع الحقل في تعريف الهيكل، مثل: {holder[1]} {wanted} = لاشيء"
@@ -1613,7 +1613,7 @@ class SemanticAnalyzer:
                 and self.imported_constant(node.name, node) is None:
             # النظام والافتراضي: مخصصان مدمجان (اسم يعرّفه البرنامج يحجبهما)
             node.sem_allocator_const = node.name
-            if node.name == "الافتراضي":
+            if node.name == "default":
                 self.no_default_error("'الافتراضي' مذكور", node, hint="مرّر مخصصاً صريحاً (معاملاً، أو النظام، أو ساحة).",
                                       length=len(node.name))
             return "allocator"
@@ -1655,7 +1655,7 @@ class SemanticAnalyzer:
     def visit_NoDefaultNode(self, node):
         if id(node) not in self.no_default_headers:
             self.raise_error("'بلا_افتراضي' ترويسة تُكتب في أول الملف قبل أي جملة", node,
-                             hint="انقلها إلى السطر الأول من الملف (بعد التعليقات).", length=len("بلا_افتراضي"))
+                             hint="انقلها إلى السطر الأول من الملف (بعد التعليقات).", length=len("no_default"))
         return None
 
     def mark_built_in_allocator(self, node):
@@ -1729,11 +1729,11 @@ class SemanticAnalyzer:
         right_type = self.analyze_value(node.right)
         op = node.op
         oplen = len(op)
-        if op not in ("و", "او") and is_numeric(left_type) and is_numeric(right_type):
+        if op not in ("and", "or") and is_numeric(left_type) and is_numeric(right_type):
             left_type, right_type, common = self.numeric_peer(node, left_type, right_type, op)
             node.sem_numeric = common           # المولّد يحوّل الطرفين إليه
 
-        if op in ("و", "او"):
+        if op in ("and", "or"):
             if UNKNOWN in (left_type, right_type):
                 return "bool"
             if left_type != "bool" or right_type != "bool":
@@ -1751,7 +1751,7 @@ class SemanticAnalyzer:
                 return "int"
             if not is_integer(left_type) or not is_integer(right_type):
                 bad = left_type if not is_integer(left_type) else right_type
-                logical = {"&": "و", "|": "او"}.get(op)
+                logical = {"&": "and", "|": "or"}.get(op)
                 self.raise_error(
                     f"عملية البتات '{op}' على الأعداد الصحيحة فقط لكن وُجد النوع '{type_to_arabic(bad)}'", node,
                     hint=(f"للعملية المنطقية استخدم '{logical}'." if logical and "bool" in (left_type, right_type)
@@ -1797,24 +1797,24 @@ class SemanticAnalyzer:
                             length=oplen,
                         )
                     return "bool"
-                # نوع المبرمج يحقق 'قابل_للمساواة' (0.17.0): '==' دالته المكتوبة أو المشتقة حقلاً حقلاً
+                # نوع المبرمج يحقق 'Equatable' (0.17.0): '==' دالته المكتوبة أو المشتقة حقلاً حقلاً
                 if self.trait_operator(node, op, left_type, right_type):
                     return "bool"
-                # اتحاد موسوم بلا 'قابل_للمساواة': كان يُقبل ويرجع خطاء دائماً (عطب 0.17.x). خطأ بتلميح.
+                # اتحاد موسوم بلا 'Equatable': كان يُقبل ويرجع خطاء دائماً (عطب 0.17.x). خطأ بتلميح.
                 for side_type in (left_type, right_type):
                     if is_enum(side_type) and lang_types.is_tagged_union(side_type[1]):
                         self.raise_error(
                             f"'{op}' بين قيمتين من الاتحاد الموسوم '{type_to_arabic(side_type)}' يحتاج "
                             "'يحقق قابل_للمساواة'", node,
                             hint=f"أعلن  تعداد {side_type[1]} يحقق قابل_للمساواة:  فيُشتق '==' بالوسم ثم "
-                                 "الحمولة؛ أو فكّ القيمتين بـ 'حالات' وقارن حمولتيهما.",
+                                 "الحمولة؛ أو فكّ القيمتين بـ 'match' وقارن حمولتيهما.",
                             length=oplen,
                         )
                 if is_optional(left_type) and is_optional(right_type):
                     # لا يولّد المولّد مقارنة لاثنتين اختياريتين: كان E0289 يصل المستخدم من مرحلة التوليد
                     self.raise_error(
                         f"'{op}' بين قيمتين اختياريتين ('{type_to_arabic(left_type)}') غير مدعومة", node,
-                        hint="افحص 'لاشيء' أولاً (اذا س != لاشيء) فيُضيَّق النوع داخل الكتلة، أو قارن بعد "
+                        hint="افحص 'nil' أولاً (اذا س != لاشيء) فيُضيَّق النوع داخل الكتلة، أو قارن بعد "
                              "البديل: (س والا 0) == (ص والا 0).",
                         length=oplen,
                     )
@@ -1822,7 +1822,7 @@ class SemanticAnalyzer:
                     self.raise_error(
                         "المقارنة المباشرة للقوائم والمصفوفات والقواميس والهياكل غير مدعومة",
                         node,
-                        hint="قارن العناصر واحداً واحداً (مثل م[0] == ن[0])، أو أعلن 'يحقق قابل_للمساواة' "
+                        hint="قارن العناصر واحداً واحداً (مثل م[0] == ن[0])، أو أعلن 'impl Equatable' "
                              "في تعريف الهيكل فيُشتق '=='.",
                         length=oplen,
                     )
@@ -1842,7 +1842,7 @@ class SemanticAnalyzer:
                 return "bool"
             if left_type == "str" and right_type == "str":
                 return "bool"           # بترتيب نقاط الترميز (لا ترتيباً معجمياً عربياً)
-            # نوع المبرمج يحقق 'قابل_للمقارنة' (0.17.0): '<' دالته، و'>' و'<=' و'>=' تُشتق منها
+            # نوع المبرمج يحقق 'Comparable' (0.17.0): '<' دالته، و'>' و'<=' و'>=' تُشتق منها
             if self.trait_operator(node, op, left_type, right_type):
                 return "bool"
             if left_type != right_type:
@@ -1853,7 +1853,7 @@ class SemanticAnalyzer:
             self.raise_error(
                 f"المقارنة '{op}' غير مدعومة للنوع '{type_to_arabic(left_type)}'",
                 node, length=oplen,
-                hint=f"أعلن 'يحقق قابل_للمقارنة' في تعريف النوع وعرّف  داله <("
+                hint=f"أعلن 'impl Comparable' في تعريف النوع وعرّف  داله <("
                      f"ا {type_to_source(left_type) or ''}, ب {type_to_source(left_type) or ''}) منطقي",
             )
 
@@ -2002,7 +2002,7 @@ class SemanticAnalyzer:
             self.raise_error(
                 f"المتغير أو الثابت '{node.var_name}' معرف بالفعل في هذا النطاق", node,
                 hint="اختر اسماً آخر للثابت.", length=len(node.var_name),
-                column=node.column + len("ثابت") + 1,
+                column=node.column + len("const") + 1,
             )
 
         if type_error:
@@ -2017,7 +2017,7 @@ class SemanticAnalyzer:
     def visit_AssignNode(self, node):
         if self.deferred_mention(node.var_name):
             self.warn(
-                f"إسناد جديد إلى '{node.var_name}' بعد ذكره في 'خاتمه': الخاتمة ستعمل على القيمة الجديدة لا القديمة",
+                f"إسناد جديد إلى '{node.var_name}' بعد ذكره في 'closure': الخاتمة ستعمل على القيمة الجديدة لا القديمة",
                 node, hint="الخاتمة تُقيَّم عند الخروج من الكتلة بقيم المتغيرات حينها. ضع القيمة الجديدة في متغير آخر.",
                 length=len(node.var_name),
             )
@@ -2326,7 +2326,7 @@ class SemanticAnalyzer:
             pointee = expected_pointee
         if pointee == "none":
             self.raise_error(
-                "لا يمكن إنشاء مؤشر إلى 'لاشيء' دون نوع", node.args[0],
+                "لا يمكن إنشاء مؤشر إلى 'nil' دون نوع", node.args[0],
                 hint="صرّح بنوع المؤشر ليُعرف نوع الخانة، مثل: م مؤشر[مؤشر[عدد64]] = جديد(لاشيء)   أو   م مؤشر[نص] = جديد(لاشيء)",
             )
         self.check_explicit_allocator(node, pointee, "حجز")
@@ -2507,12 +2507,12 @@ class SemanticAnalyzer:
             self.unsafe_depth -= 1
 
     def visit_UncheckedNode(self, node):
-        self.require_unsafe("'بلا_فحص'", node, length=len("بلا_فحص"))
+        self.require_unsafe("'بلا_فحص'", node, length=len("unchecked"))
         conversion = (isinstance(node.expr, FuncCallNode) and node.expr.name in SIZED_CONVERSIONS
                       and resolve_builtin(node.expr.name, self.current_scope) is not None)
         if not (isinstance(node.expr, IndexNode) or conversion):
             self.raise_error("'بلا_فحص' تسبق فهرسة أو تحويلاً إلى نوع ثابت الحجم: بلا_فحص حاوية[فهرس]، "
-                             "بلا_فحص عدد8(س)", node, length=len("بلا_فحص"))
+                             "بلا_فحص عدد8(س)", node, length=len("unchecked"))
         return self.analyze_value(node.expr)
 
     def index_low_level(self, container_type, idx_type, node, writing=False):
@@ -2608,7 +2608,7 @@ class SemanticAnalyzer:
         if not self.current_scope.contains_locally(name):
             return
         existing = self.current_scope.lookup(name)
-        column = node.column + len("لكل") + 1
+        column = node.column + len("for") + 1
         if existing.is_const:
             self.report(
                 f"لا يمكن استخدام الثابت '{name}' متغيراً للحلقة", node,
@@ -2627,7 +2627,7 @@ class SemanticAnalyzer:
         if self.loop_depth == 0:
             self.raise_error(
                 "'توقف' لا يمكن استخدامها خارج حلقة", node,
-                hint="تُستخدم داخل حلقة 'طالما' أو 'لكل' فقط.", length=len("توقف"),
+                hint="تُستخدم داخل حلقة 'while' أو 'for' فقط.", length=len("توقف"),
             )
         return None
 
@@ -2635,7 +2635,7 @@ class SemanticAnalyzer:
         if self.loop_depth == 0:
             self.raise_error(
                 "'تجاوز' لا يمكن استخدامها خارج حلقة", node,
-                hint="تُستخدم داخل حلقة 'طالما' أو 'لكل' فقط.", length=len("تجاوز"),
+                hint="تُستخدم داخل حلقة 'while' أو 'for' فقط.", length=len("تجاوز"),
             )
         return None
 
@@ -2652,7 +2652,7 @@ class SemanticAnalyzer:
             if lang_types.is_float_type(target_type):
                 self.raise_error(
                     f"لا يمكن استخدام نوع الكسر '{type_to_arabic(target_type)}' في 'حالات'", node.expr,
-                    hint="مساواة الكسور لا يُعتمد عليها؛ قارن بـ 'اذا' ومدى (مثل: اذا س > 1.4 و س < 1.6). "
+                    hint="مساواة الكسور لا يُعتمد عليها؛ قارن بـ 'if' ومدى (مثل: اذا س > 1.4 و س < 1.6). "
                          "'حالات' تعمل مع الأعداد والنصوص والرموز والقيم المنطقية.",
                 )
         except CompilerError as e:
@@ -2669,7 +2669,7 @@ class SemanticAnalyzer:
         for case in node.cases:
             if case.is_default:
                 if seen_default:
-                    self.report("الفرع الافتراضي 'حاله _' مكرر", case, hint="يُسمح بفرع افتراضي واحد فقط.")
+                    self.report("الفرع الافتراضي 'case _' مكرر", case, hint="يُسمح بفرع افتراضي واحد فقط.")
                 seen_default = True
             for pattern in case.patterns:
                 if isinstance(pattern, TaggedUnionPatternNode):
@@ -2678,7 +2678,7 @@ class SemanticAnalyzer:
                         continue
                     if not is_tagged:
                         self.report(
-                            f"نمط 'حاله {pattern.enum_name}.{pattern.member_name}(...)' يتطلب تعداداً موسوماً"
+                            f"نمط 'case {pattern.enum_name}.{pattern.member_name}(...)' يتطلب تعداداً موسوماً"
                             f" لكن التعبير من النوع '{type_to_arabic(target_type)}'", pattern)
                         continue
                     if not self.enum_pattern_matches(pattern.enum_name, enum_name):
@@ -2750,7 +2750,7 @@ class SemanticAnalyzer:
             if missing:
                 self.report(
                     f"'حالات' على التعداد '{target_type[1]}' لا تذكر: " + "، ".join(missing), node,
-                    hint="اذكر كل عضو في 'حاله'، أو أضف  حاله _:  لما بقي.", length=len("حالات"))
+                    hint="اذكر كل عضو في 'case'، أو أضف  حاله _:  لما بقي.", length=len("حالات"))
 
         restrictions = None
         if target_type == "error":
@@ -2813,7 +2813,7 @@ class SemanticAnalyzer:
                 names = getattr(builtin, "error_set", None)
                 return ("names", frozenset(names)) if names is not None else ("open",)
             if expr.name in lang_types.ENUMS and not self.current_scope.contains_function(expr.name):
-                return ("names", frozenset({"خارج_المدى"}))         # لون(ن): العضو برقمه
+                return ("names", frozenset({"OutOfRange"}))         # لون(ن): العضو برقمه
             info = self.current_scope.get_function(expr.name) if self.current_scope.contains_function(expr.name) \
                 else None
             if info is not None and not info.get("extern") and getattr(expr, "sem_indirect", None) is None:
@@ -2848,7 +2848,7 @@ class SemanticAnalyzer:
         expr = node.expr
         bound = isinstance(expr, VarNode) and expr.name in self.error_bindings[-1]
         source, restrict, desc = self.error_bindings[-1][expr.name] if bound else (
-            ("open",), None, expr.name if isinstance(expr, VarNode) else "الخطأ")
+            ("open",), None, expr.name if isinstance(expr, VarNode) else "stderr")
         node.sem_error_switch = bound and not any(c.is_default for c in node.cases)
         self.error_switches.append((node, source, restrict, desc, self.module_key(),
                                     getattr(self, "unused_function_analysis", False)))
@@ -2956,7 +2956,7 @@ class SemanticAnalyzer:
                 self.warn_advisory(f"'حاله _' لا تصلها قيمة: كل أخطاء '{desc}' مذكورة",
                                    next(c for c in node.cases if c.is_default),
                                    hint="احذفها، أو أبقها إن أردت ما قد يُضاف إلى الدالة لاحقاً.",
-                                   length=len("حاله"))
+                                   length=len("case"))
             self.demote_unused(errors_before, unused)
 
     def demote_unused(self, errors_before, unused):
@@ -2991,9 +2991,9 @@ class SemanticAnalyzer:
     # العوامل على أنواع المبرمج عبر السمات (0.17.0، design-generics 5.2 و5.6)
     # '>' و'<=' و'>=' تُشتق من '<'، و'!=' من '=='؛ فمن يحقق السمة بدالة واحدة تعمل العوامل الأربعة.
     TRAIT_OPERATORS = {
-        "==": ("قابل_للمساواة", "==", False), "!=": ("قابل_للمساواة", "==", False),
-        "<": ("قابل_للمقارنة", "<", False), ">": ("قابل_للمقارنة", "<", True),
-        "<=": ("قابل_للمقارنة", "<", False), ">=": ("قابل_للمقارنة", "<", False),
+        "==": ("Equatable", "==", False), "!=": ("Equatable", "==", False),
+        "<": ("Comparable", "<", False), ">": ("Comparable", "<", True),
+        "<=": ("Comparable", "<", False), ">=": ("Comparable", "<", False),
     }
 
     def trait_operator(self, node, op, left_type, right_type):
@@ -3322,7 +3322,7 @@ class SemanticAnalyzer:
 
     def enum_pattern_matches(self, pattern_name, enum_name):
         """
-        اسم التعداد في نمط 'حاله': اسمه نفسه، أو — للمعمَّم — اسم قالبه بلا معاملات
+        اسم التعداد في نمط 'case': اسمه نفسه، أو — للمعمَّم — اسم قالبه بلا معاملات
         (حاله نتيجة.تم(ق) على قيمة من نتيجة[عدد64])، فالنمط يُقرأ كما كُتب التعريف.
         """
         if pattern_name == enum_name:
@@ -3804,7 +3804,7 @@ class SemanticAnalyzer:
         if len(args) > len(fields):
             if fields:
                 fphrase = noun_phrase(len(fields), "حقلاً واحداً", "حقلين", "حقول", "حقلاً")
-                vphrase = noun_phrase(len(args), "قيمة واحدة", "قيمتان", "قيم", "قيمة")
+                vphrase = noun_phrase(len(args), "قيمة واحدة", "قيمتان", "values", "قيمة")
                 msg = f"الهيكل '{name}' يملك {fphrase} فقط لكن مُرّر {vphrase}"
                 hint = "الحقول: " + "، ".join(field_names)
             else:
@@ -4114,7 +4114,7 @@ class SemanticAnalyzer:
                 self.allow_fallible_type = False
             if spec == "none":
                 self.raise_error(
-                    "نوع الإرجاع 'لاشيء' غير مدعوم؛ استخدم 'فراغ' للدوال التي لا تُرجع قيمة", node,
+                    "نوع الإرجاع 'nil' غير مدعوم؛ استخدم 'void' للدوال التي لا تُرجع قيمة", node,
                     length=len(node.return_type), column=rcol,
                 )
             ret_type = spec
@@ -4147,14 +4147,14 @@ class SemanticAnalyzer:
         """خارجي "m" داله جذر(س كسر) كسر باسم "sqrt": دالة من مكتبة C بتوقيع أنواعه أنواع C."""
         name = node.name
         if self.current_func is not None:
-            self.raise_error("تصريح 'خارجي' في المستوى الأعلى من الملف فقط، لا داخل دالة", node,
-                             length=len("خارجي"))
+            self.raise_error("تصريح 'extern' في المستوى الأعلى من الملف فقط، لا داخل دالة", node,
+                             length=len("extern"))
         if not self.allow_ffi and not (self.module is not None and self.module.is_std):
             self.raise_error(
-                "تصريح 'خارجي' ممنوع بالخيار --no-ffi", node,
+                "تصريح 'extern' ممنوع بالخيار --no-ffi", node,
                 hint="الدوال الخارجية تُستدعى بلا فحص من المجمّع لما تفعله؛ استعمل وحدات المكتبة القياسية، "
                      "أو شغّل بلا --no-ffi إن كنت تثق بالبرنامج.",
-                length=len("خارجي"),
+                length=len("extern"),
             )
         scope = self.current_scope
         if scope.contains_function(name) or scope.contains_struct(name):
@@ -4187,7 +4187,7 @@ class SemanticAnalyzer:
                 lang = ("func", tuple(t for t, _ in pspecs), rspec[0])
                 entry = (lang, {"c": "fn", "params": [dict(sp, written=str(w)) for (_, sp), w in zip(pspecs, cparams)],
                                 "ret": dict(rspec[1], written=str(cret)), "type": lang})
-            if entry is None and getattr(texpr, "base", None) == "مؤشر":
+            if entry is None and getattr(texpr, "base", None) == "pointer":
                 # مؤشر[هيكل_سي] ومؤشر[عدد32]...: العنوان يمرّ كما هو (C تقرأ وتكتب بتخطيطه)
                 self.element_context += 1
                 try:
@@ -4347,17 +4347,17 @@ class SemanticAnalyzer:
                 and self.current_func["ret_type"] != UNKNOWN:
             self.raise_error(
                 f"'خاتمه_عند_خطأ' في الدالة '{self.current_func['name']}' التي لا ترجع خطأ", node,
-                length=len("خاتمه_عند_خطأ"),
+                length=len("err_closure"),
                 hint="لا تخرج هذه الدالة بخطأ أبداً؛ استعمل خاتمه، أو اجعل نوع إرجاعها !نوع.")
         if isinstance(stmt, AssignNode) and self.current_scope.lookup(stmt.var_name) is None:
             self.raise_error(
-                f"المتغير '{stmt.var_name}' غير معرّف: الإسناد في 'خاتمه' لا يعرّف متغيراً جديداً", stmt,
+                f"المتغير '{stmt.var_name}' غير معرّف: الإسناد في 'closure' لا يعرّف متغيراً جديداً", stmt,
                 hint=f"عرّفه قبلها:  {stmt.var_name} = ...   ثم  خاتمه {stmt.var_name} = ...", length=len(stmt.var_name),
             )
         if isinstance(stmt, CatchNode) and stmt.body is not None:
             # التنظيف يفشل فتُنفَّذ الكتلة؛ ولا يُخرج منها: الدالة تخرج أصلاً (0.11.0، القسم 2.4)
             for jump, word in self.jumps_in(stmt.body):
-                self.report(f"لا يُخرج من كتلة 'والا' في 'خاتمه' بـ '{word}': الدالة تخرج أصلاً", jump,
+                self.report(f"لا يُخرج من كتلة 'iferr' في 'closure' بـ '{word}': الدالة تخرج أصلاً", jump,
                             hint="الكتلة تعالج فشل التنظيف (اطبع، أو تسجيل)؛ والخروج يقع بعدها وحده.", length=len(word))
         before = set(self.assigned)
         try:
@@ -4378,13 +4378,13 @@ class SemanticAnalyzer:
                     walk(n)
                 return
             if isinstance(node, ReturnNode):
-                found.append((node, "ارجع"))
+                found.append((node, "return"))
             elif isinstance(node, BreakNode):
-                found.append((node, "توقف"))
+                found.append((node, "stop"))
             elif isinstance(node, ContinueNode):
-                found.append((node, "تجاوز"))
+                found.append((node, "skip"))
             elif isinstance(node, TryNode):
-                found.append((node, "جرّب"))
+                found.append((node, "try"))
             for value in getattr(node, "__dict__", {}).values():
                 if isinstance(value, (list, ASTNode)):
                     walk(value)
@@ -4407,7 +4407,7 @@ class SemanticAnalyzer:
                 self.analyze_value(node.value_expr)
             self.raise_error(
                 "'ارجع' لا يمكن استخدامها خارج دالة", node,
-                hint="لإنهاء البرنامج يكفي أن تنتهي الجمل؛ 'ارجع' خاصة بالدوال.", length=len("ارجع"),
+                hint="لإنهاء البرنامج يكفي أن تنتهي الجمل؛ 'return' خاصة بالدوال.", length=len("ارجع"),
             )
         ret = func["ret_type"]
         if is_fallible(ret):
@@ -4416,18 +4416,18 @@ class SemanticAnalyzer:
                 and self.refers_to_memory(node.value_expr.name)):
             self.warn(
                 f"'{node.value_expr.name}' مذكور في 'خاتمه' تُنفَّذ بعد هذا الإرجاع: قد يرجع ما حرّرته", node.value_expr,
-                hint="قيمة 'ارجع' تُحسب أولاً ثم تُنفَّذ الخاتمة. أرجع نسخة، أو اترك التحرير لمن يستدعي الدالة.",
+                hint="قيمة 'return' تُحسب أولاً ثم تُنفَّذ الخاتمة. أرجع نسخة، أو اترك التحرير لمن يستدعي الدالة.",
                 length=len(node.value_expr.name),
             )
         if node.value_expr is None:
             if ret not in ("void", UNKNOWN):
                 self.raise_error(
                     f"الدالة '{func['name']}' يجب أن تُرجع قيمة من النوع '{type_to_arabic(ret)}'", node,
-                    hint="اكتب: ارجع القيمة", length=len("ارجع"),
+                    hint="اكتب: ارجع القيمة", length=len("return"),
                 )
             node.sem_ret_type = ret
             return None
-        # النوع المتوقع للقيمة المرجعة: المصرّح به كاملاً، أو ما استُنتج من 'ارجع' سابقة في هذه النسخة
+        # النوع المتوقع للقيمة المرجعة: المصرّح به كاملاً، أو ما استُنتج من 'return' سابقة في هذه النسخة
         expected = func["node"].return_types.get(func["key"]) if isinstance(ret, tuple) and not is_optional(ret) else None
         if expected is None and isinstance(ret, tuple) and not is_optional(ret):
             expected = ret
@@ -4436,8 +4436,8 @@ class SemanticAnalyzer:
         vt = self.analyze_expected(node.value_expr, expected)
         if ret == "void":
             self.raise_error(
-                f"الدالة '{func['name']}' من نوع 'فراغ' ولا يمكنها إرجاع قيمة", node,
-                hint="غيّر نوع الإرجاع في تعريف الدالة، أو احذف القيمة بعد 'ارجع'.", length=len("ارجع"),
+                f"الدالة '{func['name']}' من نوع 'void' ولا يمكنها إرجاع قيمة", node,
+                hint="غيّر نوع الإرجاع في تعريف الدالة، أو احذف القيمة بعد 'return'.", length=len("ارجع"),
             )
         if ret == UNKNOWN or vt == UNKNOWN:
             return None
@@ -4463,7 +4463,7 @@ class SemanticAnalyzer:
             if inner not in ("void", UNKNOWN):
                 self.raise_error(
                     f"الدالة '{func['name']}' ترجع '!{type_to_arabic(inner)}': ارجع قيمة أو خطأ", node,
-                    hint="اكتب:  ارجع القيمة   أو   ارجع خطأ.اسم", length=len("ارجع"))
+                    hint="اكتب:  ارجع القيمة   أو   ارجع خطأ.اسم", length=len("return"))
             return None
         vt = self.analyze_expected(node.value_expr, inner if inner not in ("void", UNKNOWN) else None)
         if vt == "error":
@@ -4473,8 +4473,8 @@ class SemanticAnalyzer:
             return None
         if inner == "void":
             self.raise_error(
-                f"الدالة '{func['name']}' ترجع '!فراغ': ارجع وحدها أو ارجع خطأ.اسم", node.value_expr,
-                hint="احذف القيمة بعد 'ارجع'، أو غيّر نوع الإرجاع (!عدد64 مثلاً).")
+                f"الدالة '{func['name']}' ترجع '!void': ارجع وحدها أو ارجع خطأ.اسم", node.value_expr,
+                hint="احذف القيمة بعد 'return'، أو غيّر نوع الإرجاع (!عدد64 مثلاً).")
         if UNKNOWN not in (inner, vt):
             if isinstance(inner, tuple) and not is_pointer(inner) and not is_optional(inner):
                 if not spec_matches(inner, vt):
@@ -4519,7 +4519,7 @@ class SemanticAnalyzer:
         if func is not None and not is_fallible(func["ret_type"]) and func["ret_type"] != UNKNOWN:
             self.raise_error(
                 f"'جرّب' في الدالة '{func['name']}' التي لا ترجع خطأ (نوعها '{type_to_arabic(func['ret_type'])}')",
-                node, length=len("جرّب"),
+                node, length=len("try"),
                 hint=f"اجعل نوع إرجاعها '!{type_to_arabic(func['ret_type'])}' كي يمرّ الخطأ إلى مستدعيها، أو عالجه هنا "
                      "بـ والا: التعبير والا قيمة_بديلة",
             )
@@ -4527,7 +4527,7 @@ class SemanticAnalyzer:
             return UNKNOWN
         if not is_fallible(t):
             self.raise_error(f"'جرّب' على تعبير لا يفشل (نوعه '{type_to_arabic(t)}')", node, length=len("جرّب"),
-                             hint="احذف 'جرّب': جرّب للتعابير من النوع !ن وحدها.")
+                             hint="احذف 'try': جرّب للتعابير من النوع !ن وحدها.")
         self.contribute_error(self.error_source(node.expr), None, node)
         return t[1]
 
@@ -4555,11 +4555,11 @@ class SemanticAnalyzer:
         t = self.analyze(node.expr)
         if t != UNKNOWN and not is_fallible(t) and not is_optional(t):
             self.raise_error(f"'والا' بعد تعبير لا يفشل ولا يكون لاشيء (نوعه '{type_to_arabic(t)}')", node,
-                             length=len("والا"),
-                             hint="احذف 'والا' وما بعدها: والا للتعابير من النوع !ن ون؟ وحدها.")
+                             length=len("iferr"),
+                             hint="احذف 'iferr' وما بعدها: والا للتعابير من النوع !ن ون؟ وحدها.")
         node.sem_optional = is_optional(t)      # ن؟ والا بديل: القيمة أو البديل إن كانت لاشيء (القسم 14.1)
         if node.sem_optional and node.body is not None and node.name is not None:
-            self.raise_error(f"القيمة الاختيارية لا خطأ فيها يُسمّى '{node.name}'", node, length=len("والا"),
+            self.raise_error(f"القيمة الاختيارية لا خطأ فيها يُسمّى '{node.name}'", node, length=len("iferr"),
                              hint="اكتب الكتلة بلا اسم:  س والا:  ثم البديل أو القفز")
         inner = t[1] if (is_fallible(t) or is_optional(t)) else UNKNOWN
         node.sem_inner = inner
@@ -4582,7 +4582,7 @@ class SemanticAnalyzer:
             existing = self.current_scope.lookup(node.name)
             if existing is not None and existing.type not in ("error", UNKNOWN):
                 self.raise_error(f"'{node.name}' متغير من النوع '{type_to_arabic(existing.type)}': لا يحمل الخطأ",
-                                 node, hint="اختر اسماً آخر للخطأ بعد 'والا'.")
+                                 node, hint="اختر اسماً آخر للخطأ بعد 'iferr'.")
             if existing is None:
                 self.current_scope.define(node.name, Symbol(node.name, "error"))
             self.assigned.add(node.name)
@@ -4599,7 +4599,7 @@ class SemanticAnalyzer:
             self.error_bindings.pop()
         if needs_value and not self.yields_on_every_path(node.body, inner):
             self.raise_error(
-                f"كتلة 'والا' يُنتظر منها قيمة من النوع '{type_to_arabic(inner)}'", node, length=len("والا"),
+                f"كتلة 'iferr' يُنتظر منها قيمة من النوع '{type_to_arabic(inner)}'", node, length=len("iferr"),
                 hint="اجعل آخر سطر في كل مسار من الكتلة القيمة البديلة (أو ارجع أو توقف أو تجاوز). مثال:\n"
                      "    ن = حلل(نص_ما, عدد64) والا خ:\n        اطبع(\"ليس عدداً\")\n        0",
             )
@@ -4647,7 +4647,7 @@ class SemanticAnalyzer:
         return True
 
     def check_container_return(self, func, spec, vt, node):
-        """دالة معلنة بإرجاع حاوية/هيكل: نوعها الدقيق يُحدَّد من أول 'ارجع' ويجب أن يتفق الباقي معه."""
+        """دالة معلنة بإرجاع حاوية/هيكل: نوعها الدقيق يُحدَّد من أول 'return' ويجب أن يتفق الباقي معه."""
         name = func["name"]
         if is_pointer(spec) and vt == "none":
             vt = spec                   # ارجع لاشيء من دالة ترجع مؤشراً
@@ -4689,7 +4689,7 @@ class SemanticAnalyzer:
             if len(rest) == 1 and isinstance(rest[0], StringNode):
                 return
             if rest:
-                joined = FuncCallNode("دمج_نصوص", rest, line=rest[0].line, column=rest[0].column)
+                joined = FuncCallNode("concat", rest, line=rest[0].line, column=rest[0].column)
                 node.args = node.args[:1] + [joined]
                 node.arg_names = node.arg_names[:1] + [None]
             return
@@ -4724,7 +4724,7 @@ class SemanticAnalyzer:
                 hint="مرّر الوسائط بالترتيب، أو استخدم '==' إن قصدت المقارنة.",
                 length=len(node.arg_names[named]),
             )
-        if is_builtin and name in ("قائمة_من", "نسخ") and len(node.args) == 2:
+        if is_builtin and name in ("list_of", "copy") and len(node.args) == 2:
             self.mark_built_in_allocator(node.args[0])
         if is_builtin:
             if self.is_new_call(node):
@@ -4770,7 +4770,7 @@ class SemanticAnalyzer:
         self.raise_if_shadowing_definition_comes_later(name, node)
         hint = self.other_module_hint(name, callable_wanted=True) or did_you_mean(
             name, self.callable_names(),
-            extra="عرّف الدالة بـ 'داله' قبل استدعائها (يجب أن يظهر تعريفها في الملف قبل أول استدعاء).",
+            extra="عرّف الدالة بـ 'func' قبل استدعائها (يجب أن يظهر تعريفها في الملف قبل أول استدعاء).",
         )
         self.raise_error(f"الدالة أو الهيكل '{name}' غير معرّف", node, hint=hint, length=len(name))
 
@@ -4873,7 +4873,7 @@ class SemanticAnalyzer:
             arg_types = arg_types[:-1]
             count -= 1
         elif builtin.takes_allocator or (getattr(builtin, "type_args", ()) == (0,) and builtin.max_args == 3
-                                         and name in ("احجز", "حاول_احجز", "احجز_خام") and count == 2) \
+                                         and name in ("alloc", "try_alloc", "alloc_raw") and count == 2) \
                 or (builtin.special == "free" and count == 1):
             self.no_default_error(f"'{name}' بلا مخصص تحجز من الافتراضي (أو تحرر إليه)", node,
                                   hint=f"مرّر المخصص آخر الوسائط: {name}(..., م).", length=len(name))
@@ -4918,7 +4918,7 @@ class SemanticAnalyzer:
             self.fallible_misuse(arg, t)
         if t == "void":
             fname = arg.name if isinstance(arg, FuncCallNode) else None
-            what = f"الدالة '{fname}' من نوع 'فراغ' ولا تُرجع قيمة" if fname else "هذا التعبير لا يُنتج قيمة"
+            what = f"الدالة '{fname}' من نوع 'void' ولا تُرجع قيمة" if fname else "هذا التعبير لا يُنتج قيمة"
             self.raise_error(
                 f"الوسيط رقم {position} لـ '{call.name}' لا يمكن طباعته: {what}",
                 arg,
@@ -5367,8 +5367,8 @@ class SemanticAnalyzer:
             fields = self.current_scope.lookup_struct(t[1])
             if fields is None:
                 return f"الهيكل '{t[1]}' غير معروف"
-            need = {"==": "قابل_للمساواة", "<": "قابل_للمقارنة",
-                    "تجزئة": "قابل_للتجزئة", "نص": "قابل_للطباعة"}.get(m_name)
+            need = {"==": "Equatable", "<": "Comparable",
+                    "hash": "Hashable", "str": "Printable"}.get(m_name)
             if need is None:
                 return f"لا اشتقاق لـ'{m_name}'"
             for field in fields["fields"]:
@@ -5380,9 +5380,9 @@ class SemanticAnalyzer:
             return None
         if lang_types.is_enum(t):
             # التعداد الموسوم: == يُشتق بالوسم ثم الحمولة (0.17.0)؛ وبلا حمولة بالوسم وحده
-            if m_name in ("==", "نص"):
+            if m_name in ("==", "str"):
                 return None
-            if m_name == "تجزئة":
+            if m_name == "hash":
                 return None
             return f"لا اشتقاق لـ'{m_name}' للتعداد"
         return f"'{type_to_arabic(t)}' لا يُشتق له"

@@ -105,7 +105,7 @@ def main():
             print(f'  المجلد ليس في PATH. أضفه:   setx PATH "%PATH%;{bin_dir}"')
         else:
             print(f'  المجلد ليس في PATH. أضف إلى ملف إعداد صدفتك:   export PATH="{bin_dir}:$PATH"')
-    print("  جرّب:  meem --version")
+    print("  try:  meem --version")
 
 
 if __name__ == "__main__":

@@ -3,8 +3,8 @@
 مولّد كود LLVM IR والمنفّذ (JIT).
 
 ملاحظات التصميم:
-  * "عدد" = i64، "كسر" = double، "منطقي" = i1، "رمز" = i32 (نقطة ترميز Unicode)،
-    "نص" = i8*.
+  * "عدد" = i64، "كسر" = double، "bool" = i1، "char" = i32 (نقطة ترميز Unicode)،
+    "str" = i8*.
   * المصفوفة والهيكل قيم "بالعنوان": تُمثَّل أثناء التوليد بمؤشر إلى
     الكتلة المركّبة، وتُنسخ عند الإسناد.
   * القائمة والقاموس قيم "مرجعية": الرأس على الكومة والمتغير يحمل مؤشراً إليه؛
@@ -68,7 +68,7 @@ BUILD_BLOCK_THRESHOLD = 25000
 
 # الشجرة المنوَّعة: المحلل الدلالي يعلّق على الشجرة كل نوع يُقرَّر (sem_type للتعبير، sem_var_type
 # للمتغير بعد الإسناد، sem_item_type لمتغير الحلقة، sem_instance لنسخة الدالة المستدعاة،
-# sem_ret_type عند 'ارجع')، والمولّد يقرؤها ولا يقرر نوعاً بنفسه. ما يرجعه المولّد مع كل قيمة
+# sem_ret_type عند 'return')، والمولّد يقرؤها ولا يقرر نوعاً بنفسه. ما يرجعه المولّد مع كل قيمة
 # هو نوع المعاملات الذي اختار به التعليمة.
 # وضع الظل: إن ضُبط هذا المتغير بمسار ملف، يقارن المولّد نوع كل قيمة ولّدها بتعليق المحلل على
 # عقدتها ويكتب الاختلافات في الملف، دون أي تغيير في الكود المولَّد. تضبطه الاختبارات.
@@ -741,11 +741,11 @@ class CodeGenerator:
     # اسم، وسيطاً مباشراً لمستهلك لا يحتفظ بقيمته (يقرؤها أو ينسخها)، يُعاد إلى الافتراضي حين ينتهي المستهلك.
     # المستهلكون: هذه المدمجات (لا نص: نص(نص) يرجع وسيطه؛ ولا جزء ولا قص_الفراغات: عرض؛ ولا نسخ: تشارك النصوص؛ ولا اضف
     # ولا ادرج: تخزّن)، والمقارنات، وأجزاء سلسلة '+'، ومفتاح القاموس، وما يُكرَّر عليه بـ لكل.
-    TEMP_CONSUMERS = frozenset({"اطبع", "طول", "يحوي", "بحث", "يبدأ_بـ", "ينتهي_بـ", "حلل", "يوجد", "احذف", "قص",
-                                "استبدال", "حروف_كبيرة", "حروف_صغيرة", "تقسيم", "دمج", "دمج_نصوص"})
+    TEMP_CONSUMERS = frozenset({"print", "len", "contains", "find", "starts_with", "ends_with", "parse", "has", "remove", "substr",
+                                "replace", "upper", "lower", "split", "join", "concat"})
     # مدمجات تبني نصاً جديداً من الافتراضي (نص: لغير النص)، وحاويات جديدة: تقسيم أجزاؤها نسخ (تُعاد معها)، والبقية سطحية
-    TEMP_STR_BUILDERS = frozenset({"نص", "قص", "استبدال", "حروف_كبيرة", "حروف_صغيرة", "دمج", "دمج_نصوص"})
-    TEMP_LIST_BUILDERS = {"تقسيم": "deep_str", "قيم": "shallow", "نسخ": "shallow"}
+    TEMP_STR_BUILDERS = frozenset({"str", "substr", "replace", "upper", "lower", "join", "concat"})
+    TEMP_LIST_BUILDERS = {"split": "deep_str", "values": "shallow", "copy": "shallow"}
 
     def temp_kind(self, node):
         """
@@ -773,10 +773,10 @@ class CodeGenerator:
             return None
         name = builtin.names[0]
         if name in self.TEMP_STR_BUILDERS:
-            if name == "نص" and getattr(node.args[0], "sem_type", None) == "str":
+            if name == "str" and getattr(node.args[0], "sem_type", None) == "str":
                 return None
             return "str"
-        if name == "مفاتيح":
+        if name == "keys":
             # المفاتيح النصية نسخ (مقيس: design-memory-visibility القسم 2) فتُعاد مع القائمة
             t = getattr(node.args[0], "sem_type", None)
             if not (isinstance(t, tuple) and t[0] == "dict"):
@@ -784,9 +784,9 @@ class CodeGenerator:
             return "deep_str" if t[1] == "str" else "shallow"
         if name in self.TEMP_LIST_BUILDERS:
             t = getattr(node, "sem_type", None)
-            if name == "نسخ" and t == "str":
+            if name == "copy" and t == "str":
                 return "str"
-            if name == "نسخ" and not (isinstance(t, tuple) and t[0] in ("list", "dict")):
+            if name == "copy" and not (isinstance(t, tuple) and t[0] in ("list", "dict")):
                 return None
             return self.TEMP_LIST_BUILDERS[name]
         return None
@@ -1263,7 +1263,7 @@ class CodeGenerator:
         return gvar
 
     def has_assign_target(self, name):
-        """هل الإسناد إلى هذا الاسم يعدّل متغيراً موجوداً؟ (داخل الدوال: المحلي أو المصرّح بـ 'عام' فقط)"""
+        """هل الإسناد إلى هذا الاسم يعدّل متغيراً موجوداً؟ (داخل الدوال: المحلي أو المصرّح بـ 'global' فقط)"""
         if self.in_function:
             return self.symbol_table.contains_locally(name)
         return self.symbol_table.contains(name)
@@ -1465,8 +1465,8 @@ class CodeGenerator:
     # ===================================================================
 
     def get_bool_str_ptr(self, bool_val):
-        t_ptr = self.string_pool.get_global_string_ptr(self.builder, "صواب")
-        f_ptr = self.string_pool.get_global_string_ptr(self.builder, "خطاء")
+        t_ptr = self.string_pool.get_global_string_ptr(self.builder, "true")
+        f_ptr = self.string_pool.get_global_string_ptr(self.builder, "false")
         return self.builder.select(bool_val, t_ptr, f_ptr)
 
     def str_literal(self, text):
@@ -1531,11 +1531,11 @@ class CodeGenerator:
         """
         self.check_str_live(val, None)
         b = self.builder
-        none_text = self.string_pool.get_global_string_ptr(b, "لاشيء")
+        none_text = self.string_pool.get_global_string_ptr(b, "nil")
         data = b.extract_value(val, 0)
         missing = b.icmp_unsigned("==", data, ir.Constant(I8P, None))
         return (b.select(missing, none_text, data),
-                b.select(missing, I64(len("لاشيء".encode("utf-8"))), b.extract_value(val, 1)))
+                b.select(missing, I64(len("nil".encode("utf-8"))), b.extract_value(val, 1)))
 
     def text_pieces(self, parts, node):
         """
@@ -1560,7 +1560,7 @@ class CodeGenerator:
             elif vtype in ("float", "f32", "bool", "char", "none"):
                 text = (self.float_text(val, vtype) if vtype in ("float", "f32") else self.get_bool_str_ptr(val) if vtype == "bool"
                         else self.get_char_str_ptr(val) if vtype == "char"
-                        else self.string_pool.get_global_string_ptr(b, "لاشيء"))
+                        else self.string_pool.get_global_string_ptr(b, "nil"))
                 pieces.append((text, b.call(strlen, [text])))
             elif vtype == "error":
                 from . import error_context
@@ -1721,7 +1721,7 @@ class CodeGenerator:
         مؤقت لا يُحرَّر (منذ 0.7.0 لا عدّ يعيده).
         """
         if (isinstance(part, FuncCallNode) and len(part.args) == 1 and part.qualifier is None
-                and resolve_builtin(part.name, self.symbol_table) is BUILTINS.get("نص")
+                and resolve_builtin(part.name, self.symbol_table) is BUILTINS.get("str")
                 and getattr(part.args[0], "sem_type", None) in ("int", "float", "bool", "char", "none")):
             return self.eval_expr(part.args[0])
         return self.eval_expr(part)
@@ -1874,7 +1874,7 @@ class CodeGenerator:
         يحوّل نصاً إلى عدد/كسر وقت التشغيل: قيمة !عدد أو !كسر (docs/errors-design.md): خطأ.صيغة_خاطئة لنص ليس رقماً،
         وخطأ.خارج_المدى لرقم لا يتسع. النص لاشيء خطأ برمجة: خطأ تشغيل.
         """
-        invalid, out_of_range = I32(lang_types.error_code("صيغة_خاطئة")), I32(lang_types.error_code("خارج_المدى"))
+        invalid, out_of_range = I32(lang_types.error_code("InvalidFormat")), I32(lang_types.error_code("OutOfRange"))
         text, size = self.require_str(str_val, node)
         b = self.builder
         # الأرقام الهندية (٠–٩) تُقبل كالغربية؛ رسائل الخطأ تعرض النص كما كتبه صاحبه. الناتج نص C منتهٍ بصفر:
@@ -1940,7 +1940,7 @@ class CodeGenerator:
                 hint="المفاتيح المدعومة: نص، والأعداد الصحيحة بأحجامها (عدد64، طبيعي8...)، ورمز، ومنطقي، وتعداد.",
             )
         if val_t == "void":
-            raise self.error("لا يمكن تخزين قيمة من النوع 'فراغ' في قاموس", node)
+            raise self.error("لا يمكن تخزين قيمة من النوع 'void' في قاموس", node)
 
         cache_key = (key_t, val_t)
         if cache_key in self.dict_helpers:
@@ -2328,7 +2328,7 @@ class CodeGenerator:
             if not ret.get("nullable"):
                 self.emit_runtime_error_if(
                     is_null, node,
-                    f"الدالة الخارجية '{fnode.name}' أرجعت NULL، والنوع 'نص' لا يكون لاشيء: صرّح بإرجاعها 'نص؟'")
+                    f"الدالة الخارجية '{fnode.name}' أرجعت NULL، والنوع 'str' لا يكون لاشيء: صرّح بإرجاعها 'نص؟'")
                 b = self.builder
                 is_null = b.icmp_unsigned("==", result, ir.Constant(I8P, None))
             copy_bb = self.current_func.append_basic_block("ffi_copy")
@@ -2362,7 +2362,7 @@ class CodeGenerator:
             def fail(message, hint):
                 return CompilerError(
                     message, fnode.line, fnode.column, source, kind=PHASE_CODEGEN, hint=hint,
-                    length=len("خارجي"), file=file_label,
+                    length=len("extern"), file=file_label,
                 )
             if library and library not in loaded:
                 last_error = "لم يجدها النظام بهذا الاسم"
@@ -2399,7 +2399,7 @@ class CodeGenerator:
                 where = f"المكتبة '{library}' ولا في مكتبة C" if library else "مكتبة C"
                 raise fail(
                     f"الرمز '{c_name}' غير موجود في {where} (تصريح الدالة الخارجية '{fnode.name}')",
-                    "تأكد من اسم الدالة في C بعد 'باسم'، ومن اسم المكتبة بعد 'خارجي'.",
+                    "تأكد من اسم الدالة في C بعد 'as'، ومن اسم المكتبة بعد 'extern'.",
                 )
 
     def compile_and_call_function(self, func_name, arg_vals, arg_types, ret_type_info, node=None):
@@ -2797,7 +2797,7 @@ class CodeGenerator:
                     self.builder.store(ir.Constant(llvm_ret_type, None), frame.ret_slot)
                     self.builder.branch(frame.exit_bb)
                 else:
-                    # مسار وصل نهاية الدالة دون 'ارجع': خطأ تشغيل بدل إرجاع قيمة صفرية/مؤشر فارغ
+                    # مسار وصل نهاية الدالة دون 'return': خطأ تشغيل بدل إرجاع قيمة صفرية/مؤشر فارغ
                     self.emit_runtime_error(
                         func_def_node,
                         f"انتهت الدالة '{func_name}' دون إرجاع قيمة من النوع "
@@ -3397,7 +3397,7 @@ class CodeGenerator:
         return self.builder.ptrtoint(self.builder.load(self.builder.gep(header, [I32(0), I32(field)])), I64)
 
     def eval_string_index(self, str_val, idx_val, idx_type, node):
-        """نص[ف]: الحرف رقم ف (بعدد الأحرف لا البايتات) كقيمة 'رمز' في موضع مؤقت."""
+        """نص[ف]: الحرف رقم ف (بعدد الأحرف لا البايتات) كقيمة 'char' في موضع مؤقت."""
         if idx_type != "int":
             raise self.error(f"فهرس النص يجب أن يكون عدداً صحيحاً لا '{type_to_arabic(idx_type)}'", node)
         text, size = self.require_str(str_val, node)
@@ -3412,7 +3412,7 @@ class CodeGenerator:
 
     def eval_logical(self, node):
         """'و' / 'او' بتقييم مختصر: الطرف الأيمن لا يُقيَّم إن حسم الأيسر النتيجة."""
-        is_and = node.op == "و"
+        is_and = node.op == "and"
 
         def operand(expr):
             val, vtype = self.eval_expr(expr)
@@ -3589,7 +3589,7 @@ class CodeGenerator:
                     inside = b.or_(inside, b.icmp_signed("==", val, I64(value)))
                 outside = b.not_(inside)
             result_t = ("fallible", ("enum", name))
-            code = b.select(outside, I32(lang_types.error_code("خارج_المدى")), I32(0))
+            code = b.select(outside, I32(lang_types.error_code("OutOfRange")), I32(0))
             result = b.insert_value(ir.Constant(get_llvm_type(result_t), None), code, 0)
             member = b.trunc(b.select(outside, I64(values[0]), val), get_llvm_type(("enum", name)))
             return b.insert_value(result, member, 1), result_t
@@ -3607,7 +3607,7 @@ class CodeGenerator:
             constant = getattr(node, "sem_allocator_const", None)
             if constant is not None:
                 runtime = self.allocators()
-                return (runtime.default_value() if constant == "الافتراضي" else runtime.system_value()), "allocator"
+                return (runtime.default_value() if constant == "default" else runtime.system_value()), "allocator"
             function = getattr(node, "sem_function", None)
             if function is not None:
                 # اسم دالة بلا أقواس: مؤشر إلى نسختها بأنواع معاملاتها المعلنة
@@ -3748,7 +3748,7 @@ class CodeGenerator:
             )
 
         elif isinstance(node, BinaryOpNode):
-            if node.op in ("و", "او"):
+            if node.op in ("and", "or"):
                 return self.eval_logical(node)
             parts = self.concat_parts(node)
             if parts is not None and all(isinstance(p, StringNode) for p in parts):
@@ -4016,7 +4016,7 @@ class CodeGenerator:
             self.emit_print_value(self.opt_value(val, val_type), val_type[1], newline=False)
             self.builder.branch(end_bb)
             b.position_at_end(none_bb)
-            pfmt("لاشيء")
+            pfmt("nil")
             b.branch(end_bb)
             b.position_at_end(end_bb)
             if newline:
@@ -4034,13 +4034,13 @@ class CodeGenerator:
         elif val_type == "char":
             pfmt(f"%s{nl}", self.get_char_str_ptr(val))
         elif val_type == "none":
-            pfmt(f"لاشيء{nl}")
+            pfmt(f"nil{nl}")
         elif val_type == "void":
             raise self.error("لا يمكن طباعة قيمة من النوع 'فراغ'", hint="الدالة المستدعاة لا تُرجع قيمة.")
         elif val_type == "allocator":
-            pfmt(f"<مخصص>{nl}")
+            pfmt(f"<allocator>{nl}")
         elif isinstance(val_type, tuple) and val_type[0] == "func":
-            pfmt(f"%s{nl}", pool.get_global_string_ptr(b, "<داله>"))
+            pfmt(f"%s{nl}", pool.get_global_string_ptr(b, "<func>"))
         elif val_type == "error":
             from . import error_context
             text, length = error_context.runtime(self).format(val)       # الخطأ كله: الاسم والرسالة والسبب (0.11.0)
@@ -4055,8 +4055,8 @@ class CodeGenerator:
         elif is_pointer(val_type) or val_type == "rawptr":
             # العنوان لا يُطبع (غير حتمي) والطباعة لا تتبع المؤشر: نص ثابت
             is_null = b.icmp_unsigned("==", val, ir.Constant(val.type, None))
-            text = b.select(is_null, pool.get_global_string_ptr(b, "لاشيء"),
-                            pool.get_global_string_ptr(b, "<مؤشر خام>" if val_type == "rawptr" else "<مؤشر>"))
+            text = b.select(is_null, pool.get_global_string_ptr(b, "nil"),
+                            pool.get_global_string_ptr(b, "<مؤشر خام>" if val_type == "rawptr" else "<pointer>"))
             pfmt(f"%s{nl}", text)
         elif isinstance(val_type, tuple):
             kind = val_type[0]
@@ -4342,7 +4342,7 @@ class CodeGenerator:
                 self.shadow_compare(node, "sem_ret_type", self.current_ret_type, "ret_mismatch")
             if node.value_expr is not None:
                 if self.current_ret_type == "void":
-                    raise self.error("الدالة من نوع 'فراغ' ولا يمكنها إرجاع قيمة", node)
+                    raise self.error("الدالة من نوع 'void' ولا يمكنها إرجاع قيمة", node)
                 val, vtype = self.eval_expr(node.value_expr)
                 val = self.coerce(val, vtype, self.current_ret_type, node)
                 self.store_typed(val, self.current_ret_type, self.frame.ret_slot)
@@ -4916,7 +4916,7 @@ class CodeGenerator:
             val, vtype = self.eval_expr(arg)
             if vtype != "int":
                 raise self.error(
-                    f"حدود 'مدى' يجب أن تكون أعداداً صحيحة لكن وُجد النوع '{type_to_arabic(vtype)}'", arg,
+                    f"حدود 'range' يجب أن تكون أعداداً صحيحة لكن وُجد النوع '{type_to_arabic(vtype)}'", arg,
                 )
             bounds.append(val)
         step_val = None
@@ -4928,7 +4928,7 @@ class CodeGenerator:
             start_val, end_val, step_val = bounds
             self.emit_runtime_error_if(
                 self.builder.icmp_signed("==", step_val, I64(0)), call.args[2],
-                "خطوة 'مدى' لا يمكن أن تكون صفراً",
+                "خطوة 'range' لا يمكن أن تكون صفراً",
             )
         else:
             raise self.error("'مدى' تتطلب من وسيط واحد إلى ثلاثة وسطاء", call, length=len(call.name))

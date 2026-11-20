@@ -161,7 +161,7 @@ OPTIONS = (
      "description": "عدم تفريغ المخرجات عند كل سطر حين تُوجَّه إلى ملف أو أنبوب"},
     {"name": "--debug", "value": None, "scope": "run", "since": None,
      "description": "تنقيح: كاشف الذاكرة (منذ 0.10.0، وهو ما يلزم لـ build)، والتفاصيل الكاملة عند خطأ داخلي في المجمّع"},
-    {"name": "--", "value": "وسائط...", "scope": "run", "since": "0.5.1",
+    {"name": "--", "value": "args...", "scope": "run", "since": "0.5.1",
      "description": "ما بعده وسائط للبرنامج نفسه (نظام.وسائط)، لا خيارات للمجمّع"},
     {"name": "-o", "value": "ناتج", "scope": "build", "since": "0.5.0", "description": "اسم الملف الناتج"},
     {"name": "-O", "value": None, "scope": "build", "since": "0.5.2",

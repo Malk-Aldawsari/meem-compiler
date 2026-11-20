@@ -16,22 +16,22 @@
 """
 
 ARABIC_TYPES = {
-    "نص": "str",
-    "رمز": "char",
+    "str": "str",
+    "char": "char",
     # الأعداد بأحجامها (0.12.0، docs/design-numerics.md القسم 2): «عدد64» و«كسر64» هما int و float الداخليان
-    "عدد8": "i8", "عدد16": "i16", "عدد32": "i32", "عدد64": "int",
-    "طبيعي8": "u8", "طبيعي16": "u16", "طبيعي32": "u32", "طبيعي64": "u64",
-    "كسر32": "f32", "كسر64": "float",
-    "منطقي": "bool",
-    "فراغ": "void",
-    "لاشيء": "none",
-    "قاموس": "dict",
-    "قائمة": "list",
-    "مصفوفة": "array",
-    "مؤشر": "ptr",
-    "مؤشر_خام": "rawptr",
-    "مخصص": "allocator",        # 0.7.0: مقبض مخصص (allocators.py)
-    "شريحة": "slice",
+    "i8": "i8", "i16": "i16", "i32": "i32", "i64": "int",
+    "u8": "u8", "u16": "u16", "u32": "u32", "u64": "u64",
+    "f32": "f32", "f64": "float",
+    "bool": "bool",
+    "void": "void",
+    "nil": "none",
+    "map": "dict",
+    "list": "list",
+    "array": "array",
+    "pointer": "ptr",
+    "raw_pointer": "rawptr",
+    "allocator": "allocator",        # 0.7.0: مقبض مخصص (allocators.py)
+    "slice": "slice",
     "خطأ": "error",             # بعد 0.7.0: قيمة خطأ (docs/errors-design.md)
 }
 
@@ -45,9 +45,9 @@ NUMERIC_INFO = {
 INTEGER_TYPES = tuple(t for t, (_b, _s, is_float) in NUMERIC_INFO.items() if not is_float)
 FLOAT_TYPES = ("f32", "float")
 # «بايت» اسم آخر لـ «طبيعي8» تماماً (قرار المالك، design-numerics القسم 0ب، س3)
-TYPE_ALIASES = {"بايت": "طبيعي8"}
+TYPE_ALIASES = {"byte": "u8"}
 # الأسماء التي أُزيلت في 0.12.0 ← ما يُكتب بدلها (E0456)
-REMOVED_TYPE_NAMES = {"عدد": "عدد64", "كسر": "كسر64", "حجم": "طبيعي64"}
+REMOVED_TYPE_NAMES = {"عدد": "i64", "كسر": "f64", "حجم": "u64"}
 
 # نص_سي: اسم آخر لـ مؤشر[طبيعي8] (char * في C): بايتات منتهية بصفر بلا طول. يُبنى بـ نص_سي(ن[, م]) ويُقرأ بـ من_نص_سي
 C_STRING = ("ptr", "u8")
@@ -114,16 +114,16 @@ def is_slice(t):
 # (design-numerics القسم 3هـ): «عدد32» في التوقيع قيمة عدد32 بلا فحص عند النداء، و«حجم» أُزيل (طبيعي64).
 # الاسم -> (نوع اللغة، وصف نوع C)
 EXTERN_TYPES = {
-    "منطقي": ("bool", {"c": "bool"}),
-    "رمز": ("char", {"c": "char32"}),
-    "نص": ("str", {"c": "str"}),
-    "نص؟": (("opt", "str"), {"c": "str", "nullable": True}),     # منذ 0.11.0 (كان نص_او_لاشيء للمعاملات وحدها)
-    "نص_مملوك": ("str", {"c": "str", "owned": True}),
-    "مؤشر_خام": ("rawptr", {"c": "rawptr"}),
-    "نص_سي": (C_STRING, {"c": "ptr", "type": C_STRING}),
-    "فراغ": ("void", {"c": "void"}),
+    "bool": ("bool", {"c": "bool"}),
+    "char": ("char", {"c": "char32"}),
+    "str": ("str", {"c": "str"}),
+    "str؟": (("opt", "str"), {"c": "str", "nullable": True}),     # منذ 0.11.0 (كان نص_او_لاشيء للمعاملات وحدها)
+    "owned_str": ("str", {"c": "str", "owned": True}),
+    "raw_pointer": ("rawptr", {"c": "rawptr"}),
+    "c_str": (C_STRING, {"c": "ptr", "type": C_STRING}),
+    "void": ("void", {"c": "void"}),
 }
-C_NUMERIC_NAMES = {"i8": "int8_t", "i16": "int16_t", "i32": "int32_t (int)", "int": "int64_t (long في لينكس x86-64 وحده؛ long في ويندوز 4 بايتات: عدد32)",
+C_NUMERIC_NAMES = {"i8": "int8_t", "i16": "int16_t", "i32": "int32_t (int)", "int": "int64_t (long في لينكس x86-64 وحده؛ long في ويندوز 4 بايتات: i32)",
                    "u8": "uint8_t", "u16": "uint16_t", "u32": "uint32_t", "u64": "uint64_t (size_t)",
                    "f32": "float", "float": "double"}
 for _name, _internal in ARABIC_TYPES.items():
@@ -132,15 +132,15 @@ for _name, _internal in ARABIC_TYPES.items():
         EXTERN_TYPES[_name] = (_internal,
                                {"c": ("double" if _bits == 64 else "float") if _is_float else "int", "bits": _bits,
                                 "signed": _signed})
-EXTERN_TYPES["بايت"] = EXTERN_TYPES["طبيعي8"]
+EXTERN_TYPES["byte"] = EXTERN_TYPES["u8"]
 EXTERN_C_NAMES = {
-    "منطقي": "bool", "رمز": "uint32_t (نقطة ترميز)",
-    "نص": "const char * (UTF-8، يُنسخ عند الإرجاع؛ لا يكون NULL)", "نص؟": "const char * يقبل NULL (لاشيء)",
-    "نص_مملوك": "char * يُنسخ ثم يُحرَّر بـ free (إرجاع)", "مؤشر_خام": "void *", "نص_سي": "char * منتهٍ بصفر، يمرّ كما هو (لا نسخ)", "فراغ": "void (إرجاع)",
+    "bool": "bool", "char": "uint32_t (نقطة ترميز)",
+    "str": "const char * (UTF-8، يُنسخ عند الإرجاع؛ لا يكون NULL)", "str؟": "const char * يقبل NULL (nil)",
+    "owned_str": "char * يُنسخ ثم يُحرَّر بـ free (إرجاع)", "raw_pointer": "void *", "c_str": "char * منتهٍ بصفر، يمرّ كما هو (لا copy)", "void": "void (إرجاع)",
 }
 EXTERN_C_NAMES.update({name: C_NUMERIC_NAMES[internal] for name, internal in ARABIC_TYPES.items()
                        if internal in NUMERIC_INFO})
-EXTERN_C_NAMES["بايت"] = C_NUMERIC_NAMES["u8"]
+EXTERN_C_NAMES["byte"] = C_NUMERIC_NAMES["u8"]
 
 INTERNAL_TO_ARABIC = {v: k for k, v in ARABIC_TYPES.items()}
 NUMERIC_TYPE_NAMES.update({name: internal for name, internal in ARABIC_TYPES.items() if internal in NUMERIC_INFO})
@@ -148,8 +148,8 @@ NUMERIC_TYPE_NAMES.update({alias: ARABIC_TYPES[target] for alias, target in TYPE
 
 # مجموعة الأخطاء القياسية (docs/errors-design.md، القسم 3): رقم الخطأ موضعه فيها + 1 (0 النجاح). أخطاء البرنامج
 # (اخطاء:) تُرقَّم بعدها؛ يملأ ERROR_NAMES المحلل الدلالي لكل ترجمة، ويقرؤه المولّد لطباعة الاسم.
-STANDARD_ERRORS = ("غير_موجود", "ممنوع", "موجود", "ليس_ملفا", "ليس_مجلدا", "ليس_نصا", "كبير_جدا", "صيغة_خاطئة",
-                   "خارج_المدى", "لا_ذاكرة", "فشل_النظام")
+STANDARD_ERRORS = ("NotFound", "PermissionDenied", "AlreadyExists", "NotAFile", "NotADirectory", "NotText", "TooLarge", "InvalidFormat",
+                   "OutOfRange", "OutOfMemory", "SystemFailure")
 ERROR_NAMES = list(STANDARD_ERRORS)
 
 
@@ -171,8 +171,8 @@ TRAIT_IMPLS = {}
 
 # السمات القياسية (design-generics 5.3 و16.7): تعريفها يُسجّله المحلل، وتحقيق الأنواع المدمجة لها
 # يعلنه المجمّع. «عددي» للأعداد العشرة وحدها: لا يحققه المبرمج (16.7).
-STANDARD_TRAITS = ("قابل_للمساواة", "قابل_للمقارنة", "قابل_للتجزئة", "قابل_للطباعة", "عددي")
-BUILTIN_ONLY_TRAITS = ("عددي",)
+STANDARD_TRAITS = ("Equatable", "Comparable", "Hashable", "Printable", "Numeric")
+BUILTIN_ONLY_TRAITS = ("Numeric",)
 
 
 def builtin_trait_impls():
@@ -184,14 +184,14 @@ def builtin_trait_impls():
 
     for t in NUMERIC_INFO:
         # الأعداد كلها تُقارن وتُساوى وتُطبع وتصلح للحساب؛ والصحيحة وحدها تُجزَّأ (الكسور مفاتيح رديئة)
-        add(t, "قابل_للمساواة", "قابل_للمقارنة", "قابل_للطباعة", "عددي")
+        add(t, "Equatable", "Comparable", "Printable", "Numeric")
         if not NUMERIC_INFO[t][2]:
-            add(t, "قابل_للتجزئة")
+            add(t, "Hashable")
     for t in ("str", "char", "bool"):
-        add(t, "قابل_للمساواة", "قابل_للتجزئة", "قابل_للطباعة")
+        add(t, "Equatable", "Hashable", "Printable")
     for t in ("str", "char"):
-        add(t, "قابل_للمقارنة")       # النص والرمز يُرتَّبان معجمياً
-    add("bool", "قابل_للمقارنة")       # خطاء < صواب
+        add(t, "Comparable")       # النص والرمز يُرتَّبان معجمياً
+    add("bool", "Comparable")       # خطاء < صواب
     return impls
 
 
@@ -269,21 +269,21 @@ DICT_KEY_TYPES = INTEGER_TYPES + ("str", "char", "bool")
 def is_dict_key(t):
     """
     أنواع مفاتيح القاموس: نص، عدد، رمز، منطقي، وعضو تعداد؛ ومنذ 0.17.0 كل نوع يحقق
-    'قابل_للتجزئة' (design-generics 5.7) — هيكل المبرمج بتجزئته ومساواته المكتوبتين أو المشتقتين.
+    'Hashable' (design-generics 5.7) — هيكل المبرمج بتجزئته ومساواته المكتوبتين أو المشتقتين.
     """
     if t in DICT_KEY_TYPES or (isinstance(t, tuple) and t[0] == "enum"):
         return True
-    return implements(t, "قابل_للتجزئة")
+    return implements(t, "Hashable")
 CONTAINER_KINDS = ("array", "list", "dict")
 
 # أسماء أنواع شائعة قد يكتبها المستخدم بدل أسماء اللغة
 TYPE_SYNONYMS = {
-    "رقم": "عدد64", "صحيح": "عدد64", "int": "عدد64", "integer": "عدد64", "long": "عدد64",
-    "عشري": "كسر64", "float": "كسر32", "double": "كسر64", "byte": "بايت", "size_t": "طبيعي64",
-    "نصي": "نص", "سلسلة": "نص", "string": "نص", "str": "نص",
-    "حرف": "رمز", "char": "رمز",
-    "bool": "منطقي", "boolean": "منطقي", "بولي": "منطقي",
-    "list": "قائمة", "قائمه": "قائمة", "dict": "قاموس", "void": "فراغ",
+    "رقم": "i64", "randint": "i64", "int": "i64", "integer": "i64", "long": "i64",
+    "عشري": "f64", "float": "f32", "double": "f64", "byte": "byte", "size_t": "u64",
+    "نصي": "str", "سلسلة": "str", "string": "str", "str": "str",
+    "حرف": "char", "char": "char",
+    "bool": "bool", "boolean": "bool", "بولي": "bool",
+    "list": "list", "قائمه": "list", "dict": "map", "void": "void",
 }
 
 # الأنواع التي يفرضها مولّد الكود عند ذكرها صراحةً (المركّبة تأخذ نوع القيمة الفعلي)
@@ -308,17 +308,17 @@ def type_to_arabic(t):
         if t[0] == "struct":
             if t[1] in TUPLES:
                 return t[1]                 # الصف باسمه المكتوب (0.14.0)
-            return f"هيكل {struct_display(t[1])}"
+            return f"struct {struct_display(t[1])}"
         if t[0] == "array":
-            return f"مصفوفة[{type_to_arabic(t[1])}، الحجم {t[2]}]"
+            return f"array[{type_to_arabic(t[1])}، الحجم {t[2]}]"
         if t[0] == "list":
-            return f"قائمة[{type_to_arabic(t[1])}]"
+            return f"list[{type_to_arabic(t[1])}]"
         if t[0] == "dict":
-            return f"قاموس[{type_to_arabic(t[1])}, {type_to_arabic(t[2])}]"
+            return f"map[{type_to_arabic(t[1])}, {type_to_arabic(t[2])}]"
         if t[0] == "ptr":
-            return f"مؤشر[{type_to_arabic(t[1])}]"
+            return f"pointer[{type_to_arabic(t[1])}]"
         if t[0] == "slice":
-            return f"شريحة[{type_to_arabic(t[1])}]"
+            return f"slice[{type_to_arabic(t[1])}]"
         if t[0] == "func":
             return f"داله({', '.join(type_to_arabic(p) for p in t[1])}) {type_to_arabic(t[2])}"
         if t[0] == "fallible":
@@ -330,7 +330,7 @@ def type_to_arabic(t):
             return t[1]
         if t[0] == "kind":
             if t[1] == "struct":
-                return f"هيكل {struct_display(t[2])}"
+                return f"struct {struct_display(t[2])}"
             return INTERNAL_TO_ARABIC.get(t[1], t[1])
         if t[0] == "param":
             return t[1]  # معامل النوع باسمه

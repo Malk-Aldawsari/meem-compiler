@@ -187,7 +187,7 @@ class _ReserveBase(Builtin):
                 context.append_value(errval, wanted, "int", node)
                 context.append_text(errval, " عنصراً")
 
-            code = context.on_failure(b.select(failed, I32(error_code("لا_ذاكرة")), I32(0)), fill)
+            code = context.on_failure(b.select(failed, I32(error_code("OutOfMemory")), I32(0)), fill)
             b = cg.builder
             result = b.insert_value(ir.Constant(get_llvm_type(result_t), None), code, 0)
             return b.insert_value(result, piece, 1), result_t
@@ -196,7 +196,7 @@ class _ReserveBase(Builtin):
 
 @register
 class Reserve(_ReserveBase):
-    names = ("احجز",)
+    names = ("alloc",)
     usage = "احجز(نوع, عدد[, المخصص])"
     summary = ("يحجز كتلة من عناصر متجاورة مصفَّرة ويرجع شريحة عليها (فهرستها بفحص حدود)؛ من المخصص إن مُرّر وإلا "
                "من الافتراضي، وتُحرَّر بـ حرر(الشريحة[, المخصص])")
@@ -205,8 +205,8 @@ class Reserve(_ReserveBase):
 
 @register
 class TryReserve(_ReserveBase):
-    error_set = ("لا_ذاكرة",)
-    names = ("حاول_احجز",)
+    error_set = ("OutOfMemory",)
+    names = ("try_alloc",)
     usage = "حاول_احجز(نوع, عدد[, المخصص])"
     summary = "مثل احجز، لكنه يرجع !شريحة: خطأ.لا_ذاكرة إن تعذّر الحجز بدل خطأ التشغيل"
     returns_label = "!شريحة[النوع]"
@@ -215,7 +215,7 @@ class TryReserve(_ReserveBase):
 
 @register
 class RawReserve(_ReserveBase):
-    names = ("احجز_خام",)
+    names = ("alloc_raw",)
     usage = "احجز_خام(نوع, عدد[, المخصص])"
     summary = ("يحجز كتلة ويرجع مؤشراً إلى أولها، فهرسته بلا فحص حدود (داخل خطر)؛ تُحرَّر بـ حرر(المؤشر[, المخصص])")
     returns_label = "مؤشر[النوع]"
@@ -224,7 +224,7 @@ class RawReserve(_ReserveBase):
 
 @register
 class TypeSize(Builtin):
-    names = ("حجم_النوع",)
+    names = ("size_of",)
     usage = "حجم_النوع(نوع)"
     summary = "عدد البايتات التي يأخذها عنصر من هذا النوع في كتلة أو شريحة"
     returns = "int"
@@ -237,12 +237,12 @@ class TypeSize(Builtin):
 
 @register
 class ToCString(Builtin):
-    names = ("نص_سي",)
+    names = ("c_str",)
     usage = "نص_سي(النص[, المخصص])"
     summary = ("نسخة من النص منتهية بصفر لدوال C (char *، النوع نص_سي)، تُحجز من المخصص إن مُرّر وإلا من الافتراضي؛ "
                "تُحرَّر بـ حرر(خ[, المخصص])")
     returns = C_STRING
-    returns_label = "نص_سي"
+    returns_label = "c_str"
     takes_allocator = True
 
     def check(self, an, node, arg_types):
@@ -269,7 +269,7 @@ class ToCString(Builtin):
 
 @register
 class FromCString(Builtin):
-    names = ("من_نص_سي",)
+    names = ("from_c_str",)
     usage = "من_نص_سي(خ)"
     summary = ("نص يعرض بايتات نص_سي بلا نسخ، طوله حتى أول صفر (داخل خطر)؛ يبقى صالحاً ما بقيت الذاكرة. "
                "نص_سي قيمته لاشيء يعطي لاشيء (نص؟ منذ 0.11.0)")
@@ -305,7 +305,7 @@ class FromCString(Builtin):
 
 @register
 class MakeSlice(Builtin):
-    names = ("شريحة",)
+    names = ("slice",)
     usage = "شريحة(مؤشر, الطول)"
     summary = "شريحة فوق كتلة: مؤشر وطول، لا تملك الكتلة؛ فهرستها بفحص حدود (تُنشأ داخل خطر)"
     returns_label = "شريحة[نوع عناصر الكتلة]"
@@ -344,7 +344,7 @@ class MakeSlice(Builtin):
 
 @register
 class RawSlice(Builtin):
-    names = ("شريحة_خام",)
+    names = ("raw_slice",)
     usage = "شريحة_خام(مؤشر_خام, نوع, الطول)"
     summary = "شريحة فوق ذاكرة جاءت من مكتبة C (داخل خطر؛ الطول على مسؤولية كاتبها)"
     returns_label = "شريحة[النوع]"
@@ -379,7 +379,7 @@ class RawSlice(Builtin):
 
 @register
 class SubSlice(Builtin):
-    names = ("قطعة",)
+    names = ("chunk",)
     usage = "قطعة(شريحة, من, الى)"
     summary = "جزء من شريحة: من الفهرس «من» إلى ما قبل «الى»، على الذاكرة نفسها (بفحص الحدود)"
     returns_label = "شريحة من النوع نفسه"
@@ -414,7 +414,7 @@ class SubSlice(Builtin):
 
 @register
 class Reinterpret(Builtin):
-    names = ("حوّل", "حول")
+    names = ("convert", "convert")
     usage = "حوّل(قيمة, نوع)"
     summary = "يعيد تفسير مؤشر أو شريحة بنوع آخر: مؤشر[ا] إلى مؤشر[ب] أو مؤشر_خام، شريحة[ا] إلى شريحة[ب] (داخل خطر)"
     returns_label = "النوع المطلوب"
@@ -480,7 +480,7 @@ class NumericConversion(Builtin):
             line, col = getattr(node, "line", 0), getattr(node, "column", 0)
             an.report(f"'{node.name}' على كسر يحتاج تقريباً: رياضيات.بتر أو ارضيه أو سقف أو قرب", node,
                       hint=f"بتر(س) نحو الصفر كما كان عدد(س)، ثم {node.name}(...) إن لزم الحجم",
-                      length=len(node.name), fix=[(line, col, len(node.name), "رياضيات.بتر")]
+                      length=len(node.name), fix=[(line, col, len(node.name), "math.trunc")]
                       if self.target == "int" else None)
 
     def emit(self, cg, node):

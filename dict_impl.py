@@ -130,7 +130,7 @@ def aggregate_key_fields(cg, key_t):
     if key_t[0] == "enum":
         if not lang_types.is_tagged_union(key_t[1]):
             return None             # تعداد بلا حمولة عدد صحيح: المسار العادي
-        return [(0, "عدد64"), (1, "بايتات")]
+        return [(0, "i64"), (1, "بايتات")]
     return list(enumerate(cg.struct_layout(key_t)[1]))
 
 

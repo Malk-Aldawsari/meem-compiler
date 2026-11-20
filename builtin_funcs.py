@@ -18,7 +18,7 @@
   * pure      : بلا أثر جانبي، فاستخدامها كجملة مستقلة يستحق تحذيراً.
   * keyword   : اسم محجوز لا يصلح اسماً لمتغير ويجب أن يتبعه '(' (الأوامر القديمة).
                 غير المحجوزة يمكن أن تحجبها دالة أو هيكل يعرّفه المستخدم بالاسم نفسه.
-  * loop_only : لا تُستخدم إلا في رأس حلقة 'لكل' (مثل مدى).
+  * loop_only : لا تُستخدم إلا في رأس حلقة 'for' (مثل مدى).
   * joins_args: تأخذ نصاً يُبنى عادةً بالدمج، فتقبل أي عدد من الوسائط مفصولة بفاصلة
                 وتدمجها بالترتيب بلا فاصل:  اطبع("يا", " هلا")  ≡  اطبع("يا" + " هلا").
                 يكفي ضبط هذا العلم و max_args = None؛ الفحص الدلالي المشترك (ومنه ذكر رقم
@@ -117,7 +117,7 @@ def is_range_call(node, scope):
 
 @register
 class Print(Builtin):
-    names = ("اطبع",)
+    names = ("print",)
     accepts_optional = True             # ن؟ تُطبع قيمتها أو لاشيء (0.11.0)
     usage = "اطبع(قيمة, قيمة, ...)"
     summary = "يطبع القيم متتالية بلا فاصل ثم سطراً جديداً"
@@ -141,7 +141,7 @@ class Print(Builtin):
 
 @register
 class Length(Builtin):
-    names = ("طول",)
+    names = ("len",)
     usage = "طول(المجموعة)"
     summary = "عدد عناصر قائمة أو مصفوفة أو قاموس، أو عدد أحرف نص"
     returns = "int"
@@ -152,7 +152,7 @@ class Length(Builtin):
         t = arg_types[0]
         if not ((isinstance(t, tuple) and t[0] in CONTAINER_KINDS + ("slice",)) or t == "str"):
             an.raise_error(
-                f"دالة 'طول' تعمل فقط مع القوائم والمصفوفات والقواميس والنصوص لكن وُجد النوع '{type_to_arabic(t)}'",
+                f"دالة 'len' تعمل فقط مع القوائم والمصفوفات والقواميس والنصوص لكن وُجد النوع '{type_to_arabic(t)}'",
                 node,
             )
 
@@ -174,12 +174,12 @@ class Length(Builtin):
                 return b.zext(b.load(p_count), I64, name="dict_len"), "int"
             if kind == "slice":
                 return b.load(b.gep(arg_val, [I32(0), I32(1)]), name="slice_len"), "int"
-        raise cg.error(f"دالة 'طول' لا تعمل مع النوع '{type_to_arabic(arg_type)}'", node)
+        raise cg.error(f"دالة 'len' لا تعمل مع النوع '{type_to_arabic(arg_type)}'", node)
 
 
 @register
 class Append(Builtin):
-    names = ("اضف",)
+    names = ("append",)
     usage = "اضف(القائمة, القيمة)"
     summary = "يضيف قيمة إلى نهاية القائمة"
     min_args = 2
@@ -210,7 +210,7 @@ class Append(Builtin):
         if t[0] == "dict":
             dict_name = target.name if named else "القاموس"
             an.raise_error(
-                f"لا يمكن استخدام 'اضف' مع القاموس {desc}", node,
+                f"لا يمكن استخدام 'append' مع القاموس {desc}", node,
                 hint=f"لإضافة عنصر اكتب: {dict_name}[مفتاح] = قيمة",
             )
         an.check_assignable(
@@ -269,8 +269,8 @@ class Append(Builtin):
 
 @register
 class Read(Builtin):
-    names = ("اقرأ", "اقرا")
-    usage = 'اقرأ()   أو   اقرأ("رسالة", قيمة, ...)'
+    names = ("read_line", "read_line")
+    usage = 'اقرأ()   أو   اقرأ("message", قيمة, ...)'
     summary = ("يقرأ سطراً من إدخال المستخدم (بعد عرض رسالة اختيارية)؛ لاشيء عند نهاية الإدخال (نص؟ منذ 0.11.0، "
                "كان نصاً فارغاً لا يُفرَّق من سطر فارغ)")
     min_args = 0
@@ -314,9 +314,9 @@ def removed_conversion(an, node, t, target):
     """
     line, col, name = getattr(node, "line", 0), getattr(node, "column", 0), node.name
     if t == "str":
-        replacement, fix = f"حلل(النص, {target})", [(line, col, len(name), "حلل"), (line, col, 0, f", {target}", "close")]
-    elif lang_types.is_float_type(t) and target == "عدد64":
-        replacement, fix = "رياضيات.بتر(س) (أو ارضيه، سقف، قرب)", [(line, col, len(name), "رياضيات.بتر", "import")]
+        replacement, fix = f"حلل(النص, {target})", [(line, col, len(name), "parse"), (line, col, 0, f", {target}", "close")]
+    elif lang_types.is_float_type(t) and target == "i64":
+        replacement, fix = "رياضيات.بتر(س) (أو ارضيه، سقف، قرب)", [(line, col, len(name), "math.trunc", "import")]
     elif lang_types.is_numeric(t) or t in ("bool", "char") or lang_types.is_enum(t):
         replacement, fix = f"{target}(س)", [(line, col, len(name), target)]
     else:
@@ -331,7 +331,7 @@ class ToInt(Builtin):
     internal = True        # أُزيلت في 0.12.0: تبقى مسجّلة لرسالة E0470 وحدها، ولا تُسرد
     removed = True
     names = ("عدد",)
-    error_set = ("صيغة_خاطئة", "خارج_المدى")    # مجموعة أخطاء عدد(نص) (القسم 2.7)
+    error_set = ("InvalidFormat", "OutOfRange")    # مجموعة أخطاء عدد(نص) (القسم 2.7)
     usage = "عدد(القيمة)"
     summary = ("يحوّل كسراً أو قيمة منطقية إلى عدد صحيح، ونصاً إلى !عدد (خطأ.صيغة_خاطئة لنص ليس عدداً، "
                "وخطأ.خارج_المدى لعدد لا يتسع في 64 بتاً)")
@@ -343,7 +343,7 @@ class ToInt(Builtin):
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
-        removed_conversion(an, node, t, "عدد64")    # E0470 وحده: لا خطأ ثانٍ بتلميح الاسم المزال
+        removed_conversion(an, node, t, "i64")    # E0470 وحده: لا خطأ ثانٍ بتلميح الاسم المزال
 
     def emit(self, cg, node):
         b = cg.builder
@@ -373,7 +373,7 @@ class ToInt(Builtin):
 class ToFloat(Builtin):
     internal = True        # أُزيلت في 0.12.0: تبقى مسجّلة لرسالة E0470 وحدها، ولا تُسرد
     removed = True
-    error_set = ("صيغة_خاطئة", "خارج_المدى")
+    error_set = ("InvalidFormat", "OutOfRange")
     names = ("كسر",)
     usage = "كسر(القيمة)"
     summary = ("يحوّل عدداً إلى كسر، ونصاً إلى !كسر (خطأ.صيغة_خاطئة لنص ليس كسراً، وخطأ.خارج_المدى لكسر لا يتسع "
@@ -386,7 +386,7 @@ class ToFloat(Builtin):
 
     def check(self, an, node, arg_types):
         t = arg_types[0]
-        removed_conversion(an, node, t, "كسر64")    # E0470 وحده: لا خطأ ثانٍ بتلميح الاسم المزال
+        removed_conversion(an, node, t, "f64")    # E0470 وحده: لا خطأ ثانٍ بتلميح الاسم المزال
 
     def emit(self, cg, node):
         val, t = cg.eval_expr(node.args[0])
@@ -405,8 +405,8 @@ class Parse(Builtin):
     حلل(ن, النوع) (0.12.0، design-numerics القسم 3أ): قراءة نص عدداً من الأنواع العشرة، ترجع !النوع:
     خطأ.صيغة_خاطئة لنص ليس عدداً، وخطأ.خارج_المدى لعدد لا يتسع في النوع (بسياقهما: النص الفاسد).
     """
-    names = ("حلل",)
-    error_set = ("صيغة_خاطئة", "خارج_المدى")
+    names = ("parse",)
+    error_set = ("InvalidFormat", "OutOfRange")
     usage = "حلل(النص, النوع)"
     summary = ("يقرأ النص عدداً من النوع المكتوب (عدد64، طبيعي8، كسر64...): !النوع، وخطأ.صيغة_خاطئة لنص ليس "
                "عدداً، وخطأ.خارج_المدى لعدد لا يتسع فيه")
@@ -456,7 +456,7 @@ class Parse(Builtin):
         text, size = cg.require_str(val, node)
         b = cg.builder
         wide = error_context.runtime(cg).with_number_context(
-            b.select(failed_here, I32(lang_types.error_code("خارج_المدى")), I32(0)), text, size)   # السياق عند الفشل وحده
+            b.select(failed_here, I32(lang_types.error_code("OutOfRange")), I32(0)), text, size)   # السياق عند الفشل وحده
         b = cg.builder
         code = b.select(failed_here, wide, code)
         result = b.insert_value(ir.Constant(get_llvm_type(("fallible", target)), None), code, 0)
@@ -495,7 +495,7 @@ class WrappingArith(Builtin):
         return cg.int_arith(self.op, lv, rv, node, t, wrap=True), t
 
 
-for _name, _op, _what in (("جمع_ملتف", "+", "جمع"), ("طرح_ملتف", "-", "طرح"), ("ضرب_ملتف", "*", "ضرب")):
+for _name, _op, _what in (("wrapping_add", "+", "جمع"), ("wrapping_sub", "-", "طرح"), ("wrapping_mul", "*", "ضرب")):
     register(type(f"Wrap_{_op}", (WrappingArith,), {
         "names": (_name,), "op": _op, "usage": f"{_name}(ا, ب)",
         "summary": f"{_what} صحيحين بالتفاف معرَّف عند التجاوز (المتمم الثنائي بعرض نوعهما)، بلا خطأ تشغيل",
@@ -505,7 +505,7 @@ for _name, _op, _what in (("جمع_ملتف", "+", "جمع"), ("طرح_ملتف"
 @register
 class WrapTo(Builtin):
     """ملتف(س, النوع): القيمة في نوع صحيح أضيق بقطع بتاتها (الالتفاف)، لا بفحص المدى كالتحويل باسم النوع."""
-    names = ("ملتف",)
+    names = ("wrapping",)
     usage = "ملتف(القيمة, النوع)"
     summary = "القيمة في النوع الصحيح المكتوب بقطع بتاتها (التفاف معرَّف): ملتف(300, بايت) هو 44"
     min_args = max_args = 2
@@ -528,7 +528,7 @@ class WrapTo(Builtin):
 
 @register
 class ToStr(Builtin):
-    names = ("نص",)
+    names = ("str",)
     usage = "نص(القيمة[, المخصص])"
     summary = ("يحوّل قيمة مفردة (عدد64 وأخواتها، كسر64، منطقي، رمز، لاشيء) إلى نص؛ النص يبقى كما هو")
     returns = "str"
@@ -592,7 +592,7 @@ def _eval_dict_and_key(cg, node):
 
 @register
 class DictHas(Builtin):
-    names = ("يوجد",)
+    names = ("has",)
     usage = "يوجد(القاموس, المفتاح)"
     summary = "هل المفتاح موجود في القاموس؟"
     min_args = 2
@@ -617,7 +617,7 @@ def _dict_value_type(cg, node):
 @register
 class DictDelete(Builtin):
     releases = True
-    names = ("احذف",)
+    names = ("remove",)
     usage = "احذف(القاموس, المفتاح)"
     summary = ("يحذف مفتاحاً من القاموس ويرجع قيمته (منذ 0.13.0؛ خطأ تشغيل إن لم يكن موجوداً). القيمة المحذوفة لك: "
                "حرّرها إن كانت نصاً أو حاوية لا تحتاجها")
@@ -648,7 +648,7 @@ class DictDelete(Builtin):
 
 @register
 class Copy(Builtin):
-    names = ("نسخ",)
+    names = ("copy",)
     usage = "نسخ(القيمة[, المخصص])"
     summary = ("نسخة عميقة مستقلة من قائمة أو قاموس أو هيكل أو مصفوفة (بكل ما بداخلها من حاويات)، أو نسخة من نص "
                "(منذ 0.13.0)، من المخصص إن مُرّر وإلا من الافتراضي؛ النصوص داخل الحاويات مشتركة لا تُنسخ")
@@ -684,7 +684,7 @@ class Copy(Builtin):
 
 @register
 class ListFrom(Builtin):
-    names = ("قائمة_من",)
+    names = ("list_of",)
     usage = "قائمة_من(القائمة, المخصص)"
     summary = ("قائمة جديدة من المخصص بعناصر القائمة نفسها (نسخة مستوى واحد: الحاويات والنصوص فيها مشتركة)؛ تكبر من "
                "مخصصها وتُحرَّر بـ حرر (0.7.0)")
@@ -726,7 +726,7 @@ class ListFrom(Builtin):
 
 @register
 class Fatal(Builtin):
-    names = ("خطا_قاتل",)
+    names = ("panic",)
     usage = "خطا_قاتل(الرسالة)"
     summary = "ينهي البرنامج بخطأ تشغيل (رمز الخروج 3) برسالته: لخطأ المبرمج الذي لا يُكمَل بعده"
 
@@ -748,8 +748,8 @@ def fatal_template(expr):
     if isinstance(expr, StringNode):
         return expr.value
     parts = []
-    if isinstance(expr, FuncCallNode) and expr.name == "دمج_نصوص":
-        parts = [a for a in expr.args if not (isinstance(a, VarNode) and a.name in ("النظام", "الافتراضي"))]
+    if isinstance(expr, FuncCallNode) and expr.name == "concat":
+        parts = [a for a in expr.args if not (isinstance(a, VarNode) and a.name in ("system", "default"))]
     elif isinstance(expr, BinaryOpNode) and expr.op == "+":
         stack = [expr]
         while stack:
@@ -771,8 +771,8 @@ def fatal_template(expr):
 def _require_pointer(an, node, t, what):
     if not is_pointer(t):
         hint = "المؤشر يُنشأ بـ جديد(قيمة)، ونوعه مؤشر[نوع القيمة]."
-        if what == "حرر" and is_aggregate_like(t):
-            hint = "الهياكل والمصفوفات قيم لا تُحرَّر؛ 'حرر' لخانات 'جديد' وكتل 'احجز' والنصوص والقوائم والقواميس."
+        if what == "free" and is_aggregate_like(t):
+            hint = "الهياكل والمصفوفات قيم لا تُحرَّر؛ 'free' لخانات 'new' وكتل 'alloc' والنصوص والقوائم والقواميس."
         an.raise_error(
             f"'{what}' تتطلب مؤشراً لكن الوسيط من النوع '{type_to_arabic(t)}'", node.args[0], hint=hint,
         )
@@ -780,7 +780,7 @@ def _require_pointer(an, node, t, what):
 
 @register
 class New(Builtin):
-    names = ("جديد",)
+    names = ("new",)
     usage = "جديد(القيمة[, المخصص])"
     summary = "يحجز خانة جديدة على الكومة فيها القيمة ويرجع مؤشراً إليها (من المخصص إن مُرّر، وإلا من الافتراضي)"
     returns_label = "مؤشر[نوع القيمة]"
@@ -794,7 +794,7 @@ class New(Builtin):
 
 @register
 class Deref(Builtin):
-    names = ("محتوى",)
+    names = ("deref",)
     usage = "محتوى(المؤشر)"
     summary = "الخانة التي يشير إليها المؤشر: تُقرأ ويُسند إليها (محتوى(م) = قيمة)"
     returns_label = "نوع ما يشير إليه المؤشر"
@@ -802,7 +802,7 @@ class Deref(Builtin):
     special = "deref"
 
     def check(self, an, node, arg_types):
-        _require_pointer(an, node, arg_types[0], "محتوى")
+        _require_pointer(an, node, arg_types[0], "deref")
         target = arg_types[0][1] if isinstance(arg_types[0], tuple) and len(arg_types[0]) > 1 else None
         if isinstance(target, tuple) and target[0] == "struct" and target[1] in an.opaque_structs:
             an.opaque_by_value(target[1], node)
@@ -814,13 +814,13 @@ class Deref(Builtin):
     def emit(self, cg, node):
         slot, pointee = cg.deref_slot(node)
         val, vtype = cg.load_element(slot, pointee)
-        return cg.check_freed_container(val, vtype, ("deref",), node, "محتوى(...)"), vtype
+        return cg.check_freed_container(val, vtype, ("deref",), node, "deref(...)"), vtype
 
 
 @register
 class Free(Builtin):
     releases = True
-    names = ("حرر",)
+    names = ("free",)
     usage = "حرر(المؤشر[, المخصص])"
     summary = "يحرر الخانة التي يشير إليها المؤشر ويجعل المؤشر لاشيء (بالمخصص الذي حجزها؛ المتروك الافتراضي)"
     max_args = 2
@@ -831,7 +831,7 @@ class Free(Builtin):
         # شريحة من احجز تُحرَّر كالمؤشر (كتلتها)، والنص يعيد مخزنه، والقائمة والقاموس ذاكرتهما (0.7.0)
         container = isinstance(arg_types[0], tuple) and arg_types[0][0] in ("list", "dict")
         if not is_slice(arg_types[0]) and arg_types[0] != "str" and not container:
-            _require_pointer(an, node, arg_types[0], "حرر")
+            _require_pointer(an, node, arg_types[0], "free")
         if len(arg_types) == 2:
             from .allocators import require_allocator
             require_allocator(an, arg_types[1], node.args[1], "الوسيط الثاني لـ 'حرر'")
@@ -848,7 +848,7 @@ class Free(Builtin):
             symbol = an.lookup_variable(target.name, target)
             if symbol.is_const:
                 an.raise_error(
-                    f"لا يمكن تحرير الثابت '{target.name}': 'حرر' يجعل المؤشر لاشيء وهذا تعديل للثابت", target,
+                    f"لا يمكن تحرير الثابت '{target.name}': 'free' يجعل المؤشر لاشيء وهذا تعديل للثابت", target,
                     hint="عرّف المؤشر متغيراً عادياً، أو حرّر الخانة عبر اسم آخر يحمل العنوان.",
                     length=len(target.name),
                 )
@@ -895,7 +895,7 @@ def _emit_not_empty(cg, text, node, message):
 
 @register
 class Slice(Builtin):
-    names = ("قص",)
+    names = ("substr",)
     usage = "قص(النص, البداية, النهاية[, المخصص])   أو   قص(النص, البداية)"
     summary = "جزء من النص من البداية إلى ما قبل النهاية (بعدد الأحرف)"
     min_args = 2
@@ -922,7 +922,7 @@ class Slice(Builtin):
 
 @register
 class Split(Builtin):
-    names = ("تقسيم",)
+    names = ("split",)
     usage = "تقسيم(النص, الفاصل[, المخصص])"
     summary = "يقسّم النص عند كل ظهور للفاصل إلى قائمة نصوص"
     min_args = 2
@@ -938,7 +938,7 @@ class Split(Builtin):
 
     def emit(self, cg, node):
         text, sep = _eval_strings(cg, node, 2)
-        _emit_not_empty(cg, sep, node.args[1], "فاصل 'تقسيم' لا يمكن أن يكون نصاً فارغاً")
+        _emit_not_empty(cg, sep, node.args[1], "فاصل 'split' لا يمكن أن يكون نصاً فارغاً")
         # القطع من المخصص (والقائمة نفسها من الافتراضي حتى ترحيل القوائم)
         return cg.with_string_allocator(node, lambda: cg.alloc_call(cg.builder, cg.runtime("str_split"), [*text, *sep])), \
             ("list", "str")
@@ -946,7 +946,7 @@ class Split(Builtin):
 
 @register
 class Join(Builtin):
-    names = ("دمج",)
+    names = ("join",)
     usage = "دمج(قائمة_النصوص, الفاصل[, المخصص])"
     summary = "يدمج قائمة نصوص في نص واحد يفصل بينها الفاصل"
     min_args = 2
@@ -963,7 +963,7 @@ class Join(Builtin):
             if isinstance(t, tuple) and t[0] == "list":
                 hint = "حوّل العناصر إلى نصوص أولاً بـ نص() وأضفها إلى قائمة نصوص."
             an.raise_error(
-                f"الوسيط رقم 1 لـ 'دمج' يجب أن يكون قائمة نصوص لكن وُجد النوع '{type_to_arabic(t)}'",
+                f"الوسيط رقم 1 لـ 'join' يجب أن يكون قائمة نصوص لكن وُجد النوع '{type_to_arabic(t)}'",
                 node.args[0], hint=hint,
             )
         _require(an, node, 2, arg_types[1], "str", "نصاً")
@@ -977,7 +977,7 @@ class Join(Builtin):
 
 @register
 class Replace(Builtin):
-    names = ("استبدال",)
+    names = ("replace",)
     usage = "استبدال(النص, القديم, الجديد[, المخصص])"
     summary = "يستبدل كل ظهور للنص القديم بالجديد"
     min_args = 3
@@ -993,7 +993,7 @@ class Replace(Builtin):
 
     def emit(self, cg, node):
         text, old, new = _eval_strings(cg, node, 3)
-        _emit_not_empty(cg, old, node.args[1], "النص المطلوب استبداله في 'استبدال' لا يمكن أن يكون فارغاً")
+        _emit_not_empty(cg, old, node.args[1], "النص المطلوب استبداله في 'replace' لا يمكن أن يكون فارغاً")
         return cg.with_string_allocator(node, lambda: cg.fresh_str(
             cg.alloc_call(cg.builder, cg.runtime("str_replace"), [*text, *old, *new]))), "str"
 
@@ -1016,7 +1016,7 @@ class _CaseConversion(Builtin):
 
 @register
 class Upper(_CaseConversion):
-    names = ("حروف_كبيرة",)
+    names = ("upper",)
     usage = "حروف_كبيرة(النص[, المخصص])"
     summary = "يحوّل الحروف اللاتينية إلى كبيرة"
     runtime_name = "str_upper"
@@ -1024,7 +1024,7 @@ class Upper(_CaseConversion):
 
 @register
 class Lower(_CaseConversion):
-    names = ("حروف_صغيرة",)
+    names = ("lower",)
     usage = "حروف_صغيرة(النص[, المخصص])"
     summary = "يحوّل الحروف اللاتينية إلى صغيرة"
     runtime_name = "str_lower"
@@ -1032,7 +1032,7 @@ class Lower(_CaseConversion):
 
 @register
 class JoinPieces(Builtin):
-    names = ("دمج_نصوص",)
+    names = ("concat",)
     usage = "دمج_نصوص(قطعة, قطعة, ...[, المخصص])"
     summary = ("يبني نصاً جديداً من قيم مفردة (نصوص وأعداد وكسور ومنطقي ورموز) كما يدمجها '+'، من المخصص إن مُرّر "
                "وإلا من الافتراضي (0.7.0)")
@@ -1045,7 +1045,7 @@ class JoinPieces(Builtin):
     def check(self, an, node, arg_types):
         for position, (arg, t) in enumerate(zip(node.args, arg_types), 1):
             if is_aggregate_like(t) or is_pointer(t) or t in ("rawptr", "allocator"):
-                an.raise_error(f"الوسيط رقم {position} لـ 'دمج_نصوص' من النوع '{type_to_arabic(t)}' ولا يُدمج في نص",
+                an.raise_error(f"الوسيط رقم {position} لـ 'concat' من النوع '{type_to_arabic(t)}' ولا يُدمج في نص",
                                arg, hint="القطع قيم مفردة: نص، عدد، كسر، منطقي، رمز، لاشيء.")
 
     def emit(self, cg, node):
@@ -1055,7 +1055,7 @@ class JoinPieces(Builtin):
 
 @register
 class TextPart(Builtin):
-    names = ("جزء",)
+    names = ("sub",)
     usage = "جزء(النص, البداية, النهاية)   أو   جزء(النص, البداية)"
     summary = ("جزء من النص (بعدد الأحرف) عرضاً على بايتاته نفسها، بلا حجز ولا نسخ (0.7.0)؛ يعيش ما عاش النص الأصل، "
                "ولا يُحرَّر")
@@ -1088,12 +1088,12 @@ class TextPart(Builtin):
 
 
 # ===================================================================
-#  مدى: تُعالَج في حلقة 'لكل' مباشرة (المحلل الدلالي ومولّد الكود)
+#  مدى: تُعالَج في حلقة 'for' مباشرة (المحلل الدلالي ومولّد الكود)
 # ===================================================================
 
 @register
 class Range(Builtin):
-    names = ("مدى",)
+    names = ("range",)
     usage = "لكل ع في مدى(النهاية):   أو   مدى(البداية, النهاية)   أو   مدى(البداية, النهاية, الخطوة)"
     summary = "أعداد متتالية لحلقة لكل، من البداية إلى ما قبل النهاية"
     min_args = 1
@@ -1105,12 +1105,12 @@ class Range(Builtin):
             if not an.accepts_number(arg, t, "int"):
                 hint = "حوّل الكسر إلى عدد صحيح بتقريب: رياضيات.بتر(...)" if t == "float" else None
                 an.raise_error(
-                    f"حدود 'مدى' يجب أن تكون أعداداً صحيحة لكن وُجد النوع '{type_to_arabic(t)}'",
+                    f"حدود 'range' يجب أن تكون أعداداً صحيحة لكن وُجد النوع '{type_to_arabic(t)}'",
                     arg, hint=hint,
                 )
         if len(node.args) == 3 and an._const_int_value(node.args[2]) == 0:
             an.raise_error(
-                "خطوة 'مدى' لا يمكن أن تكون صفراً", node.args[2],
+                "خطوة 'range' لا يمكن أن تكون صفراً", node.args[2],
                 hint="استخدم خطوة موجبة للعدّ تصاعدياً أو سالبة للعدّ تنازلياً.",
             )
 

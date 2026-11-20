@@ -349,26 +349,12 @@ def tokenize(code):
                 i += 1
             ident = line[start:i]
             if ident:
-                if ident == "صواب":
+                if ident == "true":
                     tokens.append(Token(TOKEN_BOOL, True, line=line_num, column=col_num))
-                elif ident == "خطاء":
+                elif ident == "false":
                     tokens.append(Token(TOKEN_BOOL, False, line=line_num, column=col_num))
-                elif ident == "لاشيء":
+                elif ident == "nil":
                     tokens.append(Token(TOKEN_NONE, None, line=line_num, column=col_num))
-                elif ident == "غير":
-                    saved_i = i
-                    while i < n and line[i] in (' ', '\t'):
-                        i += 1
-                    next_start = i
-                    while (i < n and not line[i].isspace() and line[i] not in IDENT_STOP):
-                        i += 1
-                    if line[next_start:i] == "ذلك":
-                        tokens.append(Token(TOKEN_IDENT, "غير ذلك", line=line_num, column=col_num))
-                    else:
-                        i = saved_i
-                        tokens.append(Token(TOKEN_IDENT, "غير", line=line_num, column=col_num))
-                elif ident in ("إذا", "اذا"):
-                    tokens.append(Token(TOKEN_IDENT, "اذا", line=line_num, column=col_num))
                 else:
                     tokens.append(Token(TOKEN_IDENT, ident, line=line_num, column=col_num))
             else:

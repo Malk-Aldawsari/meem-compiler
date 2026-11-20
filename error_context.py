@@ -267,7 +267,7 @@ class ErrorContextRuntime:
                 "==", b.and_(b.load(b.gep(data, [b.load(take)])), I8(0xC0)), I8(0x80))), back))
         b.call(append, [errval, data, b.load(take)])
         f.if_(b.icmp_signed("<", b.load(take), length), lambda: text("…"))
-        out_of_range = b.icmp_unsigned("==", code, I32(lang_types.error_code("خارج_المدى")))
+        out_of_range = b.icmp_unsigned("==", code, I32(lang_types.error_code("OutOfRange")))
         then_bb, else_bb, end_bb = (f.fn.append_basic_block(x) for x in ("range", "format", "number_end"))
         b.cbranch(out_of_range, then_bb, else_bb)
         b.position_at_end(then_bb)
@@ -531,7 +531,7 @@ def _require_error(an, node, t, what):
 
 @register
 class ErrorMessage(Builtin):
-    names = ("رسالة",)
+    names = ("message",)
     usage = "رسالة(خ[, المخصص])"
     summary = ("نسخة من رسالة الخطأ (ما بعد «مع» عند إنشائه) نصاً من المخصص، أو لاشيء إن لم تكن له رسالة أو كُتب فوق "
                "سياقه (منذ 0.12.0؛ كانت نصاً فارغاً). ورسالة «مع \"\"» الفارغة لاشيء كذلك")
@@ -565,7 +565,7 @@ class ErrorMessage(Builtin):
 
 @register
 class ErrorCause(Builtin):
-    names = ("سبب",)
+    names = ("cause",)
     usage = "سبب(خ)"
     summary = "الخطأ السابق الذي سبّب هذا (بعد «بسبب» عند إنشائه)، أو لاشيء"
     returns = ("opt", "error")
@@ -586,7 +586,7 @@ class ErrorCause(Builtin):
 
 @register
 class ErrorSystemNumber(Builtin):
-    names = ("رقم_النظام",)
+    names = ("errno",)
     usage = "رقم_النظام(خ)"
     summary = "رقم خطأ النظام (errno) المرفق بالخطأ، أو 0"
     returns = "int"
@@ -602,7 +602,7 @@ class ErrorSystemNumber(Builtin):
 
 @register
 class ErrorName(Builtin):
-    names = ("اسم_الخطأ",)
+    names = ("error_name",)
     usage = "اسم_الخطأ(خ)"
     summary = "اسم الخطأ وحده نصاً (بلا رسالته وسببه)، بلا حجز: لمفتاح قاموس أو مقارنة"
     returns = "str"

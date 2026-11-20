@@ -33,7 +33,7 @@ from .diagnostics import (
 from .lang_types import ARABIC_TYPES, STRUCT_DISPLAY, TYPE_ALIASES, REMOVED_TYPE_NAMES
 from .parser import parse_code
 
-EXTENSION = ".م"
+EXTENSION = ".meem"
 PROJECT_LIB_DIR = "مكتبات"
 PATH_ENV = "MEEM_PATH"
 STDLIB_ENV = "MEEM_STDLIB"          # للاختبارات: مجلد يحل محل المكتبة القياسية المرفقة
@@ -233,8 +233,8 @@ class Loader:
                 continue
             if seen_statement:
                 self.errors.append(self.error(
-                    "جملة 'استورد' بعد جمل أخرى", module, node,
-                    hint="اكتب كل جمل الاستيراد في أول الملف، قبل أي تعريف أو جملة.", length=len("استورد"),
+                    "جملة 'import' بعد جمل أخرى", module, node,
+                    hint="اكتب كل جمل الاستيراد في أول الملف، قبل أي تعريف أو جملة.", length=len("import"),
                 ))
                 continue
             imported = self.resolve_import(module, node)
@@ -245,7 +245,7 @@ class Loader:
                 self.errors.append(self.error(
                     f"الاسم '{alias}' مستعمل لوحدتين مستوردتين في هذا الملف", module, node,
                     hint=f"أعطِ إحداهما اسماً آخر: استورد {node.shown_target()} باسم اسم_آخر",
-                    length=len("استورد"),
+                    length=len("import"),
                 ))
                 continue
             aliases[alias] = imported
@@ -291,7 +291,7 @@ class Loader:
                 self.errors.append(self.error(
                     "استيراد دائري: " + " ← ".join(chain), module, node,
                     hint="وحدتان لا تستورد كلٌّ منهما الأخرى؛ انقل المشترك بينهما إلى وحدة ثالثة تستوردانها.",
-                    length=len("استورد"),
+                    length=len("import"),
                 ))
                 return None
         if key in self.modules:
@@ -321,7 +321,7 @@ class Loader:
                 return path, False
             self.errors.append(self.error(
                 f"الملف المستورد غير موجود: {self.shown(path)}", module, node,
-                hint="المسار بين علامتي الاقتباس نسبي لمجلد هذا الملف.", length=len("استورد"),
+                hint="المسار بين علامتي الاقتباس نسبي لمجلد هذا الملف.", length=len("import"),
             ))
             return None
 
@@ -340,7 +340,7 @@ class Loader:
                         f"'{node.target}' اسم وحدة قياسية، وفي المشروع ملف بالاسم نفسه: {self.shown(clash)}",
                         module, node,
                         hint="غيّر اسم الملف؛ أسماء الوحدات القياسية لها الأولوية دائماً فلا يوصل إليه بهذا الاسم.",
-                        length=len("استورد"),
+                        length=len("import"),
                         related=[related_position("conflicting_file", 0, 0, file=self.shown(clash), path=clash)],
                     ))
                     return None
@@ -348,7 +348,7 @@ class Loader:
                 self.warn(
                     f"'{node.target}' اسم وحدة قياسية؛ استُوردت القياسية لا الملف {self.shown(local)}",
                     module, node,
-                    hint=f'لاستيراد ملفك اكتب: استورد "{node.target}"', length=len("استورد"),
+                    hint=f'لاستيراد ملفك اكتب: استورد "{node.target}"', length=len("import"),
                     related=[related_position("conflicting_file", 0, 0, file=self.shown(local), path=local)],
                 )
             return standard, True
@@ -364,7 +364,7 @@ class Loader:
         self.errors.append(self.error(
             f"الوحدة '{node.target}' غير موجودة", module, node,
             hint=did_you_mean(node.target, available, extra="تأكد من اسم الملف ومن وجوده بجوار هذا الملف."),
-            notes=[f"بُحث عنها في: المكتبة القياسية، {places}"], length=len("استورد"),
+            notes=[f"بُحث عنها في: المكتبة القياسية، {places}"], length=len("import"),
         ))
         return None
 
@@ -559,7 +559,7 @@ class Resolver:
         elif member in imported.variables:
             self.error(
                 f"'{member}' متغير خاص بالوحدة '{imported.name}'", node,
-                hint="متغيرات الوحدة غير الثابتة لا تُستورد؛ الوحدة تكشف حالتها بدوال، أو عرّفه 'ثابت'.",
+                hint="متغيرات الوحدة غير الثابتة لا تُستورد؛ الوحدة تكشف حالتها بدوال، أو عرّفه 'const'.",
                 length=len(member),
             )
         elif want == "constant" and imported.exports(member):
@@ -757,7 +757,7 @@ class Resolver:
 # دوال وحدات قياسية تختار المحلل تنفيذها بنوع الوسيط (لا تحميل للدوال في اللغة): الوحدة -> الاسم -> {نوع: الدالة}
 # و"*join": وسائطها بعد الأول تُدمج نصاً واحداً بـ دمج_نصوص (ملفات.اكتب(ك, "س=", 3)، design-0.11 القسم 3.3)
 STD_DISPATCH = {
-    "ملفات": {"اغلق": {"كاتب": "_اغلق_كاتب"}, "اكتب": "*join", "اكتب_سطر": "*join"},
+    "fs": {"close": {"Writer": "_اغلق_كاتب"}, "write": "*join", "write_line": "*join"},
 }
 
 
@@ -771,8 +771,8 @@ def load_program(main_path, main_code, overlays=None, check_extension=False):
         name = os.path.basename(main_path)
         stem = os.path.splitext(name)[0]
         raise CompilationFailed([CompilerError(
-            f"الملف '{name}' ليس بالامتداد .م: الملف الرئيسي ملف ميم", 1, 1, main_code,
-            kind=PHASE_SEMANTIC, hint=f"غيّر اسم الملف إلى {stem or name}{EXTENSION}", length=1,
+            f"'{name}' does not end in .meem: the main file must be a Meem source file", 1, 1, main_code,
+            kind=PHASE_SEMANTIC, hint=f"rename the file to {stem or name}{EXTENSION}", length=1,
             file=name, path=main_path,
         )], [])
     return Loader(main_path, main_code, overlays).load()

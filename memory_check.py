@@ -24,13 +24,13 @@ from .builtin_funcs import BUILTINS
 from . import memory_policy, message_ids
 
 # مدمجات تبني نصاً أو حاوية جديدة من الافتراضي (نص لغير النص؛ نسخ للقائمة والقاموس والنص)
-FRESH_BUILDERS = frozenset({"نص", "قص", "استبدال", "حروف_كبيرة", "حروف_صغيرة", "دمج", "دمج_نصوص", "تقسيم", "مفاتيح",
-                            "قيم", "نسخ"})
+FRESH_BUILDERS = frozenset({"str", "substr", "replace", "upper", "lower", "join", "concat", "split", "keys",
+                            "values", "copy"})
 # مدمجات تقرأ وسيطها أو تنسخه، فلا يهرب إليها (الحاوية الأولى في اضف وادرج واحذف تُعدَّل في مكانها ولا تهرب)
-READERS = frozenset({"اطبع", "طول", "يحوي", "بحث", "يبدأ_بـ", "ينتهي_بـ", "حلل", "يوجد", "قص", "استبدال",
-                     "حروف_كبيرة", "حروف_صغيرة", "تقسيم", "دمج", "دمج_نصوص", "نسخ", "مفاتيح", "قيم", "قائمة_من", "رتب",
-                     "اعكس", "اسم_الخطأ", "رسالة", "سبب", "رقم_النظام"})
-CONTAINER_FIRST = frozenset({"اضف", "ادرج", "احذف", "رتب_ب"})
+READERS = frozenset({"print", "len", "contains", "find", "starts_with", "ends_with", "parse", "has", "substr", "replace",
+                     "upper", "lower", "split", "join", "concat", "copy", "keys", "values", "list_of", "sort",
+                     "reverse", "error_name", "message", "cause", "errno"})
+CONTAINER_FIRST = frozenset({"append", "insert", "remove", "sort_by"})
 HEAP_KINDS = ("list", "dict")
 NOUNS = {"str": "النص", "list": "القائمة", "dict": "القاموس"}
 
@@ -119,7 +119,7 @@ class MemoryCheck:
             if expr.name in self.summaries:
                 return kind if self.summaries[expr.name].returns_fresh else None
             if expr.name in FRESH_BUILDERS and BUILTINS.get(expr.name) is not None:
-                if expr.name == "نص" and expr.args and getattr(expr.args[0], "sem_type", None) == "str":
+                if expr.name == "str" and expr.args and getattr(expr.args[0], "sem_type", None) == "str":
                     return None
                 return kind
         return None
@@ -137,7 +137,7 @@ class MemoryCheck:
             return False                    # += ينسخ في مخزن الأيسر
         if isinstance(parent, FuncCallNode):
             name = parent.name
-            if name == "حرر":
+            if name == "free":
                 return False
             index = next((i for i, a in enumerate(parent.args) if a is slot), None)
             if name in self.summaries:
@@ -169,7 +169,7 @@ class MemoryCheck:
             if isinstance(node, VarNode) and node.name == var:
                 if self.escapes_through(var, parent, node):
                     escaped[0] = True
-            if (isinstance(node, FuncCallNode) and node.name == "حرر" and node.args
+            if (isinstance(node, FuncCallNode) and node.name == "free" and node.args
                     and isinstance(node.args[0], VarNode) and node.args[0].name == var):
                 frees.append(path)
             for child in inner(node):
@@ -369,7 +369,7 @@ class MemoryCheck:
                 self.warn(f"لا دليل على تحرير {noun} '{var}': " + problem, node,
                           f"اكتب بعد الحجز مباشرة  خاتمه حرر({var})  فيُحرَّر على كل خروج من الكتلة.", len(var))
                 continue
-            if isinstance(node.value_expr, FuncCallNode) and node.value_expr.name == "تقسيم" \
+            if isinstance(node.value_expr, FuncCallNode) and node.value_expr.name == "split" \
                     and not self.parts_freed(body, var):
                 self.warn(f"'حرر({var})' يعيد القائمة وحدها: أجزاء 'تقسيم' فيها تبقى بلا مالك", node,
                           f"ابنها في ساحة:  س = ساحة(الافتراضي)  و  تقسيم(..., س)  و  خاتمه اعد(س)؛ وانسخ ما تحتاجه "
@@ -419,9 +419,9 @@ class MemoryCheck:
             if isinstance(node, FuncDefNode):
                 return
             if isinstance(node, ReturnNode):
-                found.append("ارجع")
+                found.append("return")
             elif isinstance(node, TryNode):
-                found.append("جرّب")
+                found.append("try")
             for child in kids(node):
                 walk(child)
         for statement in block[start + 1:end]:

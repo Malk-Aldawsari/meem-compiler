@@ -54,7 +54,7 @@ REPORT_MAX_SITES = 256          # مواضع الحجز التي يُفصَّل 
 # رموز _meem_free و _meem_release
 FREE_OK, FREE_DOUBLE, FREE_WRONG_ALLOCATOR, FREE_DEAD, RELEASE_FORBIDDEN = 0, 1, 2, 3, 4
 
-ALLOCATOR_CONSTANTS = ("النظام", "الافتراضي")
+ALLOCATOR_CONSTANTS = ("system", "default")
 
 
 # وضع الكشف (0.10.0): ما يُحرَّر يُملأ بهذا البايت (والرأس يبقى شاهداً): قراءة لم يفحصها الكاشف ترى نفايات ظاهرة
@@ -502,7 +502,7 @@ class AllocatorRuntime:
         b.branch(list_bb)
         b.position_at_end(detector_bb)
         cg.target.error_printf(cg, b, [text("[ذاكرة] إنذار: كتل لم تُحرَّر من الكاشف المنشأ في السطر %d: "
-                                            "%lld (%lld بايت)\n"), b.load(field(b, state, 9)), live, held])
+                                            "%lld (%lld byte)\n"), b.load(field(b, state, 9)), live, held])
         b.branch(list_bb)
 
         # الكتل الحية مجمَّعة بموضع حجزها (منذ 0.8.0، التخفيف هـ): لكل سطر عددها وحجمها، الأكبر أولاً، وما زاد على
@@ -608,7 +608,7 @@ class AllocatorRuntime:
         b.cbranch(b.icmp_signed(">", b.load(rest_count), I64(0)), others_bb, after_others)
         b.position_at_end(others_bb)
         cg.target.error_printf(cg, b, [text("  ومواضع أخرى: ")])
-        self._print_blocks(b, fn, b.load(rest_count), " (%lld بايت)\n", [b.load(rest_bytes)])
+        self._print_blocks(b, fn, b.load(rest_count), " (%lld byte)\n", [b.load(rest_bytes)])
         b.branch(after_others)
         b.position_at_end(after_others)
         b.cbranch(b.and_(is_default, b.load(repeated)), hint_bb, done_bb)
@@ -766,18 +766,18 @@ class AllocatorRuntime:
 def is_default_allocator(node):
     """هل الوسيط هو المخصص الافتراضي كما يُعرف عند الترجمة (وسيط متروك، أو الاسم «الافتراضي»)؟"""
     from .ast_nodes import DefaultAllocatorNode
-    return node is None or isinstance(node, DefaultAllocatorNode) or getattr(node, "sem_allocator_const", None) == "الافتراضي"
+    return node is None or isinstance(node, DefaultAllocatorNode) or getattr(node, "sem_allocator_const", None) == "default"
 
 
 def require_allocator(an, arg_type, node, what):
     if arg_type != "allocator":
-        an.raise_error(f"{what} مخصص (من النوع 'مخصص') لا '{type_to_arabic(arg_type)}'", node,
+        an.raise_error(f"{what} مخصص (من النوع 'allocator') لا '{type_to_arabic(arg_type)}'", node,
                        hint="المخصصات: النظام، الافتراضي، ساحة(الاصل)، كاشف(الاصل)، مخزن_ثابت(شريحة).")
 
 
 @register
 class Arena(Builtin):
-    names = ("ساحة",)
+    names = ("arena",)
     usage = "ساحة(الاصل)"
     summary = "مخصص يأخذ كتلاً من أصله ويحجز منها بالتتابع؛ اعد(س) يعيدها كلها دفعة واحدة (حرر وحده لا يعيد شيئاً)"
     returns = "allocator"
@@ -792,7 +792,7 @@ class Arena(Builtin):
 
 @register
 class Detector(Builtin):
-    names = ("كاشف",)
+    names = ("tracker",)
     usage = "كاشف(الاصل)"
     summary = ("مخصص يلفّ أصله ويسجّل كل كتلة: يكشف التحرير المزدوج والتحرير بمخصص آخر، ويبلّغ عمّا لم يُحرَّر "
                "عند اعد أو عند نهاية البرنامج")
@@ -808,7 +808,7 @@ class Detector(Builtin):
 
 @register
 class FixedBuffer(Builtin):
-    names = ("مخزن_ثابت",)
+    names = ("fixed_buffer",)
     usage = "مخزن_ثابت(شريحة_بايتات)"
     summary = ("مخصص يحجز بالتتابع من بايتات شريحة معطاة، بلا نظام؛ الحجز منه بعد امتلائه خطأ تشغيل (أو خطأ.لا_ذاكرة مع "
                "حاول_احجز). حرر به لا يعيد شيئاً")
@@ -826,7 +826,7 @@ class FixedBuffer(Builtin):
 
 @register
 class Release(Builtin):
-    names = ("اعد",)
+    names = ("reset",)
     usage = "اعد(المخصص)"
     summary = "ينهي ساحة (يعيد كل كتلها إلى أصلها) أو كاشفاً (يبلّغ عمّا لم يُحرَّر)؛ لا يُستعمل المخصص بعدها"
     min_args = max_args = 1
@@ -840,7 +840,7 @@ class Release(Builtin):
         b = cg.builder
         status = b.call(runtime.function("release"), [allocator, *cg.site(node)])
         cg.emit_runtime_error_if(b.icmp_unsigned("==", status, I32(FREE_DEAD)), node,
-                                 "المخصص أُعيد بـ 'اعد' من قبل")
+                                 "المخصص أُعيد بـ 'reset' من قبل")
         cg.emit_runtime_error_if(cg.builder.icmp_unsigned("==", status, I32(RELEASE_FORBIDDEN)), node,
-                                 "النظام والافتراضي لا يُعادان: 'اعد' للساحة والكاشف")
+                                 "النظام والافتراضي لا يُعادان: 'reset' للساحة والكاشف")
         return None, "void"

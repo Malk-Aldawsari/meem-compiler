@@ -27,7 +27,7 @@ from .semantic_analyzer import SemanticAnalyzer
 
 _ID = "[^\\s" + re.escape("".join(sorted(set(lexer.IDENT_STOP)))) + "]+"
 _EMPTY_ASSIGN = re.compile(
-    rf"^(\s*(?:ثابت\s+)?)({_ID})(?:\s+{_ID})?(\s*=\s*)(\[\s*\]|\{{\s*\}})(\s*(?:#.*)?)$"
+    rf"^(\s*(?:const\s+)?)({_ID})(?:\s+{_ID})?(\s*=\s*)(\[\s*\]|\{{\s*\}})(\s*(?:#.*)?)$"
 )
 
 
@@ -51,7 +51,7 @@ def _analyze(code_text, path):
 
 
 # كلمات حُجزت في 0.7.0: صيغتها (بعدها) كما يقرؤها المحلل النحوي، وما عداها استعمال لها اسماً
-NEW_KEYWORDS = ("خاتمه", "خطر")
+NEW_KEYWORDS = ("closure", "danger")
 _NAME_FOLLOWERS = ("=", "+=", "-=", "*=", "/=", "%=", "(", "[", ".", ",", ")", "]", "}", ":")
 
 
@@ -62,11 +62,11 @@ def _keyword_use(tokens, i):
     prev = tokens[i - 1] if i > 0 else None
     nxt = tokens[i + 1] if i + 1 < len(tokens) else None
     at_start = prev is None or prev.type in (TOKEN_NEWLINE, TOKEN_INDENT, TOKEN_DEDENT) or (
-        prev.type == TOKEN_IDENT and prev.value == "خاص")
+        prev.type == TOKEN_IDENT and prev.value == "private")
     if not at_start or nxt is None:
         return False
-    if tok.value == "خطر":
-        return (nxt.value == ":") or (nxt.type == TOKEN_IDENT and nxt.value == "داله")
+    if tok.value == "danger":
+        return (nxt.value == ":") or (nxt.type == TOKEN_IDENT and nxt.value == "func")
     # خاتمه: تتبعها جملة (اسم يبدأ استدعاءً أو إسناداً)، لا علامة إسناد أو قوس أو نهاية سطر
     return nxt.type == TOKEN_IDENT and nxt.value not in _NAME_FOLLOWERS
 

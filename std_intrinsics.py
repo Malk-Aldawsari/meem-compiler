@@ -69,8 +69,8 @@ def _shared(cg, name, build):
 
 @register
 class InputEnded(Builtin):
-    names = ("انتهى_الدخل",)
-    usage = "انتهى_الدخل()"
+    names = ("eof",)
+    usage = "eof()"
     summary = "هل انتهى الإدخال القياسي (فلا سطر آخر تقرؤه اقرأ)؟"
     min_args = 0
     max_args = 0
@@ -481,15 +481,15 @@ class StandardStream(Internal):
 
 
 # errno على لينكس (glibc وmusl) ← اسم الخطأ القياسي (docs/errors-design.md، القسم 5)
-ERRNO_ERRORS = {2: "غير_موجود", 1: "ممنوع", 13: "ممنوع", 17: "موجود", 21: "ليس_ملفا", 20: "ليس_مجلدا",
-                12: "لا_ذاكرة", 39: "موجود"}
+ERRNO_ERRORS = {2: "NotFound", 1: "PermissionDenied", 13: "PermissionDenied", 17: "AlreadyExists", 21: "NotAFile", 20: "NotADirectory",
+                12: "OutOfMemory", 39: "AlreadyExists"}
 
 
 @register
 class SystemError(Internal):
     names = ("_خطأ_النظام",)
     # ما يترجم إليه errno (ERRNO_ERRORS) وما لا يقابله شيء
-    error_set = ("غير_موجود", "ممنوع", "موجود", "ليس_ملفا", "ليس_مجلدا", "لا_ذاكرة", "فشل_النظام")
+    error_set = ("NotFound", "PermissionDenied", "AlreadyExists", "NotAFile", "NotADirectory", "OutOfMemory", "SystemFailure")
     min_args = max_args = 0
     returns = "error"
 
@@ -498,7 +498,7 @@ class SystemError(Internal):
         from .lang_types import error_code
         b = cg.builder
         errno = b.load(b.call(cg.extern("__errno_location", ir.FunctionType(I32.as_pointer(), [])), []))
-        code = I32(error_code("فشل_النظام"))
+        code = I32(error_code("SystemFailure"))
         for number, name in ERRNO_ERRORS.items():
             code = b.select(b.icmp_signed("==", errno, I32(number)), I32(error_code(name)), code)
         # رقم النظام يُرفق بالخطأ ووصفه يُطبع معه (0.11.0، docs/design-0.11.md القسم 2.1)

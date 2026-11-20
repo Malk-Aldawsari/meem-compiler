@@ -68,19 +68,19 @@ TOOLS_CONTRACT_VERSION = 2
 
 # دور كل كلمة مفتاحية، بأسماء ثابتة لا تُترجم
 KEYWORD_ROLES = {
-    "اذا": "if", "حالات": "switch", "حاله": "case", "_": "default_case",
-    "طالما": "while", "لكل": "for", "في": "for_in",
-    "خطر": "unsafe", "بلا_فحص": "unchecked", "بلا_افتراضي": "no_default",
-    "توقف": "break", "تجاوز": "continue", "ارجع": "return", "خاتمه": "defer",
-    "داله": "function_definition", "هيكل": "struct_definition", "هيكل_سي": "c_struct_definition", "معبّأ": "packed_modifier", "ثابت": "constant_declaration",
-    "عام": "global_declaration", "استورد": "import", "باسم": "alias", "خاص": "private_modifier",
-    "خارجي": "extern_declaration", "و": "and", "او": "or",
-    "جرّب": "try", "والا": "catch", "خاتمه_عند_خطأ": "errdefer", "خطأ": "error_value", "اخطاء": "error_set",
-    "تعداد": "enum_definition",
-    "بسبب": "error_cause", "مع": "error_message",
-    "سمة": "trait_definition", "يحقق": "implements",
+    "if": "if", "match": "switch", "case": "case", "_": "default_case",
+    "while": "while", "for": "for", "في": "for_in",
+    "danger": "unsafe", "unchecked": "unchecked", "no_default": "no_default",
+    "stop": "break", "skip": "continue", "return": "return", "closure": "defer",
+    "func": "function_definition", "struct": "struct_definition", "cstruct": "c_struct_definition", "packed": "packed_modifier", "const": "constant_declaration",
+    "global": "global_declaration", "import": "import", "as": "alias", "private": "private_modifier",
+    "extern": "extern_declaration", "و": "and", "or": "or",
+    "try": "try", "iferr": "catch", "err_closure": "errdefer", "خطأ": "error_value", "errors": "error_set",
+    "enum": "enum_definition",
+    "from": "error_cause", "مع": "error_message",
+    "trait": "trait_definition", "impl": "implements",
 }
-COMPOUND_ROLES = {"غير ذلك": "else", "غير ذلك اذا": "else_if"}
+COMPOUND_ROLES = {"غير ذلك": "else", "غير ذلك if": "else_if"}
 
 
 class Keyword:
@@ -95,110 +95,110 @@ class Keyword:
 
 
 KEYWORDS = [
-    Keyword("اذا", "control", "شرط:  اذا الشرط:", aliases=("إذا",), opens_block=True),
-    Keyword("حالات", "control", "مطابقة قيمة:  حالات التعبير:", opens_block=True),
-    Keyword("حاله", "control", "فرع داخل حالات:  حاله قيمة:   أو   حاله قيمة او قيمة:   أو   حاله _:", opens_block=True),
-    Keyword("_", "control", "الفرع الافتراضي في حالات:  حاله _:"),
-    Keyword("طالما", "loop", "حلقة شرطية:  طالما الشرط:", opens_block=True),
-    Keyword("لكل", "loop", "حلقة على عناصر:  لكل عنصر في المجموعة:", opens_block=True),
-    Keyword("في", "loop", "تفصل متغير الحلقة عن المجموعة:  لكل عنصر في المجموعة:"),
-    Keyword("توقف", "jump", "الخروج من الحلقة الحالية"),
-    Keyword("تجاوز", "jump", "الانتقال إلى الدورة التالية من الحلقة"),
-    Keyword("ارجع", "jump", "إرجاع قيمة من الدالة:  ارجع القيمة"),
-    Keyword("خاتمه", "jump",
-            "تأجيل استدعاء أو إسناد إلى الخروج من الكتلة (نهايتها أو ارجع أو توقف أو تجاوز):  خاتمه حرر(م)"),
-    Keyword("جرّب", "jump", "يمرّر خطأ تعبير !ن إلى مستدعي الدالة، وإلا ناتجه الناجح:  س = جرّب ف(...)",
+    Keyword("if", "control", "شرط:  if الشرط:", aliases=("إذا",), opens_block=True),
+    Keyword("match", "control", "مطابقة قيمة:  match التعبير:", opens_block=True),
+    Keyword("case", "control", "فرع داخل match:  case قيمة:   أو   case قيمة or قيمة:   أو   case _:", opens_block=True),
+    Keyword("_", "control", "الفرع default في match:  case _:"),
+    Keyword("while", "loop", "حلقة شرطية:  while الشرط:", opens_block=True),
+    Keyword("for", "loop", "حلقة على عناصر:  for عنصر في المجموعة:", opens_block=True),
+    Keyword("في", "loop", "تفصل متغير الحلقة عن المجموعة:  for عنصر في المجموعة:"),
+    Keyword("stop", "jump", "الخروج من الحلقة الحالية"),
+    Keyword("skip", "jump", "الانتقال إلى الدورة التالية من الحلقة"),
+    Keyword("return", "jump", "إرجاع قيمة من الدالة:  return القيمة"),
+    Keyword("closure", "jump",
+            "تأجيل استدعاء أو إسناد إلى الخروج من الكتلة (نهايتها أو return أو stop أو skip):  closure free(م)"),
+    Keyword("try", "jump", "يمرّر خطأ تعبير !ن إلى مستدعي الدالة، وإلا ناتجه الناجح:  س = try ف(...)",
             aliases=("جرب",)),
-    Keyword("والا", "control",
-            "يعالج خطأ تعبير !ن:  ف(...) والا قيمة_بديلة   أو   ف(...) والا خ:  ثم كتلة فيها الخطأ «خ»"),
-    Keyword("خاتمه_عند_خطأ", "jump",
-            "مثل خاتمه، ولا تُنفَّذ إلا إن خرجت الدالة بخطأ:  خاتمه_عند_خطأ حرر(م)"),
-    Keyword("خطأ", "declaration", "قيمة خطأ:  خطأ.غير_موجود   (ونوع المتغير الذي يحمل خطأً)"),
-    Keyword("بسبب", "control", "سبب الخطأ (منذ 0.11.0):  ارجع خطأ.اسم بسبب خ   (الخطأ السابق يُحفظ ويُطبع بعده)"),
-    Keyword("مع", "control", "رسالة الخطأ (منذ 0.11.0):  ارجع خطأ.اسم مع \"تفصيل\", قيمة   (القيم كوسائط اطبع)"),
-    Keyword("تعداد", "definition", "تعريف تعداد:  تعداد لون:  ثم عضو في كل سطر؛ والقيمة لون.احمر", opens_block=True),
-    Keyword("سمة", "definition",
-            "تعريف سمة (قدرة بدوال بلا جسم):  سمة قابل_للمقارنة[ن]:  ثم  داله <(ا ن, ب ن) منطقي", opens_block=True),
-    Keyword("يحقق", "definition",
-            "إعلان تحقيق سمة:  هيكل نقطة يحقق قابل_للمقارنة:   أو قيد معامل نوع:  داله اكبر[ن يحقق قابل_للمقارنة](...)"),
-    Keyword("اخطاء", "declaration", "تعريف أخطاء البرنامج:  اخطاء:  ثم اسم خطأ في كل سطر", opens_block=True),
-    Keyword("بلا_فحص", "control", "داخل خطر: فهرسة بلا فحص حدود، وتحويل عددي يقطع بلا فحص مدى:  بلا_فحص ك[ف]، بلا_فحص طبيعي8(س)",
+    Keyword("iferr", "control",
+            "يعالج خطأ تعبير !ن:  ف(...) iferr قيمة_بديلة   أو   ف(...) iferr خ:  ثم كتلة فيها stderr «خ»"),
+    Keyword("err_closure", "jump",
+            "مثل closure، ولا تُنفَّذ إلا إن خرجت الدالة بخطأ:  err_closure free(م)"),
+    Keyword("خطأ", "declaration", "قيمة خطأ:  خطأ.NotFound   (ونوع المتغير الذي يحمل خطأً)"),
+    Keyword("from", "control", "cause stderr (منذ 0.11.0):  return خطأ.اسم from خ   (stderr السابق يُحفظ ويُطبع بعده)"),
+    Keyword("مع", "control", "message stderr (منذ 0.11.0):  return خطأ.اسم مع \"تفصيل\", قيمة   (القيم كوسائط print)"),
+    Keyword("enum", "definition", "تعريف enum:  enum لون:  ثم عضو في كل سطر؛ والقيمة لون.احمر", opens_block=True),
+    Keyword("trait", "definition",
+            "تعريف trait (قدرة بدوال بلا جسم):  trait Comparable[ن]:  ثم  func <(ا ن, ب ن) bool", opens_block=True),
+    Keyword("impl", "definition",
+            "إعلان تحقيق trait:  struct نقطة impl Comparable:   أو قيد معامل نوع:  func max[ن impl Comparable](...)"),
+    Keyword("errors", "declaration", "تعريف أخطاء البرنامج:  errors:  ثم اسم خطأ في كل سطر", opens_block=True),
+    Keyword("unchecked", "control", "داخل danger: فهرسة بلا فحص حدود، وتحويل Numeric يقطع بلا فحص range:  unchecked ك[ف]، unchecked u8(س)",
             contextual=True),
-    Keyword("بلا_افتراضي", "declaration",
-            "ترويسة في أول الوحدة: كل حجز فيها يذكر مخصصه (لا الافتراضي، ولا وسيط مخصص متروك، ولا + على نصين متغيرين، "
-            "ولا [...] و{} إلا داخل قائمة_من ونسخ بمخصص)", contextual=True),
-    Keyword("خطر", "definition", "منطقة الطبقة المنخفضة:  خطر:  ثم كتلة، أو  خطر داله الاسم(...) النوع:", opens_block=True),
-    Keyword("داله", "definition", "تعريف دالة:  داله الاسم(المعامل النوع, ...) نوع_الإرجاع:", opens_block=True),
-    Keyword("هيكل", "definition", "تعريف هيكل:  هيكل الاسم:  ثم حقل في كل سطر:  اسم_الحقل النوع [= قيمة افتراضية]", opens_block=True),
-    Keyword("هيكل_سي", "definition",
-            "هيكل بتخطيط C (ترتيب الحقول ومحاذاة المنصة) حقوله أنواع C، يُمرَّر مؤشره إلى خارجي:  هيكل_سي الاسم:   "
-            "وللهيكل بلا حشو:  هيكل_سي معبّأ الاسم:", opens_block=True, contextual=True),
-    Keyword("معبّأ", "declaration", "بعد هيكل_سي: هيكل بلا حشو بين الحقول:  هيكل_سي معبّأ الاسم:", contextual=True),
-    Keyword("ثابت", "declaration", "تعريف ثابت لا يتغير:  ثابت الاسم = القيمة"),
-    Keyword("عام", "declaration", "داخل دالة: الإسناد إلى الاسم يعدّل المتغير العام:  عام الاسم, الاسم"),
-    Keyword("استورد", "declaration",
-            "استيراد وحدة أو ملف:  استورد رياضيات   أو   استورد \"ادوات/نصوص\"   (في أول الملف)"),
-    Keyword("باسم", "declaration",
-            "اسم مؤهَّل للوحدة المستوردة:  استورد مكتبه باسم م   ثم   م.دالة(...)؛ واسم الدالة في C بعد تصريح خارجي",
+    Keyword("no_default", "declaration",
+            "ترويسة في أول الوحدة: كل حجز فيها يذكر مخصصه (لا default، ولا وسيط allocator متروك، ولا + على نصين متغيرين، "
+            "ولا [...] و{} إلا داخل list_of ونسخ بمخصص)", contextual=True),
+    Keyword("danger", "definition", "منطقة الطبقة المنخفضة:  danger:  ثم كتلة، أو  danger func الاسم(...) النوع:", opens_block=True),
+    Keyword("func", "definition", "تعريف دالة:  func الاسم(المعامل النوع, ...) نوع_الإرجاع:", opens_block=True),
+    Keyword("struct", "definition", "تعريف struct:  struct الاسم:  ثم حقل في كل سطر:  اسم_الحقل النوع [= قيمة افتراضية]", opens_block=True),
+    Keyword("cstruct", "definition",
+            "struct بتخطيط C (ترتيب الحقول ومحاذاة المنصة) حقوله أنواع C، يُمرَّر مؤشره إلى extern:  cstruct الاسم:   "
+            "وللهيكل بلا حشو:  cstruct packed الاسم:", opens_block=True, contextual=True),
+    Keyword("packed", "declaration", "بعد cstruct: struct بلا حشو بين الحقول:  cstruct packed الاسم:", contextual=True),
+    Keyword("const", "declaration", "تعريف const لا يتغير:  const الاسم = القيمة"),
+    Keyword("global", "declaration", "داخل دالة: الإسناد إلى الاسم يعدّل المتغير العام:  global الاسم, الاسم"),
+    Keyword("import", "declaration",
+            "استيراد وحدة أو ملف:  import math   أو   import \"ادوات/نصوص\"   (في أول الملف)"),
+    Keyword("as", "declaration",
+            "اسم مؤهَّل للوحدة المستوردة:  import مكتبه as م   ثم   م.دالة(...)؛ واسم الدالة في C بعد تصريح extern",
             contextual=True),
-    Keyword("خارجي", "definition",
-            "تصريح دالة من مكتبة C:  خارجي \"m\" داله جذر(س كسر64) كسر64 باسم \"sqrt\"   (بلا جسم)"),
-    Keyword("خاص", "declaration", "قبل تعريف دالة أو هيكل أو ثابت: لا يراه من يستورد الملف:  خاص داله مساعدة(...)"),
-    Keyword("و", "logic", "صواب إن تحقق الطرفان (لا يُقيَّم الأيمن إن كان الأيسر خاطئاً)"),
-    Keyword("او", "logic", "صواب إن تحقق أحد الطرفين (لا يُقيَّم الأيمن إن كان الأيسر صواباً)"),
+    Keyword("extern", "definition",
+            "تصريح دالة من مكتبة C:  extern \"m\" func sqrt(س f64) f64 as \"sqrt\"   (بلا جسم)"),
+    Keyword("private", "declaration", "قبل تعريف دالة أو struct أو const: لا يراه من يستورد الملف:  private func مساعدة(...)"),
+    Keyword("و", "logic", "true إن تحقق الطرفان (لا يُقيَّم الأيمن إن كان الأيسر خاطئاً)"),
+    Keyword("or", "logic", "true إن تحقق أحد الطرفين (لا يُقيَّم الأيمن إن كان الأيسر صواباً)"),
 ]
 
 # كلمات مركبة يعاملها المحلل اللفظي كرمز واحد أو كتتابع ثابت
 COMPOUND_KEYWORDS = [
     {"words": "غير ذلك", "kind": "control", "opens_block": True, "dedent": True,
      "description": "فرع الشرط إن لم يتحقق:  غير ذلك:"},
-    {"words": "غير ذلك اذا", "kind": "control", "opens_block": True, "dedent": True,
-     "description": "شرط بديل:  غير ذلك اذا الشرط:"},
+    {"words": "غير ذلك if", "kind": "control", "opens_block": True, "dedent": True,
+     "description": "شرط بديل:  غير ذلك if الشرط:"},
 ]
 
 CONSTANTS = [
-    {"word": "صواب", "type": "منطقي", "description": "القيمة المنطقية الصحيحة"},
-    {"word": "خطاء", "type": "منطقي", "description": "القيمة المنطقية الخاطئة"},
-    {"word": "لاشيء", "type": "لاشيء", "description": "غياب القيمة"},
+    {"word": "true", "type": "bool", "description": "القيمة المنطقية الصحيحة"},
+    {"word": "false", "type": "bool", "description": "القيمة المنطقية الخاطئة"},
+    {"word": "nil", "type": "nil", "description": "غياب القيمة"},
 ]
 ALLOCATOR_CONSTANT_INFO = [
-    {"word": "النظام", "type": "مخصص", "description": "مخصص النظام (malloc/free) — منذ 0.7.0"},
-    {"word": "الافتراضي", "type": "مخصص",
-     "description": "المخصص الافتراضي للبرنامج: النظام، وكاشف حوله في التشغيل المباشر (منذ 0.10.0) ومع --debug — منذ 0.7.0"},
+    {"word": "system", "type": "allocator", "description": "allocator system (malloc/free) — منذ 0.7.0"},
+    {"word": "default", "type": "allocator",
+     "description": "المخصص default للبرنامج: system، وكاشف حوله في التشغيل المباشر (منذ 0.10.0) ومع --debug — منذ 0.7.0"},
 ]
 
 TYPE_DESCRIPTIONS = {
-    "مؤشر_خام": "مؤشر من مكتبة C (void *): يُخزَّن ويُمرَّر ويُقارن بـ لاشيء، ولا يُفك ولا يُحرَّر بـ حرر",
-    "شريحة": "مؤشر وطول على كتلة لا يملكها (من احجز أو قطعة أو شريحة_خام): فهرستها بفحص حدود، وطول(ش) عدد عناصرها:  ش = احجز(بايت, 16)",
-    "خطأ": "قيمة خطأ باسمها (خطأ.غير_موجود، أو اسم من اخطاء:): تُقارن بـ == وتُطبع اسمها؛ وهي «خ» في  ف() والا خ:",
-    "نص": "نص بين علامتي تنصيص مزدوجتين",
-    "رمز": "حرف واحد بين علامتي تنصيص مفردتين",
-    "عدد64": "عدد صحيح 64 بتاً بإشارة (نوع العدد الصحيح الحرفي، والأطوال والفهارس)",
-    "عدد8": "عدد صحيح 8 بتات بإشارة (من -128 إلى 127)", "عدد16": "عدد صحيح 16 بتاً بإشارة",
-    "عدد32": "عدد صحيح 32 بتاً بإشارة (int في C)",
-    "طبيعي8": "عدد طبيعي 8 بتات بلا إشارة (من 0 إلى 255)، واسمه الآخر بايت", "طبيعي16": "عدد طبيعي 16 بتاً",
-    "طبيعي32": "عدد طبيعي 32 بتاً", "طبيعي64": "عدد طبيعي 64 بتاً (size_t في C)",
-    "كسر64": "عدد كسري 64 بتاً (double؛ نوع الكسر الحرفي)", "كسر32": "عدد كسري 32 بتاً (float)",
-    "منطقي": "صواب أو خطاء",
-    "فراغ": "نوع إرجاع الدالة التي لا تُرجع قيمة",
-    "لاشيء": "نوع القيمة لاشيء",
-    "قاموس": "قاموس {مفتاح: قيمة}",
-    "قائمة": "قائمة [عناصر] قابلة للزيادة",
-    "مصفوفة": "مصفوفة ثابتة الحجم، تُنسخ عند الإسناد:  الاسم مصفوفة[نوع_العناصر, الحجم] = [عناصر]",
-    "مؤشر": "مؤشر إلى خانة على الكومة تُنشأ بـ جديد(قيمة) وتُحرَّر بـ حرر(م) يدوياً؛ يُقرأ ما فيها بـ محتوى(م)، "
-            "وقيمته لاشيء حين لا يشير إلى شيء:  الاسم مؤشر[نوع_ما_يشير_إليه] = جديد(قيمة)",
-    "مخصص": "مخصص ذاكرة يُمرَّر صراحة لما يحجز (منذ 0.7.0): النظام، الافتراضي، ساحة(الاصل)، كاشف(الاصل)؛ "
-            "معامل مخصص آخرَ المعاملات يجوز تركه فيُمرَّر الافتراضي",
+    "raw_pointer": "pointer من مكتبة C (void *): يُخزَّن ويُمرَّر ويُقارن بـ nil، ولا يُفك ولا يُحرَّر بـ free",
+    "slice": "pointer وطول على كتلة لا يملكها (من alloc أو chunk أو raw_slice): فهرستها بفحص حدود، وطول(ش) عدد عناصرها:  ش = alloc(byte, 16)",
+    "خطأ": "قيمة خطأ باسمها (خطأ.NotFound، أو اسم من errors:): تُقارن بـ == وتُطبع اسمها؛ وهي «خ» في  ف() iferr خ:",
+    "str": "str بين علامتي تنصيص مزدوجتين",
+    "char": "حرف واحد بين علامتي تنصيص مفردتين",
+    "i64": "عدد randint 64 بتاً بإشارة (نوع العدد الصحيح الحرفي، والأطوال والفهارس)",
+    "i8": "عدد randint 8 بتات بإشارة (من -128 إلى 127)", "i16": "عدد randint 16 بتاً بإشارة",
+    "i32": "عدد randint 32 بتاً بإشارة (int في C)",
+    "u8": "عدد طبيعي 8 بتات بلا إشارة (من 0 إلى 255)، واسمه الآخر byte", "u16": "عدد طبيعي 16 بتاً",
+    "u32": "عدد طبيعي 32 بتاً", "u64": "عدد طبيعي 64 بتاً (size_t في C)",
+    "f64": "عدد كسري 64 بتاً (double؛ نوع الكسر الحرفي)", "f32": "عدد كسري 32 بتاً (float)",
+    "bool": "true أو false",
+    "void": "نوع إرجاع الدالة التي لا تُرجع قيمة",
+    "nil": "نوع القيمة nil",
+    "map": "map {مفتاح: قيمة}",
+    "list": "list [عناصر] قابلة للزيادة",
+    "array": "array ثابتة الحجم، تُنسخ عند الإسناد:  الاسم array[نوع_العناصر, الحجم] = [عناصر]",
+    "pointer": "pointer إلى خانة على الكومة تُنشأ بـ new(قيمة) وتُحرَّر بـ free(م) يدوياً؛ يُقرأ ما فيها بـ deref(م)، "
+            "وقيمته nil حين لا يشير إلى شيء:  الاسم pointer[نوع_ما_يشير_إليه] = new(قيمة)",
+    "allocator": "allocator ذاكرة يُمرَّر صراحة لما يحجز (منذ 0.7.0): system، default، arena(الاصل)، tracker(الاصل)؛ "
+            "معامل allocator آخرَ المعاملات يجوز تركه فيُمرَّر default",
 }
 
 OPERATOR_INFO = {
-    "+": ("arithmetic", "جمع عددين، أو دمج نصين في نص جديد (لا يجمع نوعين مختلفين)"), "-": ("arithmetic", "طرح أو سالب"), "*": ("arithmetic", "ضرب"),
+    "+": ("arithmetic", "جمع عددين، أو join نصين في str new (لا يجمع نوعين مختلفين)"), "-": ("arithmetic", "طرح أو سالب"), "*": ("arithmetic", "ضرب"),
     "/": ("arithmetic", "قسمة"), "%": ("arithmetic", "باقي القسمة"),
     "==": ("comparison", "يساوي"), "!=": ("comparison", "لا يساوي"), "<": ("comparison", "أصغر من"),
     ">": ("comparison", "أكبر من"), "<=": ("comparison", "أصغر من أو يساوي"),
     ">=": ("comparison", "أكبر من أو يساوي"),
     "!": ("logical", "نفي"),
-    "=": ("assignment", "إسناد"), "+=": ("assignment", "زيادة عدد، أو إلحاق نص بنص"), "-=": ("assignment", "إنقاص"),
+    "=": ("assignment", "إسناد"), "+=": ("assignment", "زيادة عدد، أو إلحاق str بنص"), "-=": ("assignment", "إنقاص"),
     "*=": ("assignment", "ضرب وإسناد"), "/=": ("assignment", "قسمة وإسناد"),
     "%=": ("assignment", "باقٍ وإسناد"),
     # عمليات البتات (0.7.0): على عدد بالمتمم الثنائي، تلتف دائماً؛ أسبقيتها فوق المقارنة وتحت الجمع
@@ -271,11 +271,11 @@ def describe_language():
         ],
         # أنواع الحاويات تُكتب مع أنواع عناصرها؛ والاسم وحده (قائمة) يعني «أي قائمة»
         "type_forms": [
-            {"form": "قائمة[نوع_العناصر]", "example": "اسماء قائمة[نص] = []"},
-            {"form": "قاموس[نوع_المفتاح, نوع_القيمة]", "example": "اعمار قاموس[نص, عدد64] = {}"},
-            {"form": "مصفوفة[نوع_العناصر, الحجم]", "example": "جدول مصفوفة[عدد64, 3] = [1, 2, 3]"},
-            {"form": "مؤشر[نوع_ما_يشير_إليه]", "example": "م مؤشر[عدد64] = جديد(42)"},
-            {"form": "داله(أنواع_المعاملات) نوع_الإرجاع", "example": "ف داله(عدد64) عدد64 = ضاعف"},
+            {"form": "list[نوع_العناصر]", "example": "اسماء list[str] = []"},
+            {"form": "map[نوع_المفتاح, نوع_القيمة]", "example": "اعمار map[str, i64] = {}"},
+            {"form": "array[نوع_العناصر, الحجم]", "example": "جدول array[i64, 3] = [1, 2, 3]"},
+            {"form": "pointer[نوع_ما_يشير_إليه]", "example": "م pointer[i64] = new(42)"},
+            {"form": "func(أنواع_المعاملات) نوع_الإرجاع", "example": "ف func(i64) i64 = ضاعف"},
         ],
         # أنواع تواقيع الدوال الخارجية (خارجي) وما يقابلها في C
         "extern_types": [{"word": word, "c_type": EXTERN_C_NAMES[word]} for word in EXTERN_TYPES],
@@ -303,7 +303,7 @@ def format_types_text(info):
     lines.append("\n== صيغ الأنواع المركّبة ==")
     for form in info["type_forms"]:
         lines.append(f"  {form['form']:<32} مثال: {form['example']}")
-    lines.append("\n== أنواع تواقيع الدوال الخارجية (خارجي) ==")
+    lines.append("\n== أنواع تواقيع الدوال الخارجية (extern) ==")
     for t in info["extern_types"]:
         lines.append(f"  {t['word']:<14} {t['c_type']}")
     return "\n".join(lines)
