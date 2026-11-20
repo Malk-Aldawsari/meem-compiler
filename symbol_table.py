@@ -46,7 +46,7 @@ class SymbolTable:
             return self.symbols[name]
         if self.parent:
             return self.parent.get(name)
-        raise SyntaxError(f"المتغير '{name}' غير معرف!")
+        raise SyntaxError(f"the variable '{name}' is not defined!")
 
     def contains(self, name):
         if name in self.symbols:
@@ -71,7 +71,7 @@ class SymbolTable:
             return self.parent.get_struct(name)
         if name in SymbolTable.SHARED_STRUCTS:
             return SymbolTable.SHARED_STRUCTS[name]
-        raise SyntaxError(f"الهيكل '{name}' غير معرف!")
+        raise SyntaxError(f"the struct '{name}' is not defined!")
 
     def lookup_struct(self, name):
         if name in self.structs:
@@ -95,7 +95,7 @@ class SymbolTable:
             return self.functions[name]
         if self.parent:
             return self.parent.get_function(name)
-        raise SyntaxError(f"الدالة '{name}' غير معرفة!")
+        raise SyntaxError(f"the function '{name}' is not defined!")
 
     def lookup_function(self, name):
         if name in self.functions:

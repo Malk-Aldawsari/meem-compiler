@@ -32,7 +32,7 @@ READERS = frozenset({"print", "len", "contains", "find", "starts_with", "ends_wi
                      "reverse", "error_name", "message", "cause", "errno"})
 CONTAINER_FIRST = frozenset({"append", "insert", "remove", "sort_by"})
 HEAP_KINDS = ("list", "dict")
-NOUNS = {"str": "النص", "list": "القائمة", "dict": "القاموس"}
+NOUNS = {"str": "the str", "list": "the list", "dict": "the map"}
 
 
 def heap_kind(t):
@@ -359,34 +359,34 @@ class MemoryCheck:
                     self.warn(f"{noun} '{var}' is allocated on every {where} and never freed: {rest}", node,
                               self.confirmed_hint(var, in_loop), len(var))
                 else:
-                    reason = "يُحجز في كل دورة، والسابق يضيع عند الدورة التالية دون أن يُحرَّر"
+                    reason = "it is allocated on every round, and the previous one is lost on the next round without being freed"
                     self.warn(f"no evidence that {noun} '{var}' is freed: {reason}", node,
-                              f"اكتب بعده  خاتمه حرر({var})  فيعود في نهاية كل دورة، أو أنشئه مرة قبل الحلقة.",
+                              f"write after it  closure free({var}), so it is returned at the end of every round, or make it once before the loop.",
                               len(var))
                 continue
             problem = self.free_problem(body, path, frees, in_loop)
             if problem:
-                self.warn(f"لا دليل على تحرير {noun} '{var}': " + problem, node,
-                          f"اكتب بعد الحجز مباشرة  خاتمه حرر({var})  فيُحرَّر على كل خروج من الكتلة.", len(var))
+                self.warn(f"no evidence that it is freed {noun} '{var}': " + problem, node,
+                          f"right after the allocation write  closure free({var}), so it is freed on every exit from the block.", len(var))
                 continue
             if isinstance(node.value_expr, FuncCallNode) and node.value_expr.name == "split" \
                     and not self.parts_freed(body, var):
                 self.warn(f"'free({var})' returns the list alone: the parts from 'split' inside it are left with no owner", node,
-                          f"ابنها في ساحة:  س = ساحة(الافتراضي)  و  تقسيم(..., س)  و  خاتمه اعد(س)؛ وانسخ ما تحتاجه "
-                          f"بعدها:  نسخ({var}[0])", len(var))
+                          f"build it in an arena:  a = arena(default)  and  split(..., a)  and  closure reset(a); "
+                          f"and copy what you need after it:  copy({var}[0])", len(var))
 
     @staticmethod
     def confirmed_parts(fname, in_loop):
         """E0472: «في كل نداء لـ'ف' … يبقى حتى خروج البرنامج»، أو في حلقة: «في كل دورة في 'ف' … يبقى كله …»."""
         if in_loop:
-            return f"دورة في '{fname}'", "يبقى كله حتى خروج البرنامج"
-        return f"نداء لـ'{fname}'", "يبقى حتى خروج البرنامج"
+            return f"a cycle in '{fname}'", "all of it stays until the program exits"
+        return f"a call to '{fname}'", "it stays until the program exits"
 
     @staticmethod
     def confirmed_hint(var, in_loop):
         if in_loop:
-            return f"اكتب بعده  خاتمه حرر({var})  فيعود في نهاية كل دورة، أو حرّر السابق قبل الإسناد."
-        return f"اكتب بعده  خاتمه حرر({var})  ليعود عند خروج الدالة، أو  ارجع {var}  إن أردت أن يملكه المستدعي."
+            return f"write after it  closure free({var}), so it is returned at the end of every round, or free the previous one before the assignment."
+        return f"write after it  closure free({var}), so it is returned when the function is left, or return {var}  if you want the caller to own it."
 
     def free_problem(self, body, path, frees, in_loop):
         """None إن ثبت التحرير على كل مسار، وإلا وصف المسار الذي يضيع فيه (القسم 8.5)."""
@@ -401,12 +401,12 @@ class MemoryCheck:
             if free[:-1] == block_path and free[-1][1] > index:
                 between = self.exits_between(path[-1][0], index, free[-1][1])
                 if between:
-                    return "لا يُحرَّر إن خُرج من الكتلة قبل سطر حرر (" + between + ")"
+                    return "it is not freed if the block is left before the free line (" + between + ")"
                 return None
         outer = [f for f in frees if len(f) - 1 < len(block_path) and block_path[:len(f) - 1] == f[:-1]]
         if outer and in_loop and any(seg[2] == "loop" for seg in path[len(outer[0]) - 1:]):
-            return "يُحجز في كل دورة ويُحرَّر بعد الحلقة، فتضيع كل قيمة سابقة عند الدورة التالية"
-        return "يُحرَّر في بعض المسارات دون غيرها"
+            return "it is allocated on every round and freed after the loop, so every earlier value is lost on the next round"
+        return "it is freed on some paths and not on others"
 
     def exits_between(self, block_id, start, end):
         """خروج مبكر (ارجع، جرّب) بين الحجز وحرر في الكتلة نفسها: مسار لا يصل إلى حرر."""
@@ -426,7 +426,7 @@ class MemoryCheck:
                 walk(child)
         for statement in block[start + 1:end]:
             walk(statement)
-        return "، ".join(dict.fromkeys(found)) or None
+        return ", ".join(dict.fromkeys(found)) or None
 
     def parts_freed(self, body, var):
         """هل تُحرَّر أجزاء القائمة (لكل ج في var: حرر(ج))؟"""
@@ -481,7 +481,7 @@ class MemoryCheck:
 
     def warn(self, message, node, hint, length):
         """تحذير الذاكرة، أو خطأ إن جعلت memory_policy شدّة درجته خطأ (المعرّف من نص الرسالة)."""
-        message_id = message_ids.message_id("تحذير", message, fallback=("دلالي",))
+        message_id = message_ids.message_id("warning", message, fallback=("semantic",))
         # --strict-memory (0.17.0): «لا دليل على التحرير» خطأ. افتراضي للمكتبة القياسية وحدها
         in_std = self.an.module is not None and getattr(self.an.module, "is_std", False)
         if (self.an.strict_memory or in_std) and memory_policy.strict_memory_promotes(message_id):

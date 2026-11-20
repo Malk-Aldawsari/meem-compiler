@@ -197,7 +197,7 @@ class Append(Builtin):
         t, val_type = arg_types
         target = node.args[0]
         named = isinstance(target, VarNode)
-        desc = f"'{target.name}'" if named else "الوسيط الأول"
+        desc = f"'{target.name}'" if named else "the first argument"
         if not isinstance(t, tuple) or t[0] not in CONTAINER_KINDS:
             an.raise_error(
                 f"'append' only works with lists but {desc} is of type '{type_to_arabic(t)}'", node,
@@ -208,7 +208,7 @@ class Append(Builtin):
                 hint="use a list (like [1, 2, 3]) if you want to append items later.",
             )
         if t[0] == "dict":
-            dict_name = target.name if named else "القاموس"
+            dict_name = target.name if named else "the map"
             an.raise_error(
                 f"'append' cannot be used with the map {desc}", node,
                 hint=f"to add an item write: {dict_name}[key] = value",
@@ -303,98 +303,6 @@ class Read(Builtin):
         cg.target.flush_output(cg, b)
         line = cg.with_string_allocator(node, lambda: cg.fresh_str(cg.alloc_call(cg.builder, cg.get_read_line_fn(), [])))
         return line, ("opt", "str")
-
-
-def removed_conversion(an, node, t, target):
-    """
-    عدد(...) وكسر(...) أُزيلتا مع اسمي النوعين (0.12.0، design-numerics القسم 3أ): الرسالة تقول البديل بحسب الوسيط،
-    وتعديلات الترحيل تكتبه (scripts/migrate-numerics.py).
-    """
-    line, col, name = getattr(node, "line", 0), getattr(node, "column", 0), node.name
-    if t == "str":
-        replacement, fix = f"حلل(النص, {target})", [(line, col, len(name), "parse"), (line, col, 0, f", {target}", "close")]
-    elif lang_types.is_float_type(t) and target == "i64":
-        replacement, fix = "رياضيات.بتر(س) (أو ارضيه، سقف، قرب)", [(line, col, len(name), "math.trunc", "import")]
-    elif lang_types.is_numeric(t) or t in ("bool", "char") or lang_types.is_enum(t):
-        replacement, fix = f"{target}(س)", [(line, col, len(name), target)]
-    else:
-        replacement, fix = f"{target}(س)", None
-    an.report(f"'{name}(...)' was removed along with the type's name: write {replacement}", node,
-              hint="since 0.12.0: converting between numbers is by the type's name, reading text is with parse, and a fraction to an integer takes a named rounding.",
-              length=len(name), fix=fix)
-
-
-@register
-class ToInt(Builtin):
-    internal = True        # أُزيلت في 0.12.0: تبقى مسجّلة لرسالة E0470 وحدها، ولا تُسرد
-    removed = True
-    names = ("عدد",)
-    error_set = ("InvalidFormat", "OutOfRange")    # مجموعة أخطاء عدد(نص) (القسم 2.7)
-    usage = "عدد(القيمة)"
-    summary = ("يحوّل كسراً أو قيمة منطقية إلى عدد صحيح، ونصاً إلى !عدد (خطأ.صيغة_خاطئة لنص ليس عدداً، "
-               "وخطأ.خارج_المدى لعدد لا يتسع في 64 بتاً)")
-    returns = "int"
-    pure = True
-
-    def result_type(self, arg_types):
-        return ("fallible", "int") if arg_types[0] == "str" else "int"
-
-    def check(self, an, node, arg_types):
-        t = arg_types[0]
-        removed_conversion(an, node, t, "i64")    # E0470 وحده: لا خطأ ثانٍ بتلميح الاسم المزال
-
-    def emit(self, cg, node):
-        b = cg.builder
-        val, t = cg.eval_expr(node.args[0])
-        if t == "int":
-            return val, "int"
-        if t == "float":
-            # خارج المدى أو ما لا نهاية أو «ليس عدداً»: التحويل غير معرّف، فنوقف البرنامج برسالة
-            in_range = b.and_(b.fcmp_ordered(">=", val, DOUBLE(-9223372036854775808.0)),
-                              b.fcmp_ordered("<", val, DOUBLE(9223372036854775808.0)))
-            cg.emit_runtime_error_if(
-                b.not_(in_range), node.args[0],
-                "cannot convert the fraction %s to an integer: outside the integer range, or not a number",
-                lambda: [cg.float_text(val)],
-            )
-            return cg.builder.fptosi(val, I64, name="to_int"), "int"
-        if t == "bool":
-            return b.zext(val, I64, name="to_int"), "int"
-        if isinstance(t, tuple) and t[0] == "enum":
-            return b.zext(val, I64, name="enum_index"), "int"
-        if t == "str":
-            return cg.emit_parse_number(val, "int", node), ("fallible", "int")
-        raise cg.error(f"cannot convert the type '{type_to_arabic(t)}' to an integer", node)
-
-
-@register
-class ToFloat(Builtin):
-    internal = True        # أُزيلت في 0.12.0: تبقى مسجّلة لرسالة E0470 وحدها، ولا تُسرد
-    removed = True
-    error_set = ("InvalidFormat", "OutOfRange")
-    names = ("كسر",)
-    usage = "كسر(القيمة)"
-    summary = ("يحوّل عدداً إلى كسر، ونصاً إلى !كسر (خطأ.صيغة_خاطئة لنص ليس كسراً، وخطأ.خارج_المدى لكسر لا يتسع "
-               "مثل 1e400)")
-    returns = "float"
-    pure = True
-
-    def result_type(self, arg_types):
-        return ("fallible", "float") if arg_types[0] == "str" else "float"
-
-    def check(self, an, node, arg_types):
-        t = arg_types[0]
-        removed_conversion(an, node, t, "f64")    # E0470 وحده: لا خطأ ثانٍ بتلميح الاسم المزال
-
-    def emit(self, cg, node):
-        val, t = cg.eval_expr(node.args[0])
-        if t == "float":
-            return val, "float"
-        if t == "int":
-            return cg.builder.sitofp(val, DOUBLE, name="to_float"), "float"
-        if t == "str":
-            return cg.emit_parse_number(val, "float", node), ("fallible", "float")
-        raise cg.error(f"cannot convert the type '{type_to_arabic(t)}' to a fraction", node)
 
 
 @register
@@ -564,7 +472,7 @@ def _check_dict_and_key(an, node, arg_types):
     if not (isinstance(dict_type, tuple) and dict_type[0] == "dict"):
         hint = None
         if isinstance(dict_type, tuple) and dict_type[0] in ("list", "array"):
-            hint = f"'{name}' لا تعمل مع القوائم والمصفوفات حالياً؛ مرّ على العناصر بحلقة 'لكل'."
+            hint = f"'{name}' does not work with lists and arrays yet; walk the items with a 'for' loop."
         an.raise_error(
             f"'{name}' only works with maps but the type '{type_to_arabic(dict_type)}' was found",
             node.args[0], hint=hint,
@@ -616,7 +524,7 @@ def _dict_value_type(cg, node):
 class DictDelete(Builtin):
     releases = True
     names = ("remove",)
-    usage = "احذف(القاموس, المفتاح)"
+    usage = "remove(map, key)"
     summary = "removes a key from the map and returns its value (since 0.13.0; a runtime error when it is not there, and the value is yours: free it if it is a string or a container you do not need), or the item at that index from the list (outside it is a runtime error)"
     returns_label = "the map's value type"
     returns = UNKNOWN
@@ -726,7 +634,7 @@ class Fatal(Builtin):
     summary = "ends the program with a runtime error (exit code 3) and its message: for a programmer's mistake that cannot be carried on from"
 
     def check(self, an, node, arg_types):
-        _require(an, node, 1, arg_types[0], "str", "نصاً (رسالة الخطأ)")
+        _require(an, node, 1, arg_types[0], "str", "a str (the error's message)")
 
     def emit(self, cg, node):
         message, _ = cg.eval_expr(node.args[0])
@@ -765,9 +673,9 @@ def fatal_template(expr):
 
 def _require_pointer(an, node, t, what):
     if not is_pointer(t):
-        hint = "المؤشر يُنشأ بـ جديد(قيمة)، ونوعه مؤشر[نوع القيمة]."
+        hint = "a pointer is made with new(value), and its type is pointer[the value's type]."
         if what == "free" and is_aggregate_like(t):
-            hint = "الهياكل والمصفوفات قيم لا تُحرَّر؛ 'free' لخانات 'new' وكتل 'alloc' والنصوص والقوائم والقواميس."
+            hint = "structs and arrays are values and are not freed; 'free' is for 'new' slots, 'alloc' blocks, strings, lists and maps."
         an.raise_error(
             f"'{what}' needs a pointer but the argument is of type '{type_to_arabic(t)}'", node.args[0], hint=hint,
         )
@@ -829,9 +737,9 @@ class Free(Builtin):
             _require_pointer(an, node, arg_types[0], "free")
         if len(arg_types) == 2:
             from .allocators import require_allocator
-            require_allocator(an, arg_types[1], node.args[1], "الوسيط الثاني لـ 'حرر'")
+            require_allocator(an, arg_types[1], node.args[1], "the second argument to 'free'")
             if arg_types[0] != "str" and not container:
-                an.check_explicit_allocator(node, arg_types[0][1], "تحرير")
+                an.check_explicit_allocator(node, arg_types[0][1], "freeing")
         target = node.args[0]
         # حرر يفرّغ وسيطه إن كان موضعاً يُسند إليه (متغير، حقل، عنصر، محتوى(...))؛ وإلا يحرر فقط
         node.sem_free_nulls = isinstance(target, (VarNode, GetFieldNode, IndexNode)) or an.is_deref_call(target)
@@ -899,9 +807,9 @@ class Slice(Builtin):
     takes_allocator = True
 
     def check(self, an, node, arg_types):
-        _require(an, node, 1, arg_types[0], "str", "نصاً")
+        _require(an, node, 1, arg_types[0], "str", "a str")
         for position, t in enumerate(arg_types[1:], 2):
-            _require(an, node, position, t, "int", "عدداً صحيحاً")
+            _require(an, node, position, t, "int", "an integer")
 
     def emit(self, cg, node):
         text, size = _eval_strings(cg, node, 1)[0]
@@ -927,8 +835,8 @@ class Split(Builtin):
     takes_allocator = True
 
     def check(self, an, node, arg_types):
-        _require(an, node, 1, arg_types[0], "str", "نصاً")
-        _require(an, node, 2, arg_types[1], "str", "نصاً")
+        _require(an, node, 1, arg_types[0], "str", "a str")
+        _require(an, node, 2, arg_types[1], "str", "a str")
 
     def emit(self, cg, node):
         text, sep = _eval_strings(cg, node, 2)
@@ -955,12 +863,12 @@ class Join(Builtin):
         if t != ("list", "str"):
             hint = None
             if isinstance(t, tuple) and t[0] == "list":
-                hint = "حوّل العناصر إلى نصوص أولاً بـ نص() وأضفها إلى قائمة نصوص."
+                hint = "convert the items into strings first with str() and add them to a list of strings."
             an.raise_error(
                 f"argument number 1 to 'join' must be a list of strings but the type '{type_to_arabic(t)}' was found",
                 node.args[0], hint=hint,
             )
-        _require(an, node, 2, arg_types[1], "str", "نصاً")
+        _require(an, node, 2, arg_types[1], "str", "a str")
 
     def emit(self, cg, node):
         items, _ = cg.eval_expr(node.args[0])
@@ -983,7 +891,7 @@ class Replace(Builtin):
 
     def check(self, an, node, arg_types):
         for position, t in enumerate(arg_types, 1):
-            _require(an, node, position, t, "str", "نصاً")
+            _require(an, node, position, t, "str", "a str")
 
     def emit(self, cg, node):
         text, old, new = _eval_strings(cg, node, 3)
@@ -1000,7 +908,7 @@ class _CaseConversion(Builtin):
     takes_allocator = True
 
     def check(self, an, node, arg_types):
-        _require(an, node, 1, arg_types[0], "str", "نصاً")
+        _require(an, node, 1, arg_types[0], "str", "a str")
 
     def emit(self, cg, node):
         text = _eval_strings(cg, node, 1)[0]
@@ -1057,9 +965,9 @@ class TextPart(Builtin):
     pure = True
 
     def check(self, an, node, arg_types):
-        _require(an, node, 1, arg_types[0], "str", "نصاً")
+        _require(an, node, 1, arg_types[0], "str", "a str")
         for position, t in enumerate(arg_types[1:], 2):
-            _require(an, node, position, t, "int", "عدداً صحيحاً")
+            _require(an, node, position, t, "int", "an integer")
 
     def emit(self, cg, node):
         value, _ = cg.eval_expr(node.args[0])
@@ -1095,7 +1003,7 @@ class Range(Builtin):
     def check(self, an, node, arg_types):
         for arg, t in zip(node.args, arg_types):
             if not an.accepts_number(arg, t, "int"):
-                hint = "حوّل الكسر إلى عدد صحيح بتقريب: رياضيات.بتر(...)" if t == "float" else None
+                hint = "convert the fraction into an integer with a rounding: math.trunc(...)" if t == "float" else None
                 an.raise_error(
                     f"the bounds of 'range' must be integers but the type '{type_to_arabic(t)}' was found",
                     arg, hint=hint,

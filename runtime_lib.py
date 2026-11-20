@@ -52,7 +52,8 @@ def alloc_ctx(cg, b):
         return NO_CTX
     if fn in cg.runtime_fns_without_ctx:
         # دالة وقت تشغيل تُنشئ قيمة ولم يُقرَّر من أين: خطأ في المجمّع لا يُترك يحجز من الافتراضي صامتاً
-        raise RuntimeError(f"دالة وقت التشغيل {fn.name} تحجز بلا سياق حجز: FnBuilder(..., ctx=\"param\" أو \"default\")")
+        raise RuntimeError(f"a runtime function {fn.name} allocates with no allocation context: "
+                           f"FnBuilder(..., ctx=\"param\" or \"default\")")
     return NO_CTX
 
 
@@ -326,7 +327,7 @@ def _build_str_append(cg):
 
 def _rc_internal_error(cg, b, message):
     """خطأ في إدارة الذاكرة الداخلية للمجمّع (لا في برنامج المستخدم): يظهر في وضع الكشف وحده."""
-    text = cg.string_pool.get_global_string_ptr(b, "[خطأ داخلي في إدارة الذاكرة] سطر %d: " + message + "\n")
+    text = cg.string_pool.get_global_string_ptr(b, "[internal memory-management error] line %d: " + message + "\n")
     cg.target.flush_output(cg, b)
     cg.target.error_printf(cg, b, [text, b.load(cg.rc_debug_globals()["line"])])
     cg.target.exit_process(cg, b, I32(1))
@@ -570,7 +571,7 @@ def _build_mem_free(cg):
     if cg.debug_mem:
         # مخزن حاوية يُعاد مرتين أو بمخصص آخر: خطأ في المجمّع (المستخدم يحرر الحاوية لا مخازنها)
         f.if_(b.icmp_unsigned("!=", status, I32(0)),
-              lambda: _rc_internal_error(cg, b, "مخزن حاوية يُعاد مرتين أو بمخصص آخر"))
+              lambda: _rc_internal_error(cg, b, "a container's buffer returned twice, or with another allocator"))
     b.ret_void()
     return f.fn
 

@@ -286,10 +286,10 @@ class WindowsTarget(PosixTarget):
     usable_size_name = "_msize"
 
     def emit_startup(self, cg, program, line_buffered=True):
-        raise NotImplementedError("دالة البدء لويندوز غير منفَّذة (انظر target_os.WindowsTarget و docs/build.md)")
+        raise NotImplementedError("the start function for Windows is not implemented (see target_os.WindowsTarget and docs/build.md)")
 
     def build_stack_guard(self, cg):
-        raise NotImplementedError("حارس المكدس لويندوز غير منفَّذ: AddVectoredExceptionHandler و SetThreadStackGuarantee")
+        raise NotImplementedError("the stack guard for Windows is not implemented: AddVectoredExceptionHandler and SetThreadStackGuarantee")
 
 
 def for_platform(platform=None):

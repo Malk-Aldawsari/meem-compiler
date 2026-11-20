@@ -43,7 +43,7 @@ def option(name, fallback):
         index = sys.argv.index(name)
         if index + 1 < len(sys.argv):
             return sys.argv[index + 1]
-        sys.exit(f"الخيار {name} يتطلب قيمة")
+        sys.exit(f"the option {name} needs a value")
     return fallback
 
 
@@ -62,15 +62,15 @@ def main():
         for path in launcher_paths(bin_dir):
             if os.path.exists(path):
                 os.remove(path)
-        print(f"أُزيل meem من {prefix} و {bin_dir}")
+        print(f"meem was removed from {prefix} and {bin_dir}")
         return
 
     try:
         import llvmlite
     except ImportError:
         sys.exit(
-            f"المفسّر {sys.executable} لا يجد llvmlite، والمجمّع يحتاجها.\n"
-            f"ثبّتها ثم أعد التشغيل:   {sys.executable} -m pip install llvmlite"
+            f"the interpreter {sys.executable} cannot find llvmlite, which the compiler needs.\n"
+            f"install it and run again:   {sys.executable} -m pip install llvmlite"
         )
 
     if os.path.isdir(target):
@@ -85,7 +85,7 @@ def main():
     with open(script, "w", encoding="utf-8", newline="\n") as f:
         f.write(
             f"#!{sys.executable}\n"
-            "# مشغّل مجمّع ميم (كتبه install.py). المكتبة القياسية بجوار المجمّع المنسوخ.\n"
+            "# the Meem compiler's launcher (written by install.py). The standard library sits beside the copied compiler.\n"
             "import sys\n"
             f"sys.path.insert(0, {prefix!r})\n"
             "from my_compiler.main import run\n"
@@ -96,15 +96,15 @@ def main():
         with open(script + ".cmd", "w", encoding="utf-8", newline="\r\n") as f:
             f.write(f'@echo off\n"{sys.executable}" "{script}" %*\n')
 
-    print(f"ثُبّت meem (llvmlite {llvmlite.__version__}، بايثون {sys.version.split()[0]})")
-    print(f"  المجمّع:  {target}")
-    print(f"  الأمر:    {script}" + (".cmd" if os.name == "nt" else ""))
+    print(f"meem was installed (llvmlite {llvmlite.__version__}, Python {sys.version.split()[0]})")
+    print(f"  the compiler:  {target}")
+    print(f"  the command:    {script}" + (".cmd" if os.name == "nt" else ""))
     on_path = any(os.path.abspath(p) == bin_dir for p in os.environ.get("PATH", "").split(os.pathsep) if p)
     if not on_path:
         if os.name == "nt":
-            print(f'  المجلد ليس في PATH. أضفه:   setx PATH "%PATH%;{bin_dir}"')
+            print(f'  the directory is not in PATH. Add it: setx PATH "%PATH%;{bin_dir}"')
         else:
-            print(f'  المجلد ليس في PATH. أضف إلى ملف إعداد صدفتك:   export PATH="{bin_dir}:$PATH"')
+            print(f'  the directory is not in PATH. Add to your shell config file: export PATH="{bin_dir}:$PATH"')
     print("  try:  meem --version")
 
 

@@ -44,14 +44,14 @@ SLOT = ir.LiteralStructType([
 
 # وصف عربي لأرقام النظام الشائعة (لينكس x86-64، glibc وmusl)؛ وغيرها نص strerror
 ERRNO_TEXT = {
-    1: "العملية غير مسموحة", 2: "لا ملف ولا مجلد بهذا الاسم", 4: "قُطع الاستدعاء بإشارة", 5: "خطأ إدخال أو إخراج",
-    9: "واصف ملف غير صالح", 11: "المورد غير متاح الآن، أعد المحاولة", 12: "لا ذاكرة", 13: "لا صلاحية",
-    16: "المورد مشغول", 17: "موجود من قبل", 20: "ليس مجلداً", 21: "مجلد لا ملف", 22: "وسيط غير صالح",
-    23: "جدول الملفات المفتوحة ممتلئ", 24: "ملفات مفتوحة كثيرة", 26: "الملف قيد التنفيذ", 27: "الملف أكبر من المسموح",
-    28: "لا مساحة على القرص", 29: "انتقال غير ممكن", 30: "نظام ملفات للقراءة فقط", 31: "روابط كثيرة",
-    32: "الطرف الآخر أُغلق", 36: "اسم الملف أطول من المسموح", 39: "المجلد ليس فارغاً", 40: "روابط رمزية متداخلة كثيرة",
-    95: "العملية غير مدعومة", 98: "العنوان مستعمل", 104: "قطع الطرف الآخر الاتصال", 110: "انتهت مهلة الاتصال",
-    111: "رُفض الاتصال", 113: "لا طريق إلى المضيف",
+    1: "the operation is not allowed", 2: "no file or directory by this name", 4: "the call was interrupted by a signal", 5: "an input or output error",
+    9: "an invalid file descriptor", 11: "the resource is not available now, try again", 12: "out of memory", 13: "permission denied",
+    16: "the resource is busy", 17: "it already exists", 20: "not a directory", 21: "a directory, not a file", 22: "an invalid argument",
+    23: "the open-file table is full", 24: "too many open files", 26: "the file is being executed", 27: "the file is larger than allowed",
+    28: "no space left on the disk", 29: "seeking is not possible", 30: "a read-only file system", 31: "too many links",
+    32: "the other end was closed", 36: "the file name is longer than allowed", 39: "the directory is not empty", 40: "too many nested symbolic links",
+    95: "the operation is not supported", 98: "the address is in use", 104: "the other end dropped the connection", 110: "the connection timed out",
+    111: "the connection was refused", 113: "no route to the host",
 }
 
 
@@ -203,7 +203,7 @@ class ErrorContextRuntime:
         b.cbranch(b.icmp_unsigned("==", slot, ir.Constant(SLOT.as_pointer(), None)), dead_bb, live_bb)
 
         b.position_at_end(dead_bb)
-        f.if_(b.icmp_unsigned("!=", handle_of(b, value), I32(0)), lambda: put_c(" (السياق لم يعد متاحاً)"))
+        f.if_(b.icmp_unsigned("!=", handle_of(b, value), I32(0)), lambda: put_c(" (the context is no longer available)"))
         b.branch(done_bb)
 
         b.position_at_end(live_bb)
@@ -218,7 +218,7 @@ class ErrorContextRuntime:
         errno = b.load(self.field(b, slot, 3))
 
         def system():
-            put_c(" (رقم النظام ")
+            put_c(" (system number ")
             put(num, b.call(cg.runtime("int_text"), [b.sext(errno, I64), num]))
             put_c(": ")
             put_c(b.call(self.function("errno_text"), [errno]))
@@ -271,10 +271,10 @@ class ErrorContextRuntime:
         then_bb, else_bb, end_bb = (f.fn.append_basic_block(x) for x in ("range", "format", "number_end"))
         b.cbranch(out_of_range, then_bb, else_bb)
         b.position_at_end(then_bb)
-        text("» خارج المدى")
+        text("' is outside the range")
         b.branch(end_bb)
         b.position_at_end(else_bb)
-        text("» ليس عدداً")
+        text("' is not a number")
         b.branch(end_bb)
         b.position_at_end(end_bb)
         b.ret(errval)
@@ -358,7 +358,7 @@ class ErrorContextRuntime:
             put_c(":")
             b.branch(after_bb)
             b.position_at_end(bare_bb)
-            put_c("سطر ")
+            put_c("line ")
             b.branch(after_bb)
             b.position_at_end(after_bb)
             put(num, b.call(cg.runtime("int_text"), [b.sext(line, I64), num]))
@@ -374,23 +374,23 @@ class ErrorContextRuntime:
         f.if_(b.icmp_unsigned("==", slot, ir.Constant(SLOT.as_pointer(), None)), lambda: b.ret(I64(0)))
         line = b.load(self.field(b, slot, 5))
         f.if_(b.icmp_signed("==", line, I32(0)), lambda: b.ret(I64(0)))
-        put_c("\n  نشأ في: ")
+        put_c("\n  raised in: ")
         place(b.load(self.field(b, slot, 4)), line, b.load(self.field(b, slot, 6)))
         count = b.load(self.field(b, slot, 7))
         shown = b.select(b.icmp_signed("<", count, I32(TRACE_DEPTH)), count, I32(TRACE_DEPTH))
 
         def step(i):
             entry = b.gep(slot, [I32(0), I32(8), b.trunc(i, I32)])
-            put_c("\n  ثم:     ")
+            put_c("\n  then:      ")
             place(b.load(b.gep(entry, [I32(0), I32(0)])), b.load(b.gep(entry, [I32(0), I32(1)])),
                   b.load(b.gep(entry, [I32(0), I32(2)])))
 
         f.count_loop(b.sext(shown, I64), step)
 
         def more():
-            put_c("\n  و ")
+            put_c("\n  and ")
             put(num, b.call(cg.runtime("int_text"), [b.sext(b.sub(count, I32(TRACE_DEPTH)), I64), num]))
-            put_c(" غيرها")
+            put_c(" others")
 
         f.if_(b.icmp_signed(">", count, I32(TRACE_DEPTH)), more)
         b.store(I8(0), b.gep(buf, [b.load(at)]))
@@ -541,7 +541,7 @@ class ErrorMessage(Builtin):
     takes_allocator = True
 
     def check(self, an, node, arg_types):
-        _require_error(an, node, arg_types[0], "الرسالة لقيمة خطأ")
+        _require_error(an, node, arg_types[0], "the message of an error value")
 
     def emit(self, cg, node):
         errval, _ = cg.eval_expr(node.args[0])
@@ -574,7 +574,7 @@ class ErrorCause(Builtin):
     pure = True
 
     def check(self, an, node, arg_types):
-        _require_error(an, node, arg_types[0], "السبب لقيمة خطأ")
+        _require_error(an, node, arg_types[0], "the cause of an error value")
 
     def emit(self, cg, node):
         errval, _ = cg.eval_expr(node.args[0])
@@ -594,7 +594,7 @@ class ErrorSystemNumber(Builtin):
     pure = True
 
     def check(self, an, node, arg_types):
-        _require_error(an, node, arg_types[0], "رقم النظام لقيمة خطأ")
+        _require_error(an, node, arg_types[0], "the system number of an error value")
 
     def emit(self, cg, node):
         errval, _ = cg.eval_expr(node.args[0])
@@ -610,7 +610,7 @@ class ErrorName(Builtin):
     pure = True
 
     def check(self, an, node, arg_types):
-        _require_error(an, node, arg_types[0], "الاسم لقيمة خطأ")
+        _require_error(an, node, arg_types[0], "the name of an error value")
 
     def emit(self, cg, node):
         errval, _ = cg.eval_expr(node.args[0])

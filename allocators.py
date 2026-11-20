@@ -493,16 +493,16 @@ class AllocatorRuntime:
         b.cbranch(b.icmp_unsigned("==", kind, I64(KIND_SYSTEM)), system_bb, detector_bb)
 
         b.position_at_end(default_bb)
-        cg.target.error_printf(cg, b, [text("[ذاكرة] معلومة: كتل لم تُحرَّر من الافتراضي: %lld (%lld بايت)، "
-                                            "تعود للنظام عند الخروج\n"), live, held])
+        cg.target.error_printf(cg, b, [text("[memory] note: blocks not freed from default: %lld (%lld bytes), "
+                                            "returned to the system at exit\n"), live, held])
         b.branch(list_bb)
         b.position_at_end(system_bb)
-        cg.target.error_printf(cg, b, [text("[ذاكرة] إنذار: كتل لم تُحرَّر من النظام: %lld (%lld بايت)\n"),
+        cg.target.error_printf(cg, b, [text("[memory] alert: blocks not freed from system: %lld (%lld bytes)\n"),
                                        live, held])
         b.branch(list_bb)
         b.position_at_end(detector_bb)
-        cg.target.error_printf(cg, b, [text("[ذاكرة] إنذار: كتل لم تُحرَّر من الكاشف المنشأ في السطر %d: "
-                                            "%lld (%lld byte)\n"), b.load(field(b, state, 9)), live, held])
+        cg.target.error_printf(cg, b, [text("[memory] alert: blocks not freed from the tracker made on line %d: "
+                                            "%lld (%lld bytes)\n"), b.load(field(b, state, 9)), live, held])
         b.branch(list_bb)
 
         # الكتل الحية مجمَّعة بموضع حجزها (منذ 0.8.0، التخفيف هـ): لكل سطر عددها وحجمها، الأكبر أولاً، وما زاد على
@@ -607,14 +607,14 @@ class AllocatorRuntime:
         others_bb, after_others = block("others"), block("after_others")
         b.cbranch(b.icmp_signed(">", b.load(rest_count), I64(0)), others_bb, after_others)
         b.position_at_end(others_bb)
-        cg.target.error_printf(cg, b, [text("  ومواضع أخرى: ")])
+        cg.target.error_printf(cg, b, [text("  and other places: ")])
         self._print_blocks(b, fn, b.load(rest_count), " (%lld byte)\n", [b.load(rest_bytes)])
         b.branch(after_others)
         b.position_at_end(after_others)
         b.cbranch(b.and_(is_default, b.load(repeated)), hint_bb, done_bb)
         b.position_at_end(hint_bb)
-        cg.target.error_printf(cg, b, [text("  تلميح: الحجز المتكرر في سطر واحد (حلقة في الغالب) يُعاد بـ خاتمه حرر(...) بعد "
-                                            "إنشائه، أو بساحة للمرحلة\n")])
+        cg.target.error_printf(cg, b, [text("  hint: a repeated allocation on one line (a loop, most likely) is returned with  closure free(...)  "
+                                            "right after it is made, or with an arena for the stage\n")])
         b.branch(done_bb)
 
         b.position_at_end(done_bb)
@@ -630,10 +630,10 @@ class AllocatorRuntime:
         named_bb, bare_bb, counted_bb = (fn.append_basic_block(x) for x in ("site_named", "site_bare", "site_count"))
         b.cbranch(b.icmp_unsigned("==", file_name, ir.Constant(I8P, None)), bare_bb, named_bb)
         b.position_at_end(bare_bb)
-        cg.target.error_printf(cg, b, [text("  سطر %d"), line])
+        cg.target.error_printf(cg, b, [text("  line %d"), line])
         b.branch(counted_bb)
         b.position_at_end(named_bb)
-        cg.target.error_printf(cg, b, [text("  %s، سطر %d"), file_name, line])
+        cg.target.error_printf(cg, b, [text("  %s, line %d"), file_name, line])
         b.branch(counted_bb)
         b.position_at_end(counted_bb)
         if call is not None:
@@ -648,14 +648,14 @@ class AllocatorRuntime:
             b.cbranch(b.or_(b.icmp_unsigned("==", call_file, ir.Constant(I8P, None)),
                             b.icmp_unsigned("==", call_file, file_name)), via_bare, via_named)
             b.position_at_end(via_bare)
-            cg.target.error_printf(cg, b, [text(" (نداء من سطر %d)"), call_line])
+            cg.target.error_printf(cg, b, [text(" (called from line %d)"), call_line])
             b.branch(after_bb)
             b.position_at_end(via_named)
-            cg.target.error_printf(cg, b, [text(" (نداء من %s، سطر %d)"), call_file, call_line])
+            cg.target.error_printf(cg, b, [text(" (called from %s, line %d)"), call_file, call_line])
             b.branch(after_bb)
             b.position_at_end(after_bb)
         cg.target.error_printf(cg, b, [text(": ")])
-        self._print_blocks(b, fn, count, "، %lld بايت\n", [size])
+        self._print_blocks(b, fn, count, ", %lld bytes\n", [size])
 
     def _print_blocks(self, b, fn, count, tail, tail_args):
         """«ن كتلة» بصيغة العدد العربية (كتلة واحدة، كتلتان، 3–10 كتل، 11 فما فوق كتلة) ثم ذيل printf بوسائطه."""
@@ -667,7 +667,7 @@ class AllocatorRuntime:
         switch.add_case(I64(2), two)
         for n in range(3, 11):
             switch.add_case(I64(n), few)
-        for block, form in ((one, "كتلة واحدة"), (two, "كتلتان"), (few, "%lld كتل"), (many, "%lld كتلة")):
+        for block, form in ((one, "one block"), (two, "two blocks"), (few, "%lld blocks"), (many, "%lld blocks")):
             b.position_at_end(block)
             args = [text(form + tail)] + ([count] if "%" in form else []) + list(tail_args)
             cg.target.error_printf(cg, b, args)
@@ -718,7 +718,7 @@ class AllocatorRuntime:
         """ساحة(الاصل) أو كاشف(الاصل): حالة جديدة فوق الأصل المعطى."""
         cg = self.cg
         parent, _ = cg.eval_expr(node.args[0])
-        self.require_live(parent, node, "إنشاء مخصص")
+        self.require_live(parent, node, "creating an allocator")
         b = cg.builder
         state = b.call(self.function("new"), [I64(kind), parent, *cg.site(node)])
         cg.emit_runtime_error_if(b.icmp_unsigned("==", state, ir.Constant(I8P, None)), node,
@@ -745,7 +745,7 @@ class AllocatorRuntime:
     def allocate(self, allocator, size, node):
         """حجز size بايتاً مصفَّرة من مخصص (قيمته i8*)، مع خطأ تشغيل عند الفشل."""
         cg = self.cg
-        self.require_live(allocator, node, "حجز")
+        self.require_live(allocator, node, "an allocation")
         b = cg.builder
         raw = b.call(self.function("alloc"), [allocator, size, *cg.site(node)])
         cg.emit_runtime_error_if(b.icmp_unsigned("==", raw, ir.Constant(I8P, None)), node,
@@ -784,7 +784,7 @@ class Arena(Builtin):
     min_args = max_args = 1
 
     def check(self, an, node, arg_types):
-        require_allocator(an, arg_types[0], node.args[0], "أصل الساحة")
+        require_allocator(an, arg_types[0], node.args[0], "the arena's parent")
 
     def emit(self, cg, node):
         return cg.allocators().create(KIND_ARENA, node), "allocator"
@@ -799,7 +799,7 @@ class Detector(Builtin):
     min_args = max_args = 1
 
     def check(self, an, node, arg_types):
-        require_allocator(an, arg_types[0], node.args[0], "أصل الكاشف")
+        require_allocator(an, arg_types[0], node.args[0], "the tracker's parent")
 
     def emit(self, cg, node):
         return cg.allocators().create(KIND_DETECTOR, node), "allocator"
@@ -830,7 +830,7 @@ class Release(Builtin):
     min_args = max_args = 1
 
     def check(self, an, node, arg_types):
-        require_allocator(an, arg_types[0], node.args[0], "وسيط 'اعد'")
+        require_allocator(an, arg_types[0], node.args[0], "the argument of 'reset'")
 
     def emit(self, cg, node):
         runtime = cg.allocators()

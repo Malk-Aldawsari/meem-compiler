@@ -456,8 +456,8 @@ class CodeGenerator:
         if args:
             # الرسالة نفسها صيغة printf لوسائطها (قيمة الفهرس، المفتاح...)
             self.target.flush_output(self, self.builder)
-            where = f"{self.file_label.replace('%', '%%')}:{line}:{col}" if self.file_label else f"سطر {line}:{col}"
-            text = f"[خطأ تشغيل{' ' + ident if ident else ''}] {where} - {message}\n"
+            where = f"{self.file_label.replace('%', '%%')}:{line}:{col}" if self.file_label else f"line {line}:{col}"
+            text = f"[runtime error{' ' + ident if ident else ''}] {where} - {message}\n"
             if source_line is not None:
                 text += "  " + source_line.replace("%", "%%") + "\n"
             self.target.error_printf(self, self.builder, [pool.get_global_string_ptr(self.builder, text)] + list(args))
@@ -501,10 +501,10 @@ class CodeGenerator:
         with_file, without_file, after_head = (fn.append_basic_block(n) for n in ("with_file", "no_file", "head_done"))
         b.cbranch(b.icmp_unsigned("!=", file_name, null), with_file, without_file)
         b.position_at_end(with_file)
-        self.target.error_printf(self, b, [text("[خطأ تشغيل%s] %s:%d:%d - %s\n"), ident, file_name, line, col, message])
+        self.target.error_printf(self, b, [text("[runtime error%s] %s:%d:%d - %s\n"), ident, file_name, line, col, message])
         b.branch(after_head)
         b.position_at_end(without_file)
-        self.target.error_printf(self, b, [text("[خطأ تشغيل%s] سطر %d:%d - %s\n"), ident, line, col, message])
+        self.target.error_printf(self, b, [text("[runtime error%s] line %d:%d - %s\n"), ident, line, col, message])
         b.branch(after_head)
         b.position_at_end(after_head)
         with_source, done = fn.append_basic_block("with_source"), fn.append_basic_block("done")
@@ -596,7 +596,7 @@ class CodeGenerator:
         b.cbranch(b.icmp_unsigned("!=", site, ir.Constant(site.type, None)), show, done)
         b.position_at_end(show)
         field = lambda index: b.load(b.gep(site, [I32(0), I32(index)]))
-        self.target.error_printf(self, b, [text("  موضع الاستدعاء في برنامجك: %s:%d:%d\n"),
+        self.target.error_printf(self, b, [text("  the call's place in your program: %s:%d:%d\n"),
                                  field(2), field(0), field(1)])
         source = field(3)
         b.cbranch(b.icmp_unsigned("!=", source, ir.Constant(I8P, None)), source_bb, done)
@@ -723,7 +723,7 @@ class CodeGenerator:
             return emit()
         from .runtime_lib import ALLOC_CTX
         allocator, _ = self.eval_expr(arg)
-        self.allocators().require_live(allocator, node, "حجز نص")
+        self.allocators().require_live(allocator, node, "a str allocation")
         # سياق الحجز على مكدس هذه الدالة (لا حالة عامة: docs/design-concurrency.md القسم 9.5، العمل 2)، ويُرى في
         # الدالة نفسها وحدها حتى ينتهي emit؛ والمدمج بمخصص داخل وسيط مدمج آخر بمخصص يغطيه ثم يعود ما قبله
         ctx = self.alloca(ALLOC_CTX, name="alloc_ctx")
@@ -885,7 +885,7 @@ class CodeGenerator:
             bad_bb = fn.append_basic_block("str_free_bad")
             b.cbranch(b.icmp_unsigned("!=", status, I32(0)), bad_bb, done_bb)
             b.position_at_end(bad_bb)
-            _rc_internal_error(self, b, "مخزن نص داخلي يُحرَّر مرتين أو بمخصص آخر")
+            _rc_internal_error(self, b, "an internal str buffer freed twice, or with another allocator")
         else:
             b.call(self.extern("free", ir.FunctionType(VOID, [I8P])), [owner])
             b.branch(done_bb)
@@ -1001,7 +1001,7 @@ class CodeGenerator:
         header = self.mem_header(owner)
         self.emit_runtime_error_if(
             self.mem_is_freed(header), node,
-            "استعمال شريحة بعد تحرير كتلتها: " + self.mem_history_text().replace("الخانة", "الكتلة"),
+            "using a slice after its block was freed: " + self.mem_history_text().replace("the slot", "the block"),
             lambda: self.mem_lines(header),
         )
         self.builder.branch(after_bb)
@@ -1605,7 +1605,7 @@ class CodeGenerator:
     def thread_state(self, name, ty, initializer=None):
         """متغير من حالة وقت التشغيل (THREAD_STATE) يُصنع عند أول طلب، بقيمة أولى صفرية إن لم تُعطَ."""
         if name not in self.THREAD_STATE:
-            raise ValueError(f"حالة وقت تشغيل غير مسجّلة في THREAD_STATE: {name}")
+            raise ValueError(f"a runtime state not registered in THREAD_STATE: {name}")
         existing = self._thread_state.get(name)
         if existing is None:
             existing = self._thread_state[name] = ir.GlobalVariable(self.module, ty, name=name)
@@ -2362,7 +2362,7 @@ class CodeGenerator:
                     length=len("extern"), file=file_label,
                 )
             if library and library not in loaded:
-                last_error = "لم يجدها النظام بهذا الاسم"
+                last_error = "the system did not find it under this name"
                 for candidate in c_library_candidates(library, sys.platform, ctypes.util.find_library):
                     try:
                         binding.load_library_permanently(candidate)
@@ -2380,7 +2380,8 @@ class CodeGenerator:
                 except RuntimeError as e:
                     raise fail(
                         f"the library '{library}' named in the extern declaration of '{fnode.name}' is missing or could not be loaded ({str(e).strip()})",
-                        "اكتب اسم المكتبة بلا البادئة lib ولا الامتداد (مثل \"m\")، أو مسار ملفها كاملاً.",
+                        "write the library's name without the lib prefix and without the extension "
+                        "(like \"m\"), or the full path to its file.",
                     ) from e
             if library in handles:
                 # نسخة أخرى من المكتبة قد تكون في العملية قبلها (الحزمة: بايثون يحمّل libz من _internal)، والبحث العام
@@ -2392,10 +2393,10 @@ class CodeGenerator:
                 if address:
                     binding.add_symbol(c_name, address)
             if not binding.address_of_symbol(c_name):
-                where = f"المكتبة '{library}' ولا في مكتبة C" if library else "مكتبة C"
+                where = f"the library '{library}' and not in the C library" if library else "a C library"
                 raise fail(
                     f"the symbol '{c_name}' is not in {where} (the extern declaration of '{fnode.name}')",
-                    "تأكد من اسم الدالة في C بعد 'as'، ومن اسم المكتبة بعد 'extern'.",
+                    "check the C function's name after 'as', and the library's name after 'extern'.",
                 )
 
     def compile_and_call_function(self, func_name, arg_vals, arg_types, ret_type_info, node=None):
@@ -2452,7 +2453,7 @@ class CodeGenerator:
                 b.position_at_end(bb)
                 b.ret(self.string_pool.get_global_string_ptr(b, name))
             b.position_at_end(unknown_bb)
-            b.ret(self.string_pool.get_global_string_ptr(b, "<خطأ مجهول>"))
+            b.ret(self.string_pool.get_global_string_ptr(b, "<unknown error>"))
             self._error_name = fn
         return self._error_name
 
@@ -2476,7 +2477,7 @@ class CodeGenerator:
                 b.position_at_end(bb)
                 b.ret(self.string_pool.get_global_string_ptr(b, member))
             b.position_at_end(unknown_bb)
-            b.ret(self.string_pool.get_global_string_ptr(b, "<عضو مجهول>"))
+            b.ret(self.string_pool.get_global_string_ptr(b, "<unknown member>"))
             cache[enum] = fn
         return cache[enum]
 
@@ -2780,7 +2781,7 @@ class CodeGenerator:
 
             if body is None:
                 raise self.error(
-                    f"no analyzed instance of the function '{func_name}' with the types ({'، '.join((type_to_arabic(t) for t in arg_types))})", node, kind=PHASE_INTERNAL,
+                    f"no analyzed instance of the function '{func_name}' with the types ({', '.join((type_to_arabic(t) for t in arg_types))})", node, kind=PHASE_INTERNAL,
                 )
             self.execute_block(body)
 
@@ -2795,8 +2796,8 @@ class CodeGenerator:
                     # مسار وصل نهاية الدالة دون 'return': خطأ تشغيل بدل إرجاع قيمة صفرية/مؤشر فارغ
                     self.emit_runtime_error(
                         func_def_node,
-                        f"انتهت الدالة '{func_name}' دون إرجاع قيمة من النوع "
-                        f"'{type_to_arabic(ret_type_info)}' (أضف 'ارجع' في كل المسارات)",
+                        f"the function '{func_name}' ended without returning a value of type "
+                        f"'{type_to_arabic(ret_type_info)}' (add 'return' on every path)",
                     )
                     self.builder.ret(ir.Constant(llvm_ret_type, None))
 
@@ -2906,8 +2907,8 @@ class CodeGenerator:
 
     def freed_history(self):
         if self.file_label is not None:
-            return "أُنشئت في %s:%d وحُرّرت في %s:%d"
-        return "أُنشئت في السطر %d وحُرّرت في السطر %d"
+            return "it was made at %s:%d and freed at %s:%d"
+        return "it was made on line %d and freed on line %d"
 
     def check_str_live(self, val, node):
         """الكاشف (0.10.0): نص مخزنه حُرّر (بحرر، أو اعد لساحته) خطأ تشغيل «بعد التحرير»، ولو كان عرضاً عليه."""
@@ -2984,7 +2985,7 @@ class CodeGenerator:
             header = self.mem_header(ptr)
             self.emit_runtime_error_if(
                 self.mem_is_freed(header), node,
-                "استعمال مؤشر بعد تحريره: " + self.mem_history_text(),
+                "using a pointer after it was freed: " + self.mem_history_text(),
                 lambda: self.mem_lines(header),
             )
         return ptr
@@ -3021,8 +3022,8 @@ class CodeGenerator:
     def mem_history_text(self):
         """صيغة «أين أُنشئت الخانة وأين حُرّرت» لرسائل الكشف؛ مع اسم الملف في برنامج متعدد الملفات."""
         if self.file_label is not None:
-            return "أُنشئت الخانة في %s:%d وحُرّرت في %s:%d"
-        return "أُنشئت الخانة في السطر %d وحُرّرت في السطر %d"
+            return "the slot was made at %s:%d and freed at %s:%d"
+        return "the slot was made on line %d and freed on line %d"
 
     def mem_lines(self, header):
         b = self.builder
@@ -3097,18 +3098,18 @@ class CodeGenerator:
         b.cbranch(b.icmp_signed("==", total_live, I64(0)), clean_bb, leak_bb)
 
         b.position_at_end(clean_bb)
-        self.target.error_printf(self, b, [text("[ذاكرة] كل الخانات حُرّرت (عددها %lld).\n"), b.load(self.mem_total())])
+        self.target.error_printf(self, b, [text("[memory] every slot was freed (%lld of them).\n"), b.load(self.mem_total())])
         b.branch(done_bb)
 
         b.position_at_end(leak_bb)
-        self.target.error_printf(self, b, [text("[ذاكرة] خانات لم تُحرَّر: %lld من %lld (%lld بايت)\n"),
+        self.target.error_printf(self, b, [text("[memory] slots not freed: %lld of %lld (%lld bytes)\n"),
                                  total_live, b.load(self.mem_total()), total_bytes])
         for (file_name, line, type_text), _site, count in live:
             print_bb = self.current_func.append_basic_block("mem_site")
             next_bb = self.current_func.append_basic_block("mem_next")
             b.cbranch(b.icmp_signed(">", count, I64(0)), print_bb, next_bb)
             b.position_at_end(print_bb)
-            where = f"{file_name}، سطر {line}" if file_name else f"سطر {line}"
+            where = f"{file_name}, line {line}" if file_name else f"line {line}"
             self.target.error_printf(self, b, [text(f"  {where}: {type_text}".replace("%", "%%") + " × %lld\n"), count])
             b.branch(next_bb)
             b.position_at_end(next_bb)
@@ -3199,7 +3200,7 @@ class CodeGenerator:
             header = self.mem_header(ptr)
             self.emit_runtime_error_if(
                 self.mem_is_freed(header), node,
-                "تحرير مزدوج: " + self.mem_history_text(),
+                "a double free: " + self.mem_history_text(),
                 lambda: self.mem_lines(header),
             )
             b = self.builder
@@ -3446,11 +3447,11 @@ class CodeGenerator:
         sem_type = getattr(node, "sem_type", _MISSING)
         where = (getattr(node, "line", 0), getattr(node, "column", 0), type(node).__name__)
         if sem_type is _MISSING:
-            self.shadow_findings.setdefault(where + ("unannotated",), f"المولّد: {type_to_arabic(gen_type)}")
+            self.shadow_findings.setdefault(where + ("unannotated",), f"codegen: {type_to_arabic(gen_type)}")
         elif sem_type != gen_type:
             self.shadow_findings.setdefault(
                 where + ("mismatch",),
-                f"المحلل: {type_to_arabic(sem_type)} | المولّد: {type_to_arabic(gen_type)}",
+                f"analyzer: {type_to_arabic(sem_type)} | codegen: {type_to_arabic(gen_type)}",
             )
 
     def shadow_compare(self, node, attr, gen_type, kind):
@@ -3459,11 +3460,11 @@ class CodeGenerator:
         where = (getattr(node, "line", 0), getattr(node, "column", 0), type(node).__name__)
         self.shadow_checked += 1
         if sem_type is _MISSING:
-            self.shadow_findings.setdefault(where + ("unannotated",), f"({kind}) المولّد: {type_to_arabic(gen_type)}")
+            self.shadow_findings.setdefault(where + ("unannotated",), f"({kind}) codegen: {type_to_arabic(gen_type)}")
         elif sem_type != gen_type:
             self.shadow_findings.setdefault(
                 where + (kind,),
-                f"المحلل: {type_to_arabic(sem_type)} | المولّد: {type_to_arabic(gen_type)}",
+                f"analyzer: {type_to_arabic(sem_type)} | codegen: {type_to_arabic(gen_type)}",
             )
 
     def shadow_write(self):
@@ -3706,7 +3707,7 @@ class CodeGenerator:
             slot, slot_type = self.index_slot(*located, node)
             if (isinstance(located[1], tuple) and located[1][0] in ("ptr", "slice")) or is_sized(slot_type):
                 return self.load_element(slot, slot_type)
-            val = self.check_freed_container(self.value_from_slot(slot, slot_type), slot_type, ("elem",), node, "عنصر")
+            val = self.check_freed_container(self.value_from_slot(slot, slot_type), slot_type, ("elem",), node, "item")
             if (isinstance(located[1], tuple) and located[1][0] == "dict" and self.temp_kind(node.index_expr) == "str"
                     and not self.is_aggregate(slot_type)):
                 self.free_temp(located[2], "str", "str", node.index_expr)   # المفتاح المبني: القراءة لا تحتفظ به
@@ -3885,7 +3886,7 @@ class CodeGenerator:
                 b.branch(end_bb)
 
             b.position_at_end(unknown_bb)
-            pfmt("<تعداد مجهول>")
+            pfmt("<unknown enum>")
             b.branch(end_bb)
             b.position_at_end(end_bb)
             b.ret_void()
@@ -4051,7 +4052,7 @@ class CodeGenerator:
             # العنوان لا يُطبع (غير حتمي) والطباعة لا تتبع المؤشر: نص ثابت
             is_null = b.icmp_unsigned("==", val, ir.Constant(val.type, None))
             text = b.select(is_null, pool.get_global_string_ptr(b, "nil"),
-                            pool.get_global_string_ptr(b, "<مؤشر خام>" if val_type == "rawptr" else "<pointer>"))
+                            pool.get_global_string_ptr(b, "<raw pointer>" if val_type == "rawptr" else "<pointer>"))
             pfmt(f"%s{nl}", text)
         elif isinstance(val_type, tuple):
             kind = val_type[0]
@@ -4401,7 +4402,7 @@ class CodeGenerator:
             self.assign(val, field_type, f_ptr)
 
         elif isinstance(node, IfNode):
-            cond_val = self.eval_condition(node.condition, "شرط 'اذا'")
+            cond_val = self.eval_condition(node.condition, "the condition of 'if'")
 
             then_bb = self.current_func.append_basic_block("if_then")
             else_bb = self.current_func.append_basic_block("if_else") if node.else_body else None
@@ -4701,7 +4702,7 @@ class CodeGenerator:
             self.builder.branch(loop_cond_bb)
 
             self.builder.position_at_end(loop_cond_bb)
-            cond_val = self.eval_condition(node.condition, "شرط 'طالما'")
+            cond_val = self.eval_condition(node.condition, "the condition of 'while'")
             self.builder.cbranch(cond_val, loop_body_bb, loop_after_bb)
 
             self.builder.position_at_end(loop_body_bb)
@@ -5024,7 +5025,7 @@ class CodeGenerator:
                 b.cbranch(b.icmp_signed(">", remaining, I64(0)), fail_bb, ok_bb)
                 b.position_at_end(fail_bb)
                 self.target.error_printf(self, b, [self.string_pool.get_global_string_ptr(
-                    b, "[ذاكرة] --debug-mem=fail: بقي %lld عند الخروج لم يُحرَّر، فالتشغيل فاشل\n"), remaining])
+                    b, "[memory] --debug-mem=fail: %lld left unfreed at exit, so the run failed\n"), remaining])
                 b.ret(I32(memory_policy.DEBUG_MEM_FAIL_EXIT))
                 b.position_at_end(ok_bb)
             self.builder.ret(I32(0))

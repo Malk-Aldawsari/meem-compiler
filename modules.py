@@ -34,7 +34,7 @@ from .lang_types import ARABIC_TYPES, STRUCT_DISPLAY, TYPE_ALIASES, REMOVED_TYPE
 from .parser import parse_code
 
 EXTENSION = ".meem"
-PROJECT_LIB_DIR = "مكتبات"
+PROJECT_LIB_DIR = "libraries"
 PATH_ENV = "MEEM_PATH"
 STDLIB_ENV = "MEEM_STDLIB"          # للاختبارات: مجلد يحل محل المكتبة القياسية المرفقة
 SEPARATOR = "."
@@ -128,7 +128,7 @@ class Program:
         return [node for module in self.modules for node in module.nodes]
 
 
-def single_file_program(code, nodes, path="<المصدر>"):
+def single_file_program(code, nodes, path="<source>"):
     """برنامج من ملف واحد حُلّل نحوياً من قبل (للأدوات والاختبارات التي لا تمر بالتحميل)."""
     module = Module(path, path, code, is_main=True)
     module.nodes = list(nodes)
@@ -267,7 +267,7 @@ class Loader:
             notes = related = None
             if imported_by is not None:
                 importer, import_node = imported_by
-                notes = [f"استُورد من {importer.display}، سطر {import_node.line}"]
+                notes = [f"imported from {importer.display}, line {import_node.line}"]
                 related = [self.at("imported_from", importer, import_node)]
             self.errors.append(self.error(
                 "this file is a program, not a library: it has an executable statement at the top level", module, node,
@@ -288,7 +288,7 @@ class Loader:
             if loading.key == key:
                 chain = [m.name for m in self.loading[position:]] + [loading.name]
                 self.errors.append(self.error(
-                    "استيراد دائري: " + " ← ".join(chain), module, node,
+                    "a circular import: " + " ← ".join(chain), module, node,
                     hint="two modules do not each import the other; move what they share into a third module that both import.",
                     length=len("import"),
                 ))
@@ -303,7 +303,7 @@ class Loader:
                     code = f.read().decode("utf-8")
         except UnicodeDecodeError:
             self.errors.append(self.error(
-                f"the imported file '{self.shown(path)}' is not UTF-8", module, node, length=len("استورد"),
+                f"the imported file '{self.shown(path)}' is not UTF-8", module, node, length=len("import"),
             ))
             return None
         return self.load_module(path, code, is_std=is_std, imported_by=(module, node))
@@ -359,11 +359,11 @@ class Loader:
         available = stdlib_names() + [
             name[:-len(EXTENSION)] for name in os.listdir(here) if name.endswith(EXTENSION)
         ] if os.path.isdir(here) else stdlib_names()
-        places = "، ".join(self.shown(p) for p in searched)
+        places = ", ".join(self.shown(p) for p in searched)
         self.errors.append(self.error(
             f"the module '{node.target}' does not exist", module, node,
-            hint=did_you_mean(node.target, available, extra="تأكد من اسم الملف ومن وجوده بجوار هذا الملف."),
-            notes=[f"بُحث عنها في: المكتبة القياسية، {places}"], length=len("import"),
+            hint=did_you_mean(node.target, available, extra="check the file's name and that it sits beside this file."),
+            notes=[f"it was looked for in: the standard library, {places}"], length=len("import"),
         ))
         return None
 
@@ -487,7 +487,7 @@ class Resolver:
                 # رياضيات.جذر(...) يصل إلى الدالة (6.9 في docs/design-0.11.md)
                 continue
             if providers:
-                what = "الدالة" if name in module.functions else "الهيكل" if name in module.structs else "الاسم"
+                what = "the function" if name in module.functions else "the struct" if name in module.structs else "the name"
                 source = providers[0]
                 alias = next(a for _n, m, a in module.imports if m is source)
                 self.loader.warn(
@@ -519,8 +519,8 @@ class Resolver:
         if len(found) == 1:
             return found[0][0].internal(name)
         if len(found) > 1:
-            qualified = " أو ".join(f"{alias}.{name}" for _m, alias in found)
-            files = " و ".join(f"'{m.display}'" for m, _a in found)
+            qualified = " or ".join(f"{alias}.{name}" for _m, alias in found)
+            files = " and ".join(f"'{m.display}'" for m, _a in found)
             self.error(
                 f"the name '{name}' is defined in more than one imported file: {files}", node,
                 hint=f"write the name qualified to say which you mean: {qualified}", length=length or len(name),
@@ -572,7 +572,7 @@ class Resolver:
             self.error(
                 f"the module '{imported.name}' does not hold '{member}'", node,
                 hint=did_you_mean(member, imported.public_names(),
-                                  extra="ما فيها: " + "، ".join(imported.public_names())),
+                                  extra="what it holds: " + ", ".join(imported.public_names())),
                 length=len(member),
             )
         return None
@@ -606,7 +606,7 @@ class Resolver:
                 )
                 return texpr
         elif (base not in ARABIC_TYPES and base not in TYPE_ALIASES
-              and base not in REMOVED_TYPE_NAMES and base not in ("!", "؟")):
+              and base not in REMOVED_TYPE_NAMES and base not in ("!", "?")):
             # الاسم المركّب الذي ليس حاوية مدمجة هو نوع معمَّم من هذا الملف أو من مستورد
             # (كومة[ن]، 0.17.0): يُؤهَّل كالاسم المفرد. وقبلها كانت الأقواس تعني حاوية دائماً.
             base = self.type_name(base, node, texpr.column)
@@ -625,8 +625,8 @@ class Resolver:
         if len(found) == 1:
             return found[0][0].internal(name)
         if len(found) > 1:
-            qualified = " أو ".join(f"{alias}.{name}" for _m, alias in found)
-            files = " و ".join(f"'{m.display}'" for m, _a in found)
+            qualified = " or ".join(f"{alias}.{name}" for _m, alias in found)
+            files = " and ".join(f"'{m.display}'" for m, _a in found)
             self.error(
                 f"the enum '{name}' is defined in more than one imported file: {files}", node,
                 hint=f"write the name qualified: {qualified}", length=len(name),
@@ -643,8 +643,8 @@ class Resolver:
         if len(found) == 1:
             return found[0][0].internal(name)
         if len(found) > 1:
-            qualified = " أو ".join(f"{alias}.{name}" for _m, alias in found)
-            files = " و ".join(f"'{m.display}'" for m, _a in found)
+            qualified = " or ".join(f"{alias}.{name}" for _m, alias in found)
+            files = " and ".join(f"'{m.display}'" for m, _a in found)
             self.error(
                 f"the struct '{name}' is defined in more than one imported file: {files}", node,
                 hint=f"write the type qualified: {qualified}", length=len(name), column=column,
@@ -712,7 +712,7 @@ class Resolver:
                     call = CallExprNode(field, node.args, line=node.line, column=node.column + len(node.name))
                     call.not_module_hint = did_you_mean(
                         qualifier, list(self.aliases),
-                        extra="الاستدعاء بعد النقطة (اسم.دالة(...)) لدوال الوحدات المستوردة، أو لحقل من نوع داله(...).",
+                        extra="a call after a dot (name.function(...)) is for an imported module's functions, or for a field of a func(...) type.",
                     )
                     call.ufcs_candidates = self.ufcs_candidates(node.name)
                     return self.visit(call)
@@ -817,7 +817,7 @@ def describe_module(target, base_dir):
     target: اسم وحدة (يُبحث عنه كما يبحث «استورد اسم» من ملف في base_dir) أو مسار ملف.
     """
     from .semantic_analyzer import SemanticAnalyzer
-    probe_path = os.path.join(base_dir, "‏وصف‏" + EXTENSION)
+    probe_path = os.path.join(base_dir, "description" + EXTENSION)
     is_path = target.endswith(EXTENSION) or os.sep in target or "/" in target
     probe = Loader(probe_path, "")
     probe_module = Module(probe_path, probe_path, "", is_main=True)

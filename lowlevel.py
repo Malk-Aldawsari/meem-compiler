@@ -99,7 +99,7 @@ def _allocate(cg, node, elem_t, elem_ty, attempt, count, size, explicit, allocat
     null = ir.Constant(I8P, None)
     if explicit:
         runtime = cg.allocators()
-        runtime.require_live(allocator, node, "حجز")
+        runtime.require_live(allocator, node, "an allocation")
         b = cg.builder
         raw = b.call(runtime.function("alloc"), [allocator, total, *cg.site(node)])
         if not attempt:
@@ -154,11 +154,11 @@ class _ReserveBase(Builtin):
     def check(self, an, node, arg_types):
         if self.raw:
             an.require_unsafe(f"'{node.name}'", node, length=len(node.name))
-        an.require_raw_element(typed(arg_types[0]), node.args[0], "عناصر الكتلة")
+        an.require_raw_element(typed(arg_types[0]), node.args[0], "the block's items")
         if not an.accepts_number(node.args[1], arg_types[1], "int"):
             an.raise_error(f"the item count in '{node.name}' is an integer, not '{type_to_arabic(arg_types[1])}'", node.args[1])
         if len(arg_types) == 3:
-            require_allocator(an, arg_types[2], node.args[2], f"الوسيط الثالث لـ '{node.name}'")
+            require_allocator(an, arg_types[2], node.args[2], f"the third argument to '{node.name}'")
 
     def result_type(self, arg_types):
         t = ("ptr" if self.raw else "slice", typed(arg_types[0]))
@@ -183,9 +183,9 @@ class _ReserveBase(Builtin):
 
             def fill(errval):
                 # سياق الخطأ (0.11.0): عدد العناصر الذي تعذّر حجزه
-                context.append_text(errval, "تعذّر حجز ")
+                context.append_text(errval, "could not allocate ")
                 context.append_value(errval, wanted, "int", node)
-                context.append_text(errval, " عنصراً")
+                context.append_text(errval, " items")
 
             code = context.on_failure(b.select(failed, I32(error_code("OutOfMemory")), I32(0)), fill)
             b = cg.builder
@@ -354,7 +354,7 @@ class RawSlice(Builtin):
         an.require_unsafe("building a 'raw_slice'", node, length=len(node.name))
         if arg_types[0] != "rawptr":
             an.raise_error(f"'raw_slice' takes a raw_pointer but '{type_to_arabic(arg_types[0])}' was found", node.args[0])
-        an.require_raw_element(typed(arg_types[1]), node.args[1], "عناصر الشريحة")
+        an.require_raw_element(typed(arg_types[1]), node.args[1], "the slice's items")
         if not an.accepts_number(node.args[2], arg_types[2], "int"):
             an.raise_error(f"a slice's length is an integer, not '{type_to_arabic(arg_types[2])}'", node.args[2])
 
@@ -432,7 +432,7 @@ class Reinterpret(Builtin):
                 hint="what is available: pointer[A] to pointer[B], pointer[T] to raw_pointer and back, slice[A] to slice[B]. For memory from C: raw_slice(pointer, type, length). For converting values: i64(...), f64(...), str(...).",
                 length=len(node.name))
         if is_pointer(target):
-            an.require_raw_element(target[1], node.args[1], "ما يشير إليه المؤشر الناتج")
+            an.require_raw_element(target[1], node.args[1], "what the resulting pointer points at")
 
     def result_type(self, arg_types):
         return typed(arg_types[1])
@@ -471,11 +471,11 @@ class NumericConversion(Builtin):
             return          # رقم الرمز، وصواب 1 وخطاء 0، ورقم عضو التعداد (كانت عدد(...) قبل 0.12.0)
         if not lang_types.is_numeric(source):
             an.raise_error(f"'{node.name}' converts a number, not '{type_to_arabic(source)}'", node.args[0],
-                           hint="لقراءة نص عدداً: حلل(ن, النوع) والا بديل." if source == "str" else None)
+                           hint="to read a str as a number: parse(s, type) iferr fallback." if source == "str" else None)
         if lang_types.is_float_type(source) and lang_types.is_integer(self.target):
             line, col = getattr(node, "line", 0), getattr(node, "column", 0)
             an.report(f"'{node.name}' on a fraction needs a rounding: math.trunc, floor, ceil or round", node,
-                      hint=f"trunc(x) toward zero, as int(x) used to be, and then {node.name}(...) if the width is needed",
+                      hint=f"trunc(x) rounds toward zero, and then {node.name}(...) if the width is needed",
                       length=len(node.name), fix=[(line, col, len(node.name), "math.trunc")]
                       if self.target == "int" else None)
 

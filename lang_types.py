@@ -47,7 +47,7 @@ FLOAT_TYPES = ("f32", "float")
 # «بايت» اسم آخر لـ «طبيعي8» تماماً (قرار المالك، design-numerics القسم 0ب، س3)
 TYPE_ALIASES = {"byte": "u8"}
 # الأسماء التي أُزيلت في 0.12.0 ← ما يُكتب بدلها (E0456)
-REMOVED_TYPE_NAMES = {"عدد": "i64", "كسر": "f64", "حجم": "u64"}
+REMOVED_TYPE_NAMES = {}   # 0.18.0: لا أسماء أنواع مُزالة في الصيغة الإنجليزية (كانت عدد/كسر/حجم العربية)
 
 # نص_سي: اسم آخر لـ مؤشر[طبيعي8] (char * في C): بايتات منتهية بصفر بلا طول. يُبنى بـ نص_سي(ن[, م]) ويُقرأ بـ من_نص_سي
 C_STRING = ("ptr", "u8")
@@ -279,12 +279,12 @@ CONTAINER_KINDS = ("array", "list", "dict")
 
 # أسماء أنواع شائعة قد يكتبها المستخدم بدل أسماء اللغة
 TYPE_SYNONYMS = {
-    "رقم": "i64", "randint": "i64", "int": "i64", "integer": "i64", "long": "i64",
-    "عشري": "f64", "float": "f32", "double": "f64", "byte": "byte", "size_t": "u64",
-    "نصي": "str", "سلسلة": "str", "string": "str", "str": "str",
-    "حرف": "char", "char": "char",
-    "bool": "bool", "boolean": "bool", "بولي": "bool",
-    "list": "list", "قائمه": "list", "dict": "map", "void": "void",
+    "number": "i64", "randint": "i64", "int": "i64", "integer": "i64", "long": "i64",
+    "float": "f64", "float": "f32", "double": "f64", "byte": "byte", "size_t": "u64",
+    "string": "str", "string": "str", "string": "str", "str": "str",
+    "char": "char", "char": "char",
+    "bool": "bool", "boolean": "bool", "boolean": "bool",
+    "list": "list", "list": "list", "dict": "map", "void": "void",
 }
 
 # الأنواع التي يفرضها مولّد الكود عند ذكرها صراحةً (المركّبة تأخذ نوع القيمة الفعلي)
@@ -311,7 +311,7 @@ def type_to_arabic(t):
                 return t[1]                 # الصف باسمه المكتوب (0.14.0)
             return f"struct {struct_display(t[1])}"
         if t[0] == "array":
-            return f"array[{type_to_arabic(t[1])}، الحجم {t[2]}]"
+            return f"array[{type_to_arabic(t[1])}, the size {t[2]}]"
         if t[0] == "list":
             return f"list[{type_to_arabic(t[1])}]"
         if t[0] == "dict":
@@ -321,12 +321,12 @@ def type_to_arabic(t):
         if t[0] == "slice":
             return f"slice[{type_to_arabic(t[1])}]"
         if t[0] == "func":
-            return f"داله({', '.join(type_to_arabic(p) for p in t[1])}) {type_to_arabic(t[2])}"
+            return f"func({', '.join(type_to_arabic(p) for p in t[1])}) {type_to_arabic(t[2])}"
         if t[0] == "fallible":
             return f"!{type_to_arabic(t[1])}"
         if t[0] == "opt":
             inner = type_to_arabic(t[1])
-            return f"({inner})؟" if " " in inner else f"{inner}؟"
+            return f"({inner})?" if " " in inner else f"{inner}?"
         if t[0] == "enum":
             return t[1]
         if t[0] == "kind":
@@ -421,11 +421,11 @@ def type_to_source(t):
             return f"!{inner}" if inner else None
         if t[0] == "opt":
             inner = type_to_source(t[1])
-            return f"{inner}؟" if inner else None
+            return f"{inner}?" if inner else None
         if t[0] == "func":
             params = [type_to_source(p) for p in t[1]]
             ret = type_to_source(t[2])
-            return f"داله({', '.join(params)}) {ret}" if all(params) and ret else None
+            return f"func({', '.join(params)}) {ret}" if all(params) and ret else None
         parts = [str(x) if isinstance(x, int) else type_to_source(x) for x in t[1:]]
         if t[0] in ("list", "dict", "array", "ptr", "slice") and all(parts):
             return f"{INTERNAL_TO_ARABIC[t[0]]}[{', '.join(parts)}]"

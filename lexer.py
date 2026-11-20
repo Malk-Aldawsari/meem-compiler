@@ -20,9 +20,9 @@ _ESCAPES = {
 # رموز غير مدعومة في اللغة، مع تلميح مناسب لكل منها
 UNSUPPORTED_CHARS = {
     ";": "no semicolon ';' is needed — write each statement on its own line.",
-    "؛": "the Arabic semicolon is not supported — write each statement on its own line.",
-    "،": "use the ASCII comma ',' to separate items.",
-    "؟": "the optional type is written with '?': str?   i64?",
+    ";": "the Arabic semicolon is not supported — write each statement on its own line.",
+    ",": "use the ASCII comma ',' to separate items.",
+    "?": "the optional type is written with '?': str?   i64?",
     "@": "'@' is not supported in code.",
     "$": "'$' is not supported in code.",
     "\\": "the backslash '\\' is only used inside strings.",
@@ -78,8 +78,8 @@ def unescape(text):
             if len(digits) != width or any(d not in _HEX for d in digits):
                 written = next((k for k, d in enumerate(digits) if d not in _HEX), len(digits))
                 raise EscapeError(
-                    f"the form '\\{kind}' needs {'رقمين' if width == 2 else 'أربعة أرقام'} hex digits after it",
-                    f"مثل {form}؛ ولشرطة مائلة عكسية في النص اكتب \\\\.", i, 2 + written)
+                    f"the form '\\{kind}' needs {'two digits' if width == 2 else 'four digits'} hex digits after it",
+                    f"like {form}; and for a backslash in the text write \\\\.", i, 2 + written)
             code = int(digits, 16)
             if 0xD800 <= code <= 0xDFFF:
                 raise EscapeError(f"'\\u{digits}' is half a surrogate pair, not a character",
@@ -302,12 +302,12 @@ def tokenize(code):
                     end = i
                     while end < n and (line[end].isalnum() or line[end] == "_"):
                         end += 1
-                    kind = "السداسية" if base == 16 else "الثنائية"
-                    allowed = "0-9 وa-f" if base == 16 else "0 و1"
+                    kind = "hexadecimal" if base == 16 else "binary"
+                    allowed = "0-9 and a-f" if base == 16 else "0 and 1"
                     raise lex_error(
                         f"the {kind} literal '{line[start:end]}' is incomplete or holds something that is not one of its digits",
                         line_num, col_num,
-                        hint=f"أرقام الحرفية {kind} {allowed} بعد {line[start:start + 2]}، مثل "
+                        hint=f"the literal's digits {kind} {allowed} after {line[start:start + 2]}, like "
                              + ("0xFF8800." if base == 16 else "0b1010."),
                     )
                 tokens.append(Token(TOKEN_NUMBER, int(line[start + 2:i], base), line=line_num, column=col_num))

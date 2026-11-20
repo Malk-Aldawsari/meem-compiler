@@ -557,17 +557,17 @@ MESSAGES = (
 # رسائل حُذفت من المجمّع: معرّفاتها محجوزة لا تُعاد
 RETIRED = (
     # 0.14.0: مؤشر الدالة التي ترجع !ن صار مقبولاً (design-0.11 القسم 2.5)
-    ('E0116', 'semantic', "الدالة '…' ترجع '…': مؤشر دالة ترجع خطأ غير مدعوم بعد"),
+    ('E0116', 'semantic', "the function '…' returns '…': a function pointer that returns an error is not supported yet"),
     # 0.13.0: حلّ محله E0471 افتراضياً (قرار المالك 3)
-    ('E0270', 'warning', "النص '…' يُبنى في كل دورة من المخصص الافتراضي ولا يُحرَّر: يبقى كله حتى خروج البرنامج"),
+    ('E0270', 'warning', "the str '…' is built on every round from the default allocator and never freed: all of it stays until the program exits"),
     # 0.11.0: النص لا يكون لاشيء، ففحص المسار والنص في ملفات زال
-    ('E0372', 'runtime', 'ملفات.…: المسار لا يكون لاشيء'),
-    ('E0373', 'runtime', 'ملفات.…: النص لا يكون لاشيء'),
+    ('E0372', 'runtime', 'fs.…: the path is never nil'),
+    ('E0373', 'runtime', 'fs.…: the str is never nil'),
     # 0.12.0: الأعداد بأحجامها أنواع قيم؛ والكتابة في عنصر ضيّق والقراءة منه بفحص المدى العام (E0328)
-    ('E0160', 'semantic', "النوع '…' نوع عناصر بحجم ثابت: يُكتب داخل مؤشر[...] أو شريحة[...] فقط"),
-    ('E0330', 'runtime', "القيمة %lld سالبة: خارج مدى '…'"),
-    ('E0331', 'runtime', "القيمة %lld سالبة: لا تُكتب في '…'"),
-    ('E0333', 'runtime', "القيمة في '…' أكبر من أن تتسع في عدد (أكبر من 9223372036854775807)"),
+    ('E0160', 'semantic', "the type '…' is a fixed-size item type: it is written inside pointer[...] or slice[...] only"),
+    ('E0330', 'runtime', "the value %lld is negative: outside the range of '…'"),
+    ('E0331', 'runtime', "the value %lld is negative: it is not written into '…'"),
+    ('E0333', 'runtime', "the value in '…' is too large to fit in an integer (larger than 9223372036854775807)"),
 )
 
 _PHASES = {}

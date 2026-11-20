@@ -288,7 +288,7 @@ def _check_container_search(an, node, arg_types, allow_dict):
                            node.args[1])
         return
     if not _is_list(container):
-        what = "نصاً أو قائمة أو قاموساً" if allow_dict else "نصاً أو قائمة"
+        what = "a str, a list or a map" if allow_dict else "a str or a list"
         an.raise_error(f"'{node.name}' takes {what} but the type '{type_to_arabic(container)}' was found", node.args[0])
     if container[1] not in SEARCHABLE:
         an.raise_error(
@@ -743,12 +743,12 @@ for _name in ("find", "contains", "trim", "starts_with", "ends_with", "insert", 
 
 def _req_text_arg(an, node, position, t):
     from .builtin_funcs import _require
-    _require(an, node, position, t, "str", "نصاً")
+    _require(an, node, position, t, "str", "a str")
 
 
 def _req_int_arg(an, node, position, t):
     from .builtin_funcs import _require
-    _require(an, node, position, t, "int", "عدداً صحيحاً")
+    _require(an, node, position, t, "int", "an integer")
 
 
 def _utf8_boundary_check(cg, data, size, pos, node):

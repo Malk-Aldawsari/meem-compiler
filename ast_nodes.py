@@ -24,7 +24,7 @@ class TypeExpr(str):
         elif fallible:
             text = f"!{args[0]}"                # !ن: نوع إرجاع دالة قد تفشل (docs/errors-design.md)
         elif optional:
-            text = f"{args[0]}؟"                # ن؟: ن أو لاشيء (0.11.0، docs/design-0.11.md القسم 14)
+            text = f"{args[0]}?"                # ن؟: ن أو لاشيء (0.11.0، docs/design-0.11.md القسم 14)
         elif function:
             # نوع الدالة: داله(عدد, نص) كسر — الوسائط أنواع المعاملات ثم نوع الإرجاع
             text = f"{base}({', '.join(str(a) for a in args[:-1])}) {args[-1]}"

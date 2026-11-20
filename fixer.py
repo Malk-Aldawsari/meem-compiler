@@ -104,8 +104,8 @@ def rename_new_keywords(code_text):
             start = tok.column - 1
             if text[start:start + len(tok.value)] == tok.value:
                 text = text[:start] + targets[tok.value] + text[start + len(tok.value):]
-        applied.append(f"سطر {line_no}: {lines[line_no - 1].strip()}   ←   {text.strip()}   "
-                       f"(كلمة محجوزة منذ 0.7.0)")
+        applied.append(f"line {line_no}: {lines[line_no - 1].strip()}   ←   {text.strip()}   "
+                       f"(a reserved word since 0.7.0)")
         lines[line_no - 1] = text
     return "\n".join(lines), applied
 
@@ -142,7 +142,7 @@ def _fix_old_forms(code_text, path):
             continue
         text = lines[line_no - 1]
         if len(variants) > 1:
-            skipped.append(f"سطر {line_no}: النوع يختلف باختلاف استدعاءات الدالة — {text.strip()}")
+            skipped.append(f"line {line_no}: the type differs between the function's calls — {text.strip()}")
             continue
         kind, name, type_text = next(iter(variants))
         new_text = text
@@ -157,10 +157,10 @@ def _fix_old_forms(code_text, path):
         elif kind == "field" and type_text:
             new_text = _field_line(name).sub(lambda m: f"{m.group(1)}{name} {type_text}{m.group(2)}", text, count=1)
         if new_text == text:
-            skipped.append(f"سطر {line_no}: يحتاج تعديلاً يدوياً ({type_text or 'النوع غير معروف'}) — {text.strip()}")
+            skipped.append(f"line {line_no}: it needs a change by hand ({type_text or 'the type is not known'}) — {text.strip()}")
         else:
             lines[line_no - 1] = new_text
-    applied = [f"سطر {index + 1}: {old.strip()}   ←   {new.strip()}"
+    applied = [f"line {index + 1}: {old.strip()}   ←   {new.strip()}"
                for index, (old, new) in enumerate(zip(original, lines)) if old != new]
     return "\n".join(lines), applied, sorted(skipped, key=lambda item: int(item.split()[1].rstrip(":")))
 

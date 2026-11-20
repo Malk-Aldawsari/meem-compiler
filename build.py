@@ -63,7 +63,7 @@ def find_linker():
     if explicit:
         path = shutil.which(explicit) or (explicit if os.path.isfile(explicit) else None)
         if path is None:
-            raise BuildError(f"المتغير {CC_ENV} يشير إلى '{explicit}' وهو غير موجود")
+            raise BuildError(f"the variable {CC_ENV} points at '{explicit}' and it does not exist")
         return ("zig" if os.path.basename(path).startswith("zig") else "cc"), path
     toolchain = bundled_toolchain()
     if toolchain:
@@ -73,7 +73,7 @@ def find_linker():
         if path:
             return "cc", path
     raise BuildError(
-        "لا رابط لبناء الملف التنفيذي: لا سلسلة أدوات مضمَّنة (toolchain)، ولا مجمّع C (cc) على هذا الجهاز",
+        "no linker to build the executable: no bundled toolchain, and no C compiler (cc) on this machine",
         hint=f"use the full Meem bundle (it has the linker), or install a C compiler, or name one with the variable {CC_ENV}.",
     )
 
@@ -93,17 +93,17 @@ def plan(libraries, static=None, target=None):
     if static is None:
         static = kind in ("mold", "zig") and not dynamic_needed
     if static and dynamic_needed:
-        outside = "، ".join(name for name in libraries if name not in C_RUNTIME_LIBRARIES)
+        outside = ", ".join(name for name in libraries if name not in C_RUNTIME_LIBRARIES)
         raise BuildError(
-            f"البرنامج يستعمل مكتبة C خارج مكتبة C القياسية ({outside}) فلا يُربط ساكناً",
+            f"the program uses a C library outside the standard C library ({outside}), so it is not linked statically",
             hint="drop --static: the file links dynamically against the system's libraries and needs them at run time.",
         )
     if target and kind == "cc":
-        raise BuildError(f"--target يحتاج السلسلة المضمَّنة؛ الرابط المتاح هنا مجمّع C للنظام ({linker})")
+        raise BuildError(f"--target needs the bundled toolchain; the linker available here is the system's C compiler ({linker})")
     if target == "x86_64-linux-musl" and not static:
-        raise BuildError("الهدف x86_64-linux-musl يُربط ساكناً فقط", hint="drop --dynamic, or pick x86_64-linux-gnu.")
+        raise BuildError("the target x86_64-linux-musl links statically only", hint="drop --dynamic, or pick x86_64-linux-gnu.")
     if target == "x86_64-linux-gnu" and static and kind == "mold":
-        raise BuildError("الهدف x86_64-linux-gnu يُربط حركياً بالسلسلة المضمَّنة (الساكن بمكتبة musl)",
+        raise BuildError("the target x86_64-linux-gnu links dynamically with the bundled toolchain (a static link uses musl)",
                          hint="for a static file drop --target, or write --target x86_64-linux-musl.")
     return {"kind": kind, "linker": linker, "static": bool(static), "own_start": kind == "mold" and not static,
             "target": target or (STATIC_TARGET if static and kind != "cc" else (DYNAMIC_TARGET if kind != "cc" else None))}
@@ -165,12 +165,12 @@ def link(chosen, object_path, output, libraries, link_args=()):
     try:
         proc = subprocess.run(command, capture_output=True, env=env, timeout=600)
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise BuildError(f"تعذّر تشغيل الرابط '{command[0]}': {e}")
+        raise BuildError(f"the linker could not be run '{command[0]}': {e}")
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout).decode("utf-8", "replace").strip().splitlines()
         shown = " | ".join(line.strip() for line in detail[-6:] if line.strip())
         raise BuildError(
-            f"فشل الربط ({os.path.basename(command[0])}): {shown}",
+            f"linking failed ({os.path.basename(command[0])}): {shown}",
             hint="an undefined symbol: an \"extern\" function that is not in the C library being linked against (musl in a static link); try --dynamic. A missing library: install it on the system, or pass its directory with --link-arg -L<directory>.",
         )
     if os.name != "nt":
@@ -217,5 +217,5 @@ def llvm_triple(target):
     if target is None:
         return None
     if target not in TARGETS:
-        raise BuildError(f"هدف غير معروف لـ --target: {target}", hint="الأهداف: " + "، ".join(sorted(TARGETS)))
+        raise BuildError(f"an unknown target for --target: {target}", hint="the targets: " + ", ".join(sorted(TARGETS)))
     return TARGETS[target]

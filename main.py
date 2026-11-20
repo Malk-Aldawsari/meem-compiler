@@ -235,7 +235,7 @@ def format_options_text(info):
 
 # خيارات أُزيلت: رسالة تقول ما يحل محلها (لا تُقبل ولا تُذكر في --list-options)
 REMOVED_OPTIONS = {
-    "--wrap-overflow": "الالتفاف صريح في موضعه: جمع_ملتف(ا, ب) وطرح_ملتف وضرب_ملتف، أو --fast للبرنامج كله",
+    "--wrap-overflow": "wrapping is explicit where it happens: wrapping_add(a, b), wrapping_sub and wrapping_mul, or --fast for the whole program",
 }
 
 
@@ -262,21 +262,21 @@ def parse_args(argv):
         if name in VALUE_OPTIONS:
             if not has_value:
                 if index >= len(argv):
-                    raise UsageError(f"الخيار {name} يتطلب قيمة")
+                    raise UsageError(f"the option {name} needs a value")
                 value = argv[index]
                 index += 1
             values.setdefault(name, []).append(value)
         elif name in OPTIONAL_VALUE_FLAGS and has_value:
             if not value:
-                raise UsageError(f"الخيار {name}= يتطلب قيمة")
+                raise UsageError(f"the option {name}= needs a value")
             flags.add(name)
             values[name] = [value]
         elif arg in FLAGS:
             flags.add(arg)
         elif arg in REMOVED_OPTIONS:
-            raise UsageError(f"الخيار {arg} أُزيل في 0.12.0: {REMOVED_OPTIONS[arg]}")
+            raise UsageError(f"the option {arg} was removed in 0.12.0: {REMOVED_OPTIONS[arg]}")
         elif arg.startswith("--"):
-            raise UsageError(f"خيار غير معروف: {arg}")
+            raise UsageError(f"an unknown option: {arg}")
         else:
             positional.append(arg)
     return flags, values, positional
@@ -288,12 +288,12 @@ def read_overlays(specs):
     for spec in specs:
         path, sep, content_file = spec.partition("=")
         if not sep or not path or not content_file:
-            raise UsageError(f"صيغة --overlay هي مسار=ملف، لا '{spec}'")
+            raise UsageError(f"the form of --overlay is path=file, not '{spec}'")
         try:
             with open(content_file, "rb") as f:
                 overlays[path] = f.read().decode("utf-8")
         except (OSError, UnicodeDecodeError) as e:
-            raise UsageError(f"تعذّرت قراءة ملف التراكب '{content_file}': {e}")
+            raise UsageError(f"the overlay file could not be read '{content_file}': {e}")
     return overlays
 
 
@@ -395,7 +395,7 @@ def self_test():
         found = (proc.returncode, result.get("version"), result.get("ok"),
                  [d.get("line") for d in result.get("diagnostics", [])])
         wanted = (EXIT_COMPILE_ERROR, CHECK_JSON_VERSION, False, [2])
-        return None if found == wanted else f"المنتظر {wanted} والناتج {found}"
+        return None if found == wanted else f"expected {wanted} and got {found}"
 
     def prints(expected):
         def check(proc):
@@ -403,21 +403,21 @@ def self_test():
             if (proc.returncode, out) == (EXIT_OK, expected):
                 return None
             err = proc.stderr.decode("utf-8", errors="replace").strip().splitlines()
-            return (f"المنتظر {expected!r} برمز 0، والناتج {out!r} برمز {proc.returncode}"
+            return (f"expected {expected!r} with code 0, and got {out!r} with code {proc.returncode}"
                     + (f" ({err[-1]})" if err else ""))
         return check
 
     steps = [
-        ("ترجمة برنامج وتشغيله", 'اطبع("ميم " + نص(6 * 7))\n', [], prints("ميم 42\n")),
-        ("استيراد وحدة رياضيات", 'استورد رياضيات\nاطبع(رياضيات.اكبر(2.0, 5.0))\n', [], prints("5.0\n")),
-        ("نداء دالة C من libm", 'خارجي "m" داله جتا(س كسر64) كسر64 باسم "cos"\nاطبع(جتا(0.0))\n', [], prints("1.0\n")),
-        ("الفحص بخرج JSON", 'س = 1\nاطبع(غير_معرف)\n', ["--check", "--json"], check_json),
+        ("compiling a program and running it", 'print("meem " + str(6 * 7))\n', [], prints("meem 42\n")),
+        ("importing the math module", 'import math\nprint(math.max(2.0, 5.0))\n', [], prints("5.0\n")),
+        ("calling a C function from libm", 'extern "m" func cos_(x f64) f64 as "cos"\nprint(cos_(0.0))\n', [], prints("1.0\n")),
+        ("the check with JSON output", 'x = 1\nprint(undefined_name)\n', ["--check", "--json"], check_json),
     ]
     started = time.perf_counter()
     try:
         with tempfile.TemporaryDirectory(prefix="meem-self-test-") as folder:
             for index, (title, source, options, verify) in enumerate(steps):
-                path = os.path.join(folder, f"فحص{index + 1}.م")
+                path = os.path.join(folder, f"check{index + 1}.meem")
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(source)
                 try:
@@ -425,17 +425,17 @@ def self_test():
                                           capture_output=True, env=env, cwd=folder, timeout=120)
                     problem = verify(proc)
                 except subprocess.TimeoutExpired:
-                    problem = "لم ينتهِ في 120 ثانية"
+                    problem = "it did not finish in 120 seconds"
                 except (OSError, ValueError) as e:
                     problem = f"{type(e).__name__}: {e}"
                 if problem:
-                    print(f"{PROGRAM}: الفحص الذاتي فشل عند «{title}»: {problem}", file=sys.stderr)
+                    print(f"{PROGRAM}: the self-check failed at '{title}': {problem}", file=sys.stderr)
                     return EXIT_INTERNAL_ERROR
     except OSError as e:
-        print(f"{PROGRAM}: الفحص الذاتي فشل: تعذّر استعمال المجلد المؤقت ({e})", file=sys.stderr)
+        print(f"{PROGRAM}: the self-check failed: the temporary directory could not be used ({e})", file=sys.stderr)
         return EXIT_INTERNAL_ERROR
     elapsed = time.perf_counter() - started
-    print(f"{PROGRAM} {build_version()}: الفحص الذاتي نجح ({len(steps)} فحوص في {elapsed:.2f} ث)")
+    print(f"{PROGRAM} {build_version()}: the self-check passed ({len(steps)} checks in {elapsed:.2f} s)")
     return EXIT_OK
 
 
@@ -464,7 +464,7 @@ def as_errors(warnings, option="--strict"):
     for w in warnings:
         error = CompilerError(
             w.message, w.line, w.column, w.source_code, kind=w.kind, hint=w.hint, length=w.length,
-            severity=SEVERITY_ERROR, notes=list(w.notes) + [f"تحذير يُعامل كخطأ بسبب الخيار {option}"],
+            severity=SEVERITY_ERROR, notes=list(w.notes) + [f"a warning treated as an error because of the option {option}"],
             file=w.file, path=w.path, related=w.related,
         )
         promoted.append(error)
@@ -478,33 +478,33 @@ def fix_file(source_file, code_text):
         fixed, applied, skipped = fix_source(code_text, source_file)
     except CompilationFailed as e:
         print(e, file=sys.stderr)
-        print("\nلم يُكتب شيء: --fix يعمل على برنامج ليس فيه من الأخطاء إلا الصيغ المُزالة؛ أصلح غيرها أعلاه أولاً.", file=sys.stderr)
+        print("\nnothing was written: --fix works on a program whose only errors are the removed forms; fix the others above first.", file=sys.stderr)
         return EXIT_COMPILE_ERROR
     except CompilerError as e:
         print(e.attach_source(code_text), file=sys.stderr)
-        print("\nلم يُكتب شيء: --fix يعمل على برنامج ليس فيه من الأخطاء إلا الصيغ المُزالة؛ أصلح الخطأ أعلاه أولاً.", file=sys.stderr)
+        print("\nnothing was written: --fix works on a program whose only errors are the removed forms; fix the error above first.", file=sys.stderr)
         return EXIT_COMPILE_ERROR
 
     name = os.path.basename(source_file)
     if not applied and not skipped:
-        print(f"{name}: لا صيغ قديمة فيه، لا حاجة لإصلاح.")
+        print(f"{name}: no old forms in it, nothing to fix.")
         return EXIT_OK
     for item in applied:
-        print(f"  أُصلح  {item}")
+        print(f"  fixed    {item}")
     for item in skipped:
-        print(f"  تُرك   {item}")
+        print(f"  left      {item}")
     if not applied:
-        print(f"{name}: لم يُكتب ملف (لا إصلاح آلي ممكن).")
+        print(f"{name}: no file was written (no automatic fix is possible).")
         return EXIT_OK
 
     stem, ext = os.path.splitext(source_file)
-    target = f"{stem}_مصحح{ext}"
+    target = f"{stem}_fixed{ext}"
     with open(target, "w", encoding="utf-8") as f:
         f.write(fixed)
     left = remaining_warnings(fixed, source_file)
-    status = "تعذّر فحص الملف الناتج" if left is None else (
-        "بلا تحذيرات" if not left else f"بقي فيه {len(left)} تحذير(ات)")
-    print(f"{name}: {len(applied)} إصلاح(ات) كُتبت في {os.path.basename(target)} ({status}). الأصل لم يُمسّ.")
+    status = "the written file could not be checked" if left is None else (
+        "no warnings" if not left else f"it still holds {len(left)} warning(s)")
+    print(f"{name}: {len(applied)} fix(es) written in {os.path.basename(target)} ({status}). The original was not touched.")
     return EXIT_OK
 
 
@@ -512,13 +512,13 @@ def too_deep_error(code_text):
     """شبكة أمان: برنامج تجاوز عمق ما تتحمله مراحل المجمّع العودية دون أن يلتقطه حدّ المحلل النحوي."""
     return CompilerError(
         "the program is deeper than the compiler supports (very deep nesting in the expressions or the blocks)",
-        source_code=code_text, kind="نحوي",
+        source_code=code_text, kind="syntax",
         hint="split the long expressions across several statements, and move the nested blocks into functions.",
     )
 
 
-ENCODING_HINT = ("احفظ الملف بترميز UTF-8 من المحرر (الملفات المحفوظة بترميز ويندوز العربي "
-                 "Windows-1256 تحتاج تحويلاً).")
+ENCODING_HINT = ("save the file as UTF-8 from your editor (a file saved in the Windows Arabic "
+                 "encoding, Windows-1256, needs converting).")
 
 
 def decode_source(raw, name, as_json=False):
@@ -540,8 +540,8 @@ def decode_source(raw, name, as_json=False):
             print(json.dumps(diagnostics_json(name, [error], []), ensure_ascii=False))
         else:
             ident = f" {error.id}" if error.id else ""
-            print(f"\n[خطأ في الملف{ident}] سطر {line} - {message}", file=sys.stderr)
-            print(f"  تلميح: {ENCODING_HINT}", file=sys.stderr)
+            print(f"\n[error in the file{ident}] line {line} - {message}", file=sys.stderr)
+            print(f"  hint: {ENCODING_HINT}", file=sys.stderr)
         sys.exit(EXIT_COMPILE_ERROR)
 
 
@@ -591,7 +591,7 @@ def check_source(code_text, file_name, as_json, strict=False, allow_ffi=True, ov
     else:
         if warnings:
             print(format_warnings(warnings), file=sys.stderr)
-        print(f"لا توجد أخطاء في {os.path.basename(file_name)}.")
+        print(f"no errors in {os.path.basename(file_name)}.")
     return EXIT_COMPILE_ERROR if errors else EXIT_OK
 
 
@@ -633,9 +633,9 @@ def build_program(program, code_text, source_file, values, args, check_overflow,
     if os.name == "nt" and not output.lower().endswith(".exe") and "--emit-obj" not in args:
         output += ".exe"
     if os.path.abspath(output) == os.path.abspath(source_file):
-        raise build.BuildError("الملف الناتج هو ملف المصدر نفسه", hint="give another name with -o")
+        raise build.BuildError("the output file is the source file itself", hint="give another name with -o")
     if "--static" in args and "--dynamic" in args:
-        raise UsageError("--static و --dynamic لا يجتمعان")
+        raise UsageError("--static and --dynamic do not go together")
     static = True if "--static" in args else (False if "--dynamic" in args else None)
     target = (values.get("--target") or [None])[-1]
     triple = build.llvm_triple(target)
@@ -682,13 +682,13 @@ def run():
         if building:
             positional = positional[1:]
             if not positional:
-                raise UsageError("build يتطلب ملف المصدر. مثال:  meem build برنامجي.م -o برنامجي")
+                raise UsageError("build needs the source file. For example: meem build myprogram.meem -o myprogram")
         elif any(option in values for option in ("-o", "--target", "--link-arg")) or \
                 args & {"--static", "--dynamic", "--emit-obj", "-O", "-O0", "--cpu=native"}:
-            raise UsageError("خيارات البناء (-o، -O0، --cpu=native، --static، --dynamic، --emit-obj، --target، --link-arg) "
-                             "تأتي مع build")
+            raise UsageError("the build options (-o, -O0, --cpu=native, --static, --dynamic, --emit-obj, --target, "
+                             "--link-arg) come with build")
     except UsageError as e:
-        print(f"خطأ: {e}\nللمساعدة:  {PROGRAM} --help", file=sys.stderr)
+        print(f"error: {e}\nfor help:  {PROGRAM} --help", file=sys.stderr)
         sys.exit(EXIT_USAGE)
     debug = "--debug" in args
     emit_ir = "--emit-ir" in args
@@ -701,12 +701,12 @@ def run():
     # عند النهاية (ما لم يُحرَّر) مع --debug-mem وحده
     for mode in ("--release", "--fast"):
         if mode in args and args & {"--debug", "--debug-mem"}:
-            print(f"خطأ: {mode} لا يجتمع مع --debug أو --debug-mem\nللمساعدة:  {PROGRAM} --help", file=sys.stderr)
+            print(f"error: {mode} does not go with --debug or --debug-mem\nfor help:  {PROGRAM} --help", file=sys.stderr)
             sys.exit(EXIT_USAGE)
     mem_report = "--debug-mem" in args
     mem_value = (values.get("--debug-mem") or [None])[0]
     if mem_value not in (None, "fail"):
-        print(f"خطأ: --debug-mem لا يأخذ إلا fail (وُجد '{mem_value}')\nللمساعدة:  {PROGRAM} --help", file=sys.stderr)
+        print(f"error: --debug-mem takes nothing but fail (found '{mem_value}')\nfor help:  {PROGRAM} --help", file=sys.stderr)
         sys.exit(EXIT_USAGE)
     mem_fail = mem_value == "fail"
     debug_mem = mem_report or debug or (not building and "--release" not in args and not fast)
@@ -757,15 +757,15 @@ def run():
             print(json.dumps({"version": 1, "contract": TOOLS_CONTRACT_VERSION, "directory": base,
                               "modules": found}, ensure_ascii=False, indent=2))
         else:
-            labels = {"standard": "قياسية", "local": "مجلد الملف", "project": "مكتبات/", "path": "MEEM_PATH"}
+            labels = {"standard": "standard", "local": "the file's directory", "project": "libraries/", "path": "MEEM_PATH"}
             for item in found:
-                hidden = "  (محجوبة باسم أسبق)" if item["shadowed"] else ""
+                hidden = "  (shadowed by an earlier name)" if item["shadowed"] else ""
                 print(f"  {item['name']:<16} {labels[item['origin']]:<12} {item['path']}{hidden}")
         sys.exit(EXIT_OK)
 
     if "--list-module" in args:
         if not positional:
-            print("خطأ: يرجى تحديد اسم الوحدة أو مسار ملفها. مثال:  meem --list-module رياضيات --json", file=sys.stderr)
+            print("error: please name the module or the path to its file. For example: meem --list-module math --json", file=sys.stderr)
             sys.exit(EXIT_USAGE)
         try:
             info = describe_module(positional[0], os.getcwd())
@@ -802,7 +802,7 @@ def run():
     source_file = positional[0]
 
     if not os.path.exists(source_file):
-        print(f"خطأ: الملف {source_file} غير موجود!", file=sys.stderr)
+        print(f"error: the file {source_file} does not exist!", file=sys.stderr)
         sys.exit(EXIT_USAGE)
 
     code_text = read_source(source_file, as_json=as_json and ("--check" in args or building))
@@ -856,7 +856,7 @@ def run():
         if emit_ir:
             ir_path, moved = ir_output_path(source_file, (values.get("--emit-ir") or [None])[0])
             if moved:
-                print(f"ملاحظة: مجلد المصدر لا يُكتب فيه؛ ملف IR في {ir_path}", file=sys.stderr)
+                print(f"note: the source directory is not written to; the IR file is in {ir_path}", file=sys.stderr)
         result_code = codegen.compile_and_run(program, emit_ir_path=ir_path, line_buffered=line_buffered,
                                               program_args=values.get(PROGRAM_ARGS, ()))
         sys.exit(result_code)
@@ -870,7 +870,7 @@ def run():
         print(e, file=sys.stderr)
         sys.exit(EXIT_COMPILE_ERROR)
     except UsageError as e:
-        print(f"خطأ: {e}\nللمساعدة:  {PROGRAM} --help", file=sys.stderr)
+        print(f"error: {e}\nfor help:  {PROGRAM} --help", file=sys.stderr)
         sys.exit(EXIT_USAGE)
     except CompilerError as e:
         e.attach_source(code_text)
@@ -881,20 +881,20 @@ def run():
             sys.exit(EXIT_COMPILE_ERROR)
         print(e, file=sys.stderr)
         if debug and e.__cause__ is not None:
-            print("\n--- التفاصيل الكاملة للخطأ الأصلي ---", file=sys.stderr)
+            print("\n--- the original error in full ---", file=sys.stderr)
             traceback.print_exception(type(e.__cause__), e.__cause__, e.__cause__.__traceback__)
         sys.exit(EXIT_INTERNAL_ERROR if e.kind == PHASE_INTERNAL else EXIT_COMPILE_ERROR)
     except RecursionError:
         print(too_deep_error(code_text), file=sys.stderr)
         sys.exit(EXIT_COMPILE_ERROR)
     except SyntaxError as e:
-        print(f"\n[خطأ صيغة] {e}", file=sys.stderr)
+        print(f"\n[format error] {e}", file=sys.stderr)
         if debug:
             traceback.print_exc()
         sys.exit(EXIT_COMPILE_ERROR)
     except Exception as e:
         print(f"\n[internal compiler error] {type(e).__name__}: {e}", file=sys.stderr)
-        print("  تلميح: هذا خطأ غير متوقع في المجمّع نفسه؛ شغّل الأمر مع --debug لعرض التفاصيل الكاملة.", file=sys.stderr)
+        print("  hint: this is an unexpected error in the compiler itself; run the command with --debug to see the full details.", file=sys.stderr)
         if debug:
             traceback.print_exc()
         sys.exit(EXIT_INTERNAL_ERROR)

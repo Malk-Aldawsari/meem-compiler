@@ -160,7 +160,7 @@ def get_llvm_type(vtype):
             params = [get_llvm_type(p).as_pointer() if isinstance(p, tuple) and p[0] in ('array', 'struct', 'slice')
                       else get_llvm_type(p) for p in vtype[1]]
             return ir.FunctionType(get_llvm_type(vtype[2]), params).as_pointer()
-        raise TypeError(f"نوع بيانات مركّب غير مدعوم: {kind}")
+        raise TypeError(f"an unsupported compound data type: {kind}")
 
     if vtype == 'int':
         return ir.IntType(64)
@@ -190,7 +190,7 @@ def get_llvm_type(vtype):
     elif vtype == 'void':
         return ir.VoidType()
 
-    raise TypeError(f"نوع بيانات غير مدعوم: {vtype}")
+    raise TypeError(f"an unsupported data type: {vtype}")
 
 
 def get_type_size(vtype):

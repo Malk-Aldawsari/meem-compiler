@@ -130,7 +130,7 @@ def aggregate_key_fields(cg, key_t):
     if key_t[0] == "enum":
         if not lang_types.is_tagged_union(key_t[1]):
             return None             # تعداد بلا حمولة عدد صحيح: المسار العادي
-        return [(0, "i64"), (1, "بايتات")]
+        return [(0, "i64"), (1, "bytes")]
     return list(enumerate(cg.struct_layout(key_t)[1]))
 
 
@@ -141,7 +141,7 @@ def emit_hash(cg, b, key, key_t):
         acc = I64(FNV_OFFSET)
         for idx, ftype in fields:
             part = b.extract_value(key, idx)
-            if ftype == "بايتات":
+            if ftype == "bytes":
                 # [N x i8]: تُجزَّأ بايتاً بايتاً بلا حلقة (N ثابت صغير)
                 for i in range(part.type.count):
                     byte = b.zext(b.extract_value(part, i), I64)
@@ -308,7 +308,7 @@ def build_helpers(cg, key_t, val_t, tag):
             result = None
             for idx, ftype in fields:
                 ls, rs = b.extract_value(stored, idx), b.extract_value(key, idx)
-                if ftype == "بايتات":
+                if ftype == "bytes":
                     for i in range(ls.type.count):
                         part = b.icmp_unsigned("==", b.extract_value(ls, i), b.extract_value(rs, i))
                         result = part if result is None else b.and_(result, part)
