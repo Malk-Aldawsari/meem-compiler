@@ -22,7 +22,7 @@
 | هيكل | حقول مسمّاة ([06-structs.md](06-structs.md)) | بالقيمة |
 | `pointer[n]` و`raw_pointer` و`slice[n]` | الطبقة المنخفضة ([09-low-level.md](09-low-level.md)) | |
 | `allocator` | مخصص ذاكرة ([08-memory.md](08-memory.md)) | |
-| `func(anwaa) kind` | مؤشر دالة ([05-functions.md](05-functions.md)) | منذ 0.7.0 |
+| `func(types) type` | مؤشر دالة ([05-functions.md](05-functions.md)) | منذ 0.7.0 |
 
 الاسمان `count` و`float` **أُزيلا** (منذ 0.12.0، `E0456`): يُكتب الحجم (`i64`، `f64` في الغالب). والأحجام كلها أنواع قيم
 كاملة: متغير، ومعامل، وإرجاع، وحقل، وعنصر قائمة وقاموس ومصفوفة، ومفتاح قاموس (الصحيحة). وقراءة نص عدداً بـ

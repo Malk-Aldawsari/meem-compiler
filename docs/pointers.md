@@ -31,12 +31,12 @@
 ## 2. التركيب
 
 ```
-م مؤشر[عدد] = جديد(42)        # خانة جديدة على الكومة فيها 42
-اطبع(محتوى(م))                 # القراءة: 42
-محتوى(م) = 7                   # الكتابة
-محتوى(م) += 1                  # الإسناد المركّب
-حرر(م)                         # تحرير الخانة
-ف مؤشر[عدد] = لاشيء            # مؤشر فارغ
+m pointer[i64] = new(42)        # خانة جديدة على الكومة فيها 42
+print(deref(m))                 # القراءة: 42
+deref(m) = 7                   # الكتابة
+deref(m) += 1                  # الإسناد المركّب
+free(m)                         # تحرير الخانة
+f pointer[i64] = nil            # مؤشر فارغ
 ```
 
 | الصيغة | المعنى | النوع |
@@ -53,9 +53,9 @@
 **`new` تأخذ قيمة لا نوعاً.** النوع يُستنتج من القيمة، والسياق يكمّله كما في المرحلة 1:
 
 ```
-ك مؤشر[كسر] = جديد(1)                 # العدد يتسع إلى كسر: الخانة فيها 1.0
-ق مؤشر[قائمة[نص]] = جديد([])           # القائمة الفارغة تأخذ نوعها من التصريح
-ع مؤشر[عقدة] = جديد(عقدة(1, لاشيء))
+k pointer[f64] = new(1)                 # العدد يتسع إلى كسر: الخانة فيها 1.0
+q pointer[list[str]] = new([])           # القائمة الفارغة تأخذ نوعها من التصريح
+z pointer[node] = new(node(1, nil))
 ```
 
 السبب: لا خانة بلا قيمة ابتدائية، فلا حاجة إلى قواعد «القيمة الصفرية» لكل نوع، وهو القرار نفسه
@@ -74,13 +74,13 @@
 ## 3. فك المؤشر التلقائي للحقول
 
 ```
-هيكل نقطة:
-    س عدد
-    ص عدد
-ن مؤشر[نقطة] = جديد(نقطة(1, 2))
-اطبع(ن.س)          # يساوي محتوى(ن).س
-ن.ص = 9            # يساوي محتوى(ن).ص = 9
-ن.س += 1
+struct point:
+    x i64
+    y i64
+n pointer[point] = new(point(1, 2))
+print(n.x)          # يساوي محتوى(ن).س
+n.y = 9            # يساوي محتوى(ن).ص = 9
+n.x += 1
 ```
 
 القاعدة: `expression.field` حيث نوع التعبير `pointer[struct]` يُفك **مرة واحدة** ثم يُقرأ الحقل.
@@ -128,8 +128,8 @@
 - **فك مؤشر فارغ خطأ تشغيل برمز الخروج 3**، بالنظام الحالي نفسه (سطر، عمود، نص السطر):
 
 ```
-[خطأ تشغيل] سطر 12:7 - فك مؤشر قيمته لاشيء (تحقق منه أولاً: م != لاشيء)
-  اطبع(ع.التالي.قيمة)
+[error runtime] line 12:7 - unpack pointer qymth nil (verify mnh awla: m != nil)
+  print(z.next.value)
 ```
 
   يشمل `deref(m)` والفك التلقائي `z.field`. الكلفة فرع واحد لكل فك.
@@ -179,13 +179,13 @@
 ## 8. الهياكل التي تشير إلى نفسها
 
 ```
-هيكل عقدة:
-    قيمة عدد
-    التالي مؤشر[عقدة] = لاشيء
+struct node:
+    value i64
+    next pointer[node] = nil
 
-هيكل شجرة:
-    قيمة عدد
-    ابناء قائمة[شجرة] = []
+struct tree:
+    value i64
+    children list[tree] = []
 ```
 
 كلاهما ممنوع اليوم برسالة «يحتاج المؤشرات»، وكلاهما يُفتح في هذه المرحلة. الهيكل الذي يحوي نفسه
@@ -318,12 +318,12 @@
 | مؤشر | نسخ العنوان (الخانة مشتركة) | نسخ العنوان (الخانة مشتركة) |
 
 ```
-هيكل حقيبة:
-    اسم نص
-    اغراض قائمة[نص] = []
-ا = حقيبة("جلد")
-ب = ا               # ب هيكل آخر: ب.اسم مستقل، لكن ب.اغراض هي قائمة ا نفسها
-ج = نسخ(ا)          # ج مستقل تماماً: قائمته نسخة
+struct bag:
+    name str
+    goods list[str] = []
+a = bag("جلد")
+b = a               # ب هيكل آخر: ب.اسم مستقل، لكن ب.اغراض هي قائمة ا نفسها
+c = copy(a)          # ج مستقل تماماً: قائمته نسخة
 ```
 
 - **`copy()` عميق:** ينزل في القوائم والقواميس، وفي الهياكل والمصفوفات المتداخلة بالقيمة، إلى أي عمق.
@@ -366,12 +366,12 @@
 تقرير التسريب عند النهاية الطبيعية للبرنامج:
 
 ```
-[ذاكرة] 3 خانات لم تُحرَّر (48 بايت):
-  سطر 12: مؤشر[عقدة] × 2
-  سطر 20: مؤشر[عدد] × 1
+[memory] slots not freed: 3 of 3 (48 bytes):
+  line 12: pointer[node] × 2
+  line 20: pointer[i64] × 1
 ```
 
-أو `[memory] all slots hrrt (17 slot).` رمز خروج البرنامج لا يتغير بالتسريب (القسم 16، قرار 6).
+أو `[memory] every slot was freed (17 of them).` رمز خروج البرنامج لا يتغير بالتسريب (القسم 16، قرار 6).
 عند خطأ تشغيل لا يُطبع التقرير.
 
 ### ما لا يكشفه
@@ -398,41 +398,41 @@
 
 ## 12. الأخطاء الدلالية
 
-كلها بنظام `diagnostics.py` (سطر، عمود، سهم، تلميح). أمثلة:
+كلها بنظام `diagnostics.py` (سطر، عمود، سهم، تلميح). أمثلة بنصوصها كما يكتبها المجمّع:
 
 ```
-[خطأ دلالي] سطر 3:7 - 'محتوى' تتطلب مؤشراً لكن الوسيط من النوع 'عدد'
-  تلميح: المؤشر يُنشأ بـ جديد(قيمة)، ونوعه مؤشر[عدد].
+[semantic error E0282] line 3:7 - 'deref' needs a pointer but the type 'i64' was found
+  hint: a pointer is made with new(value), and its type is pointer[the value's type].
 
-[خطأ دلالي] سطر 5:20 - نوع القيمة المسندة 'مؤشر[نص]' لا يطابق النوع المحدد 'مؤشر[عدد]'
-  تلميح: جديد("...") ينشئ مؤشر[نص]. لا تحويل بين أنواع المؤشرات.
+[semantic error E0252] line 5:20 - the type of the assigned value 'pointer[str]' does not match the declared type 'pointer[i64]'
+  hint: no conversion between pointer types: every pointer[T] points at a slot of that very type T.
 
-[خطأ دلالي] سطر 8:6 - 'حرر' تتطلب مؤشراً لكن الوسيط من النوع 'قائمة[عدد]'
-  تلميح: القوائم والقواميس والنصوص لا تُحرَّر يدوياً.
+[semantic error E0281] line 8:6 - 'free' needs a pointer but the type 'list[i64]' was found
+  hint: lists, maps and strings are not freed by hand.
 
-[خطأ دلالي] سطر 9:5 - العملية '+' غير مدعومة للأنواع 'مؤشر[عدد]' و 'عدد'
-  تلميح: لا حسابات على المؤشرات. هل تقصد محتوى(م) + 1؟
+[semantic error E0290] line 9:5 - the operation '+' is not supported for the type 'pointer[i64]'
+  hint: no arithmetic on pointers. Did you mean deref(pointer)?
 
-[خطأ دلالي] سطر 10:8 - لا تُقارن المؤشرات إلا بـ '==' و '!='
-[خطأ دلالي] سطر 11:4 - لا يمكن مقارنة 'مؤشر[عقدة]' بـ 'مؤشر[نقطة]': نوعان مختلفان
-[خطأ دلالي] سطر 12:3 - النوع 'مؤشر' يتطلب نوع ما يشير إليه
-  تلميح: اكتب مؤشر[عدد] أو مؤشر[اسم_هيكل].
+[semantic error E0206] line 10:8 - pointers are only compared with '==' and '!='
+[semantic error E0404] line 11:4 - cannot compare 'pointer[node]' with 'pointer[point]': two different kinds of pointer
+[semantic error E0181] line 12:3 - the type 'pointer' needs the type it points at
+  hint: write pointer[i64] or pointer[StructName].
 
-[خطأ دلالي] سطر 13:3 - المؤشر 'م' من النوع 'مؤشر[عدد]' لا يملك حقولاً
-  تلميح: الوصول بالنقطة يعمل على مؤشر إلى هيكل.
+[semantic error E0137] line 13:3 - the pointer of type 'pointer[i64]' has no fields
+  hint: dot access works on a pointer to a struct (and dereferences one level only); for anything else write deref(pointer).
 
-[خطأ دلالي] سطر 14:5 - لا يمكن فهرسة مؤشر
-  تلميح: اكتب محتوى(م)[0].
+[semantic error E0205] line 14:5 - a pointer cannot be indexed
+  hint: indexing does not dereference a pointer on its own; write deref(pointer)[index].
 
-[خطأ دلالي] سطر 15:9 - لا يمكن إنشاء مؤشر إلى 'فراغ'
-[خطأ دلالي] سطر 16:11 - لا يمكن دمج مؤشر في نص
-  تلميح: ادمج محتوى(م) لا المؤشر نفسه.
+[semantic error E0209] line 15:9 - cannot make a pointer to 'void'
+[semantic error E0310] line 16:11 - the type 'pointer[i64]' cannot be joined with strings
+  hint: convert what it points at: str(deref(pointer)); and the pointer itself is printed with print(...) directly.
 
-[خطأ دلالي] سطر 17:1 - لا يمكن تعيين قيمة من النوع 'مؤشر[عقدة]' للمتغير 'ر' من النوع 'لاشيء'
-  تلميح: صرّح بنوع المؤشر عند تعريفه: ر مؤشر[عقدة] = لاشيء
+[semantic error E0436] line 17:1 - 'r' starts with the value nil and no type
+  hint: declare the pointer's type so the slot's type is known, like:  r pointer[node] = nil
 
-[خطأ دلالي] سطر 18:12 - المؤشر لا يصلح مفتاحاً لقاموس
-[تحذير دلالي] سطر 19:1 - نتيجة 'جديد' مهملة: الخانة لا يمكن تحريرها بعد هذا السطر
+[semantic error E0236] line 18:12 - the map's key should be of type 'str', not 'pointer[i64]'
+[semantic warning E0274] line 19:1 - the result of 'new' is dropped: the slot is neither freed nor read
 ```
 
 ---
@@ -630,7 +630,7 @@
 - **3هـ (منفَّذة):** `--debug-mem`. رأس من 32 بايت قبل كل خانة (حالتها، عدّاد موضع إنشائها، سطرا الإنشاء
   والتحرير)، والخانة المحرَّرة لا تُعاد ذاكرتها. الفحوص تُولَّد في موضع الفك والتحرير (لا دوال مساعدة).
   التقرير بعدّاد لكل موضع `new` (سطره ونوعه) لا بقائمة خانات حية، فكلفته لا تتبع عدد الخانات. صيغته:
-  `[memory] slots not thrr: z from m (b byte)` ثم سطر لكل موضع، أو `[memory] all slots hrrt (addha m).`
+  `[memory] slots not freed: n of m (b bytes)` ثم سطر لكل موضع، أو `[memory] every slot was freed (m of them).`
   أو `[memory] not tnsha ay slot.` الخيار معلن في قائمة الميزات (`debug-mem`) ليقرأه المحرر.
 - **كشف الدائرة في الطباعة (منفَّذ):** استُبدل القطع عند 32 مستوى بتتبّع الحاويات الجاري طباعتها (القسم 8).
 - **`copy()` العميق (منفَّذ، قبل 3ج):** كان لا ينزل في الهياكل (عناصر قائمة الهياكل تُنسخ بايتاً ببايت،

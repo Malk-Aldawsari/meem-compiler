@@ -123,9 +123,9 @@ print(deref(d).y)
 على stderr، ولا يغيّر رمز الخروج:
 
 - **ما لم يُحرَّر من الافتراضي معلومة** (مع `--debug-mem`؛ يعود للنظام عند الخروج):
-  `[memory] malwma: blocks not thrr from default: 2 (4120 byte), tawd llnzam at exit`
+  `[memory] note: blocks not freed from default: 2 (4120 bytes), returned to the system at exit`
 - **ما لم يُحرَّر من مخصص صريح إنذار** (القرار 5): من كاشف (عند `reset` أو النهاية)، ومن النظام صراحة مع
-  `--debug-mem`: `[memory] indhar: blocks not thrr from tracker almnsha in line 2: 1 (8 byte)`
+  `--debug-mem`: `[memory] alert: blocks not freed from the tracker made on line 2: 1 (8 bytes)`
 - تحت كل منهما مواضع الحجز بسطرها وحجمها (حتى 256 منذ 0.13.0، كانت عشرة)، وبموضع النداء لما حُجز داخل دالة. كتل ساحة لم تُعَد تظهر في تقرير أصلها بسطر إنشاء الساحة.
 - خانات `new(value)` بلا مخصص لها تقريرها القائم في `--debug-mem` («خانات لم تُحرَّر»)، بلا تغيير.
 
