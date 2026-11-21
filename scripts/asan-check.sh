@@ -25,7 +25,7 @@ mkdir -p "$WORK/ir"
 count=0
 while IFS= read -r -d '' src; do
     rel="${src#$REPO/tests/programs/}"
-    case "$rel" in متعدد/*|وحدات/*|مكتبة/*) continue;; esac
+    case "$rel" in multi/*|modules/*|stdlib/*) continue;; esac
     stem="${src%.meem}"
     { [ -e "$stem.args" ] || [ -e "$stem.in" ] || [ ! -e "$stem.out" ]; } && continue
     name="$(printf '%s' "$rel" | tr '/' '_')"

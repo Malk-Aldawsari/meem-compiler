@@ -408,9 +408,9 @@ class StdModuleTests(unittest.TestCase):
         self.assertEqual(without_default_info(err), "")   # لا خانة ولا إنذار؛ ما بقي من الافتراضي معلومة
 
     def test_internal_intrinsics_are_not_visible_to_user_programs(self):
-        for call in ("_نظام_وسائط()", "_عشوائي_بين(1, 2)", '_نص_نسق(1.5, 2)', "_nzam_saaa(true)"):
+        for call in ("_os_args()", "_random_between(1, 2)", '_str_format(1.5, 2)', "_os_clock(true)"):
             with self.subTest(call=call):
-                code, out, err = self.direct(f"س = {call}\n")
+                code, out, err = self.direct(f"x = {call}\n")
                 self.assertEqual((code, out), (2, ""))
                 self.assertIn("is not defined", err)
 
@@ -439,7 +439,7 @@ class StdModuleTests(unittest.TestCase):
                    'os.sleep(0)\n'
                    'mda = os.monotonic() - start\n'
                    'print(mda >= 0.15, " ", mda < 2.0)\n')
-        self.assertEqual(self.both(program)[:2], (0, "2026-03-07T09:05:00\n19 T\nصواب صواب\n"))
+        self.assertEqual(self.both(program)[:2], (0, "2026-03-07T09:05:00\n19 T\ntrue true\n"))
         code, out, err = self.direct('import os\nos.sleep(-1)\n')
         self.assertEqual(code, 3)
         self.assertIn("os.sleep: the duration in milliseconds cannot be negative", err)
@@ -468,7 +468,7 @@ class StdModuleTests(unittest.TestCase):
         modules = ("math", "os", "fs", "random", "path")
         lines, calls = [f"import {m}" for m in modules], 0
         for module in modules:
-            with open(os.path.join(PROJECT_ROOT, "my_compiler", "stdlib", module + ".م"), encoding="utf-8") as f:
+            with open(os.path.join(PROJECT_ROOT, "my_compiler", "stdlib", module + ".meem"), encoding="utf-8") as f:
                 code = [l for l in f.read().splitlines() if l.strip() and not l.startswith("#")]
             self.assertEqual(code[0], "no_default", module)
             code, out, err = self.launch(self.compiler() + ["--list-module", module, "--json"], b"", {})

@@ -73,8 +73,8 @@ for src in "$PROG"/*.meem; do
     check_one "$src"
 done
 
-# المجلدات المختارة: ذاكرة، مؤشرات، ميزات، امان
-for dir in ذاكرة مؤشرات ميزات امان; do
+# المجلدات المختارة: memory، pointers، features، safety
+for dir in memory pointers features safety; do
     for src in "$PROG/$dir"/*.meem; do
         [ -f "$src" ] || continue
         check_one "$src"

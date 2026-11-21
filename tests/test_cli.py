@@ -452,7 +452,7 @@ class CliTests(unittest.TestCase):
         code, out, _ = self.meem("--check", "--json", "project/shadowing.meem")
         diagnostic = next(d for d in json.loads(out)["diagnostics"] if not d["advisory"])
         self.assertEqual((code, diagnostic["line"]), (2, 2))
-        for text in ("يحجب", "in line 3", "shared_unit"):
+        for text in ("shadows", "on line 3", "shared_unit"):
             self.assertIn(text, diagnostic["message"])
         self.assertIn("shared_unit.first", diagnostic["hint"])
         self.assertEqual(diagnostic["related"], [{
@@ -469,16 +469,16 @@ class CliTests(unittest.TestCase):
         code, out, _ = self.meem("--check", "--json", main, "--overlay", overlay)
         result = json.loads(out)
         self.assertEqual((code, result["ok"]), (2, False))                  # ضاعف(21) لم تعد تقبل عدداً
-        self.assertIn("twice", result["diagnostics"][0]["message"])
+        self.assertIn("double", result["diagnostics"][0]["message"])
         # الصيغة الأخرى للخيار، والملف الرئيسي نفسه من الإدخال القياسي
         code, out, _ = self.meem("--check", "--json", "--stdin", main, f"--overlay={overlay}",
                                  stdin='import "sub/unit"\nprint(double("ا"))\n')
         self.assertEqual((code, json.loads(out)["ok"]), (0, True))
         # ملف مستورَد لم يُنشأ على القرص بعد
-        new_file = self.write("mkan aakhr/new.txt", 'func jdydh() i64:\n    return 7\n')
+        new_file = self.write("elsewhere/new.txt", 'func fresh() i64:\n    return 7\n')
         code, out, _ = self.meem("--check", "--json", "--stdin", main,
-                                 "--overlay", f"{self.path('project/new.m')}={new_file}",
-                                 stdin='import new\nprint(jdydh())\n')
+                                 "--overlay", f"{self.path('project/new.meem')}={new_file}",
+                                 stdin='import new\nprint(fresh())\n')
         self.assertEqual((code, json.loads(out)["ok"]), (0, True))
         code, out, _ = self.meem("--check", main, "--overlay", "بلا_علامة_يساوي")
         self.assertEqual(code, 1)
@@ -554,9 +554,9 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.meem(main), (0, "42\n", ""))
         code, out, err = self.meem("--check", main)
         self.assertEqual(code, 0)
-        self.assertIn("in fn not tstda", err)
+        self.assertIn("in a function that was never called", err)
         own = self.write("project/myfile.meem", 'func no_tstdaa(x i64) i64:\n    return x + "نص"\nprint(1)\n')
-        self.assertIn("in fn not tstda", self.meem(own)[2])              # الملف الرئيسي يُفحص كاملاً دائماً
+        self.assertIn("in a function that was never called", self.meem(own)[2])              # الملف الرئيسي يُفحص كاملاً دائماً
 
 
 if __name__ == "__main__":
