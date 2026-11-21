@@ -1,38 +1,38 @@
 --- stderr ---
 
-[خطأ دلالي E0179] دلالي_رياضيات2.م:3:10 - الوسيط للمعامل 'س' في الدالة 'جذر' يجب أن يكون من النوع 'كسر64' لكن مُرّر 'نص'
-   3 | اطبع(جذر("16"))
-     |          ^
+[semantic error E0179] semantic_math2.meem:3:12 - the argument for the parameter 'x' in the function 'sqrt' must be of type 'f64' but 'str' was passed
+   3 | print(sqrt("16"))
+     |            ^
 
-[خطأ دلالي E0463] دلالي_رياضيات2.م:4:17 - الحرفية الكسرية 1.5 حيث يُنتظر عدد صحيح 'عدد64'
-   4 | اطبع(قاسم_مشترك(1.5, 2))
-     |                 ^
-  تلميح: اكتب عدداً صحيحاً، أو حوّل بتقريب: رياضيات.قرب(...)
-
-[خطأ دلالي E0125] دلالي_رياضيات2.م:5:6 - الدالة أو الهيكل 'جذرر' غير معرّف
-   5 | اطبع(جذرر(4))
-     |      ^~~~
-  تلميح: هل تقصد 'جذر'؟
-
-[خطأ دلالي E0125] دلالي_رياضيات2.م:6:6 - الدالة أو الهيكل 'جذر_c' غير معرّف
-   6 | اطبع(جذر_c(4))
-     |      ^~~~~
-  تلميح: هل تقصد 'جذر'؟
-
-[خطأ دلالي E0252] دلالي_رياضيات2.م:7:11 - نوع القيمة المسندة 'كسر64' لا يطابق النوع المحدد 'عدد64'
-   7 | س عدد64 = جذر(4)
+[semantic error E0463] semantic_math2.meem:4:11 - the fraction literal 1.5 where an integer 'i64' is expected
+   4 | print(gcd(1.5, 2))
      |           ^
-  تلميح: لا يوجد تحويل تلقائي من كسر إلى عدد.
+  hint: write an integer, or convert with a rounding: math.round(...)
 
-[خطأ دلالي E0125] دلالي_رياضيات2.م:8:6 - الدالة أو الهيكل 'أكبر' غير معرّف
-   8 | اطبع(أكبر(1, 2))
-     |      ^~~~
-  تلميح: هل تقصد 'اكبر'؟
+[semantic error E0125] semantic_math2.meem:5:7 - the function or struct 'jdhrr' is not defined
+   5 | print(jdhrr(4))
+     |       ^~~~~
+  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
 
-[خطأ دلالي E0124] دلالي_رياضيات2.م:9:6 - الدالة 'جذر' تتطلب وسيطاً واحداً لكن لم يُمرَّر أي وسيط
-   9 | اطبع(جذر())
-     |      ^~~
-  تلميح: التعريف: داله جذر(س كسر64) كسر64
+[semantic error E0125] semantic_math2.meem:6:7 - the function or struct 'root_c' is not defined
+   6 | print(root_c(4))
+     |       ^~~~~~
+  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
 
-تعذّر الإكمال: تم العثور على 7 أخطاء.
+[semantic error E0252] semantic_math2.meem:7:9 - the type of the assigned value 'f64' does not match the declared type 'i64'
+   7 | x i64 = sqrt(4)
+     |         ^
+  hint: there is no automatic conversion from a fraction to an integer.
+
+[semantic error E0125] semantic_math2.meem:8:7 - the function or struct 'akbr' is not defined
+   8 | print(akbr(1, 2))
+     |       ^~~~
+  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
+
+[semantic error E0124] semantic_math2.meem:9:7 - the function 'sqrt' needs 1 argument, got none
+   9 | print(sqrt())
+     |       ^~~~
+  hint: the definition: func sqrt(x f64) f64
+
+could not finish: 7 errors found.
 --- exit: 2 ---

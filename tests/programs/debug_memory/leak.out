@@ -1,11 +1,11 @@
 انتهى: 3 1
 --- stderr ---
-[ذاكرة] خانات لم تُحرَّر: 7 من 9 (104 بايت)
-  سطر 6: مؤشر[عدد64] × 1
-  سطر 9: مؤشر[هيكل عقدة] × 4
-  سطر 12: مؤشر[نص] × 1
-  سطر 13: مؤشر[قائمة[عدد64]] × 1
-[ذاكرة] معلومة: كتل لم تُحرَّر من الافتراضي: 2 (56 بايت)، تعود للنظام عند الخروج
-  سطر 13: كتلتان، 56 بايت
-  تلميح: الحجز المتكرر في سطر واحد (حلقة في الغالب) يُعاد بـ خاتمه حرر(...) بعد إنشائه، أو بساحة للمرحلة
+[memory] slots not freed: 7 of 9 (104 bytes)
+  line 6: pointer[i64] × 1
+  line 9: pointer[struct node] × 4
+  line 12: pointer[str] × 1
+  line 13: pointer[list[i64]] × 1
+[memory] note: blocks not freed from default: 2 (56 bytes), returned to the system at exit
+  line 13: two blocks, 56 bytes
+  hint: a repeated allocation on one line (a loop, most likely) is returned with  closure free(...)  right after it is made, or with an arena for the stage
 --- exit: 0 ---

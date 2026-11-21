@@ -1,8 +1,8 @@
 --- stderr ---
 
-[خطأ دلالي E0253] مكتبه_سيئة.م:5:1 - هذا الملف برنامج لا مكتبة: فيه جملة تنفيذية في المستوى الأعلى
-   5 | اطبع("هذه جملة تنفيذية في مكتبة")
-     | ^
-  ملاحظة: استُورد من 6_مكتبه_سيئة.م، سطر 2
-  تلميح: ملف المكتبة يحوي تعريفات (دوال، هياكل، ثوابت) وتهيئة متغيرات فقط؛ انقل هذه الجملة إلى دالة، أو شغّل الملف برنامجاً مستقلاً بدل استيراده.
+[semantic error E0167] line 2:1 - the module 'library_syya' does not exist
+   2 | import library_syya
+     | ^~~~~~
+  note: it was looked for in: the standard library, library_syya.meem, libraries/library_syya.meem
+  hint: did you mean 'library_bad'?
 --- exit: 2 ---

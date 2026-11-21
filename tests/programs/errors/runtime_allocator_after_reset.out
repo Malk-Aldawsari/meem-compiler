@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0383] سطر 3:5 - حجز من مخصص أُعيد بـ 'اعد'
-  ا = جديد(1, س)
+[runtime error E0383] line 3:5 - an allocation from an allocator that was ended with 'reset'
+  a = new(1, x)
 --- exit: 3 ---

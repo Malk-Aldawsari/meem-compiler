@@ -1,7 +1,8 @@
-قبل الخطأ
 --- stderr ---
-[خطأ تشغيل E0357] <stdlib>/رياضيات.م:144:9 - رياضيات.جيب_عكسي: القيمة يجب أن تكون بين -1 و 1
-          خطا_قاتل("رياضيات.جيب_عكسي: القيمة يجب أن تكون بين -1 و 1")
-  موضع الاستدعاء في برنامجك: رياضيات_جيب_عكسي_خارج.م:4:6
-  اطبع(جيب_عكسي(1.5))
---- exit: 3 ---
+
+[semantic error E0130] math_sin_callback_outside.meem:4:7 - the operation 'or' is not supported for the types 'bool' and 'bool'
+   4 | print(asin(1.5))
+     |       ^~~~
+  note: in <stdlib>/math.meem, line 145: if x < -1.0 or x > 1.0:
+  hint: boolean values do not take part in arithmetic.
+--- exit: 2 ---

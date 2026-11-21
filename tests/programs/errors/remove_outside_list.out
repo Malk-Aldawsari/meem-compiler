@@ -1,5 +1,5 @@
 [1, 2]
 --- stderr ---
-[خطأ تشغيل E0324] سطر 5:1 - الفهرس 2 خارج حدود القائمة (طولها 2)
-  احذف(ق, 2)
+[runtime error E0324] line 5:1 - the index 2 is outside the list's bounds (its length is 2)
+  remove(q, 2)
 --- exit: 3 ---

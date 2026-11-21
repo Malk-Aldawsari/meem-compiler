@@ -1,94 +1,94 @@
 # قائمة مرتبطة مفردة بمؤشرات: إضافة في الرأس والذيل، مرور، بحث، حذف من الوسط، عكس، تحرير الكل
-هيكل عقدة:
-    قيمة عدد64
-    التالي مؤشر[عقدة] = لاشيء
-هيكل قائمه:
-    راس مؤشر[عقدة] = لاشيء
-    عدد_العناصر عدد64 = 0
+struct node:
+    value i64
+    next pointer[node] = nil
+struct list:
+    head pointer[node] = nil
+    count_items i64 = 0
 
-داله اضف_للراس(ق مؤشر[قائمه], قيمة عدد64) فراغ:
-    ق.راس = جديد(عقدة(قيمة, ق.راس))
-    ق.عدد_العناصر += 1
-داله اضف_للذيل(ق مؤشر[قائمه], قيمة عدد64) فراغ:
-    جديدة = جديد(عقدة(قيمة))
-    ق.عدد_العناصر += 1
-    اذا ق.راس == لاشيء:
-        ق.راس = جديدة
-        ارجع
-    حالي = ق.راس
-    طالما حالي.التالي != لاشيء:
-        حالي = حالي.التالي
-    حالي.التالي = جديدة
-داله كنص(ق مؤشر[قائمه]) نص:
-    ناتج = "["
-    حالي = ق.راس
-    طالما حالي != لاشيء:
-        ناتج = ناتج + نص(حالي.قيمة)
-        اذا حالي.التالي != لاشيء:
-            ناتج = ناتج + " -> "
-        حالي = حالي.التالي
-    ارجع ناتج + "]"
-داله ابحث(ق مؤشر[قائمه], قيمة عدد64) مؤشر[عقدة]:
-    حالي = ق.راس
-    طالما حالي != لاشيء:
-        اذا حالي.قيمة == قيمة:
-            ارجع حالي
-        حالي = حالي.التالي
-    ارجع لاشيء
-داله احذف_قيمة(ق مؤشر[قائمه], قيمة عدد64) منطقي:
-    اذا ق.راس == لاشيء:
-        ارجع خطاء
-    اذا ق.راس.قيمة == قيمة:
-        قديم = ق.راس
-        ق.راس = قديم.التالي
-        حرر(قديم)
-        ق.عدد_العناصر -= 1
-        ارجع صواب
-    سابق = ق.راس
-    طالما سابق.التالي != لاشيء:
-        اذا سابق.التالي.قيمة == قيمة:
-            هدف = سابق.التالي
-            سابق.التالي = هدف.التالي
-            حرر(هدف)
-            ق.عدد_العناصر -= 1
-            ارجع صواب
-        سابق = سابق.التالي
-    ارجع خطاء
-داله اعكس(ق مؤشر[قائمه]) فراغ:
-    سابق مؤشر[عقدة] = لاشيء
-    حالي = ق.راس
-    طالما حالي != لاشيء:
-        تال = حالي.التالي
-        حالي.التالي = سابق
-        سابق = حالي
-        حالي = تال
-    ق.راس = سابق
-داله حرر_الكل(ق مؤشر[قائمه]) عدد64:
-    محرر = 0
-    طالما ق.راس != لاشيء:
-        تال = ق.راس.التالي
-        حرر(ق.راس)
-        ق.راس = تال
-        محرر += 1
-    ق.عدد_العناصر = 0
-    ارجع محرر
+func adf_llras(q pointer[list], value i64) void:
+    q.head = new(node(value, q.head))
+    q.count_items += 1
+func adf_lldhyl(q pointer[list], value i64) void:
+    fresh = new(node(value))
+    q.count_items += 1
+    if q.head == nil:
+        q.head = fresh
+        return
+    current = q.head
+    while current.next != nil:
+        current = current.next
+    current.next = fresh
+func kns(q pointer[list]) str:
+    result = "["
+    current = q.head
+    while current != nil:
+        result = result + str(current.value)
+        if current.next != nil:
+            result = result + " -> "
+        current = current.next
+    return result + "]"
+func find(q pointer[list], value i64) pointer[node]:
+    current = q.head
+    while current != nil:
+        if current.value == value:
+            return current
+        current = current.next
+    return nil
+func ahdhf_value(q pointer[list], value i64) bool:
+    if q.head == nil:
+        return false
+    if q.head.value == value:
+        old = q.head
+        q.head = old.next
+        free(old)
+        q.count_items -= 1
+        return true
+    prev = q.head
+    while prev.next != nil:
+        if prev.next.value == value:
+            target = prev.next
+            prev.next = target.next
+            free(target)
+            q.count_items -= 1
+            return true
+        prev = prev.next
+    return false
+func reverse(q pointer[list]) void:
+    prev pointer[node] = nil
+    current = q.head
+    while current != nil:
+        next2 = current.next
+        current.next = prev
+        prev = current
+        current = next2
+    q.head = prev
+func release_all(q pointer[list]) i64:
+    freed = 0
+    while q.head != nil:
+        next2 = q.head.next
+        free(q.head)
+        q.head = next2
+        freed += 1
+    q.count_items = 0
+    return freed
 
-ق = جديد(قائمه())
-اطبع(كنص(ق), " ", ق.عدد_العناصر)
-لكل ع في مدى(1, 4):
-    اضف_للذيل(ق, ع * 10)
-اضف_للراس(ق, 5)
-اضف_للراس(ق, 1)
-اطبع(كنص(ق), " ", ق.عدد_العناصر)
-وجد = ابحث(ق, 20)
-اطبع(وجد != لاشيء, " ", وجد.قيمة, " ", وجد.التالي.قيمة, " ", ابحث(ق, 99) == لاشيء)
-وجد.قيمة = 21
-اطبع(كنص(ق))
-اطبع(احذف_قيمة(ق, 21), " ", احذف_قيمة(ق, 1), " ", احذف_قيمة(ق, 30), " ", احذف_قيمة(ق, 77))
-اطبع(كنص(ق), " ", ق.عدد_العناصر)
-اضف_للذيل(ق, 8)
-اعكس(ق)
-اطبع(كنص(ق))
-اطبع(حرر_الكل(ق), " ", كنص(ق), " ", ق.راس)
-حرر(ق)
-اطبع(ق)
+q = new(list())
+print(kns(q), " ", q.count_items)
+for z in range(1, 4):
+    adf_lldhyl(q, z * 10)
+adf_llras(q, 5)
+adf_llras(q, 1)
+print(kns(q), " ", q.count_items)
+found = find(q, 20)
+print(found != nil, " ", found.value, " ", found.next.value, " ", find(q, 99) == nil)
+found.value = 21
+print(kns(q))
+print(ahdhf_value(q, 21), " ", ahdhf_value(q, 1), " ", ahdhf_value(q, 30), " ", ahdhf_value(q, 77))
+print(kns(q), " ", q.count_items)
+adf_lldhyl(q, 8)
+reverse(q)
+print(kns(q))
+print(release_all(q), " ", kns(q), " ", q.head)
+free(q)
+print(q)

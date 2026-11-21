@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0272] سطر 2:1 - نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر
-   2 | جديد(7)
-     | ^~~~
-  تلميح: أسند المؤشر إلى متغير: م = جديد(...)
+[semantic error E0272] line 2:1 - the result of 'new' is dropped: the slot cannot be reached or freed after this line
+   2 | new(7)
+     | ^~~
+  hint: assign the pointer to a variable: p = new(...)
 --- exit: 2 ---

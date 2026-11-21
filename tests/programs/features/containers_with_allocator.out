@@ -1,9 +1,9 @@
 103 99 {ا: [1]} {ا: [1, 2]}
 104 99
-49 [7] خطاء
+49 [7] false
 [1] [1, 5]
 999000
 --- stderr ---
-[ذاكرة] إنذار: كتل لم تُحرَّر من الكاشف المنشأ في السطر 11: 6 (168 بايت)
-  سطر 14: 6 كتل، 168 بايت
+[memory] alert: blocks not freed from the tracker made on line 11: 6 (168 bytes)
+  line 14: 6 blocks, 168 bytes
 --- exit: 0 ---

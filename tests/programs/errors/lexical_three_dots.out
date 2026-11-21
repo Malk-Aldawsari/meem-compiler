@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ لفظي E0432] سطر 2:29 - '...' (عدد وسائط متغير) غير مدعوم: لا دوال متغيرة الوسائط في ميم ولا في تصريح «خارجي»
-   2 | خارجي داله اطبع_سي(صيغة نص, ...) عدد32 باسم "printf"
-     |                             ^~~
-  تلميح: لطباعة قيم كثيرة: اطبع(ا, " ", ب)؛ ولدالة C متغيرة الوسائط (printf): اكتب في C غلافاً بعدد ثابت من المعاملات وصرّح به
+[lexical error E0432] line 2:31 - '...' (a variable number of arguments) is not supported: Meem has no variadic functions, and neither does an "extern" declaration
+   2 | extern func atba_sy(form str, ...) i32 as "printf"
+     |                               ^~~
+  hint: to print many values: print(a, " ", b); and for a variadic C function (printf): write a wrapper in C with a fixed number of parameters and declare that
 --- exit: 2 ---

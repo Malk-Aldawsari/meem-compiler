@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ لفظي E0007] سطر 1:7 - علامة تنصيص مزدوجة غير مغلقة
-   1 | اسم = "محمد
-     |       ^~~~~
-  تلميح: أضف " في نهاية النص.
+[lexical error E0007] line 1:8 - an unclosed double quote
+   1 | name = "mohamed
+     |        ^~~~~~~~
+  hint: add a " at the end of the text.
 --- exit: 2 ---

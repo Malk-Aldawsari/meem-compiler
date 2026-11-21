@@ -1,0 +1,108 @@
+--- stderr ---
+
+[semantic error E0252] line 1:15 - the type of the assigned value 'list[str]' does not match the declared type 'list[i64]'
+   1 | a list[i64] = ["نص"]
+     |               ^
+
+[semantic error E0252] line 2:15 - the type of the assigned value 'list[i64]' does not match the declared type 'list[str]'
+   2 | b list[str] = [1, 2]
+     |               ^
+
+[semantic error E0252] line 3:19 - the type of the assigned value 'map[str, str]' does not match the declared type 'map[str, i64]'
+   3 | c map[str, i64] = {"ا": "ب"}
+     |                   ^
+
+[semantic error E0248] line 4:7 - the key type 'f64' is not supported in maps
+   4 | d map[f64, i64] = {}
+     |       ^~~
+  hint: the supported keys are: str, the integers with their widths (i64, u8...), char, bool and an enum; and a type of your own if it declares 'impl Hashable' in its definition (so its hash and equality are derived).
+
+[semantic error E0195] line 5:3 - the form of the type 'list[i64, str]' is not correct
+   5 | h list[i64, str] = []
+     |   ^~~~
+  hint: the form is: list[item_type]
+
+[semantic error E0195] line 6:4 - the form of the type 'map[str]' is not correct
+   6 | q2 map[str] = {}
+     |    ^~~
+  hint: the form is: map[key_type, value_type]
+
+[semantic error E0195] line 7:4 - the form of the type 'array[i64]' is not correct
+   7 | zz array[i64] = [1]
+     |    ^~~~~
+  hint: the form is: array[item_type, size]
+
+[semantic error E0143] line 8:20 - the array is declared with size 3 but the value holds 2 items
+   8 | hh array[i64, 3] = [1, 2]
+     |                    ^
+  hint: how many items are in the brackets must equal the size written in the type.
+
+[semantic error E0156] line 9:3 - the type 'i64' does not take item types in brackets
+   9 | t i64[str] = 5
+     |   ^~~
+  hint: the brackets are for containers and pointers only: list[i64] map[str, i64] array[i64, 3] pointer[i64]
+
+[semantic error E0249] line 10:8 - unknown type 'number'
+  10 | i list[number] = []
+     |        ^~~~~~
+  hint: did you mean 'i64'?
+
+[semantic error E0207] line 11:8 - the items of 'list' cannot be of type 'void'
+  11 | k list[void] = []
+     |        ^~~~
+
+[semantic error E0188] line 12:3 - an array's size must be 1 or more
+  12 | l array[i64, 0] = []
+     |   ^~~~~
+
+[semantic error E0398] line 13:15 - an empty map with no item type
+  13 | m list[i64] = {}
+     |               ^
+  hint: give the type at the definition, like: name map[str, f64] = {} (or run --fix and it writes them for you)
+
+[semantic error E0252] line 13:15 - the type of the assigned value 'map[str, i64]' does not match the declared type 'list[i64]'
+  13 | m list[i64] = {}
+     |               ^
+
+[semantic error E0187] line 14:21 - every item of the list must be of the same type (expected 'list[i64]' and found 'list[str]')
+  14 | n list[list[i64]] = [[1], ["ا"]]
+     |                     ^
+
+[semantic error E0408] line 16:1 - cannot assign a value of type 'list[str]' to the variable 'x' of type 'list[i64]'
+  16 | x = ["نص"]
+     | ^
+
+[semantic error E0398] line 17:11 - an empty list with no item type
+  17 | append(x, [])
+     |           ^
+  hint: give the type at the definition, like: name list[str] = [] (or run --fix and it writes them for you)
+
+[semantic error E0411] line 17:11 - the value's type 'list[i64]' does not match the list's item type 'i64'
+  17 | append(x, [])
+     |           ^
+
+[semantic error E0246] line 19:12 - the returned value's type 'list[str]' does not match the declared return type 'list[i64]' of the function 'f'
+  19 |     return q
+     |            ^
+
+[semantic error E0179] line 20:9 - the argument for the parameter 'q' in the function 'f' must be of type 'list[str]' but 'list[i64]' was passed
+  20 | print(f([1, 2]))
+     |         ^
+
+[semantic error E0143] line 24:9 - the array is declared with size 2 but the value holds 3 items
+  24 | print(c([1, 2, 3]))
+     |         ^
+  hint: how many items are in the brackets must equal the size written in the type.
+
+[semantic error E0398] line 25:11 - an empty list with no item type
+  25 | unknown = []
+     |           ^
+  hint: give the type at the definition, like: name list[str] = [] (or run --fix and it writes them for you)
+
+[semantic error E0398] line 26:7 - an empty list with no item type
+  26 | print([])
+     |       ^
+  hint: give the type at the definition, like: name list[str] = [] (or run --fix and it writes them for you)
+
+could not finish: 23 errors found.
+--- exit: 2 ---

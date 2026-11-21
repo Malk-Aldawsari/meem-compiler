@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0440] سطر 3:11 - الوسيط رقم 1 لـ 'نص_سي' من النوع 'نص؟' وقد يكون لاشيء
-   3 | خ = نص_سي(ن)
+[semantic error E0440] line 3:11 - argument number 1 to 'c_str' is of type 'str?' and may be nil
+   3 | e = c_str(n)
      |           ^
-  تلميح: القيمة قد تكون لاشيء: افحصها أولاً  اذا س != لاشيء:  (فهي داخل الكتلة من نوعها)، أو أعطِ بديلاً  س والا قيمة
+  hint: the value may be nil: check it first with  if x != nil:  (inside the block it has its own type), or give a fallback  x iferr value
 --- exit: 2 ---

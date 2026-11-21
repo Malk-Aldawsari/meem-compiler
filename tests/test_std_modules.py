@@ -146,47 +146,47 @@ class StdModuleTests(unittest.TestCase):
 
     # ------------------------------------------------------------ نظام
     def test_arguments_environment_and_exit_code(self):
-        program = ('استورد نظام\n'
+        program = ('import os\n'
                    'وس = نظام.وسائط()\n'
-                   'اطبع(طول(وس), " ", وس)\n'
-                   'اطبع(نظام.بيئة("متغير_ميم"), " ", نظام.بيئة("متغير_لا_وجود_له") == لاشيء)\n'
-                   'اطبع("قبل الإنهاء")\n'
+                   'print(len(ws), " ", ws)\n'
+                   'print(os.env("متغير_ميم"), " ", os.env("متغير_لا_وجود_له") == nil)\n'
+                   'print("قبل الإنهاء")\n'
                    'نظام.انهِ(طول(وس))\n'
-                   'اطبع("لا يُطبع")\n')
+                   'print("لا يُطبع")\n')
         self.assertEqual(self.both(program), (0, "0 []\nقيمة صواب\nقبل الإنهاء\n", ""))
         self.assertEqual(self.both(program, args=["اول", "ثانٍ بفراغ", "--خيار", ""]),
                          (4, "4 [اول, ثانٍ بفراغ, --خيار, ]\nقيمة صواب\nقبل الإنهاء\n", ""))
 
     def test_exit_code_out_of_range_is_a_runtime_error(self):
-        code, out, err = self.both('استورد نظام\nنظام.انهِ(256)\n')
+        code, out, err = self.both('import os\nnzam.exit(256)\n')
         self.assertEqual((code, out), (3, ""))
         self.assertIn("نظام.انهِ: رمز الخروج يجب أن يكون بين 0 و255", err)
 
     def test_clocks(self):
-        program = ('استورد نظام\n'
+        program = ('import os\n'
                    'بداية = نظام.مؤقت()\n'
                    'مج = 0\n'
-                   'لكل ع في مدى(0, 3000000):\n    مج += ع % 7\n'
+                   'for z in range(0, 3000000):\n    mj += z % 7\n'
                    'مدة = نظام.مؤقت() - بداية\n'
-                   'اطبع(مدة > 0.0, " ", مدة < 60.0, " ", مج)\n'
-                   'اطبع(نظام.الوقت())\n')
+                   'print(mda > 0.0, " ", mda < 60.0, " ", mj)\n'
+                   'print(os.time())\n')
         for run in (self.direct, self.built) if can_build() else (self.direct,):
             before = time.time()
             code, out, err = run(program)
             after = time.time()
             self.assertEqual((code, err), (0, ""))
             first, second = out.splitlines()
-            self.assertEqual(first, "صواب صواب 8999994")
+            self.assertEqual(first, "true true 8999994")
             self.assertTrue(before - 1 <= float(second) <= after + 1, second)       # ثوانٍ منذ 1970، بكسورها
 
     # ------------------------------------------------------------ الإدخال
     def test_input_ended_tells_an_empty_line_from_the_end(self):
         program = ('عدد_الاسطر = 0\n'
-                   'طالما !انتهى_الدخل():\n'
+                   'while !eof():\n'
                    '    سطر = اقرأ()\n'
                    '    عدد_الاسطر += 1\n'
-                   '    اطبع("[", سطر, "]")\n'
-                   'اطبع(عدد_الاسطر, " ", انتهى_الدخل(), " [", اقرأ(), "]")\n')
+                   '    print("[", line, "]")\n'
+                   'print(count_alastr, " ", eof(), " [", read_line(), "]")\n')
         # اقرأ بعد نهاية الدخل: لاشيء (نص؟ منذ 0.11.0)، والسطر الفارغ نص فارغ
         self.assertEqual(self.both(program, stdin="ا\n\nب".encode()), (0, "[ا]\n[]\n[ب]\n3 صواب [لاشيء]\n", ""))
         self.assertEqual(self.both(program, stdin=b""), (0, "0 صواب [لاشيء]\n", ""))
@@ -194,16 +194,16 @@ class StdModuleTests(unittest.TestCase):
 
     # ------------------------------------------------------------ ملفات
     def test_files_round_trip(self):
-        program = ('استورد ملفات\n'
-                   'اطبع(ملفات.يوجد_ملف("جديد.txt"))\n'
-                   'جرّب ملفات.اكتب_ملف("جديد.txt", "سطر أول\\n")\n'
-                   'جرّب ملفات.الحق_بملف("جديد.txt", "سطر ثانٍ")\n'
-                   'جرّب ملفات.الحق_بملف("ملحق.txt", "")\n'
+        program = ('import fs\n'
+                   'print(fs.file_exists("جديد.txt"))\n'
+                   'try fs.write_file("جديد.txt", "سطر أول\\n")\n'
+                   'try fs.append_file("جديد.txt", "سطر ثانٍ")\n'
+                   'try fs.append_file("ملحق.txt", "")\n'
                    'ن = جرّب ملفات.اقرأ_ملف("جديد.txt")\n'
-                   'اطبع(طول(ن), " ", ملفات.يوجد_ملف("جديد.txt"), " ", ملفات.يوجد_ملف("."), " ", طول(جرّب ملفات.اقرأ_ملف("ملحق.txt")))\n'
-                   'اطبع(ن)\n'
-                   'جرّب ملفات.اكتب_ملف("جديد.txt", "بديل")\n'
-                   'اطبع(جرّب ملفات.اقرأ_ملف("جديد.txt"))\n')
+                   'print(len(n), " ", fs.file_exists("جديد.txt"), " ", fs.file_exists("."), " ", len(try fs.read_file("ملحق.txt")))\n'
+                   'print(n)\n'
+                   'try fs.write_file("جديد.txt", "بديل")\n'
+                   'print(try fs.read_file("جديد.txt"))\n')
 
         def clean():
             for name in ("جديد.txt", "ملحق.txt"):
@@ -232,10 +232,10 @@ class StdModuleTests(unittest.TestCase):
         )
         for call, error in cases:
             with self.subTest(call=call):
-                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\n{call} والا خ:\n    اطبع("خطأ ", اسم_الخطأ(خ))\nاطبع("بعد")\n')
+                code, out, err = self.both(f'import fs\natba("قبل")\n{call} iferr e:\n    print("خطأ ", error_name(e))\natba("بعد")\n')
                 self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
                 # بـ --release: الملف المبني بلا كاشف، ومسار الخطأ («ثم») في وضع التطوير وحده (0.11.0)
-                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\nجرّب {call}\nاطبع("بعد")\n', "--release")
+                code, out, err = self.both(f'import fs\natba("قبل")\njrb {call}\nاطبع("بعد")\n', "--release")
                 self.assertEqual((code, out), (3, "قبل\n"))
                 self.assertIn(f"خطأ لم يُعالَج: {error}", err)
 
@@ -258,8 +258,8 @@ class StdModuleTests(unittest.TestCase):
             with self.subTest(file=name):
                 with open(os.path.join(self.tmp.name, name), "wb") as f:
                     f.write(content)
-                code, out, err = self.both(f'استورد ملفات\nن = ملفات.اقرأ_ملف("{name}") والا خ:\n'
-                                           f'    اطبع("خطأ ", اسم_الخطأ(خ))\n    ""\nاطبع(طول(ن))\n')
+                code, out, err = self.both(f'import fs\nn = fs.read_file("{name}") والا خ:\n'
+                                           f'    print("خطأ ", error_name(e))\n    ""\natba(len(n))\n')
                 if message is None:
                     self.assertEqual((code, out, err), (0, f"{len(content.decode('utf-8'))}\n", ""))
                 else:
@@ -270,11 +270,11 @@ class StdModuleTests(unittest.TestCase):
     def test_random_is_xoshiro256_star_star_seeded_by_splitmix64(self):
         for seed in (0, 42, -1, 9223372036854775807):
             with self.subTest(seed=seed):
-                program = (f'استورد عشوائي\nعشوائي.بذرة({seed})\n'
-                           'لكل ع في مدى(0, 200):\n'
-                           '    اطبع(عشوائي.صحيح(1, 6), " ", عشوائي.صحيح(-1000000, 1000000), " ", عشوائي.نسبة())\n'
-                           'اطبع(عشوائي.صحيح(-9223372036854775807 - 1, 9223372036854775807))\n'
-                           'اطبع(عشوائي.صحيح(0, 9223372036854775807), " ", عشوائي.صحيح(7, 7))\n')
+                program = (f'import random\nashwayy.seed({seed})\n'
+                           'for z in range(0, 200):\n'
+                           '    print(random.randint(1, 6), " ", random.randint(-1000000, 1000000), " ", random.float())\n'
+                           'print(random.randint(-9223372036854775807 - 1, 9223372036854775807))\n'
+                           'print(random.randint(0, 9223372036854775807), " ", random.randint(7, 7))\n')
                 reference = Xoshiro(seed)
                 lines = []
                 for _ in range(200):
@@ -284,11 +284,11 @@ class StdModuleTests(unittest.TestCase):
                 self.assertEqual(self.both(program), (0, "\n".join(lines) + "\n", ""))
 
     def test_random_without_a_seed_differs_between_runs_and_stays_in_range(self):
-        program = ('استورد عشوائي\n'
-                   'لكل ع في مدى(0, 2000):\n'
+        program = ('import random\n'
+                   'for z in range(0, 2000):\n'
                    '    ص = عشوائي.صحيح(3, 9)\n    ك = عشوائي.نسبة()\n'
-                   '    اذا ص < 3 او ص > 9 او ك < 0.0 او ك >= 1.0:\n        اطبع("خارج المدى")\n'
-                   'اطبع(عشوائي.صحيح(0, 1000000000000))\n')
+                   '    if y < 3 or y > 9 or k < 0.0 or k >= 1.0:\n        print("خارج المدى")\n'
+                   'print(random.randint(0, 1000000000000))\n')
         runs = {self.direct(program) for _ in range(3)}
         self.assertTrue(all(code == 0 and err == "" and "خارج" not in out for code, out, err in runs), runs)
         self.assertGreater(len(runs), 1, "ثلاثة تشغيلات بلا بذرة أعطت التسلسل نفسه")
@@ -296,7 +296,7 @@ class StdModuleTests(unittest.TestCase):
             self.assertNotIn("خارج", self.built(program)[1])
 
     def test_random_bounds_in_the_wrong_order_are_a_runtime_error(self):
-        code, out, err = self.both('استورد عشوائي\nاطبع(عشوائي.صحيح(6, 1))\n')
+        code, out, err = self.both('import random\natba(random.randint(6, 1))\n')
         self.assertEqual((code, out), (3, ""))
         self.assertIn("عشوائي.صحيح: الحد الأدنى أكبر من الحد الأعلى", err)
 
@@ -305,18 +305,18 @@ class StdModuleTests(unittest.TestCase):
         values = ["0.0", "0.5", "1.5", "2.5", "0.125", "0.375", "2.675", "1.005", "-0.0004", "-1234.5678", "1000000000000000000000.0",
                   "123456789.987654321", "0.1", "9.9999", "0.000001234", "-2.5", "1.0 / 3.0", "2.0 / 3.0"]
         places = [0, 1, 2, 3, 6, 10, 20]
-        lines = ["استورد رياضيات"]
+        lines = ["import math"]
         expected = []
         for text in values:
             value = eval(text)
             for count in places:
-                lines.append(f"اطبع(رياضيات.نسق({text}, {count}))")
+                lines.append(f"print(math.format_float({text}, {count}))")
                 expected.append("%.*f" % (count, value))
         self.assertEqual(self.both("\n".join(lines) + "\n"), (0, "\n".join(expected) + "\n", ""))
 
     def test_format_places_out_of_range_are_a_runtime_error(self):
         for count in (-1, 101):
-            code, _, err = self.both(f'استورد رياضيات\nاطبع(رياضيات.نسق(1.5, {count}))\n')
+            code, _, err = self.both(f'import math\natba(math.format_float(1.5, {count}))\n')
             self.assertEqual(code, 3)
             self.assertIn("رياضيات.نسق: عدد الخانات يجب أن يكون بين 0 و100", err)
 
@@ -325,29 +325,29 @@ class StdModuleTests(unittest.TestCase):
         """اقرأ_سطور تزيل \\r من آخر السطر (\\r\\n) وتبقيه داخله؛ بالمخصص الافتراضي وبساحة (منذ 0.8.0)."""
         with open(os.path.join(self.tmp.name, "ويندوز.txt"), "wb") as f:
             f.write("خبز\r\nحليب\r\n\r\nتمر\rزيت\r\nاخير".encode("utf-8"))
-        program = ('استورد ملفات\n'
-                   'لكل سطر في جرّب ملفات.اقرأ_سطور("ويندوز.txt"):\n'
-                   '    اطبع(طول(سطر), " ", يحوي(سطر, "\\r"))\n'
+        program = ('import fs\n'
+                   'for line in try fs.read_lines("ويندوز.txt"):\n'
+                   '    print(len(line), " ", contains(line, "\\r"))\n'
                    'س = ساحة(النظام)\n'
                    'ق = جرّب ملفات.اقرأ_سطور("ويندوز.txt", س)\n'
-                   'اطبع(ق[0], " ", طول(ق))\n'
+                   'print(q[0], " ", len(q))\n'
                    'اعد(س)\n')
         code, out, err = self.both(program)
         self.assertEqual((code, out), (0, "3 خطاء\n4 خطاء\n0 خطاء\n7 صواب\n4 خطاء\nخبز 5\n"), err)
 
     def test_lines_directories_and_deleting_files(self):
         """اقرأ_سطور، سرد_مجلد (مرتّباً بلا . و..)، انشئ_مجلد، احذف_ملف (بعد 0.7.0)."""
-        program = ('استورد ملفات\n'
-                   'جرّب ملفات.اكتب_ملف("س.txt", "اول\\nثان\\n\\nاخير")\n'
-                   'جرّب ملفات.اكتب_ملف("فارغ.txt", "")\n'
-                   'اطبع(جرّب ملفات.اقرأ_سطور("س.txt"), " ", جرّب ملفات.اقرأ_سطور("فارغ.txt"))\n'
-                   'جرّب ملفات.انشئ_مجلد("د")\n'
-                   'جرّب ملفات.اكتب_ملف("د/ب.txt", "ب")\n'
-                   'جرّب ملفات.اكتب_ملف("د/ا.txt", "ا")\n'
-                   'جرّب ملفات.انشئ_مجلد("د/ج")\n'
-                   'اطبع(جرّب ملفات.سرد_مجلد("د"))\n'
-                   'جرّب ملفات.احذف_ملف("د/ب.txt")\n'
-                   'اطبع(جرّب ملفات.سرد_مجلد("د"), " ", ملفات.يوجد_ملف("د/ب.txt"))\n')
+        program = ('import fs\n'
+                   'try fs.write_file("س.txt", "اول\\nثان\\n\\nاخير")\n'
+                   'try fs.write_file("فارغ.txt", "")\n'
+                   'print(try fs.read_lines("س.txt"), " ", try fs.read_lines("فارغ.txt"))\n'
+                   'try fs.create_dir("د")\n'
+                   'try fs.write_file("د/ب.txt", "ب")\n'
+                   'try fs.write_file("د/ا.txt", "ا")\n'
+                   'try fs.create_dir("د/ج")\n'
+                   'print(try fs.list_dir("د"))\n'
+                   'try fs.remove_file("د/ب.txt")\n'
+                   'print(try fs.list_dir("د"), " ", fs.file_exists("د/ب.txt"))\n')
         expected = (0, "[اول, ثان, , اخير] []\n[ا.txt, ب.txt, ج]\n[ا.txt, ج] خطاء\n", "")
 
         def clean():
@@ -377,15 +377,15 @@ class StdModuleTests(unittest.TestCase):
         )
         for call, error in cases:
             with self.subTest(call=call):
-                code, out, err = self.both(f'استورد ملفات\nاطبع("قبل")\n{call} والا خ:\n    اطبع("خطأ ", اسم_الخطأ(خ))\nاطبع("بعد")\n')
+                code, out, err = self.both(f'import fs\natba("قبل")\n{call} iferr e:\n    print("خطأ ", error_name(e))\natba("بعد")\n')
                 self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
 
     def test_date_is_the_local_calendar_time(self):
         """التاريخ() بتوقيت TZ: يطابق ما يحسبه بايثون للحظة نفسها (بفرق ثانية على الأكثر)."""
         import datetime
-        program = ('استورد نظام\n'
+        program = ('import os\n'
                    'ت = نظام.التاريخ()\n'
-                   'اطبع(ت.سنة, " ", ت.شهر, " ", ت.يوم, " ", ت.ساعة, " ", ت.دقيقة, " ", ت.ثانية)\n')
+                   'print(tt.year, " ", tt.month, " ", tt.day, " ", tt.hour, " ", tt.minute, " ", tt.second)\n')
         for zone, offset in (("UTC", 0), ("UTC-3", 3)):
             with self.subTest(zone=zone):
                 self.env["TZ"] = zone
@@ -397,10 +397,10 @@ class StdModuleTests(unittest.TestCase):
                 self.assertTrue(before.replace(microsecond=0) <= got <= after, (before, got, after))
 
     def test_modules_work_without_ffi_and_leave_nothing_alive(self):
-        program = ('استورد نظام\nاستورد ملفات\nاستورد عشوائي\nاستورد رياضيات\n'
+        program = ('import os\nastwrd fs\nastwrd random\nastwrd math\n'
                    'عشوائي.بذرة(1)\n'
-                   'جرّب ملفات.اكتب_ملف("س.txt", رياضيات.نسق(عشوائي.نسبة(), 3) + نص(طول(نظام.وسائط())))\n'
-                   'اطبع(طول(جرّب ملفات.اقرأ_ملف("س.txt")), " ", نظام.بيئة("متغير_ميم"))\n')
+                   'try fs.write_file("س.txt", math.format_float(random.float(), 3) + str(len(os.args())))\n'
+                   'print(len(try fs.read_file("س.txt")), " ", os.env("متغير_ميم"))\n')
         self.env["MEEM_RC_REPORT"] = "1"
         self.env["متغير_ميم"] = "قيمة"
         code, out, err = self.direct(program, "--no-ffi", "--debug-mem")
@@ -416,57 +416,57 @@ class StdModuleTests(unittest.TestCase):
 
     # ------------------------------------------------------------ منذ 0.8.0: نسق_عدد، نص_التاريخ، نم، مسارات
     def test_integer_format_pads_with_spaces_or_zeros_after_the_sign(self):
-        program = ('استورد رياضيات\n'
-                   'لكل ع في [42, -7, 0, 123456, -9223372036854775807 - 1]:\n'
-                   '    اطبع("[", رياضيات.نسق_عدد(ع, 5, خطاء), "] [", رياضيات.نسق_عدد(ع, 5, صواب), "]")\n'
+        program = ('import math\n'
+                   'for z in [42, -7, 0, 123456, -9223372036854775807 - 1]:\n'
+                   '    print("[", math.format_int(z, 5, false), "] [", math.format_int(z, 5, true), "]")\n'
                    'س = ساحة(النظام)\n'
-                   'اطبع(رياضيات.نسق_عدد(3, 3, صواب, س))\n'
+                   'print(math.format_int(3, 3, true, x))\n'
                    'اعد(س)\n')
         expected = ("[   42] [00042]\n[   -7] [-0007]\n[    0] [00000]\n[123456] [123456]\n"
                     "[-9223372036854775808] [-9223372036854775808]\n003\n")
         self.assertEqual(self.both(program)[:2], (0, expected))
-        code, out, err = self.direct('استورد رياضيات\nاطبع(رياضيات.نسق_عدد(1, 101, صواب))\n')
+        code, out, err = self.direct('import math\natba(math.format_int(1, 101, true))\n')
         self.assertEqual((code, out), (3, ""))
         self.assertIn("رياضيات.نسق_عدد: العرض يجب أن يكون بين 0 و100", err)
 
     def test_iso_date_text_and_sleep(self):
-        program = ('استورد نظام\n'
-                   'اطبع(نظام.نص_التاريخ(نظام.تاريخ(2026, 3, 7, 9, 5, 0)))\n'
+        program = ('import os\n'
+                   'print(os.format_date(os.DateTime(2026, 3, 7, 9, 5, 0)))\n'
                    'ن = نظام.نص_التاريخ(نظام.التاريخ())\n'
-                   'اطبع(طول(ن), " ", جزء(ن, 10, 11))\n'
+                   'print(len(n), " ", sub(n, 10, 11))\n'
                    'بداية = نظام.مؤقت()\n'
                    'نظام.نم(150)\n'
                    'نظام.نم(0)\n'
                    'مدة = نظام.مؤقت() - بداية\n'
-                   'اطبع(مدة >= 0.15, " ", مدة < 2.0)\n')
+                   'print(mda >= 0.15, " ", mda < 2.0)\n')
         self.assertEqual(self.both(program)[:2], (0, "2026-03-07T09:05:00\n19 T\nصواب صواب\n"))
-        code, out, err = self.direct('استورد نظام\nنظام.نم(-1)\n')
+        code, out, err = self.direct('import os\nnzam.sleep(-1)\n')
         self.assertEqual(code, 3)
         self.assertIn("نظام.نم: المدة بالمللي ثانية لا تكون سالبة", err)
 
     def test_paths_join_and_split_without_touching_the_disk(self):
-        program = ('استورد مسارات\n'
-                   'اطبع(مسارات.ضم("بيانات", "سجل.txt"), " ", مسارات.ضم("بيانات/", "ا"), " ", مسارات.ضم("", "ا"),'
+        program = ('import path\n'
+                   'print(path.join("بيانات", "سجل.txt"), " ", path.join("بيانات/", "ا"), " ", path.join("", "ا"),'
                    ' " ", مسارات.ضم("ب", "/tmp"))\n'
-                   'لكل م في ["بيانات/2026/سجل.txt", "سجل", "ب/", "/س.tar.gz", ".bashrc", "ا.ب/ج"]:\n'
-                   '    اطبع("[", مسارات.المجلد(م), "] [", مسارات.اسم_الملف(م), "] [", مسارات.الامتداد(م), "]")\n')
+                   'for m in ["بيانات/2026/سجل.txt", "سجل", "ب/", "/س.tar.gz", ".bashrc", "ا.ب/ج"]:\n'
+                   '    print("[", path.dir_name(m), "] [", path.file_name(m), "] [", path.extension(m), "]")\n')
         # الغياب لاشيء منذ 0.12.0 (كان نصاً فارغاً)
         expected = ("بيانات/سجل.txt بيانات/ا ا /tmp\n[بيانات/2026] [سجل.txt] [.txt]\n[لاشيء] [سجل] [لاشيء]\n"
                     "[ب] [لاشيء] [لاشيء]\n[/] [س.tar.gz] [.gz]\n[لاشيء] [.bashrc] [لاشيء]\n[ا.ب] [ج] [لاشيء]\n")
         self.assertEqual(self.both(program)[:2], (0, expected))
         # نصوص فقط: مسموحة مع --no-system (للملعب)
-        self.assertEqual(self.direct('استورد مسارات\nاطبع(مسارات.اسم_الملف("ا/ب") والا "")\n', "--no-system")[:2], (0, "ب\n"))
+        self.assertEqual(self.direct('import path\natba(path.file_name("ا/ب") iferr "")\n', "--no-system")[:2], (0, "ب\n"))
 
     # ------------------------------------------------------------ بلا_افتراضي
-    VALUES = {"عدد64": "1", "كسر64": "1.5", "طبيعي64": "1", "عدد32": "1", "نص": '"ا"', "منطقي": "صواب", "رمز": "'ا'", "مخصص": "النظام",
+    VALUES = {"i64": "1", "f64": "1.5", "طبيعي64": "1", "عدد32": "1", "نص": '"ا"', "منطقي": "true", "رمز": "'ا'", "مخصص": "النظام",
               "تاريخ": "نظام.تاريخ(2026, 1, 1, 0, 0, 0)",
               # القارئ والكاتب (0.14.0): مقابض الدخل والخرج القياسيين، والشريحة من احجز
-              "قارئ": "ملفات.الدخل()", "كاتب": "ملفات.الخرج()", "شريحة[بايت]": "احجز(بايت, 4)"}
+              "قارئ": "ملفات.الدخل()", "كاتب": "ملفات.الخرج()", "شريحة[بايت]": "alloc(byte, 4)"}
 
     def test_every_module_is_no_default_and_each_function_passes_the_check(self):
         """كل وحدة قياسية بترويسة بلا_افتراضي، وكل دالة علنية تُستدعى بقيم من أنواع معاملاتها فتمرّ --check."""
         modules = ("رياضيات", "نظام", "ملفات", "عشوائي", "مسارات")
-        lines, calls = [f"استورد {m}" for m in modules], 0
+        lines, calls = [f"import {m}" for m in modules], 0
         for module in modules:
             with open(os.path.join(PROJECT_ROOT, "my_compiler", "stdlib", module + ".م"), encoding="utf-8") as f:
                 code = [l for l in f.read().splitlines() if l.strip() and not l.startswith("#")]
@@ -481,7 +481,7 @@ class StdModuleTests(unittest.TestCase):
                     self.assertIsNotNone(args[-1], f"{module}.{fn['name']}: نوع بلا قيمة في الاختبار {t}")
                 call = f"{module}.{fn['name']}({', '.join(args)})"
                 if fn["returns"].startswith("!"):
-                    call = "جرّب " + call
+                    call = "try " + call
                 lines.append(call if fn["returns"] in ("فراغ", "!فراغ") else f"ق{calls} = {call}")
                 calls += 1
         self.assertGreater(calls, 40)

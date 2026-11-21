@@ -1,44 +1,44 @@
 --- stderr ---
 
-[خطأ دلالي E0391] سطر 3:5 - الحقل 'اسم' في الهيكل 'شخص' بلا نوع
-   3 |     اسم
-     |     ^~~
-  تلميح: اكتب نوع الحقل، مثل: اسم نص (أو شغّل --fix فيكتبها عنك)
-
-[خطأ دلالي E0391] سطر 4:5 - الحقل 'عمر' في الهيكل 'شخص' بلا نوع
-   4 |     عمر = 0
-     |     ^~~
-  تلميح: اكتب نوع الحقل، مثل: عمر عدد64 = القيمة (أو شغّل --fix فيكتبها عنك)
-
-[خطأ دلالي E0392] سطر 9:1 - الصيغة القديمة لتعريف المصفوفة أُزيلت
-   9 | م[3] = [1, 2, 3]
-     | ^
-  تلميح: اكتب: م مصفوفة[نوع_العناصر, 3] = [...] (أو شغّل --fix فيكتبها عنك)
-
-[خطأ دلالي E0392] سطر 10:1 - الصيغة القديمة لتعريف المصفوفة أُزيلت
-  10 | م[3] = [4, 5, 6]
-     | ^
-  تلميح: لإعادة إسناد المصفوفة كلها اكتب: م = [...] (أو شغّل --fix فيكتبها عنك)
-
-[خطأ دلالي E0398] سطر 11:5 - قائمة فارغة بلا نوع عناصر
-  11 | ق = []
-     |     ^
-  تلميح: حدّد النوع عند التعريف، مثل: الاسم قائمة[نص] = [] (أو شغّل --fix فيكتبها عنك)
-
-[خطأ دلالي E0398] سطر 12:5 - قاموس فارغ بلا نوع عناصر
-  12 | د = {}
-     |     ^
-  تلميح: حدّد النوع عند التعريف، مثل: الاسم قاموس[نص, كسر] = {} (أو شغّل --fix فيكتبها عنك)
-
-[تحذير دلالي E0400] سطر 14:9 - (في دالة لم تُستدعَ) قائمة فارغة بلا نوع عناصر
-  14 |     ل = []
-     |         ^
-  تلميح: حدّد النوع عند التعريف، مثل: الاسم قائمة[نص] = [] (أو شغّل --fix فيكتبها عنك)
-
-[خطأ دلالي E0110] سطر 16:5 - الحقل 'ص' من الهيكل 'نقطة' بلا قيمة افتراضية ويجب تمرير قيمته
-  16 | ن = نقطة(1)
+[semantic error E0391] line 3:5 - the field 'name' in the struct 'person' has no type
+   3 |     name
      |     ^~~~
-  تلميح: مرّر قيمته بالترتيب أو بالاسم (نقطة(ص = ...))، أو أعطه قيمة افتراضية في التعريف: ص عدد64 = ...
+  hint: write the field's type, like: name str (or run --fix and it writes them for you)
 
-تعذّر الإكمال: تم العثور على 7 أخطاء وتحذير واحد.
+[semantic error E0391] line 4:5 - the field 'age' in the struct 'person' has no type
+   4 |     age = 0
+     |     ^~~
+  hint: write the field's type, like: age i64 = value (or run --fix and it writes them for you)
+
+[semantic error E0392] line 9:1 - the old form for defining an array was removed
+   9 | m[3] = [1, 2, 3]
+     | ^
+  hint: write: m array[item_type, 3] = [...] (or run --fix and it writes them for you)
+
+[semantic error E0392] line 10:1 - the old form for defining an array was removed
+  10 | m[3] = [4, 5, 6]
+     | ^
+  hint: to assign the whole array again write: m = [...] (or run --fix and it writes them for you)
+
+[semantic error E0398] line 11:5 - an empty list with no item type
+  11 | q = []
+     |     ^
+  hint: give the type at the definition, like: name list[str] = [] (or run --fix and it writes them for you)
+
+[semantic error E0398] line 12:5 - an empty map with no item type
+  12 | d = {}
+     |     ^
+  hint: give the type at the definition, like: name map[str, f64] = {} (or run --fix and it writes them for you)
+
+[semantic warning E0400] line 14:9 - (in a function that was never called) an empty list with no item type
+  14 |     l = []
+     |         ^
+  hint: give the type at the definition, like: name list[str] = [] (or run --fix and it writes them for you)
+
+[semantic error E0110] line 16:5 - the field 'y' of the struct 'point' has no default value and its value must be passed
+  16 | n = point(1)
+     |     ^~~~~
+  hint: pass its value in order or by name (point(y = ...)), or give it a default value in the definition: y i64 = ...
+
+could not finish: 7 errors found, and 1 warning.
 --- exit: 2 ---

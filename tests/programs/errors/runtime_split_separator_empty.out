@@ -1,5 +1,5 @@
 [ا, ج]
 --- stderr ---
-[خطأ تشغيل E0422] سطر 3:19 - فاصل 'تقسيم' لا يمكن أن يكون نصاً فارغاً
-  اطبع(تقسيم("ابج", فاصل))
+[runtime error E0422] line 3:20 - the separator of 'split' cannot be an empty string
+  print(split("ابج", sep))
 --- exit: 3 ---

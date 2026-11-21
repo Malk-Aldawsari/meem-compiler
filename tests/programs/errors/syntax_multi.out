@@ -1,24 +1,24 @@
 --- stderr ---
 
-[خطأ نحوي E0024] سطر 1:5 - تعبير غير مكتمل: متوقع قيمة لكن وُجد نهاية السطر
-   1 | س = 
+[syntax error E0024] line 1:5 - an incomplete expression: expected a value but found the end of the line
+   1 | x = 
      |     ^
-  تلميح: أكمل التعبير بقيمة أو متغير (مثلاً بعد '=' أو '+').
+  hint: complete the expression with a value or a variable (after '=' or '+', say).
 
-[خطأ نحوي E0019] سطر 2:10 - انتهى السطر بشكل مفاجئ: متوقع ':'
-   2 | اذا س > 3
-     |          ^
-  تلميح: هل نسيت ':' في نهاية سطر الشرط؟
+[syntax error E0019] line 2:9 - the line ended abruptly: expected ':'
+   2 | if x > 3
+     |         ^
+  hint: did you forget the ':' at the end of the condition line?
 
-[خطأ نحوي E0019] سطر 4:7 - انتهى السطر بشكل مفاجئ: متوقع ')'
-   4 | اطبع(س
-     |       ^
-  تلميح: هل نسيت إغلاق قوس استدعاء 'اطبع' أو الفاصلة ',' بين الوسائط؟
+[syntax error E0019] line 4:8 - the line ended abruptly: expected ')'
+   4 | print(x
+     |        ^
+  hint: did you forget to close the call bracket of 'print', or a comma ',' between the arguments?
 
-[خطأ نحوي E0035] سطر 5:11 - متوقع نوع المعامل 'ا' لكن وُجد ','
-   5 | داله جمع(ا, ب) عدد64:
+[syntax error E0035] line 5:11 - expected the type of the parameter 'a' but found ','
+   5 | func add(a, b) i64:
      |           ^
-  تلميح: كل معامل يُكتب هكذا: الاسم النوع — مثال: داله جمع(أ عدد64, ب عدد64) عدد64:
+  hint: every parameter is written like this: name type — for example:  func add(a i64, b i64) i64:
 
-تعذّر الإكمال: تم العثور على 4 أخطاء.
+could not finish: 4 errors found.
 --- exit: 2 ---

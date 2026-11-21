@@ -1,26 +1,26 @@
 # دالة معمَّمة آخر معاملها 'مخصص': تُحلَّل وتعمل، والمخصص متروكاً يعني الافتراضي، ومكتوباً يُحرَّر إليه
-هيكل وعاء[ن]:
-    عناصر قائمة[ن]
+struct vessel[n]:
+    items list[n]
 
-داله وعاء_من[ن](عناصر قائمة[ن]) وعاء[ن]:
-    ارجع وعاء(عناصر)
+func vessel_mn[n](items list[n]) vessel[n]:
+    return vessel(items)
 
-داله طول_وعاء[ن](ع وعاء[ن]) عدد64:
-    ارجع طول(ع.عناصر)
+func length_vessel[n](z vessel[n]) i64:
+    return len(z.items)
 
-داله حرر_وعاء[ن](ع وعاء[ن], م مخصص) فراغ:
-    حرر(ع.عناصر, م)
+func release_vessel[n](z vessel[n], m allocator) void:
+    free(z.items, m)
 
-ارقام قائمة[عدد64] = []
-اضف(ارقام, 1)
-اضف(ارقام, 2)
-ع = وعاء_من(ارقام)
-اطبع(طول_وعاء(ع))
-حرر_وعاء(ع)
+numbers list[i64] = []
+append(numbers, 1)
+append(numbers, 2)
+z = vessel_mn(numbers)
+print(length_vessel(z))
+release_vessel(z)
 
-س = ساحة(النظام)
-اسماء قائمة[نص] = قائمة_من(["ألف"], س)
-ك = وعاء_من(اسماء)
-اطبع(طول_وعاء(ك), " ", ك.عناصر[0])
-حرر_وعاء(ك, س)
-اعد(س)
+x = arena(system)
+names list[str] = list_of(["ألف"], x)
+k = vessel_mn(names)
+print(length_vessel(k), " ", k.items[0])
+release_vessel(k, x)
+reset(x)

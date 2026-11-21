@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0338] سطر 1:1 - النظام والافتراضي لا يُعادان: 'اعد' للساحة والكاشف
-  اعد(النظام)
+[runtime error E0338] line 1:1 - system and default are not reset: 'reset' is for an arena and a tracker
+  reset(system)
 --- exit: 3 ---

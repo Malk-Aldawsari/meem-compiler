@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0431] سطر 5:1 - تحرير مزدوج: النص حُرّر من قبل (عبر اسم آخر يحمله)
-  حرر(ب)
+[runtime error E0431] line 5:1 - a double free: the str was already freed (under another name holding it)
+  free(b)
 --- exit: 3 ---

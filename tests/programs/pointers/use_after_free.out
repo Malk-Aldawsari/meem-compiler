@@ -1,6 +1,6 @@
 5
-صواب
+true
 --- stderr ---
-[خطأ تشغيل E0368] سطر 6:1 - فك مؤشر قيمته لاشيء (تحقق منه أولاً: المؤشر != لاشيء)
-  محتوى(م) += 1
+[runtime error E0368] line 6:1 - dereferencing a pointer whose value is nil (check it first: pointer != nil)
+  deref(m) += 1
 --- exit: 3 ---

@@ -1,44 +1,44 @@
 --- stderr ---
 
-[خطأ نحوي E0433] سطر 3:1 - 'والا' كلمة محجوزة ولا تكون اسماً
-   3 | والا = 3
+[syntax error E0433] line 3:1 - 'iferr' is a reserved word and cannot be a name
+   3 | iferr = 3
+     | ^~~~~
+  hint: name it iferr_ or a name that says what is in it.
+
+[syntax error E0433] line 4:1 - 'closure' is a reserved word and cannot be a name
+   4 | closure = 3
+     | ^~~~~~~
+  hint: name it closure_ or a name that says what is in it.
+
+[syntax error E0433] line 5:1 - 'global' is a reserved word and cannot be a name
+   5 | global = 2024
+     | ^~~~~~
+  hint: name it global_ or a name that says what is in it.
+
+[syntax error E0433] line 6:1 - 'private' is a reserved word and cannot be a name
+   6 | private += 1
+     | ^~~~~~~
+  hint: name it private_ or a name that says what is in it.
+
+[syntax error E0433] line 7:1 - 'enum' is a reserved word and cannot be a name
+   7 | enum = 0
      | ^~~~
-  تلميح: سمّه  والا_  أو اسماً يصف ما فيه.
+  hint: name it enum_ or a name that says what is in it.
 
-[خطأ نحوي E0433] سطر 4:1 - 'خاتمه' كلمة محجوزة ولا تكون اسماً
-   4 | خاتمه = 3
-     | ^~~~~
-  تلميح: سمّه  خاتمه_  أو اسماً يصف ما فيه.
+[syntax error E0433] line 8:1 - 'errors' is a reserved word and cannot be a name
+   8 | errors = 1
+     | ^~~~~~
+  hint: name it errors_ or a name that says what is in it.
 
-[خطأ نحوي E0433] سطر 5:1 - 'عام' كلمة محجوزة ولا تكون اسماً
-   5 | عام = 2024
-     | ^~~
-  تلميح: سمّه  عام_  أو اسماً يصف ما فيه.
-
-[خطأ نحوي E0433] سطر 6:1 - 'خاص' كلمة محجوزة ولا تكون اسماً
-   6 | خاص += 1
-     | ^~~
-  تلميح: سمّه  خاص_  أو اسماً يصف ما فيه.
-
-[خطأ نحوي E0433] سطر 7:1 - 'تعداد' كلمة محجوزة ولا تكون اسماً
-   7 | تعداد = 0
-     | ^~~~~
-  تلميح: سمّه  تعداد_  أو اسماً يصف ما فيه.
-
-[خطأ نحوي E0433] سطر 8:1 - 'اخطاء' كلمة محجوزة ولا تكون اسماً
-   8 | اخطاء = 1
-     | ^~~~~
-  تلميح: سمّه  اخطاء_  أو اسماً يصف ما فيه.
-
-[خطأ نحوي E0433] سطر 9:8 - 'لكل' كلمة محجوزة ولا تكون اسماً
-   9 | داله ف(لكل عدد64) عدد64:
+[syntax error E0433] line 9:8 - 'for' is a reserved word and cannot be a name
+   9 | func f(for i64) i64:
      |        ^~~
-  تلميح: سمّه  لكل_  أو اسماً يصف ما فيه.
+  hint: name it for_ or a name that says what is in it.
 
-[خطأ نحوي E0433] سطر 11:6 - 'اذا' كلمة محجوزة ولا تكون اسماً
-  11 | اطبع(اذا)
-     |      ^~~
-  تلميح: سمّه  اذا_  أو اسماً يصف ما فيه.
+[syntax error E0433] line 11:7 - 'if' is a reserved word and cannot be a name
+  11 | print(if)
+     |       ^~
+  hint: name it if_ or a name that says what is in it.
 
-تعذّر الإكمال: تم العثور على 8 أخطاء.
+could not finish: 8 errors found.
 --- exit: 2 ---

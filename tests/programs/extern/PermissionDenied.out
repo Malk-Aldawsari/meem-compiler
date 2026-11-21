@@ -1,14 +1,14 @@
 --- stderr ---
 
-[خطأ دلالي E0183] سطر 2:1 - تصريح 'خارجي' ممنوع بالخيار --no-ffi
-   2 | خارجي "m" داله جذر(س كسر64) كسر64 باسم "sqrt"
-     | ^~~~~
-  تلميح: الدوال الخارجية تُستدعى بلا فحص من المجمّع لما تفعله؛ استعمل وحدات المكتبة القياسية، أو شغّل بلا --no-ffi إن كنت تثق بالبرنامج.
+[semantic error E0183] line 2:1 - an 'extern' declaration is refused by the --no-ffi option
+   2 | extern "m" func sqrt(x f64) f64 as "sqrt"
+     | ^~~~~~
+  hint: extern functions are called without the compiler checking what they do; use the standard library's modules, or run without --no-ffi if you trust the program.
 
-[خطأ دلالي E0125] سطر 3:6 - الدالة أو الهيكل 'جذر' غير معرّف
-   3 | اطبع(جذر(4))
-     |      ^~~
-  تلميح: عرّف الدالة بـ 'داله' قبل استدعائها (يجب أن يظهر تعريفها في الملف قبل أول استدعاء).
+[semantic error E0125] line 3:7 - the function or struct 'sqrt' is not defined
+   3 | print(sqrt(4))
+     |       ^~~~
+  hint: did you mean 'sort'?
 
-تعذّر الإكمال: تم العثور على خطآن.
+could not finish: 2 errors found.
 --- exit: 2 ---

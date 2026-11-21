@@ -1,5 +1,8 @@
-.md
 --- stderr ---
-[خطأ تشغيل E0430] كاشف_عرض_معلق.م:7:1 - استعمال النص بعد التحرير (أُنشئت في كاشف_عرض_معلق.م:3 وحُرّرت في كاشف_عرض_معلق.م:6)
-  اطبع(امتداد)
---- exit: 3 ---
+
+[semantic error E0130] tracker_width_pending.meem:3:13 - the operation 'or' is not supported for the types 'bool' and 'bool'
+   3 | full = path.join("/ا/ب", "ملف.md")
+     |             ^~~~
+  note: in <stdlib>/path.meem, line 29: if first == "" or starts_with(second, "/"):
+  hint: boolean values do not take part in arithmetic.
+--- exit: 2 ---

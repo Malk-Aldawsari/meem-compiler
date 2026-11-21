@@ -1,6 +1,6 @@
 --- stderr ---
 
-[خطأ دلالي E0180] سطر 5:17 - الوسيط للمعامل 'ن' في الدالة الخارجية 'طول_بايتات' يجب أن يكون من النوع 'نص' (نص) لكن مُرّر 'نص؟'
-   5 | اطبع(طول_بايتات(س))
-     |                 ^
+[semantic error E0180] line 5:21 - the argument for the parameter 'n' in the extern function 'length_baytat' must be of type 'str' (str) but 'str?' was passed
+   5 | print(length_baytat(x))
+     |                     ^
 --- exit: 2 ---

@@ -1,17 +1,17 @@
 --- stderr ---
 
-[خطأ دلالي E0252] سطر 5:23 - نوع القيمة المسندة 'داله(عدد64) !عدد64' لا يطابق النوع المحدد 'داله(عدد64) عدد64'
-   5 | غ داله(عدد64) عدد64 = ف
-     |                       ^
+[semantic error E0252] line 5:19 - the type of the assigned value 'func(i64) !i64' does not match the declared type 'func(i64) i64'
+   5 | g func(i64) i64 = f
+     |                   ^
 
-[خطأ دلالي E0252] سطر 6:24 - نوع القيمة المسندة 'داله(عدد64) عدد64' لا يطابق النوع المحدد 'داله(عدد64) !عدد64'
-   6 | ه داله(عدد64) !عدد64 = ع
-     |                        ^
+[semantic error E0252] line 6:20 - the type of the assigned value 'func(i64) i64' does not match the declared type 'func(i64) !i64'
+   6 | h func(i64) !i64 = z
+     |                    ^
 
-[خطأ دلالي E0126] سطر 8:24 - الدالة الخارجية 'ج' لا تُؤخذ قيمة
-   8 | ك داله(كسر64) !كسر64 = ج
-     |                        ^
-  تلميح: عرّف دالة ميم تستدعيها، وخذ تلك قيمة:  داله غلاف(...) ...:  ارجع ج(...)
+[semantic error E0126] line 8:20 - the extern function 'c' cannot be taken as a value
+   8 | k func(f64) !f64 = c
+     |                    ^
+  hint: define a Meem function that calls it and take that one as a value:  func wrapper(...) ...:  return c(...)
 
-تعذّر الإكمال: تم العثور على 3 أخطاء.
+could not finish: 3 errors found.
 --- exit: 2 ---

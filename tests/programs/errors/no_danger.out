@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0415] سطر 2:1 - المنطقة 'خطر' ممنوعة بالخيار --no-unsafe
-   2 | خطر:
+[semantic error E0415] line 2:1 - a 'danger' region is refused by the --no-unsafe option
+   2 | danger:
      | ^~~
-  تلميح: هذا التشغيل لا يقبل الذاكرة اليدوية؛ استعمل القوائم والقواميس والوحدات القياسية.
+  hint: this run does not allow manual memory; use lists, maps and the standard modules.
 --- exit: 2 ---

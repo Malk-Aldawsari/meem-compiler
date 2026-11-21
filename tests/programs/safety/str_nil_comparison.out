@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0229] سطر 4:8 - لا يمكن مقارنة أنواع مختلفة 'نص؟' و 'نص'
-   4 | اطبع(س == "ا")
-     |        ^~
-  تلميح: القيمة قد تكون لاشيء: افحصها أولاً  اذا س != لاشيء:  (فهي داخل الكتلة من نوعها)، أو أعطِ بديلاً  س والا قيمة
+[semantic error E0229] line 4:9 - cannot compare the different types 'str?' and 'str'
+   4 | print(x == "ا")
+     |         ^~
+  hint: the value may be nil: check it first with  if x != nil:  (inside the block it has its own type), or give a fallback  x iferr value
 --- exit: 2 ---

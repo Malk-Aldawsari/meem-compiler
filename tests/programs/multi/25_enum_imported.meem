@@ -1,26 +1,26 @@
 # تعداد من وحدة مستوردة: الاسم وحده إن لم يتكرر، والمؤهَّل دائماً؛ في النوع والقيمة وحالات ولكل والقاموس والتحويل
-استورد الوان1
-استورد الوان2
+import colors1
+import colors2
 
-ا = الوان1.المفضل()
-ب الوان1.لون = الوان1.لون.ازرق
-ج الوان2.لون = الوان2.لون.اسود
-اطبع(ا, " ", ب, " ", ج, " ", ا == الوان1.لون.اخضر)
-اطبع(الوان1.وصف(الوان1.لون.احمر), " ", الوان1.وصف(ب))
-لكل ل في الوان1.لون:
-    اطبع(ل, " ", عدد64(ل))
-لكل ك في الوان2.لون:
-    اطبع(ك)
-عدّ قاموس[الوان1.لون, عدد64] = {}
-لكل ع في [ا, ب, ا]:
-    اذا يوجد(عدّ, ع):
-        عدّ[ع] += 1
-    غير ذلك:
-        عدّ[ع] = 1
-اطبع(عدّ)
-اطبع(الوان1.لون(2) والا الوان1.لون.احمر, " ", الوان2.لون(5) والا الوان2.لون.ابيض)
-حالات ج:
-    حاله الوان2.لون.ابيض:
-        اطبع("ابيض")
-    حاله الوان2.لون.اسود:
-        اطبع("اسود")
+a = colors1.almfdl()
+b colors1.color = colors1.color.blue
+c colors2.color = colors2.color.black
+print(a, " ", b, " ", c, " ", a == colors1.color.green)
+print(colors1.describe(colors1.color.red), " ", colors1.describe(b))
+for l in colors1.color:
+    print(l, " ", i64(l))
+for k in colors2.color:
+    print(k)
+count map[colors1.color, i64] = {}
+for z in [a, b, a]:
+    if has(count, z):
+        count[z] += 1
+    else:
+        count[z] = 1
+print(count)
+print(colors1.color(2) iferr colors1.color.red, " ", colors2.color(5) iferr colors2.color.white)
+match c:
+    case colors2.color.white:
+        print("ابيض")
+    case colors2.color.black:
+        print("اسود")

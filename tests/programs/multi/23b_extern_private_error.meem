@@ -1,2 +1,2 @@
-استورد حساب
-اطبع(حساب.جذر_c(4))
+import calc
+print(calc.root_c(4))

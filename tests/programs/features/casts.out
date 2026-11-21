@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0399] تحويلات.م:21:11 - 'حلل(...)' من النوع '!عدد64' (قد يفشل) ولا يُستعمل كأنه 'عدد64'
-  21 | ن عدد64 = حلل(س, عدد64) * 6
-     |           ^~~
-  تلميح: عالج الخطأ في موضعه:  جرّب حلل(...)  (يمرّر الخطأ إلى مستدعي الدالة)   أو   حلل(...) والا قيمة_بديلة   أو   حلل(...) والا خ:  ثم كتلة تعالج «خ»
+[semantic error E0399] casts.meem:21:9 - 'parse(...)' is of type '!i64' (it may fail) and is not used as if it were 'i64'
+  21 | n i64 = parse(x, i64) * 6
+     |         ^~~~~
+  hint: handle the error where it is: try parse(...) (which passes the error to the function's caller), or parse(...) iferr fallback, or parse(...) iferr e: then a block that handles "e"
 --- exit: 2 ---

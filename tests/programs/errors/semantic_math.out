@@ -1,18 +1,19 @@
 --- stderr ---
 
-[خطأ دلالي E0168] دلالي_رياضيات.م:3:14 - الوحدة 'رياضيات' لا تحوي 'جزر'
-   3 | اطبع(رياضيات.جزر(4))
-     |              ^~~
-  تلميح: هل تقصد 'جذر'؟
+[semantic error E0168] semantic_math.meem:3:12 - the module 'math' does not hold 'jzr'
+   3 | print(math.jzr(4))
+     |            ^~~
+  hint: what it holds: sqrt, pow, abs, abs_int, floor, ceil, round, trunc, round_to, min, max, min_int, max_int, sin, cos, tan, asin, acos, atan, atan2, to_radians, to_degrees, log, log10, log2, exp, gcd, lcm, is_nan, is_inf, format_float, format_int, pi, e
 
-[خطأ دلالي E0080] دلالي_رياضيات.م:4:14 - 'جذر_c' خاص بالوحدة 'رياضيات' (معرَّف فيها بـ 'خاص')
-   4 | اطبع(رياضيات.جذر_c(4))
-     |              ^~~~~
+[semantic error E0168] semantic_math.meem:4:12 - the module 'math' does not hold 'root_c'
+   4 | print(math.root_c(4))
+     |            ^~~~~~
+  hint: what it holds: sqrt, pow, abs, abs_int, floor, ceil, round, trunc, round_to, min, max, min_int, max_int, sin, cos, tan, asin, acos, atan, atan2, to_radians, to_degrees, log, log10, log2, exp, gcd, lcm, is_nan, is_inf, format_float, format_int, pi, e
 
-[تحذير دلالي E0271] دلالي_رياضيات.م:5:1 - تعريف الاسم 'باي' هنا يحجب 'باي' المستورد من 'رياضيات'
-   5 | باي = 3
+[semantic warning E0271] semantic_math.meem:5:1 - defining the name 'pi' here shadows 'pi' imported from 'math'
+   5 | pi = 3
      | ^
-  تلميح: داخل هذا الملف 'باي' هو تعريفك؛ المستورد يبقى متاحاً بالاسم المؤهَّل رياضيات.باي
+  hint: inside this file 'pi' is your definition; the imported one stays available under the qualified name math.pi
 
-تعذّر الإكمال: تم العثور على خطآن وتحذير واحد.
+could not finish: 2 errors found, and 1 warning.
 --- exit: 2 ---

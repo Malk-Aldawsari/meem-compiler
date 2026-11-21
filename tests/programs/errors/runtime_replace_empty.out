@@ -1,5 +1,5 @@
 اسج
 --- stderr ---
-[خطأ تشغيل E0418] سطر 3:21 - النص المطلوب استبداله في 'استبدال' لا يمكن أن يكون فارغاً
-  اطبع(استبدال("ابج", قديم, "س"))
+[runtime error E0418] line 3:22 - the text to replace in 'replace' cannot be empty
+  print(replace("ابج", old, "س"))
 --- exit: 3 ---

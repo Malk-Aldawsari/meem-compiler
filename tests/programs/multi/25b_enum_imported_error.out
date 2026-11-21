@@ -1,13 +1,13 @@
 --- stderr ---
 
-[خطأ دلالي E0104] 25b_تعداد_مستورد_خطأ.م:5:5 - التعداد 'لون' معرَّف في أكثر من ملف مستورد: 'الوان1.م' و 'الوان2.م'
-   5 | ا = لون.احمر
-     |     ^~~
-  تلميح: اكتب الاسم مؤهَّلاً: الوان1.لون أو الوان2.لون
+[semantic error E0104] 25b_enum_imported_error.meem:5:5 - the enum 'color' is defined in more than one imported file: 'colors1.meem' and 'colors2.meem'
+   5 | a = color.red
+     |     ^~~~~
+  hint: write the name qualified: colors1.color or colors2.color
 
-[خطأ دلالي E0080] 25b_تعداد_مستورد_خطأ.م:6:11 - 'سر' خاص بالوحدة 'الوان1' (معرَّف فيها بـ 'خاص')
-   6 | ب = الوان1.سر.مخفي
-     |           ^~
+[semantic error E0080] 25b_enum_imported_error.meem:6:12 - 'secret' is private to the module 'colors1' (defined there with 'private')
+   6 | b = colors1.secret.hidden
+     |            ^~~~~~
 
-تعذّر الإكمال: تم العثور على خطآن.
+could not finish: 2 errors found.
 --- exit: 2 ---

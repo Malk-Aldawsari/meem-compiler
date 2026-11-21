@@ -1,62 +1,62 @@
 # معالجة الأخطاء: !ن وخطأ.اسم واخطاء: وجرّب ووالا (القيمة والكتلة) وحالات على الخطأ وخاتمه_عند_خطأ وترتيبها مع خاتمه
-اخطاء:
-    فارغ
+errors:
+    empty
 
-هيكل نقطة:
-    س عدد64
-    ص عدد64
+struct point:
+    x i64
+    y i64
 
-داله اول(ق قائمة[عدد64]) !عدد64:
-    اذا طول(ق) == 0:
-        ارجع خطأ.فارغ
-    ارجع ق[0]
+func first(q list[i64]) !i64:
+    if len(q) == 0:
+        return error.empty
+    return q[0]
 
-داله نقطة_من(ق قائمة[عدد64]) !نقطة:
-    ا = جرّب اول(ق)
-    ارجع نقطة(ا, ا * 2)
+func point_mn(q list[i64]) !point:
+    a = try first(q)
+    return point(a, a * 2)
 
-داله ترتيب_الخاتمات(افشل منطقي) !فراغ:
-    خاتمه اطبع("خاتمه ا")
-    خاتمه_عند_خطأ اطبع("عند خطأ ب")
-    خاتمه اطبع("خاتمه ج")
-    اذا افشل:
-        ارجع خطأ.فارغ
-    اطبع("نجاح")
+func closure_order(fail_now bool) !void:
+    closure print("خاتمه ا")
+    err_closure print("عند خطأ ب")
+    closure print("خاتمه ج")
+    if fail_now:
+        return error.empty
+    print("نجاح")
 
-داله اعداد(ن عدد64) !قائمة[عدد64]:
-    ق قائمة[عدد64] = []
-    خاتمه_عند_خطأ حرر(ق)
-    لكل ع في مدى(0, ن):
-        اضف(ق, ع)
-    اذا ن > 3:
-        ارجع خطأ.خارج_المدى
-    ارجع ق
+func numbers(n i64) !list[i64]:
+    q list[i64] = []
+    err_closure free(q)
+    for z in range(0, n):
+        append(q, z)
+    if n > 3:
+        return error.OutOfRange
+    return q
 
-ترتيب_الخاتمات(خطاء) والا خ:
-    اطبع("لا يصل")
-ترتيب_الخاتمات(صواب) والا خ:
-    اطبع("التقط: ", خ, " ", خ == خطأ.فارغ, " ", نص(خ) + "!")
-اطبع(نقطة_من([4]) والا نقطة(0, 0), " ", نقطة_من([]) والا نقطة(-1, -1))
-اطبع(اعداد(2) والا [9], " ", اعداد(5) والا [9])
-لكل ع في مدى(0, 5):
-    س = اول([]) والا خ:
-        اذا ع == 2:
-            توقف
-        تجاوز
-    اطبع("لا")
-اطبع("بعد الحلقة")
-ك = جرّب اعداد(1)
-اطبع(ك)
+closure_order(false) iferr e:
+    print("لا يصل")
+closure_order(true) iferr e:
+    print("التقط: ", e, " ", e == error.empty, " ", str(e) + "!")
+print(point_mn([4]) iferr point(0, 0), " ", point_mn([]) iferr point(-1, -1))
+print(numbers(2) iferr [9], " ", numbers(5) iferr [9])
+for z in range(0, 5):
+    x = first([]) iferr e:
+        if z == 2:
+            stop
+        skip
+    print("لا")
+print("بعد الحلقة")
+k = try numbers(1)
+print(k)
 # والا خطأ: يسمّي الخطأ «خطأ»، وحالات تعالج كل خطأ بقيمته
-داله حلل_عددا(ن نص) !عدد64:
-    ارجع جرّب حلل(ن, عدد64)
-لكل نص_ما في ["12", "س", "99999999999999999999"]:
-    ق = حلل_عددا(نص_ما) والا خطأ:
-        حالات خطأ:
-            حاله خطأ.صيغة_خاطئة:
+func hll_adda(n str) !i64:
+    return try parse(n, i64)
+for text_what in ["12", "س", "99999999999999999999"]:
+    q = hll_adda(text_what) iferr error:
+        match error:
+            case error.InvalidFormat:
                 -1
-            حاله خطأ.خارج_المدى:
+            case error.OutOfRange:
                 -2
-            حاله _:
+            case _:
                 -3
-    اطبع(نص_ما, " ← ", ق)
+    print(text_what, " ← ", q)

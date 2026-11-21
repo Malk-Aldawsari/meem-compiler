@@ -1,49 +1,49 @@
 --- stderr ---
 
-[تحذير دلالي E0400] سطر 3:19 - (في دالة لم تُستدعَ) '+' على نصين غير ثابتين يحجز من الافتراضي: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)
-   3 |     ارجع "مرحبا " + اسم
-     |                   ^
-  تلميح: ادمجهما بمخصص صريح: دمج_نصوص(ا, ب, م)؛ والثابتان يُطويان.
+[semantic warning E0400] line 3:21 - (in a function that was never called) '+' on two non-constant strings allocates from the default allocator: the unit is in no_default mode (nothing allocates from the default allocator)
+   3 |     return "مرحبا " + name
+     |                     ^
+  hint: join them with an explicit allocator: concat(a, b, alloc); two constants are folded.
 
-[خطأ دلالي E0258] سطر 4:5 - قيمة حرفية تحجز من الافتراضي: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)
-   4 | ق = [1, 2]
+[semantic error E0258] line 4:5 - a literal value that allocates from the default allocator: the unit is in no_default mode (nothing allocates from the default allocator)
+   4 | q = [1, 2]
      |     ^
-  تلميح: اكتبها قائمة_من([...], م) بمخصص صريح، فتُبنى فيه مباشرة.
+  hint: write it as list_of([...], a) with an explicit allocator, so it is built there directly.
 
-[خطأ دلالي E0258] سطر 5:5 - قيمة حرفية تحجز من الافتراضي: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)
-   5 | د = {"ا": 1}
+[semantic error E0258] line 5:5 - a literal value that allocates from the default allocator: the unit is in no_default mode (nothing allocates from the default allocator)
+   5 | d = {"ا": 1}
      |     ^
-  تلميح: اكتبها نسخ({...}, م) بمخصص صريح، فتُبنى فيه مباشرة.
+  hint: write it as copy({...}, a) with an explicit allocator, so it is built there directly.
 
-[خطأ دلالي E0258] سطر 6:5 - 'نص' بلا مخصص تحجز من الافتراضي (أو تحرر إليه): الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)
-   6 | ن = نص(5)
-     |     ^~
-  تلميح: مرّر المخصص آخر الوسائط: نص(..., م).
+[semantic error E0258] line 6:5 - 'str' with no allocator allocates from the default one (or frees to it): the unit is in no_default mode (nothing allocates from the default allocator)
+   6 | n = str(5)
+     |     ^~~
+  hint: pass the allocator last: str(..., a).
 
-[خطأ دلالي E0258] سطر 7:5 - وسيط المخصص الأخير لـ 'تحية' متروك: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)
-   7 | ب = تحية("ميم")
-     |     ^~~~
-  تلميح: مرّر المخصص آخر الوسائط: تحية(..., م).
+[semantic error E0258] line 7:5 - the last allocator argument to 'greeting' is left out: the unit is in no_default mode (nothing allocates from the default allocator)
+   7 | b = greeting("ميم")
+     |     ^~~~~~~~
+  hint: pass the allocator last: greeting(..., a).
 
-[خطأ دلالي E0258] سطر 8:5 - 'جديد' بلا مخصص تحجز من الافتراضي: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)
-   8 | خ = جديد(1)
-     |     ^~~~
-  تلميح: جديد(القيمة, م).
+[semantic error E0258] line 8:5 - 'new' with no allocator allocates from the default one: the unit is in no_default mode (nothing allocates from the default allocator)
+   8 | e = new(1)
+     |     ^~~
+  hint: new(value, a).
 
-[خطأ دلالي E0258] سطر 9:5 - 'احجز' بلا مخصص تحجز من الافتراضي (أو تحرر إليه): الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)
-   9 | ك = احجز(عدد64, 3)
-     |     ^~~~
-  تلميح: مرّر المخصص آخر الوسائط: احجز(..., م).
+[semantic error E0258] line 9:5 - 'alloc' with no allocator allocates from the default one (or frees to it): the unit is in no_default mode (nothing allocates from the default allocator)
+   9 | k = alloc(i64, 3)
+     |     ^~~~~
+  hint: pass the allocator last: alloc(..., a).
 
-[خطأ دلالي E0258] سطر 10:5 - 'الافتراضي' مذكور: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)
-  10 | ل = الافتراضي
-     |     ^~~~~~~~~
-  تلميح: مرّر مخصصاً صريحاً (معاملاً، أو النظام، أو ساحة).
+[semantic error E0258] line 10:5 - 'default' is named: the unit is in no_default mode (nothing allocates from the default allocator)
+  10 | l = default
+     |     ^~~~~~~
+  hint: pass an explicit allocator (a parameter, or system, or an arena).
 
-[خطأ دلالي E0044] سطر 12:1 - 'بلا_افتراضي' ترويسة تُكتب في أول الملف قبل أي جملة
-  12 | بلا_افتراضي
-     | ^~~~~~~~~~~
-  تلميح: انقلها إلى السطر الأول من الملف (بعد التعليقات).
+[semantic error E0044] line 12:1 - 'no_default' is a header written at the top of the file before any statement
+  12 | no_default
+     | ^~~~~~~~~~
+  hint: move it to the first line of the file (after the comments).
 
-تعذّر الإكمال: تم العثور على 8 أخطاء وتحذير واحد.
+could not finish: 8 errors found, and 1 warning.
 --- exit: 2 ---

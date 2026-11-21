@@ -4,8 +4,8 @@
 3
 --- stderr ---
 
-[تحذير دلالي E0271] 2_حجب.م:4:1 - تعريف الدالة 'مربع' هنا يحجب 'مربع' المستورد من 'مكتبه'
-   4 | داله مربع(س عدد64) عدد64:
+[semantic warning E0271] 2_shadow.meem:4:1 - defining the function 'square' here shadows 'square' imported from 'library'
+   4 | func square(x i64) i64:
      | ^
-  تلميح: داخل هذا الملف 'مربع' هو تعريفك؛ المستورد يبقى متاحاً بالاسم المؤهَّل مكتبه.مربع
+  hint: inside this file 'square' is your definition; the imported one stays available under the qualified name library.square
 --- exit: 0 ---

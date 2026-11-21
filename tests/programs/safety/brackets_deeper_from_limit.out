@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ نحوي E0012] سطر 1:505 - التعبير أعقد مما يدعمه المجمّع (أكثر من 500 مستوى من الأقواس أو العمليات المتتالية)
+[syntax error E0012] line 1:505 - the expression is deeper than the compiler supports (more than 500 levels of brackets or chained operations)
    1 | …((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((…
      |                                                    ^
-  تلميح: قسّم التعبير على عدة جمل باستخدام متغيرات وسيطة.
+  hint: split the expression across several statements using intermediate variables.
 --- exit: 2 ---

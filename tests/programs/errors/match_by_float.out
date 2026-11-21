@@ -1,0 +1,7 @@
+--- stderr ---
+
+[semantic error E0217] line 3:7 - the fraction type 'f64' cannot be used in 'match'
+   3 | match k:
+     |       ^
+  hint: equality of fractions is not dependable; compare with 'if' and a range (like:  if x > 1.4 and x < 1.6). 'match' works with integers, strings, characters and booleans.
+--- exit: 2 ---

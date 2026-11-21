@@ -1,0 +1,87 @@
+--- stderr ---
+
+[semantic error E0200] line 4:9 - a string's index must be an integer but 'str' was found
+   4 | print(x["ا"])
+     |         ^
+
+[semantic error E0157] line 5:2 - the type 'str' does not support indexing
+   5 | x[0] = 'ب'
+     |  ^
+  hint: strings are not changed in place; build a new one with replace() or with cut() and '+'.
+
+[semantic error E0177] line 6:14 - argument number 1 to 'substr' must be a str but the type 'i64' was found
+   6 | print(substr(5, 1))
+     |              ^
+
+[semantic error E0178] line 7:17 - argument number 2 to 'substr' must be an integer but the type 'str' was found
+   7 | print(substr(x, "1"))
+     |                 ^
+
+[semantic error E0463] line 8:20 - the fraction literal 1.5 where an integer 'i64' is expected
+   8 | print(substr(x, 0, 1.5))
+     |                    ^
+  hint: write an integer, or convert with a rounding: math.round(...)
+
+[semantic error E0091] line 9:7 - 'substr' needs 2 to 3 arguments, got 1 argument
+   9 | print(substr(x))
+     |       ^~~~~~
+  hint: the form is: substr(text, start, end[, allocator])   or   substr(text, start)
+
+[semantic error E0177] line 10:16 - argument number 2 to 'split' must be a str but the type 'i64' was found
+  10 | print(split(x, 5))
+     |                ^
+
+[semantic error E0177] line 11:13 - argument number 1 to 'split' must be a str but the type 'list[i64]' was found
+  11 | print(split(q, ","))
+     |             ^
+
+[semantic error E0171] line 12:12 - argument number 1 to 'join' must be a list of strings but the type 'list[i64]' was found
+  12 | print(join(numbers, ","))
+     |            ^
+  hint: convert the items into strings first with str() and add them to a list of strings.
+
+[semantic error E0171] line 13:12 - argument number 1 to 'join' must be a list of strings but the type 'str' was found
+  13 | print(join(x, ","))
+     |            ^
+
+[semantic error E0177] line 14:19 - argument number 2 to 'join' must be a str but the type 'i64' was found
+  14 | print(join(["ا"], 1))
+     |                   ^
+
+[semantic error E0177] line 15:23 - argument number 3 to 'replace' must be a str but the type 'i64' was found
+  15 | print(replace(x, "ن", 5))
+     |                       ^
+
+[semantic error E0091] line 16:7 - 'replace' needs 3 arguments, got 2 arguments
+  16 | print(replace(x, "ن"))
+     |       ^~~~~~~
+  hint: the form is: replace(text, old, new[, allocator])
+
+[semantic error E0177] line 17:13 - argument number 1 to 'upper' must be a str but the type 'i64' was found
+  17 | print(upper(5))
+     |             ^
+
+[semantic error E0177] line 18:13 - argument number 1 to 'lower' must be a str but the type 'list[i64]' was found
+  18 | print(lower(q))
+     |             ^
+
+[semantic error E0063] line 20:11 - 'copy' works with lists, maps, structs, arrays and strings but the type 'i64' was found
+  20 | n2 = copy(5)
+     |           ^
+  hint: single values are copied on assignment on their own.
+
+[semantic error E0252] line 21:10 - the type of the assigned value 'list[i64]' does not match the declared type 'map'
+  21 | n3 map = copy(q)
+     |          ^
+
+[semantic error E0274] line 22:1 - this expression does no work as a statement of its own
+  22 | substr(x, 1)
+     | ^
+  hint: use print(...) to show the value, or assign it to a variable.
+
+[semantic error E0252] line 23:19 - the type of the assigned value 'list[str]' does not match the declared type 'i64'
+  23 | count_khaty i64 = split(x, ",")
+     |                   ^
+
+could not finish: 19 errors found.
+--- exit: 2 ---

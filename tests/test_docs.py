@@ -128,10 +128,10 @@ class CheckJsonSchemaTests(unittest.TestCase):
         with open(os.path.join(HANDBOOK, "tools", "check-json.schema.json"), encoding="utf-8") as f:
             schema = json.load(f)
         programs = {
-            "سليم.م": "استورد رياضيات\nاطبع(رياضيات.جذر(4.0))\n",
+            "سليم.م": "import math\natba(math.sqrt(4.0))\n",
             "اخطاء.م": "س = 1\nس = \"ا\"\nداله ف(ا عدد64) عدد64:\n    اذا ا > 0:\n        ارجع 1\nم = احجز_خام(عدد64, 1)\n",
-            "نحوي.م": "اذا صواب\n",
-            "مكرر.م": "داله ف() فراغ:\n    اطبع(1)\nداله ف() فراغ:\n    اطبع(2)\n",
+            "نحوي.م": "if true\n",
+            "مكرر.م": "func f() void:\n    print(1)\ndalh f() void:\n    print(2)\n",
         }
         for name, source in programs.items():
             with self.subTest(program=name):
@@ -155,7 +155,7 @@ FENCE = re.compile(r"^```(\S*)")
 INLINE = re.compile(r"`([^`\n]+)`")
 TOKEN = re.compile(r"\w+")
 # توقيعات مدمجات اسم وسيطها «عدد» (نصها في builtin_funcs.BUILTINS، والصفحة مولَّدة منه): اسم وسيط لا اسم نوع
-USAGE_SIGNATURES = ("احجز(نوع, عدد", "احجز_خام(نوع, عدد", "حاول_احجز(نوع, عدد", "احجز(ن, عدد",
+USAGE_SIGNATURES = ("alloc(kind, count", "alloc_raw(kind, count", "حاول_احجز(نوع, عدد", "alloc(n, count",
                     "وسّع(م, عدد", "احجز_محاذى(ن, عدد", "انسخ_ذاكرة(الى, من, عدد", "صفّر(م, عدد")
 NUMBER_WORDS = {9: "تسعة", 10: "عشرة", 11: "أحد عشر", 12: "اثنا عشر", 13: "ثلاثة عشر",
                 14: "أربعة عشر", 15: "خمسة عشر"}

@@ -1,5 +1,5 @@
 --- stderr ---
 
-[خطأ في الملف E0384] سطر 3 - الملف ترميز_غير_صالح_سطر3.م ليس بترميز UTF-8 (بايت غير صالح 0xe3 عند الموضع 47)
-  تلميح: احفظ الملف بترميز UTF-8 من المحرر (الملفات المحفوظة بترميز ويندوز العربي Windows-1256 تحتاج تحويلاً).
+[error in the file E0384] line 3 - the file encoding_not_valid_line3.meem is not UTF-8 (an invalid byte 0xe3 at position 47)
+  hint: save the file as UTF-8 from your editor (a file saved in the Windows Arabic encoding, Windows-1256, needs converting).
 --- exit: 2 ---

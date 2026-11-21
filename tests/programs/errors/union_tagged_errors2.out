@@ -1,17 +1,17 @@
 --- stderr ---
 
-[خطأ دلالي E0388] سطر 7:5 - 'حالات' على التعداد 'شكل1' لا تذكر: دائرة، مستطيل
-   7 |     حالات ش:
+[semantic error E0388] line 7:5 - the 'match' on the enum 'shape1' does not name: circle, rect
+   7 |     match sh:
      |     ^~~~~
-  تلميح: اذكر كل عضو في 'حاله'، أو أضف  حاله _:  لما بقي.
+  hint: name every member in a 'case', or add  case _:  for the rest.
 
-[خطأ دلالي E0497] سطر 8:14 - العضو 'دائرة' في التعداد 'شكل1' له 1 حقول لكن الحاله اعطت 2
-   8 |         حاله شكل1.دائرة(أ, ب):
-     |              ^~~~~
-
-[خطأ دلالي E0497] سطر 10:14 - العضو 'مستطيل' في التعداد 'شكل1' له 2 حقول لكن الحاله اعطت 1
-  10 |         حاله شكل1.مستطيل(ع):
+[semantic error E0497] line 8:14 - the member 'circle' in the enum 'shape1' has 1 fields but the case gave 2
+   8 |         case shape1.circle(a, b):
      |              ^~~~~~
 
-تعذّر الإكمال: تم العثور على 3 أخطاء.
+[semantic error E0497] line 10:14 - the member 'rect' in the enum 'shape1' has 2 fields but the case gave 1
+  10 |         case shape1.rect(z):
+     |              ^~~~
+
+could not finish: 3 errors found.
 --- exit: 2 ---

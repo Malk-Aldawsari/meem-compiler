@@ -1,5 +1,5 @@
 قبل
 --- stderr ---
-[خطأ تشغيل E0334] سطر 4:14 - المتغير 'د' استُخدم قبل إسناد قيمة له
-      ارجع طول(د)
+[runtime error E0334] line 4:16 - the variable 'd' was used before a value was assigned to it
+      return len(d)
 --- exit: 3 ---

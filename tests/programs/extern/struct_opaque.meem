@@ -1,10 +1,10 @@
-هيكل_سي ملف_c
-هيكل_سي نافذة_c
-خارجي داله افتح(م نص, ط نص) مؤشر[ملف_c] باسم "fopen"
-خارجي داله اغلق(م مؤشر[ملف_c]) عدد32 باسم "fclose"
-م = افتح("/", "r")
-اطبع(م != لاشيء)
-اذا م != لاشيء:
-    اطبع(اغلق(م))
-ف مؤشر[ملف_c] = لاشيء
-اطبع(ف == لاشيء)
+cstruct mlf_c
+cstruct nafdha_c
+extern func open(m str, t str) pointer[mlf_c] as "fopen"
+extern func close(m pointer[mlf_c]) i32 as "fclose"
+m = open("/", "r")
+print(m != nil)
+if m != nil:
+    print(close(m))
+f pointer[mlf_c] = nil
+print(f == nil)

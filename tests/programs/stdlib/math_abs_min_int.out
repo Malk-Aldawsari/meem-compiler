@@ -1,7 +1,7 @@
 قبل الخطأ
 --- stderr ---
-[خطأ تشغيل E0341] <stdlib>/رياضيات.م:59:14 - تجاوز النوع 'عدد64' في العملية '-'
-          ارجع -س
-  موضع الاستدعاء في برنامجك: رياضيات_مطلق_اصغر_عدد.م:5:6
-  اطبع(مطلق_صحيح(اصغر_عدد))
+[runtime error E0341] <stdlib>/math.meem:61:16 - the type 'i64' overflowed in the operation '-'
+          return -n
+  the call's place in your program: math_abs_min_int.meem:5:7
+  print(abs_int(asghr_count))
 --- exit: 3 ---

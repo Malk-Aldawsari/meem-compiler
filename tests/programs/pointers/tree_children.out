@@ -1,4 +1,4 @@
-شجرة { اسم: جذر, ابناء: [شجرة { اسم: ولد, ابناء: [شجرة { اسم: حفيد, ابناء: [] }] }, شجرة { اسم: بنت, ابناء: [شجرة { اسم: حفيدة, ابناء: [] }, شجرة { اسم: حفيد2, ابناء: [] }] }] }
+tree { name: جذر, children: [tree { name: ولد, children: [tree { name: حفيد, children: [] }] }, tree { name: بنت, children: [tree { name: حفيدة, children: [] }, tree { name: حفيد2, children: [] }] }] }
 6 ولد تغيّر بعد الإضافة
 7 5 اصل/ألف/ا2/س/ص اصل/ب
 اصل (2)
@@ -8,8 +8,8 @@
       س (1)
         ص (0)
   ب (0)
-صواب صواب خطاء صواب
-فرع { اسم: ألف, اب: <مؤشر>, ابناء: [<مؤشر>, <مؤشر>] }
-[<مؤشر>, <مؤشر>]
+true true false true
+branch { name: ألف, parent: <pointer>, children: [<pointer>, <pointer>] }
+[<pointer>, <pointer>]
 7
 --- exit: 0 ---

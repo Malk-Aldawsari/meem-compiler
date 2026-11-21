@@ -1,0 +1,201 @@
+--- stderr ---
+
+[semantic error E0074] line 8:13 - 'deref' needs a pointer but the argument is of type 'i64'
+   8 | print(deref(z))
+     |             ^
+  hint: a pointer is made with new(value), and its type is pointer[the value's type].
+
+[semantic error E0252] line 9:18 - the type of the assigned value 'pointer[str]' does not match the declared type 'pointer[i64]'
+   9 | m pointer[i64] = new("نص")
+     |                  ^
+  hint: no conversion between pointer types: every pointer[T] points at a slot of that very type T.
+
+[semantic error E0130] line 13:9 - the operation '+' is not supported for the types 'pointer[i64]' and 'i64'
+  13 | print(y + 1)
+     |         ^
+  hint: no arithmetic on pointers. Did you mean deref(pointer)?
+
+[semantic error E0130] line 14:3 - the operation '+=' is not supported for the types 'pointer[i64]' and 'i64'
+  14 | y += 1
+     |   ^~
+  hint: no arithmetic on pointers. Did you mean deref(pointer)?
+
+[semantic error E0206] line 15:9 - pointers are only compared with '==' and '!='
+  15 | print(y < y)
+     |         ^
+  hint: to compare what they point at write deref(a) and deref(b).
+
+[semantic error E0396] line 17:9 - cannot compare 'pointer[i64]' with 'pointer[struct point]': two different kinds of pointer
+  17 | print(y == n)
+     |         ^~
+
+[semantic error E0152] line 18:3 - the type 'pointer' needs its pointee type
+  18 | b pointer = new(1)
+     |   ^~~~~~~
+  hint: write pointer[i64] or pointer[StructName].
+
+[semantic error E0137] line 19:8 - the pointer of type 'pointer[i64]' has no fields
+  19 | print(y.x)
+     |        ^
+  hint: dot access works on a pointer to a struct (and dereferences one level only); for anything else write deref(pointer).
+
+[semantic error E0414] line 20:8 - indexing a pointer p[i] is only written inside a 'danger' region
+  20 | print(y[0])
+     |        ^
+  hint: put it in a  danger:  block, or in a function defined with  danger func ...
+
+[semantic error E0211] line 21:11 - cannot make a pointer to 'void'
+  21 | f pointer[void] = nil
+     |           ^~~~
+
+[semantic error E0226] line 22:13 - cannot add 'str' and 'pointer[i64]' with '+': the two types differ and there is no automatic conversion
+  22 | text1 = "ا" + y
+     |             ^
+  hint: '+' joins a str with a str only. Inside print separate the values with a comma: print("the value ", x)   or join an item or a field of it after converting it: "..." + str(a[0])
+
+[semantic error E0436] line 23:1 - 'r' starts with the value nil and no type
+  23 | r = nil
+     | ^
+  hint: write its optional type: r str? = nil (or i64?, list[str]?...)
+
+[semantic error E0248] line 25:6 - the key type 'pointer[i64]' is not supported in maps
+  25 | d = {y: 1}
+     |      ^
+  hint: the supported keys are: str, the integers with their widths (i64, u8...), char, bool and an enum; and a type of your own if it declares 'impl Hashable' in its definition (so its hash and equality are derived).
+
+[semantic error E0272] line 26:1 - the result of 'new' is dropped: the slot cannot be reached or freed after this line
+  26 | new(7)
+     | ^~~
+  hint: assign the pointer to a variable: p = new(...)
+
+[semantic error E0221] line 28:6 - the constant 'th' cannot be freed: 'free' makes the pointer nil, which changes the constant
+  28 | free(th)
+     |      ^~
+  hint: define the pointer as an ordinary variable, or free the slot under another name holding the address.
+
+[semantic error E0225] line 29:1 - the value of the constant 'th' cannot be changed
+  29 | th = nil
+     | ^~
+  hint: constants do not change after they are defined; use an ordinary variable if you want to change the value.
+
+[semantic error E0084] line 31:10 - 'y' is a global variable and cannot be changed inside the function 'mn_shared_name' without declaring that
+  31 |     free(y)
+     |          ^
+  hint: add the line "global y" at the start of the function to change the global variable, or pick another name if you want a local one.
+
+[semantic error E0179] line 35:8 - the argument for the parameter 'm' in the function 'takhdh' must be of type 'pointer[struct point]' but 'pointer[i64]' was passed
+  35 | takhdh(y)
+     |        ^
+  hint: no conversion between pointer types: every pointer[T] points at a slot of that very type T.
+
+[semantic error E0179] line 36:8 - the argument for the parameter 'm' in the function 'takhdh' must be of type 'pointer[struct point]' but 'struct point' was passed
+  36 | takhdh(point(1, 2))
+     |        ^
+  hint: a pointer is made with new(value); and writing into its slot is deref(pointer) = value.
+
+[semantic error E0127] line 37:1 - the left side of '=' cannot be assigned to: the result of calling 'print' is not a place
+  37 | print(len(q)) = 3
+     | ^~~~~
+  hint: you can assign to a variable, to an item by index a[i], to a struct's field value.field, or to deref(pointer).
+
+[semantic error E0127] line 38:1 - the left side of '+=' cannot be assigned to: the result of calling 'len' is not a place
+  38 | len(q) += 1
+     | ^~~
+  hint: you can assign to a variable, to an item by index a[i], to a struct's field value.field, or to deref(pointer).
+
+[semantic error E0413] line 39:12 - the value's type 'str' does not match the pointee's type 'i64'
+  39 | deref(y) = "نص"
+     |            ^
+  hint: strings are not turned into numbers on their own.
+
+[semantic error E0162] line 40:9 - the struct 'point' has no field named 'NotFound'
+  40 | print(n.NotFound)
+     |         ^~~~~~~~
+  hint: the available fields: x, y
+
+[semantic error E0250] line 41:11 - the pointee's type is not fully specified: 'list'
+  41 | k pointer[list] = new([1])
+     |           ^~~~
+  hint: write the item type, like: pointer[list[i64]]
+
+[semantic error E0212] line 42:9 - cannot make a pointer to 'nil' without a type
+  42 | c = new(nil)
+     |         ^
+  hint: declare the pointer's type so the slot's type is known, like:  p pointer[pointer[i64]] = new(nil)   or   p pointer[str] = new(nil)
+
+[semantic error E0091] line 43:5 - 'new' needs 1 to 2 arguments, got none
+  43 | t = new()
+     |     ^~~
+  hint: the form is: new(value[, allocator])
+
+[semantic error E0395] line 44:9 - cannot compare 'pointer[i64]' with 'i64'
+  44 | print(y == 1)
+     |         ^~
+  hint: a pointer is compared with a pointer of its type, or with nil. To compare what it points at write deref(pointer).
+
+[semantic error E0130] line 45:7 - the operation '+' is not supported for the types 'pointer[i64]' and 'pointer[i64]'
+  45 | h = y + y
+     |       ^
+  hint: no arithmetic on pointers. Did you mean deref(pointer)?
+
+[semantic error E0074] line 46:25 - 'deref' needs a pointer but the argument is of type 'struct point'
+  46 | print(deref(n).x, deref(deref(n)))
+     |                         ^
+  hint: a pointer is made with new(value), and its type is pointer[the value's type].
+
+[semantic error E0437] line 47:19 - 'the value' of type 'struct point' is never nil
+  47 | print(point(1, 2) == nil, n == nil, n != n)
+     |                   ^~
+  hint: nil is only for an optional type (str?, i64?...) and for pointers. And a name freed with free is not used after it.
+
+[semantic error E0074] line 48:6 - 'free' needs a pointer but the argument is of type 'struct point'
+  48 | free(point(1, 2))
+     |      ^
+  hint: structs and arrays are values and are not freed; 'free' is for 'new' slots, 'alloc' blocks, strings, lists and maps.
+
+[semantic error E0409] line 50:16 - the value's type 'i64' does not match the type of the field 'next', which is 'pointer[struct node]'
+  50 | m2.next.next = 5
+     |                ^
+
+[semantic error E0409] line 51:12 - the value's type 'str' does not match the type of the field 'value', which is 'i64'
+  51 | m2.value = "نص"
+     |            ^
+  hint: strings are not turned into numbers on their own.
+
+[semantic error E0391] line 54:5 - the field 'target' in the struct 'old' has no type
+  54 |     target = nil
+     |     ^~~~~~
+  hint: write the field's type, like: target the type = value (or run --fix and it writes them for you)
+
+[semantic error E0409] line 56:13 - the value's type 'pointer[i64]' does not match the type of the field 'target', which is 'nil'
+  56 | q1.target = new(1)
+     |             ^
+  hint: write the field's type in the struct's definition, like: target pointer[i64] = nil
+
+[semantic error E0202] line 57:10 - the value of the field 'target' is of type 'pointer[i64]' but the field in the struct 'old' is of type 'nil'
+  57 | q2 = old(new(1))
+     |          ^
+  hint: the field's type was inferred from its default value. Write the type in the struct's definition, like: target pointer[i64] = ...
+
+[semantic error E0436] line 59:5 - 'local' starts with the value nil and no type
+  59 |     local = nil
+     |     ^~~~~
+  hint: write its optional type: local str? = nil (or i64?, list[str]?...)
+
+[semantic error E0411] line 64:22 - the value's type 'pointer[i64]' does not match the list's item type 'nil'
+  64 | append(list_farghat, new(1))
+     |                      ^
+  hint: declare the list's item type when it is defined, like: name list[pointer[i64]] = [nil]
+
+[semantic error E0412] line 66:18 - the value's type 'pointer[i64]' does not match the map's value type 'nil'
+  66 | map_empty["ب"] = new(1)
+     |                  ^
+  hint: declare the map's value type when it is defined, like: name map[str, pointer[i64]] = {...}
+
+[semantic error E0411] line 69:20 - the value's type 'pointer[str]' does not match the list's item type 'pointer[i64]'
+  69 | append(ptrs_shyha, new("نص"))
+     |                    ^
+  hint: no conversion between pointer types: every pointer[T] points at a slot of that very type T.
+
+could not finish: 40 errors found.
+--- exit: 2 ---

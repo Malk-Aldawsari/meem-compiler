@@ -1,6 +1,6 @@
 داخل الدالة
 داخل الدالة
 --- stderr ---
-[خطأ تشغيل E0368] سطر 6:6 - فك مؤشر قيمته لاشيء (تحقق منه أولاً: المؤشر != لاشيء)
-      ن.س = 5
+[runtime error E0368] line 6:6 - dereferencing a pointer whose value is nil (check it first: pointer != nil)
+      n.x = 5
 --- exit: 3 ---

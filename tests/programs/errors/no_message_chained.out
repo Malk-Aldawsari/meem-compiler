@@ -1,7 +1,14 @@
 --- stderr ---
 
-[خطأ دلالي E0155] سطر 2:35 - النوع 'ناتج' في نوع الإرجاع للدالة الخارجية 'قسمة': لا يُمرَّر إلى C
-   2 | خارجي داله قسمة(ا عدد32, ب عدد32) ناتج باسم "div"
-     |                                   ^~~~
-  تلميح: أنواع تواقيع الدوال الخارجية: منطقي، رمز، نص، نص؟، نص_مملوك، مؤشر_خام، نص_سي، فراغ، عدد8، عدد16، عدد32، عدد64، طبيعي8، طبيعي16، طبيعي32، طبيعي64، كسر32، كسر64، بايت، ومؤشر[نوع C] (هيكل_سي، عدد32...)
+[semantic error E0155] line 2:31 - the type 'result' in the return type of the extern function 'div': is not passed to C
+   2 | extern func div(a i32, b i32) result as "div"
+     |                               ^~~~~~
+  hint: the types of an extern function's signature: bool, char, str, str?, owned_str, raw_pointer, c_str, void, i8, i16, i32, i64, u8, u16, u32, u64, f32, f64, byte, and pointer[a C type] (cstruct, i32...)
+
+[semantic error E0138] line 5:25 - the variable 'i64' is not defined in this scope
+   5 |     return try parse(n, i64)
+     |                         ^~~
+  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.
+
+could not finish: 2 errors found.
 --- exit: 2 ---

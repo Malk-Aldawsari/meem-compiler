@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0335] سطر 3:1 - المخصص أُعيد بـ 'اعد' من قبل
-  اعد(س)
+[runtime error E0335] line 3:1 - the allocator was already ended with 'reset'
+  reset(x)
 --- exit: 3 ---

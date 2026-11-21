@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0344] سطر 3:1 - تحرير جزء من كتلة: حرّر الشريحة التي أرجعها احجز كاملة
-  حرر(جزء)
+[runtime error E0344] line 3:1 - freeing part of a block: free the whole slice that alloc returned
+  free(sub)
 --- exit: 3 ---

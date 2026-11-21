@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0266] سطر 14:1 - الدالة 'ناقص' قد تنتهي دون إرجاع قيمة
-  14 | داله ناقص(س عدد64) نص:
-     | ^~~~
-  تلميح: أضف 'ارجع قيمة' في نهاية الدالة وفي كل مسار من مسارات الشروط.
+[semantic error E0266] line 14:1 - the function 'missing' may end without returning a value
+  14 | func missing(x i64) str:
+     | ^~~~~~~
+  hint: add 'return value' at the end of the function and on every path through the conditions.
 --- exit: 2 ---

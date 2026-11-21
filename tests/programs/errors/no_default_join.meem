@@ -1,6 +1,6 @@
-بلا_افتراضي
-داله تحية(اسم نص, م مخصص) نص:
-    ارجع "مرحبا " + اسم
-ن = دمج_نصوص("ا", النظام)
-ن += "!"
-اطبع(تحية("ميم", النظام))
+no_default
+func greeting(name str, m allocator) str:
+    return "مرحبا " + name
+n = concat("ا", system)
+n += "!"
+print(greeting("ميم", system))

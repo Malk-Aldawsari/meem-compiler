@@ -1,0 +1,14 @@
+--- stderr ---
+
+[semantic warning E0400] line 2:14 - (in a function that was never called) cannot add 'i64' and 'str' with '+': the two types differ and there is no automatic conversion
+   2 |     return a + "نص"
+     |              ^
+  hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
+
+[semantic error E0274] line 5:3 - this expression does no work as a statement of its own
+   5 | x + 1
+     |   ^
+  hint: use print(...) to show the value, or assign it to a variable.
+
+could not finish: 1 error found, and 1 warning.
+--- exit: 2 ---

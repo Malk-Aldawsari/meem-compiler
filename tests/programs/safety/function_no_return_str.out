@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0266] سطر 1:1 - الدالة 'ن' قد تنتهي دون إرجاع قيمة
-   1 | داله ن(س عدد64) نص:
+[semantic error E0266] line 1:1 - the function 'n' may end without returning a value
+   1 | func n(x i64) str:
      | ^
-  تلميح: أضف 'ارجع قيمة' في نهاية الدالة وفي كل مسار من مسارات الشروط.
+  hint: add 'return value' at the end of the function and on every path through the conditions.
 --- exit: 2 ---

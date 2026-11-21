@@ -1,8 +1,8 @@
-استورد شكل1
-استورد شكل2
-ا = نقطة(1, 2)
-ب نقطة = شكل1.اصل()
-ج شكل1.نقطة = مركز()
-اطبع(شكل1.مجموع(شكل2.مركز()))
-د شكل1.دائرة = اصل()
-ه شكل3.نقطة = اصل()
+import shape1
+import shape2
+a = point(1, 2)
+b point = shape1.parent()
+c shape1.point = center()
+print(shape1.total(shape2.center()))
+d shape1.circle = parent()
+h shape3.point = parent()

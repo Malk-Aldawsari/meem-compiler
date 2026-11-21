@@ -1,23 +1,23 @@
-اخطاء:
-    فشل_المرحلة
-هيكل مرحلة:
-    اسم نص
-    نفّذ داله(نص) !نص
-داله كبّر(ن نص) !نص:
-    ارجع ن + "!"
-داله فارغ_يفشل(ن نص) !نص:
-    ارجع خطأ.فشل_المرحلة مع ن
-داله شغّل(مراحل قائمة[مرحلة], دخل نص) !نص:
-    ن = دخل
-    لكل م في مراحل:
-        ن = م.نفّذ(ن) والا خ:
-            ارجع خطأ.فشل_المرحلة بسبب خ مع م.اسم
-    ارجع ن
-ق قائمة[مرحلة] = [مرحلة("أ", كبّر), مرحلة("ب", كبّر)]
-اطبع(شغّل(ق, "س") والا "؟")
-اضف(ق, مرحلة("ج", فارغ_يفشل))
-ناتج = شغّل(ق, "ص") والا خ:
-    اطبع(خ)
+errors:
+    fail_stage
+struct stage:
+    name str
+    run func(str) !str
+func grow(n str) !str:
+    return n + "!"
+func empty_yfshl(n str) !str:
+    return error.fail_stage with n
+func start(stages list[stage], in str) !str:
+    n = in
+    for m in stages:
+        n = m.run(n) iferr e:
+            return error.fail_stage from e with m.name
+    return n
+q list[stage] = [stage("أ", grow), stage("ب", grow)]
+print(start(q, "س") iferr "؟")
+append(q, stage("ج", empty_yfshl))
+result = start(q, "ص") iferr e:
+    print(e)
     ""
-اطبع("[", ناتج, "]")
-حرر(ق)
+print("[", result, "]")
+free(q)

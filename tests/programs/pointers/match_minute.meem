@@ -1,56 +1,56 @@
 # حالات دقيقة: حرر على عنصر حاوية يكبّرها فهرسه، مؤشر إلى هيكل ذاتي الإشارة مع نسخ()، ومؤشرات في حقول
-ق قائمة[مؤشر[عدد64]] = [جديد(1), جديد(2), جديد(3)]
-د قاموس[نص, مؤشر[عدد64]] = {"ا": جديد(10)}
-داله كبّر(يرجع عدد64) عدد64:
-    لكل ع في مدى(100000):
-        اضف(ق, لاشيء)
-    لكل ع في مدى(3000):
-        د["م" + نص(ع)] = لاشيء
-    ارجع يرجع
+q list[pointer[i64]] = [new(1), new(2), new(3)]
+d map[str, pointer[i64]] = {"ا": new(10)}
+func grow(returns i64) i64:
+    for z in range(100000):
+        append(q, nil)
+    for z in range(3000):
+        d["م" + str(z)] = nil
+    return returns
 # الفهرس يكبّر القائمة فيتحرك مخزنها: التحرير والتفريغ في الموضع الجديد
-باق = ق[2]
-حرر(ق[كبّر(1)])
-اطبع(ق[0] != لاشيء, " ", ق[1], " ", محتوى(ق[2]), " ", محتوى(باق), " ", طول(ق))
-حرر(ق[كبّر(0)])
-اطبع(ق[0], " ", طول(ق), " ", طول(د))
-حرر(د["ا"])
-اطبع(د["ا"], " ", يوجد(د, "ا"))
+rest = q[2]
+free(q[grow(1)])
+print(q[0] != nil, " ", q[1], " ", deref(q[2]), " ", deref(rest), " ", len(q))
+free(q[grow(0)])
+print(q[0], " ", len(q), " ", len(d))
+free(d["ا"])
+print(d["ا"], " ", has(d, "ا"))
 # حرر على محتوى(...) وعلى حقل عبر مؤشر
-هيكل زوج:
-    اول مؤشر[عدد64] = لاشيء
-    ثان مؤشر[عدد64] = لاشيء
-ز = جديد(زوج(جديد(7), جديد(8)))
-مم = جديد(جديد(5))
-حرر(ز.اول)
-حرر(محتوى(مم))
-اطبع(محتوى(ز), " ", محتوى(ز.ثان), " ", محتوى(مم), " ", مم != لاشيء)
+struct pair:
+    first pointer[i64] = nil
+    second pointer[i64] = nil
+zz = new(pair(new(7), new(8)))
+mm = new(new(5))
+free(zz.first)
+free(deref(mm))
+print(deref(zz), " ", deref(zz.second), " ", deref(mm), " ", mm != nil)
 
 # مؤشر إلى هيكل يذكر نفسه عبر قائمة، مع نسخ()
-هيكل شجرة:
-    قيمة عدد64
-    ابناء قائمة[شجرة] = []
-    اقارب قائمة[مؤشر[شجرة]] = []
-ش = جديد(شجرة(1))
-اضف(ش.ابناء, شجرة(2))
-اضف(ش.ابناء[0].ابناء, شجرة(3))
-قريب = جديد(شجرة(50))
-اضف(ش.اقارب, قريب)
-اضف(ش.ابناء[0].اقارب, ش)
-اطبع(محتوى(ش))
-ن = نسخ(محتوى(ش))
-اضف(ن.ابناء[0].ابناء, شجرة(4))
-ن.ابناء[0].قيمة = 20
-اضف(ن.اقارب, لاشيء)
-ن.اقارب[0].قيمة = 51
-اطبع(طول(ش.ابناء[0].ابناء), " ", طول(ن.ابناء[0].ابناء), " ", ش.ابناء[0].قيمة, " ", ن.ابناء[0].قيمة)
-اطبع(طول(ش.اقارب), " ", طول(ن.اقارب), " ", قريب.قيمة, " ", ن.اقارب[0] == قريب, " ", ن.ابناء[0].اقارب[0] == ش)
+struct tree:
+    value i64
+    children list[tree] = []
+    neighbors list[pointer[tree]] = []
+sh = new(tree(1))
+append(sh.children, tree(2))
+append(sh.children[0].children, tree(3))
+near = new(tree(50))
+append(sh.neighbors, near)
+append(sh.children[0].neighbors, sh)
+print(deref(sh))
+n = copy(deref(sh))
+append(n.children[0].children, tree(4))
+n.children[0].value = 20
+append(n.neighbors, nil)
+n.neighbors[0].value = 51
+print(len(sh.children[0].children), " ", len(n.children[0].children), " ", sh.children[0].value, " ", n.children[0].value)
+print(len(sh.neighbors), " ", len(n.neighbors), " ", near.value, " ", n.neighbors[0] == near, " ", n.children[0].neighbors[0] == sh)
 # دائرة عبر مؤشر: الطباعة تقف عند المؤشر، ونسخ() ينسخ العنوان فلا يدور
-اضف(قريب.اقارب, قريب)
-اطبع(محتوى(قريب))
-نسخة_قريب = نسخ(محتوى(قريب))
-اطبع(نسخة_قريب.اقارب[0] == قريب, " ", طول(نسخة_قريب.اقارب))
+append(near.neighbors, near)
+print(deref(near))
+copy_near = copy(deref(near))
+print(copy_near.neighbors[0] == near, " ", len(copy_near.neighbors))
 # مؤشر يُنشأ من نسخة مستقلة
-مستقل = جديد(نسخ(محتوى(ش)))
-مستقل.قيمة = 100
-اضف(مستقل.ابناء, شجرة(9))
-اطبع(ش.قيمة, " ", طول(ش.ابناء), " ", مستقل.قيمة, " ", طول(مستقل.ابناء), " ", مستقل == ش)
+standalone = new(copy(deref(sh)))
+standalone.value = 100
+append(standalone.children, tree(9))
+print(sh.value, " ", len(sh.children), " ", standalone.value, " ", len(standalone.children), " ", standalone == sh)

@@ -1,102 +1,97 @@
 --- stderr ---
 
-[خطأ دلالي E0125] سطر 7:6 - الدالة أو الهيكل 'أكبر' غير معرّف
-   7 | اطبع(أكبر(1, 2))
-     |      ^~~~
-  تلميح: هل تقصد 'اكبر'؟
+[semantic error E0125] line 7:7 - the function or struct 'akbr' is not defined
+   7 | print(akbr(1, 2))
+     |       ^~~~
+  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
 
-[خطأ دلالي E0138] سطر 8:6 - المتغير 'مجموع_الدرجاة' غير معرف في هذا النطاق
-   8 | اطبع(مجموع_الدرجاة)
-     |      ^~~~~~~~~~~~~
-  تلميح: هل تقصد 'مجموع_الدرجات'؟
+[semantic error E0138] line 8:7 - the variable 'total_aldrjaa' is not defined in this scope
+   8 | print(total_aldrjaa)
+     |       ^~~~~~~~~~~~~
+  hint: did you mean 'total_grades'?
 
-[خطأ دلالي E0125] سطر 9:5 - الدالة أو الهيكل 'قائمه_المهام' غير معرّف
-   9 | م = قائمه_المهام()
+[semantic error E0125] line 9:5 - the function or struct 'list_almham2' is not defined
+   9 | m = list_almham2()
      |     ^~~~~~~~~~~~
-  تلميح: هل تقصد 'قائمة_المهام'؟
+  hint: did you mean 'list_almham'?
 
-[خطأ دلالي E0138] سطر 10:6 - المتغير 'مَجموع_الدرجات' غير معرف في هذا النطاق
-  10 | اطبع(مَجموع_الدرجات)
-     |      ^~~~~~~~~~~~~~
-  تلميح: هل تقصد 'مجموع_الدرجات'؟
+[semantic error E0138] line 10:7 - the variable 'mjmwa_aldrjat' is not defined in this scope
+  10 | print(mjmwa_aldrjat)
+     |       ^~~~~~~~~~~~~
+  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.
 
-[خطأ دلالي E0138] سطر 11:6 - المتغير 'إطبع' غير معرف في هذا النطاق
-  11 | اطبع(إطبع)
-     |      ^~~~
-  تلميح: هل تقصد 'اطبع'؟
+[semantic error E0138] line 11:7 - the variable 'itba' is not defined in this scope
+  11 | print(itba)
+     |       ^~~~
+  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.
 
-[خطأ دلالي E0125] سطر 12:1 - الدالة أو الهيكل 'أطبع' غير معرّف
-  12 | أطبع(1)
+[semantic error E0125] line 12:1 - the function or struct 'atba' is not defined
+  12 | atba(1)
      | ^~~~
-  تلميح: هل تقصد 'اطبع'؟
+  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
 
-[خطأ دلالي E0125] سطر 13:1 - الدالة أو الهيكل 'طــول' غير معرّف
-  13 | طــول("نص")
-     | ^~~~~
-  تلميح: هل تقصد 'طول'؟
+[semantic error E0125] line 13:1 - the function or struct 'twl' is not defined
+  13 | twl("نص")
+     | ^~~
+  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
 
-[خطأ دلالي E0042] سطر 14:1 - 'اضف' تعمل مع القوائم فقط لكن 'مجموع_الدرجات' من النوع 'عدد64'
-  14 | اضف(مجموع_الدرجات, 1)
+[semantic error E0042] line 14:1 - 'append' only works with lists but 'total_grades' is of type 'i64'
+  14 | append(total_grades, 1)
      | ^
 
-[خطأ دلالي E0156] سطر 15:3 - النوع 'قائمه' لا يأخذ أنواع عناصر بين قوسين
-  15 | ق قائمه[عدد64] = []
-     |   ^~~~~
-  تلميح: هل تقصد 'قائمة'؟
-
-[خطأ دلالي E0158] سطر 17:16 - النوع 'عدد64' لا يملك حقولاً
-  17 | اطبع(اكبر(1, 2).حقل)
+[semantic error E0158] line 17:16 - the type 'i64' has no fields
+  17 | print(max(1, 2).hql)
      |                ^
-  تلميح: الوصول بالنقطة (كائن.حقل) متاح للهياكل فقط.
+  hint: dot access (value.field) is only for structs.
 
-[خطأ دلالي E0162] سطر 19:22 - الهيكل 'قائمة_المهام' لا يملك حقلاً باسم 'عدد_ألمهام'
-  19 | اطبع(ه.عدد_المهام, ه.عدد_ألمهام)
-     |                      ^~~~~~~~~~
-  تلميح: هل تقصد 'عدد_المهام'؟
+[semantic error E0162] line 19:25 - the struct 'list_almham' has no field named 'count_almham2'
+  19 | print(h.count_almham, h.count_almham2)
+     |                         ^~~~~~~~~~~~~
+  hint: did you mean 'count_almham'?
 
-[خطأ دلالي E0391] سطر 22:5 - الحقل 'هدف' في الهيكل 'قديم' بلا نوع
-  22 |     هدف = لاشيء
-     |     ^~~
-  تلميح: اكتب نوع الحقل، مثل: هدف النوع = القيمة (أو شغّل --fix فيكتبها عنك)
+[semantic error E0391] line 22:5 - the field 'target' in the struct 'old' has no type
+  22 |     target = nil
+     |     ^~~~~~
+  hint: write the field's type, like: target the type = value (or run --fix and it writes them for you)
 
-[خطأ دلالي E0409] سطر 24:10 - نوع القيمة 'مؤشر[عدد64]' لا يطابق نوع الحقل 'هدف' وهو 'لاشيء'
-  24 | ق1.هدف = جديد(1)
-     |          ^
-  تلميح: اكتب نوع الحقل في تعريف الهيكل، مثل: هدف مؤشر[عدد64] = لاشيء
-
-[خطأ دلالي E0411] سطر 26:13 - نوع القيمة 'مؤشر[عدد64]' لا يطابق نوع عناصر القائمة 'لاشيء'
-  26 | اضف(فارغات, جديد(1))
+[semantic error E0409] line 24:13 - the value's type 'pointer[i64]' does not match the type of the field 'target', which is 'nil'
+  24 | q1.target = new(1)
      |             ^
-  تلميح: صرّح بنوع عناصر القائمة عند تعريفها، مثل: الاسم قائمة[مؤشر[عدد64]] = [لاشيء]
+  hint: write the field's type in the struct's definition, like: target pointer[i64] = nil
 
-[خطأ دلالي E0411] سطر 27:13 - نوع القيمة 'مؤشر[كسر64]' لا يطابق نوع عناصر القائمة 'لاشيء'
-  27 | فارغات[0] = جديد(2.5)
-     |             ^
-  تلميح: صرّح بنوع عناصر القائمة عند تعريفها، مثل: الاسم قائمة[مؤشر[كسر64]] = [لاشيء]
-
-[خطأ دلالي E0412] سطر 29:17 - نوع القيمة 'مؤشر[نص]' لا يطابق نوع قيم القاموس 'لاشيء'
-  29 | قاموس_فارغ[2] = جديد("نص")
+[semantic error E0411] line 26:17 - the value's type 'pointer[i64]' does not match the list's item type 'nil'
+  26 | append(farghat, new(1))
      |                 ^
-  تلميح: صرّح بنوع قيم القاموس عند تعريفه، مثل: الاسم قاموس[عدد64, مؤشر[نص]] = {...}
+  hint: declare the list's item type when it is defined, like: name list[pointer[i64]] = [nil]
 
-[خطأ دلالي E0436] سطر 30:1 - 'متغير_فارغ' يبدأ بالقيمة لاشيء بلا نوع
-  30 | متغير_فارغ = لاشيء
-     | ^~~~~~~~~~
-  تلميح: اكتب نوعه الاختياري:  متغير_فارغ نص؟ = لاشيء   (أو عدد؟، قائمة[نص]؟...)
+[semantic error E0411] line 27:14 - the value's type 'pointer[f64]' does not match the list's item type 'nil'
+  27 | farghat[0] = new(2.5)
+     |              ^
+  hint: declare the list's item type when it is defined, like: name list[pointer[f64]] = [nil]
 
-[خطأ دلالي E0436] سطر 32:1 - 'عددي' يبدأ بالقيمة لاشيء بلا نوع
-  32 | عددي = لاشيء
-     | ^~~~
-  تلميح: اكتب نوعه الاختياري:  عددي نص؟ = لاشيء   (أو عدد؟، قائمة[نص]؟...)
+[semantic error E0412] line 29:16 - the value's type 'pointer[str]' does not match the map's value type 'nil'
+  29 | map_empty[2] = new("نص")
+     |                ^
+  hint: declare the map's value type when it is defined, like: name map[i64, pointer[str]] = {...}
 
-[خطأ دلالي E0229] سطر 34:10 - لا يمكن مقارنة أنواع مختلفة 'نص' و 'عدد64'
-  34 | اطبع("ا" < 1, 'ا' < "ا")
+[semantic error E0436] line 30:1 - 'mtghyr_empty' starts with the value nil and no type
+  30 | mtghyr_empty = nil
+     | ^~~~~~~~~~~~
+  hint: write its optional type: mtghyr_empty str? = nil (or i64?, list[str]?...)
+
+[semantic error E0436] line 32:1 - 'Numeric' starts with the value nil and no type
+  32 | Numeric = nil
+     | ^~~~~~~
+  hint: write its optional type: Numeric str? = nil (or i64?, list[str]?...)
+
+[semantic error E0229] line 34:11 - cannot compare the different types 'str' and 'i64'
+  34 | print("ا" < 1, 'ا' < "ا")
+     |           ^
+
+[semantic error E0220] line 35:10 - cannot iterate over the type 'i64'
+  35 | for z in 5:
      |          ^
+  hint: iteration is available for arrays and lists (their items), maps (their keys), strings (their characters) and an enum (its members), and over range(start, end).
 
-[خطأ دلالي E0220] سطر 35:10 - لا يمكن التكرار على النوع 'عدد64'
-  35 | لكل ع في 5:
-     |          ^
-  تلميح: التكرار متاح للمصفوفات والقوائم (عناصرها) والقواميس (مفاتيحها) والنصوص (حروفها) والتعداد (أعضاؤه)، وعلى مدى(البداية, النهاية).
-
-تعذّر الإكمال: تم العثور على 20 خطأً.
+could not finish: 19 errors found.
 --- exit: 2 ---

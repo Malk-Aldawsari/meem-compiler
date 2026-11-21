@@ -1,32 +1,32 @@
 # دوال من libc و libm عبر «خارجي»: كل نوع من أنواع التوقيع، النص المرتجع يُنسخ، NULL يصير لاشيء، والمؤشر الخام
-خارجي "m" داله جذر(س كسر64) كسر64 باسم "sqrt"
-خارجي "m" داله اس(اساس كسر64, قوه كسر64) كسر64 باسم "pow"
-خارجي داله طول_بايتات(ن نص) طبيعي64 باسم "strlen"
-خارجي داله مطلق32(س عدد32) عدد32 باسم "abs"
-خارجي داله كبير(ر طبيعي32) طبيعي32 باسم "towupper"
-خارجي داله بيئة(اسم نص) نص؟ باسم "getenv"
-خارجي داله انسخ(ن نص) نص_مملوك باسم "strdup"
-خارجي "m" داله جذر32(س كسر32) كسر32 باسم "sqrtf"
-خارجي داله احجز_من_c(حجم_الذاكرة طبيعي64) مؤشر_خام باسم "malloc"
-خارجي داله اطلق(م مؤشر_خام) فراغ باسم "free"
-خارجي داله الى_عدد(ن نص) عدد32 باسم "atoi"
-اطبع(جذر(16), " ", اس(2, 10), " ", طول_بايتات("مرحبا"), " ", مطلق32(-7), " ", كبير(97))
-اطبع(بيئة("لا_وجود_لهذا_المتغير"), " ", بيئة("PATH") != لاشيء, " ", انسخ("نص منسوخ"), " ", جذر32(2))
-م = احجز_من_c(64)
-اطبع(م, " ", م != لاشيء, " ", الى_عدد("123") + 1)
-اطلق(م)
-فارغ مؤشر_خام = لاشيء
-اطبع(فارغ, " ", فارغ == لاشيء)
+extern "m" func sqrt(x f64) f64 as "sqrt"
+extern "m" func pow(base f64, power f64) f64 as "pow"
+extern func length_baytat(n str) u64 as "strlen"
+extern func abs32(x i32) i32 as "abs"
+extern func big(r u32) u32 as "towupper"
+extern func env(name str) str? as "getenv"
+extern func copy_of(n str) owned_str as "strdup"
+extern "m" func root32(x f32) f32 as "sqrtf"
+extern func grab_mn_c(size_memory u64) raw_pointer as "malloc"
+extern func release(m raw_pointer) void as "free"
+extern func to_count(n str) i32 as "atoi"
+print(sqrt(16), " ", pow(2, 10), " ", length_baytat("مرحبا"), " ", abs32(-7), " ", big(97))
+print(env("لا_وجود_لهذا_المتغير"), " ", env("PATH") != nil, " ", copy_of("نص منسوخ"), " ", root32(2))
+m = grab_mn_c(64)
+print(m, " ", m != nil, " ", to_count("123") + 1)
+release(m)
+empty raw_pointer = nil
+print(empty, " ", empty == nil)
 # منطقي ورمز وأعداد بأحجام مختلفة، ووسيط عدد حيث يُنتظر كسر
-خارجي داله حرف_ابجدي(ر طبيعي32) عدد32 باسم "iswalpha"
-خارجي داله صغير8(س عدد8) عدد8 باسم "abs"
-خارجي "m" داله ارضية(س كسر64) كسر64 باسم "floor"
-خارجي داله قارن(ا نص, ب نص) عدد32 باسم "strcmp"
-خارجي داله ابحث_حرف(ن نص, حرف عدد32) نص؟ باسم "strchr"
-خارجي داله طول_او_صفر(ن نص؟) مؤشر_خام باسم "strdup"
-اطبع(حرف_ابجدي(1575) != 0, " ", حرف_ابجدي(49) != 0, " ", ارضية(7), " ", قارن("ا", "ا"), " ", قارن("ا", "ب") < 0)
-اطبع(ابحث_حرف("مفتاح=قيمة", 61), " ", ابحث_حرف("بلا", 61))
+extern func letter_abjdy(r u32) i32 as "iswalpha"
+extern func small8(x i8) i8 as "abs"
+extern "m" func floor(x f64) f64 as "floor"
+extern func compare(a str, b str) i32 as "strcmp"
+extern func find_letter(n str, letter i32) str? as "strchr"
+extern func length_aw_zero(n str?) raw_pointer as "strdup"
+print(letter_abjdy(1575) != 0, " ", letter_abjdy(49) != 0, " ", floor(7), " ", compare("ا", "ا"), " ", compare("ا", "ب") < 0)
+print(find_letter("مفتاح=قيمة", 61), " ", find_letter("بلا", 61))
 # الدالة الخارجية قيمة عادية في التعابير والدوال
-داله وتر(ا كسر64, ب كسر64) كسر64:
-    ارجع جذر(اس(ا, 2) + اس(ب, 2))
-اطبع(وتر(3, 4))
+func hypot(a f64, b f64) f64:
+    return sqrt(pow(a, 2) + pow(b, 2))
+print(hypot(3, 4))

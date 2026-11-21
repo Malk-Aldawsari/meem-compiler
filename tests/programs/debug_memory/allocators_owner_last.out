@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0343] سطر 3:1 - تحرير بالمخصص الافتراضي لخانة حُجزت من مخصص آخر: حرّرها به، حرر(المؤشر, المخصص)
-  حرر(ا)
+[runtime error E0343] line 3:1 - freeing with the default allocator a slot allocated from another one: free it with that one, free(pointer, allocator)
+  free(a)
 --- exit: 3 ---

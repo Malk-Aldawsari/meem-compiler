@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0119] سطر 4:30 - الدالة 'اول' لا تُؤخذ قيمة: أنواع معاملاتها أو إرجاعها غير محددة بالكامل
-   4 | ف داله(قائمة[عدد64]) عدد64 = اول
-     |                              ^~~
-  تلميح: مؤشر الدالة نسخة واحدة بأنواع ثابتة: اكتب الأنواع كاملة (قائمة[عدد64] لا قائمة).
+[semantic error E0119] line 4:25 - the function 'first' cannot be taken as a value: its parameter or return types are not fully specified
+   4 | f func(list[i64]) i64 = first
+     |                         ^~~~~
+  hint: a function pointer is one instance with fixed types: write the types in full (list[i64], not list).
 --- exit: 2 ---

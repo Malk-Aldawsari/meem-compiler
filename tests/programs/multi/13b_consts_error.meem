@@ -1,6 +1,6 @@
-استورد ثوابت1
-استورد ثوابت2
-اطبع(اقصى)
-ثوابت1.اقصى = 5
-اسم_الوحدة = "تغيير"
-اطبع(اسم_الوحدة, ثوابت1.اسم_الوحدة)
+import consts1
+import consts2
+print(max)
+consts1.max = 5
+name_alwhda = "تغيير"
+print(name_alwhda, consts1.name_alwhda)

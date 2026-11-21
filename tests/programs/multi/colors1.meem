@@ -1,18 +1,18 @@
 # تعداد في وحدة: يُصدَّر كالهيكل، و«خاص» يخفيه
-تعداد لون:
-    احمر
-    اخضر
-    ازرق
+enum color:
+    red
+    green
+    blue
 
-خاص تعداد سر:
-    مخفي
+private enum secret:
+    hidden
 
-داله المفضل() لون:
-    ارجع لون.اخضر
+func almfdl() color:
+    return color.green
 
-داله وصف(ل لون) نص:
-    حالات ل:
-        حاله لون.احمر:
-            ارجع "دافئ"
-        حاله _:
-            ارجع "بارد"
+func describe(l color) str:
+    match l:
+        case color.red:
+            return "دافئ"
+        case _:
+            return "بارد"

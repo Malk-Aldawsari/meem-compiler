@@ -1,4 +1,4 @@
 4950
 --- stderr ---
-[ذاكرة] كل الخانات حُرّرت (عددها 100).
+[memory] every slot was freed (100 of them).
 --- exit: 0 ---

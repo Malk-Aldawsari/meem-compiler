@@ -1,5 +1,5 @@
 1
 --- stderr ---
-[خطأ تشغيل E0349] سطر 5:1 - تحرير مؤشر قيمته لاشيء (هل حُرّر من قبل؟)
-  حرر(ف)
+[runtime error E0349] line 5:1 - freeing a pointer whose value is nil (was it freed before?)
+  free(f)
 --- exit: 3 ---

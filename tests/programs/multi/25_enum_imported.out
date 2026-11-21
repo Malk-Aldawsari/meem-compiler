@@ -1,11 +1,11 @@
-اخضر ازرق اسود صواب
+green blue black true
 دافئ بارد
-احمر 0
-اخضر 1
-ازرق 2
-ابيض
-اسود
-{اخضر: 2, ازرق: 1}
-ازرق ابيض
+red 0
+green 1
+blue 2
+white
+black
+{green: 2, blue: 1}
+blue white
 اسود
 --- exit: 0 ---

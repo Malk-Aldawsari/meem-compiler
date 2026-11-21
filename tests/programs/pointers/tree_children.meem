@@ -1,70 +1,70 @@
 # شجرة بأبناء متعددين بصورتين: الأبناء بالقيمة (قائمة[شجرة])، والأبناء بمؤشرات (قائمة[مؤشر[فرع]])
-هيكل شجرة:
-    اسم نص
-    ابناء قائمة[شجرة] = []
-هيكل فرع:
-    اسم نص
-    اب مؤشر[فرع] = لاشيء
-    ابناء قائمة[مؤشر[فرع]] = []
+struct tree:
+    name str
+    children list[tree] = []
+struct branch:
+    name str
+    parent pointer[branch] = nil
+    children list[pointer[branch]] = []
 
 # ---- بالقيمة: اضف يُدخل نسخة من الهيكل
-داله عدّ_شجرة(ش شجرة) عدد64:
-    ع = 1
-    لكل ابن في ش.ابناء:
-        ع += عدّ_شجرة(ابن)
-    ارجع ع
-جذر = شجرة("جذر")
-ولد = شجرة("ولد")
-اضف(جذر.ابناء, ولد)
-ولد.اسم = "تغيّر بعد الإضافة"
-اضف(جذر.ابناء[0].ابناء, شجرة("حفيد"))
-اضف(جذر.ابناء, شجرة("بنت", [شجرة("حفيدة"), شجرة("حفيد2")]))
-اطبع(جذر)
-اطبع(عدّ_شجرة(جذر), " ", جذر.ابناء[0].اسم, " ", ولد.اسم)
+func count_tree(sh tree) i64:
+    z = 1
+    for child in sh.children:
+        z += count_tree(child)
+    return z
+sqrt = tree("جذر")
+born = tree("ولد")
+append(sqrt.children, born)
+born.name = "تغيّر بعد الإضافة"
+append(sqrt.children[0].children, tree("حفيد"))
+append(sqrt.children, tree("بنت", [tree("حفيدة"), tree("حفيد2")]))
+print(sqrt)
+print(count_tree(sqrt), " ", sqrt.children[0].name, " ", born.name)
 
 # ---- بمؤشرات: العقدة واحدة يراها الأب والأبناء، ولكل ابن مؤشر إلى أبيه
-داله ولّد(اب مؤشر[فرع], اسم نص) مؤشر[فرع]:
-    ابن = جديد(فرع(اسم, اب))
-    اضف(اب.ابناء, ابن)
-    ارجع ابن
-داله عدّ(ف مؤشر[فرع]) عدد64:
-    ع = 1
-    لكل ابن في ف.ابناء:
-        ع += عدّ(ابن)
-    ارجع ع
-داله عمق(ف مؤشر[فرع]) عدد64:
-    اعمق = 0
-    لكل ابن في ف.ابناء:
-        ع = عمق(ابن)
-        اذا ع > اعمق:
-            اعمق = ع
-    ارجع اعمق + 1
-داله مسار(ف مؤشر[فرع]) نص:
-    اذا ف.اب == لاشيء:
-        ارجع ف.اسم
-    ارجع مسار(ف.اب) + "/" + ف.اسم
-داله ارسم(ف مؤشر[فرع], ازاحه نص) فراغ:
-    اطبع(ازاحه, ف.اسم, " (", طول(ف.ابناء), ")")
-    لكل ابن في ف.ابناء:
-        ارسم(ابن, ازاحه + "  ")
-داله حرر_فرع(ف مؤشر[فرع]) عدد64:
-    ع = 1
-    لكل ابن في ف.ابناء:
-        ع += حرر_فرع(ابن)
-    حرر(ف)
-    ارجع ع
+func gen(parent pointer[branch], name str) pointer[branch]:
+    child = new(branch(name, parent))
+    append(parent.children, child)
+    return child
+func count(f pointer[branch]) i64:
+    z = 1
+    for child in f.children:
+        z += count(child)
+    return z
+func depth(f pointer[branch]) i64:
+    deeper = 0
+    for child in f.children:
+        z = depth(child)
+        if z > deeper:
+            deeper = z
+    return deeper + 1
+func path(f pointer[branch]) str:
+    if f.parent == nil:
+        return f.name
+    return path(f.parent) + "/" + f.name
+func draw(f pointer[branch], shift str) void:
+    print(shift, f.name, " (", len(f.children), ")")
+    for child in f.children:
+        draw(child, shift + "  ")
+func release_branch(f pointer[branch]) i64:
+    z = 1
+    for child in f.children:
+        z += release_branch(child)
+    free(f)
+    return z
 
-اصل = جديد(فرع("اصل"))
-ا = ولّد(اصل, "ا")
-ب = ولّد(اصل, "ب")
-ا1 = ولّد(ا, "ا1")
-ا2 = ولّد(ا, "ا2")
-عميق = ولّد(ولّد(ا2, "س"), "ص")
-ا.اسم = "ألف"
-اطبع(عدّ(اصل), " ", عمق(اصل), " ", مسار(عميق), " ", مسار(ب))
-ارسم(اصل, "")
-اطبع(اصل.ابناء[0] == ا, " ", ا1.اب == ا, " ", ا1.اب == ب, " ", عميق.اب.اب == ا2)
+parent2 = new(branch("اصل"))
+a = gen(parent2, "ا")
+b = gen(parent2, "ب")
+a1 = gen(a, "ا1")
+a2 = gen(a, "ا2")
+deep = gen(gen(a2, "س"), "ص")
+a.name = "ألف"
+print(count(parent2), " ", depth(parent2), " ", path(deep), " ", path(b))
+draw(parent2, "")
+print(parent2.children[0] == a, " ", a1.parent == a, " ", a1.parent == b, " ", deep.parent.parent == a2)
 # طباعة هيكل فيه مؤشرات وقائمة مؤشرات: لا تتبع المؤشر
-اطبع(محتوى(ا))
-اطبع(اصل.ابناء)
-اطبع(حرر_فرع(اصل))
+print(deref(a))
+print(parent2.children)
+print(release_branch(parent2))

@@ -1,14 +1,14 @@
 --- stderr ---
 
-[خطأ دلالي E0219] 13b_ثوابت_خطأ.م:4:7 - لا يمكن الإسناد إلى 'ثوابت1.اقصى': ما تصدّره الوحدة 'ثوابت1' ثوابت ودوال وهياكل، ولا يُعدَّل من خارجها
-   4 | ثوابت1.اقصى = 5
-     |       ^~~~~~
-  تلميح: إن احتجت تغيير حالة في الوحدة فاجعلها تكشف دالة تفعل ذلك.
+[semantic error E0219] 13b_consts_error.meem:4:8 - cannot assign to 'consts1.max': what the module 'consts1' exports are constants, functions and structs, and they are not changed from outside it
+   4 | consts1.max = 5
+     |        ^~~~~~~
+  hint: if you need to change state in the module, have it expose a function that does so.
 
-[تحذير دلالي E0271] 13b_ثوابت_خطأ.م:5:1 - تعريف الاسم 'اسم_الوحدة' هنا يحجب 'اسم_الوحدة' المستورد من 'ثوابت1'
-   5 | اسم_الوحدة = "تغيير"
+[semantic warning E0271] 13b_consts_error.meem:5:1 - defining the name 'name_alwhda' here shadows 'name_alwhda' imported from 'consts1'
+   5 | name_alwhda = "تغيير"
      | ^
-  تلميح: داخل هذا الملف 'اسم_الوحدة' هو تعريفك؛ المستورد يبقى متاحاً بالاسم المؤهَّل ثوابت1.اسم_الوحدة
+  hint: inside this file 'name_alwhda' is your definition; the imported one stays available under the qualified name consts1.name_alwhda
 
-تعذّر الإكمال: تم العثور على خطأ واحد وتحذير واحد.
+could not finish: 1 error found, and 1 warning.
 --- exit: 2 ---

@@ -1,51 +1,51 @@
-عداد = 0
-ثابت حد = 3
-ق = [1]
+counter = 0
+const limit = 3
+q = [1]
 
-داله بلا_تصريح() فراغ:
-    عداد = عداد + 1
+func bla_declaration() void:
+    counter = counter + 1
 
-داله مركب_بلا_تصريح() فراغ:
-    عداد += 1
+func mrkb_bla_declaration() void:
+    counter += 1
 
-داله ثابت_عام() فراغ:
-    عام حد
-    حد = 5
+func const_name_shared_name() void:
+    global limit
+    limit = 5
 
-داله غير_موجود() فراغ:
-    عام عدادد
-    اطبع(1)
+func NotFound() void:
+    global adadd
+    print(1)
 
-داله معامل_عام(عداد عدد64) فراغ:
-    عام عداد
-    اطبع(عداد)
+func maaml_shared_name(counter i64) void:
+    global counter
+    print(counter)
 
-داله نوع_خاطئ() قائمة:
-    ارجع 5
+func kind_khaty() list:
+    return 5
 
-داله انواع_مختلفة(ا منطقي) قائمة:
-    اذا ا:
-        ارجع [1]
-    ارجع ["نص"]
+func anwaa_mkhtlfa(a bool) list:
+    if a:
+        return [1]
+    return ["نص"]
 
-داله بلا_ارجاع() قاموس:
-    اطبع(1)
+func bla_arjaa() map:
+    print(1)
 
-داله عودية(ن عدد64) قائمة:
-    ق2 = عودية(ن - 1)
-    ارجع ق2
+func awdya(n i64) list:
+    q2 = awdya(n - 1)
+    return q2
 
-بلا_تصريح()
-مركب_بلا_تصريح()
-ثابت_عام()
-غير_موجود()
-معامل_عام(1)
-اطبع(نوع_خاطئ())
-اطبع(انواع_مختلفة(صواب))
-اطبع(بلا_ارجاع())
-اطبع(عودية(3))
-عام عداد
-عداد /= 0
-عداد *= "نص"
-لكل ع في مدى(1, 5, 0):
-    اطبع(ع)
+bla_declaration()
+mrkb_bla_declaration()
+const_name_shared_name()
+NotFound()
+maaml_shared_name(1)
+print(kind_khaty())
+print(anwaa_mkhtlfa(true))
+print(bla_arjaa())
+print(awdya(3))
+global counter
+counter /= 0
+counter *= "نص"
+for z in range(1, 5, 0):
+    print(z)

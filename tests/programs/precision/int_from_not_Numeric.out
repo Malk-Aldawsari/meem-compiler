@@ -1,7 +1,7 @@
 قبل
 --- stderr ---
-[خطأ تشغيل E0370] <stdlib>/رياضيات.م:86:19 - لا يمكن تحويل الكسر nan إلى عدد: خارج مدى الأعداد الصحيحة أو ليس عدداً
-      ارجع _بتر_كسر(س)
-  موضع الاستدعاء في برنامجك: عدد_من_غير_عددي.م:4:14
-  اطبع(رياضيات.بتر(ص / ص))
+[runtime error E0370] <stdlib>/math.meem:88:25 - cannot convert the fraction nan to an integer: outside the integer range, or not a number
+      return _trunc_float(x)
+  the call's place in your program: int_from_not_Numeric.meem:4:12
+  print(math.trunc(y / y))
 --- exit: 3 ---

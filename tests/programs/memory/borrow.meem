@@ -1,60 +1,60 @@
 # المعاملات مستعارة (4هـ): الدالة لا تأخذ مرجعاً لمعامل لا تسند إليه، والمستدعي يُبقي الوسيط حياً.
 # الحالات الخطرة: الدالة تزيل الوسيط من موضعه الأصلي وهي ما زالت تستعمل معاملها.
-هيكل سجل:
-    اسم نص
-    وسوم قائمة[نص] = []
+struct record:
+    name str
+    tags list[str] = []
 
-عام_نص = "اصل" + نص(1)
-عام_قائمه = ["ا" + نص(1), "ب" + نص(2)]
-عام_سجل = سجل("سجل" + نص(1), ["و" + نص(1)])
-ثابت_نص = "لا يُسند إليه" + نص(0)
-مخزن = [سجل("في القائمة" + نص(1), ["ع" + نص(1)])]
+shared_name_text = "اصل" + str(1)
+shared_name_list = ["ا" + str(1), "ب" + str(2)]
+shared_name_record = record("سجل" + str(1), ["و" + str(1)])
+const_name_text = "لا يُسند إليه" + str(0)
+buffer = [record("في القائمة" + str(1), ["ع" + str(1)])]
 
-داله يبدّل_النص(س نص) نص:
-    عام عام_نص
-    عام_نص = "جديد" + نص(2)
-    ارجع س + "|" + عام_نص
-داله يبدّل_القائمة(ق قائمة[نص]) نص:
-    عام عام_قائمه
-    عام_قائمه = ["بديل" + نص(3)]
-    ارجع دمج(ق, ",") + "|" + دمج(عام_قائمه, ",")
-داله يبدّل_السجل(س سجل) نص:
-    عام عام_سجل
-    عام_سجل = سجل("آخر" + نص(4))
-    ارجع س.اسم + "/" + دمج(س.وسوم, ",") + "|" + عام_سجل.اسم
-داله يفرغ_المخزن(س سجل) نص:
-    مخزن[0] = سجل("حلّ محله" + نص(5))
-    ارجع س.اسم + "/" + دمج(س.وسوم, ",") + "|" + مخزن[0].اسم
-داله عبر_مستويين(س نص) نص:
-    ارجع يبدّل_النص(س) + "!"
-داله تسند_لمعاملها(س نص, ق قائمة[نص]) نص:
-    س = س + "+"
-    ق = [س, س]
-    ارجع دمج(ق, "")
-داله تعدّل_حقل_معاملها(س سجل) نص:
-    س.اسم = س.اسم + "*"
-    اضف(س.وسوم, "مضاف")
-    ارجع س.اسم
-داله تعيد_معاملها(س نص) نص:
-    ارجع س
-داله تخزّن_معاملها(س نص, ق قائمة[نص]) عدد64:
-    اضف(ق, س)
-    ارجع طول(ق)
-داله عودي(س نص, ن عدد64) نص:
-    اذا ن == 0:
-        ارجع س
-    ارجع عودي(س + نص(ن), ن - 1)
-داله طول_الثابت(س نص) عدد64:
-    ارجع طول(س)
+func ybdl_alns(x str) str:
+    global shared_name_text
+    shared_name_text = "جديد" + str(2)
+    return x + "|" + shared_name_text
+func ybdl_alqayma(q list[str]) str:
+    global shared_name_list
+    shared_name_list = ["بديل" + str(3)]
+    return join(q, ",") + "|" + join(shared_name_list, ",")
+func ybdl_alsjl(x record) str:
+    global shared_name_record
+    shared_name_record = record("آخر" + str(4))
+    return x.name + "/" + join(x.tags, ",") + "|" + shared_name_record.name
+func yfrgh_almkhzn(x record) str:
+    buffer[0] = record("حلّ محله" + str(5))
+    return x.name + "/" + join(x.tags, ",") + "|" + buffer[0].name
+func abr_mstwyyn(x str) str:
+    return ybdl_alns(x) + "!"
+func tsnd_lmaamlha(x str, q list[str]) str:
+    x = x + "+"
+    q = [x, x]
+    return join(q, "")
+func tadl_hql_maamlha(x record) str:
+    x.name = x.name + "*"
+    append(x.tags, "مضاف")
+    return x.name
+func tayd_maamlha(x str) str:
+    return x
+func tkhzn_maamlha(x str, q list[str]) i64:
+    append(q, x)
+    return len(q)
+func awdy(x str, n i64) str:
+    if n == 0:
+        return x
+    return awdy(x + str(n), n - 1)
+func length_const_name(x str) i64:
+    return len(x)
 
-اطبع(يبدّل_النص(عام_نص))
-اطبع(يبدّل_القائمة(عام_قائمه))
-اطبع(يبدّل_السجل(عام_سجل))
-اطبع(يفرغ_المخزن(مخزن[0]))
-اطبع(عبر_مستويين(عام_نص), " ", عام_نص)
-محلي = "محلي" + نص(6)
-اطبع(تسند_لمعاملها(محلي, عام_قائمه), " ", محلي, " ", عام_قائمه)
-اطبع(تعدّل_حقل_معاملها(عام_سجل), " ", عام_سجل.اسم, " ", عام_سجل.وسوم)
-اطبع(تعيد_معاملها(محلي), " ", تعيد_معاملها("حرفي"), " ", تعيد_معاملها(محلي + "؟"))
-اطبع(تخزّن_معاملها(محلي, عام_قائمه), " ", تخزّن_معاملها("مؤقت" + نص(7), عام_قائمه), " ", عام_قائمه)
-اطبع(عودي("ع", 4), " ", طول_الثابت(ثابت_نص), " ", طول_الثابت(مخزن[0].اسم))
+print(ybdl_alns(shared_name_text))
+print(ybdl_alqayma(shared_name_list))
+print(ybdl_alsjl(shared_name_record))
+print(yfrgh_almkhzn(buffer[0]))
+print(abr_mstwyyn(shared_name_text), " ", shared_name_text)
+local = "محلي" + str(6)
+print(tsnd_lmaamlha(local, shared_name_list), " ", local, " ", shared_name_list)
+print(tadl_hql_maamlha(shared_name_record), " ", shared_name_record.name, " ", shared_name_record.tags)
+print(tayd_maamlha(local), " ", tayd_maamlha("حرفي"), " ", tayd_maamlha(local + "؟"))
+print(tkhzn_maamlha(local, shared_name_list), " ", tkhzn_maamlha("مؤقت" + str(7), shared_name_list), " ", shared_name_list)
+print(awdy("ع", 4), " ", length_const_name(const_name_text), " ", length_const_name(buffer[0].name))

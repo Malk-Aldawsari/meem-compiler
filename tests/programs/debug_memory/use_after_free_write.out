@@ -1,5 +1,5 @@
 2
 --- stderr ---
-[خطأ تشغيل E0402] سطر 6:6 - استعمال مؤشر بعد تحريره: أُنشئت الخانة في السطر 7 وحُرّرت في السطر 11
-      ع.قيمة += 1
+[runtime error E0402] line 6:6 - using a pointer after it was freed: the slot was made on line 7 and freed on line 11
+      z.value += 1
 --- exit: 3 ---

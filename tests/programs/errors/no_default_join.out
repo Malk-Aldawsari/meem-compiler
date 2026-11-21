@@ -1,14 +1,14 @@
 --- stderr ---
 
-[خطأ دلالي E0258] سطر 3:19 - '+' على نصين غير ثابتين يحجز من الافتراضي: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)
-   3 |     ارجع "مرحبا " + اسم
-     |                   ^
-  تلميح: ادمجهما بمخصص صريح: دمج_نصوص(ا, ب, م)؛ والثابتان يُطويان.
+[semantic error E0258] line 3:21 - '+' on two non-constant strings allocates from the default allocator: the unit is in no_default mode (nothing allocates from the default allocator)
+   3 |     return "مرحبا " + name
+     |                     ^
+  hint: join them with an explicit allocator: concat(a, b, alloc); two constants are folded.
 
-[خطأ دلالي E0258] سطر 5:3 - '+=' على نص يحجز من الافتراضي: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)
-   5 | ن += "!"
+[semantic error E0258] line 5:3 - '+=' on a str allocates from the default allocator: the unit is in no_default mode (nothing allocates from the default allocator)
+   5 | n += "!"
      |   ^~
-  تلميح: ابنِ النص بمخصص صريح: س = دمج_نصوص(س, ذيل, م).
+  hint: build the string with an explicit allocator: x = concat(x, tail, a).
 
-تعذّر الإكمال: تم العثور على خطآن.
+could not finish: 2 errors found.
 --- exit: 2 ---

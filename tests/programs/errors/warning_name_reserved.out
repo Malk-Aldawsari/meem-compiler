@@ -1,0 +1,7 @@
+--- stderr ---
+
+[semantic error E0263] line 1:1 - the name 'len' is reserved for a builtin
+   1 | func len(x i64) i64:
+     | ^
+  hint: the call len(...) will always use the builtin; pick another name.
+--- exit: 2 ---

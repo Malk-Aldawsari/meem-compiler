@@ -1,52 +1,52 @@
 --- stderr ---
 
-[خطأ دلالي E0457] سطر 2:10 - الحرفية 300 خارج مدى 'طبيعي8' (من 0 إلى 255)
-   2 | ب بايت = 300
+[semantic error E0457] line 2:10 - the literal 300 is outside the range of 'u8' (0 to 255)
+   2 | b byte = 300
      |          ^
-  تلميح: اختر نوعاً أعرض، أو اكتب قيمة في المدى.
+  hint: pick a wider type, or write a value inside the range.
 
-[خطأ دلالي E0458] سطر 4:8 - '*' بين 'عدد32' و'كسر64': لا نوع يسعهما
-   4 | اطبع(ن * 2.5)
-     |        ^
-  تلميح: حوّل أحدهما صراحةً: كسر64(...) أو عدد32(...)
+[semantic error E0458] line 4:9 - '*' between 'i32' and 'f64': no type holds them both
+   4 | print(n * 2.5)
+     |         ^
+  hint: convert one of them explicitly: f64(...) or i32(...)
 
-[خطأ دلالي E0458] سطر 7:8 - '<' بين 'طبيعي64' و'عدد64': لا نوع يسعهما
-   7 | اطبع(ط < ك)
-     |        ^
-  تلميح: حوّل أحدهما صراحةً: عدد64(...) أو طبيعي64(...)
+[semantic error E0458] line 7:9 - '<' between 'u64' and 'i64': no type holds them both
+   7 | print(t < k)
+     |         ^
+  hint: convert one of them explicitly: i64(...) or u64(...)
 
-[خطأ دلالي E0459] سطر 8:11 - 'عدد64' لا يُسند إلى 'عدد32' ضمناً: قد لا تتسع القيمة
-   8 | ص عدد32 = ك
-     |           ^
-  تلميح: التضييق صريح ويُفحص مداه: عدد32(القيمة)
+[semantic error E0459] line 8:9 - 'i64' is not assigned to 'i32' implicitly: the value may not fit
+   8 | y i32 = k
+     |         ^
+  hint: narrowing is explicit and its range is checked: i32(value)
 
-[خطأ دلالي E0461] سطر 9:6 - '-' على 'طبيعي64': لا سالب في الطبيعي
-   9 | اطبع(-ط)
-     |      ^
-  تلميح: حوّله إلى نوع بإشارة أولاً: عدد64(س)
+[semantic error E0461] line 9:7 - '-' on 'u64': an unsigned type has no negative
+   9 | print(-t)
+     |       ^
+  hint: convert it to a signed type first: i64(x)
 
-[خطأ دلالي E0460] سطر 10:6 - 'عدد32' على كسر يحتاج تقريباً: رياضيات.بتر أو ارضيه أو سقف أو قرب
-  10 | اطبع(عدد32(2.5))
-     |      ^~~~~
-  تلميح: بتر(س) نحو الصفر كما كان عدد(س)، ثم عدد32(...) إن لزم الحجم
+[semantic error E0460] line 10:7 - 'i32' on a fraction needs a rounding: math.trunc, floor, ceil or round
+  10 | print(i32(2.5))
+     |       ^~~
+  hint: trunc(x) rounds toward zero, and then i32(...) if the width is needed
 
-[خطأ دلالي E0457] سطر 11:11 - الحرفية 1e+39 خارج مدى 'كسر32' (من -3.4028235e38 إلى 3.4028235e38)
-  11 | ف كسر32 = 1e39
-     |           ^
-  تلميح: اختر كسر64، أو اكتب قيمة في المدى.
+[semantic error E0457] line 11:9 - the literal 1e+39 is outside the range of 'f32' (-3.4028235e38 to 3.4028235e38)
+  11 | f f32 = 1e39
+     |         ^
+  hint: pick f64, or write a value inside the range.
 
-[خطأ دلالي E0465] سطر 12:8 - لا دالة 'غير_موجودة' تُستدعى بالنقطة على قيمة من النوع 'عدد64'
-  12 | اطبع(ك.غير_موجودة())
-     |        ^~~~~~~~~~
-  تلميح: الاستدعاء بالنقطة س.ف(...) هو ف(س, ...): عرّف الدالة أو استوردها.
+[semantic error E0465] line 12:9 - no function 'not_present' is called with a dot on a value of type 'i64'
+  12 | print(k.not_present())
+     |         ^~~~~~~~~~~
+  hint: a dot call x.f(...) is f(x, ...): define the function or import it.
 
-[خطأ دلالي E0252] سطر 15:19 - نوع القيمة المسندة 'قائمة[عدد64]' لا يطابق النوع المحدد 'قائمة[كسر64]'
-  15 | قك قائمة[كسر64] = [كبير]
-     |                   ^
+[semantic error E0252] line 15:16 - the type of the assigned value 'list[i64]' does not match the declared type 'list[f64]'
+  15 | qk list[f64] = [big]
+     |                ^
 
-[خطأ دلالي E0252] سطر 16:23 - نوع القيمة المسندة 'قاموس[نص, عدد64]' لا يطابق النوع المحدد 'قاموس[نص, كسر64]'
-  16 | دك قاموس[نص, كسر64] = {"ا": كبير}
-     |                       ^
+[semantic error E0252] line 16:20 - the type of the assigned value 'map[str, i64]' does not match the declared type 'map[str, f64]'
+  16 | dk map[str, f64] = {"ا": big}
+     |                    ^
 
-تعذّر الإكمال: تم العثور على 10 أخطاء.
+could not finish: 10 errors found.
 --- exit: 2 ---

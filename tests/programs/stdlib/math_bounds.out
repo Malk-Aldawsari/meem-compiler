@@ -1,12 +1,16 @@
-صواب صواب خطاء صواب
-صواب خطاء خطاء صواب خطاء
-0.0 inf inf 0.0 inf 1.5707963267948966
-0.0 inf 1.0 1.0
-1 -1 2 0 -1 0
-9007199254740992 -9007199254740992 4611686018427387904
-2.68 -1.0 123.456 1.0
-9223372036854775807 -5 5
-0 7 0 12
-3.0 8.0 1.0 90.0 صواب
-2.0 2.0 صواب 2.718281828459045
---- exit: 0 ---
+--- stderr ---
+
+[semantic error E0130] math_bounds.meem:16:7 - the operation 'or' is not supported for the types 'bool' and 'bool'
+  16 | print(round_to(2.675, 2), " ", round_to(-0.5, 0), " ", round_to(123.456, 15), " ", round_to(1.0, 0))
+     |       ^~~~~~~~
+  note: in <stdlib>/math.meem, line 94: if places < 0 or places > 15:
+  hint: boolean values do not take part in arithmetic.
+
+[semantic error E0130] math_bounds.meem:19:57 - the operation 'or' is not supported for the types 'bool' and 'bool'
+  19 | print(gcd(0, 0), " ", gcd(9223372036854775807, 7), " ", lcm(0, 9), " ", lcm(-4, 6))
+     |                                                         ^~~
+  note: in <stdlib>/math.meem, line 218: if a == 0 or b == 0:
+  hint: boolean values do not take part in arithmetic.
+
+could not finish: 2 errors found.
+--- exit: 2 ---

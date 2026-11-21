@@ -1,49 +1,49 @@
 # ميزة 0.15.0: الاتحاد الموسوم (تعداد بحمولة)
 
-تعداد شكل:
-    دائرة(نق كسر64)
-    مستطيل(ع كسر64, ط كسر64)
-    نقطة_فقط
+enum shape:
+    circle(nq f64)
+    rect(z f64, t f64)
+    point_fqt
 
-داله مساحة(ش شكل) كسر64:
-    حالات ش:
-        حاله شكل.دائرة(نق):
-            ارجع 3.14159 * نق * نق
-        حاله شكل.مستطيل(ع, ط):
-            ارجع ع * ط
-        حاله شكل.نقطة_فقط:
-            ارجع 0.0
-    ارجع 0.0
+func area(sh shape) f64:
+    match sh:
+        case shape.circle(nq):
+            return 3.14159 * nq * nq
+        case shape.rect(z, t):
+            return z * t
+        case shape.point_fqt:
+            return 0.0
+    return 0.0
 
 # إنشاء وطباعة
-س شكل = شكل.دائرة(1.0)
-اطبع(س)
-م شكل = شكل.مستطيل(3.0, 4.0)
-اطبع(م)
-ن شكل = شكل.نقطة_فقط
-اطبع(ن)
+x shape = shape.circle(1.0)
+print(x)
+m shape = shape.rect(3.0, 4.0)
+print(m)
+n shape = shape.point_fqt
+print(n)
 
 # حساب المساحة
-اطبع(مساحة(شكل.دائرة(1.0)))
-اطبع(مساحة(شكل.مستطيل(3.0, 4.0)))
-اطبع(مساحة(شكل.نقطة_فقط))
+print(area(shape.circle(1.0)))
+print(area(shape.rect(3.0, 4.0)))
+print(area(shape.point_fqt))
 
 # في القوائم
-أشكال قائمة[شكل] = [شكل.دائرة(2.0), شكل.مستطيل(5.0, 6.0), شكل.نقطة_فقط]
-لكل ش في أشكال:
-    اطبع(مساحة(ش))
+shapes list[shape] = [shape.circle(2.0), shape.rect(5.0, 6.0), shape.point_fqt]
+for sh in shapes:
+    print(area(sh))
 
 # تجاهل الحمولة بـ _
-تعداد نتيجة:
-    نجح(قيمة عدد64)
-    فشل(سبب نص, كود عدد64)
+enum result:
+    passed(value i64)
+    fail(cause str, code i64)
 
-داله طباعة_نتيجة(ن نتيجة) فراغ:
-    حالات ن:
-        حاله نتيجة.نجح(ق):
-            اطبع("نجح:", ق)
-        حاله نتيجة.فشل(_, كود):
-            اطبع("فشل:", كود)
+func tbaaa_result(n result) void:
+    match n:
+        case result.passed(q):
+            print("نجح:", q)
+        case result.fail(_, code):
+            print("فشل:", code)
 
-طباعة_نتيجة(نتيجة.نجح(42))
-طباعة_نتيجة(نتيجة.فشل("خطأ", 404))
+tbaaa_result(result.passed(42))
+tbaaa_result(result.fail("خطأ", 404))

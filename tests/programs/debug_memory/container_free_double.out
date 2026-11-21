@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0350] سطر 4:1 - تحرير مزدوج: الحاوية حُرّرت من قبل (عبر اسم آخر يحملها)
-  حرر(ب)
+[runtime error E0350] line 4:1 - a double free: the container was already freed (under another name holding it)
+  free(b)
 --- exit: 3 ---

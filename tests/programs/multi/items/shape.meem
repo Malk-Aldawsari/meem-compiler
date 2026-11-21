@@ -1,6 +1,6 @@
-هيكل نقطة:
-    س كسر64
-داله وصف() نص:
-    ارجع "شكل المواد"
-داله اصنع() نقطة:
-    ارجع نقطة(2.5)
+struct point:
+    x f64
+func describe() str:
+    return "شكل المواد"
+func make() point:
+    return point(2.5)

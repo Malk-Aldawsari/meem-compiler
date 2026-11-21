@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0401] سطر 4:7 - استعمال شريحة بعد تحرير كتلتها: أُنشئت الكتلة في السطر 1 وحُرّرت في السطر 3
-  اطبع(ش[0])
+[runtime error E0401] line 4:9 - using a slice after its block was freed: the block was made on line 1 and freed on line 3
+  print(sh[0])
 --- exit: 3 ---

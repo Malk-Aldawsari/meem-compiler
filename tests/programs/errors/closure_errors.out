@@ -1,24 +1,24 @@
 --- stderr ---
 
-[خطأ نحوي E0030] سطر 1:1 - متوقع استدعاء أو إسناد بعد 'خاتمه'
-   1 | خاتمه
-     | ^~~~~
-  تلميح: الصيغة:  خاتمه حرر(م)   أو   خاتمه س = 0   أو   خاتمه ف() والا خ:  أو   خاتمه ف() والا _   أو   خاتمه جرّب ف()
+[syntax error E0030] line 1:1 - expected a call or an assignment after 'closure'
+   1 | closure
+     | ^~~~~~~
+  hint: the form is:  closure free(p)   or   closure x = 0   or   closure f() iferr e:   or   closure f() iferr _   or   closure try f()
 
-[خطأ نحوي E0022] سطر 2:1 - بعد 'خاتمه' جملة بسيطة واحدة: استدعاء دالة أو إسناد
-   2 | خاتمه ارجع
-     | ^~~~~
-  تلميح: الصيغة:  خاتمه حرر(م)   أو   خاتمه س = 0   أو   خاتمه ف() والا خ:  أو   خاتمه ف() والا _   أو   خاتمه جرّب ف()
+[syntax error E0022] line 2:1 - after 'closure' comes one simple statement: a function call or an assignment
+   2 | closure return
+     | ^~~~~~~
+  hint: the form is:  closure free(p)   or   closure x = 0   or   closure f() iferr e:   or   closure f() iferr _   or   closure try f()
 
-[خطأ نحوي E0022] سطر 3:1 - بعد 'خاتمه' جملة بسيطة واحدة: استدعاء دالة أو إسناد
-   3 | خاتمه خاتمه اطبع(1)
-     | ^~~~~
-  تلميح: الصيغة:  خاتمه حرر(م)   أو   خاتمه س = 0   أو   خاتمه ف() والا خ:  أو   خاتمه ف() والا _   أو   خاتمه جرّب ف()
+[syntax error E0022] line 3:1 - after 'closure' comes one simple statement: a function call or an assignment
+   3 | closure closure print(1)
+     | ^~~~~~~
+  hint: the form is:  closure free(p)   or   closure x = 0   or   closure f() iferr e:   or   closure f() iferr _   or   closure try f()
 
-[خطأ نحوي E0022] سطر 4:1 - بعد 'خاتمه' جملة بسيطة واحدة: استدعاء دالة أو إسناد
-   4 | خاتمه اذا صواب:
-     | ^~~~~
-  تلميح: الصيغة:  خاتمه حرر(م)   أو   خاتمه س = 0   أو   خاتمه ف() والا خ:  أو   خاتمه ف() والا _   أو   خاتمه جرّب ف()
+[syntax error E0022] line 4:1 - after 'closure' comes one simple statement: a function call or an assignment
+   4 | closure if true:
+     | ^~~~~~~
+  hint: the form is:  closure free(p)   or   closure x = 0   or   closure f() iferr e:   or   closure f() iferr _   or   closure try f()
 
-تعذّر الإكمال: تم العثور على 4 أخطاء.
+could not finish: 4 errors found.
 --- exit: 2 ---

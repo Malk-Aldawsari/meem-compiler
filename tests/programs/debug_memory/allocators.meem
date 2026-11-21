@@ -1,11 +1,11 @@
 # مع --debug-mem: الافتراضي كاشف حول النظام. ما لم يُحرَّر منه معلومة، وما لم يُحرَّر من النظام صراحة إنذار
-داله من(م مخصص) مؤشر[عدد64]:
-    ارجع جديد(1, م)
+func mn(m allocator) pointer[i64]:
+    return new(1, m)
 
-افتراضي = من(الافتراضي)
-نظام = من(النظام)
-مؤقت = من(الافتراضي)
-حرر(مؤقت, الافتراضي)
-ساحه = ساحة(الافتراضي)
-خلية = جديد(3, ساحه)
-اطبع(محتوى(افتراضي) + محتوى(نظام) + محتوى(خلية))
+default = mn(default)
+os = mn(system)
+monotonic = mn(default)
+free(monotonic, default)
+arena = arena(default)
+cell = new(3, arena)
+print(deref(default) + deref(os) + deref(cell))

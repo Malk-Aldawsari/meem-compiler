@@ -1,24 +1,24 @@
 --- stderr ---
 
-[خطأ دلالي E0480] سطر 1:10 - عرض التعداد 'ا' نوع صحيح بحجمه لا 'كسر64'
-   1 | تعداد ا: كسر64
-     |          ^~~~~
-  تلميح: العرض: عدد8 عدد16 عدد32 عدد64 طبيعي8 طبيعي16 طبيعي32 طبيعي64 (أو بايت):  تعداد لون: طبيعي8
+[semantic error E0480] line 1:9 - the width of the enum 'a' is an integer type with its size, not 'f64'
+   1 | enum a: f64
+     |         ^~~
+  hint: the width: i8 i16 i32 i64 u8 u16 u32 u64 (or byte):  enum Color: u8
 
-[خطأ دلالي E0481] سطر 4:5 - قيمة العضو 'س' (300) خارج مدى 'طبيعي8' (من 0 إلى 255)
-   4 |     س = 300
+[semantic error E0481] line 4:5 - the value of the member 'x' (300) is outside the range of 'u8' (0 to 255)
+   4 |     x = 300
      |     ^
-  تلميح: وسّع عرض التعداد (تعداد الاسم: عدد64) أو صغّر القيمة.
+  hint: widen the enum (enum Name: i64) or make the value smaller.
 
-[خطأ دلالي E0482] سطر 7:5 - القيمة 1 مكررة في التعداد 'ج': العضوان 'س' و'ص'
-   7 |     ص = 1
+[semantic error E0482] line 7:5 - the value 1 is repeated in the enum 'c': the members 'x' and 'y'
+   7 |     y = 1
      |     ^
-  تلميح: لكل عضو قيمة مختلفة؛ والعضو بلا قيمة يأخذ قيمة السابق + 1.
+  hint: every member has a different value; a member with no value takes the previous one's value + 1.
 
-[خطأ دلالي E0481] سطر 10:5 - قيمة العضو 'ص' (256) خارج مدى 'طبيعي8' (من 0 إلى 255)
-  10 |     ص
+[semantic error E0481] line 10:5 - the value of the member 'y' (256) is outside the range of 'u8' (0 to 255)
+  10 |     y
      |     ^
-  تلميح: وسّع عرض التعداد (تعداد الاسم: عدد64) أو صغّر القيمة.
+  hint: widen the enum (enum Name: i64) or make the value smaller.
 
-تعذّر الإكمال: تم العثور على 4 أخطاء.
+could not finish: 4 errors found.
 --- exit: 2 ---

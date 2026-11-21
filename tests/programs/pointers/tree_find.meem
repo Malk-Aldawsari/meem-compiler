@@ -1,77 +1,77 @@
 # شجرة بحث ثنائية بمؤشرات: إدراج، بحث، مرور مرتّب، ارتفاع، أصغر وأكبر، تحرير بترتيب لاحق
-هيكل عقدة:
-    مفتاح عدد64
-    يسار مؤشر[عقدة] = لاشيء
-    يمين مؤشر[عقدة] = لاشيء
+struct node:
+    key i64
+    left pointer[node] = nil
+    right pointer[node] = nil
 
-داله ادرج(جذر مؤشر[عقدة], مفتاح عدد64) مؤشر[عقدة]:
-    اذا جذر == لاشيء:
-        ارجع جديد(عقدة(مفتاح))
-    اذا مفتاح < جذر.مفتاح:
-        جذر.يسار = ادرج(جذر.يسار, مفتاح)
-    غير ذلك اذا مفتاح > جذر.مفتاح:
-        جذر.يمين = ادرج(جذر.يمين, مفتاح)
-    ارجع جذر
-داله يحوي(جذر مؤشر[عقدة], مفتاح عدد64) منطقي:
-    حالي = جذر
-    طالما حالي != لاشيء:
-        اذا مفتاح == حالي.مفتاح:
-            ارجع صواب
-        اذا مفتاح < حالي.مفتاح:
-            حالي = حالي.يسار
-        غير ذلك:
-            حالي = حالي.يمين
-    ارجع خطاء
-داله مرتب(جذر مؤشر[عقدة], ناتج قائمة[عدد64]) فراغ:
-    اذا جذر == لاشيء:
-        ارجع
-    مرتب(جذر.يسار, ناتج)
-    اضف(ناتج, جذر.مفتاح)
-    مرتب(جذر.يمين, ناتج)
-داله ارتفاع(جذر مؤشر[عقدة]) عدد64:
-    اذا جذر == لاشيء:
-        ارجع 0
-    ي = ارتفاع(جذر.يسار)
-    م = ارتفاع(جذر.يمين)
-    اذا ي > م:
-        ارجع ي + 1
-    ارجع م + 1
-داله اصغر(جذر مؤشر[عقدة]) عدد64:
-    حالي = جذر
-    طالما حالي.يسار != لاشيء:
-        حالي = حالي.يسار
-    ارجع حالي.مفتاح
-داله اكبر(جذر مؤشر[عقدة]) عدد64:
-    حالي = جذر
-    طالما حالي.يمين != لاشيء:
-        حالي = حالي.يمين
-    ارجع حالي.مفتاح
-داله حرر_الشجرة(جذر مؤشر[عقدة]) عدد64:
-    اذا جذر == لاشيء:
-        ارجع 0
-    عدد_المحرر = حرر_الشجرة(جذر.يسار) + حرر_الشجرة(جذر.يمين)
-    حرر(جذر)
-    ارجع عدد_المحرر + 1
+func insert(sqrt pointer[node], key i64) pointer[node]:
+    if sqrt == nil:
+        return new(node(key))
+    if key < sqrt.key:
+        sqrt.left = insert(sqrt.left, key)
+    elif key > sqrt.key:
+        sqrt.right = insert(sqrt.right, key)
+    return sqrt
+func contains(sqrt pointer[node], key i64) bool:
+    current = sqrt
+    while current != nil:
+        if key == current.key:
+            return true
+        if key < current.key:
+            current = current.left
+        else:
+            current = current.right
+    return false
+func sorted(sqrt pointer[node], result list[i64]) void:
+    if sqrt == nil:
+        return
+    sorted(sqrt.left, result)
+    append(result, sqrt.key)
+    sorted(sqrt.right, result)
+func height(sqrt pointer[node]) i64:
+    if sqrt == nil:
+        return 0
+    i = height(sqrt.left)
+    m = height(sqrt.right)
+    if i > m:
+        return i + 1
+    return m + 1
+func min(sqrt pointer[node]) i64:
+    current = sqrt
+    while current.left != nil:
+        current = current.left
+    return current.key
+func max(sqrt pointer[node]) i64:
+    current = sqrt
+    while current.right != nil:
+        current = current.right
+    return current.key
+func release_tree(sqrt pointer[node]) i64:
+    if sqrt == nil:
+        return 0
+    count_freed = release_tree(sqrt.left) + release_tree(sqrt.right)
+    free(sqrt)
+    return count_freed + 1
 
-جذر مؤشر[عقدة] = لاشيء
-لكل م في [50, 30, 70, 20, 40, 60, 80, 30, 65, 10]:
-    جذر = ادرج(جذر, م)
-ترتيب قائمة[عدد64] = []
-مرتب(جذر, ترتيب)
-اطبع(ترتيب)
-اطبع(يحوي(جذر, 65), " ", يحوي(جذر, 66), " ", ارتفاع(جذر), " ", اصغر(جذر), " ", اكبر(جذر))
-اطبع(جذر.مفتاح, " ", جذر.يسار.مفتاح, " ", جذر.يمين.يسار.يمين.مفتاح, " ", جذر.يسار.يسار.يسار.يسار == لاشيء)
+sqrt pointer[node] = nil
+for m in [50, 30, 70, 20, 40, 60, 80, 30, 65, 10]:
+    sqrt = insert(sqrt, m)
+order list[i64] = []
+sorted(sqrt, order)
+print(order)
+print(contains(sqrt, 65), " ", contains(sqrt, 66), " ", height(sqrt), " ", min(sqrt), " ", max(sqrt))
+print(sqrt.key, " ", sqrt.left.key, " ", sqrt.right.left.right.key, " ", sqrt.left.left.left.left == nil)
 # شجرة أكبر: ألف مفتاح بترتيب شبه عشوائي
-كبيرة مؤشر[عقدة] = لاشيء
-س = 7
-لكل ع في مدى(1000):
-    س = (س * 31 + 17) % 1009
-    كبيرة = ادرج(كبيرة, س)
-كل قائمة[عدد64] = []
-مرتب(كبيرة, كل)
-سليم = صواب
-لكل ف في مدى(1, طول(كل)):
-    اذا كل[ف - 1] >= كل[ف]:
-        سليم = خطاء
-اطبع(طول(كل), " ", سليم, " ", اصغر(كبيرة), " ", اكبر(كبيرة))
-اطبع(حرر_الشجرة(جذر), " ", حرر_الشجرة(كبيرة) == طول(كل))
+big pointer[node] = nil
+x = 7
+for z in range(1000):
+    x = (x * 31 + 17) % 1009
+    big = insert(big, x)
+all list[i64] = []
+sorted(big, all)
+sound = true
+for f in range(1, len(all)):
+    if all[f - 1] >= all[f]:
+        sound = false
+print(len(all), " ", sound, " ", min(big), " ", max(big))
+print(release_tree(sqrt), " ", release_tree(big) == len(all))

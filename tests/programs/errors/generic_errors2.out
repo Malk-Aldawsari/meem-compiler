@@ -1,19 +1,19 @@
 --- stderr ---
 
-[خطأ دلالي E0507] سطر 10:12 - الهيكل 'زوج' يأخذ معاملي نوع (ا، ب) لكن مُرّر 1
-  10 | م = زوج[نص]("س", 1)
-     |            ^~~
-  تلميح: اكتبه بمعاملاته: زوج[ا, ب]
+[semantic error E0507] line 10:14 - the the struct 'pair' takes 2 type parameters (a, b), got 1
+  10 | m = pair[str]("س", 1)
+     |              ^~~~
+  hint: write it with its parameters: pair[a, b]
 
-[خطأ دلالي E0506] سطر 13:5 - تعذّر استنتاج معامل النوع 'ن' في 'صندوق'
-  13 | ص = صندوق([])
-     |     ^~~~~
-  تلميح: القيم الممرَّرة لا تحدده (القائمة الفارغة مثلاً). اكتب الأنواع صراحةً:  صندوق[ن](...)
+[semantic error E0506] line 13:5 - could not infer the type parameter 'n' in 'box'
+  13 | y = box([])
+     |     ^~~
+  hint: the values passed do not settle it (an empty list, say). Write the types explicitly: box[n](...)
 
-[خطأ دلالي E0507] سطر 16:26 - الهيكل 'زوج' يأخذ معاملي نوع (ا، ب) لكن مُرّر 3
-  16 | ك = زوج[نص, عدد64, منطقي]("س", 1)
-     |                          ^~~
-  تلميح: اكتبه بمعاملاته: زوج[ا, ب]
+[semantic error E0507] line 16:25 - the the struct 'pair' takes 2 type parameters (a, b), got 3
+  16 | k = pair[str, i64, bool]("س", 1)
+     |                         ^~~~
+  hint: write it with its parameters: pair[a, b]
 
-تعذّر الإكمال: تم العثور على 3 أخطاء.
+could not finish: 3 errors found.
 --- exit: 2 ---

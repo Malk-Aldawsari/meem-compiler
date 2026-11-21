@@ -1,7 +1,7 @@
 أُغلق
 --- stderr ---
-[خطأ تشغيل E0494] <stdlib>/ملفات.م:179:9 - ملفات: الملف استُعمل بعد إغلاقه
-          خطا_قاتل("ملفات: الملف استُعمل بعد إغلاقه")
-  موضع الاستدعاء في برنامجك: ملف_بعد_اغلاقه.م:7:7
-  ملفات.اغلق(ب)
+[runtime error E0494] <stdlib>/fs.meem:198:9 - fs: the file was used after it was closed
+          panic("fs: the file was used after it was closed")
+  the call's place in your program: file_after_closing_it.meem:7:4
+  fs.close(b)
 --- exit: 3 ---

@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ لفظي E0005] سطر 4:14 - العامل '..' أُلغي من اللغة: استخدم "+" بين نصين، أو الفاصلة داخل اطبع
-   4 | س = "العدد " .. ع
+[lexical error E0005] line 4:14 - the '..' operator was removed from the language: use "+" between two strings, or a comma inside print
+   4 | x = "العدد " .. z
      |              ^~
-  تلميح: "العدد " + نص(5)   أو   اطبع("العدد ", 5)
+  hint: "the number " + str(5) or print("the number ", 5)
 --- exit: 2 ---

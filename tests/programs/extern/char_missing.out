@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ توليد الكود E0416] سطر 3:1 - الرمز 'no_such_function_xyz' غير موجود في المكتبة 'm' ولا في مكتبة C (تصريح الدالة الخارجية 'غريبة')
-   3 | خارجي "m" داله غريبة(س كسر64) كسر64 باسم "no_such_function_xyz"
-     | ^~~~~
-  تلميح: تأكد من اسم الدالة في C بعد 'باسم'، ومن اسم المكتبة بعد 'خارجي'.
+[codegen error E0416] line 3:1 - the symbol 'no_such_function_xyz' is not in the library 'm' and not in the C library (the extern declaration of 'odd')
+   3 | extern "m" func odd(x f64) f64 as "no_such_function_xyz"
+     | ^~~~~~
+  hint: check the C function's name after 'as', and the library's name after 'extern'.
 --- exit: 2 ---

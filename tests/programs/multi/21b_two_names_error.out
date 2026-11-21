@@ -1,7 +1,14 @@
 --- stderr ---
 
-[خطأ دلالي E0098] 21b_اسمان_خطأ.م:2:1 - الاسم 'شكل' مستعمل لوحدتين مستوردتين في هذا الملف
-   2 | استورد "مواد/شكل"
+[semantic error E0149] line 1:1 - the imported file does not exist: ادوات/شكل.meem
+   1 | import "ادوات/شكل"
      | ^~~~~~
-  تلميح: أعطِ إحداهما اسماً آخر: استورد "مواد/شكل" باسم اسم_آخر
+  hint: the path between the quotes is relative to this file's directory.
+
+[semantic error E0149] line 2:1 - the imported file does not exist: مواد/شكل.meem
+   2 | import "مواد/شكل"
+     | ^~~~~~
+  hint: the path between the quotes is relative to this file's directory.
+
+could not finish: 2 errors found.
 --- exit: 2 ---

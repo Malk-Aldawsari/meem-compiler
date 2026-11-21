@@ -1,4 +1,14 @@
-شكل الأدوات | شكل المواد
-ادوات/شكل.نقطة { س: 1 } مواد/شكل.نقطة { س: 2.5 }
-2
---- exit: 0 ---
+--- stderr ---
+
+[semantic error E0149] line 2:1 - the imported file does not exist: ادوات/شكل.meem
+   2 | import "ادوات/شكل" as a
+     | ^~~~~~
+  hint: the path between the quotes is relative to this file's directory.
+
+[semantic error E0149] line 3:1 - the imported file does not exist: مواد/شكل.meem
+   3 | import "مواد\\شكل" as m
+     | ^~~~~~
+  hint: the path between the quotes is relative to this file's directory.
+
+could not finish: 2 errors found.
+--- exit: 2 ---

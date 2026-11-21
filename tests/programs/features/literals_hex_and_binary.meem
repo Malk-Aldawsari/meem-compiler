@@ -1,6 +1,6 @@
-لون طبيعي32 = 0xFF8800
-اطبع(0xFF, " ", 0b1010, " ", لون, " ", 0xff & 0x0F, " ", -0x10)
-ك طبيعي64 = 0xFFFFFFFFFFFFFFFF
-اطبع(ك)
-ب بايت = 0b11111111
-اطبع(ب)
+color u32 = 0xFF8800
+print(0xFF, " ", 0b1010, " ", color, " ", 0xff & 0x0F, " ", -0x10)
+k u64 = 0xFFFFFFFFFFFFFFFF
+print(k)
+b byte = 0b11111111
+print(b)

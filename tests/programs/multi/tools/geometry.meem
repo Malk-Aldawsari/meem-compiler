@@ -1,12 +1,12 @@
 # وحدة في مجلد فرعي؛ تستورد جارتها بمسار مقتبس نسبي لمجلدها هي
-استورد "قياس"
+import "قياس"
 
-هيكل مستطيل:
-    عرض عدد64
-    ارتفاع عدد64
+struct rect:
+    width i64
+    height i64
 
-داله مساحة(م مستطيل) عدد64:
-    ارجع ضرب(م.عرض, م.ارتفاع)
+func area(m rect) i64:
+    return mul(m.width, m.height)
 
-داله محيط(م مستطيل) عدد64:
-    ارجع ضعف(م.عرض + م.ارتفاع)
+func perimeter(m rect) i64:
+    return twice(m.width + m.height)

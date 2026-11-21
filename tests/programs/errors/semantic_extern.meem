@@ -1,28 +1,28 @@
-هيكل نقطة:
-    س عدد64
-خارجي داله ا(ق قائمة[عدد64]) عدد64 باسم "abs"
-خارجي داله ب(ن نقطة) عدد64 باسم "abs"
-خارجي داله ج(م مؤشر[عدد64]) عدد64 باسم "abs"
-خارجي داله د(س فراغ) عدد64 باسم "abs"
-خارجي داله ه(س نص_مملوك) عدد64 باسم "abs"
-خارجي داله ط(س عدد64) نص_او_لاشيء باسم "abs"
-خارجي داله ز(س عدد64, س عدد64) عدد64 باسم "abs"
-خارجي داله مطلق(س عدد32) عدد32 باسم "abs"
-خارجي داله مطلق(س عدد32) عدد32 باسم "abs"
-خارجي "m" داله جذر(س كسر64) كسر64 باسم "sqrt"
-اطبع(مطلق())
-اطبع(مطلق(1, 2))
-اطبع(مطلق("نص"))
-اطبع(مطلق(1.5))
-اطبع(جذر("4"))
-س نص = مطلق(1)
-اطبع(مطلق(س = 1))
-داله داخل() عدد64:
-    خارجي داله محلية(س عدد64) عدد64 باسم "abs"
-    ارجع 1
-اطبع(داخل())
-م مؤشر_خام = 5
-م2 مؤشر_خام = لاشيء
-اطبع(محتوى(م2))
-اطبع(م2 + 1, م2 < م2, "" + م2)
-حرر(م2)
+struct point:
+    x i64
+extern func a(q list[i64]) i64 as "abs"
+extern func b(n point) i64 as "abs"
+extern func c(m pointer[i64]) i64 as "abs"
+extern func d(x void) i64 as "abs"
+extern func h(x owned_str) i64 as "abs"
+extern func t(x i64) text_aw_lashya as "abs"
+extern func zz(x i64, x i64) i64 as "abs"
+extern func abs(x i32) i32 as "abs"
+extern func abs(x i32) i32 as "abs"
+extern "m" func sqrt(x f64) f64 as "sqrt"
+print(abs())
+print(abs(1, 2))
+print(abs("نص"))
+print(abs(1.5))
+print(sqrt("4"))
+x str = abs(1)
+print(abs(x = 1))
+func inside() i64:
+    extern func local(x i64) i64 as "abs"
+    return 1
+print(inside())
+m raw_pointer = 5
+m2 raw_pointer = nil
+print(deref(m2))
+print(m2 + 1, m2 < m2, "" + m2)
+free(m2)

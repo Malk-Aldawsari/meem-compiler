@@ -1,7 +1,7 @@
-هيكل نقطة:
-    س عدد64
-    ص عدد64
-داله اصل() نقطة:
-    ارجع نقطة(0, 0)
-داله مجموع(ن نقطة) عدد64:
-    ارجع ن.س + ن.ص
+struct point:
+    x i64
+    y i64
+func parent() point:
+    return point(0, 0)
+func total(n point) i64:
+    return n.x + n.y

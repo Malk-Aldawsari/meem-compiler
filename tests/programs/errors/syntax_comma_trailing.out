@@ -1,34 +1,34 @@
 --- stderr ---
 
-[خطأ نحوي E0386] سطر 1:9 - فاصلة زائدة في وسائط 'اطبع': لا توجد قيمة بعدها
-   1 | اطبع("أ", )
-     |         ^
-  تلميح: احذف الفاصلة الزائدة، أو أضف القيمة الناقصة. مثال: اطبع(قيمة, قيمة)
+[syntax error E0386] line 1:10 - an extra comma in the arguments of 'print': there is no value after it
+   1 | print("أ", )
+     |          ^
+  hint: remove the extra comma, or add the missing value. For example: print(value, value)
 
-[خطأ نحوي E0386] سطر 2:9 - فاصلة زائدة في وسائط 'اطبع': لا توجد قيمة بعدها
-   2 | اطبع("أ",, "ب")
-     |         ^
-  تلميح: احذف الفاصلة الزائدة، أو أضف القيمة الناقصة. مثال: اطبع(قيمة, قيمة)
+[syntax error E0386] line 2:10 - an extra comma in the arguments of 'print': there is no value after it
+   2 | print("أ",, "ب")
+     |          ^
+  hint: remove the extra comma, or add the missing value. For example: print(value, value)
 
-[خطأ نحوي E0387] سطر 3:6 - فاصلة زائدة في وسائط 'اطبع': لا توجد قيمة قبلها
-   3 | اطبع(, "أ")
-     |      ^
-  تلميح: احذف الفاصلة الزائدة، أو أضف القيمة الناقصة. مثال: اطبع(قيمة, قيمة)
+[syntax error E0387] line 3:7 - an extra comma in the arguments of 'print': there is no value before it
+   3 | print(, "أ")
+     |       ^
+  hint: remove the extra comma, or add the missing value. For example: print(value, value)
 
-[خطأ نحوي E0035] سطر 4:10 - متوقع ')' لكن وُجد النص "ب"
-   4 | اطبع("أ" "ب")
-     |          ^~~
-  تلميح: هل نسيت إغلاق قوس استدعاء 'اطبع' أو الفاصلة ',' بين الوسائط؟
+[syntax error E0035] line 4:11 - expected ')' but found the text "ب"
+   4 | print("أ" "ب")
+     |           ^~~
+  hint: did you forget to close the call bracket of 'print', or a comma ',' between the arguments?
 
-[خطأ نحوي E0386] سطر 5:17 - فاصلة زائدة في وسائط 'اقرأ': لا توجد قيمة بعدها
-   5 | س = اقرأ("رسالة", )
-     |                 ^
-  تلميح: احذف الفاصلة الزائدة، أو أضف القيمة الناقصة. مثال: اقرأ(قيمة, قيمة)
+[syntax error E0386] line 5:22 - an extra comma in the arguments of 'read_line': there is no value after it
+   5 | x = read_line("رسالة", )
+     |                      ^
+  hint: remove the extra comma, or add the missing value. For example: read_line(value, value)
 
-[خطأ نحوي E0386] سطر 8:13 - فاصلة زائدة في وسائط 'جمع': لا توجد قيمة بعدها
-   8 | ص = جمع(1, 2, )
+[syntax error E0386] line 8:13 - an extra comma in the arguments of 'add': there is no value after it
+   8 | y = add(1, 2, )
      |             ^
-  تلميح: احذف الفاصلة الزائدة، أو أضف القيمة الناقصة. مثال: جمع(قيمة, قيمة)
+  hint: remove the extra comma, or add the missing value. For example: add(value, value)
 
-تعذّر الإكمال: تم العثور على 6 أخطاء.
+could not finish: 6 errors found.
 --- exit: 2 ---

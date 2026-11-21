@@ -1,14 +1,14 @@
 # --debug-mem: برنامج يحرر كل ما أنشأه
-هيكل عقدة:
-    قيمة عدد64
-    التالي مؤشر[عقدة] = لاشيء
-راس مؤشر[عقدة] = لاشيء
-لكل ع في مدى(100):
-    راس = جديد(عقدة(ع, راس))
-مجموع = 0
-طالما راس != لاشيء:
-    مجموع += راس.قيمة
-    تال = راس.التالي
-    حرر(راس)
-    راس = تال
-اطبع(مجموع)
+struct node:
+    value i64
+    next pointer[node] = nil
+head pointer[node] = nil
+for z in range(100):
+    head = new(node(z, head))
+total = 0
+while head != nil:
+    total += head.value
+    next2 = head.next
+    free(head)
+    head = next2
+print(total)

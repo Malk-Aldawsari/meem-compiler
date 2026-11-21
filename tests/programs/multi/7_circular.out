@@ -1,7 +1,8 @@
 --- stderr ---
 
-[خطأ دلالي E0390] دائري_ب.م:1:1 - استيراد دائري: دائري_أ ← دائري_ب ← دائري_أ
-   1 | استورد دائري_أ
+[semantic error E0167] line 2:1 - the module 'dayry_a' does not exist
+   2 | import dayry_a
      | ^~~~~~
-  تلميح: وحدتان لا تستورد كلٌّ منهما الأخرى؛ انقل المشترك بينهما إلى وحدة ثالثة تستوردانها.
+  note: it was looked for in: the standard library, dayry_a.meem, libraries/dayry_a.meem
+  hint: check the file's name and that it sits beside this file.
 --- exit: 2 ---

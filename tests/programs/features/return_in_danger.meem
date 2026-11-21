@@ -1,6 +1,6 @@
 # ارجع في كتلة خطر في آخر الدالة إرجاعٌ للدالة: لا تحذير E0266 (منذ 0.11.0)
-خارجي داله طول_سي(ن نص) طبيعي64 باسم "strlen"
-داله غلاف(ن نص) عدد64:
-    خطر:
-        ارجع عدد64(طول_سي(ن))
-اطبع(غلاف("ميم"))
+extern func length_sy(n str) u64 as "strlen"
+func wrapper(n str) i64:
+    danger:
+        return i64(length_sy(n))
+print(wrapper("ميم"))

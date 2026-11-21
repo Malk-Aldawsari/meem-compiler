@@ -1,24 +1,24 @@
 --- stderr ---
 
-[خطأ دلالي E0256] سطر 3:13 - الوسيط الثاني لـ 'جديد' مخصص (من النوع 'مخصص') لا 'عدد64'
-   3 | ب = جديد(1, 5)
-     |             ^
-  تلميح: المخصصات: النظام، الافتراضي، ساحة(الاصل)، كاشف(الاصل)، مخزن_ثابت(شريحة).
+[semantic error E0256] line 3:12 - the second argument to 'new' is an allocator (of type 'allocator'), not 'i64'
+   3 | b = new(1, 5)
+     |            ^
+  hint: the allocators: system, default, arena(parent), tracker(parent), fixed_buffer(slice).
 
-[خطأ دلالي E0256] سطر 4:10 - أصل الساحة مخصص (من النوع 'مخصص') لا 'عدد64'
-   4 | ج = ساحة(5)
-     |          ^
-  تلميح: المخصصات: النظام، الافتراضي، ساحة(الاصل)، كاشف(الاصل)، مخزن_ثابت(شريحة).
+[semantic error E0256] line 4:11 - the arena's parent is an allocator (of type 'allocator'), not 'i64'
+   4 | c = arena(5)
+     |           ^
+  hint: the allocators: system, default, arena(parent), tracker(parent), fixed_buffer(slice).
 
-[خطأ دلالي E0256] سطر 6:8 - الوسيط الثاني لـ 'حرر' مخصص (من النوع 'مخصص') لا 'عدد64'
-   6 | حرر(د, 3)
-     |        ^
-  تلميح: المخصصات: النظام، الافتراضي، ساحة(الاصل)، كاشف(الاصل)، مخزن_ثابت(شريحة).
+[semantic error E0256] line 6:9 - the second argument to 'free' is an allocator (of type 'allocator'), not 'i64'
+   6 | free(d, 3)
+     |         ^
+  hint: the allocators: system, default, arena(parent), tracker(parent), fixed_buffer(slice).
 
-[خطأ دلالي E0124] سطر 11:6 - الدالة 'ف' تتطلب وسيطين لكن لم يُمرَّر أي وسيط
-  11 | اطبع(ف())
-     |      ^
-  تلميح: التعريف: داله ف(ن عدد64، م مخصص) عدد64
+[semantic error E0124] line 11:7 - the function 'f' needs 2 arguments, got none
+  11 | print(f())
+     |       ^
+  hint: the definition: func f(n i64, m allocator) i64
 
-تعذّر الإكمال: تم العثور على 4 أخطاء.
+could not finish: 4 errors found.
 --- exit: 2 ---

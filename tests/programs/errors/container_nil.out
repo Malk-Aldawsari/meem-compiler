@@ -1,14 +1,14 @@
 --- stderr ---
 
-[خطأ دلالي E0437] سطر 3:8 - 'ق' من النوع 'قائمة[عدد64]' لا يكون لاشيء
-   3 | اطبع(ق == لاشيء)
-     |        ^~
-  تلميح: لاشيء للنوع الاختياري وحده (نص؟، عدد؟...) وللمؤشرات. واسم حُرّر بـ حرر لا يُستعمل بعده.
+[semantic error E0437] line 3:9 - 'q' of type 'list[i64]' is never nil
+   3 | print(q == nil)
+     |         ^~
+  hint: nil is only for an optional type (str?, i64?...) and for pointers. And a name freed with free is not used after it.
 
-[خطأ دلالي E0437] سطر 5:7 - 'ن' من النوع 'نص' لا يكون لاشيء
-   5 | اذا ن != لاشيء:
-     |       ^~
-  تلميح: لاشيء للنوع الاختياري وحده (نص؟، عدد؟...) وللمؤشرات. واسم حُرّر بـ حرر لا يُستعمل بعده.
+[semantic error E0437] line 5:6 - 'n' of type 'str' is never nil
+   5 | if n != nil:
+     |      ^~
+  hint: nil is only for an optional type (str?, i64?...) and for pointers. And a name freed with free is not used after it.
 
-تعذّر الإكمال: تم العثور على خطآن.
+could not finish: 2 errors found.
 --- exit: 2 ---

@@ -37,16 +37,14 @@ UPDATE = os.environ.get("UPDATE_GOLDEN") == "1"
 TIMEOUT_SECONDS = 60
 
 # مجلدات برامجها تختبر رسائل الأخطاء والتحذيرات، فلا تُشغَّل مع --strict
-WARNINGS_EXPECTED_DIRS = ("اخطاء", "امان", "دقة", "فحص", "متعدد", "خارجي")
+WARNINGS_EXPECTED_DIRS = ("errors", "safety", "precision", "check", "multi", "extern")
 # برامج ميزات تحذيراتها مقصودة (المسار نسبةً إلى programs/ بلا امتداد)
 WARNINGS_EXPECTED = {
-    "انواع/هياكل_صيغة_قديمة",
-    "مكتبة/رياضيات_حجب",
-    "مؤشرات/جديد_مهملة",
-    "مؤشرات/حجب_المدمجات",
-    "انواع/هياكل_قديمة_في_تصريح",
-    "ميزات/مدمجة_متنوعة",       # دالة مستخدم تحجب دالة مدمجة
-    "انواع/غموض_الفهرس",         # الصيغة القديمة لتعريف المصفوفة ما زالت تعمل
+    "stdlib/math_shadow",
+    "pointers/new_dropped",
+    "pointers/shadow_builtins",
+    "features/builtin_various",       # دالة مستخدم تحجب دالة مدمجة
+    "types/ambiguity_index",         # الصيغة القديمة لتعريف المصفوفة ما زالت تعمل
 }
 
 
@@ -78,7 +76,7 @@ def build_and_run(path, extra_args, stdin_data):
     env = EXTERNAL_ENV if EXTERNAL_COMMAND else dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
     cwd = tempfile.gettempdir() if EXTERNAL_COMMAND else PROJECT_ROOT
     with tempfile.TemporaryDirectory(prefix="meem-built-") as work:
-        exe = os.path.join(work, "برنامج")
+        exe = os.path.join(work, "program")
         built = subprocess.run(compiler + ["build", path, "-o", exe] + extra_args, capture_output=True,
                                cwd=cwd, env=env, timeout=TIMEOUT_SECONDS)
         if built.returncode != 0:
@@ -134,7 +132,7 @@ def run_program(path):
     return snapshot_of(proc)
 
 
-DEV_TRACE_LINE = re.compile(r"  (ثم:|و \d+ غيرها$)")
+DEV_TRACE_LINE = re.compile(r"  (then:|and \d+ others$)")
 
 
 def built_with_detector(path):
@@ -168,9 +166,9 @@ def snapshot_of(proc):
 
 
 # مجلدات ملفاتها وحدات تُستورد ولا تُشغَّل منفردة
-LIBRARY_DIRS = ("وحدات", "مكتبات", "ادوات")
+LIBRARY_DIRS = ("modules", "libraries", "tools")
 # مجلد البرامج متعددة الملفات: يُشغَّل منه ما يبدأ اسمه برقم، والباقي وحدات يستوردها
-MULTI_FILE_DIR = "متعدد"
+MULTI_FILE_DIR = "multi"
 
 
 def is_program(path):
@@ -192,7 +190,7 @@ def discover_programs():
     found = []
     for root, _dirs, files in os.walk(PROGRAMS_DIR):
         for name in files:
-            if name.endswith(".م") and is_program(os.path.join(root, name)):
+            if name.endswith(".meem") and is_program(os.path.join(root, name)):
                 found.append(os.path.join(root, name))
     return sorted(found)
 
@@ -210,7 +208,7 @@ def _make_test(path):
                 f.write(actual)
             return
         if not os.path.exists(expected_path):
-            self.fail(f"لا يوجد ملف متوقع: {expected_path} (شغّل مع UPDATE_GOLDEN=1 لإنشائه)")
+            self.fail(f"no expected file: {expected_path} (run with UPDATE_GOLDEN=1 to create it)")
         with open(expected_path, "r", encoding="utf-8") as f:
             expected = f.read()
         if BUILD_MODE and not built_with_detector(path):

@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ نحوي E0023] سطر 201:210 - تداخل الكتل أعمق مما يدعمه المجمّع (أكثر من 200 مستوى)
- 201 | …                                                                                           اذا صواب:
+[syntax error E0023] line 201:209 - the blocks nest deeper than the compiler supports (more than 200 levels)
+ 201 | …                                                                                            if true:
      |                                                                                                      ^
-  تلميح: انقل جزءاً من الكود إلى دالة مستقلة.
+  hint: move part of the code into a function of its own.
 --- exit: 2 ---

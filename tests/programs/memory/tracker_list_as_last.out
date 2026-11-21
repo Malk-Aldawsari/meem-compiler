@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0429] سطر 6:7 - استعمال القائمة أو القاموس بعد التحرير (أُنشئت في السطر 2 وحُرّرت في السطر 4)
-  اطبع(ب[0], " ", طول(ب))
+[runtime error E0429] line 6:8 - using the list or the map after it was freed (it was made on line 2 and freed on line 4)
+  print(b[0], " ", len(b))
 --- exit: 3 ---

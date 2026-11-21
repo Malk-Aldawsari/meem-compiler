@@ -1,7 +1,8 @@
-قبل الخطأ
 --- stderr ---
-[خطأ تشغيل E0358] <stdlib>/رياضيات.م:93:9 - رياضيات.قرب_الى: عدد الخانات يجب أن يكون بين 0 و 15
-          خطا_قاتل("رياضيات.قرب_الى: عدد الخانات يجب أن يكون بين 0 و 15")
-  موضع الاستدعاء في برنامجك: رياضيات_خانات_خاطئة.م:4:6
-  اطبع(قرب_الى(1.5, 16))
---- exit: 3 ---
+
+[semantic error E0130] math_slots_bad.meem:4:7 - the operation 'or' is not supported for the types 'bool' and 'bool'
+   4 | print(round_to(1.5, 16))
+     |       ^~~~~~~~
+  note: in <stdlib>/math.meem, line 94: if places < 0 or places > 15:
+  hint: boolean values do not take part in arithmetic.
+--- exit: 2 ---

@@ -1,6 +1,8 @@
 --- stderr ---
 
-[خطأ دلالي E0080] 23b_خارجي_خاص_خطأ.م:2:11 - 'جذر_c' خاص بالوحدة 'حساب' (معرَّف فيها بـ 'خاص')
-   2 | اطبع(حساب.جذر_c(4))
-     |           ^~~~~
+[semantic error E0167] line 1:1 - the module 'calc' does not exist
+   1 | import calc
+     | ^~~~~~
+  note: it was looked for in: the standard library, calc.meem, libraries/calc.meem
+  hint: check the file's name and that it sits beside this file.
 --- exit: 2 ---

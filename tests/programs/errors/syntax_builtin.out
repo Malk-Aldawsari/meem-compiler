@@ -1,24 +1,24 @@
 --- stderr ---
 
-[خطأ نحوي E0035] سطر 1:6 - متوقع '(' لكن وُجد '5'
-   1 | اطبع 5
-     |      ^
-  تلميح: الصيغة: اطبع(قيمة, قيمة, ...)
+[syntax error E0035] line 1:7 - expected '(' but found '5'
+   1 | print 5
+     |       ^
+  hint: the form is: print(value, value, ...)
 
-[خطأ نحوي E0017] سطر 2:4 - الطرف الأيسر من '+=' لا يمكن التعديل عليه
+[syntax error E0017] line 2:4 - the left side of '+=' cannot be modified
    2 | 10 += 1
      |    ^~
-  تلميح: يمكن التعديل على متغير، أو عنصر بالفهرس م[ف]، أو حقل هيكل كائن.حقل، أو محتوى(مؤشر).
+  hint: you can modify a variable, an item by index a[i], a struct's field value.field, or deref(pointer).
 
-[خطأ نحوي E0019] سطر 3:8 - انتهى السطر بشكل مفاجئ: متوقع '('
-   3 | س = طول
+[syntax error E0019] line 3:8 - the line ended abruptly: expected '('
+   3 | x = len
      |        ^
-  تلميح: الصيغة: طول(المجموعة)
+  hint: the form is: len(collection)
 
-[خطأ نحوي E0019] سطر 6:17 - انتهى السطر بشكل مفاجئ: متوقع ':'
-   6 | غير ذلك اذا خطاء
-     |                 ^
-  تلميح: هل نسيت ':' في نهاية سطر الشرط؟
+[syntax error E0019] line 6:11 - the line ended abruptly: expected ':'
+   6 | elif false
+     |           ^
+  hint: did you forget the ':' at the end of the condition line?
 
-تعذّر الإكمال: تم العثور على 4 أخطاء.
+could not finish: 4 errors found.
 --- exit: 2 ---

@@ -1,24 +1,24 @@
 --- stderr ---
 
-[خطأ دلالي E0454] خاتمه_والا_اخطاء.م:5:9 - لا يُخرج من كتلة 'والا' في 'خاتمه' بـ 'ارجع': الدالة تخرج أصلاً
-   5 |         ارجع خ
-     |         ^~~~
-  تلميح: الكتلة تعالج فشل التنظيف (اطبع، أو تسجيل)؛ والخروج يقع بعدها وحده.
+[semantic error E0454] closure_iferr_errors.meem:5:9 - an 'iferr' block in a 'closure' is not left with 'return': the function is leaving already
+   5 |         return e
+     |         ^~~~~~
+  hint: the block handles a failure of the cleanup (a print, or logging); the exit happens after it, on its own.
 
-[خطأ دلالي E0454] خاتمه_والا_اخطاء.م:8:13 - لا يُخرج من كتلة 'والا' في 'خاتمه' بـ 'توقف': الدالة تخرج أصلاً
-   8 |             توقف
+[semantic error E0454] closure_iferr_errors.meem:8:13 - an 'iferr' block in a 'closure' is not left with 'stop': the function is leaving already
+   8 |             stop
      |             ^~~~
-  تلميح: الكتلة تعالج فشل التنظيف (اطبع، أو تسجيل)؛ والخروج يقع بعدها وحده.
+  hint: the block handles a failure of the cleanup (a print, or logging); the exit happens after it, on its own.
 
-[خطأ دلالي E0052] خاتمه_والا_اخطاء.م:10:11 - 'جرّب' في الدالة 'ج' التي لا ترجع خطأ (نوعها 'عدد64')
-  10 |     خاتمه جرّب ملفات.احذف_ملف("س")
-     |           ^~~~
-  تلميح: اجعل نوع إرجاعها '!عدد64' كي يمرّ الخطأ إلى مستدعيها، أو عالجه هنا بـ والا: التعبير والا قيمة_بديلة
+[semantic error E0052] closure_iferr_errors.meem:10:13 - 'try' in the function 'c', which does not return an error (its type is 'i64')
+  10 |     closure try fs.remove_file("س")
+     |             ^~~
+  hint: make its return type '!i64' so the error passes to its caller, or handle it here with iferr: expression iferr fallback
 
-[خطأ دلالي E0455] خاتمه_والا_اخطاء.م:12:21 - 'والا _' في جملة وحدها: لا قيمة بديلة تُعطى
-  12 | ن = حلل("1", عدد64) والا _
-     |                     ^~~~
-  تلميح: لتعبير يُنتظر ناتجه اكتب بديلاً:  التعبير والا قيمة
+[semantic error E0455] closure_iferr_errors.meem:12:21 - 'iferr _' in a statement of its own: no fallback value is given
+  12 | n = parse("1", i64) iferr _
+     |                     ^~~~~
+  hint: for an expression whose result is expected write a fallback: expression iferr value
 
-تعذّر الإكمال: تم العثور على 4 أخطاء.
+could not finish: 4 errors found.
 --- exit: 2 ---

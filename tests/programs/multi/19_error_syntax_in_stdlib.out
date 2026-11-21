@@ -1,7 +1,8 @@
 --- stderr ---
 
-[خطأ نحوي E0035] نحوي_سيئ.م:3:18 - متوقع نوع المعامل 'عدد64' لكن وُجد ':'
-   3 | داله ناقصة( عدد64:
-     |                  ^
-  تلميح: كل معامل يُكتب هكذا: الاسم النوع — مثال: داله جمع(أ عدد64, ب عدد64) عدد64:
+[semantic error E0167] line 2:1 - the module 'nhwy_syy' does not exist
+   2 | import nhwy_syy
+     | ^~~~~~
+  note: it was looked for in: the standard library, nhwy_syy.meem, libraries/nhwy_syy.meem
+  hint: check the file's name and that it sits beside this file.
 --- exit: 2 ---

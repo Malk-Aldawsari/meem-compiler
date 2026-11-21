@@ -1,13 +1,13 @@
 # أخطاء الاسم المؤهَّل
-استورد مكتبه
-استورد "ادوات/هندسة" باسم ه
-هيكل ن:
-    س عدد64
-ا = ن(1)
-اطبع(ا.س(2))
-اطبع(مكتبه.مربعع(2))
-اطبع(غريب.دالة(1))
-اطبع(مكتبه.باي)
-اطبع(مكتبه.مربع)
-اطبع(ه.مستطيل)
-مكتبه.باي_تقريبي = 3
+import library
+import "ادوات/هندسة" as h
+struct n:
+    x i64
+a = n(1)
+print(a.x(2))
+print(library.mrbaa(2))
+print(odd.fn(1))
+print(library.pi)
+print(library.square)
+print(h.rect)
+library.bay_tqryby = 3

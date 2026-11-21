@@ -1,7 +1,7 @@
-هيكل عقدة:
-    قيمة عدد64
-    التالي مؤشر[عقدة] = لاشيء
-داله عقدة_جديدة(ق عدد64) مؤشر[عقدة]:
-    ارجع جديد(عقدة(ق))
-داله حرر_عقدة(ع مؤشر[عقدة]) فراغ:
-    حرر(ع)
+struct node:
+    value i64
+    next pointer[node] = nil
+func node_fresh(q i64) pointer[node]:
+    return new(node(q))
+func release_node(z pointer[node]) void:
+    free(z)

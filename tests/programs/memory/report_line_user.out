@@ -1,6 +1,6 @@
 3000
 --- stderr ---
-[ذاكرة] معلومة: كتل لم تُحرَّر من الافتراضي: 2 (32792 بايت)، تعود للنظام عند الخروج
-  تقرير_سطر_المستخدم.م، سطر 6: كتلة واحدة، 32768 بايت
-  تقرير_سطر_المستخدم.م، سطر 4: كتلة واحدة، 24 بايت
+[memory] note: blocks not freed from default: 2 (32792 bytes), returned to the system at exit
+  report_line_user.meem, line 6: one block, 32768 bytes
+  report_line_user.meem, line 4: one block, 24 bytes
 --- exit: 0 ---

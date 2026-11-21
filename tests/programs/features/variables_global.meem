@@ -1,80 +1,80 @@
 # المتغيرات العامة داخل الدوال
-عداد = 0
-ثابت حد = 3
-اسم = "علي"
-سجل = [1]
-اعمار = {"علي": 30}
-نسبة = 1.5
+counter = 0
+const limit = 3
+name = "علي"
+record = [1]
+ages = {"علي": 30}
+float = 1.5
 
-داله اقرا_العام() عدد64:
-    ارجع عداد + حد
+func aqra_alaam() i64:
+    return counter + limit
 
-داله زد() فراغ:
-    عام عداد
-    عداد = عداد + 1
+func inc() void:
+    global counter
+    counter = counter + 1
 
-داله زد_مركب(مقدار عدد64) فراغ:
-    عام عداد, نسبة
-    عداد += مقدار
-    نسبة *= 2
+func inc_mrkb(amount i64) void:
+    global counter, float
+    counter += amount
+    float *= 2
 
-داله محلي_يحجب() عدد64:
-    عداد = 100
-    ارجع عداد
+func local_yhjb() i64:
+    counter = 100
+    return counter
 
-داله عدّل_الحاويات() فراغ:
-    اضف(سجل, 2)
-    سجل[0] = 10
-    اعمار["سارة"] = 22
+func update_boxes() void:
+    append(record, 2)
+    record[0] = 10
+    ages["سارة"] = 22
 
-داله بدّل_الاسم(جديد نص) فراغ:
-    عام اسم
-    اسم = جديد
+func swap_name(new str) void:
+    global name
+    name = new
 
-داله خارجية() عدد64:
-    زد()
-    ارجع اقرا_العام()
+func kharjya() i64:
+    inc()
+    return aqra_alaam()
 
-اطبع(اقرا_العام())
-زد()
-زد()
-اطبع(عداد)
-زد_مركب(10)
-اطبع(عداد)
-اطبع(نسبة)
-اطبع(محلي_يحجب())
-اطبع(عداد)
-عدّل_الحاويات()
-اطبع(سجل)
-اطبع(اعمار)
-بدّل_الاسم("سارة")
-اطبع(اسم)
-اطبع(خارجية())
+print(aqra_alaam())
+inc()
+inc()
+print(counter)
+inc_mrkb(10)
+print(counter)
+print(float)
+print(local_yhjb())
+print(counter)
+update_boxes()
+print(record)
+print(ages)
+swap_name("سارة")
+print(name)
+print(kharjya())
 
 # متغير عُرّف بعد تعريف الدالة وقبل استدعائها
-داله لاحق() عدد64:
-    ارجع متأخر * 2
-متأخر = 21
-اطبع(لاحق())
+func later() i64:
+    return late * 2
+late = 21
+print(later())
 
 # متغير الحلقة في البرنامج الرئيسي مرئي للدوال
-داله مربع_الحالي() عدد64:
-    ارجع ع * ع
-لكل ع في مدى(1, 4):
-    اطبع(مربع_الحالي())
+func square_current() i64:
+    return z * z
+for z in range(1, 4):
+    print(square_current())
 
 # عدّاد عام مع العودية
-نداءات = 0
-داله مضروب(ن عدد64) عدد64:
-    عام نداءات
-    نداءات += 1
-    اذا ن <= 1:
-        ارجع 1
-    ارجع ن * مضروب(ن - 1)
-اطبع(مضروب(5))
-اطبع(نداءات)
+ndaaat = 0
+func factorial(n i64) i64:
+    global ndaaat
+    ndaaat += 1
+    if n <= 1:
+        return 1
+    return n * factorial(n - 1)
+print(factorial(5))
+print(ndaaat)
 
 # 'عام' محجوزة منذ 0.11.0 (tests/programs/اخطاء/كلمة_محجوزة_اسما.م)؛ والمتغير المسمّى بقربها اسم عادي
-عام_ = 2024
-عام_ += 1
-اطبع(عام_)
+shared_name_ = 2024
+shared_name_ += 1
+print(shared_name_)

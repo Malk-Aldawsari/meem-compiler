@@ -1,0 +1,84 @@
+--- stderr ---
+
+[semantic error E0061] line 6:5 - 'range' is only used in the head of a 'for' loop
+   6 | x = range(1, 5)
+     |     ^~~~~
+  hint: the form is: for i in range(end):   or   range(start, end)   or   range(start, end, step)
+
+[semantic error E0190] line 7:16 - the bounds of 'range' must be integers but the type 'str' was found
+   7 | for a in range("ا", 3):
+     |                ^
+
+[semantic error E0091] line 9:10 - 'range' needs 1 to 3 arguments, got 4 arguments
+   9 | for b in range(1, 2, 3, 4):
+     |          ^~~~~
+  hint: the form is: for i in range(end):   or   range(start, end)   or   range(start, end, step)
+
+[semantic error E0075] line 12:11 - 'f64' converts a number, not 'bool'
+  12 | print(f64(true))
+     |           ^
+
+[semantic error E0224] line 13:11 - cannot convert list[i64] into a str
+  13 | print(str(q))
+     |           ^
+  hint: convert the items one by one, or print them with print(...) directly.
+
+[semantic error E0077] line 14:11 - 'has' only works with maps but the type 'list[i64]' was found
+  14 | print(has(q, 1))
+     |           ^
+  hint: 'has' does not work with lists and arrays yet; walk the items with a 'for' loop.
+
+[semantic error E0236] line 15:14 - the map's key should be of type 'str', not 'i64'
+  15 | remove(ages, 5)
+     |              ^
+
+[semantic error E0091] line 18:7 - 'len' needs 1 argument, got none
+  18 | print(len())
+     |       ^~~
+  hint: the form is: len(collection)
+
+[semantic error E0068] line 19:5 - 'print' is a command, not a function that returns a value
+  19 | n = print(5)
+     |     ^~~~~
+  hint: use it as a statement of its own only.
+
+[semantic error E0225] line 21:1 - the value of the constant 'limit' cannot be changed
+  21 | limit += 1
+     | ^~~~~
+  hint: constants do not change after they are defined; use an ordinary variable if you want to change the value.
+
+[semantic error E0238] line 22:3 - the result of '+=' here is of type 'f64' and cannot be stored in a place of type 'i64'
+  22 | z += 1.5
+     |   ^~
+  hint: no automatic conversion from a fraction to an integer: round with math.trunc, floor, ceil or round.
+
+[semantic error E0134] line 23:9 - division by zero
+  23 | print(5 % 0)
+     |         ^
+  hint: the divisor here is always zero.
+
+[semantic error E0130] line 24:11 - the operation '%' is not supported for the types 'str' and 'i64'
+  24 | print("ا" % 2)
+     |           ^
+
+[semantic error E0215] line 25:1 - 'append' cannot be used with the map 'ages'
+  25 | append(ages, 1)
+     | ^
+  hint: to add an item write: ages[key] = value
+
+[semantic error E0042] line 26:1 - 'append' only works with lists but the first argument is of type 'i64'
+  26 | append(5, 1)
+     | ^
+
+[semantic error E0274] line 27:1 - this expression does no work as a statement of its own
+  27 | len(q)
+     | ^
+  hint: use print(...) to show the value, or assign it to a variable.
+
+[semantic error E0274] line 28:1 - this expression does no work as a statement of its own
+  28 | str(5)
+     | ^
+  hint: use print(...) to show the value, or assign it to a variable.
+
+could not finish: 17 errors found.
+--- exit: 2 ---

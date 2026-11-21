@@ -190,12 +190,12 @@ class Gen:
             kind = r.choice(["str", "list", "dict", "sdict"])
             if self.vars[kind]:
                 v = r.choice(self.vars[kind])
-                return f"طول({v})", f"len({v})"
+                return f"len({v})", f"len({v})"
             a, pa = self.str_e(d - 1)
-            return f"طول({a})", f"len({pa})"
+            return f"len({a})", f"len({pa})"
         if c < 0.91:
             a, pa = self.bool_e(d - 1)
-            return f"عدد64({a})", f"toint({pa})"
+            return f"i64({a})", f"toint({pa})"
         if c < 0.93 and self.vars["struct"]:
             v = r.choice(self.vars["struct"])
             return f"{v}.عدده", f"{v}.عدده"
@@ -234,7 +234,7 @@ class Gen:
             if self.vars["bool"] and r.random() < 0.6:
                 v = r.choice(self.vars["bool"])
                 return v, v
-            return r.choice([("صواب", "True"), ("خطاء", "False")])
+            return r.choice([("true", "True"), ("false", "False")])
         if c < 0.5:
             a, pa = self.int_e(d - 1)
             b, pb = self.int_e(d - 1)
@@ -270,7 +270,7 @@ class Gen:
 
     def join_text(self, parts):
         """دمج أجزاء في نص: parts أزواج (تعبير ميم، هل هو نص). '+' على نصوص، وغير النص محوَّل صراحةً بـ نص(...)."""
-        return "(" + " + ".join(text if is_str else f"نص({text})" for text, is_str in parts) + ")"
+        return "(" + " + ".join(text if is_str else f"str({text})" for text, is_str in parts) + ")"
 
     def lit_str(self):
         v = self.r.choice(WORDS)
@@ -298,7 +298,7 @@ class Gen:
             return self.join_text(texts), "cat(" + ", ".join(p for _, p in parts) + ")"
         if c < 0.58:
             a, pa = self.int_e(d - 1)
-            return f"نص({a}{self.arena()})", f"fmt({pa})"
+            return f"str({a}{self.arena()})", f"fmt({pa})"
         if c < 0.72:
             s, ps = self.str_e(d - 1)
             a, pa = self.int_e(1)
@@ -325,7 +325,7 @@ class Gen:
         return {"int": self.int_e, "float": self.float_e, "bool": self.bool_e, "str": self.str_e}[kind](d)
 
     def safe_index(self, container, e, pe):
-        n, pn = f"طول({container})", f"len({container})"
+        n, pn = f"len({container})", f"len({container})"
         return f"((({e}) % {n}) + {n}) % {n}", f"mod(add(mod({pe}, {pn}), {pn}), {pn})"
 
     # -------- الجمل
@@ -344,7 +344,7 @@ class Gen:
                     args.append((v, v))
                     continue
             args.append(self.expr(self.r.choice(kinds)))
-        self.emit(ind, "اطبع(" + ', " ", '.join(a for a, _ in args) + ")", "out(" + ', " ", '.join(p for _, p in args) + ")")
+        self.emit(ind, "print(" + ', " ", '.join(a for a, _ in args) + ")", "out(" + ', " ", '.join(p for _, p in args) + ")")
 
     def new_var(self, ind):
         kind = self.r.choice(["int", "int", "float", "bool", "str", "str", "list", "list", "dict", "sdict",
@@ -472,7 +472,7 @@ class Gen:
         if what == "fappend":
             v = r.choice(self.vars["flist"])
             e, pe = r.choice([self.int_small, lambda: self.float_e(1)])()
-            self.emit(ind, f"اضف({v}, {e})", f"{v}.append(float({pe}))")
+            self.emit(ind, f"append({v}, {e})", f"{v}.append(float({pe}))")
         elif what == "array":
             v = r.choice(self.vars["array"])
             n = self.array_size[v]
@@ -522,13 +522,13 @@ class Gen:
             v = r.choice(self.vars["str"])
             e, pe = self.int_e(1)
             i, pi = self.safe_index(v, e, pe)
-            self.emit(ind, f"اذا طول({v}) > 0:", f"if len({v}) > 0:")
-            self.emit(ind + 1, f"اطبع({v}[{i}])", f"out({v}[{pi}])")
+            self.emit(ind, f"if len({v}) > 0:", f"if len({v}) > 0:")
+            self.emit(ind + 1, f"print({v}[{i}])", f"out({v}[{pi}])")
         elif kind == "list":
             v = r.choice(self.vars["list"])
             e, pe = self.int_e(2)
             if r.random() < 0.5 and v != in_loop_over and not in_loop_over:
-                self.emit(ind, f"اضف({v}, {e})", f"{v}.append({pe})")
+                self.emit(ind, f"append({v}, {e})", f"{v}.append({pe})")
             else:
                 x, px = self.int_e(1)
                 i, pi = self.safe_index(v, x, px)
@@ -548,11 +548,11 @@ class Gen:
                 e, pe = self.int_e(2)
                 self.emit(ind, f"{v}[{k}] = {e}", f"{v}[{pk}] = {pe}")
             elif c < 0.75:
-                self.emit(ind, f"اذا يوجد({v}, {k}):", f"if {pk} in {v}:")
+                self.emit(ind, f"if has({v}, {k}):", f"if {pk} in {v}:")
                 self.emit(ind + 1, f"احذف({v}, {k})", f"del {v}[{pk}]")
             else:
-                self.emit(ind, f"اذا يوجد({v}, {k}):", f"if {pk} in {v}:")
-                self.emit(ind + 1, f"اطبع({v}[{k}])", f"out({v}[{pk}])")
+                self.emit(ind, f"if has({v}, {k}):", f"if {pk} in {v}:")
+                self.emit(ind + 1, f"print({v}[{k}])", f"out({v}[{pk}])")
 
     def block(self, ind, depth, in_loop=False):
         for _ in range(self.r.randint(1, 3)):
@@ -567,7 +567,7 @@ class Gen:
             return self.mutate(ind, in_loop) if r.random() < 0.65 else self.print_stmt(ind)
         if c < 0.75:
             e, pe = self.bool_e()
-            self.emit(ind, f"اذا {e}:", f"if {pe}:")
+            self.emit(ind, f"if {e}:", f"if {pe}:")
             self.block(ind + 1, depth - 1, in_loop)
             if r.random() < 0.4:
                 e, pe = self.bool_e()
@@ -581,17 +581,17 @@ class Gen:
             a, b = r.randint(-3, 3), r.randint(-2, 6)
             form = r.random()
             if form < 0.4:
-                self.emit(ind, f"لكل {v} في مدى({max(b, 0)}):", f"for {v} in rng(0, {max(b, 0)}):")
+                self.emit(ind, f"for {v} في مدى({max(b, 0)}):", f"for {v} in rng(0, {max(b, 0)}):")
             elif form < 0.7:
-                self.emit(ind, f"لكل {v} في مدى(({a}), ({b})):", f"for {v} in rng({a}, {b}):")
+                self.emit(ind, f"for {v} في مدى(({a}), ({b})):", f"for {v} in rng({a}, {b}):")
             else:
                 s = r.choice([1, 2, 3, -1, -2])
-                self.emit(ind, f"لكل {v} في مدى(({a}), ({b}), ({s})):", f"for {v} in rng({a}, {b}, {s}):")
+                self.emit(ind, f"for {v} في مدى(({a}), ({b}), ({s})):", f"for {v} in rng({a}, {b}, {s}):")
             self.vars["int"].append(v)
             self.block(ind + 1, depth - 1, True)
             if r.random() < 0.3:
-                self.emit(ind + 1, f"اذا {v} == 1:", f"if {v} == 1:")
-                self.emit(ind + 2, *r.choice([("توقف", "break"), ("تجاوز", "continue")]))
+                self.emit(ind + 1, f"if {v} == 1:", f"if {v} == 1:")
+                self.emit(ind + 2, *r.choice([("stop", "break"), ("skip", "continue")]))
             self.vars["int"].remove(v)
         elif c < 0.91:
             self.switch(ind, depth, in_loop)
@@ -599,7 +599,7 @@ class Gen:
             kind = r.choice([k for k in ("list", "dict") if self.vars[k]])
             src = r.choice(self.vars[kind])
             v = self.name("ج")
-            self.emit(ind, f"لكل {v} في {src}:", f"for {v} in {src}:" if kind == "list" else f"for {v} in list({src}.keys()):")
+            self.emit(ind, f"for {v} في {src}:", f"for {v} in {src}:" if kind == "list" else f"for {v} in list({src}.keys()):")
             self.vars["int"].append(v)
             self.block(ind + 1, depth - 1, True)
             self.vars["int"].remove(v)
@@ -607,7 +607,7 @@ class Gen:
             v = self.name("ط")
             n = r.randint(1, 5)
             self.emit(ind, f"{v} = 0", f"{v} = 0")
-            self.emit(ind, f"طالما {v} < {n}:", f"while {v} < {n}:")
+            self.emit(ind, f"while {v} < {n}:", f"while {v} < {n}:")
             self.emit(ind + 1, f"{v} += 1", f"{v} += 1")
             self.vars["int"].append(v)
             self.counters.add(v)
@@ -638,17 +638,17 @@ class Gen:
             subject, psubject = self.str_e(1)
             values = [(f'"{w}"', repr(w)) for w in r.sample(WORDS, r.randint(1, 3))]
         # في بايثون: كتلة 'if True' تقابل سطر 'حالات'، وداخلها سلسلة if/elif/else تقابل الفروع
-        self.emit(ind, f"حالات {subject}:", "if True:")
+        self.emit(ind, f"match {subject}:", "if True:")
         first = True
         while values:
             group = [values.pop() for _ in range(min(len(values), r.randint(1, 2)))]
             test = f"_s in ({', '.join(p for _, p in group)},)"
             head = f"if (_s := {psubject}) is not None and {test}:" if first else f"elif {test}:"
-            self.emit(ind + 1, "حاله " + " او ".join(a for a, _ in group) + ":", head)
+            self.emit(ind + 1, "case " + " او ".join(a for a, _ in group) + ":", head)
             self.block(ind + 2, depth - 1, in_loop)
             first = False
         if r.random() < 0.6:
-            self.emit(ind + 1, "حاله _:", "else:")
+            self.emit(ind + 1, "case _:", "else:")
             self.block(ind + 2, depth - 1, in_loop)
 
     def list_func(self):
@@ -656,11 +656,11 @@ class Gen:
         fname = self.name("ت")
         op, f = self.r.choice([("+", "add"), ("-", "sub"), ("*", "mul")])
         for lang, py in (
-            (f"داله {fname}(ق قائمة[عدد64], ز عدد64) قائمة[عدد64]:", f"def {fname}(ق, ز):"),
+            (f"func {fname}(ق قائمة[عدد64], ز عدد64) قائمة[عدد64]:", f"def {fname}(ق, ز):"),
             ("    نتيجة قائمة[عدد64] = []", "    نتيجة = []"),
-            ("    لكل ع في ق:", "    for ع in ق:"),
-            (f"        اضف(نتيجة, (ع {op} ز))", f"        نتيجة.append({f}(ع, ز))"),
-            ("    ارجع نتيجة", "    return نتيجة"),
+            ("    for z in q:", "    for ع in ق:"),
+            (f"        append(result, (z {op} ز))", f"        نتيجة.append({f}(ع, ز))"),
+            ("    return result", "    return نتيجة"),
         ):
             self.lang.append(lang)
             self.py.append(py)
@@ -674,20 +674,20 @@ class Gen:
         self.vars = {k: [] for k in self.vars}
         # الدالة تقرأ الأعداد العامة مباشرة، وتعدّل واحداً منها بعد التصريح بـ 'عام'
         self.vars["int"] = list(params) + list(self.globals)
-        self.emit(0, f"داله {fname}({', '.join(p + ' عدد64' for p in params)}) عدد64:", f"def {fname}({', '.join(params)}):")
+        self.emit(0, f"func {fname}({', '.join(p + ' i64' for p in params)}) عدد64:", f"def {fname}({', '.join(params)}):")
         if self.globals and self.r.random() < 0.6:
             g = self.r.choice(self.globals)
             e, pe = self.int_e(2)
             op, f = self.r.choice([("+", "add"), ("-", "sub"), ("*", "mul")])
-            self.emit(1, f"عام {g}", f"global {g}")
+            self.emit(1, f"global {g}", f"global {g}")
             self.emit(1, f"{g} = ({g} {op} {e})", f"{g} = {f}({g}, {pe})")
         if self.r.random() < 0.6:
             e, pe = self.bool_e(2)
             a, pa = self.int_e(2)
-            self.emit(1, f"اذا {e}:", f"if {pe}:")
-            self.emit(2, f"ارجع {a}", f"return {pa}")
+            self.emit(1, f"if {e}:", f"if {pe}:")
+            self.emit(2, f"return {a}", f"return {pa}")
         a, pa = self.int_e(3)
-        self.emit(1, f"ارجع {a}", f"return {pa}")
+        self.emit(1, f"return {a}", f"return {pa}")
         self.vars = saved
         self.funcs.append((fname, argc))
 
@@ -713,8 +713,8 @@ class Gen:
             saved = {k: list(v) for k, v in self.vars.items()}
             self.vars = {k: [] for k in self.vars}
             self.vars["int"] = [p] + list(self.globals)
-            self.emit(0, f"داله {fname}({p} عدد64) عدد64:", f"def {fname}({p}):")
-            self.emit(1, f"عام {lst}, {dct}, {rec}", f"global {lst}, {dct}, {rec}")
+            self.emit(0, f"func {fname}({p} عدد64) عدد64:", f"def {fname}({p}):")
+            self.emit(1, f"global {lst}, {dct}, {rec}", f"global {lst}, {dct}, {rec}")
             for _ in range(r.randint(1, 4)):
                 c = r.random()
                 e, pe = self.int_e(1)
@@ -723,24 +723,24 @@ class Gen:
                     self.emit(1, f"{lst}[{i}] = {e}", f"{lst}[{i}] = {pe}")
                 elif c < 0.5:
                     n = r.choice([1, 5, 40, 300])       # يكفي لتحريك مخزن القائمة
-                    self.emit(1, f"لكل ع في مدى({n}):", f"for ع in rng(0, {n}):")
-                    self.emit(2, f"اضف({lst}, {e})", f"{lst}.append({pe})")
+                    self.emit(1, f"for z in range({n}):", f"for ع in rng(0, {n}):")
+                    self.emit(2, f"append({lst}, {e})", f"{lst}.append({pe})")
                 elif c < 0.65:
                     k = r.choice(keys)
                     self.emit(1, f"{dct}[{k}] = {e}", f"{dct}[{k}] = {pe}")
                 elif c < 0.75:
                     k = r.choice(keys)
-                    self.emit(1, f"اذا يوجد({dct}, {k}):", f"if {k} in {dct}:")
+                    self.emit(1, f"if has({dct}, {k}):", f"if {k} in {dct}:")
                     self.emit(2, f"احذف({dct}, {k})", f"del {dct}[{k}]")
                 elif c < 0.85:
                     n = r.choice([3, 30])               # مفاتيح جديدة تكبّر مخزن القاموس
-                    self.emit(1, f"لكل ع في مدى({n}):", f"for ع in rng(0, {n}):")
+                    self.emit(1, f"for z in range({n}):", f"for ع in rng(0, {n}):")
                     key = self.join_text([('"م"', True), ("ع", False)])
                     self.emit(2, f'{dct}[{key}] = {e}', f'{dct}[cat("م", ع)] = {pe}')
                 else:
                     self.emit(1, f"{rec}.عدده = {e}", f"{rec}.عدده = {pe}")
             e, pe = self.int_e(2)
-            self.emit(1, f"ارجع {e}", f"return {pe}")
+            self.emit(1, f"return {e}", f"return {pe}")
             self.vars = saved
 
             for _ in range(r.randint(2, 5)):
@@ -765,8 +765,8 @@ class Gen:
                 else:
                     self.emit(0, f"{rec}.عدده {op} {rhs}", f"{rec}.عدده = {f}({rec}.عدده, {prhs})")
             for v in (lst, dct):
-                self.emit(0, f"اطبع({v})", f"out({v})")
-            self.emit(0, f"اطبع({rec}.عدده)", f"out({rec}.عدده)")
+                self.emit(0, f"print({v})", f"out({v})")
+            self.emit(0, f"print({rec}.عدده)", f"out({rec}.عدده)")
         finally:
             self.r = main_r
 
@@ -785,21 +785,21 @@ class Gen:
                     a, pa = self.str_e(1)
                     b, pb = self.str_e(1)
                     op = r.choice(["<", ">", "<=", ">="])
-                    self.emit(0, f'اطبع({a} {op} {b}, " ", {b} {op} {a})', f'out({pa} {op} {pb}, " ", {pb} {op} {pa})')
+                    self.emit(0, f'print({a} {op} {b}, " ", {b} {op} {a})', f'out({pa} {op} {pb}, " ", {pb} {op} {pa})')
                 elif c < 0.7:
                     text, ptext = self.str_e(1)
                     count, built, letter = self.name("عد"), self.name("مبني"), self.name("حر")
                     target = r.choice(list("ابتمXyabc ,9"))
                     self.emit(0, f"{count} = 0", f"{count} = 0")
                     self.emit(0, f'{built} = ""', f'{built} = ""')
-                    self.emit(0, f"لكل {letter} في {text}:", f"for {letter} in {ptext}:")
-                    self.emit(1, f"اذا {letter} == '{target}':", f"if {letter} == '{target}':")
+                    self.emit(0, f"for {letter} في {text}:", f"for {letter} in {ptext}:")
+                    self.emit(1, f"if {letter} == '{target}':", f"if {letter} == '{target}':")
                     self.emit(2, f"{count} += 1", f"{count} += 1")
                     if r.random() < 0.3:
-                        self.emit(2, "تجاوز", "continue")
+                        self.emit(2, "skip", "continue")
                     joined = self.join_text([('""', True), (letter, False), (built, True)])
                     self.emit(1, f'{built} = {joined}', f"{built} = cat({letter}, {built})")
-                    self.emit(0, f'اطبع({count}, " ", {built})', f'out({count}, " ", {built})')
+                    self.emit(0, f'print({count}, " ", {built})', f'out({count}, " ", {built})')
                 else:
                     value = r.choice([0, 7, 45, 1203, 99999])
                     digits = "".join(hindi[int(d)] if r.random() < 0.8 else d for d in str(value))
@@ -807,10 +807,10 @@ class Gen:
                     if r.random() < 0.6:
                         sign = r.choice(["", "-"])
                         # النص رقم صحيح دائماً: والا لا تُستعمل، والبذرة تفحص المسار الناجح لـ !عدد
-                        self.emit(0, f'اطبع((حلل("{sign}{digits}", عدد64) والا 0) + {e})', f'out(add(int("{sign}{digits}"), {pe}))')
+                        self.emit(0, f'print((parse("{sign}{digits}", عدد64) والا 0) + {e})', f'out(add(int("{sign}{digits}"), {pe}))')
                     else:
                         frac = hindi[r.randrange(10)] + hindi[5]
-                        self.emit(0, f'اطبع(حلل("{digits}.{frac}", كسر64) والا 0.0)', f'out(float("{digits}.{frac}"))')
+                        self.emit(0, f'print(parse("{digits}.{frac}", كسر64) والا 0.0)', f'out(float("{digits}.{frac}"))')
         finally:
             self.r = main_r
 
@@ -833,30 +833,30 @@ class Gen:
                         return self.join_text([('"م"', True), (var, False)]), f'cat("م", {var})'
                     return f"{var} * {step}", f"{var} * {step}"
 
-                self.emit(0, f"{d} قاموس[{'نص' if text_keys else 'عدد64'}, عدد64] = {{}}", f"{d} = {{}}")
+                self.emit(0, f"{d} قاموس[{'نص' if text_keys else 'i64'}, عدد64] = {{}}", f"{d} = {{}}")
                 for turn in range(r.randint(2, 5)):
                     c = 0.0 if turn == 0 else r.random()        # الجولة الأولى إدراج: الحذف بعده يجد ما يحذفه
                     low = r.randint(0, 20)
                     high = low + r.choice([1, 3, 7, 8, 9, 15, 16, 17, 33, 70])
                     lang_key, py_key = key(i)
                     if c < 0.45:
-                        self.emit(0, f"لكل {i} في مدى({low}, {high}):", f"for {i} in rng({low}, {high}):")
+                        self.emit(0, f"for {i} في مدى({low}, {high}):", f"for {i} in rng({low}, {high}):")
                         add = r.randint(0, 9)
                         self.emit(1, f"{d}[{lang_key}] = {i} + {add}", f"{d}[{py_key}] = {i} + {add}")
                     elif c < 0.85:
                         every = r.choice([1, 2, 3])
-                        self.emit(0, f"لكل {i} في مدى({low}, {high}):", f"for {i} in rng({low}, {high}):")
-                        self.emit(1, f"اذا {i} % {every} == 0 و يوجد({d}, {lang_key}):",
+                        self.emit(0, f"for {i} في مدى({low}, {high}):", f"for {i} in rng({low}, {high}):")
+                        self.emit(1, f"if {i} % {every} == 0 و يوجد({d}, {lang_key}):",
                                   f"if {i} % {every} == 0 and {py_key} in {d}:")
                         self.emit(2, f"احذف({d}, {lang_key})", f"del {d}[{py_key}]")
                     else:
                         copy = self.name("نج")
                         self.emit(0, f"{copy} = نسخ({d})", f"{copy} = deep({d})")
-                        self.emit(0, f"اطبع({copy})", f"out({copy})")
-                    self.emit(0, f"اطبع(طول({d}))", f"out(len({d}))")
-                self.emit(0, f"لكل {k} في {d}:", f"for {k} in list({d}):")
-                self.emit(1, f'اطبع({k}, "=", {d}[{k}])', f'out({k}, "=", {d}[{k}])')
-                self.emit(0, f"اطبع({d})", f"out({d})")
+                        self.emit(0, f"print({copy})", f"out({copy})")
+                    self.emit(0, f"print(len({d}))", f"out(len({d}))")
+                self.emit(0, f"for {k} في {d}:", f"for {k} in list({d}):")
+                self.emit(1, f'print({k}, "=", {d}[{k}])', f'out({k}, "=", {d}[{k}])')
+                self.emit(0, f"print({d})", f"out({d})")
         finally:
             self.r = main_r
 
@@ -872,14 +872,14 @@ class Gen:
         r = self.r
         try:
             node, inc, box = (self.name(x) for x in ("عقده", "زد", "صندوق"))
-            for line in (f"هيكل {node}:", "    قيمه عدد64", f"    التالي مؤشر[{node}] = لاشيء", "    وسوم قائمة[عدد64] = []"):
+            for line in (f"struct {node}:", "    قيمه عدد64", f"    التالي مؤشر[{node}] = لاشيء", "    وسوم قائمة[عدد64] = []"):
                 self.lang.append(line)
                 self.py.append("")
-            self.emit(0, f"داله {inc}(م مؤشر[عدد64], ك عدد64) عدد64:", f"def {inc}(م, ك):")
-            self.emit(1, "محتوى(م) = محتوى(م) + ك", "cell(م).v = add(cell(م).v, ك)")
-            self.emit(1, "ارجع محتوى(م)", "return cell(م).v")
-            self.emit(0, f"داله {box}(ق عدد64) مؤشر[عدد64]:", f"def {box}(ق):")
-            self.emit(1, "ارجع جديد(ق * 2)", "return new(mul(ق, 2))")
+            self.emit(0, f"func {inc}(م مؤشر[عدد64], ك عدد64) عدد64:", f"def {inc}(م, ك):")
+            self.emit(1, "deref(m) = deref(m) + k", "cell(م).v = add(cell(م).v, ك)")
+            self.emit(1, "return deref(m)", "return cell(م).v")
+            self.emit(0, f"func {box}(ق عدد64) مؤشر[عدد64]:", f"def {box}(ق):")
+            self.emit(1, "return new(q * 2)", "return new(mul(ق, 2))")
 
             state = {}              # اسم مؤشر العدد -> ("حي", رقم الخانة) | ("فارغ",) | ("معلّق", رقم الخانة)
             cells = [0]
@@ -898,7 +898,7 @@ class Gen:
                 if r.random() < 0.3:
                     v = fresh(f"{box}({e})", f"{box}({pe})", r.random() < 0.5)
                 else:
-                    v = fresh(f"جديد({e})", f"new({pe})", r.random() < 0.5)
+                    v = fresh(f"new({e})", f"new({pe})", r.random() < 0.5)
                 cells[0] += 1
                 state[v] = ("حي", cells[0])
                 return v
@@ -929,27 +929,27 @@ class Gen:
                     v = r.choice(live)
                     e, pe = self.int_e(1)
                     if r.random() < 0.5:
-                        self.emit(0, f"محتوى({v}) = {e}", f"cell({v}).v = {pe}")
+                        self.emit(0, f"deref({v}) = {e}", f"cell({v}).v = {pe}")
                     else:
                         op, f = r.choice([("+=", "add"), ("-=", "sub"), ("*=", "mul")])
-                        self.emit(0, f"محتوى({v}) {op} {e}", f"cell({v}).v = {f}(cell({v}).v, {pe})")
+                        self.emit(0, f"deref({v}) {op} {e}", f"cell({v}).v = {f}(cell({v}).v, {pe})")
                 elif c < 0.44:                                  # قراءة ومقارنة بالهوية وطباعة المؤشر نفسه
                     # المقارنة مع اسم غير معلّق فقط: عنوان خانة محرَّرة قد يُعاد لخانة جديدة، فمقارنته بلا معنى
                     v, other = r.choice(live), r.choice(names(lambda x: state[x][0] != "معلّق"))
-                    self.emit(0, f'اطبع(محتوى({v}), " ", {v} == {other}, " ", {other} != لاشيء, " ", {other})',
+                    self.emit(0, f'print(deref({v}), " ", {v} == {other}, " ", {other} != لاشيء, " ", {other})',
                               f'out(cell({v}).v, " ", {v} is {other}, " ", {other} is not None, " ", {other})')
                 elif c < 0.50:                                  # دالة تعدّل الخانة
                     v = r.choice(live)
                     e, pe = self.int_e(1)
-                    self.emit(0, f"اطبع({inc}({v}, {e}))", f"out({inc}({v}, {pe}))")
+                    self.emit(0, f"print({inc}({v}, {e}))", f"out({inc}({v}, {pe}))")
                 elif c < 0.56:                                  # فحص الفراغ قبل الفك (اسم حي أو فارغ)
                     v = r.choice(names(lambda x: state[x][0] != "معلّق"))
-                    self.emit(0, f"اذا {v} != لاشيء:", f"if {v} is not None:")
-                    self.emit(1, f"اطبع(محتوى({v}))", f"out(cell({v}).v)")
+                    self.emit(0, f"if {v} != لاشيء:", f"if {v} is not None:")
+                    self.emit(1, f"print(deref({v}))", f"out(cell({v}).v)")
                 elif c < 0.62:                                  # حرر: الاسم يصير فارغاً، وبقية أسماء الخانة معلّقة
                     v = r.choice(live)
                     cid = state[v][1]
-                    self.emit(0, f"حرر({v})", f"free({v}); {v} = None")
+                    self.emit(0, f"free({v})", f"free({v}); {v} = None")
                     for other in state:
                         if state[other] == ("حي", cid):
                             state[other] = ("معلّق", cid)
@@ -960,15 +960,15 @@ class Gen:
                     state[v] = ("فارغ",)
                 elif c < 0.74:                                  # مؤشرات في قائمة
                     v = r.choice(list(state))
-                    self.emit(0, f"اضف({plist}, {v})", f"{plist}.append({v})")
+                    self.emit(0, f"append({plist}, {v})", f"{plist}.append({v})")
                     in_list.append(state[v])
                 elif c < 0.80:
                     if in_list and all(st[0] != "معلّق" and (st[0] == "فارغ" or ("حي", st[1]) in state.values())
                                        for st in in_list):
-                        self.emit(0, f"لكل ع في {plist}:", f"for ع in {plist}:")
-                        self.emit(1, "اذا ع != لاشيء:", "if ع is not None:")
-                        self.emit(2, "محتوى(ع) += 1", "cell(ع).v = add(cell(ع).v, 1)")
-                    self.emit(0, f"اطبع({plist}, طول({plist}))", f"out({plist}, len({plist}))")
+                        self.emit(0, f"for z in {plist}:", f"for ع in {plist}:")
+                        self.emit(1, "if z != nil:", "if ع is not None:")
+                        self.emit(2, "deref(z) += 1", "cell(ع).v = add(cell(ع).v, 1)")
+                    self.emit(0, f"print({plist}, طول({plist}))", f"out({plist}, len({plist}))")
                 elif c < 0.88:                                  # القائمة المرتبطة: إضافة في الرأس
                     e, pe = self.int_e(1)
                     self.emit(0, f"{head} = جديد({node}({e}, {head}))",
@@ -978,73 +978,73 @@ class Gen:
                     k = r.choice([1, 2, 5])
                     self.emit(0, f"{cur} = {head}", f"{cur} = {head}")
                     self.emit(0, f"{total} = 0", f"{total} = 0")
-                    self.emit(0, f"طالما {cur} != لاشيء:", f"while {cur} is not None:")
+                    self.emit(0, f"while {cur} != لاشيء:", f"while {cur} is not None:")
                     self.emit(1, f"{total} += {cur}.قيمه", f"{total} = add({total}, cell({cur}).v.قيمه)")
                     self.emit(1, f"{cur}.قيمه -= {k}", f"cell({cur}).v.قيمه = sub(cell({cur}).v.قيمه, {k})")
-                    self.emit(1, f"اضف({cur}.وسوم, {k})", f"cell({cur}).v.وسوم.append({k})")
+                    self.emit(1, f"append({cur}.وسوم, {k})", f"cell({cur}).v.وسوم.append({k})")
                     self.emit(1, f"{cur} = {cur}.التالي", f"{cur} = cell({cur}).v.التالي")
-                    self.emit(0, f'اطبع({total}, " ", {head} == لاشيء)', f'out({total}, " ", {head} is None)')
+                    self.emit(0, f'print({total}, " ", {head} == لاشيء)', f'out({total}, " ", {head} is None)')
                 else:                                           # حذف الرأس وتحريره، ثم نسخ الرأس الجديد
-                    self.emit(0, f"اذا {head} != لاشيء:", f"if {head} is not None:")
+                    self.emit(0, f"if {head} != لاشيء:", f"if {head} is not None:")
                     self.emit(1, f"{old} = {head}", f"{old} = {head}")
                     self.emit(1, f"{head} = {head}.التالي", f"{head} = cell({head}).v.التالي")
-                    self.emit(1, f"حرر({old})", f"free({old}); {old} = None")
-                    self.emit(0, f"اذا {head} != لاشيء:", f"if {head} is not None:")
+                    self.emit(1, f"free({old})", f"free({old}); {old} = None")
+                    self.emit(0, f"if {head} != لاشيء:", f"if {head} is not None:")
                     copy_v, deep_v = self.name("نس"), self.name("نع")
                     self.emit(1, f"{copy_v} = محتوى({head})", f"{copy_v} = cell({head}).v.copy()")
                     self.emit(1, f"{deep_v} = نسخ({copy_v})", f"{deep_v} = deep({copy_v})")
-                    self.emit(1, f"اضف({deep_v}.وسوم, 9)", f"{deep_v}.وسوم.append(9)")
-                    self.emit(1, f"اضف({copy_v}.وسوم, 8)", f"{copy_v}.وسوم.append(8)")
+                    self.emit(1, f"append({deep_v}.وسوم, 9)", f"{deep_v}.وسوم.append(9)")
+                    self.emit(1, f"append({copy_v}.وسوم, 8)", f"{copy_v}.وسوم.append(8)")
                     self.emit(1, f"{copy_v}.قيمه = 0", f"{copy_v}.قيمه = 0")
-                    self.emit(1, f'اطبع(محتوى({head}), " ", {copy_v}, " ", {deep_v}, " ", {deep_v}.التالي == {head}.التالي)',
+                    self.emit(1, f'print(deref({head}), " ", {copy_v}, " ", {deep_v}, " ", {deep_v}.التالي == {head}.التالي)',
                               f'out(cell({head}).v, " ", {copy_v}, " ", {deep_v}, " ", {deep_v}.التالي is cell({head}).v.التالي)')
                     length = max(0, length - 1)
                 if r.random() < 0.2:                            # مؤشر إلى قائمة: الخانة تحمل مرجع القائمة
                     e, pe = self.int_e(1)
                     if r.random() < 0.6:
-                        self.emit(0, f"اضف(محتوى({lcell}), {e})", f"cell({lcell}).v.append({pe})")
+                        self.emit(0, f"append(deref({lcell}), {e})", f"cell({lcell}).v.append({pe})")
                     else:
-                        self.emit(0, f"محتوى({lcell}) = [{e}]", f"cell({lcell}).v = [{pe}]")
-                    self.emit(0, f"اطبع(محتوى({lcell}))", f"out(cell({lcell}).v)")
+                        self.emit(0, f"deref({lcell}) = [{e}]", f"cell({lcell}).v = [{pe}]")
+                    self.emit(0, f"print(deref({lcell}))", f"out(cell({lcell}).v)")
 
             for v in state:
-                self.emit(0, f"اطبع({v})", f"out({v})")
-            self.emit(0, f"اطبع({plist}, {head})", f"out({plist}, {head})")
+                self.emit(0, f"print({v})", f"out({v})")
+            self.emit(0, f"print({plist}, {head})", f"out({plist}, {head})")
             if self.mem_bug in ("قائمة", "قاموس", "نص"):
                 # استعمال قائمة أو قاموس أو نص بعد تحريره عبر اسم آخر (0.10.0): غير معرَّف بلا كاشف، ويكشفه الكاشف
                 a, b2 = self.name("خا"), self.name("خب")
                 e, pe = self.int_e(1)
                 if self.mem_bug == "قائمة":
                     self.emit(0, f"{a} = [{e}, 2]", f"{a} = [{pe}, 2]")
-                    use, kind = f"اطبع({b2}[0])", "استعمال_حاوية"
+                    use, kind = f"print({b2}[0])", "استعمال_حاوية"
                 elif self.mem_bug == "قاموس":
                     self.emit(0, f'{a} قاموس[نص, عدد64] = {{"ك": {e}}}', f'{a} = {{"ك": {pe}}}')
-                    use, kind = f"اطبع(طول({b2}))", "استعمال_حاوية"
+                    use, kind = f"print(len({b2}))", "استعمال_حاوية"
                 else:
                     self.emit(0, f'{a} = دمج_نصوص("س", {e})', f'{a} = cat("س", {pe})')
-                    use, kind = f'اطبع({b2}, "!")', "استعمال_نص"
+                    use, kind = f'print({b2}, "!")', "استعمال_نص"
                 self.emit(0, f"{b2} = {a}", f"{b2} = {a}")
-                self.emit(0, f"اطبع({b2})", f"out({b2})")
-                self.emit(0, f"حرر({a})", f"{a} = None")
-                self.emit(0, 'اطبع("قبل خطأ الذاكرة")', 'out("قبل خطأ الذاكرة")')
+                self.emit(0, f"print({b2})", f"out({b2})")
+                self.emit(0, f"free({a})", f"{a} = None")
+                self.emit(0, 'print("قبل خطأ الذاكرة")', 'out("قبل خطأ الذاكرة")')
                 self.emit(0, use, f'_mem_error.append("{kind}"); raise RuntimeErrorExit("{kind}")')
-                self.emit(0, 'اطبع("لا يُطبع")', 'out("لا يُطبع")')
+                self.emit(0, 'print("لا يُطبع")', 'out("لا يُطبع")')
             elif self.mem_bug:
                 # خطأ ذاكرة عبر اسم آخر: غير معرَّف في الوضع العادي، ويكشفه --debug-mem دائماً
                 a, b2 = self.name("خا"), self.name("خب")
                 e, pe = self.int_e(1)
                 self.emit(0, f"{a} = جديد({e})", f"{a} = new({pe})")
                 self.emit(0, f"{b2} = {a}", f"{b2} = {a}")
-                self.emit(0, f"اطبع(محتوى({b2}))", f"out(cell({b2}).v)")
-                self.emit(0, f"حرر({a})", f"free({a}); {a} = None")
-                self.emit(0, 'اطبع("قبل خطأ الذاكرة")', 'out("قبل خطأ الذاكرة")')
+                self.emit(0, f"print(deref({b2}))", f"out(cell({b2}).v)")
+                self.emit(0, f"free({a})", f"free({a}); {a} = None")
+                self.emit(0, 'print("قبل خطأ الذاكرة")', 'out("قبل خطأ الذاكرة")')
                 if self.mem_bug == "مزدوج":
-                    self.emit(0, f"حرر({b2})", f"free({b2})")
+                    self.emit(0, f"free({b2})", f"free({b2})")
                 elif self.mem_bug == "قراءة":
-                    self.emit(0, f"اطبع(محتوى({b2}))", f"out(cell({b2}).v)")
+                    self.emit(0, f"print(deref({b2}))", f"out(cell({b2}).v)")
                 else:
-                    self.emit(0, f"محتوى({b2}) += 1", f"cell({b2}).v = add(cell({b2}).v, 1)")
-                self.emit(0, 'اطبع("لا يُطبع")', 'out("لا يُطبع")')
+                    self.emit(0, f"deref({b2}) += 1", f"cell({b2}).v = add(cell({b2}).v, 1)")
+                self.emit(0, 'print("لا يُطبع")', 'out("لا يُطبع")')
             # خطأ واحد معرَّف السلوك في الوضع العادي (رمز 3): يُقارن ما طُبع قبله ورمز الخروج
             elif r.random() < 0.15:
                 empty = names(lambda x: state[x][0] == "فارغ")
@@ -1052,12 +1052,12 @@ class Gen:
                 kind = r.choice(["فك", "حرر", "بعد_حرر"])
                 if kind == "بعد_حرر" and live:
                     v = live[0]
-                    self.emit(0, f"حرر({v})", f"free({v}); {v} = None")
-                    self.emit(0, f"اطبع(محتوى({v}))", f"out(cell({v}).v)")
+                    self.emit(0, f"free({v})", f"free({v}); {v} = None")
+                    self.emit(0, f"print(deref({v}))", f"out(cell({v}).v)")
                 elif kind == "حرر" and empty:
-                    self.emit(0, f"حرر({empty[0]})", f"free({empty[0]})")
+                    self.emit(0, f"free({empty[0]})", f"free({empty[0]})")
                 elif empty:
-                    self.emit(0, f"محتوى({empty[0]}) += 1", f"cell({empty[0]}).v = add(cell({empty[0]}).v, 1)")
+                    self.emit(0, f"deref({empty[0]}) += 1", f"cell({empty[0]}).v = add(cell({empty[0]}).v, 1)")
         finally:
             self.r = main_r
 
@@ -1074,13 +1074,13 @@ class Gen:
         low, high = "قيمة_سالبة", "قيمة_كبيرة"
         self.check_name = check
         lang += ["اخطاء:", f"    {low}", f"    {high}",
-                 f"داله {check}(س عدد64) !عدد64:", "    اذا س < 0:", f"        ارجع خطأ.{low}",
-                 f"    اذا س > {limit}:", f"        ارجع خطأ.{high}", "    ارجع س * 2"]
+                 f"func {check}(س عدد64) !عدد64:", "    if x < 0:", f"        return error.{low}",
+                 f"    if x > {limit}:", f"        return error.{high}", "    return x * 2"]
         py += [f"def {check}(س):", "    if س < 0:", f"        raise MeemErr({low!r})", f"    if س > {limit}:",
                f"        raise MeemErr({high!r})", "    return mul(س, 2)"]
         step = r.randint(1, 9)
-        lang += [f"داله {combo}(س عدد64) !عدد64:", '    خاتمه_عند_خطأ اطبع("تراجع ", س)', f"    ا = جرّب {check}(س)",
-                 f"    ب = جرّب {check}(س - {step})", "    ارجع ا + ب"]
+        lang += [f"func {combo}(س عدد64) !عدد64:", '    خاتمه_عند_خطأ اطبع("تراجع ", س)', f"    ا = جرّب {check}(س)",
+                 f"    ب = جرّب {check}(س - {step})", "    return a + b"]
         py += [f"def {combo}(س):", "    try:", f"        ا = {check}(س)", f"        ب = {check}(sub(س, {step}))",
                "        return add(ا, ب)", "    except MeemErr:", '        out("تراجع ", س)', "        raise"]
         for _ in range(r.randint(2, 4)):
@@ -1092,51 +1092,51 @@ class Gen:
                 lang.append(f"{v} = {check}({arg}) والا {d}")
                 py.append(f"{v} = orelse(lambda: {check}({arg}), {d})")
             elif kind < 0.7:
-                lang += [f"{v} = {check}({arg}) والا خ:", '    اطبع("خطأ: ", خ)', "    0"]
+                lang += [f"{v} = {check}({arg}) والا خ:", '    print("خطأ: ", e)', "    0"]
                 py += ["try:", f"    {v} = {check}({arg})", "except MeemErr as e_:", '    out("خطأ: ", e_.name)',
                        f"    {v} = 0"]
             else:
                 lang.append(f"{v} = {combo}({arg}) والا -1")
                 py.append(f"{v} = orelse(lambda: {combo}({arg}), -1)")
-            lang.append(f"اطبع({v})")
+            lang.append(f"print({v})")
             py.append(f"out({v})")
 
         # التعداد
         enum, pick, table = self.name("جهة"), self.name("ل"), self.name("عد")
         members = r.sample(["شمال", "جنوب", "شرق", "غرب", "وسط"], r.randint(2, 5))
-        lang += [f"تعداد {enum}:"] + [f"    {m}" for m in members]
-        lang += [f"داله {label}(ل {enum}) نص:", "    حالات ل:", f"        حاله {enum}.{members[0]}:",
-                 '            ارجع "اول"', "        حاله " + " او ".join(f"{enum}.{m}" for m in members[1:]) + ":",
-                 '            ارجع "غيره"']
+        lang += [f"enum {enum}:"] + [f"    {m}" for m in members]
+        lang += [f"func {label}(ل {enum}) نص:", "    match l:", f"        case {enum}.{members[0]}:",
+                 '            return "اول"', "        case " + " او ".join(f"{enum}.{m}" for m in members[1:]) + ":",
+                 '            return "غيره"']
         py += [f"def {label}(ل):", f"    return 'اول' if ل == {members[0]!r} else 'غيره'"]
         index, fallback, factor = r.randint(-2, len(members) + 1), r.choice(members), r.randint(2, 9)
         lang.append(f"{pick} = {enum}({index}) والا {enum}.{fallback}")
         py.append(f"{pick} = {members!r}[{index}] if 0 <= {index} < {len(members)} else {fallback!r}")
-        lang.append(f'اطبع({pick}, " ", {label}({pick}), " ", عدد64({pick}))')
+        lang.append(f'print({pick}, " ", {label}({pick}), " ", عدد64({pick}))')
         py.append(f'out({pick}, " ", {label}({pick}), " ", {members!r}.index({pick}))')
         each = self.name("ي")
-        lang += [f"{table} قاموس[{enum}, عدد64] = {{}}", f"لكل {each} في {enum}:", f"    {table}[{each}] = عدد64({each}) * {factor}",
-                 f'اطبع({table}, " ", {table}[{pick}])']
+        lang += [f"{table} قاموس[{enum}, عدد64] = {{}}", f"for {each} في {enum}:", f"    {table}[{each}] = عدد64({each}) * {factor}",
+                 f'print({table}, " ", {table}[{pick}])']
         py += [f"{table} = {{}}", f"for {each} in {members!r}:", f"    {table}[{each}] = {members!r}.index({each}) * {factor}",
                f'out({table}, " ", {table}[{pick}])']
 
         # المخصصات وحرر
         stage, piece = self.name("مرحلة"), self.name("ت")
         size, count = r.randint(0, 12), r.randint(1, 4)
-        lang += [f"داله {stage}(ن عدد64) عدد64:", "    س = ساحة(النظام)", "    خاتمه اعد(س)", "    ق = قائمة_من([1, 2, 3], س)",
-                 "    لكل ي في مدى(0, ن):", "        اضف(ق, ي * 2)", "    مجموع = 0", "    لكل ع في ق:",
-                 "        مجموع += ع", "    ارجع مجموع", f"اطبع({stage}({size}))"]
+        lang += [f"func {stage}(ن عدد64) عدد64:", "    س = ساحة(النظام)", "    closure reset(x)", "    ق = قائمة_من([1, 2, 3], س)",
+                 "    for i in range(0, n):", "        append(q, i * 2)", "    مجموع = 0", "    for z in q:",
+                 "        مجموع += ع", "    return total", f"print({stage}({size}))"]
         py += [f"def {stage}(ن):", "    return 6 + sum(mul(ي, 2) for ي in rng(0, ن))", f"out({stage}({size}))"]
         turn = self.name("ي")
-        lang += [f"لكل {turn} في مدى(0, {count}):", f'    {piece} = "قطعة " + نص({turn})', f"    خاتمه حرر({piece})",
-                 f'    اطبع({piece}, " ", طول({piece}))']
+        lang += [f"for {turn} في مدى(0, {count}):", f'    {piece} = "قطعة " + نص({turn})', f"    closure free({piece})",
+                 f'    print({piece}, " ", طول({piece}))']
         py += [f"for {turn} in rng(0, {count}):", f'    {piece} = cat("قطعة ", {turn})', f'    out({piece}, " ", len({piece}))']
         # صيغ النصوص (0.8.0): \r و\xHH و\uHHHH، وبايثون يقرؤها بالمعنى نفسه
         text = self.name("صيغ")
         pieces = [r.choice(["\\r", "\\x41", "\\x7a", "\\u0628", "\\u00e9", "\\u0645", "س", "\\n", "\\t"])
                   for _ in range(r.randint(2, 5))]
         literal = '"' + "".join(pieces) + '"'
-        lang += [f"{text} = {literal}", f'اطبع(طول({text}), " ", {text} == {literal}, " ", يحوي({text}, "\\r"), " ", {text})']
+        lang += [f"{text} = {literal}", f'print(len({text}), " ", {text} == {literal}, " ", يحوي({text}, "\\r"), " ", {text})']
         py += [f"{text} = {literal}", f'out(len({text}), " ", {text} == {literal}, " ", "\\r" in {text}, " ", {text})']
         self.lang += lang
         self.py += py
@@ -1150,8 +1150,8 @@ class Gen:
         r = self.qr
         lang, py = [], []
         find = self.name("اول_فوق")
-        lang += [f"داله {find}(ق قائمة[عدد64], ح عدد64) عدد64؟:", "    لكل ع في ق:", "        اذا ع > ح:", "            ارجع ع",
-                 "    ارجع لاشيء"]
+        lang += [f"func {find}(ق قائمة[عدد64], ح عدد64) عدد64؟:", "    for z in q:", "        if z > hh:", "            return z",
+                 "    return nil"]
         py += [f"def {find}(ق, ح):", "    return next((ع for ع in ق if ع > ح), None)"]
         for _ in range(r.randint(2, 4)):
             items = [r.randint(-20, 20) for _ in range(r.randint(0, 5))]
@@ -1161,43 +1161,43 @@ class Gen:
             py.append(f"{v} = {find}({items}, {limit})")
             form = r.random()
             if form < 0.35:
-                lang += [f"اذا {v} != لاشيء:", f"    اطبع({v} * 3, \" \", {v} == لاشيء)", "غير ذلك:", f"    اطبع(\"لا شيء\", {v})"]
+                lang += [f"if {v} != لاشيء:", f"    print({v} * 3, \" \", {v} == لاشيء)", "غير ذلك:", f"    print(\"no thing\", {v})"]
                 py += [f"if {v} is not None:", f"    out(mul({v}, 3), \" \", {v} is None)", "else:", f"    out(\"لا شيء\", {v})"]
             elif form < 0.7:
                 d = r.randint(-9, 9)
-                lang.append(f"اطبع({v} والا {d}, \" \", {v})")
+                lang.append(f"print({v} iferr {d}, \" \", {v})")
                 py.append(f"out({d} if {v} is None else {v}, \" \", {v})")
             else:
-                lang += [f"اذا {v} == لاشيء:", f"    {v} = {limit}", f"اطبع({v} + 1)"]
+                lang += [f"if {v} == لاشيء:", f"    {v} = {limit}", f"print({v} + 1)"]
                 py += [f"if {v} is None:", f"    {v} = {limit}", f"out(add({v}, 1))"]
         text = self.name("نص_او")
         word = r.choice(WORDS)
-        lang += [f"{text} نص؟ = لاشيء", f"اطبع({text}, \" \", طول({text} والا \"\"))"]
+        lang += [f"{text} نص؟ = لاشيء", f"print({text}, \" \", طول({text} iferr \"\"))"]
         py += [f"{text} = None", f"out({text}, \" \", len({text} if {text} is not None else \"\"))"]
         if r.random() < 0.5:
-            lang += [f"{text} = \"{word}\"", f"اذا {text} != لاشيء:", f"    اطبع(طول({text}), \" \", {text})"]
+            lang += [f"{text} = \"{word}\"", f"if {text} != لاشيء:", f"    print(len({text}), \" \", {text})"]
             py += [f"{text} = \"{word}\"", f"if {text} is not None:", f"    out(len({text}), \" \", {text})"]
 
         # سياق الخطأ ومجموعاته: الغلاف يحوّل كل خطأ إلى قيمة_كبيرة سببها الأصل
         check = self.check_name
         wrap = self.name("غلاف")
-        lang += [f"داله {wrap}(س عدد64) !عدد64:", f"    ارجع {check}(س) والا خ:",
-                 "        ارجع خطأ.قيمة_كبيرة بسبب خ مع \"عند \", س"]
+        lang += [f"func {wrap}(س عدد64) !عدد64:", f"    return {check}(س) والا خ:",
+                 "        return error.value_big from e with \"and \", x"]
         py += [f"def {wrap}(س):", "    try:", f"        return {check}(س)", "    except MeemErr as e_:",
                "        raise MeemErr(\"قيمة_كبيرة\", cat(\"عند \", س), e_)"]
         for _ in range(r.randint(1, 3)):
             arg = r.randint(-6, 90)
             v = self.name("خن")
             if r.random() < 0.5:
-                lang += [f"{v} = {wrap}({arg}) والا خ:", '    اطبع("سياق: ", خ, " | ", اسم_الخطأ(خ))', "    0"]
+                lang += [f"{v} = {wrap}({arg}) والا خ:", '    print("سياق: ", e, " | ", error_name(e))', "    0"]
                 py += ["try:", f"    {v} = {wrap}({arg})", "except MeemErr as e_:",
                        '    out("سياق: ", e_, " | ", e_.name)', f"    {v} = 0"]
             else:
-                lang += [f"{v} = {check}({arg}) والا خ:", "    حالات خ:", "        حاله خطأ.قيمة_سالبة:", "            -1",
-                         "        حاله خطأ.قيمة_كبيرة:", "            -2"]
+                lang += [f"{v} = {check}({arg}) والا خ:", "    match e:", "        case error.value_salba:", "            -1",
+                         "        case error.value_big:", "            -2"]
                 py += ["try:", f"    {v} = {check}({arg})", "except MeemErr as e_:",
                        f"    {v} = -1 if e_.name == \"قيمة_سالبة\" else -2"]
-            lang.append(f"اطبع({v})")
+            lang.append(f"print({v})")
             py.append(f"out({v})")
         self.lang += lang
         self.py += py
@@ -1214,58 +1214,58 @@ class Gen:
         # الاتحاد الموسوم: عضوان بحمولة وعضو بلا حمولة
         shape, area = self.name("شكل"), self.name("قياس")
         side, w, h = r.randint(1, 9), r.randint(1, 9), r.randint(1, 9)
-        lang += [f"تعداد {shape}:", "    مربع(ضلع عدد64)", "    مستطيل(عرض عدد64, طول عدد64)", "    نقطة",
-                 f"داله {area}(ش {shape}) عدد64:", "    حالات ش:", "        حاله " + shape + ".مربع(ض):",
-                 "            ارجع ض * ض", "        حاله " + shape + ".مستطيل(ع, ط):", "            ارجع ع * ط",
-                 "        حاله " + shape + ".نقطة:", "            ارجع 0"]
+        lang += [f"enum {shape}:", "    مربع(ضلع عدد64)", "    مستطيل(عرض عدد64, طول عدد64)", "    نقطة",
+                 f"func {area}(ش {shape}) عدد64:", "    match sh:", "        case " + shape + ".مربع(ض):",
+                 "            return w * w", "        case " + shape + ".مستطيل(ع, ط):", "            return z * t",
+                 "        case " + shape + ".نقطة:", "            return 0"]
         py += [f"def {area}(ش):", "    if ش[0] == 'مربع':", "        return mul(ش[1], ش[1])",
                "    if ش[0] == 'مستطيل':", "        return mul(ش[1], ش[2])", "    return 0"]
         for lit, pylit in ((f"{shape}.مربع({side})", f"('مربع', {side})"),
                            (f"{shape}.مستطيل({w}, {h})", f"('مستطيل', {w}, {h})"),
                            (f"{shape}.نقطة", "('نقطة',)")):
             v = self.name("ش")
-            lang += [f"{v} = {lit}", f'اطبع({area}({v}))']
+            lang += [f"{v} = {lit}", f'print({area}({v}))']
             py += [f"{v} = {pylit}", f'out({area}({v}))']
 
         # هيكل معمَّم: الاستنتاج من قيم البناء، ثم معاملان صريحان
         pair = self.name("زوج")
         n1, s1 = r.randint(-50, 50), r.choice(["ألف", "باء", "جيم", "دال"])
         f1 = round(r.uniform(-5, 5), 2)
-        lang += [f"هيكل {pair}[ا, ب]:", "    اول ا", "    ثان ب"]
+        lang += [f"struct {pair}[ا, ب]:", "    اول ا", "    ثان ب"]
         a = self.name("ز")
-        lang += [f'{a} = {pair}({n1}, "{s1}")', f'اطبع({a}.اول, " ", {a}.ثان)']
+        lang += [f'{a} = {pair}({n1}, "{s1}")', f'print({a}.اول, " ", {a}.ثان)']
         py += [f"{a} = St({pair!r}, اول={n1}, ثان={s1!r})", f'out({a}.اول, " ", {a}.ثان)']
         b = self.name("ز")
-        lang += [f"{b} = {pair}[كسر64, منطقي]({f1!r}, صواب)", f'اطبع({b}.اول, " ", {b}.ثان)']
+        lang += [f"{b} = {pair}[كسر64, منطقي]({f1!r}, صواب)", f'print({b}.اول, " ", {b}.ثان)']
         py += [f"{b} = St({pair!r}, اول={f1!r}, ثان=True)", f'out({b}.اول, " ", {b}.ثان)']
         # الاستنتاج مع حاوية، والقيم المسمّاة
         c = self.name("ز")
         items = [r.randint(0, 9) for _ in range(r.randint(1, 3))]
         lang += [f"{c} = {pair}(اول = {items!r}, ثان = {len(items)})".replace("'", ""),
-                 f'اطبع(طول({c}.اول), " ", {c}.ثان, " ", {c}.اول[0])']
+                 f'print(len({c}.اول), " ", {c}.ثان, " ", {c}.اول[0])']
         py += [f"{c} = St({pair!r}, اول={items!r}, ثان={len(items)})",
                f'out(len({c}.اول), " ", {c}.ثان, " ", {c}.اول[0])']
         # دالة تأخذ نسخة بعينها
         taker = self.name("خذ")
-        lang += [f"داله {taker}(ض {pair}[عدد64, نص]) نص:", "    ارجع ض.ثان", f"اطبع({taker}({a}))"]
+        lang += [f"func {taker}(ض {pair}[عدد64, نص]) نص:", "    return w.second", f"print({taker}({a}))"]
         py += [f"def {taker}(ض):", "    return ض.ثان", f"out({taker}({a}))"]
 
         # تعداد معمَّم بنسختين
         res, show = self.name("نتيجة"), self.name("اظهر")
         ok_i, bad_i = r.randint(0, 99), r.randint(1, 40)
         ok_s = r.choice(["نعم", "تم", "جاهز"])
-        lang += [f"تعداد {res}[ن]:", "    تم(قيمة ن)", "    فشل(سطر عدد64)",
-                 f"داله {show}(ر {res}[عدد64]) عدد64:", "    حالات ر:", f"        حاله {res}.تم(ق):",
-                 "            ارجع ق", f"        حاله {res}.فشل(س):", "            ارجع -س"]
+        lang += [f"enum {res}[ن]:", "    تم(قيمة ن)", "    فشل(سطر عدد64)",
+                 f"func {show}(ر {res}[عدد64]) عدد64:", "    match r:", f"        case {res}.تم(ق):",
+                 "            return q", f"        case {res}.فشل(س):", "            return -x"]
         py += [f"def {show}(ر):", "    if ر[0] == 'تم':", "        return ر[1]", "    return neg(ر[1])"]
         v1, v2, v3 = self.name("ر"), self.name("ر"), self.name("ر")
         lang += [f"{v1} = {res}[عدد64].تم({ok_i})", f"{v2} = {res}[عدد64].فشل({bad_i})",
-                 f'اطبع({show}({v1}), " ", {show}({v2}))']
+                 f'print({show}({v1}), " ", {show}({v2}))']
         py += [f"{v1} = ('تم', {ok_i})", f"{v2} = ('فشل', {bad_i})",
                f'out({show}({v1}), " ", {show}({v2}))']
         # نسخة النص: الاستنتاج من الحمولة
-        lang += [f'{v3} = {res}.تم("{ok_s}")', "حالات " + v3 + ":", f"    حاله {res}.تم(ق):",
-                 '        اطبع("نص: ", ق)', f"    حاله {res}.فشل(س):", '        اطبع("رقم: ", س)']
+        lang += [f'{v3} = {res}.تم("{ok_s}")', "match " + v3 + ":", f"    case {res}.تم(ق):",
+                 '        print("نص: ", q)', f"    case {res}.فشل(س):", '        print("رقم: ", x)']
         py += [f"{v3} = ('تم', {ok_s!r})", f"if {v3}[0] == 'تم':", f'    out("نص: ", {v3}[1])',
                "else:", f'    out("رقم: ", {v3}[1])']
         self.lang += lang
@@ -1282,20 +1282,20 @@ class Gen:
         a, b = r.randint(-40, 40), r.randint(-40, 40)
         tag = r.choice(["ألف", "باء", "جيم"])
         describe = f"وصف_{grade}"
-        lang += [f"سمة {trait}[ن]:", f"    داله {describe}(س ن) نص",
-                 f"هيكل {grade} يحقق قابل_للمقارنة و قابل_للتجزئة و {trait}:",
+        lang += [f"trait {trait}[ن]:", f"    func {describe}(س ن) نص",
+                 f"struct {grade} impl Comparable and Hashable and {trait}:",
                  "    قيمة عدد64", "    وسم نص",
-                 f"داله <(ا {grade}, ب {grade}) منطقي:", "    ارجع ا.قيمة < ب.قيمة",
-                 f"داله {describe}(س {grade}) نص:", '    ارجع س.وسم + ":" + نص(س.قيمة)',
-                 f"داله {pick}[ن يحقق قابل_للمقارنة](ا ن, ب ن) ن:", "    اذا ا < ب:",
-                 "        ارجع ا", "    ارجع ب"]
+                 f"func <(a {grade}, ب {grade}) منطقي:", "    return a.value < b.value",
+                 f"func {describe}(س {grade}) نص:", '    return x.tag + ":" + str(x.value)',
+                 f"func {pick}[ن يحقق قابل_للمقارنة](ا ن, ب ن) ن:", "    if a < b:",
+                 "        return a", "    return b"]
         # المرجع: الدالة المكتوبة '<' على الحقل قيمة، و'==' المشتقة على الحقلين
         py += [f"def {describe}(س):", '    return cat(س.وسم, ":", س.قيمة)',
                f"def {pick}_s(ا, ب):", "    return ا if ا.قيمة < ب.قيمة else ب"]
         x, y = self.name("د"), self.name("د")
         lang += [f'{x} = {grade}({a}, "{tag}")', f'{y} = {grade}({b}, "{tag}")',
-                 f'اطبع({describe}({pick}({x}, {y})))',
-                 f'اطبع({x} == {y}, " ", {x} == {grade}({a}, "{tag}"), " ", {pick}({a}, {b}))']
+                 f'print({describe}({pick}({x}, {y})))',
+                 f'print({x} == {y}, " ", {x} == {grade}({a}, "{tag}"), " ", {pick}({a}, {b}))']
         py += [f"{x} = St({grade!r}, قيمة={a}, وسم={tag!r})",
                f"{y} = St({grade!r}, قيمة={b}, وسم={tag!r})",
                f"out({describe}({pick}_s({x}, {y})))",
@@ -1303,7 +1303,7 @@ class Gen:
         # مفتاح قاموس من نوع المبرمج: التجزئة والمساواة مشتقتان حقلاً حقلاً
         table = self.name("جد")
         lang += [f"{table} قاموس[{grade}, عدد64] = {{}}", f"{table}[{x}] = {a}", f"{table}[{y}] = {b}",
-                 f'اطبع(طول({table}), " ", {table}[{x}])']
+                 f'print(len({table}), " ", {table}[{x}])']
         # مفتاحان متساويان (a == b) يندمجان، فالقيمة الأخيرة هي b
         py += [f'out({1 if a == b else 2}, " ", {b if a == b else a})']
         self.lang += lang
@@ -1311,11 +1311,11 @@ class Gen:
 
     def program(self):
         # الساحة العامة (0.7.0): تُعاد عند نهاية البرنامج، فما يُحجز منها يعيش حتى الخروج
-        for line in (f"{self.ARENA} = ساحة(النظام)", f"خاتمه اعد({self.ARENA})"):
+        for line in (f"{self.ARENA} = ساحة(النظام)", f"closure reset({self.ARENA})"):
             self.lang.append(line)
             self.py.append("")
         # الهيكل يُعرَّف في لغتنا فقط؛ المرجع يستعمل الصنف St من المقدمة
-        for line in ("هيكل سجل:", "    عدده عدد64 = 0", '    اسمه نص = "بلا"'):
+        for line in ("struct record:", "    عدده عدد64 = 0", '    اسمه نص = "بلا"'):
             self.lang.append(line)
             self.py.append("")
         for _ in range(self.r.randint(1, 2)):
@@ -1342,13 +1342,13 @@ class Gen:
         self.traits_section()
         for kind in self.vars:
             for v in self.vars[kind]:
-                self.emit(0, f"اطبع({v})", f"out({v})")
+                self.emit(0, f"print({v})", f"out({v})")
         if self.er.random() < 0.25:
             # خطأ لم يُعالَج في المستوى الأعلى (0.8.0): آخر جملة، فالبرنامج ينتهي برمز 3 و«خطأ لم يُعالَج: قيمة_سالبة»
             self.emit(0, f"اخير = جرّب {self.check_name}(-1)", "try:")
             self.py += [f"    {self.check_name}(-1)", "except MeemErr:", '    raise RuntimeErrorExit("لم_يعالج")']
         # رياضيات.بتر (الكسر إلى صحيح منذ 0.12.0): الاستيراد أول البرنامج
-        return "استورد رياضيات\n" + "\n".join(self.lang) + "\n", PRELUDE + "\n".join(self.py) + "\n"
+        return "import math\n" + "\n".join(self.lang) + "\n", PRELUDE + "\n".join(self.py) + "\n"
 
 
 def generate(seed, wrap=False, mem_bug=None):

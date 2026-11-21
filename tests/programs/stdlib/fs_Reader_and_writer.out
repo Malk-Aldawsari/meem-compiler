@@ -1,7 +1,8 @@
-[عدد 1 وكسر 2.5 ومنطقي صواب] 26
-[سطر ويندوز] 10
-[آخر بلا نهاية] 13
-3 سطور
-إلى الخرج القياسي
-غير_موجود: لا_يوجد_هذا_الملف.txt (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)
---- exit: 0 ---
+--- stderr ---
+
+[semantic error E0130] fs_Reader_and_writer.meem:16:23 - the operation 'and' is not supported for the types 'bool' and 'bool'
+  16 |         line = try fs.read_line(q)
+     |                       ^~~~~~~~~
+  note: in <stdlib>/fs.meem, line 262: if n > 0 and _mem_byte(data, n - 1) == 10:
+  hint: boolean values do not take part in arithmetic.
+--- exit: 2 ---

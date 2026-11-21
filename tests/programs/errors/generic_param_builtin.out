@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0510] سطر 2:12 - معامل النوع 'عدد64' في الهيكل 'صندوق' باسم نوع مدمج
-   2 | هيكل صندوق[عدد64]:
-     |            ^~~~~
-  تلميح: سمّ معاملات النوع بحرف أو اسم ليس نوعاً مدمجاً (العرف: ن، م، ق).
+[semantic error E0510] line 2:12 - the type parameter 'i64' in the the struct 'box' is named after a builtin type
+   2 | struct box[i64]:
+     |            ^~~
+  hint: name type parameters with a letter or a name that is not a builtin type (the convention: T, U, K).
 --- exit: 2 ---

@@ -1,0 +1,7 @@
+--- stderr ---
+
+[semantic error E0262] line 13:1 - a new assignment to 'x' after it was named in 'closure': the closure will work on the new value, not the old one
+  13 | x = 3
+     | ^
+  hint: a closure is evaluated when the block is left, with the variables' values at that moment. Put the new value in another variable.
+--- exit: 2 ---

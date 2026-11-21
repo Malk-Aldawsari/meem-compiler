@@ -1,0 +1,31 @@
+--- stderr ---
+
+[semantic error E0129] line 7:5 - the member 'shmal' is repeated in the enum 'dir'
+   7 |     shmal
+     |     ^~~~~
+
+[semantic error E0388] line 11:1 - the 'match' on the enum 'color' does not name: green
+  11 | match l:
+     | ^~~~~
+  hint: name every member in a 'case', or add  case _:  for the rest.
+
+[semantic error E0102] line 14:12 - the enum 'color' has no member named 'yellow'
+  14 | print(color.yellow)
+     |            ^
+  hint: its members: red, green
+
+[semantic error E0229] line 15:9 - cannot compare the different types 'color' and 'dir'
+  15 | print(l == dir.shmal)
+     |         ^~
+
+[semantic error E0146] line 16:9 - the comparison '<' is not supported for the type 'color'
+  16 | print(l < color.green)
+     |         ^
+  hint: declare 'impl Comparable' in the type's definition and define  func <(a color, b color) bool
+
+[semantic error E0093] line 17:11 - 'color(...)' takes a number (the member's number from 0), not 'str'
+  17 | z = color("1")
+     |           ^
+
+could not finish: 6 errors found.
+--- exit: 2 ---

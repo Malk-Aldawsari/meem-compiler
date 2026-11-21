@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0106] سطر 4:5 - الحقل 'ص' بلا قيمة افتراضية ويأتي بعد الحقل 'س' الذي له قيمة افتراضية
-   4 |     ص عدد64
+[semantic error E0106] line 4:5 - the field 'y' has no default value and comes after the field 'x', which has one
+   4 |     y i64
      |     ^
-  تلميح: ضع الحقول التي لها قيمة افتراضية في آخر الهيكل، أو أعطِ هذا الحقل قيمة افتراضية.
+  hint: put the fields that have default values at the end of the struct, or give this field a default value.
 --- exit: 2 ---

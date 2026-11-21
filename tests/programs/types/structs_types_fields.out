@@ -1,6 +1,6 @@
 --- stderr ---
 
-[خطأ دلالي E0411] سطر 94:23 - نوع القيمة 'عدد64' لا يطابق نوع عناصر القائمة 'كسر64'
-  94 |     اضف(جديدة.محتوى, ع.سعه)
-     |                       ^
+[semantic error E0411] line 94:26 - the value's type 'i64' does not match the list's item type 'f64'
+  94 |     append(fresh.deref, z.capacity)
+     |                          ^
 --- exit: 2 ---

@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0347] سطر 3:1 - تحرير حاوية قيمتها لاشيء (هل حُرّرت من قبل؟)
-  حرر(ق)
+[runtime error E0347] line 3:1 - freeing a container whose value is nil (was it freed before?)
+  free(q)
 --- exit: 3 ---

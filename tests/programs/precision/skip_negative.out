@@ -1,5 +1,5 @@
 قبل -9223372036854775808
 --- stderr ---
-[خطأ تشغيل E0341] سطر 3:6 - تجاوز النوع 'عدد64' في العملية '-'
-  اطبع(-س)
+[runtime error E0341] line 3:7 - the type 'i64' overflowed in the operation '-'
+  print(-x)
 --- exit: 3 ---

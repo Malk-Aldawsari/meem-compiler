@@ -1,8 +1,8 @@
-تعداد نوع_كتلة: طبيعي8
-    فارغ = 0
-    حائط = 7
-هيكل_سي خلية:
-    نوع_ نوع_كتلة
-    ارتفاع طبيعي8
-خ = خلية(نوع_كتلة.حائط, 3)
-اطبع(خ, " ", حجم_النوع(خلية))
+enum kind_block: u8
+    empty = 0
+    wall = 7
+cstruct cell:
+    kind_ kind_block
+    height u8
+e = cell(kind_block.wall, 3)
+print(e, " ", size_of(cell))

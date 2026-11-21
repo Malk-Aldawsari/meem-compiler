@@ -1,47 +1,47 @@
 --- stderr ---
 
-[خطأ دلالي E0252] سطر 1:11 - نوع القيمة المسندة 'نص' لا يطابق النوع المحدد 'عدد64'
-   1 | س عدد64 = "نص"
-     |           ^
+[semantic error E0252] line 1:9 - the type of the assigned value 'str' does not match the declared type 'i64'
+   1 | x i64 = "نص"
+     |         ^
 
-[خطأ دلالي E0138] سطر 2:6 - المتغير 'غير_معرف' غير معرف في هذا النطاق
-   2 | اطبع(غير_معرف)
-     |      ^~~~~~~~
-  تلميح: تأكد من تعريف المتغير (بإسناد قيمة له) قبل استخدامه، ومن كتابة اسمه بشكل صحيح.
+[semantic error E0138] line 2:7 - the variable 'not_defined' is not defined in this scope
+   2 | print(not_defined)
+     |       ^~~~~~~~~~~
+  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.
 
-[خطأ دلالي E0138] سطر 4:6 - المتغير 'عدد' غير معرف في هذا النطاق
-   4 | اطبع(عدد + 1)
-     |      ^~~
-  تلميح: هل تقصد 'عداد'؟
+[semantic error E0138] line 4:7 - the variable 'count' is not defined in this scope
+   4 | print(count + 1)
+     |       ^~~~~
+  hint: did you mean 'counter'?
 
-[خطأ دلالي E0225] سطر 6:1 - لا يمكن تعديل قيمة الثابت 'ط'
-   6 | ط = 3
+[semantic error E0225] line 6:1 - the value of the constant 't' cannot be changed
+   6 | t = 3
      | ^
-  تلميح: الثوابت لا تتغير بعد تعريفها؛ استخدم متغيراً عادياً إذا أردت تعديل القيمة.
+  hint: constants do not change after they are defined; use an ordinary variable if you want to change the value.
 
-[خطأ دلالي E0249] سطر 7:3 - نوع غير معروف 'رقم'
-   7 | ص رقم = 4
-     |   ^~~
-  تلميح: هل تقصد 'عدد64'؟
+[semantic error E0249] line 7:3 - unknown type 'number'
+   7 | y number = 4
+     |   ^~~~~~
+  hint: did you mean 'i64'?
 
-[خطأ دلالي E0187] سطر 8:5 - جميع عناصر القائمة يجب أن تكون من نفس النوع (متوقع 'عدد64' ووجد 'نص')
-   8 | ق = [1, "اثنان"]
+[semantic error E0187] line 8:5 - every item of the list must be of the same type (expected 'i64' and found 'str')
+   8 | q = [1, "اثنان"]
      |     ^
 
-[خطأ دلالي E0049] سطر 9:1 - 'توقف' لا يمكن استخدامها خارج حلقة
-   9 | توقف
+[semantic error E0049] line 9:1 - 'stop' cannot be used outside a loop
+   9 | stop
      | ^~~~
-  تلميح: تُستخدم داخل حلقة 'طالما' أو 'لكل' فقط.
+  hint: it is only used inside a 'while' or a 'for' loop.
 
-[خطأ دلالي E0226] سطر 10:8 - لا يمكن جمع 'عدد64' و 'نص' بـ '+': النوعان مختلفان ولا تحويل تلقائياً
-  10 | اطبع(5 + "خمسة")
-     |        ^
-  تلميح: حوّل القيمة صراحةً ليصير الطرفان نصين: "العدد " + نص(5)   أو افصل القيم بفاصلة داخل اطبع: اطبع("العدد ", 5)
+[semantic error E0226] line 10:9 - cannot add 'i64' and 'str' with '+': the two types differ and there is no automatic conversion
+  10 | print(5 + "خمسة")
+     |         ^
+  hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
 
-[خطأ دلالي E0257] سطر 11:5 - شرط 'اذا' يجب أن يكون قيمة منطقية (صواب/خطاء) لكنه من النوع 'عدد64'
-  11 | اذا 5:
-     |     ^
-  تلميح: استخدم مقارنة مثل: س != 0   أو   س > 5
+[semantic error E0257] line 11:4 - the condition of 'if' must be a boolean value (true/false) but it is of type 'i64'
+  11 | if 5:
+     |    ^
+  hint: use a comparison like:  x != 0   or   x > 5
 
-تعذّر الإكمال: تم العثور على 9 أخطاء.
+could not finish: 9 errors found.
 --- exit: 2 ---

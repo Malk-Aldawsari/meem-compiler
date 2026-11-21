@@ -1,0 +1,51 @@
+--- stderr ---
+
+[semantic error E0154] line 4:24 - the type 'str' in a function passed to C is not supported
+   4 | extern func bad(f func(str) void) void as "free"
+     |                        ^~~
+  hint: the callback types: the integers with their widths, f64, f32, bool, raw_pointer, c_str, pointer[a C type], and void for the return. A str is passed as c_str.
+
+[semantic error E0126] line 18:5 - the extern function 'sqrt' cannot be taken as a value
+  18 | a = sqrt
+     |     ^~~~
+  hint: define a Meem function that calls it and take that one as a value:  func wrapper(...) ...:  return sqrt(...)
+
+[semantic error E0119] line 19:5 - the function 'shared_name_kind' cannot be taken as a value: its parameter or return types are not fully specified
+  19 | b = shared_name_kind
+     |     ^~~~~~~~~~~~~~~~
+  hint: a function pointer is one instance with fixed types: write the types in full (list[i64], not list).
+
+[semantic error E0091] line 21:7 - 'f' of type 'func(i64) i64' needs 1 argument, got 2 arguments
+  21 | print(f(1, 2))
+     |       ^
+
+[semantic error E0176] line 22:9 - argument number 1 to 'f' must be of type 'i64' but 'str' was passed
+  22 | print(f("ا"))
+     |         ^
+
+[semantic error E0252] line 24:19 - the type of the assigned value 'func(i64) i64' does not match the declared type 'func(f64) i64'
+  24 | m func(f64) i64 = double
+     |                   ^
+
+[semantic error E0144] line 26:17 - the parameter 'f' in the extern function 'sort' is a function C will call: pass the name of a defined function directly
+  26 | sort(nil, 0, 4, c)
+     |                 ^
+  hint: the compiler generates a C-signature wrapper for every function passed by name; a variable holding a function is not wrapped.
+
+[semantic error E0414] line 27:5 - taking the danger function 'unsafe' as a value is only written inside a 'danger' region
+  27 | e = unsafe
+     |     ^~~~~~
+  hint: put it in a  danger:  block, or in a function defined with  danger func ...
+
+[semantic error E0138] line 28:19 - the variable 'str' is not defined in this scope
+  28 | l func(str) str = str
+     |                   ^~~
+  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.
+
+[semantic error E0146] line 29:9 - the comparison '<' is not supported for the type 'func(i64) i64'
+  29 | print(f < double)
+     |         ^
+  hint: declare 'impl Comparable' in the type's definition and define  func <(a func(i64) i64, b func(i64) i64) bool
+
+could not finish: 10 errors found.
+--- exit: 2 ---

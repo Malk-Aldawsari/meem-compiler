@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ نحوي E0511] سطر 2:13 - هيكل_سي 'سجل' لا يكون معمَّماً
-   2 | هيكل_سي سجل[ن]:
-     |             ^
-  تلميح: تخطيط C نوع واحد بحجم ثابت؛ المعمَّم في ميم وحدها.
+[syntax error E0511] line 2:16 - the cstruct 'record' cannot be generic
+   2 | cstruct record[n]:
+     |                ^
+  hint: a C layout is one type of a fixed size; generics are Meem's own.
 --- exit: 2 ---

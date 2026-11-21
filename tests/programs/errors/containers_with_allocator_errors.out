@@ -1,14 +1,14 @@
 --- stderr ---
 
-[خطأ دلالي E0058] سطر 1:14 - 'قائمة_من' تأخذ قائمة لا 'عدد64'
-   1 | ق = قائمة_من(5)
-     |              ^
-  تلميح: مثل: قائمة_من([1, 2, 3], س)؛ وللقاموس: نسخ(القاموس, س).
+[semantic error E0058] line 1:13 - 'list_of' takes a list, not 'i64'
+   1 | q = list_of(5)
+     |             ^
+  hint: like: list_of([1, 2, 3], a); and for a map: copy(the_map, a).
 
-[خطأ دلالي E0063] سطر 2:9 - 'نسخ' تعمل مع القوائم والقواميس والهياكل والمصفوفات والنصوص لكن وُجد النوع 'عدد64'
-   2 | د = نسخ(5, النظام)
-     |         ^
-  تلميح: القيم المفردة تُنسخ تلقائياً عند الإسناد.
+[semantic error E0063] line 2:10 - 'copy' works with lists, maps, structs, arrays and strings but the type 'i64' was found
+   2 | d = copy(5, system)
+     |          ^
+  hint: single values are copied on assignment on their own.
 
-تعذّر الإكمال: تم العثور على خطآن.
+could not finish: 2 errors found.
 --- exit: 2 ---

@@ -1,48 +1,48 @@
 # دالة خطرة بمؤشر خام، وواجهة آمنة بشريحة، وحوّل، والمرور على شريحة، والمخصص الأخير المتروك، وحقول ثابتة الحجم
-هيكل بكسل:
-    احمر طبيعي8
-    اخضر طبيعي8
-    شدة عدد16 = -5
+struct pixel:
+    red u8
+    green u8
+    intensity i16 = -5
 
-خطر داله املأ(ك مؤشر[عدد32], عدد_العناصر عدد64) فراغ:
-    لكل ع في مدى(0, عدد_العناصر):
-        ك[ع] = عدد32(ع * ع)
+danger func fill(k pointer[i32], count_items i64) void:
+    for z in range(0, count_items):
+        k[z] = i32(z * z)
 
-داله مجموع_المربعات(ن عدد64, م مخصص) عدد64:
-    مجموع = 0
-    خطر:
-        ك = احجز_خام(عدد32, ن, م)
-        خاتمه حرر(ك, م)
-        املأ(ك, ن)
-        لكل ق في شريحة(ك, ن):
-            مجموع += ق
-    ارجع مجموع
+func total_squares(n i64, m allocator) i64:
+    total = 0
+    danger:
+        k = alloc_raw(i32, n, m)
+        closure free(k, m)
+        fill(k, n)
+        for q in slice(k, n):
+            total += q
+    return total
 
-داله مجموع_شريحة(ش شريحة[عدد32]) عدد64:
-    مجموع = 0
-    لكل ق في ش:
-        مجموع += ق
-    ارجع مجموع
+func total_slab(sh slice[i32]) i64:
+    total = 0
+    for q in sh:
+        total += q
+    return total
 
-اطبع(مجموع_المربعات(10))
-س = ساحة(الافتراضي)
-اطبع(مجموع_المربعات(100, س))
-اعد(س)
+print(total_squares(10))
+x = arena(default)
+print(total_squares(100, x))
+reset(x)
 
-ش = احجز(عدد32, 4)
-خاتمه حرر(ش)
-ش[3] = 40
-اطبع(مجموع_شريحة(ش), " ", مجموع_شريحة(قطعة(ش, 0, 3)))
+sh = alloc(i32, 4)
+closure free(sh)
+sh[3] = 40
+print(total_slab(sh), " ", total_slab(chunk(sh, 0, 3)))
 
-ب = احجز(بايت, 8)
-خاتمه حرر(ب)
-ب[0] = 1
-ب[4] = 2
-خطر:
-    كلمات = حوّل(ب, شريحة[طبيعي32])
-    اطبع(طول(كلمات), " ", كلمات[0], " ", كلمات[1])
-ص = احجز(بكسل, 2)
-خاتمه حرر(ص)
-ص[1] = بكسل(255, 128)
-ص[1].اخضر += 1
-اطبع(ص[1], " ", حجم_النوع(بكسل))
+b = alloc(byte, 8)
+closure free(b)
+b[0] = 1
+b[4] = 2
+danger:
+    words = convert(b, slice[u32])
+    print(len(words), " ", words[0], " ", words[1])
+y = alloc(pixel, 2)
+closure free(y)
+y[1] = pixel(255, 128)
+y[1].green += 1
+print(y[1], " ", size_of(pixel))

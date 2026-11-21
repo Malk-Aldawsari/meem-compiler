@@ -1,21 +1,21 @@
-شجرة { قيمة: 1, ابناء: [شجرة { قيمة: 2, ابناء: [] }, شجرة { قيمة: 3, ابناء: [شجرة { قيمة: 4, ابناء: [شجرة { قيمة: 6, ابناء: [] }] }, شجرة { قيمة: 5, ابناء: [] }] }] }
+tree { value: 1, children: [tree { value: 2, children: [] }, tree { value: 3, children: [tree { value: 4, children: [tree { value: 6, children: [] }] }, tree { value: 5, children: [] }] }] }
 عدد: 6  عمق: 4  مجموع: 21
 3 3 3
 7 8 4 40
-مجلد { اسم: بيت, محتويات: {صور: مجلد { اسم: صور, محتويات: {رحلة: مجلد { اسم: رحلة, محتويات: {} }} }} }
-صواب 1
-قسم { اسم: هندسة, موظفون: [موظف { اسم: علي, اقسام: [قسم { اسم: بحث, موظفون: [] }] }] }
-دوله { اسم: مصر, مدن: [مدينه { اسم: القاهرة, احياء: {م: حي { اسم: المعادي, توائم: [دوله { اسم: توأم, مدن: [] }] }} }] }
+folder { name: بيت, contents: {صور: folder { name: صور, contents: {رحلة: folder { name: رحلة, contents: {} }} }} }
+true 1
+section { name: هندسة, employees: [employee { name: علي, sections: [section { name: بحث, employees: [] }] }] }
+country { name: مصر, cities: [city { name: القاهرة, districts: {م: district { name: المعادي, twins: [country { name: توأم, cities: [] }] }} }] }
 1 2
 40
-شجرة { قيمة: 39, ابناء: [شجرة { قيمة: 38, ابناء: [شجرة { قيمة: 37, ابناء: [شجرة { قيمة: 36, ابناء: [شجرة { قيمة: 35, ابناء: [شجرة { قيمة: 34, ابناء: [شجرة { قيمة: 33, ابناء: [شجرة { قيمة: 32, ابناء: [شجرة { قيمة: 31, ابناء: [شجرة { قيمة: 30, ابناء: [شجرة { قيمة: 29, ابناء: [شجرة { قيمة: 28, ابناء: [شجرة { قيمة: 27, ابناء: [شجرة { قيمة: 26, ابناء: [شجرة { قيمة: 25, ابناء: [شجرة { قيمة: 24, ابناء: [شجرة { قيمة: 23, ابناء: [شجرة { قيمة: 22, ابناء: [شجرة { قيمة: 21, ابناء: [شجرة { قيمة: 20, ابناء: [شجرة { قيمة: 19, ابناء: [شجرة { قيمة: 18, ابناء: [شجرة { قيمة: 17, ابناء: [شجرة { قيمة: 16, ابناء: [شجرة { قيمة: 15, ابناء: [شجرة { قيمة: 14, ابناء: [شجرة { قيمة: 13, ابناء: [شجرة { قيمة: 12, ابناء: [شجرة { قيمة: 11, ابناء: [شجرة { قيمة: 10, ابناء: [شجرة { قيمة: 9, ابناء: [شجرة { قيمة: 8, ابناء: [شجرة { قيمة: 7, ابناء: [شجرة { قيمة: 6, ابناء: [شجرة { قيمة: 5, ابناء: [شجرة { قيمة: 4, ابناء: [شجرة { قيمة: 3, ابناء: [شجرة { قيمة: 2, ابناء: [شجرة { قيمة: 1, ابناء: [شجرة { قيمة: 0, ابناء: [] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }
-شجرة { قيمة: 1, ابناء: [شجرة { قيمة: 9, ابناء: [شجرة { قيمة: 8, ابناء: [] }, شجرة { قيمة: 7, ابناء: [] }] }, شجرة { قيمة: 9, ابناء: [شجرة { قيمة: 8, ابناء: [] }, شجرة { قيمة: 7, ابناء: [] }] }] }
+tree { value: 39, children: [tree { value: 38, children: [tree { value: 37, children: [tree { value: 36, children: [tree { value: 35, children: [tree { value: 34, children: [tree { value: 33, children: [tree { value: 32, children: [tree { value: 31, children: [tree { value: 30, children: [tree { value: 29, children: [tree { value: 28, children: [tree { value: 27, children: [tree { value: 26, children: [tree { value: 25, children: [tree { value: 24, children: [tree { value: 23, children: [tree { value: 22, children: [tree { value: 21, children: [tree { value: 20, children: [tree { value: 19, children: [tree { value: 18, children: [tree { value: 17, children: [tree { value: 16, children: [tree { value: 15, children: [tree { value: 14, children: [tree { value: 13, children: [tree { value: 12, children: [tree { value: 11, children: [tree { value: 10, children: [tree { value: 9, children: [tree { value: 8, children: [tree { value: 7, children: [tree { value: 6, children: [tree { value: 5, children: [tree { value: 4, children: [tree { value: 3, children: [tree { value: 2, children: [tree { value: 1, children: [tree { value: 0, children: [] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }
+tree { value: 1, children: [tree { value: 9, children: [tree { value: 8, children: [] }, tree { value: 7, children: [] }] }, tree { value: 9, children: [tree { value: 8, children: [] }, tree { value: 7, children: [] }] }] }
 1 1
-شجرة { قيمة: 1, ابناء: [شجرة { قيمة: 1, ابناء: [...] }] }
-[شجرة { قيمة: 1, ابناء: [...] }]
-شجرة { قيمة: 1, ابناء: [شجرة { قيمة: 1, ابناء: [...] }, شجرة { قيمة: 2, ابناء: [شجرة { قيمة: 2, ابناء: [...] }, شجرة { قيمة: 1, ابناء: [...] }, شجرة { قيمة: 2, ابناء: [...] }, شجرة { قيمة: 1, ابناء: [...] }] }, شجرة { قيمة: 1, ابناء: [...] }, شجرة { قيمة: 2, ابناء: [شجرة { قيمة: 2, ابناء: [...] }, شجرة { قيمة: 1, ابناء: [...] }, شجرة { قيمة: 2, ابناء: [...] }, شجرة { قيمة: 1, ابناء: [...] }] }] }
-مجلد { اسم: حلقة, محتويات: {نفسي: مجلد { اسم: حلقة, محتويات: {...} }} }
+tree { value: 1, children: [tree { value: 1, children: [...] }] }
+[tree { value: 1, children: [...] }]
+tree { value: 1, children: [tree { value: 1, children: [...] }, tree { value: 2, children: [tree { value: 2, children: [...] }, tree { value: 1, children: [...] }, tree { value: 2, children: [...] }, tree { value: 1, children: [...] }] }, tree { value: 1, children: [...] }, tree { value: 2, children: [tree { value: 2, children: [...] }, tree { value: 1, children: [...] }, tree { value: 2, children: [...] }, tree { value: 1, children: [...] }] }] }
+folder { name: حلقة, contents: {نفسي: folder { name: حلقة, contents: {...} }} }
 --- stderr ---
-[خطأ تشغيل E0340] سطر 116:8 - بنية دائرية لا تُنسخ (حاوية تحوي نفسها، أو تداخل أعمق من 100000 مستوى)
-  نسخة = نسخ(دائرة)
+[runtime error E0340] line 116:8 - a cyclic structure is not copied (a container holding itself, or nesting deeper than 100000 levels)
+  copy = copy(circle)
 --- exit: 3 ---

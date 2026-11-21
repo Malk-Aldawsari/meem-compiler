@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0382] سطر 2:5 - نفدت الذاكرة: تعذّر حجز كتلة من 100 عنصراً
-  ا = احجز(عدد64, 100, م)
+[runtime error E0382] line 2:5 - out of memory: could not allocate a block of 100 items
+  a = alloc(i64, 100, m)
 --- exit: 3 ---

@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ نحوي E0505] سطر 4:11 - متوقع ',' أو ']' بعد اسم معامل النوع
-   4 | داله خطأ[ن!](س ن) ن:
-     |           ^
-  تلميح: معاملات النوع أسماء مفصولة بفواصل: داله اكبر[ن](ا ن, ب ن) ن:
+[syntax error E0505] line 4:13 - expected ',' or ']' after the type-parameter name
+   4 | func error[n!](x n) n:
+     |             ^
+  hint: the type parameters are names separated by commas: func max[T](a T, b T) T:
 --- exit: 2 ---

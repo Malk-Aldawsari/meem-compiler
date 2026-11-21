@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ نحوي E0031] سطر 1:36 - متوقع اسم الدالة في C بين علامتي اقتباس بعد 'باسم'
-   1 | خارجي داله جذر(س كسر64) كسر64 باسم sqrt
-     |                                    ^~~~
-  تلميح: الصيغة: خارجي "المكتبة" داله الاسم(المعامل النوع, ...) نوع_الإرجاع باسم "اسم_الدالة_في_C"
+[syntax error E0031] line 1:32 - expected the function's name in C between quotes after 'as'
+   1 | extern func sqrt(x f64) f64 as sqrt
+     |                                ^~~~
+  hint: the form is:  extern "library" func name(parameter type, ...) return_type as "name_in_C"
 --- exit: 2 ---

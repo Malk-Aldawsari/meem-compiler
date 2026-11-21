@@ -1,14 +1,14 @@
 # E0497: عدد روابط خاطئ
-تعداد شكل1:
-    دائرة(نق كسر64)
-    مستطيل(ع كسر64, ط كسر64)
+enum shape1:
+    circle(nq f64)
+    rect(z f64, t f64)
 
-داله اختبار1(ش شكل1) كسر64:
-    حالات ش:
-        حاله شكل1.دائرة(أ, ب):
-            ارجع 0.0
-        حاله شكل1.مستطيل(ع):
-            ارجع 0.0
-    ارجع 0.0
+func akhtbar1(sh shape1) f64:
+    match sh:
+        case shape1.circle(a, b):
+            return 0.0
+        case shape1.rect(z):
+            return 0.0
+    return 0.0
 
-اختبار1(شكل1.دائرة(1.0))
+akhtbar1(shape1.circle(1.0))

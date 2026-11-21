@@ -1,13 +1,8 @@
-كُتب
-تعذّر الحذف: غير_موجود
-  خاتمه أولى
-7
-  عند خطأ
-  خاتمه أولى
-  الخطأ: فشل_الاغلاق
--1
-  عند خطأ
-  خاتمه أولى
-  الخطأ: فشل_العمل
--2
---- exit: 0 ---
+--- stderr ---
+
+[semantic error E0130] closure_iferr.meem:8:12 - the operation 'or' is not supported for the types 'bool' and 'bool'
+   8 |     try fs.write_file(path, "س")
+     |            ^~~~~~~~~~
+  note: in <stdlib>/fs.meem, line 49: if written != size or closed != 0:
+  hint: boolean values do not take part in arithmetic.
+--- exit: 2 ---

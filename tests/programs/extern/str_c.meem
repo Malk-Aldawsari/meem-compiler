@@ -1,37 +1,37 @@
 # نص_سي (مؤشر[طبيعي8]، char * في C): نص_سي(ن[, م]) ينسخ ويضيف الصفر، ومن_نص_سي يعرض بلا نسخ داخل خطر
-خارجي داله طول_c(خ نص_سي) طبيعي64 باسم "strlen"
-خارجي داله نسخة_c(خ نص_سي) نص_سي باسم "strdup"
-خارجي داله احرر_c(خ نص_سي) فراغ باسم "free"
-خارجي داله بيئة_c(اسم نص) نص_سي باسم "getenv"
+extern func length_c(e c_str) u64 as "strlen"
+extern func copy_c(e c_str) c_str as "strdup"
+extern func ahrr_c(e c_str) void as "free"
+extern func env_c(name str) c_str as "getenv"
 
-هيكل_سي مدخل:
-    اسم نص_سي
-    قيمة عدد32
+cstruct entry:
+    name c_str
+    value i32
 
-ن = "مرحبا " + نص(42)
-خ = نص_سي(ن)
-اطبع(طول_c(خ), " ", طول(ن))
-س = ساحة(الافتراضي)
-خ2 = نص_سي("ميم", س)
-م = مدخل(خ2, 7)
-ك = نسخة_c(م.اسم)
-خطر:
-    اطبع(من_نص_سي(خ), "|", من_نص_سي(ك), "|", من_نص_سي(بيئة_c("لا_يوجد_متغير_كهذا")))
-    ع = (من_نص_سي(ك) والا "") + "!"
-    اطبع(ع)
-احرر_c(ك)
-حرر(خ)
-اطبع(خ == لاشيء)
-اعد(س)
+n = "مرحبا " + str(42)
+e = c_str(n)
+print(length_c(e), " ", len(n))
+x = arena(default)
+e2 = c_str("ميم", x)
+m = entry(e2, 7)
+k = copy_c(m.name)
+danger:
+    print(from_c_str(e), "|", from_c_str(k), "|", from_c_str(env_c("لا_يوجد_متغير_كهذا")))
+    z = (from_c_str(k) iferr "") + "!"
+    print(z)
+ahrr_c(k)
+free(e)
+print(e == nil)
+reset(x)
 
 # مؤشر_خام من C إلى نص_سي بـ حوّل، وفهرسته (ولا خطأ حدود زائف مع --debug-mem: ذاكرة C بلا رأس كشف)
-خارجي داله نسخة_خام(خ نص) مؤشر_خام باسم "strdup"
-خارجي داله نسخة_سي(خ نص) نص_سي باسم "strdup"
-خارجي داله احرر_خام(خ مؤشر_خام) فراغ باسم "free"
-خام = نسخة_خام("من C")
-ك = نسخة_سي("ميم")
-خطر:
-    خ = حوّل(خام, نص_سي)
-    اطبع(من_نص_سي(خ), " ", خ[0], " ", ك[1])
-    احرر_خام(حوّل(ك, مؤشر_خام))
-احرر_خام(خام)
+extern func copy_raw(e str) raw_pointer as "strdup"
+extern func copy_sy(e str) c_str as "strdup"
+extern func ahrr_raw(e raw_pointer) void as "free"
+raw = copy_raw("من C")
+k = copy_sy("ميم")
+danger:
+    e = convert(raw, c_str)
+    print(from_c_str(e), " ", e[0], " ", k[1])
+    ahrr_raw(convert(k, raw_pointer))
+ahrr_raw(raw)

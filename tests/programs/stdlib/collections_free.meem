@@ -1,26 +1,26 @@
 # مجموعات: إنشاء الثلاثة واستعمالها ثم تحريرها بـ حرر_كومة و حرر_طابور و حرر_مجموعة
-استورد مجموعات
+import collections
 
-ك = مجموعات.كومة_من([1, 2, 3])
-اطبع(مجموعات.اعلى(ك) والا -1, " ", مجموعات.طول_كومة(ك))
-مجموعات.حرر_كومة(ك)
+k = collections.stack_of([1, 2, 3])
+print(collections.top(k) iferr -1, " ", collections.stack_len(k))
+collections.free_stack(k)
 
-ط = مجموعات.طابور_من([5, 6])
-اطبع(مجموعات.طول_طابور(ط))
-مجموعات.حرر_طابور(ط)
+t = collections.queue_of([5, 6])
+print(collections.queue_len(t))
+collections.free_queue(t)
 
-ج = مجموعات.مجموعة_من([3, 1, 3])
-اطبع(مجموعات.يحوي_عنصر(ج, 3), " ", مجموعات.طول_مجموعة(ج))
-مجموعات.حرر_مجموعة(ج)
+c = collections.set_of([3, 1, 3])
+print(collections.set_has(c, 3), " ", collections.set_len(c))
+collections.free_set(c)
 
 # المحجوزة بـ«جديد»: تحرير الحقل ثم الخانة
-م = جديد(مجموعات.كومة_من([7]))
-مجموعات.ادفع(م, 8)
-اطبع(مجموعات.اسحب(م) والا -1, " ", مجموعات.طول_كومة(محتوى(م)))
-مجموعات.حرر_كومة(محتوى(م))
-حرر(م)
+m = new(collections.stack_of([7]))
+collections.push(m, 8)
+print(collections.pop(m) iferr -1, " ", collections.stack_len(deref(m)))
+collections.free_stack(deref(m))
+free(m)
 
 # مجموعة نصوص: مفتاح القاموس نص، فتحريرها تحرير جدولها وحده
-ن = مجموعات.مجموعة_من(["الف", "باء", "الف"])
-اطبع(مجموعات.طول_مجموعة(ن), " ", مجموعات.يحوي_عنصر(ن, "باء"))
-مجموعات.حرر_مجموعة(ن)
+n = collections.set_of(["الف", "باء", "الف"])
+print(collections.set_len(n), " ", collections.set_has(n, "باء"))
+collections.free_set(n)

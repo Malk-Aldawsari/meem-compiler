@@ -1,34 +1,34 @@
 --- stderr ---
 
-[خطأ دلالي E0486] سطر 1:5 - قيمة الصف بلا نوع معروف: نوعه من موضعه
-   1 | ز = (1, 2)
-     |     ^
-  تلميح: اكتب الصف حيث يُعرف نوعه: ارجع في دالة نوع إرجاعها صف، أو متغيراً بنوعه:  ن (خارج عدد64, باقي عدد64) = (3, 1)، أو عنصراً في قائمة نوعها معروف.
+[semantic error E0486] line 1:6 - a tuple value with no known type: its type comes from its place
+   1 | zz = (1, 2)
+     |      ^
+  hint: write a tuple where its type is known: a return in a function whose return type is a tuple, or a variable with its type: n (quotient i64, rest i64) = (3, 1), or an item in a list whose type is known.
 
-[تحذير دلالي E0400] سطر 3:10 - (في دالة لم تُستدعَ) الصف '(ا عدد64, ب عدد64)' 2 حقول لكن القيمة فيها 3
-   3 |     ارجع (1, 2, 3)
-     |          ^
-  تلميح: اكتب قيمة لكل حقل بالترتيب: (ا, ب)
+[semantic warning E0400] line 3:12 - (in a function that was never called) the tuple '(a i64, b i64)' has 2 fields but the value holds 3
+   3 |     return (1, 2, 3)
+     |            ^
+  hint: write a value for every field in order: (a, b)
 
-[خطأ دلالي E0488] سطر 5:14 - الحقل 'ب' في الصف من النوع 'عدد64' لكن القيمة من النوع 'نص'
-   5 |     ارجع (1, "س")
-     |              ^
-  تلميح: النصوص لا تتحول إلى أعداد تلقائياً.
+[semantic error E0488] line 5:16 - the field 'b' in the tuple is of type 'i64' but the value is of type 'str'
+   5 |     return (1, "س")
+     |                ^
+  hint: strings are not turned into numbers on their own.
 
-[خطأ دلالي E0490] سطر 6:1 - التفكيك فيه 3 أسماء والصف '(ا عدد64, ب عدد64)' فيه 2 حقول
-   6 | ا, ب, ج = غ()
+[semantic error E0490] line 6:1 - the destructuring has 3 names and the tuple '(a i64, b i64)' has 2 fields
+   6 | a, b, c = g()
      | ^
-  تلميح: اسم لكل حقل بالترتيب (ا, ب)، و_ لحقل لا تريده.
+  hint: a name for every field in order (a, b), and _ for a field you do not want.
 
-[خطأ دلالي E0489] سطر 7:8 - التفكيك يكون لصف، والقيمة من النوع 'عدد64'
-   7 | د, ه = 5
+[semantic error E0489] line 7:8 - destructuring is for a tuple, and the value is of type 'i64'
+   7 | d, h = 5
      |        ^
-  تلميح: خ, ب = ف()  حيث ترجع ف صفاً: داله ف() (خارج عدد64, باقي عدد64):
+  hint: q, r = f() where f returns a tuple:  func f() (quotient i64, rest i64):
 
-[خطأ دلالي E0162] سطر 9:8 - الهيكل '(ا عدد64, ب عدد64)' لا يملك حقلاً باسم 'ج'
-   9 | اطبع(ن.ج)
-     |        ^
-  تلميح: الحقول المتاحة: ا، ب
+[semantic error E0162] line 9:9 - the struct '(a i64, b i64)' has no field named 'c'
+   9 | print(n.c)
+     |         ^
+  hint: the available fields: a, b
 
-تعذّر الإكمال: تم العثور على 5 أخطاء وتحذير واحد.
+could not finish: 5 errors found, and 1 warning.
 --- exit: 2 ---

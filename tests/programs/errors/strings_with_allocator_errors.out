@@ -1,18 +1,18 @@
 --- stderr ---
 
-[خطأ دلالي E0172] سطر 1:15 - الوسيط رقم 1 لـ 'دمج_نصوص' من النوع 'قائمة[عدد64]' ولا يُدمج في نص
-   1 | اطبع(دمج_نصوص([1, 2]))
-     |               ^
-  تلميح: القطع قيم مفردة: نص، عدد، كسر، منطقي، رمز، لاشيء.
+[semantic error E0172] line 1:14 - argument number 1 to 'concat' is of type 'list[i64]' and is not joined into a str
+   1 | print(concat([1, 2]))
+     |              ^
+  hint: the pieces are single values: a str, an integer, a fraction, a bool, a char, nil.
 
-[خطأ دلالي E0177] سطر 2:10 - الوسيط رقم 1 لـ 'جزء' يجب أن يكون نصاً لكن وُجد النوع 'عدد64'
-   2 | اطبع(جزء(5, 1))
-     |          ^
+[semantic error E0177] line 2:11 - argument number 1 to 'sub' must be a str but the type 'i64' was found
+   2 | print(sub(5, 1))
+     |           ^
 
-[خطأ دلالي E0091] سطر 3:6 - 'قص' تتطلب من 2 إلى 3 وسطاء لكن مُرّر 4 وسطاء
-   3 | اطبع(قص("ا", 0, 1, 5))
-     |      ^~
-  تلميح: الصيغة: قص(النص, البداية, النهاية[, المخصص])   أو   قص(النص, البداية)
+[semantic error E0091] line 3:7 - 'substr' needs 2 to 3 arguments, got 4 arguments
+   3 | print(substr("ا", 0, 1, 5))
+     |       ^~~~~~
+  hint: the form is: substr(text, start, end[, allocator])   or   substr(text, start)
 
-تعذّر الإكمال: تم العثور على 3 أخطاء.
+could not finish: 3 errors found.
 --- exit: 2 ---

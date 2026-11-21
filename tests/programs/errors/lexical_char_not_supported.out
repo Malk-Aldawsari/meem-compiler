@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ لفظي E0002] سطر 1:7 - الرمز '؛' غير مدعوم
-   1 | س = 5 ؛
+[lexical error E0002] line 1:7 - the character ';' is not supported
+   1 | x = 5 ;
      |       ^
-  تلميح: الفاصلة المنقوطة العربية غير مدعومة — اكتب كل جملة في سطر مستقل.
+  hint: the Arabic semicolon is not supported — write each statement on its own line.
 --- exit: 2 ---

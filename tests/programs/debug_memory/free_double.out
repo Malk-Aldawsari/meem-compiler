@@ -1,5 +1,5 @@
 حُرّرت مرة
 --- stderr ---
-[خطأ تشغيل E0405] سطر 8:1 - تحرير مزدوج: أُنشئت الخانة في السطر 4 وحُرّرت في السطر 6
-  حرر(ب)
+[runtime error E0405] line 8:1 - a double free: the slot was made on line 4 and freed on line 6
+  free(b)
 --- exit: 3 ---

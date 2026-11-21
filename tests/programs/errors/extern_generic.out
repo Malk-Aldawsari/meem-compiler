@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ نحوي E0515] سطر 2:21 - الدالة الخارجية 'جذر_' لا تكون معمَّمة
-   2 | خارجي "m" داله جذر_[ن](س ن) ن باسم "sqrt"
-     |                     ^
-  تلميح: احذف معاملات النوع؛ ونوع المعامل في C يُكتب ملموساً.
+[syntax error E0515] line 2:23 - the extern function 'root_' cannot be generic
+   2 | extern "m" func root_[n](x n) n as "sqrt"
+     |                       ^
+  hint: remove the type parameters; a C parameter's type is written concretely.
 --- exit: 2 ---

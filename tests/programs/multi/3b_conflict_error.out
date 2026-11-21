@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0100] 3b_تعارض_خطأ.م:9:6 - الاسم 'مربع' معرَّف في أكثر من ملف مستورد: 'مكتبه.م' و 'اخرى.م'
-   9 | اطبع(مربع(2))
-     |      ^~~~
-  تلميح: اكتب الاسم مؤهَّلاً لتحديد المقصود: مكتبه.مربع أو اخرى.مربع
+[semantic error E0100] 3b_conflict_error.meem:9:7 - the name 'square' is defined in more than one imported file: 'library.meem' and 'other.meem'
+   9 | print(square(2))
+     |       ^~~~~~
+  hint: write the name qualified to say which you mean: library.square or other.square
 --- exit: 2 ---

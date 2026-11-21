@@ -1,13 +1,13 @@
 # حقول هيكل_سي أنواع C فقط، وخارجي يقبل مؤشراً إلى نوع C وحده
-هيكل عادي:
-    س عدد64
+struct plain:
+    x i64
 
-هيكل_سي سيء:
-    ن نص
-    م منطقي
-    ق قائمة[عدد64]
-    ع عادي
-    ف مؤشر[عادي]
-    ب = 3
+cstruct bad:
+    n str
+    m bool
+    q list[i64]
+    z plain
+    f pointer[plain]
+    b = 3
 
-خارجي داله ف(م مؤشر[عادي]) فراغ باسم "free"
+extern func f(m pointer[plain]) void as "free"

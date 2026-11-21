@@ -1,4 +1,4 @@
-غير_موجود: fopen /لا/يوجد (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)
-موجود (رقم النظام 17: موجود من قبل) 17
-غير_موجود (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)
+NotFound: fopen /لا/يوجد (system number 2: no file or directory by this name)
+AlreadyExists (system number 17: it already exists) 17
+NotFound (system number 2: no file or directory by this name)
 --- exit: 0 ---

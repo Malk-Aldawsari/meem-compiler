@@ -1,24 +1,24 @@
 --- stderr ---
 
-[خطأ دلالي E0478] سطر 3:11 - الهيكل المبهم 'ملف_c' لا يُستعمل بالقيمة: لا حقول له ولا حجم
-   3 | س ملف_c = ملف_c()
+[semantic error E0478] line 3:11 - the opaque struct 'mlf_c' is not used by value: it has no fields and no size
+   3 | x mlf_c = mlf_c()
      |           ^~~~~
-  تلميح: استعمله مؤشراً: مؤشر[ملف_c]، يأتي من دالة C ويُمرَّر إليها ويُقارن بـ لاشيء؛ ولا يُفك بـ محتوى ولا يُفهرس.
+  hint: use it as a pointer: pointer[mlf_c], which comes from a C function, is passed to one, and is compared with nil; it is never dereferenced with deref and never indexed.
 
-[خطأ دلالي E0478] سطر 4:16 - الهيكل المبهم 'ملف_c' لا يُستعمل بالقيمة: لا حقول له ولا حجم
-   4 | اطبع(حجم_النوع(ملف_c))
-     |                ^~~~~
-  تلميح: استعمله مؤشراً: مؤشر[ملف_c]، يأتي من دالة C ويُمرَّر إليها ويُقارن بـ لاشيء؛ ولا يُفك بـ محتوى ولا يُفهرس.
+[semantic error E0478] line 4:15 - the opaque struct 'mlf_c' is not used by value: it has no fields and no size
+   4 | print(size_of(mlf_c))
+     |               ^~~~~
+  hint: use it as a pointer: pointer[mlf_c], which comes from a C function, is passed to one, and is compared with nil; it is never dereferenced with deref and never indexed.
 
-[خطأ دلالي E0478] سطر 5:9 - الهيكل المبهم 'ملف_c' لا يُستعمل بالقيمة: لا حقول له ولا حجم
-   5 | ق قائمة[ملف_c] = []
-     |         ^~~~~
-  تلميح: استعمله مؤشراً: مؤشر[ملف_c]، يأتي من دالة C ويُمرَّر إليها ويُقارن بـ لاشيء؛ ولا يُفك بـ محتوى ولا يُفهرس.
+[semantic error E0478] line 5:8 - the opaque struct 'mlf_c' is not used by value: it has no fields and no size
+   5 | q list[mlf_c] = []
+     |        ^~~~~
+  hint: use it as a pointer: pointer[mlf_c], which comes from a C function, is passed to one, and is compared with nil; it is never dereferenced with deref and never indexed.
 
-[خطأ دلالي E0252] سطر 7:17 - نوع القيمة المسندة 'مؤشر[هيكل نافذة_c]' لا يطابق النوع المحدد 'مؤشر[هيكل ملف_c]'
-   7 | ف مؤشر[ملف_c] = ن
-     |                 ^
-  تلميح: لا تحويل بين أنواع المؤشرات: كل مؤشر[ن] يشير إلى خانة من النوع ن بعينه.
+[semantic error E0252] line 7:20 - the type of the assigned value 'pointer[struct nafdha_c]' does not match the declared type 'pointer[struct mlf_c]'
+   7 | f pointer[mlf_c] = n
+     |                    ^
+  hint: no conversion between pointer types: every pointer[T] points at a slot of that very type T.
 
-تعذّر الإكمال: تم العثور على 4 أخطاء.
+could not finish: 4 errors found.
 --- exit: 2 ---

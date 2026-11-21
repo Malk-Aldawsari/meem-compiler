@@ -1,49 +1,49 @@
 --- stderr ---
 
-[خطأ دلالي E0173] سطر 5:11 - الوسيط رقم 2 لـ 'اطبع' لا يمكن طباعته: الدالة 'بلا_قيمة' من نوع 'فراغ' ولا تُرجع قيمة
-   5 | اطبع("ا", بلا_قيمة())
-     |           ^~~~~~~~
-  تلميح: استدعِها في سطر مستقل قبل هذا السطر، أو غيّر نوع إرجاعها إذا أردت طباعة نتيجتها.
+[semantic error E0173] line 5:12 - argument number 2 to 'print' cannot be printed: the function 'bla_value' is of type 'void' and returns no value
+   5 | print("ا", bla_value())
+     |            ^~~~~~~~~
+  hint: call it on a line of its own before this line, or change its return type if you want to print its result.
 
-[خطأ دلالي E0173] سطر 6:16 - الوسيط رقم 3 لـ 'اطبع' لا يمكن طباعته: الدالة 'بلا_قيمة' من نوع 'فراغ' ولا تُرجع قيمة
-   6 | اطبع("ا", "ب", بلا_قيمة(), "د")
-     |                ^~~~~~~~
-  تلميح: استدعِها في سطر مستقل قبل هذا السطر، أو غيّر نوع إرجاعها إذا أردت طباعة نتيجتها.
+[semantic error E0173] line 6:17 - argument number 3 to 'print' cannot be printed: the function 'bla_value' is of type 'void' and returns no value
+   6 | print("ا", "ب", bla_value(), "د")
+     |                 ^~~~~~~~~
+  hint: call it on a line of its own before this line, or change its return type if you want to print its result.
 
-[خطأ دلالي E0173] سطر 7:6 - الوسيط رقم 1 لـ 'اطبع' لا يمكن طباعته: الدالة 'بلا_قيمة' من نوع 'فراغ' ولا تُرجع قيمة
-   7 | اطبع(بلا_قيمة())
-     |      ^~~~~~~~
-  تلميح: استدعِها في سطر مستقل قبل هذا السطر، أو غيّر نوع إرجاعها إذا أردت طباعة نتيجتها.
+[semantic error E0173] line 7:7 - argument number 1 to 'print' cannot be printed: the function 'bla_value' is of type 'void' and returns no value
+   7 | print(bla_value())
+     |       ^~~~~~~~~
+  hint: call it on a line of its own before this line, or change its return type if you want to print its result.
 
-[خطأ دلالي E0138] سطر 8:11 - المتغير 'غير_معرف' غير معرف في هذا النطاق
-   8 | اطبع("ا", غير_معرف)
-     |           ^~~~~~~~
-  تلميح: تأكد من تعريف المتغير (بإسناد قيمة له) قبل استخدامه، ومن كتابة اسمه بشكل صحيح.
+[semantic error E0138] line 8:12 - the variable 'not_defined' is not defined in this scope
+   8 | print("ا", not_defined)
+     |            ^~~~~~~~~~~
+  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.
 
-[خطأ دلالي E0226] سطر 9:13 - لا يمكن جمع 'عدد64' و 'نص' بـ '+': النوعان مختلفان ولا تحويل تلقائياً
-   9 | اطبع("ا", 5 + "ب", "ج")
-     |             ^
-  تلميح: حوّل القيمة صراحةً ليصير الطرفان نصين: "العدد " + نص(5)   أو افصل القيم بفاصلة داخل اطبع: اطبع("العدد ", 5)
+[semantic error E0226] line 9:14 - cannot add 'i64' and 'str' with '+': the two types differ and there is no automatic conversion
+   9 | print("ا", 5 + "ب", "ج")
+     |              ^
+  hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
 
-[خطأ دلالي E0226] سطر 10:13 - لا يمكن جمع 'قائمة[عدد64]' و 'نص' بـ '+': النوعان مختلفان ولا تحويل تلقائياً
-  10 | اطبع("ا", ق + "ب")
-     |             ^
-  تلميح: '+' يدمج نصاً مع نص فقط. داخل اطبع افصل القيم بفاصلة: اطبع("القيمة ", س)   أو ادمج عنصراً أو حقلاً منها بعد تحويله: "..." + نص(م[0])
+[semantic error E0226] line 10:14 - cannot add 'list[i64]' and 'str' with '+': the two types differ and there is no automatic conversion
+  10 | print("ا", q + "ب")
+     |              ^
+  hint: '+' joins a str with a str only. Inside print separate the values with a comma: print("the value ", x)   or join an item or a field of it after converting it: "..." + str(a[0])
 
-[خطأ دلالي E0068] سطر 11:5 - 'اطبع' أمر وليست دالة تُرجع قيمة
-  11 | س = اطبع("ا", "ب")
-     |     ^~~~
-  تلميح: استخدمها كجملة مستقلة فقط.
+[semantic error E0068] line 11:5 - 'print' is a command, not a function that returns a value
+  11 | x = print("ا", "ب")
+     |     ^~~~~
+  hint: use it as a statement of its own only.
 
-[خطأ دلالي E0174] سطر 12:25 - الوسيط رقم 2 لـ 'اقرأ' من النوع 'قائمة[عدد64]' ولا يمكن وضعه في رسالة
-  12 | اسم = اقرأ("القائمة: ", ق)
-     |                         ^
-  تلميح: الرسالة تُبنى من نصوص وأعداد وقيم مفردة؛ استخرج عنصراً بالفهرس أو الحقل أولاً.
+[semantic error E0174] line 12:31 - argument number 2 to 'read_line' is of type 'list[i64]' and cannot be put in a message
+  12 | name = read_line("القائمة: ", q)
+     |                               ^
+  hint: a message is built from strings, numbers and single values; take out an item by index or field first.
 
-[خطأ دلالي E0173] سطر 13:18 - الوسيط رقم 2 لـ 'اقرأ' لا يمكن طباعته: الدالة 'بلا_قيمة' من نوع 'فراغ' ولا تُرجع قيمة
-  13 | اسم2 = اقرأ("ا", بلا_قيمة())
-     |                  ^~~~~~~~
-  تلميح: استدعِها في سطر مستقل قبل هذا السطر، أو غيّر نوع إرجاعها إذا أردت طباعة نتيجتها.
+[semantic error E0173] line 13:24 - argument number 2 to 'read_line' cannot be printed: the function 'bla_value' is of type 'void' and returns no value
+  13 | name2 = read_line("ا", bla_value())
+     |                        ^~~~~~~~~
+  hint: call it on a line of its own before this line, or change its return type if you want to print its result.
 
-تعذّر الإكمال: تم العثور على 9 أخطاء.
+could not finish: 9 errors found.
 --- exit: 2 ---

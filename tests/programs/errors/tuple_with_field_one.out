@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ نحوي E0484] سطر 1:10 - الصف حقلان فأكثر
-   1 | داله ف() (ا عدد64):
+[syntax error E0484] line 1:10 - a tuple has two fields or more
+   1 | func f() (a i64):
      |          ^
-  تلميح: لقيمة واحدة اكتب نوعها وحده؛ والصف:  (خارج عدد64, باقي عدد64)
+  hint: for one value write its type alone; and a tuple:  (quotient i64, rest i64)
 --- exit: 2 ---

@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ لفظي E0004] سطر 2:13 - الصيغة '\u' تتطلب أربعة أرقام ست عشرية بعدها
-   2 | اطبع("بداية \u62 نهاية")
-     |             ^~~~
-  تلميح: مثل \u0628؛ ولشرطة مائلة عكسية في النص اكتب \\.
+[lexical error E0004] line 2:14 - the form '\u' needs 4 hex digits after it
+   2 | print("بداية \u62 نهاية")
+     |              ^~~~
+  hint: like \u00e9; and for a backslash in the text write \\.
 --- exit: 2 ---

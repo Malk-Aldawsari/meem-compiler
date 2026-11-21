@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0476] سطر 4:1 - المتغير 'حساب' باسم الدالة 'حساب'
-   4 | حساب = 5
+[semantic error E0476] line 4:1 - the variable 'calc' named after the function 'calc'
+   4 | calc = 5
      | ^~~~
-  تلميح: المتغير يحجب الدالة 'حساب'؛ سمّه اسماً يصف ما فيه (مثل حساب_القيمة).
+  hint: the variable shadows the function 'calc'; give it a name that says what is in it (like calc_value).
 --- exit: 2 ---

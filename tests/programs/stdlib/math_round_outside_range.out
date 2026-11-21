@@ -1,7 +1,7 @@
 قبل الخطأ
 --- stderr ---
-[خطأ تشغيل E0370] <stdlib>/رياضيات.م:79:19 - لا يمكن تحويل الكسر 1e+300 إلى عدد: خارج مدى الأعداد الصحيحة أو ليس عدداً
-      ارجع _بتر_كسر(قرب_c(س))
-  موضع الاستدعاء في برنامجك: رياضيات_قرب_خارج_المدى.م:4:6
-  اطبع(قرب(اس(10, 300)))
+[runtime error E0370] <stdlib>/math.meem:81:25 - cannot convert the fraction 1e+300 to an integer: outside the integer range, or not a number
+      return _trunc_float(round_c(x))
+  the call's place in your program: math_round_outside_range.meem:4:7
+  print(round(pow(10, 300)))
 --- exit: 3 ---

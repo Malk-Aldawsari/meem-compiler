@@ -1,7 +1,7 @@
 قبل 2 -2 9007199254740992
 --- stderr ---
-[خطأ تشغيل E0370] <stdlib>/رياضيات.م:86:19 - لا يمكن تحويل الكسر inf إلى عدد: خارج مدى الأعداد الصحيحة أو ليس عدداً
-      ارجع _بتر_كسر(س)
-  موضع الاستدعاء في برنامجك: عدد_من_لانهاية.م:4:14
-  اطبع(رياضيات.بتر(1.0 / ص))
+[runtime error E0370] <stdlib>/math.meem:88:25 - cannot convert the fraction inf to an integer: outside the integer range, or not a number
+      return _trunc_float(x)
+  the call's place in your program: int_from_infinity.meem:4:12
+  print(math.trunc(1.0 / y))
 --- exit: 3 ---

@@ -1,6 +1,6 @@
 --- stderr ---
 
-[خطأ دلالي E0509] سطر 2:13 - معامل النوع 'ن' مكرر في الهيكل 'زوج'
-   2 | هيكل زوج[ن, ن]:
-     |             ^
+[semantic error E0509] line 2:16 - the type parameter 'n' is repeated in the the struct 'pair'
+   2 | struct pair[n, n]:
+     |                ^
 --- exit: 2 ---

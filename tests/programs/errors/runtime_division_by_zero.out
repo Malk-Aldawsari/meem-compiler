@@ -1,5 +1,5 @@
 قبل
 --- stderr ---
-[خطأ تشغيل E0403] سطر 4:8 - القسمة على صفر
-  اطبع(س / ص)
+[runtime error E0403] line 4:9 - division by zero
+  print(x / y)
 --- exit: 3 ---

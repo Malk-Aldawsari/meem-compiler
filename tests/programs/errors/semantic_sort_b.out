@@ -1,18 +1,18 @@
 --- stderr ---
 
-[خطأ دلالي E0237] سطر 7:10 - مقارن 'رتب_ب' من النوع 'داله(عدد64, عدد64) منطقي' لكن وُجد 'داله(عدد64, عدد64) عدد64'
-   7 | رتب_ب(ع, قبل)
-     |          ^
-  تلميح: المقارن دالة تأخذ عنصرين وترجع صواب إن كان الأول قبل الثاني.
+[semantic error E0237] line 7:12 - the comparator of 'sort_by' is of type 'func(i64, i64) bool' but 'func(i64, i64) i64' was found
+   7 | sort_by(z, qbl)
+     |            ^
+  hint: a comparator is a function that takes two items and returns true if the first comes before the second.
 
-[خطأ دلالي E0237] سطر 8:10 - مقارن 'رتب_ب' من النوع 'داله(عدد64, عدد64) منطقي' لكن وُجد 'داله(نص, نص) منطقي'
-   8 | رتب_ب(ع, نصي)
-     |          ^
-  تلميح: المقارن دالة تأخذ عنصرين وترجع صواب إن كان الأول قبل الثاني.
+[semantic error E0237] line 8:12 - the comparator of 'sort_by' is of type 'func(i64, i64) bool' but 'func(str, str) bool' was found
+   8 | sort_by(z, nsy)
+     |            ^
+  hint: a comparator is a function that takes two items and returns true if the first comes before the second.
 
-[خطأ دلالي E0076] سطر 9:7 - 'رتب_ب' تعمل مع القوائم لكن وُجد النوع 'عدد64'
-   9 | رتب_ب(5, نصي)
-     |       ^
+[semantic error E0076] line 9:9 - 'sort_by' works with lists but the type 'i64' was found
+   9 | sort_by(5, nsy)
+     |         ^
 
-تعذّر الإكمال: تم العثور على 3 أخطاء.
+could not finish: 3 errors found.
 --- exit: 2 ---

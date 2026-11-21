@@ -1,2 +1,22 @@
-10 200 3 40
---- exit: 0 ---
+--- stderr ---
+
+[semantic error E0167] line 2:1 - the module 'masy_a' does not exist
+   2 | import masy_a
+     | ^~~~~~
+  note: it was looked for in: the standard library, masy_a.meem, libraries/masy_a.meem
+  hint: check the file's name and that it sits beside this file.
+
+[semantic error E0167] line 3:1 - the module 'masy_b' does not exist
+   3 | import masy_b
+     | ^~~~~~
+  note: it was looked for in: the standard library, masy_b.meem, libraries/masy_b.meem
+  hint: check the file's name and that it sits beside this file.
+
+[semantic error E0167] line 4:1 - the module 'masy_c' does not exist
+   4 | import masy_c
+     | ^~~~~~
+  note: it was looked for in: the standard library, masy_c.meem, libraries/masy_c.meem
+  hint: check the file's name and that it sits beside this file.
+
+could not finish: 3 errors found.
+--- exit: 2 ---

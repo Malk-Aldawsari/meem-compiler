@@ -1,2 +1,2 @@
-خارجي داله بجسم(س عدد64) عدد64 باسم "abs":
-    ارجع 1
+extern func with_body(x i64) i64 as "abs":
+    return 1

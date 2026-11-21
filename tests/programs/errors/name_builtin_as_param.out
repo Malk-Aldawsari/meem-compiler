@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ نحوي E0474] سطر 1:22 - 'طول' اسم دالة مدمجة ولا يكون اسم متغير أو معامل
-   1 | داله ركب(نوع طبيعي8, طول طبيعي8) طبيعي8:
-     |                      ^~~
-  تلميح: سمّه اسماً آخر (طول_ أو اسماً يصف ما فيه)؛ وطول(...) تبقى الدالة المدمجة. اسم حقل الهيكل بهذا الاسم يجوز (س.طول).
+[syntax error E0474] line 1:21 - 'len' is a builtin's name and cannot be the name of a variable or a parameter
+   1 | func build(kind u8, len u8) u8:
+     |                     ^~~
+  hint: give it another name (len_ or a name that says what is in it); and len(...) stays the builtin. A struct field with this name is fine (x.len).
 --- exit: 2 ---

@@ -19,11 +19,15 @@ PACKAGE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT_ROOT = os.path.dirname(PACKAGE_DIR)
 
 
+# ما يُقارن في المحللين وليس كلمة لغة: أسماء داخلية ووسوم لا تظهر في وصف اللغة
+NOT_KEYWORDS = frozenset({"tzamn", "x"})      # "x": نوع هروب رقمي في المحلل اللفظي (\x41)
+
+
 def is_word(text):
-    """كلمة لغة محتملة: أحرف عربية (أو _) قد تفصلها مسافة، لا رسالة ولا رمز."""
-    if not text.strip() or len(text) > 16:
+    """كلمة لغة محتملة: حروف إنجليزية صغيرة و_ وحدها، لا رسالة ولا رمز."""
+    if not text.strip() or len(text) > 16 or text in NOT_KEYWORDS:
         return False
-    return all(ch == "_" or ch == " " or "؀" <= ch <= "ۿ" for ch in text)
+    return all(ch == "_" or "a" <= ch <= "z" for ch in text)
 
 
 def words_compared_in(module_file):
@@ -57,19 +61,15 @@ class LanguageTableTests(unittest.TestCase):
         for kw in language.KEYWORDS:
             table.add(kw.word)
             table.update(kw.aliases)
-        for compound in language.COMPOUND_KEYWORDS:
-            # "غير ذلك" رمز واحد عند المحلل اللفظي (يطابق جزأيه)، و"غير ذلك اذا" تتابع منه ومن "اذا"
-            table.update(compound["words"].split())
-        table.add("غير ذلك")
         table.update(c["word"] for c in language.CONSTANTS)
 
         self.assertEqual(
             recognised - table, set(),
-            "كلمات يعرفها المحلل وليست في language.py (أضفها إلى KEYWORDS أو CONSTANTS)",
+            "words the compiler knows that are not in language.py (add them to KEYWORDS or CONSTANTS)",
         )
         self.assertEqual(
             table - recognised, set(),
-            "كلمات في language.py لا يعرفها المحلل اللفظي ولا النحوي",
+            "words in language.py that neither the lexer nor the parser knows",
         )
 
     def test_description_covers_types_builtins_and_operators(self):
@@ -79,15 +79,15 @@ class LanguageTableTests(unittest.TestCase):
         for b in info["builtins"]:
             described.add(b["name"])
             described.update(b["aliases"])
-            self.assertTrue(b["usage"] and b["summary"], f"المدمجة {b['name']} بلا صيغة أو وصف")
+            self.assertTrue(b["usage"] and b["summary"], f"the builtin {b['name']} has no usage or summary")
         # الدوال الداخلية للمكتبة القياسية (std_intrinsics) لا تظهر في وصف اللغة
         self.assertEqual(described, {name for name, builtin in BUILTINS.items() if not builtin.internal})
         self.assertTrue(any(builtin.internal for builtin in BUILTINS.values()))
         symbols = {op["symbol"] for op in info["operators"]}
-        for symbol in lexer.ASSIGN_OPERATORS + lexer.COMPARE_OPERATORS + ("و", "او"):
+        for symbol in lexer.ASSIGN_OPERATORS + lexer.COMPARE_OPERATORS + ("and", "or"):
             self.assertIn(symbol, symbols)
         for op in info["operators"]:
-            self.assertTrue(op["description"], f"المعامل {op['symbol']} بلا وصف")
+            self.assertTrue(op["description"], f"the operator {op['symbol']} has no description")
 
     def test_library_returns_no_sentinels(self):
         """
@@ -96,20 +96,21 @@ class LanguageTableTests(unittest.TestCase):
         """
         from ..lang_types import is_optional
         from ..modules import describe_module, stdlib_dir
-        mentions = ("أو لاشيء", "لاشيء إن", "لاشيء عند", "-1 إن", "نص فارغ إن", "يعطي لاشيء")
+        mentions = ("or nil", "nil when", "nil if", "-1 when", "an empty str when", "gives nil")
         seen = set()
         for builtin in BUILTINS.values():
             if id(builtin) in seen or builtin.internal:
                 continue
             seen.add(id(builtin))
             if any(m in builtin.summary for m in mentions):
-                self.assertTrue(is_optional(builtin.returns), f"{builtin.names[0]}: يذكر الغياب ويرجع {builtin.returns}")
-        for name in ("نظام", "ملفات", "مسارات", "رياضيات", "عشوائي"):
+                self.assertTrue(is_optional(builtin.returns), f"{builtin.names[0]}: it mentions absence and returns {builtin.returns}")
+        for name in ("os", "fs", "path", "math", "random"):
             info = describe_module(name, stdlib_dir())
             for fn in info["functions"]:
                 doc = " ".join(fn.get("doc", [])) if isinstance(fn.get("doc"), list) else str(fn.get("doc", ""))
                 if any(m in doc for m in mentions):
-                    self.assertIn("؟", str(fn.get("returns", "")), f"{name}.{fn['name']}: يذكر الغياب ويرجع {fn.get('returns')}")
+                    self.assertIn("?", str(fn.get("returns", "")),
+                                  f"{name}.{fn['name']}: it mentions absence and returns {fn.get('returns')}")
 
     def test_runtime_state_is_made_by_thread_state_alone(self):
         """
@@ -124,21 +125,20 @@ class LanguageTableTests(unittest.TestCase):
                 for number, line in enumerate(f, 1):
                     if "GlobalVariable(" in line:
                         for state in CodeGenerator.THREAD_STATE:
-                            self.assertNotIn(f'"{state}"', line, f"{name}:{number} يصنع {state} بغير thread_state")
+                            self.assertNotIn(f'"{state}"', line, f"{name}:{number} makes {state} without thread_state")
 
     def test_fixture_program_uses_every_word_of_the_language(self):
-        """programs/كل_اللغة.م (ملف اختبار المجمّع وتلوين المحرر) يجب أن يستعمل كل ما في وصف اللغة."""
-        with open(os.path.join(PACKAGE_DIR, "tests", "programs", "كل_اللغة.م"), "r", encoding="utf-8") as f:
+        """programs/all_language.meem (ملف اختبار المجمّع وتلوين المحرر) يجب أن يستعمل كل ما في وصف اللغة."""
+        with open(os.path.join(PACKAGE_DIR, "tests", "programs", "all_language.meem"), "r", encoding="utf-8") as f:
             source = f.read()
         used = {str(tok.value) for tok in lexer.tokenize(source)}
-        used.update({"صواب", "خطاء", "لاشيء"} & set(source.replace("(", " ").replace(")", " ").replace(",", " ").split()))
+        used.update({"true", "false", "nil"} & set(source.replace("(", " ").replace(")", " ").replace(",", " ").split()))
         info = language.describe_language()
         expected = set()
         for kw in info["keywords"]:
-            # "إذا" يوحّدها المحلل اللفظي مع "اذا"، فنبحث عنها في النص نفسه
             expected.add(kw["word"])
             for alias in kw["aliases"]:
-                self.assertIn(alias, source, f"الصيغة البديلة {alias} غير مستعملة في ملف الاختبار")
+                self.assertIn(alias, source, f"the alias {alias} is not used in the fixture program")
         expected.update(t["word"] for t in info["types"])
         expected.update(c["word"] for c in info["constants"])
         for b in info["builtins"]:
@@ -146,11 +146,10 @@ class LanguageTableTests(unittest.TestCase):
             expected.update(b["aliases"])
         expected.update(op["symbol"] for op in info["operators"])
         self.assertNotIn("..", {op["symbol"] for op in info["operators"]})      # أُلغي في 0.5.0
-        expected.add("غير ذلك")
-        # ترويسة الوحدة لا تُكتب إلا في أول ملف وتغيّر قواعده كلها: تُختبر في programs/ميزات/بلا_افتراضي.م
-        expected.discard("بلا_افتراضي")
-        self.assertEqual(expected - used, set(), "كلمات من اللغة غير مستعملة في programs/كل_اللغة.م")
-        self.assertIn("غير ذلك اذا", source)
+        # ترويسة الوحدة لا تُكتب إلا في أول ملف وتغيّر قواعده كلها: تُختبر في programs/features/no_default.meem
+        expected.discard("no_default")
+        self.assertEqual(expected - used, set(),
+                         "words of the language that programs/all_language.meem does not use")
 
     def test_list_keywords_json_from_command_line(self):
         env = dict(os.environ, PYTHONPATH=PROJECT_ROOT)
@@ -161,7 +160,7 @@ class LanguageTableTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", "replace"))
         info = json.loads(proc.stdout.decode("utf-8"))
         self.assertEqual(info, json.loads(json.dumps(language.describe_language(), ensure_ascii=False)))
-        self.assertIn("غير ذلك اذا", [c["words"] for c in info["compound_keywords"]])
+        self.assertEqual(info["compound_keywords"], [])      # 0.18.0: لا كلمة مركّبة في الصيغة
 
     def test_builtins_declare_their_type_argument_positions(self):
         """
@@ -179,9 +178,9 @@ class LanguageTableTests(unittest.TestCase):
                 if b["max_args"] is not None:
                     self.assertLess(position, b["max_args"], b["name"])
         declared = {b["name"]: b["type_args"] for b in info["builtins"]}
-        self.assertEqual(declared["احجز"], [0])            # احجز(عدد64, 10): الأول نوع
-        self.assertEqual(declared["حجم_النوع"], [0])
-        self.assertEqual(declared["اطبع"], [])             # قيم كلها
+        self.assertEqual(declared["alloc"], [0])           # alloc(i64, 10): الأول نوع
+        self.assertEqual(declared["size_of"], [0])
+        self.assertEqual(declared["print"], [])            # قيم كلها
         # والمعلن هو ما في جدول المدمجات، لا نسخة منه تتقادم
         for name, positions in declared.items():
             self.assertEqual(positions, list(BUILTINS[name].type_args), name)
@@ -194,17 +193,17 @@ class LanguageTableTests(unittest.TestCase):
 
     def test_check_reads_source_from_stdin_without_running_it(self):
         env = dict(os.environ, PYTHONPATH=PROJECT_ROOT)
-        source = 'اطبع("لا يجب أن يُطبع")\nاطبع(غير_معرف)\n'
+        source = 'print("لا يجب أن يُطبع")\natba(not_defined)\n'
         proc = subprocess.run(
-            [sys.executable, "-m", "my_compiler.main", "--check", "--json", "--stdin", "ملف.م"],
+            [sys.executable, "-m", "my_compiler.main", "--check", "--json", "--stdin", "file.meem"],
             input=source.encode("utf-8"), capture_output=True, cwd=PROJECT_ROOT, env=env, timeout=60,
         )
         self.assertEqual(proc.returncode, 2)
         result = json.loads(proc.stdout.decode("utf-8"))
         self.assertFalse(result["ok"])
-        self.assertEqual(result["file"], "ملف.م")
+        self.assertEqual(result["file"], "file.meem")
         self.assertEqual((result["diagnostics"][0]["line"], result["diagnostics"][0]["column"]), (2, 6))
-        self.assertNotIn("لا يجب أن يُطبع", proc.stdout.decode("utf-8").replace(source, ""))
+        self.assertNotIn("must not be printed", proc.stdout.decode("utf-8").replace(source, ""))
 
 
 if __name__ == "__main__":

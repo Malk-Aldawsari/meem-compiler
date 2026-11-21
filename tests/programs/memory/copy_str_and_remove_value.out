@@ -5,8 +5,8 @@
 [2, 3]
 5
 --- stderr ---
-[ذاكرة] معلومة: كتل لم تُحرَّر من الافتراضي: 3 (84 بايت)، تعود للنظام عند الخروج
-  سطر 23: كتلتان، 56 بايت
-  سطر 14: كتلة واحدة، 28 بايت
-  تلميح: الحجز المتكرر في سطر واحد (حلقة في الغالب) يُعاد بـ خاتمه حرر(...) بعد إنشائه، أو بساحة للمرحلة
+[memory] note: blocks not freed from default: 3 (84 bytes), returned to the system at exit
+  line 23: two blocks, 56 bytes
+  line 14: one block, 28 bytes
+  hint: a repeated allocation on one line (a loop, most likely) is returned with  closure free(...)  right after it is made, or with an arena for the stage
 --- exit: 0 ---

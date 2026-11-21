@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0421] سطر 5:1 - تحرير مزدوج: الخانة حُرّرت من قبل
-  حرر(ب, ك)
+[runtime error E0421] line 5:1 - a double free: the slot was already freed
+  free(b, k)
 --- exit: 3 ---

@@ -1,6 +1,6 @@
-هيكل نقطة:
-    س عدد64
-داله وصف() نص:
-    ارجع "شكل الأدوات"
-داله اصنع() نقطة:
-    ارجع نقطة(1)
+struct point:
+    x i64
+func describe() str:
+    return "شكل الأدوات"
+func make() point:
+    return point(1)

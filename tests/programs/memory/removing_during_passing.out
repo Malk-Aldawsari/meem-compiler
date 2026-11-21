@@ -4,10 +4,10 @@
 بديل9 ثان2استُبدل
 في الخانة3 | حُرّرت
 عام4 | تغيّر
-علبة { محتواها: غيره5 } | تغيّر
-صواب صواب
+box { its_content: غيره5 } | تغيّر
+true true
 م1 | 2
 --- stderr ---
-[خطأ تشغيل E0430] سطر 42:5 - استعمال النص بعد التحرير (أُنشئت في السطر 38 وحُرّرت في السطر 41)
-      اطبع(م)
+[runtime error E0430] line 42:5 - using the str after it was freed (it was made on line 38 and freed on line 41)
+      print(m)
 --- exit: 3 ---

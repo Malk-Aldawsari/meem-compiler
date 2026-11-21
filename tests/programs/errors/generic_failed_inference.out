@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0506] سطر 8:5 - تعذّر استنتاج معامل النوع 'ن' في 'وعاء'
-   8 | ع = وعاء([])
-     |     ^~~~
-  تلميح: القيم الممرَّرة لا تحدده (القائمة الفارغة مثلاً). اكتب الأنواع صراحةً:  وعاء[ن](...)
+[semantic error E0506] line 8:5 - could not infer the type parameter 'n' in 'vessel'
+   8 | z = vessel([])
+     |     ^~~~~~
+  hint: the values passed do not settle it (an empty list, say). Write the types explicitly: vessel[n](...)
 --- exit: 2 ---

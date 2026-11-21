@@ -1,5 +1,5 @@
 2
 --- stderr ---
-[خطأ تشغيل E0368] سطر 7:23 - فك مؤشر قيمته لاشيء (تحقق منه أولاً: المؤشر != لاشيء)
-  اطبع(راس.التالي.التالي.قيمة)
+[runtime error E0368] line 7:21 - dereferencing a pointer whose value is nil (check it first: pointer != nil)
+  print(head.next.next.value)
 --- exit: 3 ---

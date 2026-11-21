@@ -21,8 +21,8 @@ class CliTests(unittest.TestCase):
         self.root = os.path.join(self.tmp.name, "مجلد فيه فراغ")
         os.makedirs(os.path.join(self.root, "مشروع", "فرعي"))
         os.makedirs(os.path.join(self.root, "مكان آخر"))
-        self.write("مشروع/رئيسي.م", 'استورد "فرعي/وحده"\nاطبع(ضاعف(21))\n')
-        self.write("مشروع/فرعي/وحده.م", "داله ضاعف(س عدد64) عدد64:\n    ارجع س * 2\n")
+        self.write("مشروع/رئيسي.م", 'import "فرعي/وحده"\natba(double(21))\n')
+        self.write("مشروع/فرعي/وحده.م", "func double(x i64) i64:\n    return x * 2\n")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -104,8 +104,8 @@ class CliTests(unittest.TestCase):
 
     def test_no_system_rejects_files_and_system_modules_even_from_imports(self):
         """--no-system: استيراد ملفات أو نظام من الملف الرئيسي أو من ملف يستورده خطأ ترجمة برمز 2، فحصاً وتشغيلاً."""
-        self.write("مشروع/فرعي/وصول.م", 'استورد ملفات\nداله اقرأ_سر() نص:\n    ارجع ملفات.اقرأ_ملف("/etc/passwd") والا ""\n')
-        main = self.write("مشروع/ملعب.م", 'استورد رياضيات\nاستورد "فرعي/وصول"\nاستورد نظام\nاطبع(رياضيات.جذر(4.0))\n')
+        self.write("مشروع/فرعي/وصول.م", 'import fs\ndalh aqra_secret() str:\n    return fs.read_file("/etc/passwd") iferr ""\n')
+        main = self.write("مشروع/ملعب.م", 'import math\nastwrd "فرعي/وصول"\nastwrd os\natba(math.sqrt(4.0))\n')
         code, out, err = self.meem("--check", "--json", main, "--no-system")
         report = json.loads(out)
         self.assertEqual(code, 2)
@@ -116,7 +116,7 @@ class CliTests(unittest.TestCase):
         ])
         code, out, err = self.meem(main, "--no-system")
         self.assertEqual((code, out), (2, ""))
-        safe = self.write("مشروع/امن.م", "استورد رياضيات\nاستورد عشوائي\nعشوائي.بذرة(1)\nاطبع(رياضيات.جذر(9.0))\n")
+        safe = self.write("مشروع/امن.م", "import math\nastwrd random\nashwayy.seed(1)\natba(math.sqrt(9.0))\n")
         self.assertEqual(self.meem(safe, "--no-system"), (0, "3.0\n", ""))
         self.assertEqual(self.meem(main)[0], 0)          # بلا الخيار: كما كان
 
@@ -144,12 +144,12 @@ class CliTests(unittest.TestCase):
         latin = {"ا": "a", "ب": "b", "ج": "j", "د": "d", "ه": "h", "ك": "k", "ز": "z", "ح": "hh", "ط": "t", "ي": "y"}
         meem_src, c_src, names = [], ["#include <stdio.h>", "#include <stdint.h>"], []
         for name, fields, c_fields, packed in cases:
-            meem_src.append(("هيكل_سي معبّأ " if packed else "هيكل_سي ") + name + ":")
+            meem_src.append(("cstruct packed " if packed else "cstruct ") + name + ":")
             meem_src += ["    " + f for f in fields]
             attr = " __attribute__((packed))" if packed else ""
             c_src.append(f"struct{attr} {latin[name]} {{ {c_fields} }};")
             names.append(name)
-        meem_src.append("اطبع(" + ', " ", '.join(f"حجم_النوع({n})" for n in names) + ")")
+        meem_src.append("print(" + ', " ", '.join(f"حجم_النوع({n})" for n in names) + ")")
         c_src.append("int main(void) { printf(\"" + " ".join(["%zu"] * len(names)) + "\\n\", "
                      + ", ".join(f"sizeof(struct {latin[n]})" for n in names) + "); return 0; }")
         source = self.write("احجام.م", "\n".join(meem_src) + "\n")
@@ -173,9 +173,9 @@ class CliTests(unittest.TestCase):
         if kind is None:
             self.skipTest("لا رابط على هذا الجهاز (لا build/toolchain ولا cc)")
         source = self.write("مشروع/مبني.م", (
-            'استورد "فرعي/وحده"\n'
+            'import "فرعي/وحده"\n'
             'اسم = اقرأ("")\n'
-            'اطبع("اهلا ", اسم, " ", ضاعف(21))\n'
+            'print("اهلا ", name, " ", double(21))\n'
             'س = 0\nاطبع(1 / س)\n'))
         direct = self.meem(source, stdin="زيد\n")
         self.assertEqual(direct[0], 3)
@@ -212,8 +212,8 @@ class CliTests(unittest.TestCase):
     def test_build_options_and_errors(self):
         if self.linker_available() is None:
             self.skipTest("لا رابط على هذا الجهاز")
-        good = self.write("مشروع/سليم.م", 'اطبع("تم")\n')
-        bad = self.write("مشروع/خطأ.م", "اطبع(غير_معرف)\n")
+        good = self.write("مشروع/سليم.م", 'print("تم")\n')
+        bad = self.write("مشروع/خطأ.م", "print(not_defined)\n")
         # --emit-obj: ملف كائني بلا ربط
         code, out, _ = self.meem("build", good, "--emit-obj", "-o", self.path("مكان آخر/كائن"), "--json")
         built = json.loads(out)["build"]
@@ -242,9 +242,9 @@ class CliTests(unittest.TestCase):
         if self.linker_available() is None:
             self.skipTest("لا رابط على هذا الجهاز")
         source = self.write("مشروع/حساب.م", (
-            'داله فيب(ن عدد64) عدد64:\n    اذا ن < 2:\n        ارجع ن\n    ارجع فيب(ن - 1) + فيب(ن - 2)\n'
+            'func fyb(n i64) i64:\n    if n < 2:\n        return n\n    return fyb(n - 1) + fyb(n - 2)\n'
             'ق قاموس[نص, عدد64] = {}\nلكل ع في مدى(0, 50):\n    ق["م" + نص(ع)] = فيب(ع % 15)\n'
-            'اطبع(ق["م49"], " ", طول(ق), " ", 7 / 2, " ", 1.0 / 3.0)\nس = [1, 2]\nاطبع(س[5])\n'))
+            'print(q["م49"], " ", len(q), " ", 7 / 2, " ", 1.0 / 3.0)\ns = [1, 2]\natba(x[5])\n'))
         direct = self.meem(source)
         self.assertEqual(direct[0], 3)                      # خطأ الحدود يبقى خطأ تشغيل برسالته
         results = []
@@ -301,7 +301,7 @@ class CliTests(unittest.TestCase):
         self.assertNotIn("Traceback", err)
         self.assertIn("ليس بترميز UTF-8", err)
         # والمدخل السليم بعده يعمل كما كان
-        code, out, _ = self.run_bytes(["--check", "--json", "--stdin", "محرر.م"], stdin="اطبع(1)\n".encode("utf-8"))
+        code, out, _ = self.run_bytes(["--check", "--json", "--stdin", "محرر.م"], stdin="print(1)\n".encode("utf-8"))
         self.assertEqual((code, json.loads(out)["ok"]), (0, True))
 
     def test_list_options_is_the_parser_table(self):
@@ -339,14 +339,14 @@ class CliTests(unittest.TestCase):
 
     # برنامج يستعمل كل صيغة أُزيلت في 0.8.0 مرة: سطر كل خطأ
     OLD_FORMS = (
-        "هيكل نقطة:\n"
+        "struct point:\n"
         "    س\n"                        # 2  حقل بلا نوع
         "    ص = 2.5\n"                  # 3  حقل بلا نوع (بقيمة افتراضية)
         "م[3] = [1, 2, 3]\n"             # 4  تعريف المصفوفة القديم
         "ق = []\n"                       # 5  قائمة فارغة بلا نوع
-        "اضف(ق, 7)\n"
+        "append(q, 7)\n"
         "ن = نقطة(1)\n"
-        'اطبع(م, " ", ن.ص, " ", ق)\n'
+        'print(m, " ", n.y, " ", q)\n'
     )
 
     def test_removed_forms_are_errors_that_fix_rewrites(self):
@@ -370,7 +370,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.meem(self.path("مشروع/قديم_مصحح.م"))[:2], (0, "[1, 2, 3] 2.5 [7]\n"))
 
     def test_removed_deprecation_options_are_usage_errors(self):
-        clean = self.write("مشروع/حديث.م", 'اطبع("أ" + "ب")\n')
+        clean = self.write("مشروع/حديث.م", 'print("أ" + "ب")\n')
         for option in ("--list-deprecated", "--deny-deprecated"):
             with self.subTest(option=option):
                 self.assertEqual(self.meem(option, clean)[0], 1)
@@ -381,9 +381,9 @@ class CliTests(unittest.TestCase):
     # --------------------------------------------------------- رموز الخروج
 
     def test_exit_codes(self):
-        ok = self.write("مشروع/سليم.م", 'اطبع("تم")\n')
-        compile_error = self.write("مشروع/خطأ_ترجمة.م", "اطبع(غير_معرف)\n")
-        runtime_error = self.write("مشروع/خطأ_تشغيل.م", 'اطبع("قبل")\nس = 0\nاطبع(1 / س)\n')
+        ok = self.write("مشروع/سليم.م", 'print("تم")\n')
+        compile_error = self.write("مشروع/خطأ_ترجمة.م", "print(not_defined)\n")
+        runtime_error = self.write("مشروع/خطأ_تشغيل.م", 'print("قبل")\ns = 0\natba(1 / x)\n')
         self.assertEqual(self.meem(ok)[0], 0)
         self.assertEqual(self.meem(compile_error)[0], 2)
         code, out, err = self.meem(runtime_error)
@@ -428,8 +428,8 @@ class CliTests(unittest.TestCase):
     # --------------------------------------------------------- عقد الأدوات
 
     def test_check_json_lists_imports_files_and_related_positions(self):
-        main = self.write("مشروع/فاحص.م", 'استورد "فرعي/وحده" باسم وح\nاستورد "فرعي/عامه"\nاطبع(اول(["نص"]))\n')
-        self.write("مشروع/فرعي/عامه.م", "داله اول(ق قائمة) عدد64:\n    ارجع ق[0] + 1\n")
+        main = self.write("مشروع/فاحص.م", 'import "فرعي/وحده" as wh\nastwrd "فرعي/عامه"\natba(first(["نص"]))\n')
+        self.write("مشروع/فرعي/عامه.م", "func first(q list) i64:\n    return q[0] + 1\n")
         code, out, _ = self.meem("--check", "--json", "مشروع/فاحص.م")
         result = json.loads(out)
         self.assertEqual((code, result["version"], result["ok"]), (2, 3, False))
@@ -447,8 +447,8 @@ class CliTests(unittest.TestCase):
 
     def test_use_before_shadowing_definition_names_the_definition(self):
         """اسم مستورَد استُعمل قبل تعريف محلي يحجبه: الرسالة تشرح الحجب، وrelated يشير إلى التعريف المحلي."""
-        main = self.write("مشروع/حاجب.م", 'استورد "فرعي/عامه"\nاطبع(اول([1]))\nداله اول(ق قائمة) عدد64:\n    ارجع 0\n')
-        self.write("مشروع/فرعي/عامه.م", "داله اول(ق قائمة) عدد64:\n    ارجع ق[0] + 1\n")
+        main = self.write("مشروع/حاجب.م", 'import "فرعي/عامه"\natba(first([1]))\ndalh first(q list) i64:\n    return 0\n')
+        self.write("مشروع/فرعي/عامه.م", "func first(q list) i64:\n    return q[0] + 1\n")
         code, out, _ = self.meem("--check", "--json", "مشروع/حاجب.م")
         diagnostic = next(d for d in json.loads(out)["diagnostics"] if not d["advisory"])
         self.assertEqual((code, diagnostic["line"]), (2, 2))
@@ -462,7 +462,7 @@ class CliTests(unittest.TestCase):
     def test_overlay_replaces_unsaved_imported_file(self):
         """--overlay مسار=ملف: محتوى الملف المستورَد يُقرأ من ملف آخر (نسخة المحرر غير المحفوظة)."""
         main = self.path("مشروع/رئيسي.م")
-        unsaved = self.write("مكان آخر/نسخة.txt", "داله ضاعف(س نص) نص:\n    ارجع س + س\n")
+        unsaved = self.write("مكان آخر/نسخة.txt", "func double(x str) str:\n    return x + x\n")
         code, out, _ = self.meem("--check", "--json", main)
         self.assertEqual((code, json.loads(out)["ok"]), (0, True))
         overlay = f"{self.path('مشروع/فرعي/وحده.م')}={unsaved}"
@@ -472,20 +472,20 @@ class CliTests(unittest.TestCase):
         self.assertIn("ضاعف", result["diagnostics"][0]["message"])
         # الصيغة الأخرى للخيار، والملف الرئيسي نفسه من الإدخال القياسي
         code, out, _ = self.meem("--check", "--json", "--stdin", main, f"--overlay={overlay}",
-                                 stdin='استورد "فرعي/وحده"\nاطبع(ضاعف("ا"))\n')
+                                 stdin='import "فرعي/وحده"\natba(double("ا"))\n')
         self.assertEqual((code, json.loads(out)["ok"]), (0, True))
         # ملف مستورَد لم يُنشأ على القرص بعد
-        new_file = self.write("مكان آخر/جديد.txt", "داله جديده() عدد64:\n    ارجع 7\n")
+        new_file = self.write("مكان آخر/جديد.txt", "func jdydh() i64:\n    return 7\n")
         code, out, _ = self.meem("--check", "--json", "--stdin", main,
                                  "--overlay", f"{self.path('مشروع/جديد.م')}={new_file}",
-                                 stdin="استورد جديد\nاطبع(جديده())\n")
+                                 stdin="import new\natba(jdydh())\n")
         self.assertEqual((code, json.loads(out)["ok"]), (0, True))
         code, out, _ = self.meem("--check", main, "--overlay", "بلا_علامة_يساوي")
         self.assertEqual(code, 1)
 
     def test_list_modules(self):
         os.makedirs(self.path("مشروع/مكتبات"))
-        self.write("مشروع/مكتبات/عامه.م", "ثابت س = 1\n")
+        self.write("مشروع/مكتبات/عامه.م", "const x = 1\n")
         code, out, _ = self.meem("--list-modules", "--json", "مشروع/رئيسي.م")
         result = json.loads(out)
         self.assertEqual((code, result["directory"]), (0, self.path("مشروع")))
@@ -505,14 +505,14 @@ class CliTests(unittest.TestCase):
     def test_main_file_must_have_the_meem_extension(self):
         """الملف الرئيسي بغير الامتداد .م خطأ E0435 (منذ 0.11.0) في التشغيل والفحص والبناء؛ و--stdin لا يتأثر."""
         for name in ("برنامج.txt", "بلا_امتداد", "برنامج.MEEM"):
-            path = self.write(name, 'اطبع("س")\n')
+            path = self.write(name, 'print("س")\n')
             code, out, err = self.meem(path)
             self.assertEqual((code, out), (2, ""), name)
             self.assertIn("E0435", err)
             code, out, _ = self.meem("--check", "--json", path)
             self.assertEqual((code, json.loads(out)["diagnostics"][0]["id"]), (2, "E0435"), name)
             self.assertEqual(self.meem("build", path)[0], 2, name)
-        self.assertEqual(self.meem("--check", "--stdin", stdin='اطبع("س")\n')[0], 0)
+        self.assertEqual(self.meem("--check", "--stdin", stdin='print("س")\n')[0], 0)
 
     def test_language_description_for_tools(self):
         code, out, _ = self.meem("--list-keywords", "--json")
@@ -539,9 +539,9 @@ class CliTests(unittest.TestCase):
     # ------------------------------------------------------- سلوك التشغيل
 
     def test_debug_mem_is_silent_without_cells(self):
-        plain = self.write("مشروع/بلا_خانات.م", 'اطبع("تم")\n')
+        plain = self.write("مشروع/بلا_خانات.م", 'print("تم")\n')
         self.assertEqual(self.meem(plain, "--debug-mem"), (0, "تم\n", ""))
-        unused = self.write("مشروع/خانة_لا_تُنشأ.م", "اذا خطاء:\n    م = جديد(1)\nاطبع(1)\n")
+        unused = self.write("مشروع/خانة_لا_تُنشأ.م", "if false:\n    m = new(1)\natba(1)\n")
         self.assertEqual(self.meem(unused, "--debug-mem"), (0, "1\n", ""))
         used = self.write("مشروع/خانة.م", "م = جديد(1)\nحرر(م)\n")
         self.assertIn("[ذاكرة]", self.meem(used, "--debug-mem")[2])
@@ -549,13 +549,13 @@ class CliTests(unittest.TestCase):
     def test_run_checks_only_called_functions_of_imported_files(self):
         """التشغيل يفحص الملف الرئيسي كاملاً والمستدعى فقط من الوحدات؛ --check يفحص كل شيء."""
         self.write("مشروع/فرعي/وحده.م",
-                   'داله ضاعف(س عدد64) عدد64:\n    ارجع س * 2\nداله لا_تُستدعى(س عدد64) عدد64:\n    ارجع س + "نص"\n')
+                   'func double(x i64) i64:\n    return x * 2\ndalh no_tstdaa(x i64) i64:\n    return x + "نص"\n')
         main = self.path("مشروع/رئيسي.م")
         self.assertEqual(self.meem(main), (0, "42\n", ""))
         code, out, err = self.meem("--check", main)
         self.assertEqual(code, 0)
         self.assertIn("في دالة لم تُستدعَ", err)
-        own = self.write("مشروع/ملفي.م", 'داله لا_تُستدعى(س عدد64) عدد64:\n    ارجع س + "نص"\nاطبع(1)\n')
+        own = self.write("مشروع/ملفي.م", 'func no_tstdaa(x i64) i64:\n    return x + "نص"\natba(1)\n')
         self.assertIn("في دالة لم تُستدعَ", self.meem(own)[2])              # الملف الرئيسي يُفحص كاملاً دائماً
 
 

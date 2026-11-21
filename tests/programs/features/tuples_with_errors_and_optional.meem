@@ -1,30 +1,30 @@
-اخطاء:
-    صفر
-داله قسم_آمن(ا عدد64, ب عدد64) !(خارج عدد64, باقي عدد64):
-    اذا ب == 0:
-        ارجع خطأ.صفر
-    ارجع (ا / ب, ا % ب)
-داله استعمل() !عدد64:
-    خ, ب = جرّب قسم_آمن(9, 2)
-    ارجع خ * 10 + ب
-اطبع(استعمل() والا -1)
-ن = قسم_آمن(1, 0) والا (0, 0)
-اطبع(ن)
-داله اسم_وطول(س نص) (اسم نص, طول_ عدد64):
-    ارجع (س + "!", طول(س))
-ا, ل = اسم_وطول("ميم")
-اطبع(ا, " ", ل)
-حرر(ا)
-داله مجموع(ز (س عدد64, ص عدد64)) عدد64:
-    ارجع ز.س + ز.ص
-ز (س عدد64, ص عدد64) = (3, 4)
-اطبع(مجموع(ز), " ", مجموع((10, 20)))
-ز.س = 100
-اطبع(ز)
-هيكل نقطة:
-    س عدد64
-ق نقطة؟ = لاشيء
-اطبع(ق)
-ق = نقطة(5)
-اذا ق != لاشيء:
-    اطبع(ق.س)
+errors:
+    zero
+func section_aamn(a i64, b i64) !(outside i64, rest i64):
+    if b == 0:
+        return error.zero
+    return (a / b, a % b)
+func use() !i64:
+    e, b = try section_aamn(9, 2)
+    return e * 10 + b
+print(use() iferr -1)
+n = section_aamn(1, 0) iferr (0, 0)
+print(n)
+func name_wtwl(x str) (name str, length_ i64):
+    return (x + "!", len(x))
+a, l = name_wtwl("ميم")
+print(a, " ", l)
+free(a)
+func total(zz (x i64, y i64)) i64:
+    return zz.x + zz.y
+zz (x i64, y i64) = (3, 4)
+print(total(zz), " ", total((10, 20)))
+zz.x = 100
+print(zz)
+struct point:
+    x i64
+q point? = nil
+print(q)
+q = point(5)
+if q != nil:
+    print(q.x)

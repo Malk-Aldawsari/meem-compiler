@@ -1,29 +1,29 @@
 # أخطاء مؤشر الدالة
-خارجي داله جذر(س كسر64) كسر64 باسم "sqrt"
-خارجي داله فرز(ق مؤشر_خام, ن طبيعي64, ح طبيعي64, ف داله(مؤشر_خام, مؤشر_خام) عدد32) فراغ باسم "qsort"
-خارجي داله سيء(ف داله(نص) فراغ) فراغ باسم "free"
+extern func sqrt(x f64) f64 as "sqrt"
+extern func sort(q raw_pointer, n u64, hh u64, f func(raw_pointer, raw_pointer) i32) void as "qsort"
+extern func bad(f func(str) void) void as "free"
 
-داله عام_النوع(ق قائمة) عدد64:
-    ارجع طول(ق)
+func shared_name_kind(q list) i64:
+    return len(q)
 
-داله ضاعف(س عدد64) عدد64:
-    ارجع س * 2
+func double(x i64) i64:
+    return x * 2
 
-داله قارن(ا مؤشر_خام, ب مؤشر_خام) عدد64:
-    ارجع 0
+func compare(a raw_pointer, b raw_pointer) i64:
+    return 0
 
-خطر داله خطرة() عدد64:
-    ارجع 1
+danger func unsafe() i64:
+    return 1
 
-ا = جذر
-ب = عام_النوع
-ف = ضاعف
-اطبع(ف(1, 2))
-اطبع(ف("ا"))
-اطبع(ف == ضاعف)
-م داله(كسر64) عدد64 = ضاعف
-ج = قارن
-فرز(لاشيء, 0, 4, ج)
-خ = خطرة
-ل داله(نص) نص = نص
-اطبع(ف < ضاعف)
+a = sqrt
+b = shared_name_kind
+f = double
+print(f(1, 2))
+print(f("ا"))
+print(f == double)
+m func(f64) i64 = double
+c = compare
+sort(nil, 0, 4, c)
+e = unsafe
+l func(str) str = str
+print(f < double)

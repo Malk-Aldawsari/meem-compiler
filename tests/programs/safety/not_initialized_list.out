@@ -1,5 +1,5 @@
 قبل
 --- stderr ---
-[خطأ تشغيل E0334] سطر 4:5 - المتغير 'ق' استُخدم قبل إسناد قيمة له
-  اضف(ق, 3)
+[runtime error E0334] line 4:8 - the variable 'q' was used before a value was assigned to it
+  append(q, 3)
 --- exit: 3 ---

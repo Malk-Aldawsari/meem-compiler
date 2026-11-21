@@ -1,5 +1,5 @@
 1
 --- stderr ---
-[خطأ تشغيل E0321] سطر 4:7 - الفهرس 5 خارج الحدود (الحجم 3)
-  اطبع(ق[ف])
+[runtime error E0321] line 4:8 - the index 5 is out of bounds (the size is 3)
+  print(q[f])
 --- exit: 3 ---

@@ -1,4 +1,4 @@
 قبل
 --- stderr ---
-[خطأ تشغيل E0342] تجاوز عمق العودية: امتلأ مكدس البرنامج (هل للدالة حالة توقف؟)
+[runtime error E0342] the recursion depth was exceeded: the program's stack filled up (does the function have a stopping case?)
 --- exit: 3 ---

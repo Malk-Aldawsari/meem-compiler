@@ -1,12 +1,12 @@
 # --strict-memory: الدرجة الثانية على برنامج يستعمل «مجموعات» ويحرّر كل ما أنشأه
-استورد مجموعات
+import collections
 
-ك = مجموعات.كومة_من([1, 2])
-مجموعات.حرر_كومة(ك)
+k = collections.stack_of([1, 2])
+collections.free_stack(k)
 
-ط = مجموعات.طابور_من([3])
-مجموعات.حرر_طابور(ط)
+t = collections.queue_of([3])
+collections.free_queue(t)
 
-ج = مجموعات.مجموعة_من([4, 4, 5])
-اطبع(مجموعات.طول_مجموعة(ج))
-مجموعات.حرر_مجموعة(ج)
+c = collections.set_of([4, 4, 5])
+print(collections.set_len(c))
+collections.free_set(c)

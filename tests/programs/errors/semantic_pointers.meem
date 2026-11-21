@@ -1,69 +1,69 @@
-هيكل نقطة:
-    س عدد64
-    ص عدد64
-هيكل عقدة:
-    قيمة عدد64
-    التالي مؤشر[عقدة] = لاشيء
-ع = 5
-اطبع(محتوى(ع))
-م مؤشر[عدد64] = جديد("نص")
-ق = [1]
-حرر(ق)
-ص مؤشر[عدد64] = جديد(1)
-اطبع(ص + 1)
-ص += 1
-اطبع(ص < ص)
-ن مؤشر[نقطة] = جديد(نقطة(1, 2))
-اطبع(ص == ن)
-ب مؤشر = جديد(1)
-اطبع(ص.س)
-اطبع(ص[0])
-ف مؤشر[فراغ] = لاشيء
-نص1 = "ا" + ص
-ر = لاشيء
-ر = جديد(1)
-د = {ص: 1}
-جديد(7)
-ثابت ث مؤشر[عدد64] = جديد(1)
-حرر(ث)
-ث = لاشيء
-داله من_عام() فراغ:
-    حرر(ص)
-من_عام()
-داله تاخذ(م مؤشر[نقطة]) فراغ:
-    اطبع(م.س)
-تاخذ(ص)
-تاخذ(نقطة(1, 2))
-اطبع(طول(ق)) = 3
-طول(ق) += 1
-محتوى(ص) = "نص"
-اطبع(ن.غير_موجود)
-ك مؤشر[قائمة] = جديد([1])
-ج = جديد(لاشيء)
-ط = جديد()
-اطبع(ص == 1)
-ه = ص + ص
-اطبع(محتوى(ن).س, محتوى(محتوى(ن)))
-اطبع(نقطة(1, 2) == لاشيء, ن == لاشيء, ن != ن)
-حرر(نقطة(1, 2))
-م2 مؤشر[عقدة] = جديد(عقدة(1))
-م2.التالي.التالي = 5
-م2.قيمة = "نص"
+struct point:
+    x i64
+    y i64
+struct node:
+    value i64
+    next pointer[node] = nil
+z = 5
+print(deref(z))
+m pointer[i64] = new("نص")
+q = [1]
+free(q)
+y pointer[i64] = new(1)
+print(y + 1)
+y += 1
+print(y < y)
+n pointer[point] = new(point(1, 2))
+print(y == n)
+b pointer = new(1)
+print(y.x)
+print(y[0])
+f pointer[void] = nil
+text1 = "ا" + y
+r = nil
+r = new(1)
+d = {y: 1}
+new(7)
+const th pointer[i64] = new(1)
+free(th)
+th = nil
+func mn_shared_name() void:
+    free(y)
+mn_shared_name()
+func takhdh(m pointer[point]) void:
+    print(m.x)
+takhdh(y)
+takhdh(point(1, 2))
+print(len(q)) = 3
+len(q) += 1
+deref(y) = "نص"
+print(n.NotFound)
+k pointer[list] = new([1])
+c = new(nil)
+t = new()
+print(y == 1)
+h = y + y
+print(deref(n).x, deref(deref(n)))
+print(point(1, 2) == nil, n == nil, n != n)
+free(point(1, 2))
+m2 pointer[node] = new(node(1))
+m2.next.next = 5
+m2.value = "نص"
 # متغير أو حقل يبدأ بـ لاشيء بلا نوع ثم يُسند إليه مؤشر
-هيكل قديم:
-    هدف = لاشيء
-ق1 = قديم()
-ق1.هدف = جديد(1)
-ق2 = قديم(جديد(1))
-داله تبدأ_فارغة() عدد64:
-    محلي = لاشيء
-    محلي = جديد(نقطة(1, 2))
-    ارجع 0
-اطبع(تبدأ_فارغة())
-قائمة_فارغات = [لاشيء, لاشيء]
-اضف(قائمة_فارغات, جديد(1))
-قاموس_فارغ = {"ا": لاشيء}
-قاموس_فارغ["ب"] = جديد(1)
-ثابت ثابت_فارغ = لاشيء
-مؤشرات_صحيحة = [لاشيء, جديد(1), لاشيء]
-اضف(مؤشرات_صحيحة, جديد("نص"))
+struct old:
+    target = nil
+q1 = old()
+q1.target = new(1)
+q2 = old(new(1))
+func tbda_empty() i64:
+    local = nil
+    local = new(point(1, 2))
+    return 0
+print(tbda_empty())
+list_farghat = [nil, nil]
+append(list_farghat, new(1))
+map_empty = {"ا": nil}
+map_empty["ب"] = new(1)
+const const_name_empty = nil
+ptrs_shyha = [nil, new(1), nil]
+append(ptrs_shyha, new("نص"))

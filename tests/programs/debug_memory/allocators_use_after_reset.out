@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0402] سطر 4:6 - استعمال مؤشر بعد تحريره: أُنشئت الخانة في السطر 2 وحُرّرت في السطر 3
-  اطبع(محتوى(ا))
+[runtime error E0402] line 4:7 - using a pointer after it was freed: the slot was made on line 2 and freed on line 3
+  print(deref(a))
 --- exit: 3 ---

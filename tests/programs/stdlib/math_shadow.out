@@ -1,8 +1,8 @@
 -1.0 2.0
 --- stderr ---
 
-[تحذير دلالي E0271] رياضيات_حجب.م:3:1 - تعريف الدالة 'اكبر' هنا يحجب 'اكبر' المستورد من 'رياضيات'
-   3 | داله اكبر(ا كسر64, ب كسر64) كسر64:
+[semantic warning E0271] math_shadow.meem:3:1 - defining the function 'max' here shadows 'max' imported from 'math'
+   3 | func max(a f64, b f64) f64:
      | ^
-  تلميح: داخل هذا الملف 'اكبر' هو تعريفك؛ المستورد يبقى متاحاً بالاسم المؤهَّل رياضيات.اكبر
+  hint: inside this file 'max' is your definition; the imported one stays available under the qualified name math.max
 --- exit: 0 ---

@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0125] 4b_غير_متعدي_خطأ.م:6:6 - الدالة أو الهيكل 'مربع' غير معرّف
-   6 | اطبع(مربع(3))
-     |      ^~~~
-  تلميح: 'مربع' معرَّف في الوحدة 'مكتبه' التي لم يستوردها هذا الملف (الاستيراد لا ينتقل عبر الوحدات)؛ أضف في أول الملف: استورد مكتبه
+[semantic error E0125] 4b_not_transitive_error.meem:6:7 - the function or struct 'square' is not defined
+   6 | print(square(3))
+     |       ^~~~~~
+  hint: 'square' is defined in the module 'library', which this file has not imported (an import does not pass through modules); add at the top of the file: import library
 --- exit: 2 ---

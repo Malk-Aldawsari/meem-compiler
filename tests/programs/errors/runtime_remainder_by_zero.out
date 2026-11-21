@@ -1,5 +1,5 @@
 1
 --- stderr ---
-[خطأ تشغيل E0404] سطر 4:8 - باقي القسمة على صفر
-  اطبع(س % ص)
+[runtime error E0404] line 4:9 - the remainder of a division by zero
+  print(x % y)
 --- exit: 3 ---

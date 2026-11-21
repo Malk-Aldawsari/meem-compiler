@@ -1,44 +1,44 @@
 --- stderr ---
 
-[خطأ دلالي E0108] سطر 6:7 - الحقل 'ن' في هيكل_سي 'سيء' من النوع 'نص': لا تخطيط له في C
-   6 |     ن نص
-     |       ^~
-  تلميح: حقول هيكل_سي أنواع C: عدد8..عدد32 وطبيعي8..طبيعي64 وعدد (int64_t) وكسر وكسر32، ومؤشر[...] ومؤشر_خام ونص_سي، ومصفوفة منها، وهيكل_سي آخر. النص والقائمة والقاموس والمنطقي لا تُوضع فيه.
+[semantic error E0108] line 6:7 - the field 'n' in the cstruct 'bad' is of type 'str': it has no layout in C
+   6 |     n str
+     |       ^~~
+  hint: a cstruct's fields are C types: i8..i32, u8..u64, i64 (int64_t), f64 and f32, pointer[...], raw_pointer and c_str, an array of those, and another cstruct. A str, a list, a map and a bool are not put in one.
 
-[خطأ دلالي E0108] سطر 7:7 - الحقل 'م' في هيكل_سي 'سيء' من النوع 'منطقي': لا تخطيط له في C
-   7 |     م منطقي
-     |       ^~~~~
-  تلميح: حقول هيكل_سي أنواع C: عدد8..عدد32 وطبيعي8..طبيعي64 وعدد (int64_t) وكسر وكسر32، ومؤشر[...] ومؤشر_خام ونص_سي، ومصفوفة منها، وهيكل_سي آخر. النص والقائمة والقاموس والمنطقي لا تُوضع فيه.
-
-[خطأ دلالي E0108] سطر 8:7 - الحقل 'ق' في هيكل_سي 'سيء' من النوع 'قائمة[عدد64]': لا تخطيط له في C
-   8 |     ق قائمة[عدد64]
-     |       ^~~~~~~~~~~~
-  تلميح: حقول هيكل_سي أنواع C: عدد8..عدد32 وطبيعي8..طبيعي64 وعدد (int64_t) وكسر وكسر32، ومؤشر[...] ومؤشر_خام ونص_سي، ومصفوفة منها، وهيكل_سي آخر. النص والقائمة والقاموس والمنطقي لا تُوضع فيه.
-
-[خطأ دلالي E0108] سطر 9:7 - الحقل 'ع' في هيكل_سي 'سيء' من النوع 'هيكل عادي': لا تخطيط له في C
-   9 |     ع عادي
+[semantic error E0108] line 7:7 - the field 'm' in the cstruct 'bad' is of type 'bool': it has no layout in C
+   7 |     m bool
      |       ^~~~
-  تلميح: حقول هيكل_سي أنواع C: عدد8..عدد32 وطبيعي8..طبيعي64 وعدد (int64_t) وكسر وكسر32، ومؤشر[...] ومؤشر_خام ونص_سي، ومصفوفة منها، وهيكل_سي آخر. النص والقائمة والقاموس والمنطقي لا تُوضع فيه.
+  hint: a cstruct's fields are C types: i8..i32, u8..u64, i64 (int64_t), f64 and f32, pointer[...], raw_pointer and c_str, an array of those, and another cstruct. A str, a list, a map and a bool are not put in one.
 
-[خطأ دلالي E0108] سطر 10:7 - الحقل 'ف' في هيكل_سي 'سيء' من النوع 'مؤشر[هيكل عادي]': لا تخطيط له في C
-  10 |     ف مؤشر[عادي]
-     |       ^~~~~~~~~~
-  تلميح: حقول هيكل_سي أنواع C: عدد8..عدد32 وطبيعي8..طبيعي64 وعدد (int64_t) وكسر وكسر32، ومؤشر[...] ومؤشر_خام ونص_سي، ومصفوفة منها، وهيكل_سي آخر. النص والقائمة والقاموس والمنطقي لا تُوضع فيه.
+[semantic error E0108] line 8:7 - the field 'q' in the cstruct 'bad' is of type 'list[i64]': it has no layout in C
+   8 |     q list[i64]
+     |       ^~~~~~~~~
+  hint: a cstruct's fields are C types: i8..i32, u8..u64, i64 (int64_t), f64 and f32, pointer[...], raw_pointer and c_str, an array of those, and another cstruct. A str, a list, a map and a bool are not put in one.
 
-[خطأ دلالي E0391] سطر 11:5 - الحقل 'ب' في الهيكل 'سيء' بلا نوع
-  11 |     ب = 3
+[semantic error E0108] line 9:7 - the field 'z' in the cstruct 'bad' is of type 'struct plain': it has no layout in C
+   9 |     z plain
+     |       ^~~~~
+  hint: a cstruct's fields are C types: i8..i32, u8..u64, i64 (int64_t), f64 and f32, pointer[...], raw_pointer and c_str, an array of those, and another cstruct. A str, a list, a map and a bool are not put in one.
+
+[semantic error E0108] line 10:7 - the field 'f' in the cstruct 'bad' is of type 'pointer[struct plain]': it has no layout in C
+  10 |     f pointer[plain]
+     |       ^~~~~~~~~~~~~~
+  hint: a cstruct's fields are C types: i8..i32, u8..u64, i64 (int64_t), f64 and f32, pointer[...], raw_pointer and c_str, an array of those, and another cstruct. A str, a list, a map and a bool are not put in one.
+
+[semantic error E0391] line 11:5 - the field 'b' in the struct 'bad' has no type
+  11 |     b = 3
      |     ^
-  تلميح: اكتب نوع الحقل، مثل: ب عدد64 = القيمة (أو شغّل --fix فيكتبها عنك)
+  hint: write the field's type, like: b i64 = value (or run --fix and it writes them for you)
 
-[خطأ دلالي E0107] سطر 11:5 - الحقل 'ب' في هيكل_سي 'سيء' بلا نوع
-  11 |     ب = 3
+[semantic error E0107] line 11:5 - the field 'b' in the cstruct 'bad' has no type
+  11 |     b = 3
      |     ^
-  تلميح: حقول هيكل_سي تُكتب بأنواعها:  ب عدد32
+  hint: a cstruct's fields are written with their types: b i32
 
-[خطأ دلالي E0155] سطر 13:16 - النوع 'مؤشر[عادي]' في المعامل 'م' للدالة الخارجية 'ف': لا يُمرَّر إلى C
-  13 | خارجي داله ف(م مؤشر[عادي]) فراغ باسم "free"
-     |                ^~~~~~~~~~
-  تلميح: أنواع تواقيع الدوال الخارجية: منطقي، رمز، نص، نص؟، نص_مملوك، مؤشر_خام، نص_سي، فراغ، عدد8، عدد16، عدد32، عدد64، طبيعي8، طبيعي16، طبيعي32، طبيعي64، كسر32، كسر64، بايت، ومؤشر[نوع C] (هيكل_سي، عدد32...)
+[semantic error E0155] line 13:17 - the type 'pointer[plain]' in the parameter 'm' of the extern function 'f': is not passed to C
+  13 | extern func f(m pointer[plain]) void as "free"
+     |                 ^~~~~~~~~~~~~~
+  hint: the types of an extern function's signature: bool, char, str, str?, owned_str, raw_pointer, c_str, void, i8, i16, i32, i64, u8, u16, u32, u64, f32, f64, byte, and pointer[a C type] (cstruct, i32...)
 
-تعذّر الإكمال: تم العثور على 8 أخطاء.
+could not finish: 8 errors found.
 --- exit: 2 ---

@@ -1,15 +1,15 @@
 --- stderr ---
 
-[خطأ دلالي E0185] رياضيات_حجب_قبل_التعريف.م:4:6 - تعريفك لـ'اكبر' في سطر 5 يحجب 'اكبر' المستوردة من 'رياضيات' في الملف كله، وهو لم يُعرَّف بعد عند هذا السطر
-   4 | اطبع(اكبر(1, 2))
-     |      ^~~~
-  تلميح: اكتبها مؤهَّلة لتستدعي المستوردة: رياضيات.اكبر   أو انقل تعريفك قبل هذا السطر.
+[semantic error E0185] math_shadow_before_definition.meem:4:7 - your definition of 'max' on line 5 shadows 'max' imported from 'math' in the whole file, and it is not defined yet at this line
+   4 | print(max(1, 2))
+     |       ^~~
+  hint: write it qualified to call the imported one: math.max, or move your definition before this line.
 
-[خطأ دلالي E0271] رياضيات_حجب_قبل_التعريف.م:5:1 - تعريف الدالة 'اكبر' هنا يحجب 'اكبر' المستورد من 'رياضيات'
-   5 | داله اكبر(ا كسر64, ب كسر64) كسر64:
+[semantic error E0271] math_shadow_before_definition.meem:5:1 - defining the function 'max' here shadows 'max' imported from 'math'
+   5 | func max(a f64, b f64) f64:
      | ^
-  ملاحظة: تحذير يُعامل كخطأ بسبب الخيار --strict
-  تلميح: داخل هذا الملف 'اكبر' هو تعريفك؛ المستورد يبقى متاحاً بالاسم المؤهَّل رياضيات.اكبر
+  note: a warning treated as an error because of the option --strict
+  hint: inside this file 'max' is your definition; the imported one stays available under the qualified name math.max
 
-تعذّر الإكمال: تم العثور على خطآن.
+could not finish: 2 errors found.
 --- exit: 2 ---

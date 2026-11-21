@@ -1,53 +1,53 @@
 --- stderr ---
 
-[خطأ دلالي E0414] سطر 1:5 - 'احجز_خام' لا تُكتب إلا داخل منطقة 'خطر'
-   1 | ك = احجز_خام(عدد64, 3)
-     |     ^~~~~~~~
-  تلميح: ضعها في كتلة  خطر:  أو في دالة معرَّفة بـ  خطر داله ...
+[semantic error E0414] line 1:5 - 'alloc_raw' is only written inside a 'danger' region
+   1 | k = alloc_raw(i64, 3)
+     |     ^~~~~~~~~
+  hint: put it in a  danger:  block, or in a function defined with  danger func ...
 
-[خطأ دلالي E0060] سطر 4:15 - 'مخزن_ثابت' يأخذ شريحة[بايت] لا 'عدد64'
-   4 | م = مخزن_ثابت(5)
+[semantic error E0060] line 4:18 - 'fixed_buffer' takes a slice[byte], not 'i64'
+   4 | m = fixed_buffer(5)
+     |                  ^
+  hint: like:  a = fixed_buffer(alloc(byte, 4096))
+
+[semantic error E0055] line 6:16 - 'slice' takes a pointer to a block but 'i64' was found
+   6 |     sh = slice(5, 3)
+     |                ^
+  hint: the form: slice(raw_alloc(i64, 100), 100); and alloc(i64, 100) returns a slice directly. For memory from C: raw_slice(pointer, type, length).
+
+[semantic error E0059] line 7:15 - 'piece' takes a slice but 'i64' was found
+   7 |     q = chunk(5, 0, 1)
      |               ^
-  تلميح: مثل:  م = مخزن_ثابت(احجز(بايت, 4096))
+  hint: for part of a str use cut(text, start, end).
 
-[خطأ دلالي E0055] سطر 6:15 - 'شريحة' تأخذ مؤشراً إلى كتلة لكن وُجد 'عدد64'
-   6 |     ش = شريحة(5, 3)
-     |               ^
-  تلميح: الصيغة: شريحة(احجز_خام(عدد, 100), 100)؛ واحجز(عدد, 100) يرجع شريحة مباشرة. ولذاكرة من C: شريحة_خام(المؤشر, النوع, الطول).
-
-[خطأ دلالي E0059] سطر 7:14 - 'قطعة' تأخذ شريحة لكن وُجد 'عدد64'
-   7 |     ق = قطعة(5, 0, 1)
-     |              ^
-  تلميح: لجزء من نص استعمل قص(النص, البداية, النهاية).
-
-[خطأ دلالي E0205] سطر 8:9 - لا تحويل من 'عدد64' إلى 'مؤشر[عدد64]'
-   8 |     ح = حوّل(5, مؤشر[عدد64])
-     |         ^~~~
-  تلميح: المتاح: مؤشر[ا] إلى مؤشر[ب]، مؤشر[ن] إلى مؤشر_خام وعكسه، شريحة[ا] إلى شريحة[ب]. ولذاكرة من C: شريحة_خام(المؤشر, النوع, الطول). ولتحويل القيم: عدد64(...)، كسر64(...)، نص(...).
-
-[خطأ دلالي E0256] سطر 9:20 - الوسيط الثالث لـ 'احجز' مخصص (من النوع 'مخصص') لا 'عدد64'
-   9 | ا = احجز(عدد64, 3, 7)
-     |                    ^
-  تلميح: المخصصات: النظام، الافتراضي، ساحة(الاصل)، كاشف(الاصل)، مخزن_ثابت(شريحة).
-
-[خطأ دلالي E0414] سطر 11:10 - الفهرسة 'بلا_فحص' لا تُكتب إلا داخل منطقة 'خطر'
-  11 | بلا_فحص ل[0] = 3
+[semantic error E0205] line 8:10 - no cast from 'i64' to 'pointer[i64]'
+   8 |     hh = convert(5, pointer[i64])
      |          ^~~~~~~
-  تلميح: ضعها في كتلة  خطر:  أو في دالة معرَّفة بـ  خطر داله ...
+  hint: what is available: pointer[A] to pointer[B], pointer[T] to raw_pointer and back, slice[A] to slice[B]. For memory from C: raw_slice(pointer, type, length). For converting values: i64(...), f64(...), str(...).
 
-[خطأ دلالي E0414] سطر 14:6 - استدعاء الدالة الخطرة 'ف' لا تُكتب إلا داخل منطقة 'خطر'
-  14 | اطبع(ف())
-     |      ^
-  تلميح: ضعها في كتلة  خطر:  أو في دالة معرَّفة بـ  خطر داله ...
+[semantic error E0256] line 9:19 - the third argument to 'alloc' is an allocator (of type 'allocator'), not 'i64'
+   9 | a = alloc(i64, 3, 7)
+     |                   ^
+  hint: the allocators: system, default, arena(parent), tracker(parent), fixed_buffer(slice).
 
-[خطأ دلالي E0460] سطر 15:6 - 'عدد8' على كسر يحتاج تقريباً: رياضيات.بتر أو ارضيه أو سقف أو قرب
-  15 | اطبع(عدد8(1.5))
-     |      ^~~~
-  تلميح: بتر(س) نحو الصفر كما كان عدد(س)، ثم عدد8(...) إن لزم الحجم
+[semantic error E0414] line 11:12 - 'unchecked' indexing is only written inside a 'danger' region
+  11 | unchecked l[0] = 3
+     |            ^~~~~~~
+  hint: put it in a  danger:  block, or in a function defined with  danger func ...
 
-[خطأ دلالي E0046] سطر 17:10 - 'بلا_فحص' تسبق فهرسة أو تحويلاً إلى نوع ثابت الحجم: بلا_فحص حاوية[فهرس]، بلا_فحص عدد8(س)
-  17 |     اطبع(بلا_فحص طول(ل))
-     |          ^~~~~~~
+[semantic error E0414] line 14:7 - calling the danger function 'f' is only written inside a 'danger' region
+  14 | print(f())
+     |       ^
+  hint: put it in a  danger:  block, or in a function defined with  danger func ...
 
-تعذّر الإكمال: تم العثور على 10 أخطاء.
+[semantic error E0460] line 15:7 - 'i8' on a fraction needs a rounding: math.trunc, floor, ceil or round
+  15 | print(i8(1.5))
+     |       ^~
+  hint: trunc(x) rounds toward zero, and then i8(...) if the width is needed
+
+[semantic error E0046] line 17:11 - 'unchecked' comes before an indexing or a conversion to a fixed-size type: unchecked container[index], unchecked i8(x)
+  17 |     print(unchecked len(l))
+     |           ^~~~~~~~~
+
+could not finish: 10 errors found.
 --- exit: 2 ---

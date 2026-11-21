@@ -1,10 +1,14 @@
-قبل
-10
-2
-قبل
 --- stderr ---
-[خطأ تشغيل E0403] عامة.م:5:12 - القسمة على صفر
-      ارجع س / على
-  موضع الاستدعاء في برنامجك: 24_موضع_الاستدعاء_عبر_وحدتين.م:7:10
-      ارجع نصف_آمن(100, ب)
---- exit: 3 ---
+
+[semantic error E0125] 24_place_call_through_two_modules.meem:7:12 - the function or struct 'half_aamn' is not defined
+   7 |     return half_aamn(100, b)
+     |            ^~~~~~~~~
+  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
+
+[semantic error E0125] 24_place_call_through_two_modules.meem:10:7 - the function or struct 'half_aamn' is not defined
+  10 | print(half_aamn(8, 2))
+     |       ^~~~~~~~~
+  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
+
+could not finish: 2 errors found.
+--- exit: 2 ---

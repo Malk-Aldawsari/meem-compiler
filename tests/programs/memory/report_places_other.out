@@ -1,17 +1,17 @@
 --- stderr ---
-[ذاكرة] معلومة: كتل لم تُحرَّر من الافتراضي: 14 (284 بايت)، تعود للنظام عند الخروج
-  سطر 15: كتلة واحدة، 21 بايت
-  سطر 14: كتلة واحدة، 21 بايت
-  سطر 13: كتلة واحدة، 21 بايت
-  سطر 12: كتلة واحدة، 21 بايت
-  سطر 11: كتلة واحدة، 20 بايت
-  سطر 10: كتلة واحدة، 20 بايت
-  سطر 9: كتلة واحدة، 20 بايت
-  سطر 8: كتلة واحدة، 20 بايت
-  سطر 7: كتلة واحدة، 20 بايت
-  سطر 6: كتلة واحدة، 20 بايت
-  سطر 5: كتلة واحدة، 20 بايت
-  سطر 4: كتلة واحدة، 20 بايت
-  سطر 3: كتلة واحدة، 20 بايت
-  سطر 2: كتلة واحدة، 20 بايت
+[memory] note: blocks not freed from default: 14 (284 bytes), returned to the system at exit
+  line 15: one block, 21 bytes
+  line 14: one block, 21 bytes
+  line 13: one block, 21 bytes
+  line 12: one block, 21 bytes
+  line 11: one block, 20 bytes
+  line 10: one block, 20 bytes
+  line 9: one block, 20 bytes
+  line 8: one block, 20 bytes
+  line 7: one block, 20 bytes
+  line 6: one block, 20 bytes
+  line 5: one block, 20 bytes
+  line 4: one block, 20 bytes
+  line 3: one block, 20 bytes
+  line 2: one block, 20 bytes
 --- exit: 0 ---

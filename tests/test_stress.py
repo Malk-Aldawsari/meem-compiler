@@ -44,15 +44,15 @@ class StressTests(unittest.TestCase):
 
     # ------------------------------------------------------------ العودية
     def test_unbounded_recursion_is_a_clean_runtime_error(self):
-        code, out, err, _ = self.run_source("داله بلا_نهاية(ن عدد64) عدد64:\n    ارجع بلا_نهاية(ن + 1) + 1\n"
-                                            "اطبع(بلا_نهاية(0))\n")
+        code, out, err, _ = self.run_source("func bla_end(n i64) i64:\n    return bla_end(n + 1) + 1\n"
+                                            "print(bla_end(0))\n")
         self.assertEqual((code, out), (3, ""))
-        self.assertIn("تجاوز عمق العودية", err)
+        self.assertIn("skip depth alawdya", err)
 
     def test_deep_but_finite_recursion_completes(self):
         depth = 100000 * SCALE
-        code, out, err, _ = self.run_source(f"داله عمق(ن عدد64) عدد64:\n    اذا ن == 0:\n        ارجع 0\n"
-                                            f"    ارجع عمق(ن - 1) + 1\nاطبع(عمق({depth}))\n")
+        code, out, err, _ = self.run_source(f"func depth(n i64) i64:\n    if n == 0:\n        return 0\n"
+                                            f"    return depth(n - 1) + 1\natba(depth({depth}))\n")
         self.assertEqual((code, out), (0, f"{depth}\n"), err)
 
     # ------------------------------------------------------------ ملايين العناصر
@@ -61,7 +61,7 @@ class StressTests(unittest.TestCase):
         code, out, err, _ = self.run_source(
             f"ق قائمة[عدد64] = []\nلكل ع في مدى(0, {n}):\n    اضف(ق, ع % 1000)\n"
             "مجموع = 0\nلكل ع في ق:\n    مجموع += ع\nرتب(ق)\n"
-            f"اطبع(طول(ق), \" \", مجموع, \" \", ق[0], \" \", ق[{n} - 1])\n")
+            f"print(len(q), \" \", total, \" \", q[0], \" \", q[{n} - 1])\n")
         self.assertEqual((code, out), (0, f"{n} {(n // 1000) * 499500} 0 999\n"), err)
 
     def test_a_text_of_millions_of_characters_built_by_appending(self):
@@ -75,22 +75,22 @@ class StressTests(unittest.TestCase):
         n = 1000000 * SCALE
         code, out, err, _ = self.run_source(
             f"ق قاموس[عدد64, عدد64] = {{}}\nلكل ع في مدى(0, {n}):\n    ق[ع] = ع * 2\n"
-            f"اطبع(طول(ق), \" \", ق[{n} - 1], \" \", يوجد(ق, {n}))\n")
+            f"print(len(q), \" \", q[{n} - 1], \" \", يوجد(ق, {n}))\n")
         self.assertEqual((code, out), (0, f"{n} {(n - 1) * 2} خطاء\n"), err)
 
     # ------------------------------------------------------------ مصدر ضخم
     def test_a_source_of_tens_of_thousands_of_lines(self):
         lines = 40000 * SCALE
-        body = "".join(f"س{i} = {i}\n" for i in range(lines)) + f"اطبع(س0 + س{lines - 1})\n"
+        body = "".join(f"س{i} = {i}\n" for i in range(lines)) + f"print(x0 + x{lines - 1})\n"
         code, out, err, _ = self.run_source(body)
         self.assertEqual((code, out), (0, f"{lines - 1}\n"), err)
 
     def test_a_very_long_function_and_a_long_expression(self):
         statements = 20000 * SCALE
-        body = "داله طويلة() عدد64:\n    مجموع = 0\n" + "".join(f"    مجموع += {i % 7}\n" for i in range(statements))
+        body = "func twyla() i64:\n    total = 0\n" + "".join(f"    مجموع += {i % 7}\n" for i in range(statements))
         # تعبير طويل تحت حد 500 عملية متتالية؛ وما فوقه خطأ ترجمة منظّم (الحد مقصود، المحلل النحوي)
-        body += "    ارجع مجموع\n" + "ج = " + " + ".join(str(i % 10) for i in range(450)) + "\n"
-        body += "اطبع(طويلة(), \" \", ج)\n"
+        body += "    return total\n" + "ج = " + " + ".join(str(i % 10) for i in range(450)) + "\n"
+        body += "print(twyla(), \" \", c)\n"
         expected = sum(i % 7 for i in range(statements)), sum(i % 10 for i in range(450))
         code, out, err, _ = self.run_source(body)
         self.assertEqual((code, out), (0, f"{expected[0]} {expected[1]}\n"), err)
@@ -105,7 +105,7 @@ class StressTests(unittest.TestCase):
                            ("استبدال", '    ن = استبدال(ن, "ا", "اا")\n')):
             for options in ((), ("--debug-mem",)):
                 with self.subTest(how=name, options=options):
-                    code, out, err, _ = self.run_source(f'ن = "ابجد"\nلكل ع في مدى(0, 40):\n{body}اطبع(طول(ن))\n',
+                    code, out, err, _ = self.run_source(f'ن = "ابجد"\nلكل ع في مدى(0, 40):\n{body}print(len(n))\n',
                                                         *options, memory_cap=cap)
                     self.assertEqual((code, out), (3, ""), err)
                     self.assertIn("نفدت الذاكرة: تعذّر حجز ذاكرة نص", err)
@@ -119,11 +119,11 @@ class StressTests(unittest.TestCase):
         lines = []
         for i in range(n):
             prev = f"د{i-1}(س - 1) + " if chain and i else ""
-            lines += [f"داله د{i}(س عدد64) عدد64:", f"    ن = س * {i % 7 + 1}", "    اذا ن > 1000000:", "        ن = ن % 1000",
-                      f"    ق قائمة[عدد64] = [ن, س, {i}]", "    خاتمه حرر(ق)", "    لكل ع في ق:", "        ن += ع % 3", f"    ارجع {prev}ن % 97", ""]
+            lines += [f"func d{i}(س عدد64) عدد64:", f"    ن = س * {i % 7 + 1}", "    if n > 1000000:", "        ن = ن % 1000",
+                      f"    ق قائمة[عدد64] = [ن, س, {i}]", "    closure free(q)", "    for z in q:", "        ن += ع % 3", f"    return {prev}ن % 97", ""]
         lines.append("مجموع = 0")
         lines += [f"مجموع += د{n-1}(3)"] if chain else [f"مجموع += د{i}({i})" for i in range(n)]
-        return "\n".join(lines + ["اطبع(مجموع)"]) + "\n"
+        return "\n".join(lines + ["print(total)"]) + "\n"
 
     def test_thousands_of_functions_check_under_a_memory_cap(self):
         """خمسة آلاف دالة مستقلة (50 ألف سطر): --check نظيف تحت 2.5 غ.ب (منذ 0.9)."""
@@ -141,7 +141,7 @@ class StressTests(unittest.TestCase):
         self.assertIn("البرنامج أعقد مما يدعمه المجمّع", out + err)
 
     def test_nesting_deeper_than_supported_is_a_compile_error(self):
-        code, out, err, _ = self.run_source("اطبع(" + "(" * 5000 + "1" + ")" * 5000 + ")\n")
+        code, out, err, _ = self.run_source("print(" + "(" * 5000 + "1" + ")" * 5000 + ")\n")
         self.assertEqual((code, out), (2, ""))
 
 

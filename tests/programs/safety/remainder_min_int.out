@@ -1,5 +1,5 @@
 قبل -8
 --- stderr ---
-[خطأ تشغيل E0375] سطر 4:8 - ناتج '%' خارج مدى الأعداد الصحيحة: أصغر عدد صحيح مع المقسوم عليه -1
-  اطبع(س % ص)
+[runtime error E0375] line 4:9 - the result of '%' is outside the integer range: the smallest integer with -1 as the divisor
+  print(x % y)
 --- exit: 3 ---

@@ -1,35 +1,35 @@
 --- stderr ---
 
-[خطأ دلالي E0073] سطر 2:10 - 'بحث' تأخذ نصاً أو قائمة لكن وُجد النوع 'عدد64'
-   2 | اطبع(بحث(5, "ا"))
-     |          ^
+[semantic error E0073] line 2:12 - 'find' takes a str or a list but the type 'i64' was found
+   2 | print(find(5, "ا"))
+     |            ^
 
-[خطأ دلالي E0081] سطر 3:11 - 'يحوي' على قائمة عناصرها 'قائمة[عدد64]' غير مدعومة
-   3 | اطبع(يحوي([[1]], [1]))
-     |           ^
-  تلميح: البحث بالمساواة في قوائم الأعداد والكسور والنصوص والرموز والمنطقي؛ لغيرها اكتب حلقة.
+[semantic error E0081] line 3:16 - 'contains' on a list whose items are 'list[i64]' is not supported
+   3 | print(contains([[1]], [1]))
+     |                ^
+  hint: searching by equality is for lists of integers, fractions, strings, characters and booleans; for anything else write a loop.
 
-[خطأ دلالي E0054] سطر 4:5 - 'رتب' على قائمة عناصرها 'منطقي' غير مدعومة
-   4 | رتب([صواب])
-     |     ^
-  تلميح: الترتيب لقوائم الأعداد والكسور والنصوص.
+[semantic error E0054] line 4:6 - 'sort' on a list whose items are 'bool' is not supported
+   4 | sort([true])
+     |      ^
+  hint: sorting is for lists of integers, fractions and strings.
 
-[خطأ دلالي E0150] سطر 5:11 - الموضع في 'ادرج' عدد صحيح لا 'نص'
-   5 | ادرج([1], "ا", 2)
-     |           ^
-
-[خطأ دلالي E0411] سطر 6:14 - نوع القيمة 'نص' لا يطابق نوع عناصر القائمة 'عدد64'
-   6 | ادرج([1], 0, "ا")
-     |              ^
-  تلميح: النصوص لا تتحول إلى أعداد تلقائياً.
-
-[خطأ دلالي E0078] سطر 7:13 - 'مفاتيح' تعمل مع القواميس لكن وُجد النوع 'قائمة[عدد64]'
-   7 | اطبع(مفاتيح([1]))
+[semantic error E0150] line 5:13 - the position in 'insert' is an integer, not 'str'
+   5 | insert([1], "ا", 2)
      |             ^
 
-[خطأ دلالي E0177] سطر 8:18 - الوسيط رقم 1 لـ 'قص_الفراغات' يجب أن يكون نصاً لكن وُجد النوع 'عدد64'
-   8 | اطبع(قص_الفراغات(3))
-     |                  ^
+[semantic error E0411] line 6:16 - the value's type 'str' does not match the list's item type 'i64'
+   6 | insert([1], 0, "ا")
+     |                ^
+  hint: strings are not turned into numbers on their own.
 
-تعذّر الإكمال: تم العثور على 7 أخطاء.
+[semantic error E0078] line 7:12 - 'keys' works with maps but the type 'list[i64]' was found
+   7 | print(keys([1]))
+     |            ^
+
+[semantic error E0177] line 8:12 - argument number 1 to 'trim' must be a str but the type 'i64' was found
+   8 | print(trim(3))
+     |            ^
+
+could not finish: 7 errors found.
 --- exit: 2 ---

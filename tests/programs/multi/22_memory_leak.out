@@ -1,6 +1,8 @@
-1
 --- stderr ---
-[ذاكرة] خانات لم تُحرَّر: 2 من 3 (24 بايت)
-  22_ذاكرة_تسريب.م، سطر 5: مؤشر[عدد64] × 1
-  مؤشرات_وحدة.م، سطر 5: مؤشر[هيكل عقدة] × 1
---- exit: 0 ---
+
+[semantic error E0167] line 2:1 - the module 'ptrs_whda' does not exist
+   2 | import ptrs_whda
+     | ^~~~~~
+  note: it was looked for in: the standard library, ptrs_whda.meem, libraries/ptrs_whda.meem
+  hint: check the file's name and that it sits beside this file.
+--- exit: 2 ---

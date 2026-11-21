@@ -9,36 +9,36 @@ import unittest
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-OLD_STYLE = '''م[3] = [1, 2, 3]    # مصفوفة قديمة
-م[3] = [4, 5, 6]
-ق = []
-اسماء قائمة = []
-ثابت د = {}
-اضف(ق, 1)
-اطبع(م, ق, اسماء, د)
-هيكل لاعب:
-    اسم
-    صحه = 100   # نقاط
-    اغراض = []
-    موقع = [0.5, 1.5]
-ل = لاعب("علي")
-اطبع(ل)
+OLD_STYLE = '''m[3] = [1, 2, 3]    # مصفوفة قديمة
+m[3] = [4, 5, 6]
+q = []
+names list = []
+const d = {}
+append(q, 1)
+print(m, q, names, d)
+struct player:
+    name
+    health = 100   # نقاط
+    goods = []
+    site = [0.5, 1.5]
+l = player("علي")
+print(l)
 '''
 
-NEW_STYLE = '''م مصفوفة[عدد64, 3] = [1, 2, 3]    # مصفوفة قديمة
-م = [4, 5, 6]
-ق قائمة[عدد64] = []
-اسماء قائمة[عدد64] = []
-ثابت د قاموس[نص, عدد64] = {}
-اضف(ق, 1)
-اطبع(م, ق, اسماء, د)
-هيكل لاعب:
-    اسم نص
-    صحه عدد64 = 100   # نقاط
-    اغراض قائمة[عدد64] = []
-    موقع قائمة[كسر64] = [0.5, 1.5]
-ل = لاعب("علي")
-اطبع(ل)
+NEW_STYLE = '''m array[i64, 3] = [1, 2, 3]    # مصفوفة قديمة
+m = [4, 5, 6]
+q list[i64] = []
+names list[i64] = []
+const d map[str, i64] = {}
+append(q, 1)
+print(m, q, names, d)
+struct player:
+    name str
+    health i64 = 100   # نقاط
+    goods list[i64] = []
+    site list[f64] = [0.5, 1.5]
+l = player("علي")
+print(l)
 '''
 
 
@@ -70,7 +70,7 @@ class ToolTests(unittest.TestCase):
         fixed = self.path.replace(".م", "_مصحح.م")
         self.assertEqual(run(self.path, "--fix")[0], 0)
         with open(fixed, "a", encoding="utf-8") as f:
-            f.write("اذا خطاء:\n    ق_ = 1\nاطبع(ق_)\n")       # E0268: غير مثبت، فلا يظهر افتراضياً
+            f.write("if false:\n    q_ = 1\natba(q_)\n")       # E0268: غير مثبت، فلا يظهر افتراضياً
         # الوضع الافتراضي: البرنامج يعمل بلا تحذير
         code, out, err = run(fixed)
         self.assertEqual(code, 0)
@@ -136,8 +136,8 @@ class ToolTests(unittest.TestCase):
 
     def test_fix_renames_names_that_became_keywords_in_0_7(self):
         """برنامج من 0.6.0 يسمّي متغيراً «خاتمه» ودالة «خطر»: لا يُحلَّل في 0.7.0، و--fix يعيد تسميتهما ويعمل."""
-        old = ('داله خطر(ن عدد64) منطقي:\n    ارجع ن > 10\nخاتمه = "تمت"\n'
-               'اذا خطر(20):\n    اطبع(خاتمه, " خاتمه")\n')
+        old = ('func danger(n i64) bool:\n    return n > 10\nkhatmh = "تمت"\n'
+               'if danger(20):\n    print(closure, " خاتمه")\n')
         modern = 'ق = [1]\nخاتمه حرر(ق)\nخطر:\n    اطبع(1)\n'
         with tempfile.TemporaryDirectory() as tmp:
             source = os.path.join(tmp, "قديم.م")
@@ -148,8 +148,8 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(code, 0, out)
             with open(os.path.join(tmp, "قديم_مصحح.م"), encoding="utf-8") as f:
                 fixed = f.read()
-            self.assertEqual(fixed, old.replace("خطر(", "خطر_(").replace('خاتمه = ', 'خاتمه_ = ')
-                             .replace("اطبع(خاتمه,", "اطبع(خاتمه_,"))
+            self.assertEqual(fixed, old.replace("خطر(", "خطر_(").replace('closure = ', 'خاتمه_ = ')
+                             .replace("print(closure,", "print(khatmh_,"))
             self.assertEqual(run(os.path.join(tmp, "قديم_مصحح.م"))[:2], (0, "تمت خاتمه\n"))
             # الكلمة في صيغتها لا تُمسّ
             with open(source, "w", encoding="utf-8") as f:
@@ -171,7 +171,7 @@ class ToolTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             source = os.path.join(tmp, "دمج.م")
             with open(source, "w", encoding="utf-8") as f:
-                f.write('اطبع("مج: " .. 1 + 2)\n')
+                f.write('print("مج: " .. 1 + 2)\n')
             code, out, err = run(source, "--fix")
             self.assertEqual((code, out), (2, ""))
             self.assertIn('استخدم "+" بين نصين، أو الفاصلة داخل اطبع', err)

@@ -2,8 +2,8 @@
 103
 --- stderr ---
 
-[تحذير دلالي E0271] 13_ثوابت.م:4:1 - تعريف الاسم 'ادنى' هنا يحجب 'ادنى' المستورد من 'ثوابت2'
-   4 | ادنى = 50
+[semantic warning E0271] 13_consts.meem:4:1 - defining the name 'min' here shadows 'min' imported from 'consts2'
+   4 | min = 50
      | ^
-  تلميح: داخل هذا الملف 'ادنى' هو تعريفك؛ المستورد يبقى متاحاً بالاسم المؤهَّل ثوابت2.ادنى
+  hint: inside this file 'min' is your definition; the imported one stays available under the qualified name consts2.min
 --- exit: 0 ---

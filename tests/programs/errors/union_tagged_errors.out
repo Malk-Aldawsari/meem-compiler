@@ -1,6 +1,6 @@
 --- stderr ---
 
-[خطأ دلالي E0496] سطر 6:5 - التعداد الموسوم 'شجرة' لا يذكر نفسه بالقيمة: استعمل مؤشر[شجرة]
-   6 |     عقدة(أيسر شجرة, أيمن شجرة)
+[semantic error E0496] line 6:5 - the tagged union 'tree' does not name itself by value: use pointer[tree]
+   6 |     node(aysr tree, aymn tree)
      |     ^~~~
 --- exit: 2 ---

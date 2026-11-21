@@ -1,5 +1,5 @@
 1
 --- stderr ---
-[خطأ تشغيل E0428] سطر 3:10 - الحاوية 'ق' استُعملت بعد تحريرها (قيمتها لاشيء)
-  لكل س في ق:
+[runtime error E0428] line 3:10 - the container 'q' was used after it was freed (its value is nil)
+  for x in q:
 --- exit: 3 ---

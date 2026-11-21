@@ -1,14 +1,14 @@
 --- stderr ---
 
-[خطأ دلالي E0090] 18c_وحدة_كقيمة.م:3:6 - 'مكتبه' وحدة مستوردة وليست قيمة
-   3 | اطبع(مكتبه)
-     |      ^~~~~
-  تلميح: اكتب ما تريده منها بعد النقطة: مكتبه.اسم   أو   مكتبه.دالة(...)
+[semantic error E0090] 18c_module_as_value.meem:3:7 - 'library' is an imported module, not a value
+   3 | print(library)
+     |       ^~~~~~~
+  hint: write what you want from it after the dot: library.name or library.function(...)
 
-[خطأ دلالي E0090] 18c_وحدة_كقيمة.م:4:5 - 'مكتبه' وحدة مستوردة وليست قيمة
-   4 | س = مكتبه
-     |     ^~~~~
-  تلميح: اكتب ما تريده منها بعد النقطة: مكتبه.اسم   أو   مكتبه.دالة(...)
+[semantic error E0090] 18c_module_as_value.meem:4:5 - 'library' is an imported module, not a value
+   4 | x = library
+     |     ^~~~~~~
+  hint: write what you want from it after the dot: library.name or library.function(...)
 
-تعذّر الإكمال: تم العثور على خطآن.
+could not finish: 2 errors found.
 --- exit: 2 ---

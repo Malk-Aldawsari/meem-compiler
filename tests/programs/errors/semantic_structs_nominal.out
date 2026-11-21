@@ -1,177 +1,177 @@
 --- stderr ---
 
-[خطأ دلالي E0246] سطر 13:10 - نوع القيمة المرجعة 'هيكل متجه' لا يطابق نوع الإرجاع المعلن 'هيكل نقطة' للدالة 'اصل'
-  13 |     ارجع متجه(0, 0)
-     |          ^
-  تلميح: 'نقطة' و 'متجه' هيكلان مختلفان وإن تطابقت حقولهما: نوع الهيكل اسمه لا شكل حقوله. أنشئ القيمة بـ نقطة(...).
-
-[خطأ دلالي E0179] سطر 15:17 - الوسيط للمعامل 'ن' في الدالة 'طول_النقطة' يجب أن يكون من النوع 'هيكل نقطة' لكن مُرّر 'هيكل متجه'
-  15 | اطبع(طول_النقطة(م))
-     |                 ^
-  تلميح: 'نقطة' و 'متجه' هيكلان مختلفان وإن تطابقت حقولهما: نوع الهيكل اسمه لا شكل حقوله. أنشئ القيمة بـ نقطة(...).
-
-[خطأ دلالي E0252] سطر 16:10 - نوع القيمة المسندة 'هيكل متجه' لا يطابق النوع المحدد 'هيكل نقطة'
-  16 | ن نقطة = متجه(3, 4)
-     |          ^
-  تلميح: 'نقطة' و 'متجه' هيكلان مختلفان وإن تطابقت حقولهما: نوع الهيكل اسمه لا شكل حقوله. أنشئ القيمة بـ نقطة(...).
-
-[خطأ دلالي E0408] سطر 18:1 - لا يمكن تعيين قيمة من النوع 'هيكل متجه' للمتغير 'ن2' من النوع 'هيكل نقطة'
-  18 | ن2 = م
-     | ^
-  تلميح: 'نقطة' و 'متجه' هيكلان مختلفان وإن تطابقت حقولهما: نوع الهيكل اسمه لا شكل حقوله. أنشئ القيمة بـ نقطة(...).
-
-[خطأ دلالي E0411] سطر 20:11 - نوع القيمة 'هيكل متجه' لا يطابق نوع عناصر القائمة 'هيكل نقطة'
-  20 | اضف(نقاط, م)
-     |           ^
-  تلميح: 'نقطة' و 'متجه' هيكلان مختلفان وإن تطابقت حقولهما: نوع الهيكل اسمه لا شكل حقوله. أنشئ القيمة بـ نقطة(...).
-
-[خطأ دلالي E0252] سطر 24:10 - نوع القيمة المسندة 'هيكل لاعب2' لا يطابق النوع المحدد 'هيكل لاعب'
-  24 | ل لاعب = لاعب2("علي")
-     |          ^
-  تلميح: 'لاعب' و 'لاعب2' هيكلان مختلفان ولا يحل أحدهما محل الآخر.
-
-[خطأ دلالي E0166] سطر 27:12 - الهيكل 'عقدة' يحوي نفسه بالقيمة في الحقل 'التالي' (حجمه يصير لا نهائياً)
-  27 |     التالي عقدة
-     |            ^~~~
-  تلميح: للإشارة إلى هيكل من النوع نفسه استخدم مؤشر[عقدة]، ولعدة عناصر منه قائمة[عقدة].
-
-[خطأ دلالي E0166] سطر 32:18 - الهيكل 'شبكه' يحوي نفسه بالقيمة في الحقل 'خلايا' (حجمه يصير لا نهائياً)
-  32 |     خلايا مصفوفة[شبكه, 2]
-     |                  ^~~~
-  تلميح: للإشارة إلى هيكل من النوع نفسه استخدم مؤشر[شبكه]، ولعدة عناصر منه قائمة[شبكه].
-
-[خطأ دلالي E0110] سطر 33:5 - الحقل 'اسم' من الهيكل 'لاعب' بلا قيمة افتراضية ويجب تمرير قيمته
-  33 | ا = لاعب()
-     |     ^~~~
-  تلميح: مرّر قيمته بالترتيب أو بالاسم (لاعب(اسم = ...))، أو أعطه قيمة افتراضية في التعريف: اسم نص = ...
-
-[خطأ دلالي E0110] سطر 34:5 - الحقل 'اسم' من الهيكل 'لاعب' بلا قيمة افتراضية ويجب تمرير قيمته
-  34 | ب = لاعب(صحه = 5)
-     |     ^~~~
-  تلميح: مرّر قيمته بالترتيب أو بالاسم (لاعب(اسم = ...))، أو أعطه قيمة افتراضية في التعريف: اسم نص = ...
-
-[خطأ دلالي E0162] سطر 35:17 - الهيكل 'لاعب' لا يملك حقلاً باسم 'عمر'
-  35 | ج = لاعب("علي", عمر = 3)
-     |                 ^~~
-  تلميح: الحقول: اسم، صحه
-
-[خطأ دلالي E0423] سطر 36:17 - الحقل 'اسم' أُعطي قيمة أكثر من مرة في إنشاء الهيكل 'لاعب'
-  36 | د = لاعب("علي", اسم = "سعد")
-     |                 ^~~
-  تلميح: احذف إحدى القيمتين: الحقل يأخذ قيمة واحدة، بالترتيب أو بالاسم.
-
-[خطأ دلالي E0426] سطر 37:23 - قيمة بلا اسم بعد قيم مسمّاة في إنشاء الهيكل 'لاعب'
-  37 | ه = لاعب(اسم = "علي", 50)
-     |                       ^
-  تلميح: القيم بالترتيب تُكتب أولاً ثم المسمّاة، مثل: لاعب(قيمة, حقل = قيمة)
-
-[خطأ دلالي E0463] سطر 38:18 - الحرفية الكسرية 1.5 حيث يُنتظر عدد صحيح 'عدد64'
-  38 | ل2 = لاعب("علي", 1.5)
-     |                  ^
-  تلميح: اكتب عدداً صحيحاً، أو حوّل بتقريب: رياضيات.قرب(...)
-
-[خطأ دلالي E0425] سطر 39:5 - الهيكل 'لاعب' يملك حقلين فقط لكن مُرّر 3 قيم
-  39 | ز = لاعب("علي", 1, 2)
-     |     ^~~~
-  تلميح: الحقول: اسم، صحه
-
-[خطأ دلالي E0135] سطر 40:17 - القيم المسمّاة (اسم = قيمة) لإنشاء الهياكل فقط، و 'طول_النقطة' ليس هيكلاً
-  40 | اطبع(طول_النقطة(ن = ن2))
-     |                 ^
-  تلميح: مرّر الوسائط بالترتيب، أو استخدم '==' إن قصدت المقارنة.
-
-[خطأ دلالي E0135] سطر 41:10 - القيم المسمّاة (اسم = قيمة) لإنشاء الهياكل فقط، و 'طول' ليس هيكلاً
-  41 | اطبع(طول(نص = "ا"))
-     |          ^~
-  تلميح: مرّر الوسائط بالترتيب، أو استخدم '==' إن قصدت المقارنة.
-
-[خطأ دلالي E0244] سطر 43:11 - نوع الحقل 'عناصر' غير محدد بالكامل: 'قائمة'
-  43 |     عناصر قائمة
-     |           ^~~~~
-  تلميح: اكتب نوع العناصر، مثل: قائمة[عدد64]   قاموس[نص, كسر64]   مصفوفة[عدد64, 3]
-
-[خطأ دلالي E0208] سطر 44:15 - لا يمكن أن يكون الحقل 'لاشيء_فيه' من النوع 'فراغ'
-  44 |     لاشيء_فيه فراغ
-     |               ^~~~
-
-[خطأ دلالي E0406] سطر 45:18 - القيمة الافتراضية للحقل 'عدده' من النوع 'نص' لكن الحقل من النوع 'عدد64'
-  45 |     عدده عدد64 = "نص"
-     |                  ^
-  تلميح: النصوص لا تتحول إلى أعداد تلقائياً.
-
-[خطأ دلالي E0106] سطر 46:5 - الحقل 'غريب' بلا قيمة افتراضية ويأتي بعد الحقل 'عدده' الذي له قيمة افتراضية
-  46 |     غريب مجهول
-     |     ^
-  تلميح: ضع الحقول التي لها قيمة افتراضية في آخر الهيكل، أو أعطِ هذا الحقل قيمة افتراضية.
-
-[خطأ دلالي E0249] سطر 46:10 - نوع غير معروف 'مجهول'
-  46 |     غريب مجهول
-     |          ^~~~~
-  تلميح: هل تقصد 'متجه'؟
-
-[خطأ دلالي E0391] سطر 48:5 - الحقل 'قيمه' في الهيكل 'قديم' بلا نوع
-  48 |     قيمه
-     |     ^~~~
-  تلميح: اكتب نوع الحقل، مثل: قيمه عدد64 (أو شغّل --fix فيكتبها عنك)
-
-[خطأ دلالي E0202] سطر 50:11 - قيمة الحقل 'قيمه' من النوع 'نص' لكن الحقل في الهيكل 'قديم' من النوع 'عدد64'
-  50 | ق2 = قديم("نص")
-     |           ^
-  تلميح: نوع الحقل استُنتج من أول إنشاء للهيكل (السطر 49). اكتب النوع في تعريف الهيكل لتحدده بنفسك.
-
-[خطأ دلالي E0391] سطر 52:5 - الحقل 'قيمه' في الهيكل 'قديم2' بلا نوع
-  52 |     قيمه = 0
-     |     ^~~~
-  تلميح: اكتب نوع الحقل، مثل: قيمه عدد64 = القيمة (أو شغّل --fix فيكتبها عنك)
-
-[خطأ دلالي E0463] سطر 53:12 - الحرفية الكسرية 2.5 حيث يُنتظر عدد صحيح 'عدد64'
-  53 | ق3 = قديم2(2.5)
+[semantic error E0246] line 13:12 - the returned value's type 'struct vector' does not match the declared return type 'struct point' of the function 'parent'
+  13 |     return vector(0, 0)
      |            ^
-  تلميح: اكتب عدداً صحيحاً، أو حوّل بتقريب: رياضيات.قرب(...)
+  hint: 'point' and 'vector' are two different structs even when their fields match: a struct's type is its name, not the shape of its fields. Build the value with point(...).
 
-[خطأ دلالي E0165] سطر 59:5 - الهيكل 'محلي' معرّف بالفعل (السطر 55)
-  59 |     هيكل محلي:
-     |     ^
-  تلميح: أسماء الهياكل فريدة في البرنامج كله ولو عُرّفت داخل دوال مختلفة؛ اختر اسماً آخر.
+[semantic error E0179] line 15:20 - the argument for the parameter 'n' in the function 'length_point' must be of type 'struct point' but 'struct vector' was passed
+  15 | print(length_point(m))
+     |                    ^
+  hint: 'point' and 'vector' are two different structs even when their fields match: a struct's type is its name, not the shape of its fields. Build the value with point(...).
 
-[خطأ دلالي E0246] سطر 61:16 - نوع القيمة المرجعة 'عدد64' لا يطابق نوع الإرجاع المعلن 'كسر64' للدالة 'ثانيه'
-  61 |     ارجع محلي().ق
-     |                ^
+[semantic error E0252] line 16:11 - the type of the assigned value 'struct vector' does not match the declared type 'struct point'
+  16 | n point = vector(3, 4)
+     |           ^
+  hint: 'point' and 'vector' are two different structs even when their fields match: a struct's type is its name, not the shape of its fields. Build the value with point(...).
 
-[خطأ دلالي E0165] سطر 63:1 - الهيكل 'نقطة' معرّف بالفعل (السطر 1)
-  63 | هيكل نقطة:
+[semantic error E0408] line 18:1 - cannot assign a value of type 'struct vector' to the variable 'n2' of type 'struct point'
+  18 | n2 = m
      | ^
-  تلميح: أسماء الهياكل فريدة في البرنامج كله ولو عُرّفت داخل دوال مختلفة؛ اختر اسماً آخر.
+  hint: 'point' and 'vector' are two different structs even when their fields match: a struct's type is its name, not the shape of its fields. Build the value with point(...).
 
-[خطأ دلالي E0391] سطر 66:5 - الحقل 'قيمه' في الهيكل 'معلّق' بلا نوع
-  66 |     قيمه
-     |     ^~~~
-  تلميح: اكتب نوع الحقل، مثل: قيمه عدد64 (أو شغّل --fix فيكتبها عنك)
+[semantic error E0411] line 20:16 - the value's type 'struct vector' does not match the list's item type 'struct point'
+  20 | append(points, m)
+     |                ^
+  hint: 'point' and 'vector' are two different structs even when their fields match: a struct's type is its name, not the shape of its fields. Build the value with point(...).
 
-[خطأ دلالي E0214] سطر 67:24 - لا يمكن إنشاء قائمة فارغة من النوع 'قائمة[هيكل معلّق]': نوع العناصر غير محدد بالكامل
-  67 | معلّقات قائمة[معلّق] = []
-     |                        ^
-  تلميح: في النوع هيكل بحقول بلا أنواع لم يتحدد نوعه بعد؛ اكتب أنواع حقوله في تعريفه (أو شغّل --fix).
+[semantic error E0252] line 24:12 - the type of the assigned value 'struct player2' does not match the declared type 'struct player'
+  24 | l player = player2("علي")
+     |            ^
+  hint: 'player' and 'player2' are two different structs and one does not stand in for the other.
 
-[خطأ دلالي E0244] سطر 69:9 - نوع الحقل 'شيء' غير محدد بالكامل: 'معلّق'
-  69 |     شيء معلّق
-     |         ^~~~~
-  تلميح: الهيكل 'معلّق' معرّف بحقول بلا أنواع فلم يتحدد نوعه بعد؛ اكتب أنواع حقوله (أو شغّل --fix).
+[semantic error E0166] line 27:10 - the struct 'node' holds itself by value in the field 'next' (its size would be infinite)
+  27 |     next node
+     |          ^~~~
+  hint: to refer to a struct of the same type use pointer[node], and for several of them list[node].
 
-[خطأ دلالي E0163] سطر 71:9 - الهيكل 'ثان' معرَّف بعد 'اول' ولا يُحتوى بالقيمة قبل تعريفه
-  71 |     اخر ثان
-     |         ^~~
-  تلميح: عرّف 'ثان' قبل 'اول'، أو اجعل الحقل مؤشر[ثان] أو قائمة[ثان].
+[semantic error E0166] line 32:17 - the struct 'grid' holds itself by value in the field 'cells' (its size would be infinite)
+  32 |     cells array[grid, 2]
+     |                 ^~~~
+  hint: to refer to a struct of the same type use pointer[grid], and for several of them list[grid].
 
-[خطأ دلالي E0163] سطر 74:18 - الهيكل 'ثالث' معرَّف بعد 'ثان' ولا يُحتوى بالقيمة قبل تعريفه
-  74 |     ازواج مصفوفة[ثالث, 2]
-     |                  ^~~~
-  تلميح: عرّف 'ثالث' قبل 'ثان'، أو اجعل الحقل مؤشر[ثالث] أو قائمة[ثالث].
+[semantic error E0110] line 33:5 - the field 'name' of the struct 'player' has no default value and its value must be passed
+  33 | a = player()
+     |     ^~~~~~
+  hint: pass its value in order or by name (player(name = ...)), or give it a default value in the definition: name str = ...
 
-[خطأ دلالي E0125] سطر 77:5 - الدالة أو الهيكل 'غير_معرف_بعد' غير معرّف
-  77 | غ = غير_معرف_بعد(1)
-     |     ^~~~~~~~~~~~
-  تلميح: عرّف الدالة بـ 'داله' قبل استدعائها (يجب أن يظهر تعريفها في الملف قبل أول استدعاء).
+[semantic error E0110] line 34:5 - the field 'name' of the struct 'player' has no default value and its value must be passed
+  34 | b = player(health = 5)
+     |     ^~~~~~
+  hint: pass its value in order or by name (player(name = ...)), or give it a default value in the definition: name str = ...
 
-تعذّر الإكمال: تم العثور على 35 خطأً.
+[semantic error E0162] line 35:19 - the struct 'player' has no field named 'age'
+  35 | c = player("علي", age = 3)
+     |                   ^~~
+  hint: the fields: name, health
+
+[semantic error E0423] line 36:19 - the field 'name' was given a value more than once when building the struct 'player'
+  36 | d = player("علي", name = "سعد")
+     |                   ^~~~
+  hint: drop one of the two values: the field takes one value, in order or by name.
+
+[semantic error E0426] line 37:26 - a value with no name after named values when building the struct 'player'
+  37 | h = player(name = "علي", 50)
+     |                          ^
+  hint: the values in order come first and the named ones after, like: player(value, field = value)
+
+[semantic error E0463] line 38:20 - the fraction literal 1.5 where an integer 'i64' is expected
+  38 | l2 = player("علي", 1.5)
+     |                    ^
+  hint: write an integer, or convert with a rounding: math.round(...)
+
+[semantic error E0425] line 39:6 - the struct 'player' has only 2 fields, got 3 values
+  39 | zz = player("علي", 1, 2)
+     |      ^~~~~~
+  hint: the fields: name, health
+
+[semantic error E0135] line 40:20 - named values (name = value) are only for building structs, and 'length_point' is not a struct
+  40 | print(length_point(n = n2))
+     |                    ^
+  hint: pass the arguments in order, or use '==' if you meant a comparison.
+
+[semantic error E0135] line 41:11 - named values (name = value) are only for building structs, and 'len' is not a struct
+  41 | print(len(str = "ا"))
+     |           ^~~
+  hint: pass the arguments in order, or use '==' if you meant a comparison.
+
+[semantic error E0244] line 43:11 - the type of the field 'items' is not fully specified: 'list'
+  43 |     items list
+     |           ^~~~
+  hint: write the item type, like:  list[i64]  map[str, f64]  array[i64, 3]
+
+[semantic error E0208] line 44:16 - the field 'lashya_fyh' cannot be of type 'void'
+  44 |     lashya_fyh void
+     |                ^~~~
+
+[semantic error E0406] line 45:17 - the default value of the field 'count' is of type 'str' but the field is of type 'i64'
+  45 |     count i64 = "نص"
+     |                 ^
+  hint: strings are not turned into numbers on their own.
+
+[semantic error E0106] line 46:5 - the field 'odd' has no default value and comes after the field 'count', which has one
+  46 |     odd unknown
+     |     ^
+  hint: put the fields that have default values at the end of the struct, or give this field a default value.
+
+[semantic error E0249] line 46:9 - unknown type 'unknown'
+  46 |     odd unknown
+     |         ^~~~~~~
+  hint: the available types: i64, f64 (and the other widths), str, char, bool, map, list, array, or the name of a defined struct.
+
+[semantic error E0391] line 48:5 - the field 'value' in the struct 'old' has no type
+  48 |     value
+     |     ^~~~~
+  hint: write the field's type, like: value i64 (or run --fix and it writes them for you)
+
+[semantic error E0202] line 50:10 - the value of the field 'value' is of type 'str' but the field in the struct 'old' is of type 'i64'
+  50 | q2 = old("نص")
+     |          ^
+  hint: the field's type was inferred from the first time the struct was built (line 49). Write the type in the struct's definition to settle it yourself.
+
+[semantic error E0391] line 52:5 - the field 'value' in the struct 'old2' has no type
+  52 |     value = 0
+     |     ^~~~~
+  hint: write the field's type, like: value i64 = value (or run --fix and it writes them for you)
+
+[semantic error E0463] line 53:11 - the fraction literal 2.5 where an integer 'i64' is expected
+  53 | q3 = old2(2.5)
+     |           ^
+  hint: write an integer, or convert with a rounding: math.round(...)
+
+[semantic error E0165] line 59:5 - the struct 'local' is already defined (line 55)
+  59 |     struct local:
+     |     ^
+  hint: struct names are unique in the whole program even when they are defined inside different functions; pick another name.
+
+[semantic error E0246] line 61:19 - the returned value's type 'i64' does not match the declared return type 'f64' of the function 'thanyh'
+  61 |     return local().q
+     |                   ^
+
+[semantic error E0165] line 63:1 - the struct 'point' is already defined (line 1)
+  63 | struct point:
+     | ^
+  hint: struct names are unique in the whole program even when they are defined inside different functions; pick another name.
+
+[semantic error E0391] line 66:5 - the field 'value' in the struct 'malq' has no type
+  66 |     value
+     |     ^~~~~
+  hint: write the field's type, like: value i64 (or run --fix and it writes them for you)
+
+[semantic error E0214] line 67:21 - cannot build an empty list of type 'list[struct malq]': the item type is not fully specified
+  67 | malqat list[malq] = []
+     |                     ^
+  hint: the type holds a struct whose fields have no types, so its type is not settled yet; write its fields' types in its definition (or run --fix).
+
+[semantic error E0244] line 69:11 - the type of the field 'thing' is not fully specified: 'malq'
+  69 |     thing malq
+     |           ^~~~
+  hint: the struct 'malq' is defined with fields that have no types, so its type is not settled yet; write its fields' types (or run --fix).
+
+[semantic error E0163] line 71:10 - the struct 'second' is defined after 'first' and is not held by value before it is defined
+  71 |     last second
+     |          ^~~~~~
+  hint: define 'second' before 'first', or make the field pointer[second] or list[second].
+
+[semantic error E0163] line 74:17 - the struct 'third' is defined after 'second' and is not held by value before it is defined
+  74 |     pairs array[third, 2]
+     |                 ^~~~~
+  hint: define 'third' before 'second', or make the field pointer[third] or list[third].
+
+[semantic error E0125] line 77:5 - the function or struct 'not_defined_bad' is not defined
+  77 | g = not_defined_bad(1)
+     |     ^~~~~~~~~~~~~~~
+  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
+
+could not finish: 35 errors found.
 --- exit: 2 ---

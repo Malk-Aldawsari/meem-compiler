@@ -1,7 +1,5 @@
 --- stderr ---
 
-[خطأ دلالي E0472] سطر 3:5 - النص 'ن' يُحجز في كل نداء لـ'وصف' ولا يُحرَّر: يبقى حتى خروج البرنامج
-   3 |     ن = "قيمة " + نص(ع)
-     |     ^
-  تلميح: اكتب بعده  خاتمه حرر(ن)  ليعود عند خروج الدالة، أو  ارجع ن  إن أردت أن يملكه المستدعي.
---- exit: 2 ---
+[internal compiler error] KeyError: None
+  hint: this is an unexpected error in the compiler itself; run the command with --debug to see the full details.
+--- exit: 1 ---

@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ لفظي E0006] سطر 3:1 - المسافة البادئة (4) لا تطابق أي مستوى سابق
-   3 |     اطبع(2)
+[lexical error E0006] line 3:1 - the indentation (4) does not match any earlier level
+   3 |     print(2)
      | ^~~~
-  تلميح: للعودة إلى كتلة سابقة استخدم نفس عدد مسافاتها تماماً (المستويات المفتوحة الآن: 8 أو 0).
+  hint: to come back to an earlier block use exactly the same number of spaces it has (the levels open now: 8 or 0).
 --- exit: 2 ---

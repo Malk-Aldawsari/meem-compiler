@@ -1,14 +1,8 @@
 --- stderr ---
 
-[خطأ دلالي E0391] قديمه.م:2:5 - الحقل 'ا' في الهيكل 'زوج' بلا نوع
-   2 |     ا = 0
-     |     ^
-  تلميح: اكتب نوع الحقل، مثل: ا عدد64 = القيمة (أو شغّل --fix فيكتبها عنك)
-
-[خطأ دلالي E0391] قديمه.م:3:5 - الحقل 'ب' في الهيكل 'زوج' بلا نوع
-   3 |     ب = 0
-     |     ^
-  تلميح: اكتب نوع الحقل، مثل: ب عدد64 = القيمة (أو شغّل --fix فيكتبها عنك)
-
-تعذّر الإكمال: تم العثور على خطآن.
+[semantic error E0167] line 2:1 - the module 'qdymh' does not exist
+   2 | import qdymh
+     | ^~~~~~
+  note: it was looked for in: the standard library, qdymh.meem, libraries/qdymh.meem
+  hint: check the file's name and that it sits beside this file.
 --- exit: 2 ---

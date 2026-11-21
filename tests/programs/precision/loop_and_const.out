@@ -1,19 +1,19 @@
 --- stderr ---
 
-[خطأ دلالي E0216] سطر 3:5 - لا يمكن استخدام الثابت 'ك' متغيراً للحلقة
-   3 | لكل ك في مدى(2):
+[semantic error E0216] line 3:5 - the constant 'k' cannot be used as the loop variable
+   3 | for k in range(2):
      |     ^
-  تلميح: الثوابت لا تتغير بعد تعريفها؛ اختر اسماً آخر لمتغير الحلقة.
+  hint: constants do not change after they are defined; pick another name for the loop variable.
 
-[خطأ دلالي E0232] سطر 6:5 - متغير الحلقة 'ع' معرّف سابقاً بالنوع 'نص' ولا يمكن أن يأخذ عناصر من النوع 'عدد64'
-   6 | لكل ع في مدى(3):
+[semantic error E0232] line 6:5 - the loop variable 'z' was defined earlier with the type 'str' and cannot take items of type 'i64'
+   6 | for z in range(3):
      |     ^
-  تلميح: اختر اسماً آخر لمتغير الحلقة.
+  hint: pick another name for the loop variable.
 
-[خطأ دلالي E0232] سطر 9:5 - متغير الحلقة 'اسم' معرّف سابقاً بالنوع 'عدد64' ولا يمكن أن يأخذ عناصر من النوع 'نص'
-   9 | لكل اسم في ["ا", "ب"]:
-     |     ^~~
-  تلميح: اختر اسماً آخر لمتغير الحلقة.
+[semantic error E0232] line 9:5 - the loop variable 'name' was defined earlier with the type 'i64' and cannot take items of type 'str'
+   9 | for name in ["ا", "ب"]:
+     |     ^~~~
+  hint: pick another name for the loop variable.
 
-تعذّر الإكمال: تم العثور على 3 أخطاء.
+could not finish: 3 errors found.
 --- exit: 2 ---

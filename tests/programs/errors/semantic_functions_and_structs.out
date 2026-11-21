@@ -1,0 +1,38 @@
+--- stderr ---
+
+[semantic error E0124] line 8:7 - the function 'add' needs 2 arguments, got 1 argument
+   8 | print(add(1))
+     |       ^~~
+  hint: the definition: func add(a i64, b i64) i64
+
+[semantic error E0179] line 9:14 - the argument for the parameter 'b' in the function 'add' must be of type 'i64' but 'str' was passed
+   9 | print(add(1, "2"))
+     |              ^
+
+[semantic error E0125] line 10:7 - the function or struct 'jmaa' is not defined
+  10 | print(jmaa(1, 2))
+     |       ^~~~
+  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
+
+[semantic error E0162] line 12:9 - the struct 'point' has no field named 'z'
+  12 | print(n.z)
+     |         ^
+  hint: the available fields: x, y
+
+[semantic error E0425] line 13:5 - the struct 'point' has only 2 fields, got 3 values
+  13 | m = point(1, 2, 3)
+     |     ^~~~~
+  hint: the fields: x, y
+
+[semantic error E0040] line 14:1 - 'return' cannot be used outside a function
+  14 | return 5
+     | ^~~~~~
+  hint: to end the program it is enough for the statements to end; 'return' belongs to functions.
+
+[semantic error E0266] line 16:1 - the function 'bla_arjaa' may end without returning a value
+  16 | func bla_arjaa(a i64) i64:
+     | ^~~~~~~~~
+  hint: add 'return value' at the end of the function and on every path through the conditions.
+
+could not finish: 7 errors found.
+--- exit: 2 ---

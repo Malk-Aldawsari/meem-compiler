@@ -1,7 +1,7 @@
 قبل الخطأ
 --- stderr ---
-[خطأ تشغيل E0355] <stdlib>/رياضيات.م:41:9 - رياضيات.جذر: لا جذر تربيعي لعدد سالب
-          خطا_قاتل("رياضيات.جذر: لا جذر تربيعي لعدد سالب")
-  موضع الاستدعاء في برنامجك: رياضيات_جذر_سالب.م:4:6
-  اطبع(جذر(-0.001))
+[runtime error E0355] <stdlib>/math.meem:43:9 - math.sqrt: a negative number has no square root
+          panic("math.sqrt: a negative number has no square root")
+  the call's place in your program: math_sqrt_negative.meem:4:7
+  print(sqrt(-0.001))
 --- exit: 3 ---

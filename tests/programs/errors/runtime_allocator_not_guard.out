@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0420] سطر 4:1 - تحرير بمخصص غير الذي حجز الخانة
-  حرر(ا, ك2)
+[runtime error E0420] line 4:1 - freeing with an allocator other than the one that allocated the slot
+  free(a, k2)
 --- exit: 3 ---

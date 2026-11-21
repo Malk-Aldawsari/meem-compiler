@@ -1,10 +1,10 @@
 # دالة تُمرَّر إلى C ترجع ما تنتظره C (عدد32) منذ 0.12.0: النوع يُفحص عند الترجمة، والتضييق الصريح عند التشغيل
-خارجي داله فرز(ق مؤشر_خام, ن طبيعي64, ح طبيعي64, ف داله(مؤشر_خام, مؤشر_خام) عدد32) فراغ باسم "qsort"
+extern func sort(q raw_pointer, n u64, hh u64, f func(raw_pointer, raw_pointer) i32) void as "qsort"
 
-داله قارن(ا مؤشر_خام, ب مؤشر_خام) عدد32:
-    كبير = 5000000000
-    ارجع عدد32(كبير)
+func compare(a raw_pointer, b raw_pointer) i32:
+    big = 5000000000
+    return i32(big)
 
-خطر:
-    ك = احجز_خام(عدد64, 2)
-    فرز(حوّل(ك, مؤشر_خام), 2, 8, قارن)
+danger:
+    k = alloc_raw(i64, 2)
+    sort(convert(k, raw_pointer), 2, 8, compare)

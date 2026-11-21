@@ -1,4 +1,4 @@
 # اسم الوحدة ليس قيمة
-استورد مكتبه
-اطبع(مكتبه)
-س = مكتبه
+import library
+print(library)
+x = library

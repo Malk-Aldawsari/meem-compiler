@@ -1,9 +1,9 @@
 # التجربة 3: اسم معرَّف في ملفين مستورَدين
-استورد مكتبه
-استورد اخرى
+import library
+import other
 
-اطبع(فريدة())
-اطبع(مكتبه.مربع(2))
-اطبع(اخرى.مربع(2))
+print(fryda())
+print(library.square(2))
+print(other.square(2))
 
-اطبع(مربع(2))
+print(square(2))

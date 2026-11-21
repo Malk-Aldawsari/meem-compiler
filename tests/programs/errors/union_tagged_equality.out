@@ -1,14 +1,14 @@
 --- stderr ---
 
-[خطأ دلالي E0536] سطر 6:21 - '==' بين قيمتين من الاتحاد الموسوم 'شكل' يحتاج 'يحقق قابل_للمساواة'
-   6 | اطبع(شكل.دائرة(1.0) == شكل.دائرة(1.0))
-     |                     ^~
-  تلميح: أعلن  تعداد شكل يحقق قابل_للمساواة:  فيُشتق '==' بالوسم ثم الحمولة؛ أو فكّ القيمتين بـ 'حالات' وقارن حمولتيهما.
+[semantic error E0536] line 6:25 - '==' between two values of the tagged union 'shape' needs 'impl Equatable'
+   6 | print(shape.circle(1.0) == shape.circle(1.0))
+     |                         ^~
+  hint: declare  enum shape impl Equatable:  so '==' is derived by the tag and then the payload; or unpack both values with 'match' and compare their payloads.
 
-[خطأ دلالي E0536] سطر 7:21 - '!=' بين قيمتين من الاتحاد الموسوم 'شكل' يحتاج 'يحقق قابل_للمساواة'
-   7 | اطبع(شكل.دائرة(1.0) != شكل.مربع(2.0))
-     |                     ^~
-  تلميح: أعلن  تعداد شكل يحقق قابل_للمساواة:  فيُشتق '==' بالوسم ثم الحمولة؛ أو فكّ القيمتين بـ 'حالات' وقارن حمولتيهما.
+[semantic error E0536] line 7:25 - '!=' between two values of the tagged union 'shape' needs 'impl Equatable'
+   7 | print(shape.circle(1.0) != shape.square(2.0))
+     |                         ^~
+  hint: declare  enum shape impl Equatable:  so '==' is derived by the tag and then the payload; or unpack both values with 'match' and compare their payloads.
 
-تعذّر الإكمال: تم العثور على خطآن.
+could not finish: 2 errors found.
 --- exit: 2 ---

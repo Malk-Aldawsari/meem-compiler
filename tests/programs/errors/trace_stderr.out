@@ -1,8 +1,8 @@
 --- stderr ---
-[خطأ تشغيل E0353] سطر 13:1 - خطأ لم يُعالَج: اعداد_فاسد: النص فارغ
-  نشأ في: سطر 7 (ج)
-  ثم:     سطر 10 (ب)
-  ثم:     سطر 12 (ا)
-  ثم:     سطر 13
-  جرّب ا("")
+[runtime error E0353] line 13:1 - unhandled error: numbers_fasd: النص فارغ
+  raised in: line 7 (c)
+  then:      line 10 (b)
+  then:      line 12 (a)
+  then:      line 13
+  try a("")
 --- exit: 3 ---

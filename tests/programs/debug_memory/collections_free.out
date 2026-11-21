@@ -2,5 +2,5 @@
 3
 9
 --- stderr ---
-[ذاكرة] كل الخانات حُرّرت (عددها 1).
+[memory] every slot was freed (1 of them).
 --- exit: 0 ---

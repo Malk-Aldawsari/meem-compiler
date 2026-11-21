@@ -1,29 +1,29 @@
 --- stderr ---
 
-[خطأ نحوي E0035] سطر 1:15 - متوقع ']' لكن وُجد '='
-   1 | ا قائمة[عدد64 = []
-     |               ^
-  تلميح: هل نسيت إغلاق نوع 'قائمة[...]' بـ ']'؟ أمثلة: قائمة[عدد64]   قاموس[نص, عدد64]   مصفوفة[عدد64, 3]
+[syntax error E0035] line 1:12 - expected ']' but found '='
+   1 | a list[i64 = []
+     |            ^
+  hint: did you forget to close the type 'list[...]' with ']'? examples: list[i64]   map[str, i64]   array[i64, 3]
 
-[خطأ نحوي E0035] سطر 2:9 - متوقع نوع داخل 'قائمة[...]' لكن وُجد ']'
-   2 | ب قائمة[] = []
-     |         ^
-  تلميح: أمثلة: قائمة[عدد64]   قاموس[نص, عدد64]   مصفوفة[عدد64, 3]
+[syntax error E0035] line 2:8 - expected a type inside 'list[...]' but found ']'
+   2 | b list[] = []
+     |        ^
+  hint: examples: list[i64]   map[str, i64]   array[i64, 3]
 
-[خطأ نحوي E0035] سطر 3:13 - متوقع نوع داخل 'قاموس[...]' لكن وُجد '='
-   3 | ج قاموس[نص, = {}
+[syntax error E0035] line 3:12 - expected a type inside 'map[...]' but found '='
+   3 | c map[str, = {}
+     |            ^
+  hint: examples: list[i64]   map[str, i64]   array[i64, 3]
+
+[syntax error E0035] line 4:18 - expected ']' but found ')'
+   4 | func f(q list[i64) i64:
+     |                  ^
+  hint: did you forget to close the type 'list[...]' with ']'? examples: list[i64]   map[str, i64]   array[i64, 3]
+
+[syntax error E0035] line 6:13 - expected '=' but found '['
+   6 | d list[i64] []
      |             ^
-  تلميح: أمثلة: قائمة[عدد64]   قاموس[نص, عدد64]   مصفوفة[عدد64, 3]
+  hint: the form is:  d list[i64] = value
 
-[خطأ نحوي E0035] سطر 4:21 - متوقع ']' لكن وُجد ')'
-   4 | داله ف(ق قائمة[عدد64) عدد64:
-     |                     ^
-  تلميح: هل نسيت إغلاق نوع 'قائمة[...]' بـ ']'؟ أمثلة: قائمة[عدد64]   قاموس[نص, عدد64]   مصفوفة[عدد64, 3]
-
-[خطأ نحوي E0035] سطر 6:16 - متوقع '=' لكن وُجد '['
-   6 | د قائمة[عدد64] []
-     |                ^
-  تلميح: الصيغة: د قائمة[عدد64] = القيمة
-
-تعذّر الإكمال: تم العثور على 5 أخطاء.
+could not finish: 5 errors found.
 --- exit: 2 ---

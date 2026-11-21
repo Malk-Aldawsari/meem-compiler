@@ -1,1 +1,1 @@
-خارجي داله جذر(س كسر64) كسر64 باسم sqrt
+extern func sqrt(x f64) f64 as sqrt

@@ -1,12 +1,12 @@
 # --debug-mem: الكتابة في حقل عبر مؤشر معلّق محفوظ في قائمة، داخل دالة
-هيكل عقدة:
-    قيمة عدد64
-    التالي مؤشر[عقدة] = لاشيء
-داله زد(ع مؤشر[عقدة]) فراغ:
-    ع.قيمة += 1
-راس = جديد(عقدة(1))
-محفوظات = [راس]
-زد(محفوظات[0])
-اطبع(راس.قيمة)
-حرر(راس)
-زد(محفوظات[0])
+struct node:
+    value i64
+    next pointer[node] = nil
+func inc(z pointer[node]) void:
+    z.value += 1
+head = new(node(1))
+history = [head]
+inc(history[0])
+print(head.value)
+free(head)
+inc(history[0])

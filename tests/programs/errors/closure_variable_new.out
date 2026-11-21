@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0139] سطر 1:7 - المتغير 'ص' غير معرّف: الإسناد في 'خاتمه' لا يعرّف متغيراً جديداً
-   1 | خاتمه ص = 2
-     |       ^
-  تلميح: عرّفه قبلها:  ص = ...   ثم  خاتمه ص = ...
+[semantic error E0139] line 1:9 - the variable 'y' is not defined: an assignment in 'closure' does not define a new variable
+   1 | closure y = 2
+     |         ^
+  hint: define it before: y = ... and then closure y = ...
 --- exit: 2 ---

@@ -1,14 +1,14 @@
 --- stderr ---
 
-[خطأ نحوي E0035] سطر 2:11 - متوقع ')' لكن وُجد ']'
-   2 | ق = [1, (2]
+[syntax error E0035] line 2:11 - expected ')' but found ']'
+   2 | q = [1, (2]
      |           ^
-  تلميح: هل نسيت إغلاق القوس؟
+  hint: did you forget to close the bracket?
 
-[خطأ نحوي E0035] سطر 3:7 - متوقع ')' لكن وُجد ']'
-   3 | اطبع(1]
-     |       ^
-  تلميح: هل نسيت إغلاق قوس استدعاء 'اطبع' أو الفاصلة ',' بين الوسائط؟
+[syntax error E0035] line 3:8 - expected ')' but found ']'
+   3 | print(1]
+     |        ^
+  hint: did you forget to close the call bracket of 'print', or a comma ',' between the arguments?
 
-تعذّر الإكمال: تم العثور على خطآن.
+could not finish: 2 errors found.
 --- exit: 2 ---

@@ -1,7 +1,14 @@
-5
 --- stderr ---
-[خطأ تشغيل E0403] عامة.م:5:12 - القسمة على صفر
-      ارجع س / على
-  موضع الاستدعاء في برنامجك: 15_خطأ_تشغيل_في_مكتبة.م:4:6
-  اطبع(آمنة(10, 0))
---- exit: 3 ---
+
+[semantic error E0125] 15_error_runtime_in_stdlib.meem:3:7 - the function or struct 'safe' is not defined
+   3 | print(safe(10, 2))
+     |       ^~~~
+  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
+
+[semantic error E0125] 15_error_runtime_in_stdlib.meem:4:7 - the function or struct 'safe' is not defined
+   4 | print(safe(10, 0))
+     |       ^~~~
+  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
+
+could not finish: 2 errors found.
+--- exit: 2 ---

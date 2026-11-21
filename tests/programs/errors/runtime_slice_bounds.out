@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0323] سطر 2:7 - الفهرس 5 خارج حدود الشريحة (طولها 3)
-  اطبع(ش[5])
+[runtime error E0323] line 2:9 - the index 5 is outside the slice's bounds (its length is 3)
+  print(sh[5])
 --- exit: 3 ---

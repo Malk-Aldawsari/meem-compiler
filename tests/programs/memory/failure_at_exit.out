@@ -1,6 +1,6 @@
 3 نص1
 --- stderr ---
-[ذاكرة] معلومة: كتل لم تُحرَّر من الافتراضي: 1 (22 بايت)، تعود للنظام عند الخروج
-  سطر 3: كتلة واحدة، 22 بايت
-[ذاكرة] --debug-mem=fail: بقي 1 عند الخروج لم يُحرَّر، فالتشغيل فاشل
+[memory] note: blocks not freed from default: 1 (22 bytes), returned to the system at exit
+  line 3: one block, 22 bytes
+[memory] --debug-mem=fail: 1 left unfreed at exit, so the run failed
 --- exit: 4 ---

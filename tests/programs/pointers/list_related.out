@@ -1,10 +1,39 @@
-[] 0
-[1 -> 5 -> 10 -> 20 -> 30] 5
-صواب 20 30 صواب
-[1 -> 5 -> 10 -> 21 -> 30]
-صواب صواب صواب خطاء
-[5 -> 10] 2
-[8 -> 10 -> 5]
-3 [] لاشيء
-لاشيء
---- exit: 0 ---
+--- stderr ---
+
+[semantic error E0250] line 9:26 - the pointee's type is not fully specified: 'list'
+   9 | func adf_llras(q pointer[list], value i64) void:
+     |                          ^~~~
+  hint: write the item type, like: pointer[list[i64]]
+
+[semantic error E0250] line 12:27 - the pointee's type is not fully specified: 'list'
+  12 | func adf_lldhyl(q pointer[list], value i64) void:
+     |                           ^~~~
+  hint: write the item type, like: pointer[list[i64]]
+
+[semantic error E0250] line 22:20 - the pointee's type is not fully specified: 'list'
+  22 | func kns(q pointer[list]) str:
+     |                    ^~~~
+  hint: write the item type, like: pointer[list[i64]]
+
+[semantic error E0250] line 31:21 - the pointee's type is not fully specified: 'list'
+  31 | func find(q pointer[list], value i64) pointer[node]:
+     |                     ^~~~
+  hint: write the item type, like: pointer[list[i64]]
+
+[semantic error E0250] line 38:28 - the pointee's type is not fully specified: 'list'
+  38 | func ahdhf_value(q pointer[list], value i64) bool:
+     |                            ^~~~
+  hint: write the item type, like: pointer[list[i64]]
+
+[semantic error E0250] line 57:24 - the pointee's type is not fully specified: 'list'
+  57 | func reverse(q pointer[list]) void:
+     |                        ^~~~
+  hint: write the item type, like: pointer[list[i64]]
+
+[semantic error E0250] line 66:28 - the pointee's type is not fully specified: 'list'
+  66 | func release_all(q pointer[list]) i64:
+     |                            ^~~~
+  hint: write the item type, like: pointer[list[i64]]
+
+could not finish: 7 errors found.
+--- exit: 2 ---

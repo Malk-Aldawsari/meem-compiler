@@ -1,33 +1,33 @@
 # النوع المعمَّم المؤهَّل (0.17.3): مجموعات.كومة[عدد64] يُكتب نوعاً في التصريح والمعامل والإرجاع والحقل
-استورد مجموعات
+import collections
 
-هيكل حامل:
-    ك مجموعات.كومة[نص]
+struct holder:
+    k collections.Stack[str]
 
-داله اصنع() مجموعات.كومة[عدد64]:
-    ارجع مجموعات.كومة_من([1, 2, 3])
+func make() collections.Stack[i64]:
+    return collections.stack_of([1, 2, 3])
 
-داله طول_مؤهّل(ك مجموعات.كومة[عدد64]) عدد64:
-    ارجع مجموعات.طول_كومة(ك)
+func length_mwhl(k collections.Stack[i64]) i64:
+    return collections.stack_len(k)
 
-داله ادفع_اثنين(م مؤشر[مجموعات.كومة[عدد64]]) فراغ:
-    مجموعات.ادفع(م, 10)
-    مجموعات.ادفع(م, 20)
+func push_two(m pointer[collections.Stack[i64]]) void:
+    collections.push(m, 10)
+    collections.push(m, 20)
 
-داله طول_اي[ن](ك مجموعات.كومة[ن]) عدد64:
-    ارجع مجموعات.طول_كومة(ك)
+func length_ay[n](k collections.Stack[n]) i64:
+    return collections.stack_len(k)
 
-ك مجموعات.كومة[عدد64] = اصنع()
-اطبع(طول_مؤهّل(ك), " ", مجموعات.اعلى(ك) والا -1)
-مجموعات.حرر_كومة(ك)
+k collections.Stack[i64] = make()
+print(length_mwhl(k), " ", collections.top(k) iferr -1)
+collections.free_stack(k)
 
-ح = حامل(مجموعات.كومة_من(["ألف"]))
-اطبع(طول_اي(ح.ك), " ", مجموعات.اعلى(ح.ك) والا "")
-مجموعات.حرر_كومة(ح.ك)
+hh = holder(collections.stack_of(["ألف"]))
+print(length_ay(hh.k), " ", collections.top(hh.k) iferr "")
+collections.free_stack(hh.k)
 
-فارغة قائمة[عدد64] = []
-م = جديد(مجموعات.كومة_من(فارغة))
-ادفع_اثنين(م)
-اطبع(مجموعات.اسحب(م) والا -1, " ", طول_اي(محتوى(م)))
-مجموعات.حرر_كومة(محتوى(م))
-حرر(م)
+empty list[i64] = []
+m = new(collections.stack_of(empty))
+push_two(m)
+print(collections.pop(m) iferr -1, " ", length_ay(deref(m)))
+collections.free_stack(deref(m))
+free(m)

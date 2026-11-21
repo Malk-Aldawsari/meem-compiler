@@ -1,6 +1,6 @@
 aمb😀ج
 4
 --- stderr ---
-[خطأ تشغيل E0325] سطر 9:7 - الفهرس -1 خارج حدود النص (الطول 5)
-  اطبع(ن[-1])
+[runtime error E0325] line 9:8 - the index -1 is outside the str's bounds (the length is 5)
+  print(n[-1])
 --- exit: 3 ---

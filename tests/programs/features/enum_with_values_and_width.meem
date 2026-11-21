@@ -1,28 +1,28 @@
-تعداد حالة: طبيعي16
-    تم = 200
-    غير_موجود = 404
-    خطأ_الخادم = 500
-تعداد لون:
-    احمر
-    اخضر = 5
-    ازرق
-تعداد اتجاه: عدد8
-    يسار = -1
-    ثابت_ = 0
-    يمين
-ح = حالة.غير_موجود
-اطبع(ح, " ", عدد64(ح), " ", حجم_النوع(حالة), " ", حجم_النوع(لون), " ", حجم_النوع(اتجاه))
-لكل ل في لون:
-    اطبع(ل, "=", عدد64(ل))
-لكل ا في اتجاه:
-    اطبع(ا, "=", عدد64(ا))
-اطبع(حالة(500) والا حالة.تم, " ", حالة(201) والا حالة.تم, " ", لون(5) والا لون.احمر, " ", اتجاه(-1) والا اتجاه.يمين)
-حالات ح:
-    حاله حالة.تم:
-        اطبع("تم")
-    حاله حالة.غير_موجود او حالة.خطأ_الخادم:
-        اطبع("فشل")
-د قاموس[حالة, نص] = {حالة.تم: "OK"}
-د[حالة.خطأ_الخادم] = "ERR"
-اطبع(د, " ", ح == حالة.غير_موجود, " ", نص(اتجاه.يسار))
-حرر(د)
+enum state: u16
+    done = 200
+    NotFound = 404
+    khta_alkhadm = 500
+enum color:
+    red
+    green = 5
+    blue
+enum dir: i8
+    left = -1
+    const_name_ = 0
+    right
+hh = state.NotFound
+print(hh, " ", i64(hh), " ", size_of(state), " ", size_of(color), " ", size_of(dir))
+for l in color:
+    print(l, "=", i64(l))
+for a in dir:
+    print(a, "=", i64(a))
+print(state(500) iferr state.done, " ", state(201) iferr state.done, " ", color(5) iferr color.red, " ", dir(-1) iferr dir.right)
+match hh:
+    case state.done:
+        print("تم")
+    case state.NotFound or state.khta_alkhadm:
+        print("فشل")
+d map[state, str] = {state.done: "OK"}
+d[state.khta_alkhadm] = "ERR"
+print(d, " ", hh == state.NotFound, " ", str(dir.left))
+free(d)

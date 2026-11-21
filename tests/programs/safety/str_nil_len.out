@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0440] سطر 4:10 - الوسيط رقم 1 لـ 'طول' من النوع 'نص؟' وقد يكون لاشيء
-   4 | اطبع(طول(س))
-     |          ^
-  تلميح: القيمة قد تكون لاشيء: افحصها أولاً  اذا س != لاشيء:  (فهي داخل الكتلة من نوعها)، أو أعطِ بديلاً  س والا قيمة
+[semantic error E0440] line 4:11 - argument number 1 to 'len' is of type 'str?' and may be nil
+   4 | print(len(x))
+     |           ^
+  hint: the value may be nil: check it first with  if x != nil:  (inside the block it has its own type), or give a fallback  x iferr value
 --- exit: 2 ---

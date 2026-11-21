@@ -1,4 +1,8 @@
 --- stderr ---
-[خطأ تشغيل E0405] 22b_ذاكرة_تحرير_مزدوج.م:6:1 - تحرير مزدوج: أُنشئت الخانة في مؤشرات_وحدة.م:5 وحُرّرت في مؤشرات_وحدة.م:7
-  حرر(نسخة)
---- exit: 3 ---
+
+[semantic error E0167] line 2:1 - the module 'ptrs_whda' does not exist
+   2 | import ptrs_whda
+     | ^~~~~~
+  note: it was looked for in: the standard library, ptrs_whda.meem, libraries/ptrs_whda.meem
+  hint: check the file's name and that it sits beside this file.
+--- exit: 2 ---

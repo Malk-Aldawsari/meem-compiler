@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0138] سطر 2:6 - المتغير 'غير_معرف' غير معرف في هذا النطاق
-   2 | اطبع(غير_معرف)
-     |      ^~~~~~~~
-  تلميح: تأكد من تعريف المتغير (بإسناد قيمة له) قبل استخدامه، ومن كتابة اسمه بشكل صحيح.
+[semantic error E0138] line 2:7 - the variable 'not_defined' is not defined in this scope
+   2 | print(not_defined)
+     |       ^~~~~~~~~~~
+  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.
 --- exit: 2 ---

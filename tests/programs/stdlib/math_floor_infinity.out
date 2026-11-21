@@ -1,7 +1,7 @@
 قبل الخطأ
 --- stderr ---
-[خطأ تشغيل E0370] <stdlib>/رياضيات.م:66:19 - لا يمكن تحويل الكسر inf إلى عدد: خارج مدى الأعداد الصحيحة أو ليس عدداً
-      ارجع _بتر_كسر(ارضيه_c(س))
-  موضع الاستدعاء في برنامجك: رياضيات_ارضيه_لانهايه.م:4:6
-  اطبع(ارضيه(1.0 / 0.0))
+[runtime error E0370] <stdlib>/math.meem:68:25 - cannot convert the fraction inf to an integer: outside the integer range, or not a number
+      return _trunc_float(floor_c(x))
+  the call's place in your program: math_floor_infinity.meem:4:7
+  print(floor(1.0 / 0.0))
 --- exit: 3 ---

@@ -1,19 +1,19 @@
 --- stderr ---
 
-[خطأ دلالي E0476] سطر 3:1 - المتغير 'عدد64' باسم النوع المدمج 'عدد64'
-   3 | عدد64 = 3
+[semantic error E0476] line 3:1 - the variable 'i64' named after the builtin type 'i64'
+   3 | i64 = 3
+     | ^~~
+  hint: the same name as a type and as a value confuses the reader; give it a name that says what is in it (like i64_now).
+
+[semantic error E0476] line 4:1 - the variable 'point' named after the struct 'point'
+   4 | point = 4
      | ^~~~~
-  تلميح: الاسم نفسه نوعاً وقيمةً يلتبس على القارئ؛ سمّه اسماً يصف ما فيه (مثل عدد64_الحالي).
+  hint: the same name as a type and as a value confuses the reader; give it a name that says what is in it (like point_now).
 
-[خطأ دلالي E0476] سطر 4:1 - المتغير 'نقطة' باسم الهيكل 'نقطة'
-   4 | نقطة = 4
-     | ^~~~
-  تلميح: الاسم نفسه نوعاً وقيمةً يلتبس على القارئ؛ سمّه اسماً يصف ما فيه (مثل نقطة_الحالي).
+[semantic error E0476] line 5:1 - the parameter 'str' named after the builtin type 'str'
+   5 | func f(str i64) i64:
+     | ^~~
+  hint: the same name as a type and as a value confuses the reader; give it a name that says what is in it (like str_now).
 
-[خطأ دلالي E0476] سطر 5:1 - المعامل 'نص' باسم النوع المدمج 'نص'
-   5 | داله ف(نص عدد64) عدد64:
-     | ^~
-  تلميح: الاسم نفسه نوعاً وقيمةً يلتبس على القارئ؛ سمّه اسماً يصف ما فيه (مثل نص_الحالي).
-
-تعذّر الإكمال: تم العثور على 3 أخطاء.
+could not finish: 3 errors found.
 --- exit: 2 ---

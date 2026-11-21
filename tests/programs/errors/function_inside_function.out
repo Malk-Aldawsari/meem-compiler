@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ نحوي E0015] سطر 3:5 - الدوال المتداخلة غير مدعومة: تعريف دالة داخل الدالة 'خارجية'
-   3 |     داله داخلية(ص عدد64) عدد64:
+[syntax error E0015] line 3:5 - nested functions are not supported: a function defined inside the function 'kharjya'
+   3 |     func inner(y i64) i64:
      |     ^~~~
-  تلميح: عرّف الدالة في المستوى الأعلى من الملف (خارج أي دالة)، ومرّر لها ما تحتاجه معاملات.
+  hint: define the function at the top level of the file (outside any function), and pass it what it needs as parameters.
 --- exit: 2 ---

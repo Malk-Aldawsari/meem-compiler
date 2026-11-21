@@ -1,91 +1,91 @@
 --- stderr ---
 
-[خطأ دلالي E0155] سطر 3:16 - النوع 'قائمة[عدد64]' في المعامل 'ق' للدالة الخارجية 'ا': لا يُمرَّر إلى C
-   3 | خارجي داله ا(ق قائمة[عدد64]) عدد64 باسم "abs"
-     |                ^~~~~~~~~~~~
-  تلميح: أنواع تواقيع الدوال الخارجية: منطقي، رمز، نص، نص؟، نص_مملوك، مؤشر_خام، نص_سي، فراغ، عدد8، عدد16، عدد32، عدد64، طبيعي8، طبيعي16، طبيعي32، طبيعي64، كسر32، كسر64، بايت، ومؤشر[نوع C] (هيكل_سي، عدد32...)
+[semantic error E0155] line 3:17 - the type 'list[i64]' in the parameter 'q' of the extern function 'a': is not passed to C
+   3 | extern func a(q list[i64]) i64 as "abs"
+     |                 ^~~~~~~~~
+  hint: the types of an extern function's signature: bool, char, str, str?, owned_str, raw_pointer, c_str, void, i8, i16, i32, i64, u8, u16, u32, u64, f32, f64, byte, and pointer[a C type] (cstruct, i32...)
 
-[خطأ دلالي E0477] سطر 4:16 - الهيكل 'نقطة' بالقيمة في المعامل 'ن' للدالة الخارجية 'ب': ميم لا تمرّر الهياكل إلى C بالقيمة
-   4 | خارجي داله ب(ن نقطة) عدد64 باسم "abs"
-     |                ^~~~
-  تلميح: مرّر مؤشراً إليه: مؤشر[نقطة]، والهيكل بتخطيط C (هيكل_سي). وإن كانت دالة C تأخذه أو ترجعه بالقيمة فاكتب لها غلافاً صغيراً في C يأخذ مؤشراً ويكتب فيه.
+[semantic error E0477] line 4:17 - the struct 'point' by value in the parameter 'n' of the extern function 'b': Meem does not pass structs to C by value
+   4 | extern func b(n point) i64 as "abs"
+     |                 ^~~~~
+  hint: pass a pointer to it: pointer[point], with a C layout (cstruct). And if a C function takes it or returns it by value, write it a small wrapper in C that takes a pointer and writes into it.
 
-[خطأ دلالي E0155] سطر 6:16 - النوع 'فراغ' في المعامل 'س' للدالة الخارجية 'د': للإرجاع فقط
-   6 | خارجي داله د(س فراغ) عدد64 باسم "abs"
-     |                ^~~~
-  تلميح: أنواع تواقيع الدوال الخارجية: منطقي، رمز، نص، نص؟، نص_مملوك، مؤشر_خام، نص_سي، فراغ، عدد8، عدد16، عدد32، عدد64، طبيعي8، طبيعي16، طبيعي32، طبيعي64، كسر32، كسر64، بايت، ومؤشر[نوع C] (هيكل_سي، عدد32...)
+[semantic error E0155] line 6:17 - the type 'void' in the parameter 'x' of the extern function 'd': for the return only
+   6 | extern func d(x void) i64 as "abs"
+     |                 ^~~~
+  hint: the types of an extern function's signature: bool, char, str, str?, owned_str, raw_pointer, c_str, void, i8, i16, i32, i64, u8, u16, u32, u64, f32, f64, byte, and pointer[a C type] (cstruct, i32...)
 
-[خطأ دلالي E0155] سطر 7:16 - النوع 'نص_مملوك' في المعامل 'س' للدالة الخارجية 'ه': للإرجاع فقط
-   7 | خارجي داله ه(س نص_مملوك) عدد64 باسم "abs"
-     |                ^~~~~~~~
-  تلميح: أنواع تواقيع الدوال الخارجية: منطقي، رمز، نص، نص؟، نص_مملوك، مؤشر_خام، نص_سي، فراغ، عدد8، عدد16، عدد32، عدد64، طبيعي8، طبيعي16، طبيعي32، طبيعي64، كسر32، كسر64، بايت، ومؤشر[نوع C] (هيكل_سي، عدد32...)
+[semantic error E0155] line 7:17 - the type 'owned_str' in the parameter 'x' of the extern function 'h': for the return only
+   7 | extern func h(x owned_str) i64 as "abs"
+     |                 ^~~~~~~~~
+  hint: the types of an extern function's signature: bool, char, str, str?, owned_str, raw_pointer, c_str, void, i8, i16, i32, i64, u8, u16, u32, u64, f32, f64, byte, and pointer[a C type] (cstruct, i32...)
 
-[خطأ دلالي E0444] سطر 8:23 - النوع 'نص_او_لاشيء' أُزيل: اكتب نص؟
-   8 | خارجي داله ط(س عدد64) نص_او_لاشيء باسم "abs"
-     |                       ^~~~~~~~~~~
-  تلميح: منذ 0.11.0 النص الذي قد يكون NULL نوعه نص؟ في المعاملات والإرجاع؛ ونص لا يكون لاشيء.
+[semantic error E0155] line 8:22 - the type 'text_aw_lashya' in the return type of the extern function 't': is not passed to C
+   8 | extern func t(x i64) text_aw_lashya as "abs"
+     |                      ^~~~~~~~~~~~~~
+  hint: the types of an extern function's signature: bool, char, str, str?, owned_str, raw_pointer, c_str, void, i8, i16, i32, i64, u8, u16, u32, u64, f32, f64, byte, and pointer[a C type] (cstruct, i32...)
 
-[خطأ دلالي E0096] سطر 9:1 - اسم المعامل 'س' مكرر في الدالة 'ز'
-   9 | خارجي داله ز(س عدد64, س عدد64) عدد64 باسم "abs"
+[semantic error E0096] line 9:1 - the parameter name 'x' is repeated in the function 'zz'
+   9 | extern func zz(x i64, x i64) i64 as "abs"
      | ^
 
-[خطأ دلالي E0099] سطر 11:1 - الاسم 'مطلق' معرَّف بالفعل
-  11 | خارجي داله مطلق(س عدد32) عدد32 باسم "abs"
-     | ^~~~~
+[semantic error E0099] line 11:1 - the name 'abs' is already defined
+  11 | extern func abs(x i32) i32 as "abs"
+     | ^~~~~~
 
-[خطأ دلالي E0124] سطر 13:6 - الدالة 'مطلق' تتطلب وسيطاً واحداً لكن لم يُمرَّر أي وسيط
-  13 | اطبع(مطلق())
-     |      ^~~~
-  تلميح: التصريح: خارجي داله مطلق(س عدد32) عدد32
+[semantic error E0124] line 13:7 - the function 'abs' needs 1 argument, got none
+  13 | print(abs())
+     |       ^~~
+  hint: the declaration: extern func abs(x i32) i32
 
-[خطأ دلالي E0124] سطر 14:6 - الدالة 'مطلق' تتطلب وسيطاً واحداً لكن مُرّر وسيطان
-  14 | اطبع(مطلق(1, 2))
-     |      ^~~~
-  تلميح: التصريح: خارجي داله مطلق(س عدد32) عدد32
+[semantic error E0124] line 14:7 - the function 'abs' needs 1 argument, got 2 arguments
+  14 | print(abs(1, 2))
+     |       ^~~
+  hint: the declaration: extern func abs(x i32) i32
 
-[خطأ دلالي E0180] سطر 15:11 - الوسيط للمعامل 'س' في الدالة الخارجية 'مطلق' يجب أن يكون من النوع 'عدد32' (عدد32) لكن مُرّر 'نص'
-  15 | اطبع(مطلق("نص"))
+[semantic error E0180] line 15:11 - the argument for the parameter 'x' in the extern function 'abs' must be of type 'i32' (i32) but 'str' was passed
+  15 | print(abs("نص"))
      |           ^
 
-[خطأ دلالي E0463] سطر 16:11 - الحرفية الكسرية 1.5 حيث يُنتظر عدد صحيح 'عدد32'
-  16 | اطبع(مطلق(1.5))
+[semantic error E0463] line 16:11 - the fraction literal 1.5 where an integer 'i32' is expected
+  16 | print(abs(1.5))
      |           ^
-  تلميح: اكتب عدداً صحيحاً، أو حوّل بتقريب: رياضيات.قرب(...)
+  hint: write an integer, or convert with a rounding: math.round(...)
 
-[خطأ دلالي E0180] سطر 17:10 - الوسيط للمعامل 'س' في الدالة الخارجية 'جذر' يجب أن يكون من النوع 'كسر64' (كسر64) لكن مُرّر 'نص'
-  17 | اطبع(جذر("4"))
-     |          ^
-
-[خطأ دلالي E0252] سطر 18:8 - نوع القيمة المسندة 'عدد32' لا يطابق النوع المحدد 'نص'
-  18 | س نص = مطلق(1)
-     |        ^
-
-[خطأ دلالي E0135] سطر 19:11 - القيم المسمّاة (اسم = قيمة) لإنشاء الهياكل فقط، و 'مطلق' ليس هيكلاً
-  19 | اطبع(مطلق(س = 1))
-     |           ^
-  تلميح: مرّر الوسائط بالترتيب، أو استخدم '==' إن قصدت المقارنة.
-
-[خطأ دلالي E0182] سطر 21:5 - تصريح 'خارجي' في المستوى الأعلى من الملف فقط، لا داخل دالة
-  21 |     خارجي داله محلية(س عدد64) عدد64 باسم "abs"
-     |     ^~~~~
-
-[خطأ دلالي E0252] سطر 24:14 - نوع القيمة المسندة 'عدد64' لا يطابق النوع المحدد 'مؤشر_خام'
-  24 | م مؤشر_خام = 5
-     |              ^
-
-[خطأ دلالي E0074] سطر 26:12 - 'محتوى' تتطلب مؤشراً لكن الوسيط من النوع 'مؤشر_خام'
-  26 | اطبع(محتوى(م2))
+[semantic error E0180] line 17:12 - the argument for the parameter 'x' in the extern function 'sqrt' must be of type 'f64' (f64) but 'str' was passed
+  17 | print(sqrt("4"))
      |            ^
-  تلميح: المؤشر يُنشأ بـ جديد(قيمة)، ونوعه مؤشر[نوع القيمة].
 
-[خطأ دلالي E0130] سطر 27:9 - العملية '+' غير مدعومة للأنواع 'مؤشر_خام' و 'عدد64'
-  27 | اطبع(م2 + 1, م2 < م2, "" + م2)
+[semantic error E0252] line 18:9 - the type of the assigned value 'i32' does not match the declared type 'str'
+  18 | x str = abs(1)
      |         ^
 
-[خطأ دلالي E0074] سطر 28:5 - 'حرر' تتطلب مؤشراً لكن الوسيط من النوع 'مؤشر_خام'
-  28 | حرر(م2)
-     |     ^
-  تلميح: المؤشر يُنشأ بـ جديد(قيمة)، ونوعه مؤشر[نوع القيمة].
+[semantic error E0135] line 19:11 - named values (name = value) are only for building structs, and 'abs' is not a struct
+  19 | print(abs(x = 1))
+     |           ^
+  hint: pass the arguments in order, or use '==' if you meant a comparison.
 
-تعذّر الإكمال: تم العثور على 19 خطأً.
+[semantic error E0182] line 21:5 - an 'extern' declaration is only at the top level of the file, not inside a function
+  21 |     extern func local(x i64) i64 as "abs"
+     |     ^~~~~~
+
+[semantic error E0252] line 24:17 - the type of the assigned value 'i64' does not match the declared type 'raw_pointer'
+  24 | m raw_pointer = 5
+     |                 ^
+
+[semantic error E0074] line 26:13 - 'deref' needs a pointer but the argument is of type 'raw_pointer'
+  26 | print(deref(m2))
+     |             ^
+  hint: a pointer is made with new(value), and its type is pointer[the value's type].
+
+[semantic error E0130] line 27:10 - the operation '+' is not supported for the types 'raw_pointer' and 'i64'
+  27 | print(m2 + 1, m2 < m2, "" + m2)
+     |          ^
+
+[semantic error E0074] line 28:6 - 'free' needs a pointer but the argument is of type 'raw_pointer'
+  28 | free(m2)
+     |      ^
+  hint: a pointer is made with new(value), and its type is pointer[the value's type].
+
+could not finish: 19 errors found.
 --- exit: 2 ---

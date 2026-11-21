@@ -1,0 +1,24 @@
+--- stderr ---
+
+[semantic error E0445] line 2:7 - 'with' and 'from' follow an error value, but 'i64' was found
+   2 | x = 5 with "نص"
+     |       ^~~
+  hint: the form is:  return error.name from e with "detail", value
+
+[semantic error E0446] line 3:33 - 'from' takes a value of type 'error' but 'i64' was found
+   3 | y = error.PermissionDenied from 3
+     |                                 ^
+  hint: the cause is an earlier error: "e" in  f() iferr e:
+
+[semantic error E0447] line 4:33 - 'with' takes single values (a str, an integer, a fraction, a bool, a char, an enum, an error) but 'list[i64]' was found
+   4 | z = error.PermissionDenied with [1, 2]
+     |                                 ^
+  hint: attach an item or a field of it, or its length.
+
+[semantic error E0447] line 6:33 - 'with' takes single values (a str, an integer, a fraction, a bool, a char, an enum, an error) but 'str?' was found
+   6 | m = error.PermissionDenied with n
+     |                                 ^
+  hint: the value may be nil: check it first with  if x != nil:  (inside the block it has its own type), or give a fallback  x iferr value
+
+could not finish: 4 errors found.
+--- exit: 2 ---

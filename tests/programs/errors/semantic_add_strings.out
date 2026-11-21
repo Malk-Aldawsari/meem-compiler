@@ -1,49 +1,49 @@
 --- stderr ---
 
-[خطأ دلالي E0226] سطر 3:15 - لا يمكن جمع 'نص' و 'عدد64' بـ '+': النوعان مختلفان ولا تحويل تلقائياً
-   3 | اطبع("العدد " + س)
-     |               ^
-  تلميح: حوّل القيمة صراحةً ليصير الطرفان نصين: "العدد " + نص(5)   أو افصل القيم بفاصلة داخل اطبع: اطبع("العدد ", 5)
-
-[خطأ دلالي E0226] سطر 4:8 - لا يمكن جمع 'عدد64' و 'نص' بـ '+': النوعان مختلفان ولا تحويل تلقائياً
-   4 | اطبع(س + "نص")
-     |        ^
-  تلميح: حوّل القيمة صراحةً ليصير الطرفان نصين: "العدد " + نص(5)   أو افصل القيم بفاصلة داخل اطبع: اطبع("العدد ", 5)
-
-[خطأ دلالي E0226] سطر 5:15 - لا يمكن جمع 'نص' و 'قائمة[عدد64]' بـ '+': النوعان مختلفان ولا تحويل تلقائياً
-   5 | اطبع("قائمة " + [1, 2])
-     |               ^
-  تلميح: '+' يدمج نصاً مع نص فقط. داخل اطبع افصل القيم بفاصلة: اطبع("القيمة ", س)   أو ادمج عنصراً أو حقلاً منها بعد تحويله: "..." + نص(م[0])
-
-[خطأ دلالي E0226] سطر 6:15 - لا يمكن جمع 'نص' و 'منطقي' بـ '+': النوعان مختلفان ولا تحويل تلقائياً
-   6 | اطبع("منطقي " + صواب)
-     |               ^
-  تلميح: حوّل القيمة صراحةً ليصير الطرفان نصين: "العدد " + نص(5)   أو افصل القيم بفاصلة داخل اطبع: اطبع("العدد ", 5)
-
-[خطأ دلالي E0226] سطر 7:13 - لا يمكن جمع 'نص' و 'كسر64' بـ '+': النوعان مختلفان ولا تحويل تلقائياً
-   7 | اطبع("كسر " + 1.5)
-     |             ^
-  تلميح: حوّل القيمة صراحةً ليصير الطرفان نصين: "العدد " + نص(5)   أو افصل القيم بفاصلة داخل اطبع: اطبع("العدد ", 5)
-
-[خطأ دلالي E0226] سطر 8:9 - لا يمكن جمع 'نص' و 'لاشيء' بـ '+': النوعان مختلفان ولا تحويل تلقائياً
-   8 | ص = "ا" + لاشيء
-     |         ^
-  تلميح: '+' يدمج نصاً مع نص فقط. داخل اطبع افصل القيم بفاصلة: اطبع("القيمة ", س)   أو ادمج عنصراً أو حقلاً منها بعد تحويله: "..." + نص(م[0])
-
-[خطأ دلالي E0226] سطر 11:13 - لا يمكن جمع 'نص' و 'هيكل نقطة' بـ '+': النوعان مختلفان ولا تحويل تلقائياً
-  11 | ع = "نقطة " + نقطة(1)
-     |             ^
-  تلميح: '+' يدمج نصاً مع نص فقط. داخل اطبع افصل القيم بفاصلة: اطبع("القيمة ", س)   أو ادمج عنصراً أو حقلاً منها بعد تحويله: "..." + نص(م[0])
-
-[خطأ دلالي E0226] سطر 12:9 - لا يمكن جمع 'رمز' و 'نص' بـ '+': النوعان مختلفان ولا تحويل تلقائياً
-  12 | ح = 'ا' + "ب"
-     |         ^
-  تلميح: حوّل القيمة صراحةً ليصير الطرفان نصين: "العدد " + نص(5)   أو افصل القيم بفاصلة داخل اطبع: اطبع("العدد ", 5)
-
-[خطأ دلالي E0224] سطر 17:16 - لا يمكن تحويل مؤشر[عدد64] إلى نص
-  17 | ت = "م: " + نص(مؤ)
+[semantic error E0226] line 3:16 - cannot add 'str' and 'i64' with '+': the two types differ and there is no automatic conversion
+   3 | print("العدد " + x)
      |                ^
-  تلميح: حوّل ما يشير إليه: نص(محتوى(المؤشر))؛ والمؤشر نفسه يُطبع بـ اطبع(...) مباشرة.
+  hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
 
-تعذّر الإكمال: تم العثور على 9 أخطاء.
+[semantic error E0226] line 4:9 - cannot add 'i64' and 'str' with '+': the two types differ and there is no automatic conversion
+   4 | print(x + "نص")
+     |         ^
+  hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
+
+[semantic error E0226] line 5:16 - cannot add 'str' and 'list[i64]' with '+': the two types differ and there is no automatic conversion
+   5 | print("قائمة " + [1, 2])
+     |                ^
+  hint: '+' joins a str with a str only. Inside print separate the values with a comma: print("the value ", x)   or join an item or a field of it after converting it: "..." + str(a[0])
+
+[semantic error E0226] line 6:16 - cannot add 'str' and 'bool' with '+': the two types differ and there is no automatic conversion
+   6 | print("منطقي " + true)
+     |                ^
+  hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
+
+[semantic error E0226] line 7:14 - cannot add 'str' and 'f64' with '+': the two types differ and there is no automatic conversion
+   7 | print("كسر " + 1.5)
+     |              ^
+  hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
+
+[semantic error E0226] line 8:9 - cannot add 'str' and 'nil' with '+': the two types differ and there is no automatic conversion
+   8 | y = "ا" + nil
+     |         ^
+  hint: '+' joins a str with a str only. Inside print separate the values with a comma: print("the value ", x)   or join an item or a field of it after converting it: "..." + str(a[0])
+
+[semantic error E0226] line 11:13 - cannot add 'str' and 'struct point' with '+': the two types differ and there is no automatic conversion
+  11 | z = "نقطة " + point(1)
+     |             ^
+  hint: '+' joins a str with a str only. Inside print separate the values with a comma: print("the value ", x)   or join an item or a field of it after converting it: "..." + str(a[0])
+
+[semantic error E0226] line 12:10 - cannot add 'char' and 'str' with '+': the two types differ and there is no automatic conversion
+  12 | hh = 'ا' + "ب"
+     |          ^
+  hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
+
+[semantic error E0224] line 17:18 - cannot convert pointer[i64] into a str
+  17 | tt = "م: " + str(mw)
+     |                  ^
+  hint: convert what it points at: str(deref(pointer)); and the pointer itself is printed with print(...) directly.
+
+could not finish: 9 errors found.
 --- exit: 2 ---

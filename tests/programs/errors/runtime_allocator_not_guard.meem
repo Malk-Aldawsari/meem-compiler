@@ -1,4 +1,4 @@
-ك1 = كاشف(النظام)
-ك2 = كاشف(النظام)
-ا = جديد(1, ك1)
-حرر(ا, ك2)
+k1 = tracker(system)
+k2 = tracker(system)
+a = new(1, k1)
+free(a, k2)

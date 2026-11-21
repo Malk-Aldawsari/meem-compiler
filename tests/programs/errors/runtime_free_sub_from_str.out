@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0345] سطر 3:1 - تحرير جزء من نص: حرّر النص الذي يملأ مخزنه (لا جزءاً منه ولا نصاً أُلحق بعده)، أو أنه حُرّر من قبل عبر اسم آخر
-  حرر(ب)
+[runtime error E0345] line 3:1 - freeing part of a str: free the str that fills its buffer (not a part of it and not one appended after it), or it was already freed under another name
+  free(b)
 --- exit: 3 ---

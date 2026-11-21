@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ نحوي E0035] سطر 2:27 - متوقع نوع الإرجاع بعد ')' لكن وُجد ':'
-   2 | داله جمع(ا عدد64, ب عدد64):
-     |                           ^
-  تلميح: اكتب نوع الإرجاع (مثل: عدد64، نص، قائمة[عدد64]، فراغ) ثم ':'.
+[syntax error E0035] line 2:23 - expected the return type after ')' but found ':'
+   2 | func add(a i64, b i64):
+     |                       ^
+  hint: write the return type (i64, str, list[i64], void, say) and then ':'.
 --- exit: 2 ---

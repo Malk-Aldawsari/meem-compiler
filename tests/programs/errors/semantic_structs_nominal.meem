@@ -1,79 +1,79 @@
-هيكل نقطة:
-    س عدد64
-    ص عدد64
-هيكل متجه:
-    س عدد64
-    ص عدد64
-هيكل لاعب:
-    اسم نص
-    صحه عدد64 = 100
-داله طول_النقطة(ن نقطة) عدد64:
-    ارجع ن.س + ن.ص
-داله اصل() نقطة:
-    ارجع متجه(0, 0)
-م = متجه(1, 2)
-اطبع(طول_النقطة(م))
-ن نقطة = متجه(3, 4)
-ن2 = نقطة(1, 2)
-ن2 = م
-نقاط قائمة[نقطة] = []
-اضف(نقاط, م)
-اطبع(اصل())
-هيكل لاعب2:
-    اسم نص
-ل لاعب = لاعب2("علي")
-هيكل عقدة:
-    قيمه عدد64
-    التالي عقدة
-هيكل شجرة:
-    قيمه عدد64
-    ابناء قائمة[شجرة]
-هيكل شبكه:
-    خلايا مصفوفة[شبكه, 2]
-ا = لاعب()
-ب = لاعب(صحه = 5)
-ج = لاعب("علي", عمر = 3)
-د = لاعب("علي", اسم = "سعد")
-ه = لاعب(اسم = "علي", 50)
-ل2 = لاعب("علي", 1.5)
-ز = لاعب("علي", 1, 2)
-اطبع(طول_النقطة(ن = ن2))
-اطبع(طول(نص = "ا"))
-هيكل ناقص:
-    عناصر قائمة
-    لاشيء_فيه فراغ
-    عدده عدد64 = "نص"
-    غريب مجهول
-هيكل قديم:
-    قيمه
-ق1 = قديم(1)
-ق2 = قديم("نص")
-هيكل قديم2:
-    قيمه = 0
-ق3 = قديم2(2.5)
-داله اولى() عدد64:
-    هيكل محلي:
-        ق عدد64 = 1
-    ارجع محلي().ق
-داله ثانيه() كسر64:
-    هيكل محلي:
-        ق كسر64 = 1.5
-    ارجع محلي().ق
-اطبع(اولى(), ثانيه())
-هيكل نقطة:
-    ع عدد64
-هيكل معلّق:
-    قيمه
-معلّقات قائمة[معلّق] = []
-هيكل حامل:
-    شيء معلّق
-هيكل اول:
-    اخر ثان
-هيكل ثان:
-    سابق اول
-    ازواج مصفوفة[ثالث, 2]
-هيكل ثالث:
-    ق عدد64
-غ = غير_معرف_بعد(1)
-هيكل غير_معرف_بعد:
-    ق عدد64
+struct point:
+    x i64
+    y i64
+struct vector:
+    x i64
+    y i64
+struct player:
+    name str
+    health i64 = 100
+func length_point(n point) i64:
+    return n.x + n.y
+func parent() point:
+    return vector(0, 0)
+m = vector(1, 2)
+print(length_point(m))
+n point = vector(3, 4)
+n2 = point(1, 2)
+n2 = m
+points list[point] = []
+append(points, m)
+print(parent())
+struct player2:
+    name str
+l player = player2("علي")
+struct node:
+    value i64
+    next node
+struct tree:
+    value i64
+    children list[tree]
+struct grid:
+    cells array[grid, 2]
+a = player()
+b = player(health = 5)
+c = player("علي", age = 3)
+d = player("علي", name = "سعد")
+h = player(name = "علي", 50)
+l2 = player("علي", 1.5)
+zz = player("علي", 1, 2)
+print(length_point(n = n2))
+print(len(str = "ا"))
+struct missing:
+    items list
+    lashya_fyh void
+    count i64 = "نص"
+    odd unknown
+struct old:
+    value
+q1 = old(1)
+q2 = old("نص")
+struct old2:
+    value = 0
+q3 = old2(2.5)
+func awla() i64:
+    struct local:
+        q i64 = 1
+    return local().q
+func thanyh() f64:
+    struct local:
+        q f64 = 1.5
+    return local().q
+print(awla(), thanyh())
+struct point:
+    z i64
+struct malq:
+    value
+malqat list[malq] = []
+struct holder:
+    thing malq
+struct first:
+    last second
+struct second:
+    prev first
+    pairs array[third, 2]
+struct third:
+    q i64
+g = not_defined_bad(1)
+struct not_defined_bad:
+    q i64

@@ -1,15 +1,15 @@
 # هيكلان بالاسم نفسه في وحدتين نوعان مختلفان؛ الاسم المؤهَّل يفصل بينهما في الإنشاء وفي النوع
-استورد شكل1
-استورد شكل2
+import shape1
+import shape2
 
-ا = شكل1.نقطة(1, 2)
-ب شكل2.نقطة = شكل2.نقطة(1, 2)
-ج = اصل()
-د = مركز()
-اطبع(ا, " ", ب)
-اطبع(ج, " ", د, " ", شكل1.مجموع(ا))
-نقاط قائمة[شكل1.نقطة] = [ا, ج]
-اطبع(نقاط, " ", طول(نقاط))
-داله اول_س(ق قائمة[شكل1.نقطة]) عدد64:
-    ارجع ق[0].س
-اطبع(اول_س(نقاط))
+a = shape1.point(1, 2)
+b shape2.point = shape2.point(1, 2)
+c = parent()
+d = center()
+print(a, " ", b)
+print(c, " ", d, " ", shape1.total(a))
+points list[shape1.point] = [a, c]
+print(points, " ", len(points))
+func first_x(q list[shape1.point]) i64:
+    return q[0].x
+print(first_x(points))

@@ -1,4 +1,4 @@
-اساس = 7
-ثابت مضاعف = 3
-داله ناتج_ا() عدد64:
-    ارجع اساس * مضاعف
+base = 7
+const multiple = 3
+func result_a() i64:
+    return base * multiple

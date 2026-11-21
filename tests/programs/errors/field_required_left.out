@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0110] سطر 5:5 - الحقل 'س' من الهيكل 'نقطة' بلا قيمة افتراضية ويجب تمرير قيمته
-   5 | ا = نقطة()
-     |     ^~~~
-  تلميح: مرّر قيمته بالترتيب أو بالاسم (نقطة(س = ...))، أو أعطه قيمة افتراضية في التعريف: س عدد64 = ...
+[semantic error E0110] line 5:5 - the field 'x' of the struct 'point' has no default value and its value must be passed
+   5 | a = point()
+     |     ^~~~~
+  hint: pass its value in order or by name (point(x = ...)), or give it a default value in the definition: x i64 = ...
 --- exit: 2 ---

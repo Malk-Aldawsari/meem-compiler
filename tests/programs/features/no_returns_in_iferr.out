@@ -1,4 +1,8 @@
-3
-5
-لا قسمة على صفر
---- exit: 4 ---
+--- stderr ---
+
+[semantic error E0130] no_returns_in_iferr.meem:13:8 - the operation 'or' is not supported for the types 'bool' and 'bool'
+  13 |     os.exit(4)
+     |        ^~~~
+  note: in <stdlib>/os.meem, line 69: if code < 0 or code > 255:
+  hint: boolean values do not take part in arithmetic.
+--- exit: 2 ---

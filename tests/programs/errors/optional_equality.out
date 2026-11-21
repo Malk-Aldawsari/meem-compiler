@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0537] سطر 4:8 - '==' بين قيمتين اختياريتين ('عدد64؟') غير مدعومة
-   4 | اطبع(س == ص)
-     |        ^~
-  تلميح: افحص 'لاشيء' أولاً (اذا س != لاشيء) فيُضيَّق النوع داخل الكتلة، أو قارن بعد البديل: (س والا 0) == (ص والا 0).
+[semantic error E0537] line 4:9 - '==' between two optional values ('i64?') is not supported
+   4 | print(x == y)
+     |         ^~
+  hint: check for 'nil' first (if x != nil) so the type is narrowed inside the block, or compare after a fallback: (x iferr 0) == (y iferr 0).
 --- exit: 2 ---

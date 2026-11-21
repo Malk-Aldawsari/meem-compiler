@@ -1,8 +1,8 @@
-استورد اسرار
-اطبع(مساعدة(1))
-اطبع(اسرار.مساعدة(1))
-اطبع(حد_سري)
-اطبع(اسرار.حد_سري)
-د = داخلي(1)
-س اسرار.داخلي = اسرار.داخلي(1)
-اطبع(اسرار.خاص_)
+import secrets
+print(helper(1))
+print(secrets.helper(1))
+print(limit_sry)
+print(secrets.limit_sry)
+d = inner(1)
+x secrets.inner = secrets.inner(1)
+print(secrets.private_name_)

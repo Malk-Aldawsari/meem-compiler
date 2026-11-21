@@ -1,3 +1,3 @@
 # --no-ffi: تصريح «خارجي» خطأ
-خارجي "m" داله جذر(س كسر64) كسر64 باسم "sqrt"
-اطبع(جذر(4))
+extern "m" func sqrt(x f64) f64 as "sqrt"
+print(sqrt(4))

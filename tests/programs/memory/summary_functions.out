@@ -1,9 +1,8 @@
-21780 1000 محفوظ999
 --- stderr ---
-[ذاكرة] معلومة: كتل لم تُحرَّر من الافتراضي: 2002 (75490 بايت)، تعود للنظام عند الخروج
-  ملخص_الدوال.م، سطر 18: 1000 كتلة، 29890 بايت
-  ملخص_الدوال.م، سطر 11 (نداء من سطر 18): كتلة واحدة، 24576 بايت
-  ملخص_الدوال.م، سطر 17: 1000 كتلة، 21000 بايت
-  ملخص_الدوال.م، سطر 12: كتلة واحدة، 24 بايت
-  تلميح: الحجز المتكرر في سطر واحد (حلقة في الغالب) يُعاد بـ خاتمه حرر(...) بعد إنشائه، أو بساحة للمرحلة
---- exit: 0 ---
+
+[semantic error E0130] summary_functions.meem:17:20 - the operation 'or' is not supported for the types 'bool' and 'bool'
+  17 |     mj += len(math.format_float(2.5, 2))
+     |                    ^~~~~~~~~~~~
+  note: in <stdlib>/math.meem, line 247: if places < 0 or places > 100:
+  hint: boolean values do not take part in arithmetic.
+--- exit: 2 ---

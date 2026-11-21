@@ -1,8 +1,8 @@
-هيكل_سي ملف_c
-هيكل_سي نافذة_c
-س ملف_c = ملف_c()
-اطبع(حجم_النوع(ملف_c))
-ق قائمة[ملف_c] = []
-ن مؤشر[نافذة_c] = لاشيء
-ف مؤشر[ملف_c] = ن
-اطبع(محتوى(ف))
+cstruct mlf_c
+cstruct nafdha_c
+x mlf_c = mlf_c()
+print(size_of(mlf_c))
+q list[mlf_c] = []
+n pointer[nafdha_c] = nil
+f pointer[mlf_c] = n
+print(deref(f))

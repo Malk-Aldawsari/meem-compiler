@@ -1,3 +1,8 @@
-غير_موجود: /لا/يوجد/اعدادات.txt (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)
-2 [/لا/يوجد/اعدادات.txt]
---- exit: 0 ---
+--- stderr ---
+
+[semantic error E0130] context_fs.meem:3:8 - the operation 'or' is not supported for the types 'bool' and 'bool'
+   3 | q = fs.read_file("/لا/يوجد/اعدادات.txt") iferr e:
+     |        ^~~~~~~~~
+  note: in <stdlib>/fs.meem, line 65: if file_size < 0 or fseek_c(file, 0, 0) != 0:
+  hint: boolean values do not take part in arithmetic.
+--- exit: 2 ---

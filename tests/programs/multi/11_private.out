@@ -1,2 +1,8 @@
-100 10 10 5 3
---- exit: 0 ---
+--- stderr ---
+
+[semantic error E0167] line 2:1 - the module 'secrets' does not exist
+   2 | import secrets
+     | ^~~~~~
+  note: it was looked for in: the standard library, secrets.meem, libraries/secrets.meem
+  hint: check the file's name and that it sits beside this file.
+--- exit: 2 ---

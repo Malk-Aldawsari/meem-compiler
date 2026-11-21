@@ -1,4 +1,4 @@
 --- stderr ---
-[خطأ تشغيل E0371] سطر 2:8 - مقدار الإزاحة 64 خارج المدى من 0 إلى 63
-  اطبع(1 << ن)
+[runtime error E0371] line 2:9 - the shift amount 64 is outside the range 0 to 63
+  print(1 << n)
 --- exit: 3 ---

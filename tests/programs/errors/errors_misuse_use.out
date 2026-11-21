@@ -1,81 +1,78 @@
 --- stderr ---
 
-[خطأ دلالي E0113] سطر 3:5 - الخطأ 'غير_موجود' من المجموعة القياسية: لا يُعرَّف
-   3 |     غير_موجود
-     |     ^~~~~~~~~
-  تلميح: استعمله مباشرة: خطأ.غير_موجود
+[semantic error E0113] line 3:5 - the error 'NotFound' is from the standard set: it is not defined again
+   3 |     NotFound
+     |     ^~~~~~~~
+  hint: use it directly: error.NotFound
 
-[خطأ دلالي E0112] سطر 5:5 - الخطأ 'مكرر' مكرر في 'اخطاء:'
-   5 |     مكرر
-     |     ^~~~
+[semantic error E0112] line 5:5 - the error 'repeated' is repeated in 'errors:'
+   5 |     repeated
+     |     ^~~~~~~~
 
-[تحذير دلالي E0400] سطر 11:9 - (في دالة لم تُستدعَ) 'جرّب' في الدالة 'عادية' التي لا ترجع خطأ (نوعها 'عدد64')
-  11 |     س = جرّب ف()
-     |         ^~~~
-  تلميح: اجعل نوع إرجاعها '!عدد64' كي يمرّ الخطأ إلى مستدعيها، أو عالجه هنا بـ والا: التعبير والا قيمة_بديلة
+[semantic warning E0400] line 11:9 - (in a function that was never called) 'try' in the function 'plain', which does not return an error (its type is 'i64')
+  11 |     x = try f()
+     |         ^~~
+  hint: make its return type '!i64' so the error passes to its caller, or handle it here with iferr: expression iferr fallback
 
-[تحذير دلالي E0400] سطر 15:5 - (في دالة لم تُستدعَ) 'خاتمه_عند_خطأ' في الدالة 'ب' التي لا ترجع خطأ
-  15 |     خاتمه_عند_خطأ اطبع(1)
-     |     ^~~~~~~~~~~~~
-  تلميح: لا تخرج هذه الدالة بخطأ أبداً؛ استعمل خاتمه، أو اجعل نوع إرجاعها !نوع.
-
-[خطأ دلالي E0399] سطر 18:5 - 'ف(...)' من النوع '!عدد64' (قد يفشل) ولا يُستعمل كأنه 'عدد64'
-  18 | س = ف()
-     |     ^
-  تلميح: عالج الخطأ في موضعه:  جرّب ف(...)  (يمرّر الخطأ إلى مستدعي الدالة)   أو   ف(...) والا قيمة_بديلة   أو   ف(...) والا خ:  ثم كتلة تعالج «خ»
-
-[خطأ دلالي E0399] سطر 19:6 - 'ف(...)' من النوع '!عدد64' (قد يفشل) ولا يُستعمل كأنه 'عدد64'
-  19 | اطبع(ف())
-     |      ^
-  تلميح: عالج الخطأ في موضعه:  جرّب ف(...)  (يمرّر الخطأ إلى مستدعي الدالة)   أو   ف(...) والا قيمة_بديلة   أو   ف(...) والا خ:  ثم كتلة تعالج «خ»
-
-[خطأ دلالي E0397] سطر 20:1 - نتيجة 'ف(...)' من النوع '!عدد64' مهملة: قد يكون خطأً لم يُعالَج
-  20 | ف()
-     | ^
-  تلميح: عالج الخطأ في موضعه:  جرّب ف(...)  (يمرّر الخطأ إلى مستدعي الدالة)   أو   ف(...) والا قيمة_بديلة   أو   ف(...) والا خ:  ثم كتلة تعالج «خ»
-
-[خطأ دلالي E0399] سطر 21:5 - 'حلل(...)' من النوع '!عدد64' (قد يفشل) ولا يُستعمل كأنه 'عدد64'
-  21 | ن = حلل("3", عدد64) + 1
-     |     ^~~
-  تلميح: عالج الخطأ في موضعه:  جرّب حلل(...)  (يمرّر الخطأ إلى مستدعي الدالة)   أو   حلل(...) والا قيمة_بديلة   أو   حلل(...) والا خ:  ثم كتلة تعالج «خ»
-
-[خطأ دلالي E0051] سطر 22:5 - 'جرّب' على تعبير لا يفشل (نوعه 'عدد64')
-  22 | ع = جرّب 5
-     |     ^~~~
-  تلميح: احذف 'جرّب': جرّب للتعابير من النوع !ن وحدها.
-
-[خطأ دلالي E0067] سطر 23:7 - 'والا' بعد تعبير لا يفشل ولا يكون لاشيء (نوعه 'عدد64')
-  23 | ص = 5 والا 0
-     |       ^~~~
-  تلميح: احذف 'والا' وما بعدها: والا للتعابير من النوع !ن ون؟ وحدها.
-
-[خطأ دلالي E0159] سطر 24:3 - النوع '!عدد64' نوع إرجاع دالة فقط
-  24 | م !عدد64 = 3
-     |   ^~~~~~
-  تلميح: قيمة !ن لا تُخزَّن: عالجها حيث تُستدعى الدالة بـ جرّب أو والا. واكتب نوع المتغير بلا '!'.
-
-[خطأ دلالي E0204] سطر 25:9 - كتلة 'والا' يُنتظر منها قيمة من النوع 'عدد64'
-  25 | ك = ف() والا خ:
-     |         ^~~~
-  تلميح: اجعل آخر سطر في كل مسار من الكتلة القيمة البديلة (أو ارجع أو توقف أو تجاوز). مثال:
-    ن = حلل(نص_ما, عدد64) والا خ:
-        اطبع("ليس عدداً")
-        0
-
-[خطأ دلالي E0111] سطر 27:5 - الخطأ 'لا_وجود' غير معرَّف
-  27 | ر = خطأ.لا_وجود
+[semantic warning E0400] line 15:5 - (in a function that was never called) 'err_closure' in the function 'b', which does not return an error
+  15 |     err_closure print(1)
      |     ^~~~~~~~~~~
-  تلميح: هل تقصد 'موجود'؟
+  hint: this function never leaves with an error; use closure, or make its return type !type.
 
-[خطأ دلالي E0407] سطر 28:14 - القيمة البديلة من النوع 'نص' والتعبير يرجع 'عدد64' عند النجاح
-  28 | ق = ف() والا "نص"
-     |              ^
-  تلميح: النصوص لا تتحول إلى أعداد تلقائياً.
+[semantic error E0399] line 18:5 - 'f(...)' is of type '!i64' (it may fail) and is not used as if it were 'i64'
+  18 | x = f()
+     |     ^
+  hint: handle the error where it is: try f(...) (which passes the error to the function's caller), or f(...) iferr fallback, or f(...) iferr e: then a block that handles "e"
 
-[خطأ دلالي E0399] سطر 29:6 - 'ف(...)' من النوع '!عدد64' (قد يفشل) ولا يُستعمل كأنه 'عدد64'
-  29 | اطبع(ف())
-     |      ^
-  تلميح: عالج الخطأ في موضعه:  جرّب ف(...)  (يمرّر الخطأ إلى مستدعي الدالة)   أو   ف(...) والا قيمة_بديلة   أو   ف(...) والا خ:  ثم كتلة تعالج «خ»
+[semantic error E0399] line 19:7 - 'f(...)' is of type '!i64' (it may fail) and is not used as if it were 'i64'
+  19 | print(f())
+     |       ^
+  hint: handle the error where it is: try f(...) (which passes the error to the function's caller), or f(...) iferr fallback, or f(...) iferr e: then a block that handles "e"
 
-تعذّر الإكمال: تم العثور على 13 خطأً وتحذيران.
+[semantic error E0397] line 20:1 - the result of 'f(...)' of type '!i64' is dropped: it may be an unhandled error
+  20 | f()
+     | ^
+  hint: handle the error where it is: try f(...) (which passes the error to the function's caller), or f(...) iferr fallback, or f(...) iferr e: then a block that handles "e"
+
+[semantic error E0399] line 21:5 - 'parse(...)' is of type '!i64' (it may fail) and is not used as if it were 'i64'
+  21 | n = parse("3", i64) + 1
+     |     ^~~~~
+  hint: handle the error where it is: try parse(...) (which passes the error to the function's caller), or parse(...) iferr fallback, or parse(...) iferr e: then a block that handles "e"
+
+[semantic error E0051] line 22:5 - 'try' on an expression that cannot fail (its type is 'i64')
+  22 | z = try 5
+     |     ^~~
+  hint: drop the 'try': it is only for expressions of type !T.
+
+[semantic error E0067] line 23:7 - 'iferr' after an expression that cannot fail and is never nil (its type is 'i64')
+  23 | y = 5 iferr 0
+     |       ^~~~~
+  hint: drop the 'iferr' and what follows it: it is only for expressions of type !T and T?.
+
+[semantic error E0159] line 24:3 - the type '!i64' is only a function's return type
+  24 | m !i64 = 3
+     |   ^~~~
+  hint: a !T value is not stored: handle it where the function is called, with try or iferr. And write the variable's type without the '!'.
+
+[semantic error E0204] line 25:9 - an 'iferr' block is expected to give a value of type 'i64'
+  25 | k = f() iferr e:
+     |         ^~~~~
+  hint: make the last line of every path in the block the fallback value (or return or stop or skip). For example:  n = parse(some_text, i64) iferr e: print("not a number") 0
+
+[semantic error E0111] line 27:5 - the error 'no_wjwd' is not defined
+  27 | r = error.no_wjwd
+     |     ^~~~~~~~~~~~~
+  hint: define the program's errors in a block:  errors:  then one name per line
+
+[semantic error E0407] line 28:15 - the fallback value is of type 'str' and the expression returns 'i64' on success
+  28 | q = f() iferr "نص"
+     |               ^
+  hint: strings are not turned into numbers on their own.
+
+[semantic error E0399] line 29:7 - 'f(...)' is of type '!i64' (it may fail) and is not used as if it were 'i64'
+  29 | print(f())
+     |       ^
+  hint: handle the error where it is: try f(...) (which passes the error to the function's caller), or f(...) iferr fallback, or f(...) iferr e: then a block that handles "e"
+
+could not finish: 13 errors found, and 2 warnings.
 --- exit: 2 ---

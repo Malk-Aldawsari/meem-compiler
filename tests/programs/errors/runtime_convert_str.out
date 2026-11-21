@@ -1,6 +1,6 @@
 12
 --- stderr ---
-[خطأ تشغيل E0353] سطر 3:7 - خطأ لم يُعالَج: صيغة_خاطئة: «12س» ليس عدداً
-  نشأ في: سطر 3
-  اطبع((جرّب حلل(نص_خاطئ, عدد64)))
+[runtime error E0353] line 3:8 - unhandled error: InvalidFormat: «12س' is not a number
+  raised in: line 3
+  print((try parse(text_khaty, i64)))
 --- exit: 3 ---

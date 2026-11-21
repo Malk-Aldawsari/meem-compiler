@@ -1,50 +1,50 @@
 # الدوال
-داله جمع(ا عدد64, ب عدد64) عدد64:
-    ارجع ا + ب
+func add(a i64, b i64) i64:
+    return a + b
 
-داله تحيه(اسم نص) فراغ:
-    اطبع("اهلا ", اسم)
+func thyh(name str) void:
+    print("اهلا ", name)
 
-داله مضروب(ن عدد64) عدد64:
-    اذا ن <= 1:
-        ارجع 1
-    ارجع ن * مضروب(ن - 1)
+func factorial(n i64) i64:
+    if n <= 1:
+        return 1
+    return n * factorial(n - 1)
 
-داله فيبوناتشي(ن عدد64) عدد64:
-    اذا ن < 2:
-        ارجع ن
-    ارجع فيبوناتشي(ن - 1) + فيبوناتشي(ن - 2)
+func fib(n i64) i64:
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
 
-داله زوجي(ن عدد64) منطقي:
-    ارجع (ن / 2) * 2 == ن
+func even(n i64) bool:
+    return (n / 2) * 2 == n
 
-داله نصف(س كسر64) كسر64:
-    ارجع س / 2
+func half(x f64) f64:
+    return x / 2
 
-داله وصف(ن عدد64) نص:
-    اذا ن > 0:
-        ارجع "موجب"
-    ارجع "غير موجب"
+func describe(n i64) str:
+    if n > 0:
+        return "موجب"
+    return "غير موجب"
 
-داله مجموع_قائمة(ق قائمة) عدد64:
-    م = 0
-    لكل ع في ق:
-        م = م + ع
-    ارجع م
+func total_list(q list) i64:
+    m = 0
+    for z in q:
+        m = m + z
+    return m
 
-داله بلا_معاملات() عدد64:
-    ارجع 42
+func bla_maamlat() i64:
+    return 42
 
-اطبع(جمع(2, 3))
-تحيه("سارة")
-اطبع(مضروب(5))
-اطبع(فيبوناتشي(10))
-اطبع(زوجي(4))
-اطبع(زوجي(7))
-اطبع(نصف(5))
-اطبع(نصف(3.0))
-اطبع(وصف(3))
-اطبع(وصف(-3))
-اطبع(مجموع_قائمة([1, 2, 3, 4]))
-اطبع(بلا_معاملات())
-اطبع(جمع(جمع(1, 2), مضروب(3)))
+print(add(2, 3))
+thyh("سارة")
+print(factorial(5))
+print(fib(10))
+print(even(4))
+print(even(7))
+print(half(5))
+print(half(3.0))
+print(describe(3))
+print(describe(-3))
+print(total_list([1, 2, 3, 4]))
+print(bla_maamlat())
+print(add(add(1, 2), factorial(3)))

@@ -1,7 +1,7 @@
 --- stderr ---
 
-[خطأ دلالي E0258] سطر 1:5 - قيمة حرفية تحجز من الافتراضي: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)
-   1 | ق = [1]
+[semantic error E0258] line 1:5 - a literal value that allocates from the default allocator: the unit is in no_default mode (nothing allocates from the default allocator)
+   1 | q = [1]
      |     ^
-  تلميح: اكتبها قائمة_من([...], م) بمخصص صريح، فتُبنى فيه مباشرة.
+  hint: write it as list_of([...], a) with an explicit allocator, so it is built there directly.
 --- exit: 2 ---

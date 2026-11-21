@@ -1,5 +1,5 @@
 # التجربة 5: متغير المكتبة خاص
-استورد مكتبه
+import library
 
-اطبع(مربع(4))
-اطبع(عدد_الاستدعاءات)
+print(square(4))
+print(count_alastdaaaat)

@@ -1,41 +1,41 @@
 # الهياكل
-هيكل لاعب:
-    اسم نص
-    صحه عدد64 = 100
-    نشط منطقي = صواب
+struct player:
+    name str
+    health i64 = 100
+    active bool = true
 
-هيكل نقطة:
-    س عدد64
-    ص عدد64
+struct point:
+    x i64
+    y i64
 
-ل = لاعب("علي")
-اطبع(ل.اسم)
-اطبع(ل.صحه)
-اطبع(ل.نشط)
-ل.صحه = ل.صحه - 30
-اطبع(ل.صحه)
-ل.اسم = "عمر"
-اطبع("اللاعب: ", ل.اسم)
+l = player("علي")
+print(l.name)
+print(l.health)
+print(l.active)
+l.health = l.health - 30
+print(l.health)
+l.name = "عمر"
+print("اللاعب: ", l.name)
 
-ن = نقطة(3, 4)
-اطبع(ن.س * ن.س + ن.ص * ن.ص)
-اطبع(ن)
+n = point(3, 4)
+print(n.x * n.x + n.y * n.y)
+print(n)
 
-ل2 = لاعب("سارة", 80, خطاء)
-اطبع(ل2.اسم, " ", ل2.صحه)
-اطبع(ل2.نشط)
+l2 = player("سارة", 80, false)
+print(l2.name, " ", l2.health)
+print(l2.active)
 
-نسخة = ن
-نسخة.س = 100
-اطبع(ن.س)
-اطبع(نسخة.س)
+copy = n
+copy.x = 100
+print(n.x)
+print(copy.x)
 
-داله طاقة(ل لاعب) عدد64:
-    ارجع ل.صحه * 2
+func power(l player) i64:
+    return l.health * 2
 
-اطبع(طاقة(ل))
+print(power(l))
 
-نقاط = [نقطة(1, 2), نقطة(3, 4)]
-اطبع(نقاط[1].ص)
-لكل ق في نقاط:
-    اطبع(ق.س + ق.ص)
+points = [point(1, 2), point(3, 4)]
+print(points[1].y)
+for q in points:
+    print(q.x + q.y)
