@@ -184,7 +184,7 @@ class StdModuleTests(unittest.TestCase):
         program = ('count_lines = 0\n'
                    'while !eof():\n'
                    '    line = read_line()\n'
-                   '    عدد_الاسطر += 1\n'
+                   '    count_lines += 1\n'
                    '    print("[", line, "]")\n'
                    'print(count_lines, " ", eof(), " [", read_line(), "]")\n')
         # اقرأ بعد نهاية الدخل: لاشيء (نص؟ منذ 0.11.0)، والسطر الفارغ نص فارغ
@@ -206,7 +206,7 @@ class StdModuleTests(unittest.TestCase):
                    'print(try fs.read_file("جديد.txt"))\n')
 
         def clean():
-            for name in ("new.txt", "ملحق.txt"):
+            for name in ("جديد.txt", "ملحق.txt"):
                 if os.path.exists(os.path.join(self.tmp.name, name)):
                     os.remove(os.path.join(self.tmp.name, name))
 
@@ -214,7 +214,7 @@ class StdModuleTests(unittest.TestCase):
         code, out, err = self.direct(program, "--debug-mem")
         # النصوص التي قرأتها الوحدة من الافتراضي ولم تُحرَّر: معلومة، لا خانة ولا قيمة مُدارة باقية (0.7.0)
         self.assertEqual((code, out, without_default_info(err)), expected)
-        with open(os.path.join(self.tmp.name, "new.txt"), encoding="utf-8") as f:
+        with open(os.path.join(self.tmp.name, "جديد.txt"), encoding="utf-8") as f:
             self.assertEqual(f.read(), "بديل")
         clean()
         if can_build():

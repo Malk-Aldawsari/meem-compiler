@@ -442,7 +442,7 @@ class CliTests(unittest.TestCase):
         diagnostic = result["diagnostics"][0]
         self.assertEqual((diagnostic["file"], diagnostic["path"], diagnostic["line"]), ("checker.meem", main, 3))
         self.assertEqual(diagnostic["related"], [{
-            "kind": "origin", "file": "sub/shared_unit.meem", "path": self.path("project/sub/shared_unit.meem"), "line": 2, "column": 15,
+            "kind": "origin", "file": "sub/shared_unit.meem", "path": self.path("project/sub/shared_unit.meem"), "line": 2, "column": 17,
         }])
 
     def test_use_before_shadowing_definition_names_the_definition(self):

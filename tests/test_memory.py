@@ -346,7 +346,7 @@ class ReferenceCountingTests(unittest.TestCase):
     def test_compound_append_is_the_in_place_append(self):
         """س += ذيل اختصار لـ س = س + ذيل بالمسار نفسه: خمسمئة إلحاق في مخازن قليلة."""
         loop = 'n = "" + str(0)\nfor z in range(0, 500):\n    n += "ا"\nprint(len(n))\n'
-        long_form = loop.replace('ن += "ا"', 'n = n + "ا"')
+        long_form = loop.replace('n += "ا"', 'n = n + "ا"')
         self.assertEqual(self.buffers(loop), self.buffers(long_form))
         self.assertEqual(self.buffers(loop)[1], "501\n")
 
