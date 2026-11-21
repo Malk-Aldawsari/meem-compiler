@@ -49,169 +49,169 @@ RELEASE_VERSION = release_version()
 # مثال لكل مدمجة: مصدر يُشغَّل ويُسجَّل ناتجه
 BUILTIN_EXAMPLES = {
     # النص بالبايت (0.14.0)
-    "طول_بايت": 'اطبع(طول("ميم"), " ", طول_بايت("ميم"))',
-    "بايت_عند": 'اطبع(بايت_عند("abc", 1))',
-    "جزء_بايت": 'اطبع(جزء_بايت("ميم: 3", 0, 6))',
-    "بحث_بايت": 'اطبع(بحث_بايت("ميم: 3", ":"), " ", بحث_بايت("ميم", "x"))',
-    "بايتات_نص": 'ش = بايتات_نص("ab")\nاطبع(ش)\nحرر(ش)',
-    "نص_من_بايتات": 'ش = بايتات_نص("ميم")\nاطبع(نص_من_بايتات(ش) والا "؟")\nحرر(ش)',
-    "اطبع": 'اطبع("س = ", 3, " ", [1, 2], " ", صواب)',
-    "طول": 'اطبع(طول("مرحبا"), " ", طول([1, 2, 3]), " ", طول({"ا": 1}))',
-    "اضف": 'ق = [1]\nاضف(ق, 2)\nاطبع(ق)',
-    "اقرأ": 'س = اقرأ()\nاطبع("[", س, "]")',
-    "حلل": 'اطبع((حلل("42", عدد64) والا 0) + 1, " ", حلل("س", عدد64) والا -1, " ", حلل("300", بايت) والا 0, " ", حلل("2.5", كسر64) والا 0.0)',
-    "ملتف": 'اطبع(ملتف(300, بايت), " ", ملتف(-1, طبيعي16))',
-    "جمع_ملتف": 'اطبع(جمع_ملتف(عدد8(127), عدد8(1)), " ", جمع_ملتف(طبيعي8(250), 10))',
-    "طرح_ملتف": 'اطبع(طرح_ملتف(طبيعي8(0), 1))',
-    "ضرب_ملتف": 'اطبع(ضرب_ملتف(طبيعي8(16), 16), " ", ضرب_ملتف(عدد64(4611686018427387904), 2))',
-    "نص": 'اطبع(نص(12) + نص(0.5) + نص(صواب))',
-    "يوجد": 'ق = {"ا": 1}\nاطبع(يوجد(ق, "ا"), " ", يوجد(ق, "ب"))',
-    "احذف": 'ق = {"ا": 1, "ب": 2}\nاحذف(ق, "ا")\nل = [10, 20, 30]\nاحذف(ل, 1)\nاطبع(ق, " ", ل)',
-    "نسخ": 'ا = [[1], [2]]\nب = نسخ(ا)\nاضف(ب[0], 9)\nاطبع(ا, " ", ب)',
-    "قائمة_من": 'ساحه = ساحة(الافتراضي)\nق = قائمة_من([1, 2, 3], ساحه)\nاطبع(ق)\nاعد(ساحه)',
-    "خطا_قاتل": 'اطبع("قبل")\nخطا_قاتل("توقف هنا")',
-    "جديد": 'م = جديد(41)\nاطبع(محتوى(م) + 1)\nحرر(م)',
-    "محتوى": 'م = جديد("نص")\nاطبع(محتوى(م))\nحرر(م)',
-    "حرر": 'م = جديد(1)\nحرر(م)\nاطبع(م == لاشيء)',
-    "قص": 'اطبع(قص("مرحبا بالعالم", 0, 5), "|", قص("مرحبا", 2))',
-    "تقسيم": 'اطبع(تقسيم("ا,ب,,ج", ","))',
-    "دمج": 'اطبع(دمج(["ا", "ب", "ج"], " - "))',
-    "استبدال": 'اطبع(استبدال("قطة وقطة", "قطة", "كلب"))',
-    "حروف_كبيرة": 'اطبع(حروف_كبيرة("Meem ميم"))',
-    "حروف_صغيرة": 'اطبع(حروف_صغيرة("MEEM ميم"))',
-    "دمج_نصوص": 'ن = دمج_نصوص("س = ", 3, "، ص = ", 4.5)\nاطبع(ن)',
-    "جزء": 'ن = "مرحبا بالعالم"\nاطبع(جزء(ن, 6), "|", جزء(ن, 0, 5))',
-    "مدى": 'لكل ع في مدى(0, 3):\n    اطبع(ع)',
-    "ساحة": 'ساحه = ساحة(الافتراضي)\nخاتمه اعد(ساحه)\nق = تقسيم("ا ب ج", " ", ساحه)\nاطبع(ق)',
-    "كاشف": 'ك = كاشف(الافتراضي)\nم = جديد(1, ك)\nحرر(م, ك)\nاعد(ك)\nاطبع("لا تسريب")',
-    "مخزن_ثابت": 'خطر:\n    خام = احجز(بايت, 256)\n    م = مخزن_ثابت(خام)\n    خ = جديد(7, م)\n    اطبع(محتوى(خ))\n    اعد(م)\n    حرر(خام)',
-    "اعد": 'ساحه = ساحة(الافتراضي)\nق = قائمة_من([1, 2], ساحه)\nاطبع(طول(ق))\nاعد(ساحه)',
-    "احجز": 'ش = احجز(عدد32, 3)\nش[0] = 7\nاطبع(ش, " ", طول(ش))\nحرر(ش)',
-    "حاول_احجز": 'ش = حاول_احجز(عدد64, 4) والا خ:\n    خطا_قاتل("لا ذاكرة")\nاطبع(طول(ش))\nحرر(ش)',
-    "احجز_خام": 'خطر:\n    م = احجز_خام(عدد64, 2)\n    م[1] = 5\n    اطبع(م[0] + م[1])\n    حرر(م)',
-    "حجم_النوع": 'اطبع(حجم_النوع(عدد64), " ", حجم_النوع(عدد32), " ", حجم_النوع(بايت))',
-    "نص_سي": 'خ = نص_سي("ميم")\nخطر:\n    اطبع(من_نص_سي(خ), " ", خ[0])\nحرر(خ)',
-    "من_نص_سي": 'خ = نص_سي("سي")\nخطر:\n    اطبع(طول(من_نص_سي(خ)))\nحرر(خ)',
-    "شريحة": 'خطر:\n    م = احجز_خام(عدد64, 3)\n    ش = شريحة(م, 3)\n    ش[2] = 9\n    اطبع(ش)\n    حرر(م)',
-    "شريحة_خام": 'خارجي داله نسخة(ن نص) مؤشر_خام باسم "strdup"\nخارجي داله احرر_c(م مؤشر_خام) فراغ باسم "free"\nخام = نسخة("abc")\nخطر:\n    ش = شريحة_خام(خام, بايت, 3)\n    اطبع(ش)\nاحرر_c(خام)',
-    "قطعة": 'ش = احجز(عدد64, 5)\nش[3] = 3\nاطبع(قطعة(ش, 2, 4))\nحرر(ش)',
-    "حوّل": 'خطر:\n    م = احجز_خام(طبيعي8, 8)\n    م[0] = 1\n    ع = حوّل(م, مؤشر[عدد64])\n    اطبع(ع[0])\n    حرر(م)',
-    "عدد8": 'اطبع(عدد8(100), " ", طبيعي8(255))',
-    "عدد16": 'اطبع(عدد16(-30000))',
-    "عدد32": 'اطبع(عدد32(2000000000))',
-    "طبيعي8": 'خطر:\n    اطبع(بلا_فحص طبيعي8(256 + 7))',
-    "طبيعي16": 'اطبع(طبيعي16(65535))',
-    "طبيعي32": 'اطبع(طبيعي32(4000000000))',
-    "طبيعي64": 'اطبع(طبيعي64(9223372036854775807))',
-    "كسر32": 'اطبع(كسر32(0.1))',
-    "انتهى_الدخل": 'اسطر = 0\nطالما صواب:\n    اذا انتهى_الدخل():\n        توقف\n    س = اقرأ()\n    اسطر += 1\nاطبع("اسطر: ", اسطر)',
-    "بحث": 'اطبع(بحث("مرحبا بالعالم", "بال"), " ", بحث([5, 7, 9], 9), " ", بحث([1], 4))',
-    "يحوي": 'اطبع(يحوي("ميم", "ي"), " ", يحوي([1, 2], 3), " ", يحوي({"ا": 1}, "ا"))',
-    "قص_الفراغات": 'اطبع("[", قص_الفراغات("  نص  \\n"), "]")',
-    "يبدأ_بـ": 'اطبع(يبدأ_بـ("مرحبا", "مر"), " ", يبدأ_بـ("مرحبا", "حبا"))',
-    "ينتهي_بـ": 'اطبع(ينتهي_بـ("ملف.txt", ".txt"), " ", ينتهي_بـ("ملف.txt", ".م"))',
-    "ادرج": 'ق = [1, 3]\nادرج(ق, 1, 2)\nادرج(ق, 3, 4)\nاطبع(ق)',
-    "رتب": 'ق = [3, 1, 2]\nرتب(ق)\nن = ["ب", "ا"]\nرتب(ن)\nاطبع(ق, " ", ن)',
-    "اعكس": 'ق = [1, 2, 3]\nاعكس(ق)\nاطبع(ق)',
-    "رتب_ب": ('هيكل شخص:\n    اسم نص\n    عمر عدد64\nداله اصغر(ا شخص, ب شخص) منطقي:\n    ارجع ا.عمر < ب.عمر\n'
-              'ن = [شخص("علي", 30), شخص("منى", 25), شخص("سارة", 30)]\nرتب_ب(ن, اصغر)\n'
-              'لكل ش في ن:\n    اطبع(ش.اسم, " ", ش.عمر)'),
-    "مفاتيح": 'ق = {"ا": 1, "ب": 2}\nاطبع(مفاتيح(ق))',
-    "قيم": 'ق = {"ا": 1, "ب": 2}\nاطبع(قيم(ق))',
+    "byte_len": 'print(len("ميم"), " ", byte_len("ميم"))',
+    "byte_at": 'print(byte_at("abc", 1))',
+    "byte_slice": 'print(byte_slice("ميم: 3", 0, 6))',
+    "find_byte": 'print(find_byte("ميم: 3", ":"), " ", find_byte("ميم", "x"))',
+    "bytes": 'sh = bytes("ab")\nprint(sh)\nfree(sh)',
+    "str_from_bytes": 'sh = bytes("ميم")\nprint(str_from_bytes(sh) iferr "؟")\nfree(sh)',
+    "print": 'print("س = ", 3, " ", [1, 2], " ", true)',
+    "len": 'print(len("مرحبا"), " ", len([1, 2, 3]), " ", len({"ا": 1}))',
+    "append": 'q = [1]\nappend(q, 2)\nprint(q)',
+    "read_line": 'x = read_line()\nprint("[", x, "]")',
+    "parse": 'print((parse("42", i64) iferr 0) + 1, " ", parse("س", i64) iferr -1, " ", parse("300", byte) iferr 0, " ", parse("2.5", f64) iferr 0.0)',
+    "wrapping": 'print(wrapping(300, byte), " ", wrapping(-1, u16))',
+    "wrapping_add": 'print(wrapping_add(i8(127), i8(1)), " ", wrapping_add(u8(250), 10))',
+    "wrapping_sub": 'print(wrapping_sub(u8(0), 1))',
+    "wrapping_mul": 'print(wrapping_mul(u8(16), 16), " ", wrapping_mul(i64(4611686018427387904), 2))',
+    "str": 'print(str(12) + str(0.5) + str(true))',
+    "has": 'q = {"ا": 1}\nprint(has(q, "ا"), " ", has(q, "ب"))',
+    "remove": 'q = {"ا": 1, "ب": 2}\nremove(q, "ا")\nl = [10, 20, 30]\nremove(l, 1)\nprint(q, " ", l)',
+    "copy": 'a = [[1], [2]]\nb = copy(a)\nappend(b[0], 9)\nprint(a, " ", b)',
+    "list_of": 'arena = arena(default)\nq = list_of([1, 2, 3], arena)\nprint(q)\nreset(arena)',
+    "panic": 'print("قبل")\npanic("توقف هنا")',
+    "new": 'm = new(41)\nprint(deref(m) + 1)\nfree(m)',
+    "deref": 'm = new("نص")\nprint(deref(m))\nfree(m)',
+    "free": 'm = new(1)\nfree(m)\nprint(m == nil)',
+    "substr": 'print(substr("مرحبا بالعالم", 0, 5), "|", substr("مرحبا", 2))',
+    "split": 'print(split("ا,ب,,ج", ","))',
+    "join": 'print(join(["ا", "ب", "ج"], " - "))',
+    "replace": 'print(replace("قطة وقطة", "قطة", "كلب"))',
+    "upper": 'print(upper("Meem ميم"))',
+    "lower": 'print(lower("MEEM ميم"))',
+    "concat": 'n = concat("س = ", 3, "، ص = ", 4.5)\nprint(n)',
+    "sub": 'n = "مرحبا بالعالم"\nprint(sub(n, 6), "|", sub(n, 0, 5))',
+    "range": 'for z in range(0, 3):\n    print(z)',
+    "arena": 'arena = arena(default)\nclosure reset(arena)\nq = split("ا ب ج", " ", arena)\nprint(q)',
+    "tracker": 'k = tracker(default)\nm = new(1, k)\nfree(m, k)\nreset(k)\nprint("لا تسريب")',
+    "fixed_buffer": 'danger:\n    raw = alloc(byte, 256)\n    m = fixed_buffer(raw)\n    e = new(7, m)\n    print(deref(e))\n    reset(m)\n    free(raw)',
+    "reset": 'arena = arena(default)\nq = list_of([1, 2], arena)\nprint(len(q))\nreset(arena)',
+    "alloc": 'sh = alloc(i32, 3)\nsh[0] = 7\nprint(sh, " ", len(sh))\nfree(sh)',
+    "try_alloc": 'sh = try_alloc(i64, 4) iferr e:\n    panic("لا ذاكرة")\nprint(len(sh))\nfree(sh)',
+    "alloc_raw": 'danger:\n    m = alloc_raw(i64, 2)\n    m[1] = 5\n    print(m[0] + m[1])\n    free(m)',
+    "size_of": 'print(size_of(i64), " ", size_of(i32), " ", size_of(byte))',
+    "c_str": 'e = c_str("ميم")\ndanger:\n    print(from_c_str(e), " ", e[0])\nfree(e)',
+    "from_c_str": 'e = c_str("سي")\ndanger:\n    print(len(from_c_str(e)))\nfree(e)',
+    "slice": 'danger:\n    m = alloc_raw(i64, 3)\n    sh = slice(m, 3)\n    sh[2] = 9\n    print(sh)\n    free(m)',
+    "raw_slice": 'extern func copy(n str) raw_pointer as "strdup"\nextern func ahrr_c(m raw_pointer) void as "free"\nraw = copy("abc")\ndanger:\n    sh = raw_slice(raw, byte, 3)\n    print(sh)\nahrr_c(raw)',
+    "chunk": 'sh = alloc(i64, 5)\nsh[3] = 3\nprint(chunk(sh, 2, 4))\nfree(sh)',
+    "convert": 'danger:\n    m = alloc_raw(u8, 8)\n    m[0] = 1\n    z = convert(m, pointer[i64])\n    print(z[0])\n    free(m)',
+    "i8": 'print(i8(100), " ", u8(255))',
+    "i16": 'print(i16(-30000))',
+    "i32": 'print(i32(2000000000))',
+    "u8": 'danger:\n    print(unchecked u8(256 + 7))',
+    "u16": 'print(u16(65535))',
+    "u32": 'print(u32(4000000000))',
+    "u64": 'print(u64(9223372036854775807))',
+    "f32": 'print(f32(0.1))',
+    "eof": 'lines = 0\nwhile true:\n    if eof():\n        stop\n    x = read_line()\n    lines += 1\nprint("اسطر: ", lines)',
+    "find": 'print(find("مرحبا بالعالم", "بال"), " ", find([5, 7, 9], 9), " ", find([1], 4))',
+    "contains": 'print(contains("ميم", "ي"), " ", contains([1, 2], 3), " ", contains({"ا": 1}, "ا"))',
+    "trim": 'print("[", trim("  نص  \\n"), "]")',
+    "starts_with": 'print(starts_with("مرحبا", "مر"), " ", starts_with("مرحبا", "حبا"))',
+    "ends_with": 'print(ends_with("ملف.txt", ".txt"), " ", ends_with("ملف.txt", ".م"))',
+    "insert": 'q = [1, 3]\ninsert(q, 1, 2)\ninsert(q, 3, 4)\nprint(q)',
+    "sort": 'q = [3, 1, 2]\nsort(q)\nn = ["ب", "ا"]\nsort(n)\nprint(q, " ", n)',
+    "reverse": 'q = [1, 2, 3]\nreverse(q)\nprint(q)',
+    "sort_by": ('struct person:\n    name str\n    age i64\nfunc min(a person, b person) bool:\n    return a.age < b.age\n'
+              'n = [person("علي", 30), person("منى", 25), person("سارة", 30)]\nsort_by(n, min)\n'
+              'for sh in n:\n    print(sh.name, " ", sh.age)'),
+    "keys": 'q = {"ا": 1, "ب": 2}\nprint(keys(q))',
+    "values": 'q = {"ا": 1, "ب": 2}\nprint(values(q))',
 }
 # مثال مشغَّل لكل دالة وثابت في الوحدات لا يكفيه «مثال: ← » في توثيقه (يُضاف بعد التوثيق في صفحة الوحدة)
 MODULE_EXAMPLES = {
-    ("ملفات", "اقرأ_ملف"): ('استورد ملفات\nجرّب ملفات.اكتب_ملف("ملاحظة.txt", "سطر اول\\nسطر ثان\\n")\n'
-                          'ن = جرّب ملفات.اقرأ_ملف("ملاحظة.txt")\nاطبع(طول(ن), " حرفاً")\n'
-                          'غائب = ملفات.اقرأ_ملف("غائب.txt") والا خ:\n    اطبع("تعذّرت القراءة: ", خ)\n    ""'),
-    ("ملفات", "اكتب_ملف"): ('استورد ملفات\nجرّب ملفات.اكتب_ملف("ناتج.txt", "مرحبا\\n")\nجرّب ملفات.اكتب_ملف("ناتج.txt", "بديل")\n'
-                          'اطبع(جرّب ملفات.اقرأ_ملف("ناتج.txt"))\n'
-                          'ملفات.اكتب_ملف("لا_مجلد/ناتج.txt", "س") والا خ:\n    اطبع("تعذّرت الكتابة: ", خ)'),
-    ("ملفات", "الحق_بملف"): ('استورد ملفات\nجرّب ملفات.الحق_بملف("سجل.txt", "حدث اول\\n")\n'
-                           'جرّب ملفات.الحق_بملف("سجل.txt", "حدث ثان\\n")\nاطبع(جرّب ملفات.اقرأ_ملف("سجل.txt"))'),
-    ("ملفات", "يوجد_ملف"): ('استورد ملفات\nجرّب ملفات.اكتب_ملف("هنا.txt", "")\n'
-                          'اطبع(ملفات.يوجد_ملف("هنا.txt"), " ", ملفات.يوجد_ملف("غائب.txt"), " ", ملفات.يوجد_ملف("."))'),
-    ("ملفات", "اقرأ_سطور"): ('استورد ملفات\nجرّب ملفات.اكتب_ملف("قائمة.txt", "خبز\\nحليب\\nتمر")\n'
-                           'لكل سطر في جرّب ملفات.اقرأ_سطور("قائمة.txt"):\n    اطبع("- ", سطر)'),
-    ("ملفات", "سرد_مجلد"): ('استورد ملفات\nجرّب ملفات.انشئ_مجلد("صور")\nجرّب ملفات.اكتب_ملف("صور/ب.png", "")\n'
-                          'جرّب ملفات.اكتب_ملف("صور/ا.png", "")\nاطبع(جرّب ملفات.سرد_مجلد("صور"))\n'
-                          'س = ملفات.سرد_مجلد("صور/ا.png") والا خ:\n    اطبع("ليس مجلداً: ", خ)\n    [""]'),
-    ("ملفات", "انشئ_مجلد"): ('استورد ملفات\nجرّب ملفات.انشئ_مجلد("ناتج")\n'
-                           'ملفات.انشئ_مجلد("ناتج") والا خ:\n    اطبع("مرة ثانية: ", خ)\n'
-                           'ملفات.انشئ_مجلد("لا/فرعي") والا خ:\n    اطبع("بلا الأب: ", خ)'),
-    ("ملفات", "احذف_ملف"): ('استورد ملفات\nجرّب ملفات.اكتب_ملف("مؤقت.txt", "س")\nجرّب ملفات.احذف_ملف("مؤقت.txt")\n'
-                          'اطبع(ملفات.يوجد_ملف("مؤقت.txt"))\n'
-                          'ملفات.احذف_ملف("مؤقت.txt") والا خ:\n    اطبع("مرة ثانية: ", خ)'),
-    ("نظام", "تاريخ"): ('استورد نظام\nت = نظام.التاريخ()\nاطبع(ت.شهر >= 1 و ت.شهر <= 12, " ", ت.يوم >= 1 و ت.يوم <= 31, " ",\n'
+    ("fs", "read_file"): ('import fs\ntry fs.write_file("ملاحظة.txt", "سطر اول\\nسطر ثان\\n")\n'
+                          'n = try fs.read_file("ملاحظة.txt")\nprint(len(n), " حرفاً")\n'
+                          'ghayb = fs.read_file("غائب.txt") iferr e:\n    print("تعذّرت القراءة: ", e)\n    ""'),
+    ("fs", "write_file"): ('import fs\ntry fs.write_file("ناتج.txt", "مرحبا\\n")\ntry fs.write_file("ناتج.txt", "بديل")\n'
+                          'print(try fs.read_file("ناتج.txt"))\n'
+                          'fs.write_file("لا_مجلد/ناتج.txt", "س") iferr e:\n    print("تعذّرت الكتابة: ", e)'),
+    ("fs", "append_file"): ('import fs\ntry fs.append_file("سجل.txt", "حدث اول\\n")\n'
+                           'try fs.append_file("سجل.txt", "حدث ثان\\n")\nprint(try fs.read_file("سجل.txt"))'),
+    ("fs", "file_exists"): ('import fs\ntry fs.write_file("هنا.txt", "")\n'
+                          'print(fs.file_exists("هنا.txt"), " ", fs.file_exists("غائب.txt"), " ", fs.file_exists("."))'),
+    ("fs", "read_lines"): ('import fs\ntry fs.write_file("قائمة.txt", "خبز\\nحليب\\nتمر")\n'
+                           'for line in try fs.read_lines("قائمة.txt"):\n    print("- ", line)'),
+    ("fs", "list_dir"): ('import fs\ntry fs.create_dir("صور")\ntry fs.write_file("صور/ب.png", "")\n'
+                          'try fs.write_file("صور/ا.png", "")\nprint(try fs.list_dir("صور"))\n'
+                          'x = fs.list_dir("صور/ا.png") iferr e:\n    print("ليس مجلداً: ", e)\n    [""]'),
+    ("fs", "create_dir"): ('import fs\ntry fs.create_dir("ناتج")\n'
+                           'fs.create_dir("ناتج") iferr e:\n    print("مرة ثانية: ", e)\n'
+                           'fs.create_dir("لا/فرعي") iferr e:\n    print("بلا الأب: ", e)'),
+    ("fs", "remove_file"): ('import fs\ntry fs.write_file("مؤقت.txt", "س")\ntry fs.remove_file("مؤقت.txt")\n'
+                          'print(fs.file_exists("مؤقت.txt"))\n'
+                          'fs.remove_file("مؤقت.txt") iferr e:\n    print("مرة ثانية: ", e)'),
+    ("os", "DateTime"): ('import os\ntt = os.now()\nprint(tt.month >= 1 and tt.month <= 12, " ", tt.day >= 1 and tt.day <= 31, " ",\n'
                        '     ت.ساعة < 24, " ", ت.دقيقة < 60)'),
-    ("نظام", "انهِ"): 'استورد نظام\nاطبع("قبل الإنهاء")\nنظام.انهِ(4)\nاطبع("لا يُطبع")',
-    ("نظام", "نم"): ('استورد نظام\nبداية = نظام.مؤقت()\nنظام.نم(50)\nاطبع(نظام.مؤقت() - بداية >= 0.05)'),
-    ("رياضيات", "نسق_عدد"): ('استورد رياضيات\nلكل ع في [7, 42, 1234]:\n    اطبع("[", رياضيات.نسق_عدد(ع, 4, خطاء), "] ",'
-                            ' رياضيات.نسق_عدد(ع, 4, صواب))'),
-    ("عشوائي", "بذرة"): ('استورد عشوائي\nعشوائي.بذرة(42)\nا = عشوائي.صحيح(1, 100)\nعشوائي.بذرة(42)\n'
-                         'ب = عشوائي.صحيح(1, 100)\nاطبع(ا == ب)'),
-    ("رياضيات", "باي"): 'استورد رياضيات\nاطبع(رياضيات.نسق(رياضيات.باي, 5), " ", رياضيات.نسق(2 * رياضيات.باي * 3.0, 2))',
-    ("رياضيات", "اويلر"): 'استورد رياضيات\nاطبع(رياضيات.نسق(رياضيات.اويلر, 5), " ", رياضيات.نسق(رياضيات.لوغاريتم(رياضيات.اويلر), 1))',
+    ("os", "exit"): 'import os\nprint("قبل الإنهاء")\nos.exit(4)\nprint("لا يُطبع")',
+    ("os", "sleep"): ('import os\nstart = os.monotonic()\nos.sleep(50)\nprint(os.monotonic() - start >= 0.05)'),
+    ("math", "format_int"): ('import math\nfor z in [7, 42, 1234]:\n    print("[", math.format_int(z, 4, false), "] ",'
+                            ' math.format_int(z, 4, true))'),
+    ("random", "seed"): ('import random\nrandom.seed(42)\na = random.randint(1, 100)\nrandom.seed(42)\n'
+                         'b = random.randint(1, 100)\nprint(a == b)'),
+    ("math", "pi"): 'import math\nprint(math.format_float(math.pi, 5), " ", math.format_float(2 * math.pi * 3.0, 2))',
+    ("math", "e"): 'import math\nprint(math.format_float(math.e, 5), " ", math.format_float(math.log(math.e), 1))',
 }
 
 # أكثر الرسائل ظهوراً في البرامج المرجعية (عُدّت بـ build_catalog) مما ليس في errors/common.md: مثال يسبب كلاً منها
 # (0.17.0: الدرجات التي خرجت من الوضع الافتراضي إلى --warn-unproven لا مثال لها هنا، فأمثلة الفهرس
 #  تُشغَّل بلا خيارات؛ وجدول مصائر التحذيرات في docs/release-0.17.0.md)
 CATALOG_EXAMPLES = [
-    ("وسيط مدمجة من نوع آخر", 'اطبع(طول(5))'),
-    ("وسيط دالة من نوع آخر", 'داله ضعف(س عدد64) عدد64:\n    ارجع س * 2\nاطبع(ضعف("اثنان"))'),
-    ("هيكل غير معرَّف", 'ن = نقطه(1, 2)'),
-    ("متوقع شيء ووُجد غيره (نحوي)", 'اطبع(1 2)'),
-    ("عملية لا تدعمها الأنواع", 'اطبع(صواب * 2)'),
-    ("خطأ لم يُعالَج في المستوى الأعلى", 'ن = جرّب حلل("ليس عدداً", عدد64)'),
-    ("وضع بلا_افتراضي", 'بلا_افتراضي\nق = [1, 2]'),
-    ("مفتاح غائب (تشغيل)", 'ق = {"ا": 1}\nاطبع(ق["ب"])'),
+    ("وسيط مدمجة من نوع آخر", 'print(len(5))'),
+    ("وسيط دالة من نوع آخر", 'func twice(x i64) i64:\n    return x * 2\nprint(twice("اثنان"))'),
+    ("هيكل غير معرَّف", 'n = point(1, 2)'),
+    ("متوقع شيء ووُجد غيره (نحوي)", 'print(1 2)'),
+    ("عملية لا تدعمها الأنواع", 'print(true * 2)'),
+    ("خطأ لم يُعالَج في المستوى الأعلى", 'n = try parse("ليس عدداً", i64)'),
+    ("وضع بلا_افتراضي", 'no_default\nq = [1, 2]'),
+    ("مفتاح غائب (تشغيل)", 'q = {"ا": 1}\nprint(q["ب"])'),
     # منذ 0.8.0: مثال لكل رسالة ظهرت مرتين على الأقل في مخرجات البرامج المرجعية ولا مثال لها في الكتاب؛ والعنصر الثالث
     # جزء من نص الرسالة: التوليد يفشل إن لم يطبعه المثال
-    ('وسيط مدمجة يجب أن يكون نصاً', 'اطبع(حروف_كبيرة(5))', 'يجب أن يكون نصاً لكن وُجد النوع'),
-    ('اسم خاص بوحدة', 'استورد رياضيات\nاطبع(رياضيات.جذر_c(4.0))', 'خاص بالوحدة'),
-    ('حقل بلا نوع (صيغة مُزالة)', 'هيكل نقطة:\n    س\n    ص عدد64\nن = نقطة(1, 2)\nاطبع(ن.ص)', "بلا نوع"),
-    ('تعبير بلا عمل (خطأ)', 'س = 1\nس + 1\nاطبع(س)', 'لا يؤدي أي عمل'),
-    ('نوع غير مسموح في توقيع خارجي', 'خارجي "c" داله طول_c(ن قائمة[عدد64]) عدد64 باسم "strlen"', 'للدالة الخارجية'),
-    ('تعريف يحجب اسماً مستورداً (خطأ)', 'استورد رياضيات\nداله جذر(س كسر64) كسر64:\n    ارجع س\nاطبع(جذر(4.0))', 'يحجب'),
-    ('حقل هيكل_سي بلا تخطيط C', 'هيكل_سي نافذة:\n    عنوان نص', 'لا تخطيط له في C'),
-    ('كسر خارج مدى العدد (تشغيل)', 'استورد رياضيات\nس = 1.0\nلكل ع في مدى(0, 30):\n    س = س * 10000000000.0\nاطبع(رياضيات.بتر(س))', 'لا يمكن تحويل الكسر'),
-    ('نص قيمته لاشيء (تشغيل)', 'ن = "ا" + نص(1)\nحرر(ن)\nاطبع(طول(ن))', 'نص قيمته لاشيء'),
-    ('تجاوز حدود 64 بت (تشغيل)', 'س = 9223372036854775807\nاطبع(س + 1)', 'تجاوز النوع'),
-    ('قيمة حقل من نوع آخر', 'هيكل شخص:\n    اسم نص\n    عمر عدد64\nش = شخص("سارة", "ثلاثون")', 'قيمة الحقل'),
-    ('حقل غير موجود', 'هيكل نقطة:\n    س عدد64\nن = نقطة(1)\nاطبع(ن.ع)', 'لا يملك حقلاً باسم'),
-    ('نوع القيمة المرجعة', 'داله نصف(س عدد64) عدد64:\n    ارجع "نصف"\nاطبع(نصف(4))', 'نوع القيمة المرجعة'),
-    ('قيمة لا تُطبع', 'داله سجّل() فراغ:\n    س = 1\nاطبع("الناتج: ", سجّل())', 'لا يمكن طباعته'),
-    ('تعديل ثابت', 'ثابت حد = 10\nحد = 20', 'لا يمكن تعديل قيمة الثابت'),
-    ('مخصص من نوع آخر', 'م = جديد(1, 5)', 'مخصص'),
-    ('فك مؤشر قيمته لاشيء (تشغيل)', 'م مؤشر[عدد64] = لاشيء\nاطبع(محتوى(م))', 'فك مؤشر قيمته لاشيء'),
-    ('جملة غير بسيطة بعد خاتمه', 'خاتمه اذا صواب:\n    اطبع(1)', "بعد 'خاتمه'"),
-    ('تعديل متغير عام في دالة', 'عداد قائمة[عدد64] = [0]\nس = 0\nداله زد() فراغ:\n    س += 1\nزد()', 'متغير عام'),
-    ('نوع غير معروف', 'س عددي = 1', 'نوع غير معروف'),
-    ('صيغة نوع غير صحيحة', 'ق قائمة[عدد64, نص] = []', 'صيغة النوع'),
-    ('حقل إلزامي متروك', 'هيكل نقطة:\n    س عدد64\n    ص عدد64\nن = نقطة(س = 1)', 'بلا قيمة افتراضية ويجب تمرير قيمته'),
-    ('قيم مسمّاة لغير هيكل', 'داله جمع(ا عدد64, ب عدد64) عدد64:\n    ارجع ا + ب\nاطبع(جمع(ا = 1, ب = 2))', 'القيم المسمّاة'),
-    ('نتيجة جديد مهملة (خطأ)', 'جديد(5)\nاطبع("تم")', "نتيجة 'جديد' مهملة"),
-    ('عملية بتات على غير عدد64', 'اطبع(1.5 & 1)', 'عملية البتات'),
-    ('مدمجة تحجز بلا مخصص في بلا_افتراضي', 'بلا_افتراضي\nن = نص(5)', 'بلا مخصص تحجز من الافتراضي'),
-    ('نسخ على غير حاوية', 'اطبع(نسخ(5))', "'نسخ' تعمل مع"),
-    ('الوحدة لا تحوي الاسم', 'استورد رياضيات\nاطبع(رياضيات.جذرر(4.0))', 'لا تحوي'),
-    ('العامل .. ملغى', 'اطبع("ا" .. "ب")', 'أُلغي من اللغة'),
-    ('نص غير مغلق', 'اطبع("مرحبا)', 'علامة تنصيص مزدوجة غير مغلقة'),
-    ('تعبير غير مكتمل', 'س = 1 +\nاطبع(س)', 'تعبير غير مكتمل'),
-    ('وحدة في موضع قيمة', 'استورد رياضيات\nس = رياضيات\nاطبع(س)', 'وحدة مستوردة وليست قيمة'),
-    ('نوع بلا أنواع عناصر يأخذها', 'س عدد64[نص] = 1', 'لا يأخذ أنواع عناصر'),
-    ('مقارنة غير مدعومة', 'تعداد لون:\n    احمر\n    اخضر\nاطبع(لون.احمر < لون.اخضر)', 'غير مدعومة للنوع'),
-    ('هيكل معرّف مرتين', 'هيكل نقطة:\n    س عدد64\nهيكل نقطة:\n    ص عدد64', 'معرّف بالفعل'),
-    ('مقارنة نوعين مختلفين', 'اطبع(1 == "1")', 'لا يمكن مقارنة أنواع مختلفة'),
-    ('عناصر من أنواع مختلفة', 'ق = [1, "اثنان", 3]', 'يجب أن تكون من نفس النوع'),
-    ('مصفوفة بحجم مخالف', 'م مصفوفة[عدد64, 3] = [1, 2]', 'مصرّح بأن حجمها'),
-    ('متغير الحلقة بنوع آخر', 'ع = "نص"\nلكل ع في مدى(0, 3):\n    اطبع(ع)', 'متغير الحلقة'),
-    ('هيكل يحوي نفسه', 'هيكل عقدة:\n    قيمة عدد64\n    التالي عقدة', 'يحوي نفسه بالقيمة'),
-    ('دمج على غير قائمة نصوص', 'اطبع(دمج([1, 2], ","))', 'قائمة نصوص'),
-    ('اضف على غير قائمة', 'ن = "نص"\nاضف(ن, "س")', "'اضف' تعمل مع القوائم فقط"),
-    ('خطوة مدى صفر', 'لكل ع في مدى(0, 10, 0):\n    اطبع(ع)', "خطوة 'مدى' لا يمكن أن تكون صفراً"),
-    ('أمر في موضع قيمة', 'س = اطبع("ا")', 'أمر وليست دالة'),
+    ('وسيط مدمجة يجب أن يكون نصاً', 'print(upper(5))', "argument number 1 to 'upper' must be a str but the type 'i64' was found"),
+    ('اسم خاص بوحدة', 'import math\nprint(math.root_c(4.0))', "the module 'math' does not hold 'root_c'"),
+    ('حقل بلا نوع (صيغة مُزالة)', 'struct point:\n    x\n    y i64\nn = point(1, 2)\nprint(n.y)', "the field 'x' in the struct 'point' has no type"),
+    ('تعبير بلا عمل (خطأ)', 'x = 1\nx + 1\nprint(x)', "this expression does no work as a statement of its own"),
+    ('نوع غير مسموح في توقيع خارجي', 'extern "c" func length_c(n list[i64]) i64 as "strlen"', "the type 'list[i64]' in the parameter 'n' of the extern function 'length_c': is not passed to C"),
+    ('تعريف يحجب اسماً مستورداً (خطأ)', 'import math\nfunc sqrt(x f64) f64:\n    return x\nprint(sqrt(4.0))', "defining the function 'sqrt' here shadows 'sqrt' imported from 'math'"),
+    ('حقل هيكل_سي بلا تخطيط C', 'هيكل_سي نافذة:\n    عنوان نص', "an unexpected token 'نافذة' after the end of the statement"),
+    ('كسر خارج مدى العدد (تشغيل)', 'import math\nx = 1.0\nfor z in range(0, 30):\n    x = x * 10000000000.0\nprint(math.trunc(x))', "cannot convert the fraction 9.999999999999998e+299 to an integer: outside the integer range, or not a number"),
+    ('نص قيمته لاشيء (تشغيل)', 'n = "ا" + str(1)\nfree(n)\nprint(len(n))', "a str whose value is nil cannot be used here (was it freed with free?)"),
+    ('تجاوز حدود 64 بت (تشغيل)', 'x = 9223372036854775807\nprint(x + 1)', "the type 'i64' overflowed in the operation '+'"),
+    ('قيمة حقل من نوع آخر', 'struct person:\n    name str\n    age i64\nsh = person("سارة", "ثلاثون")', "the value of the field 'age' is of type 'str' but the field in the struct 'person' is of type 'i64'"),
+    ('حقل غير موجود', 'struct point:\n    x i64\nn = point(1)\nprint(n.z)', "the struct 'point' has no field named 'z'"),
+    ('نوع القيمة المرجعة', 'func half(x i64) i64:\n    return "نصف"\nprint(half(4))', "the returned value's type 'str' does not match the declared return type 'i64' of the function 'half'"),
+    ('قيمة لا تُطبع', 'func sjl() void:\n    x = 1\nprint("الناتج: ", sjl())', "argument number 2 to 'print' cannot be printed: the function 'sjl' is of type 'void' and returns no value"),
+    ('تعديل ثابت', 'const limit = 10\nlimit = 20', "the value of the constant 'limit' cannot be changed"),
+    ('مخصص من نوع آخر', 'm = new(1, 5)', 'allocator'),
+    ('فك مؤشر قيمته لاشيء (تشغيل)', 'm pointer[i64] = nil\nprint(deref(m))', "dereferencing a pointer whose value is nil (check it first: pointer != nil)"),
+    ('جملة غير بسيطة بعد خاتمه', 'closure if true:\n    print(1)', "after 'closure' comes one simple statement: a function call or an assignment"),
+    ('تعديل متغير عام في دالة', 'counter list[i64] = [0]\nx = 0\nfunc inc() void:\n    x += 1\ninc()', "'x' is a global variable and cannot be changed inside the function 'inc' without declaring that"),
+    ('نوع غير معروف', 'x Numeric = 1', "unknown type 'Numeric'"),
+    ('صيغة نوع غير صحيحة', 'q list[i64, str] = []', "the form of the type 'list[i64, str]' is not correct"),
+    ('حقل إلزامي متروك', 'struct point:\n    x i64\n    y i64\nn = point(x = 1)', "the field 'y' of the struct 'point' has no default value and its value must be passed"),
+    ('قيم مسمّاة لغير هيكل', 'func add(a i64, b i64) i64:\n    return a + b\nprint(add(a = 1, b = 2))', "named values (name = value) are only for building structs, and 'add' is not a struct"),
+    ('نتيجة جديد مهملة (خطأ)', 'new(5)\nprint("تم")', "the result of 'new' is dropped: the slot cannot be reached or freed after this line"),
+    ('عملية بتات على غير عدد64', 'print(1.5 & 1)', "the bitwise operation '&' is only for integers but the type 'f64' was found"),
+    ('مدمجة تحجز بلا مخصص في بلا_افتراضي', 'no_default\nn = str(5)', "'str' with no allocator allocates from the default one (or frees to it): the unit is in no_default mode (nothing allocates from the default allocator)"),
+    ('نسخ على غير حاوية', 'print(copy(5))', "'copy' works with lists, maps, structs, arrays and strings but the type 'i64' was found"),
+    ('الوحدة لا تحوي الاسم', 'import math\nprint(math.jdhrr(4.0))', "the module 'math' does not hold 'jdhrr'"),
+    ('العامل .. ملغى', 'print("ا" .. "ب")', 'the \'..\' operator was removed from the language: use "+" between two strings, or a comma inside print'),
+    ('نص غير مغلق', 'print("mrhba)', "an unclosed double quote"),
+    ('تعبير غير مكتمل', 'x = 1 +\nprint(x)', "an incomplete expression: expected a value but found the end of the line"),
+    ('وحدة في موضع قيمة', 'import math\nx = math\nprint(x)', "'math' is an imported module, not a value"),
+    ('نوع بلا أنواع عناصر يأخذها', 'x i64[str] = 1', "the type 'i64' does not take item types in brackets"),
+    ('مقارنة غير مدعومة', 'enum color:\n    red\n    green\nprint(color.red < color.green)', "the comparison '<' is not supported for the type 'color'"),
+    ('هيكل معرّف مرتين', 'هيكل نقطة:\n    س عدد64\nهيكل نقطة:\n    ص عدد64', "an unexpected token 'نقطة' after the end of the statement"),
+    ('مقارنة نوعين مختلفين', 'print(1 == "1")', "cannot compare the different types 'i64' and 'str'"),
+    ('عناصر من أنواع مختلفة', 'q = [1, "اثنان", 3]', "every item of the list must be of the same type (expected 'i64' and found 'str')"),
+    ('مصفوفة بحجم مخالف', 'm array[i64, 3] = [1, 2]', "the array is declared with size 3 but the value holds 2 items"),
+    ('متغير الحلقة بنوع آخر', 'z = "نص"\nfor z in range(0, 3):\n    print(z)', "the loop variable 'z' was defined earlier with the type 'str' and cannot take items of type 'i64'"),
+    ('هيكل يحوي نفسه', 'هيكل عقدة:\n    قيمة عدد64\n    التالي عقدة', "an unexpected token 'عقدة' after the end of the statement"),
+    ('دمج على غير قائمة نصوص', 'print(join([1, 2], ","))', "argument number 1 to 'join' must be a list of strings but the type 'list[i64]' was found"),
+    ('اضف على غير قائمة', 'n = "نص"\nappend(n, "س")', "'append' only works with lists but 'n' is of type 'str'"),
+    ('خطوة مدى صفر', 'for z in range(0, 10, 0):\n    print(z)', "the step of 'range' cannot be zero"),
+    ('أمر في موضع قيمة', 'x = print("ا")', "'print' is a command, not a function that returns a value"),
 ]
 
 # الأمثلة تُشغَّل بإدخال فارغ (كما في tests/test_docs.py): اقرأ ترجع نصاً فارغاً، وانتهى_الدخل صواب
@@ -224,7 +224,7 @@ EXAMPLE_FLAGS = ("--debug-mem", "--strict")      # كما يشغّل tests/test_
 def run(source, meem=None, stdin="", flags=()):
     """(stdout، stderr، رمز الخروج) لمصدر في مجلد مؤقت؛ بالمجمّع الجاري أو بحزمة."""
     with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "مثال.م")
+        path = os.path.join(tmp, "example.meem")
         with open(path, "w", encoding="utf-8") as f:
             f.write(source)
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT)
@@ -258,7 +258,7 @@ def parse_error_body(body):
 def builtins_page(catalog):
     lines = ["# المدمجات", "",
              "**مولَّدة** من `builtin_funcs.BUILTINS` بـ`scripts/gen_handbook.py`؛ لا تُحرَّر باليد. المدمجة لا تحتاج استيراداً.",
-             "كل مثال يُشغَّل في `tests/test_docs.py`. الأخطاء المذكورة لكل مدمجة هي رسائل مصدرها (الفهرس:",
+             "all mthal yshghl in `tests/test_docs.py`. alakhtaa almdhkwra for builtin hy rsayl msdrha (index:",
              "[../errors/catalog.md](../errors/catalog.md)).", ""]
     seen = set()
     for name, b in sorted(BUILTINS.items(), key=lambda kv: kv[0]):
@@ -293,8 +293,8 @@ def module_info(name):
 def module_page(name):
     info = module_info(name)
     lines = [f"# الوحدة `{name}`", "",
-             f"**مولَّدة** من تعليقات الشرح في `stdlib/{name}.م` (`meem --list-module {name} --json`). تُستورد بـ`استورد {name}`",
-             f"وتُستدعى دوالها `{name}.دالة(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).", ""]
+             f"**مولَّدة** من تعليقات الشرح في `stdlib/{name}.meem` (`meem --list-module {name} --json`). تُستورد بـ`import {name}`",
+             f"وتُستدعى دوالها `{name}.fn(...)`. alshrh alatwl wamthlth in [../../stdlib.md](../../stdlib.md).", ""]
     for fn in info.get("functions", []):
         lines += [f"## `{fn['name']}`", "", f"**التوقيع:** `{fn['usage']}`" + (f" ← `{fn['returns']}`" if fn.get("returns") else ""), ""]
         examples = []
@@ -305,21 +305,21 @@ def module_page(name):
             else:
                 lines.append(doc)
         lines.append("")
-        if fn["params"] and fn["params"][-1]["type"] == "مخصص":
+        if fn["params"] and fn["params"][-1]["type"] == "allocator":
             lines += ["المخصص الأخير اختياري: إن تُرك فالافتراضي.", ""]
         for expr, result in examples:
-            source = f"استورد {name}\nاطبع({name}.{expr})" if expr.split("(")[0] == fn["name"] else \
-                f"استورد {name}\nاطبع({expr})"
+            source = f"استورد {name}\nprint({name}.{expr})" if expr.split("(")[0] == fn["name"] else \
+                f"استورد {name}\nprint({expr})"
             lines.append(example_block(source))
         if (name, fn["name"]) in MODULE_EXAMPLES:
             lines.append(example_block(MODULE_EXAMPLES[(name, fn["name"])]))
     for const in info.get("constants", []):
-        lines += [f"## `{const['name']}` (ثابت)", "", f"النوع: `{const.get('type')}`. " + " ".join(const.get("doc", [])), ""]
+        lines += [f"## `{const['name']}` (const)", "", f"النوع: `{const.get('type')}`. " + " ".join(const.get("doc", [])), ""]
         if (name, const["name"]) in MODULE_EXAMPLES:
             lines.append(example_block(MODULE_EXAMPLES[(name, const["name"])]))
     for struct in info.get("structs", []):
         fields = "، ".join(f"`{f['name']} {f['type']}`" for f in struct.get("fields", []))
-        lines += [f"## `{struct['name']}` (هيكل)", "", fields, ""] + list(struct.get("doc", [])) + [""]
+        lines += [f"## `{struct['name']}` (struct)", "", fields, ""] + list(struct.get("doc", [])) + [""]
         if (name, struct["name"]) in MODULE_EXAMPLES:
             lines.append(example_block(MODULE_EXAMPLES[(name, struct["name"])]))
     return "\n".join(lines).rstrip() + "\n"
@@ -480,7 +480,7 @@ def scan_stdlib():
                 continue
             if not isinstance(node, ASTNode):
                 continue
-            if isinstance(node, FuncCallNode) and node.name == "خطا_قاتل" and node.args:
+            if isinstance(node, FuncCallNode) and node.name == "panic" and node.args:
                 text = fatal_template(node.args[0])
                 if text:
                     found.append((text, "تشغيل", 3, f"stdlib/{name}", None, None))
@@ -496,7 +496,7 @@ def reference_outputs():
         for f in sorted(files):
             if f.endswith(".out"):
                 with open(os.path.join(root, f), encoding="utf-8") as fh:
-                    texts.append((os.path.relpath(os.path.join(root, f[:-4] + ".م"), ROOT), fh.read()))
+                    texts.append((os.path.relpath(os.path.join(root, f[:-4] + ".meem"), ROOT), fh.read()))
     return texts
 
 
@@ -541,9 +541,9 @@ def catalog_page(entries):
     lines = ["# فهرس رسائل الأخطاء والتحذيرات", "",
              "**مولَّد** من مصادر المجمّع والمكتبة القياسية بـ`scripts/gen_handbook.py` (كل نداء يبلّغ رسالة ثابتة النص؛ `…`",
              "موضع جزء متغير). لا يُحرَّر باليد.", "",
-             "- **المعرّف** ثابت (منذ 0.8.0): يطبعه المجمّع في وسم الرسالة (`[خطأ دلالي E0123]`) وفي `--check --json`",
+             "- **defined** const (mndh 0.8.0): ytbah almjma in tag alrsala (`[error semantic E0123]`) wfy `--check --json`",
              "  (الحقل `id`)، وسجلّه الواحد `message_ids.py`. لا يتغير بتحسين نص الرسالة، ولا يُعاد استعمال معرّف رسالة حُذفت.",
-             "  رسالة يكتبها البرنامج نفسه (`خطا_قاتل` في شيفرتك) بلا معرّف.",
+             "  message yktbha program nfsh (`panic` in shyfrtk) no defined.",
              "- **رمز الخروج:** 2 لأخطاء الترجمة (لا يُنفَّذ شيء)، 3 لأخطاء التشغيل، 1 لسطر الأوامر، 0 للتحذير (يصير 2 مع",
              "  `--strict` إلا الاستشاري). ([cli.md](../../cli.md))",
              "- **ما في قسم «تحذير» ورمز خروجه 2** تحذير صار **خطأ ترجمة** بسياسة التحذيرات (منذ 0.17.0،",
@@ -553,7 +553,7 @@ def catalog_page(entries):
              "  بسببها وإصلاحها مشغَّلين في [common.md](common.md).",
              "- رسائل `توليد الكود` غير رمز خارجي مفقود شبكة أمان: لا يبلغها برنامج يمرّ من الفحص الدلالي.", ""]
     lines += ["## أكثر الرسائل ظهوراً، بمثال", "",
-              "عُدّت في مخرجات البرامج المرجعية. ما ليس منها في [common.md](common.md) (هناك بسببه وإصلاحه):", ""]
+              "adt in mkhrjat albramj refcount. what not mnha in [common.md](common.md) (hnak bsbbh wislahh):", ""]
     for title, source, *want in CATALOG_EXAMPLES:
         block = example_block(source)
         if want and want[0] not in block:
@@ -583,10 +583,10 @@ def lexicon_page():
              f"- امتداد الملفات: `{d['file_extension']}`. التعليق: `{d['comment']}` إلى آخر السطر.",
              f"- الكتل بالمسافة البادئة بعد `:`، لا بأقواس: المستوى {d['indent']['unit']} مسافات، والجدولة تُعدّ "
              f"{d['indent']['tab_width']}.",
-             f"- النص بين `\"` و`\"`، والرمز (حرف واحد) بين `'` و`'`. الصيغ داخل النص والرمز: `\\n` `\\r` `\\t` `\\\\` `\\'` `\\\"`"
+             f"- text byn `\"` and`\"`, walrmz (letter one) byn `'` و`'`. forms inside text walrmz: `\\n` `\\r` `\\t` `\\\\` `\\'` `\\\"`"
              " `\\0` (`lexer._ESCAPES`)، و`\\xHH` برقمين ست عشريين و`\\uHHHH` بأربعة: الحرف بنقطة ترميزه (`\\x41` هو `A`،"
              " و`\\u0628` هو `ب`) (منذ 0.8.0). صيغة رقمية ناقصة خطأ لفظي، وأي صيغة أخرى تبقى كما كُتبت.",
-             "- الاسم تتابع أحرف (ومنها الأرقام و`_` والكشيدة) ينتهي عند مسافة أو أحد هذه: "
+             "- name ttaba ahrf (wmnha alarqam and`_` walkshyda) ynthy at space aw ahd hdhh: "
              + " ".join(f"`{c}`" for c in d["identifier_stop_chars"]) + "." if d.get("identifier_stop_chars") else "", "",
              "## الكلمات المفتاحية", "",
              "«سياقية» تبقى اسماً عادياً خارج صيغتها؛ وغيرها محجوز.", "",
@@ -618,7 +618,7 @@ def options_page():
                           cwd=PROJECT, env=dict(os.environ, PYTHONPATH=PROJECT), timeout=60)
     info = json.loads(proc.stdout.decode("utf-8"))
     lines = ["# خيارات سطر الأوامر", "",
-             "**مولَّدة** من `meem --list-options --json` (العقد " + str(info.get("contract")) + ")؛ الشرح في",
+             "**مولَّدة** من `meem --list-options --json` (العقد " + str(info.get("contract")) + "); alshrh in",
              "[../../cli.md](../../cli.md) و[../../tools-contract.md](../../tools-contract.md).", "",
              "| الخيار | القيمة | النطاق | منذ | الوصف |", "|---|---|---|---|---|"]
     for o in info["options"]:
@@ -636,14 +636,14 @@ def manifest(pages):
         with open(os.path.join(HANDBOOK, page), encoding="utf-8") as f:
             text = f.read()
         title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), page)
-        topic = page.split("/")[0] if "/" in page else "عام"
+        topic = page.split("/")[0] if "/" in page else "global"
         for index, (source, kind, expected) in enumerate(PAIR.findall(text), 1):
             items.append(_entry(f"docs/handbook/{page}#{index}", title, topic, source, ()))
     examples = os.path.join(ROOT, "examples")
     for root, dirs, files in os.walk(examples):
         dirs.sort()
         for f in sorted(files):
-            if f.endswith(".م"):
+            if f.endswith(".meem"):
                 path = os.path.join(root, f)
                 with open(path, encoding="utf-8") as fh:
                     source = fh.read()
@@ -652,8 +652,8 @@ def manifest(pages):
 
 
 def _tags(source):
-    words = ("خاتمه", "ساحة", "حرر", "خطر", "خارجي", "هيكل_سي", "هيكل", "داله", "استورد", "لكل", "طالما", "قاموس",
-             "مؤشر", "شريحة", "بلا_افتراضي")
+    words = ("closure", "arena", "free", "danger", "extern", "cstruct", "struct", "func", "import", "for", "while", "map",
+             "pointer", "slice", "no_default")
     return [w for w in words if w in source]
 
 
@@ -672,7 +672,7 @@ def generated():
     pages = {"stdlib/builtins.md": builtins_page(catalog), "errors/catalog.md": catalog_page(catalog),
              "tools/options.md": options_page(), "language/01-lexicon.md": lexicon_page()}
     for name in sorted(os.listdir(os.path.join(ROOT, "stdlib"))):
-        if name.endswith(".م"):
+        if name.endswith(".meem"):
             pages[f"stdlib/{name[:-2]}.md"] = module_page(name[:-2])
     return pages
 
@@ -713,7 +713,7 @@ def refresh_ids(path):
 
     def refresh(m):
         source, kind, body = m.group(1), m.group(2), m.group(3)
-        if kind != "خطأ":
+        if kind != "error":
             return m.group(0)
         out, err, code = run(source.rstrip("\n"))
         new = error_body(code, out, err)

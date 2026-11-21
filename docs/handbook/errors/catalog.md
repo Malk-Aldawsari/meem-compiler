@@ -3,9 +3,9 @@
 **مولَّد** من مصادر المجمّع والمكتبة القياسية بـ`scripts/gen_handbook.py` (كل نداء يبلّغ رسالة ثابتة النص؛ `…`
 موضع جزء متغير). لا يُحرَّر باليد.
 
-- **المعرّف** ثابت (منذ 0.8.0): يطبعه المجمّع في وسم الرسالة (`[error semantic E0123]`) وفي `--check --json`
+- **defined** const (mndh 0.8.0): ytbah almjma in tag alrsala (`[error semantic E0123]`) wfy `--check --json`
   (الحقل `id`)، وسجلّه الواحد `message_ids.py`. لا يتغير بتحسين نص الرسالة، ولا يُعاد استعمال معرّف رسالة حُذفت.
-  رسالة يكتبها البرنامج نفسه (`panic` في شيفرتك) بلا معرّف.
+  message yktbha program nfsh (`panic` in shyfrtk) no defined.
 - **رمز الخروج:** 2 لأخطاء الترجمة (لا يُنفَّذ شيء)، 3 لأخطاء التشغيل، 1 لسطر الأوامر، 0 للتحذير (يصير 2 مع
   `--strict` إلا الاستشاري). ([cli.md](../../cli.md))
 - **ما في قسم «تحذير» ورمز خروجه 2** تحذير صار **خطأ ترجمة** بسياسة التحذيرات (منذ 0.17.0،
@@ -17,7 +17,7 @@
 
 ## أكثر الرسائل ظهوراً، بمثال
 
-عُدّت في مخرجات البرامج المرجعية. ما ليس منها في [common.md](common.md) (هناك بسببه وإصلاحه):
+adt in mkhrjat albramj refcount. what not mnha in [common.md](common.md) (hnak bsbbh wislahh):
 
 ### وسيط مدمجة من نوع آخر
 
@@ -30,9 +30,9 @@ print(len(5))
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0193] سطر 1:6 - دالة 'طول' تعمل فقط مع القوائم والمصفوفات والقواميس والنصوص لكن وُجد النوع 'عدد64'
-   1 | اطبع(طول(5))
-     |      ^
+[semantic error E0193] line 1:7 - 'len' only works with lists, arrays, maps and strings but the type 'i64' was found
+   1 | print(len(5))
+     |       ^
 ```
 
 ### وسيط دالة من نوع آخر
@@ -48,9 +48,9 @@ print(twice("اثنان"))
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0179] سطر 3:10 - الوسيط للمعامل 'س' في الدالة 'ضعف' يجب أن يكون من النوع 'عدد64' لكن مُرّر 'نص'
-   3 | اطبع(ضعف("اثنان"))
-     |          ^
+[semantic error E0179] line 3:13 - the argument for the parameter 'x' in the function 'twice' must be of type 'i64' but 'str' was passed
+   3 | print(twice("اثنان"))
+     |             ^
 ```
 
 ### هيكل غير معرَّف
@@ -64,10 +64,10 @@ n = point(1, 2)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0125] سطر 1:5 - الدالة أو الهيكل 'نقطه' غير معرّف
-   1 | ن = نقطه(1, 2)
-     |     ^~~~
-  تلميح: عرّف الدالة بـ 'داله' قبل استدعائها (يجب أن يظهر تعريفها في الملف قبل أول استدعاء).
+[semantic error E0125] line 1:5 - the function or struct 'point' is not defined
+   1 | n = point(1, 2)
+     |     ^~~~~
+  hint: did you mean 'print'?
 ```
 
 ### متوقع شيء ووُجد غيره (نحوي)
@@ -81,10 +81,10 @@ print(1 2)
 --- stdout ---
 --- stderr ---
 
-[خطأ نحوي E0035] سطر 1:8 - متوقع ')' لكن وُجد '2'
-   1 | اطبع(1 2)
-     |        ^
-  تلميح: هل نسيت إغلاق قوس استدعاء 'اطبع' أو الفاصلة ',' بين الوسائط؟
+[syntax error E0035] line 1:9 - expected ')' but found '2'
+   1 | print(1 2)
+     |         ^
+  hint: did you forget to close the call bracket of 'print', or a comma ',' between the arguments?
 ```
 
 ### عملية لا تدعمها الأنواع
@@ -98,10 +98,10 @@ print(true * 2)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0130] سطر 1:11 - العملية '*' غير مدعومة للأنواع 'منطقي' و 'عدد64'
-   1 | اطبع(صواب * 2)
-     |           ^
-  تلميح: القيم المنطقية لا تدخل في العمليات الحسابية.
+[semantic error E0130] line 1:12 - the operation '*' is not supported for the types 'bool' and 'i64'
+   1 | print(true * 2)
+     |            ^
+  hint: boolean values do not take part in arithmetic.
 ```
 
 ### خطأ لم يُعالَج في المستوى الأعلى
@@ -114,9 +114,9 @@ n = try parse("ليس عدداً", i64)
 رمز الخروج: 3
 --- stdout ---
 --- stderr ---
-[خطأ تشغيل E0353] سطر 1:5 - خطأ لم يُعالَج: صيغة_خاطئة: «ليس عدداً» ليس عدداً
-  نشأ في: سطر 1
-  ن = جرّب حلل("ليس عدداً", عدد64)
+[runtime error E0353] line 1:5 - unhandled error: InvalidFormat: «ليس عدداً' is not a number
+  raised in: line 1
+  n = try parse("ليس عدداً", i64)
 ```
 
 ### وضع بلا_افتراضي
@@ -131,10 +131,10 @@ q = [1, 2]
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0258] سطر 2:5 - قيمة حرفية تحجز من الافتراضي: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)
-   2 | ق = [1, 2]
+[semantic error E0258] line 2:5 - a literal value that allocates from the default allocator: the unit is in no_default mode (nothing allocates from the default allocator)
+   2 | q = [1, 2]
      |     ^
-  تلميح: اكتبها قائمة_من([...], م) بمخصص صريح، فتُبنى فيه مباشرة.
+  hint: write it as list_of([...], a) with an explicit allocator, so it is built there directly.
 ```
 
 ### مفتاح غائب (تشغيل)
@@ -148,8 +148,8 @@ print(q["ب"])
 رمز الخروج: 3
 --- stdout ---
 --- stderr ---
-[خطأ تشغيل E0337] سطر 2:7 - المفتاح 'ب' غير موجود في القاموس
-  اطبع(ق["ب"])
+[runtime error E0337] line 2:8 - the key 'ب' is not in the map
+  print(q["ب"])
 ```
 
 ### وسيط مدمجة يجب أن يكون نصاً
@@ -163,9 +163,9 @@ print(upper(5))
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0177] سطر 1:17 - الوسيط رقم 1 لـ 'حروف_كبيرة' يجب أن يكون نصاً لكن وُجد النوع 'عدد64'
-   1 | اطبع(حروف_كبيرة(5))
-     |                 ^
+[semantic error E0177] line 1:13 - argument number 1 to 'upper' must be a str but the type 'i64' was found
+   1 | print(upper(5))
+     |             ^
 ```
 
 ### اسم خاص بوحدة
@@ -180,9 +180,10 @@ print(math.root_c(4.0))
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0080] مثال.م:2:14 - 'جذر_c' خاص بالوحدة 'رياضيات' (معرَّف فيها بـ 'خاص')
-   2 | اطبع(رياضيات.جذر_c(4.0))
-     |              ^~~~~
+[semantic error E0168] example.meem:2:12 - the module 'math' does not hold 'root_c'
+   2 | print(math.root_c(4.0))
+     |            ^~~~~~
+  hint: what it holds: sqrt, pow, abs, abs_int, floor, ceil, round, trunc, round_to, min, max, min_int, max_int, sin, cos, tan, asin, acos, atan, atan2, to_radians, to_degrees, log, log10, log2, exp, gcd, lcm, is_nan, is_inf, format_float, format_int, pi, e
 ```
 
 ### حقل بلا نوع (صيغة مُزالة)
@@ -200,10 +201,10 @@ print(n.y)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0391] سطر 2:5 - الحقل 'س' في الهيكل 'نقطة' بلا نوع
-   2 |     س
+[semantic error E0391] line 2:5 - the field 'x' in the struct 'point' has no type
+   2 |     x
      |     ^
-  تلميح: اكتب نوع الحقل، مثل: س عدد64 (أو شغّل --fix فيكتبها عنك)
+  hint: write the field's type, like: x i64 (or run --fix and it writes them for you)
 ```
 
 ### تعبير بلا عمل (خطأ)
@@ -219,10 +220,10 @@ print(x)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0274] سطر 2:3 - هذا التعبير لا يؤدي أي عمل كجملة مستقلة
-   2 | س + 1
+[semantic error E0274] line 2:3 - this expression does no work as a statement of its own
+   2 | x + 1
      |   ^
-  تلميح: استخدم اطبع(...) لعرض القيمة، أو أسندها إلى متغير.
+  hint: use print(...) to show the value, or assign it to a variable.
 ```
 
 ### نوع غير مسموح في توقيع خارجي
@@ -236,10 +237,10 @@ extern "c" func length_c(n list[i64]) i64 as "strlen"
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0155] سطر 1:24 - النوع 'قائمة[عدد64]' في المعامل 'ن' للدالة الخارجية 'طول_c': لا يُمرَّر إلى C
-   1 | خارجي "c" داله طول_c(ن قائمة[عدد64]) عدد64 باسم "strlen"
-     |                        ^~~~~~~~~~~~
-  تلميح: أنواع تواقيع الدوال الخارجية: منطقي، رمز، نص، نص؟، نص_مملوك، مؤشر_خام، نص_سي، فراغ، عدد8، عدد16، عدد32، عدد64، طبيعي8، طبيعي16، طبيعي32، طبيعي64، كسر32، كسر64، بايت، ومؤشر[نوع C] (هيكل_سي، عدد32...)
+[semantic error E0155] line 1:28 - the type 'list[i64]' in the parameter 'n' of the extern function 'length_c': is not passed to C
+   1 | extern "c" func length_c(n list[i64]) i64 as "strlen"
+     |                            ^~~~~~~~~
+  hint: the types of an extern function's signature: bool, char, str, str?, owned_str, raw_pointer, c_str, void, i8, i16, i32, i64, u8, u16, u32, u64, f32, f64, byte, and pointer[a C type] (cstruct, i32...)
 ```
 
 ### تعريف يحجب اسماً مستورداً (خطأ)
@@ -257,17 +258,17 @@ print(sqrt(4.0))
 4.0
 --- stderr ---
 
-[تحذير دلالي E0271] مثال.م:2:1 - تعريف الدالة 'جذر' هنا يحجب 'جذر' المستورد من 'رياضيات'
-   2 | داله جذر(س كسر64) كسر64:
+[semantic warning E0271] example.meem:2:1 - defining the function 'sqrt' here shadows 'sqrt' imported from 'math'
+   2 | func sqrt(x f64) f64:
      | ^
-  تلميح: داخل هذا الملف 'جذر' هو تعريفك؛ المستورد يبقى متاحاً بالاسم المؤهَّل رياضيات.جذر
+  hint: inside this file 'sqrt' is your definition; the imported one stays available under the qualified name math.sqrt
 ```
 
 ### حقل هيكل_سي بلا تخطيط C
 
 ```ميم
-cstruct nafdha:
-    address str
+هيكل_سي نافذة:
+    عنوان نص
 ```
 
 ```خطأ
@@ -275,10 +276,10 @@ cstruct nafdha:
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0108] سطر 2:11 - الحقل 'عنوان' في هيكل_سي 'نافذة' من النوع 'نص': لا تخطيط له في C
-   2 |     عنوان نص
-     |           ^~
-  تلميح: حقول هيكل_سي أنواع C: عدد8..عدد32 وطبيعي8..طبيعي64 وعدد (int64_t) وكسر وكسر32، ومؤشر[...] ومؤشر_خام ونص_سي، ومصفوفة منها، وهيكل_سي آخر. النص والقائمة والقاموس والمنطقي لا تُوضع فيه.
+[syntax error E0027] line 1:9 - an unexpected token 'نافذة' after the end of the statement
+   1 | هيكل_سي نافذة:
+     |         ^~~~~
+  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.
 ```
 
 ### كسر خارج مدى العدد (تشغيل)
@@ -295,10 +296,10 @@ print(math.trunc(x))
 رمز الخروج: 3
 --- stdout ---
 --- stderr ---
-[خطأ تشغيل E0370] <stdlib>/رياضيات.م:86:19 - لا يمكن تحويل الكسر 9.999999999999998e+299 إلى عدد: خارج مدى الأعداد الصحيحة أو ليس عدداً
-      ارجع _بتر_كسر(س)
-  موضع الاستدعاء في برنامجك: مثال.م:5:14
-  اطبع(رياضيات.بتر(س))
+[runtime error E0370] <stdlib>/math.meem:88:25 - cannot convert the fraction 9.999999999999998e+299 to an integer: outside the integer range, or not a number
+      return _trunc_float(x)
+  the call's place in your program: example.meem:5:12
+  print(math.trunc(x))
 ```
 
 ### نص قيمته لاشيء (تشغيل)
@@ -313,8 +314,8 @@ print(len(n))
 رمز الخروج: 3
 --- stdout ---
 --- stderr ---
-[خطأ تشغيل E0369] سطر 3:10 - لا يمكن استخدام نص قيمته لاشيء هنا (هل حُرّر بـ حرر؟)
-  اطبع(طول(ن))
+[runtime error E0369] line 3:11 - a str whose value is nil cannot be used here (was it freed with free?)
+  print(len(n))
 ```
 
 ### تجاوز حدود 64 بت (تشغيل)
@@ -328,8 +329,8 @@ print(x + 1)
 رمز الخروج: 3
 --- stdout ---
 --- stderr ---
-[خطأ تشغيل E0341] سطر 2:8 - تجاوز النوع 'عدد64' في العملية '+'
-  اطبع(س + 1)
+[runtime error E0341] line 2:9 - the type 'i64' overflowed in the operation '+'
+  print(x + 1)
 ```
 
 ### قيمة حقل من نوع آخر
@@ -346,9 +347,9 @@ sh = person("سارة", "ثلاثون")
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0202] سطر 4:17 - قيمة الحقل 'عمر' من النوع 'نص' لكن الحقل في الهيكل 'شخص' من النوع 'عدد64'
-   4 | ش = شخص("سارة", "ثلاثون")
-     |                 ^
+[semantic error E0202] line 4:21 - the value of the field 'age' is of type 'str' but the field in the struct 'person' is of type 'i64'
+   4 | sh = person("سارة", "ثلاثون")
+     |                     ^
 ```
 
 ### حقل غير موجود
@@ -365,10 +366,10 @@ print(n.z)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0162] سطر 4:8 - الهيكل 'نقطة' لا يملك حقلاً باسم 'ع'
-   4 | اطبع(ن.ع)
-     |        ^
-  تلميح: الحقول المتاحة: س
+[semantic error E0162] line 4:9 - the struct 'point' has no field named 'z'
+   4 | print(n.z)
+     |         ^
+  hint: the available fields: x
 ```
 
 ### نوع القيمة المرجعة
@@ -384,10 +385,10 @@ print(half(4))
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0246] سطر 2:10 - نوع القيمة المرجعة 'نص' لا يطابق نوع الإرجاع المعلن 'عدد64' للدالة 'نصف'
-   2 |     ارجع "نصف"
-     |          ^
-  تلميح: النصوص لا تتحول إلى أعداد تلقائياً.
+[semantic error E0246] line 2:12 - the returned value's type 'str' does not match the declared return type 'i64' of the function 'half'
+   2 |     return "نصف"
+     |            ^
+  hint: strings are not turned into numbers on their own.
 ```
 
 ### قيمة لا تُطبع
@@ -403,10 +404,10 @@ print("الناتج: ", sjl())
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0173] سطر 3:18 - الوسيط رقم 2 لـ 'اطبع' لا يمكن طباعته: الدالة 'سجّل' من نوع 'فراغ' ولا تُرجع قيمة
-   3 | اطبع("الناتج: ", سجّل())
-     |                  ^~~~
-  تلميح: استدعِها في سطر مستقل قبل هذا السطر، أو غيّر نوع إرجاعها إذا أردت طباعة نتيجتها.
+[semantic error E0173] line 3:19 - argument number 2 to 'print' cannot be printed: the function 'sjl' is of type 'void' and returns no value
+   3 | print("الناتج: ", sjl())
+     |                   ^~~
+  hint: call it on a line of its own before this line, or change its return type if you want to print its result.
 ```
 
 ### تعديل ثابت
@@ -421,10 +422,10 @@ limit = 20
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0225] سطر 2:1 - لا يمكن تعديل قيمة الثابت 'حد'
-   2 | حد = 20
-     | ^~
-  تلميح: الثوابت لا تتغير بعد تعريفها؛ استخدم متغيراً عادياً إذا أردت تعديل القيمة.
+[semantic error E0225] line 2:1 - the value of the constant 'limit' cannot be changed
+   2 | limit = 20
+     | ^~~~~
+  hint: constants do not change after they are defined; use an ordinary variable if you want to change the value.
 ```
 
 ### مخصص من نوع آخر
@@ -438,10 +439,10 @@ m = new(1, 5)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0256] سطر 1:13 - الوسيط الثاني لـ 'جديد' مخصص (من النوع 'مخصص') لا 'عدد64'
-   1 | م = جديد(1, 5)
-     |             ^
-  تلميح: المخصصات: النظام، الافتراضي، ساحة(الاصل)، كاشف(الاصل)، مخزن_ثابت(شريحة).
+[semantic error E0256] line 1:12 - the second argument to 'new' is an allocator (of type 'allocator'), not 'i64'
+   1 | m = new(1, 5)
+     |            ^
+  hint: the allocators: system, default, arena(parent), tracker(parent), fixed_buffer(slice).
 ```
 
 ### فك مؤشر قيمته لاشيء (تشغيل)
@@ -455,8 +456,8 @@ print(deref(m))
 رمز الخروج: 3
 --- stdout ---
 --- stderr ---
-[خطأ تشغيل E0368] سطر 2:6 - فك مؤشر قيمته لاشيء (تحقق منه أولاً: المؤشر != لاشيء)
-  اطبع(محتوى(م))
+[runtime error E0368] line 2:7 - dereferencing a pointer whose value is nil (check it first: pointer != nil)
+  print(deref(m))
 ```
 
 ### جملة غير بسيطة بعد خاتمه
@@ -471,10 +472,10 @@ closure if true:
 --- stdout ---
 --- stderr ---
 
-[خطأ نحوي E0022] سطر 1:1 - بعد 'خاتمه' جملة بسيطة واحدة: استدعاء دالة أو إسناد
-   1 | خاتمه اذا صواب:
-     | ^~~~~
-  تلميح: الصيغة:  خاتمه حرر(م)   أو   خاتمه س = 0   أو   خاتمه ف() والا خ:  أو   خاتمه ف() والا _   أو   خاتمه جرّب ف()
+[syntax error E0022] line 1:1 - after 'closure' comes one simple statement: a function call or an assignment
+   1 | closure if true:
+     | ^~~~~~~
+  hint: the form is:  closure free(p)   or   closure x = 0   or   closure f() iferr e:   or   closure f() iferr _   or   closure try f()
 ```
 
 ### تعديل متغير عام في دالة
@@ -492,10 +493,10 @@ inc()
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0084] سطر 4:5 - 'س' متغير عام، ولا يمكن تعديله داخل الدالة 'زد' دون التصريح بذلك
-   4 |     س += 1
+[semantic error E0084] line 4:5 - 'x' is a global variable and cannot be changed inside the function 'inc' without declaring that
+   4 |     x += 1
      |     ^
-  تلميح: أضف السطر «عام س» في بداية الدالة لتعديل المتغير العام، أو اختر اسماً آخر إن أردت متغيراً محلياً.
+  hint: add the line "global x" at the start of the function to change the global variable, or pick another name if you want a local one.
 ```
 
 ### نوع غير معروف
@@ -509,10 +510,10 @@ x Numeric = 1
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0249] سطر 1:3 - نوع غير معروف 'عددي'
-   1 | س عددي = 1
-     |   ^~~~
-  تلميح: هل تقصد 'عدد8'؟
+[semantic error E0249] line 1:3 - unknown type 'Numeric'
+   1 | x Numeric = 1
+     |   ^~~~~~~
+  hint: the available types: i64, f64 (and the other widths), str, char, bool, map, list, array, or the name of a defined struct.
 ```
 
 ### صيغة نوع غير صحيحة
@@ -526,10 +527,10 @@ q list[i64, str] = []
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0195] سطر 1:3 - صيغة النوع 'قائمة[عدد64, نص]' غير صحيحة
-   1 | ق قائمة[عدد64, نص] = []
-     |   ^~~~~
-  تلميح: الصيغة: قائمة[نوع_العناصر]
+[semantic error E0195] line 1:3 - the form of the type 'list[i64, str]' is not correct
+   1 | q list[i64, str] = []
+     |   ^~~~
+  hint: the form is: list[item_type]
 ```
 
 ### حقل إلزامي متروك
@@ -546,10 +547,10 @@ n = point(x = 1)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0110] سطر 4:5 - الحقل 'ص' من الهيكل 'نقطة' بلا قيمة افتراضية ويجب تمرير قيمته
-   4 | ن = نقطة(س = 1)
-     |     ^~~~
-  تلميح: مرّر قيمته بالترتيب أو بالاسم (نقطة(ص = ...))، أو أعطه قيمة افتراضية في التعريف: ص عدد64 = ...
+[semantic error E0110] line 4:5 - the field 'y' of the struct 'point' has no default value and its value must be passed
+   4 | n = point(x = 1)
+     |     ^~~~~
+  hint: pass its value in order or by name (point(y = ...)), or give it a default value in the definition: y i64 = ...
 ```
 
 ### قيم مسمّاة لغير هيكل
@@ -565,10 +566,10 @@ print(add(a = 1, b = 2))
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0135] سطر 3:10 - القيم المسمّاة (اسم = قيمة) لإنشاء الهياكل فقط، و 'جمع' ليس هيكلاً
-   3 | اطبع(جمع(ا = 1, ب = 2))
-     |          ^
-  تلميح: مرّر الوسائط بالترتيب، أو استخدم '==' إن قصدت المقارنة.
+[semantic error E0135] line 3:11 - named values (name = value) are only for building structs, and 'add' is not a struct
+   3 | print(add(a = 1, b = 2))
+     |           ^
+  hint: pass the arguments in order, or use '==' if you meant a comparison.
 ```
 
 ### نتيجة جديد مهملة (خطأ)
@@ -583,10 +584,10 @@ print("تم")
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0272] سطر 1:1 - نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر
-   1 | جديد(5)
-     | ^~~~
-  تلميح: أسند المؤشر إلى متغير: م = جديد(...)
+[semantic error E0272] line 1:1 - the result of 'new' is dropped: the slot cannot be reached or freed after this line
+   1 | new(5)
+     | ^~~
+  hint: assign the pointer to a variable: p = new(...)
 ```
 
 ### عملية بتات على غير عدد64
@@ -600,10 +601,10 @@ print(1.5 & 1)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0198] سطر 1:10 - عملية البتات '&' على الأعداد الصحيحة فقط لكن وُجد النوع 'كسر64'
-   1 | اطبع(1.5 & 1)
-     |          ^
-  تلميح: عمليات البتات على الأعداد الصحيحة (بالمتمم الثنائي).
+[semantic error E0198] line 1:11 - the bitwise operation '&' is only for integers but the type 'f64' was found
+   1 | print(1.5 & 1)
+     |           ^
+  hint: the bitwise operations are on integers (in two's complement).
 ```
 
 ### مدمجة تحجز بلا مخصص في بلا_افتراضي
@@ -618,10 +619,10 @@ n = str(5)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0258] سطر 2:5 - 'نص' بلا مخصص تحجز من الافتراضي (أو تحرر إليه): الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)
-   2 | ن = نص(5)
-     |     ^~
-  تلميح: مرّر المخصص آخر الوسائط: نص(..., م).
+[semantic error E0258] line 2:5 - 'str' with no allocator allocates from the default one (or frees to it): the unit is in no_default mode (nothing allocates from the default allocator)
+   2 | n = str(5)
+     |     ^~~
+  hint: pass the allocator last: str(..., a).
 ```
 
 ### نسخ على غير حاوية
@@ -635,10 +636,10 @@ print(copy(5))
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0063] سطر 1:10 - 'نسخ' تعمل مع القوائم والقواميس والهياكل والمصفوفات والنصوص لكن وُجد النوع 'عدد64'
-   1 | اطبع(نسخ(5))
-     |          ^
-  تلميح: القيم المفردة تُنسخ تلقائياً عند الإسناد.
+[semantic error E0063] line 1:12 - 'copy' works with lists, maps, structs, arrays and strings but the type 'i64' was found
+   1 | print(copy(5))
+     |            ^
+  hint: single values are copied on assignment on their own.
 ```
 
 ### الوحدة لا تحوي الاسم
@@ -653,10 +654,10 @@ print(math.jdhrr(4.0))
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0168] مثال.م:2:14 - الوحدة 'رياضيات' لا تحوي 'جذرر'
-   2 | اطبع(رياضيات.جذرر(4.0))
-     |              ^~~~
-  تلميح: هل تقصد 'جذر'؟
+[semantic error E0168] example.meem:2:12 - the module 'math' does not hold 'jdhrr'
+   2 | print(math.jdhrr(4.0))
+     |            ^~~~~
+  hint: what it holds: sqrt, pow, abs, abs_int, floor, ceil, round, trunc, round_to, min, max, min_int, max_int, sin, cos, tan, asin, acos, atan, atan2, to_radians, to_degrees, log, log10, log2, exp, gcd, lcm, is_nan, is_inf, format_float, format_int, pi, e
 ```
 
 ### العامل .. ملغى
@@ -670,10 +671,10 @@ print("ا" .. "ب")
 --- stdout ---
 --- stderr ---
 
-[خطأ لفظي E0005] سطر 1:10 - العامل '..' أُلغي من اللغة: استخدم "+" بين نصين، أو الفاصلة داخل اطبع
-   1 | اطبع("ا" .. "ب")
-     |          ^~
-  تلميح: "العدد " + نص(5)   أو   اطبع("العدد ", 5)
+[lexical error E0005] line 1:11 - the '..' operator was removed from the language: use "+" between two strings, or a comma inside print
+   1 | print("ا" .. "ب")
+     |           ^~
+  hint: "the number " + str(5) or print("the number ", 5)
 ```
 
 ### نص غير مغلق
@@ -687,10 +688,10 @@ print("mrhba)
 --- stdout ---
 --- stderr ---
 
-[خطأ لفظي E0007] سطر 1:6 - علامة تنصيص مزدوجة غير مغلقة
-   1 | اطبع("مرحبا)
-     |      ^~~~~~~
-  تلميح: أضف " في نهاية النص.
+[lexical error E0007] line 1:7 - an unclosed double quote
+   1 | print("mrhba)
+     |       ^~~~~~~
+  hint: add a " at the end of the text.
 ```
 
 ### تعبير غير مكتمل
@@ -705,10 +706,10 @@ print(x)
 --- stdout ---
 --- stderr ---
 
-[خطأ نحوي E0024] سطر 1:8 - تعبير غير مكتمل: متوقع قيمة لكن وُجد نهاية السطر
-   1 | س = 1 +
+[syntax error E0024] line 1:8 - an incomplete expression: expected a value but found the end of the line
+   1 | x = 1 +
      |        ^
-  تلميح: أكمل التعبير بقيمة أو متغير (مثلاً بعد '=' أو '+').
+  hint: complete the expression with a value or a variable (after '=' or '+', say).
 ```
 
 ### وحدة في موضع قيمة
@@ -724,10 +725,10 @@ print(x)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0090] مثال.م:2:5 - 'رياضيات' وحدة مستوردة وليست قيمة
-   2 | س = رياضيات
-     |     ^~~~~~~
-  تلميح: اكتب ما تريده منها بعد النقطة: رياضيات.اسم   أو   رياضيات.دالة(...)
+[semantic error E0090] example.meem:2:5 - 'math' is an imported module, not a value
+   2 | x = math
+     |     ^~~~
+  hint: write what you want from it after the dot: math.name or math.function(...)
 ```
 
 ### نوع بلا أنواع عناصر يأخذها
@@ -741,10 +742,10 @@ x i64[str] = 1
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0156] سطر 1:3 - النوع 'عدد64' لا يأخذ أنواع عناصر بين قوسين
-   1 | س عدد64[نص] = 1
-     |   ^~~~~
-  تلميح: الأقواس للحاويات والمؤشرات فقط: قائمة[عدد64]   قاموس[نص, عدد64]   مصفوفة[عدد64, 3]   مؤشر[عدد64]
+[semantic error E0156] line 1:3 - the type 'i64' does not take item types in brackets
+   1 | x i64[str] = 1
+     |   ^~~
+  hint: the brackets are for containers and pointers only: list[i64] map[str, i64] array[i64, 3] pointer[i64]
 ```
 
 ### مقارنة غير مدعومة
@@ -761,19 +762,19 @@ print(color.red < color.green)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0146] سطر 4:15 - المقارنة '<' غير مدعومة للنوع 'لون'
-   4 | اطبع(لون.احمر < لون.اخضر)
-     |               ^
-  تلميح: أعلن 'يحقق قابل_للمقارنة' في تعريف النوع وعرّف  داله <(ا لون, ب لون) منطقي
+[semantic error E0146] line 4:17 - the comparison '<' is not supported for the type 'color'
+   4 | print(color.red < color.green)
+     |                 ^
+  hint: declare 'impl Comparable' in the type's definition and define  func <(a color, b color) bool
 ```
 
 ### هيكل معرّف مرتين
 
 ```ميم
-struct point:
-    x i64
-struct point:
-    y i64
+هيكل نقطة:
+    س عدد64
+هيكل نقطة:
+    ص عدد64
 ```
 
 ```خطأ
@@ -781,10 +782,17 @@ struct point:
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0165] سطر 3:1 - الهيكل 'نقطة' معرّف بالفعل (السطر 1)
+[syntax error E0027] line 1:6 - an unexpected token 'نقطة' after the end of the statement
+   1 | هيكل نقطة:
+     |      ^~~~
+  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.
+
+[syntax error E0027] line 3:6 - an unexpected token 'نقطة' after the end of the statement
    3 | هيكل نقطة:
-     | ^
-  تلميح: أسماء الهياكل فريدة في البرنامج كله ولو عُرّفت داخل دوال مختلفة؛ اختر اسماً آخر.
+     |      ^~~~
+  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.
+
+could not finish: 2 errors found.
 ```
 
 ### مقارنة نوعين مختلفين
@@ -798,9 +806,9 @@ print(1 == "1")
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0229] سطر 1:8 - لا يمكن مقارنة أنواع مختلفة 'عدد64' و 'نص'
-   1 | اطبع(1 == "1")
-     |        ^~
+[semantic error E0229] line 1:9 - cannot compare the different types 'i64' and 'str'
+   1 | print(1 == "1")
+     |         ^~
 ```
 
 ### عناصر من أنواع مختلفة
@@ -814,8 +822,8 @@ q = [1, "اثنان", 3]
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0187] سطر 1:5 - جميع عناصر القائمة يجب أن تكون من نفس النوع (متوقع 'عدد64' ووجد 'نص')
-   1 | ق = [1, "اثنان", 3]
+[semantic error E0187] line 1:5 - every item of the list must be of the same type (expected 'i64' and found 'str')
+   1 | q = [1, "اثنان", 3]
      |     ^
 ```
 
@@ -830,10 +838,10 @@ m array[i64, 3] = [1, 2]
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0143] سطر 1:22 - المصفوفة مصرّح بأن حجمها 3 لكن في القيمة عنصران
-   1 | م مصفوفة[عدد64, 3] = [1, 2]
-     |                      ^
-  تلميح: عدد العناصر بين القوسين يجب أن يساوي الحجم المكتوب في النوع.
+[semantic error E0143] line 1:19 - the array is declared with size 3 but the value holds 2 items
+   1 | m array[i64, 3] = [1, 2]
+     |                   ^
+  hint: how many items are in the brackets must equal the size written in the type.
 ```
 
 ### متغير الحلقة بنوع آخر
@@ -849,18 +857,18 @@ for z in range(0, 3):
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0232] سطر 2:5 - متغير الحلقة 'ع' معرّف سابقاً بالنوع 'نص' ولا يمكن أن يأخذ عناصر من النوع 'عدد64'
-   2 | لكل ع في مدى(0, 3):
+[semantic error E0232] line 2:5 - the loop variable 'z' was defined earlier with the type 'str' and cannot take items of type 'i64'
+   2 | for z in range(0, 3):
      |     ^
-  تلميح: اختر اسماً آخر لمتغير الحلقة.
+  hint: pick another name for the loop variable.
 ```
 
 ### هيكل يحوي نفسه
 
 ```ميم
-struct node:
-    value i64
-    next node
+هيكل عقدة:
+    قيمة عدد64
+    التالي عقدة
 ```
 
 ```خطأ
@@ -868,10 +876,10 @@ struct node:
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0166] سطر 3:12 - الهيكل 'عقدة' يحوي نفسه بالقيمة في الحقل 'التالي' (حجمه يصير لا نهائياً)
-   3 |     التالي عقدة
-     |            ^~~~
-  تلميح: للإشارة إلى هيكل من النوع نفسه استخدم مؤشر[عقدة]، ولعدة عناصر منه قائمة[عقدة].
+[syntax error E0027] line 1:6 - an unexpected token 'عقدة' after the end of the statement
+   1 | هيكل عقدة:
+     |      ^~~~
+  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.
 ```
 
 ### دمج على غير قائمة نصوص
@@ -885,10 +893,10 @@ print(join([1, 2], ","))
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0171] سطر 1:10 - الوسيط رقم 1 لـ 'دمج' يجب أن يكون قائمة نصوص لكن وُجد النوع 'قائمة[عدد64]'
-   1 | اطبع(دمج([1, 2], ","))
-     |          ^
-  تلميح: حوّل العناصر إلى نصوص أولاً بـ نص() وأضفها إلى قائمة نصوص.
+[semantic error E0171] line 1:12 - argument number 1 to 'join' must be a list of strings but the type 'list[i64]' was found
+   1 | print(join([1, 2], ","))
+     |            ^
+  hint: convert the items into strings first with str() and add them to a list of strings.
 ```
 
 ### اضف على غير قائمة
@@ -903,8 +911,8 @@ append(n, "س")
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0042] سطر 2:1 - 'اضف' تعمل مع القوائم فقط لكن 'ن' من النوع 'نص'
-   2 | اضف(ن, "س")
+[semantic error E0042] line 2:1 - 'append' only works with lists but 'n' is of type 'str'
+   2 | append(n, "س")
      | ^
 ```
 
@@ -920,10 +928,10 @@ for z in range(0, 10, 0):
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0192] سطر 1:21 - خطوة 'مدى' لا يمكن أن تكون صفراً
-   1 | لكل ع في مدى(0, 10, 0):
-     |                     ^
-  تلميح: استخدم خطوة موجبة للعدّ تصاعدياً أو سالبة للعدّ تنازلياً.
+[semantic error E0192] line 1:23 - the step of 'range' cannot be zero
+   1 | for z in range(0, 10, 0):
+     |                       ^
+  hint: use a positive step to count up, or a negative one to count down.
 ```
 
 ### أمر في موضع قيمة
@@ -937,10 +945,10 @@ x = print("ا")
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0068] سطر 1:5 - 'اطبع' أمر وليست دالة تُرجع قيمة
-   1 | س = اطبع("ا")
-     |     ^~~~
-  تلميح: استخدمها كجملة مستقلة فقط.
+[semantic error E0068] line 1:5 - 'print' is a command, not a function that returns a value
+   1 | x = print("ا")
+     |     ^~~~~
+  hint: use it as a statement of its own only.
 ```
 
 
@@ -948,559 +956,556 @@ x = print("ا")
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
-| `E0001` | '\u…' نصف زوج بديل (surrogate) لا حرف | 2 | `lexer.py (unescape)` | — |
-| `E0002` | الرمز '…' غير مدعوم | 2 | `lexer.py (tokenize)` | `tests/programs/errors/lexical_rmz_not_supported.meem` |
-| `E0003` | الرمز المفرد يجب أن يحتوي على حرف واحد فقط | 2 | `lexer.py (tokenize)` | — |
-| `E0004` | الصيغة '\…' تتطلب … ست عشرية بعدها | 2 | `lexer.py (unescape)` | `tests/programs/errors/lexical_form_numeric.meem` |
-| `E0005` | العامل '..' أُلغي من اللغة: استخدم "+" بين نصين، أو الفاصلة داخل اطبع | 2 | `lexer.py (tokenize)` | `tests/programs/errors/colon_cancelled.meem` |
-| `E0006` | المسافة البادئة (…) لا تطابق أي مستوى سابق | 2 | `lexer.py (tokenize)` | `tests/programs/errors/lexical_space_prefix.meem` |
-| `E0007` | علامة تنصيص مزدوجة غير مغلقة | 2 | `lexer.py (tokenize)` | `tests/programs/errors/lexical_text_not_closed.meem` |
-| `E0008` | علامة تنصيص مفردة غير مغلقة | 2 | `lexer.py (tokenize)` | — |
-| `E0384` | الملف … ليس بترميز UTF-8 (بايت غير صالح 0x… عند الموضع …) | 2 | `main.py (decode_source)` | `tests/programs/safety/encoding_not_valid.meem` |
-| `E0432` | '...' (عدد وسائط متغير) غير مدعوم: لا دوال متغيرة الوسائط في ميم ولا في تصريح «خارجي» | 2 | `lexer.py (tokenize)` | `tests/programs/errors/lexical_three_points.meem` |
-| `E0434` | القوس '…' فُتح في السطر … ولم يُغلق | 2 | `lexer.py (tokenize)` | `tests/programs/errors/bracket_not_closes.meem` |
-| `E0475` | الحرفية … '…' ناقصة أو فيها ما ليس من أرقامها | 2 | `lexer.py (tokenize)` | `tests/programs/errors/literal_hex_missing.meem` |
+| `—` | the bracket '…' was opened on line … and never closed | 2 | `lexer.py (tokenize)` | — |
+| `—` | the form '\…' needs … hex digits after it | 2 | `lexer.py (unescape)` | — |
+| `—` | '\u…' is half a surrogate pair, not a character | 2 | `lexer.py (unescape)` | — |
+| `—` | '...' (a variable number of arguments) is not supported: Meem has no variadic functions, and neither does an "extern" declaration | 2 | `lexer.py (tokenize)` | — |
+| `—` | the '..' operator was removed from the language: use "+" between two strings, or a comma inside print | 2 | `lexer.py (tokenize)` | — |
+| `—` | the character '…' is not supported | 2 | `lexer.py (tokenize)` | — |
+| `—` | an unclosed double quote | 2 | `lexer.py (tokenize)` | — |
+| `—` | an unclosed single quote | 2 | `lexer.py (tokenize)` | — |
+| `—` | a single-quoted character must hold exactly one character | 2 | `lexer.py (tokenize)` | — |
+| `—` | the … literal '…' is incomplete or holds something that is not one of its digits | 2 | `lexer.py (tokenize)` | — |
+| `—` | the indentation (…) does not match any earlier level | 2 | `lexer.py (tokenize)` | — |
+| `—` | the file … is not UTF-8 (an invalid byte 0x… at position …) | 2 | `main.py (decode_source)` | — |
 
 ## نحوي
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
-| `E0009` | 'اخطاء:' بحاجة إلى اسم خطأ واحد على الأقل في سطر تالٍ | 2 | `parser.py (_parse_statement)` | — |
-| `E0010` | 'والا' لا تتسلسل: عالج الخطأ مرة واحدة | 2 | `parser.py (parse_catch)` | — |
-| `E0011` | اسم خطأ واحد في كل سطر | 2 | `parser.py (_parse_statement)` | — |
-| `E0012` | التعبير أعقد مما يدعمه المجمّع (أكثر من … مستوى من الأقواس أو العمليات المتتالية) | 2 | `parser.py (too_complex)` | `tests/programs/safety/brackets_deeper_from_limit.meem` |
-| `E0013` | التعداد '…' بحاجة إلى عضو واحد على الأقل في سطر تالٍ | 2 | `parser.py (_parse_statement)` | — |
-| `E0014` | الدالة الخارجية تصريح بلا جسم: لا ':' بعدها | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/syntax_kharjy.meem` |
-| `E0015` | الدوال المتداخلة غير مدعومة: تعريف دالة داخل الدالة '…' | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/fn_inside_fn.meem` |
-| `E0016` | الطرف الأيسر من '=' لا يمكن الإسناد إليه | 2 | `parser.py (_parse_statement)` | — |
-| `E0017` | الطرف الأيسر من '…' لا يمكن التعديل عليه | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/syntax_builtin.meem` |
-| `E0018` | القيم المسمّاة (اسم = قيمة) لإنشاء الهياكل فقط، لا لاستدعاء مؤشر دالة | 2 | `parser.py (parse_primary)` | — |
-| `E0019` | انتهى السطر بشكل مفاجئ: متوقع … | 2 | `parser.py (consume)` | `tests/programs/errors/syntax_multi.meem` |
-| `E0020` | انتهى الملف قبل اكتمال التعبير: متوقع قيمة أو تعبير | 2 | `parser.py (parse_primary)` | — |
-| `E0021` | انتهى الملف قبل اكتمال الجملة: متوقع … | 2 | `parser.py (consume)` | — |
-| `E0022` | بعد 'خاتمه' جملة بسيطة واحدة: استدعاء دالة أو إسناد | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/khatmh_akhtaa.meem` |
-| `E0023` | تداخل الكتل أعمق مما يدعمه المجمّع (أكثر من … مستوى) | 2 | `parser.py (parse_block)` | `tests/programs/safety/blocks_deeper_from_limit.meem` |
-| `E0024` | تعبير غير مكتمل: متوقع قيمة لكن وُجد … | 2 | `parser.py (parse_primary)` | `tests/programs/errors/syntax_multi.meem` |
-| `E0025` | تعريف حقل غير صالح داخل الهيكل | 2 | `parser.py (parse_struct_field)` | — |
-| `E0026` | رمز غير صالح في هذا الموضع: … | 2 | `parser.py (parse_primary)` | — |
-| `E0027` | رمز غير متوقع … بعد نهاية الجملة | 2 | `parser.py (parse_statement)` | — |
-| `E0028` | عضو واحد في كل سطر: الاسم أو الاسم(حقل نوع) أو الاسم = قيمة | 2 | `parser.py (_parse_statement)` | — |
-| `E0029` | متوقع 'حاله' داخل كتلة 'حالات' لكن وُجد … | 2 | `parser.py (_parse_statement)` | — |
-| `E0030` | متوقع استدعاء أو إسناد بعد 'خاتمه' | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/khatmh_akhtaa.meem` |
-| `E0031` | متوقع اسم الدالة في C بين علامتي اقتباس بعد 'باسم' | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/syntax_kharjy3.meem` |
-| `E0032` | متوقع اسم وحدة أو مسار ملف بعد 'استورد' | 2 | `parser.py (_parse_statement)` | — |
-| `E0033` | متوقع تعبير بعد '…' | 2 | `parser.py (parse_unary)` | — |
-| `E0034` | متوقع قيمة بديلة أو «اسم:» بعد 'والا' | 2 | `parser.py (parse_catch)` | — |
-| `E0035` | متوقع … لكن وُجد … | 2 | `parser.py (consume)` | `tests/programs/errors/bracket_no_matches.meem` |
-| `E0036` | … بحاجة إلى جسم (كتلة) بعد النقطتين | 2 | `parser.py (_parse_block)` | — |
-| `E0385` | البرنامج أعقد مما يدعمه المجمّع (تداخل عميق جداً في التعابير أو الكتل) | 2 | `main.py (too_deep_error)` | — |
-| `E0386` | فاصلة زائدة في وسائط '…': لا توجد قيمة بعدها | 2 | `parser.py (extra_comma_error)` | `tests/programs/errors/syntax_comma_trailing.meem` |
-| `E0387` | فاصلة زائدة في وسائط '…': لا توجد قيمة قبلها | 2 | `parser.py (extra_comma_error)` | `tests/programs/errors/syntax_comma_trailing.meem` |
-| `E0433` | '…' كلمة محجوزة ولا تكون اسماً | 2 | `parser.py (check_name)` | `tests/programs/errors/word_reserved_name.meem` |
-| `E0442` | '؟' مرة واحدة: النوع الاختياري لا يكون اختيارياً مرة أخرى | 2 | `parser.py (parse_type)` | — |
-| `E0448` | 'بسبب' قبل 'مع': خطأ.اسم بسبب خ مع القيم | 2 | `parser.py (parse_error_context)` | `tests/programs/errors/context_akhtaa_order.meem` |
-| `E0474` | '…' اسم دالة مدمجة ولا يكون اسم متغير أو معامل | 2 | `parser.py (binding)` | `tests/programs/errors/name_builtin_as_param.meem` |
-| `E0479` | الهيكل المبهم بلا حقول لا يكون معبّأ | 2 | `parser.py (_parse_statement)` | — |
-| `E0483` | قيمة عضو التعداد '…' عدد صحيح حرفي | 2 | `parser.py (_parse_statement)` | — |
-| `E0484` | الصف حقلان فأكثر | 2 | `parser.py (parse_tuple_type)` | `tests/programs/errors/row_with_field_one.meem` |
-| `E0485` | الحقل '…' مكرر في الصف | 2 | `parser.py (parse_tuple_type)` | — |
-| `E0505` | متوقع ',' أو ']' بعد اسم معامل النوع | 2 | `parser.py (parse_type_params)` | `tests/programs/errors/generic_akhtaa.meem` |
-| `E0511` | هيكل_سي '…' لا يكون معمَّماً | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/hykl_c_generic.meem` |
-| `E0515` | الدالة الخارجية '…' لا تكون معمَّمة | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/kharjy_generic.meem` |
-| `E0525` | السمة '…' لها معامل نوع واحد | 2 | `parser.py (_parse_statement)` | — |
-| `E0526` | السمة '…' بحاجة إلى توقيع دالة في سطر تالٍ | 2 | `parser.py (_parse_statement)` | — |
-| `E0527` | أسطر السمة تواقيع دوال بلا جسم | 2 | `parser.py (_parse_statement)` | — |
-| `E0528` | توقيع واحد في كل سطر، بلا ':' ولا جسم | 2 | `parser.py (_parse_statement)` | — |
-| `E0529` | السمة '…' بلا تواقيع | 2 | `parser.py (_parse_statement)` | — |
-| `E0530` | هيكل_سي '…' لا يحقق سمات | 2 | `parser.py (_parse_statement)` | — |
+| `—` | an extra comma in the arguments of '…': there is no value after it | 2 | `parser.py (extra_comma_error)` | — |
+| `—` | an extra comma in the arguments of '…': there is no value before it | 2 | `parser.py (extra_comma_error)` | — |
+| `—` | the expression is deeper than the compiler supports (more than … levels of brackets or chained operations) | 2 | `parser.py (too_complex)` | — |
+| `—` | the file ended before the statement was complete: expected … | 2 | `parser.py (consume)` | — |
+| `—` | expected … but found … | 2 | `parser.py (consume)` | — |
+| `—` | '…' is a reserved word and cannot be a name | 2 | `parser.py (check_name)` | — |
+| `—` | '…' is a builtin's name and cannot be the name of a variable or a parameter | 2 | `parser.py (binding)` | — |
+| `—` | a tuple has two fields or more | 2 | `parser.py (parse_tuple_type)` | — |
+| `—` | an invalid field definition inside the struct | 2 | `parser.py (parse_struct_field)` | — |
+| `—` | the left side of '…' cannot be modified | 2 | `parser.py (_parse_statement)` | — |
+| `—` | the left side of '=' cannot be assigned to | 2 | `parser.py (_parse_statement)` | — |
+| `—` | 'from' comes before 'with': error.name from e with values | 2 | `parser.py (parse_error_context)` | — |
+| `—` | expected a fallback value or "name:" after 'iferr' | 2 | `parser.py (parse_catch)` | — |
+| `—` | 'iferr' does not chain: handle the error once | 2 | `parser.py (parse_catch)` | — |
+| `—` | the file ended before the expression was complete: expected a value or an expression | 2 | `parser.py (parse_primary)` | — |
+| `—` | the line ended abruptly: expected … | 2 | `parser.py (consume)` | — |
+| `—` | '?' once: an optional type is not optional again | 2 | `parser.py (parse_type)` | — |
+| `—` | the field '…' is repeated in the tuple | 2 | `parser.py (parse_tuple_type)` | — |
+| `—` | the blocks nest deeper than the compiler supports (more than … levels) | 2 | `parser.py (parse_block)` | — |
+| `—` | … needs a body (a block) after the colon | 2 | `parser.py (_parse_block)` | — |
+| `—` | an unexpected token … after the end of the statement | 2 | `parser.py (parse_statement)` | — |
+| `—` | the extern function '…' cannot be generic | 2 | `parser.py (_parse_statement)` | — |
+| `—` | an extern function is a declaration with no body: no ':' after it | 2 | `parser.py (_parse_statement)` | — |
+| `—` | nested functions are not supported: a function defined inside the function '…' | 2 | `parser.py (_parse_statement)` | — |
+| `—` | the trait '…' takes one type parameter | 2 | `parser.py (_parse_statement)` | — |
+| `—` | the trait '…' needs a function signature on a following line | 2 | `parser.py (_parse_statement)` | — |
+| `—` | the trait '…' has no signatures | 2 | `parser.py (_parse_statement)` | — |
+| `—` | expected a call or an assignment after 'closure' | 2 | `parser.py (_parse_statement)` | — |
+| `—` | after 'closure' comes one simple statement: a function call or an assignment | 2 | `parser.py (_parse_statement)` | — |
+| `—` | the cstruct '…' cannot be generic | 2 | `parser.py (_parse_statement)` | — |
+| `—` | the cstruct '…' does not implement traits | 2 | `parser.py (_parse_statement)` | — |
+| `—` | expected an expression after '…' | 2 | `parser.py (parse_unary)` | — |
+| `—` | expected a module name or a file path after 'import' | 2 | `parser.py (_parse_statement)` | — |
+| `—` | expected the function's name in C between quotes after 'as' | 2 | `parser.py (_parse_statement)` | — |
+| `—` | the enum '…' needs at least one member on a following line | 2 | `parser.py (_parse_statement)` | — |
+| `—` | a trait's lines are function signatures with no body | 2 | `parser.py (_parse_statement)` | — |
+| `—` | one signature per line, with no ':' and no body | 2 | `parser.py (_parse_statement)` | — |
+| `—` | 'errors:' needs at least one error name on a following line | 2 | `parser.py (_parse_statement)` | — |
+| `—` | an opaque struct with no fields cannot be packed | 2 | `parser.py (_parse_statement)` | — |
+| `—` | expected ',' or ']' after the type-parameter name | 2 | `parser.py (parse_type_params)` | — |
+| `—` | one member per line: name, or name(field type), or name = value | 2 | `parser.py (_parse_statement)` | — |
+| `—` | one error name per line | 2 | `parser.py (_parse_statement)` | — |
+| `—` | expected 'case' inside a 'match' block but found … | 2 | `parser.py (_parse_statement)` | — |
+| `—` | the value of the enum member '…' is an integer literal | 2 | `parser.py (_parse_statement)` | — |
+| `—` | named values (name = value) are only for building structs, not for calling a function pointer | 2 | `parser.py (parse_primary)` | — |
+| `—` | an incomplete expression: expected a value but found … | 2 | `parser.py (parse_primary)` | — |
+| `—` | a token that is not valid in this place: … | 2 | `parser.py (parse_primary)` | — |
 
 ## دلالي
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
-| `E0037` | '+' على نصين غير ثابتين يحجز من الافتراضي | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `E0038` | '+=' على نص يحجز من الافتراضي | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | — |
-| `E0039` | 'اخطاء:' في المستوى الأعلى من الملف فقط | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | — |
-| `E0040` | 'ارجع' لا يمكن استخدامها خارج دالة | 2 | `semantic_analyzer.py (visit_ReturnNode)` | `tests/programs/errors/semantic_functions_and_structs.meem` |
-| `E0041` | 'اضف' تعمل مع القوائم فقط لكن وُجد النوع '…' | 2 | `builtin_funcs.py (emit)` | — |
-| `E0042` | 'اضف' تعمل مع القوائم فقط لكن … من النوع '…' | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_builtin.meem` |
-| `E0043` | 'الافتراضي' مذكور | 2 | `semantic_analyzer.py (visit_VarNode)` | — |
-| `E0044` | 'بلا_افتراضي' ترويسة تُكتب في أول الملف قبل أي جملة | 2 | `semantic_analyzer.py (visit_NoDefaultNode)` | `tests/programs/errors/no_default_akhtaa.meem` |
-| `E0045` | 'بلا_فحص' تسبق إسناداً إلى عنصر: بلا_فحص حاوية[فهرس] = قيمة | 2 | `semantic_analyzer.py (analyze_statement)` | — |
-| `E0046` | 'بلا_فحص' تسبق فهرسة أو تحويلاً إلى نوع ثابت الحجم: بلا_فحص حاوية[فهرس]، بلا_فحص عدد8(س) | 2 | `semantic_analyzer.py (visit_UncheckedNode)` | `tests/programs/errors/layer_low_akhtaa.meem` |
-| `E0047` | 'تجاوز' لا يمكن استخدامها خارج حلقة | 2 | `semantic_analyzer.py (visit_ContinueNode)` | — |
-| `E0048` | 'تعداد' في المستوى الأعلى من الملف فقط | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `E0049` | 'توقف' لا يمكن استخدامها خارج حلقة | 2 | `semantic_analyzer.py (visit_BreakNode)` | `tests/programs/errors/semantic_multi.meem` |
-| `E0050` | 'جديد' بلا مخصص تحجز من الافتراضي | 2 | `semantic_analyzer.py (analyze_new)` | — |
-| `E0051` | 'جرّب' على تعبير لا يفشل (نوعه '…') | 2 | `semantic_analyzer.py (visit_TryNode)` | `tests/programs/errors/akhtaa_misuse_use.meem` |
-| `E0052` | 'جرّب' في الدالة '…' التي لا ترجع خطأ (نوعها '…') | 2 | `semantic_analyzer.py (visit_TryNode)` | `tests/programs/errors/khatmh_wala_akhtaa.meem` |
-| `E0053` | 'خاتمه_عند_خطأ' في الدالة '…' التي لا ترجع خطأ | 2 | `semantic_analyzer.py (visit_DeferNode)` | — |
-| `E0054` | 'رتب' على قائمة عناصرها '…' غير مدعومة | 2 | `collection_builtins.py (check)` | `tests/programs/errors/functions_main_akhtaa.meem` |
-| `E0055` | 'شريحة' تأخذ مؤشراً إلى كتلة لكن وُجد '…' | 2 | `lowlevel.py (check)` | `tests/programs/errors/layer_low_akhtaa.meem` |
-| `E0056` | 'شريحة_خام' تأخذ مؤشر_خام لكن وُجد '…' | 2 | `lowlevel.py (check)` | — |
-| `E0057` | 'عام' تُستخدم داخل الدوال فقط | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | `tests/programs/errors/semantic_batch_a.meem` |
-| `E0058` | 'قائمة_من' تأخذ قائمة لا '…' | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/boxes_with_allocator_akhtaa.meem` |
-| `E0059` | 'قطعة' تأخذ شريحة لكن وُجد '…' | 2 | `lowlevel.py (check)` | `tests/programs/errors/layer_low_akhtaa.meem` |
-| `E0060` | 'مخزن_ثابت' يأخذ شريحة[بايت] لا '…' | 2 | `allocators.py (check)` | `tests/programs/errors/layer_low_akhtaa.meem` |
-| `E0061` | 'مدى' تُستخدم فقط في رأس حلقة 'لكل' | 2 | `builtin_funcs.py (emit)` | `tests/programs/errors/semantic_builtin.meem` |
-| `E0062` | 'من_نص_سي' تأخذ نص_سي (مؤشر[طبيعي8]) لكن وُجد '…' | 2 | `lowlevel.py (check)` | `tests/programs/errors/text_c_akhtaa.meem` |
-| `E0063` | 'نسخ' تعمل مع القوائم والقواميس والهياكل والمصفوفات والنصوص لكن وُجد النوع '…' | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/boxes_with_allocator_akhtaa.meem` |
-| `E0064` | 'نسخ' لا تعمل مع النوع '…' | 2 | `builtin_funcs.py (emit)` | — |
-| `E0065` | 'نص_سي' تأخذ نصاً لكن وُجد '…' | 2 | `lowlevel.py (check)` | `tests/programs/errors/text_c_akhtaa.meem` |
-| `E0066` | 'والا قيمة' على تعبير '!فراغ' لا ناتج له | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
-| `E0067` | 'والا' بعد تعبير لا يفشل ولا يكون لاشيء (نوعه '…') | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/errors/akhtaa_misuse_use.meem` |
-| `E0068` | '…' أمر وليست دالة تُرجع قيمة | 2 | `semantic_analyzer.py (analyze_value)` | `tests/programs/errors/semantic_atba_wsayt.meem` |
-| `E0069` | '…' اسم دالة وليس متغيراً | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
-| `E0070` | '…' اسم هيكل وليس متغيراً | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
-| `E0071` | '…' اسم وحدة قياسية، وفي المشروع ملف بالاسم نفسه: … | 2 | `modules.py (locate)` | — |
-| `E0072` | '…' بلا مخصص تحجز من الافتراضي (أو تحرر إليه) | 2 | `semantic_analyzer.py (analyze_builtin)` | — |
-| `E0073` | '…' تأخذ … لكن وُجد النوع '…' | 2 | `collection_builtins.py (_check_container_search)` | `tests/programs/errors/functions_main_akhtaa.meem` |
-| `E0074` | '…' تتطلب مؤشراً لكن الوسيط من النوع '…' | 2 | `builtin_funcs.py (_require_pointer)` | `tests/programs/errors/semantic_kharjy.meem` |
-| `E0075` | '…' تحوّل عدداً لا '…' | 2 | `lowlevel.py (check)` | `tests/programs/errors/semantic_builtin.meem` |
-| `E0076` | '…' تعمل مع القوائم لكن وُجد النوع '…' | 2 | `collection_builtins.py (_require_list)` | `tests/programs/errors/semantic_rtb_b.meem` |
-| `E0077` | '…' تعمل مع القواميس فقط لكن وُجد النوع '…' | 2 | `builtin_funcs.py (_check_dict_and_key)` | `tests/programs/errors/semantic_builtin.meem` |
-| `E0078` | '…' تعمل مع القواميس لكن وُجد النوع '…' | 2 | `collection_builtins.py (check)` | `tests/programs/errors/functions_main_akhtaa.meem` |
-| `E0079` | '…' تُستخدم فقط في رأس حلقة 'لكل' | 2 | `semantic_analyzer.py (analyze_builtin)` | — |
-| `E0080` | '…' خاص بالوحدة '…' (معرَّف فيها بـ 'خاص') | 2 | `modules.py (qualified)` | `tests/programs/errors/semantic_ryadyat.meem` |
-| `E0081` | '…' على قائمة عناصرها '…' غير مدعومة | 2 | `collection_builtins.py (_check_container_search)` | `tests/programs/errors/functions_main_akhtaa.meem` |
-| `E0082` | '…' ليست وحدة مستوردة في هذا الملف | 2 | `semantic_analyzer.py (visit_CallExprNode)` | `tests/programs/errors/semantic_call_expression.meem` |
-| `E0083` | '…' متغير خاص بالوحدة '…' | 2 | `modules.py (qualified)` | `tests/programs/multi/v11b_private_name_khta.meem` |
-| `E0084` | '…' متغير عام، ولا يمكن تعديله داخل الدالة '…' دون التصريح بذلك | 2 | `semantic_analyzer.py (global_write_error)` | `tests/programs/errors/semantic_batch_a.meem` |
-| `E0085` | '…' متغير من النوع '…': لا يحمل الخطأ | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
-| `E0086` | '…' متغير وليس دالة | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
-| `E0087` | '…' معرّف محلياً في الدالة قبل التصريح بأنه عام | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | `tests/programs/errors/semantic_batch_a.meem` |
-| `E0088` | '…' من النوع '…' وليس دالة تُستدعى | 2 | `semantic_analyzer.py (visit_CallExprNode)` | `tests/programs/errors/semantic_call_expression.meem` |
-| `E0089` | '…' من النوع '…' … لكن … | 2 | `semantic_analyzer.py (analyze_indirect_call)` | `tests/programs/errors/semantic_call_expression.meem` |
-| `E0090` | '…' وحدة مستوردة وليست قيمة | 2 | `semantic_analyzer.py (undefined_name_error)` | `tests/programs/multi/v18c_module_as_value.meem` |
-| `E0091` | '…' … لكن … | 2 | `semantic_analyzer.py (analyze_builtin)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0092` | '…(...)' تأخذ رقم العضو وحده | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
-| `E0093` | '…(...)' تأخذ عدداً (رقم العضو من 0) لا '…' | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | `tests/programs/errors/tadad_akhtaa.meem` |
-| `E0094` | '….…' ثابت وليس دالة | 2 | `modules.py (qualified)` | — |
-| `E0095` | '….…' دالة أو هيكل وليس ثابتاً | 2 | `modules.py (qualified)` | `tests/programs/multi/v18b_akhtaa_name_qualified.meem` |
-| `E0096` | اسم المعامل '…' مكرر في الدالة '…' | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | `tests/programs/errors/semantic_kharjy.meem` |
-| `E0097` | الاسم '…' مستخدم لهيكل بالفعل | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
-| `E0098` | الاسم '…' مستعمل لوحدتين مستوردتين في هذا الملف | 2 | `modules.py (load_module)` | `tests/programs/multi/v18_akhtaa_import.meem` |
-| `E0099` | الاسم '…' معرَّف بالفعل | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/errors/semantic_kharjy.meem` |
-| `E0100` | الاسم '…' معرَّف في أكثر من ملف مستورد: … | 2 | `semantic_analyzer.py (imported_constant)` | `tests/programs/multi/v12b_structs_khta.meem` |
-| `E0101` | الاسم '…' معرَّف هيكلاً بالفعل | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `E0102` | التعداد '…' لا عضو فيه باسم '…' | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | `tests/programs/errors/tadad_akhtaa.meem` |
-| `E0103` | التعداد '…' معرَّف بالفعل (السطر …) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `E0104` | التعداد '…' معرَّف في أكثر من ملف مستورد: … | 2 | `modules.py (enum_name)` | `tests/programs/multi/v25b_tadad_imported_khta.meem` |
-| `E0105` | الثابت '…' غير معرَّف في وحدته | 2 | `semantic_analyzer.py (visit_VarNode)` | — |
-| `E0106` | الحقل '…' بلا قيمة افتراضية ويأتي بعد الحقل '…' الذي له قيمة افتراضية | 2 | `semantic_analyzer.py (visit_StructDefNode)` | `tests/programs/errors/field_required_after_default.meem` |
-| `E0107` | الحقل '…' في هيكل_سي '…' بلا نوع | 2 | `semantic_analyzer.py (visit_StructDefNode)` | `tests/programs/errors/hykl_c_akhtaa.meem` |
-| `E0108` | الحقل '…' في هيكل_سي '…' من النوع '…': لا تخطيط له في C | 2 | `semantic_analyzer.py (check_c_field)` | `tests/programs/errors/hykl_c_akhtaa.meem` |
-| `E0109` | الحقل '…' مكرر في الهيكل '…' | 2 | `semantic_analyzer.py (visit_StructDefNode)` | — |
-| `E0110` | الحقل '…' من الهيكل '…' بلا قيمة افتراضية ويجب تمرير قيمته | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/errors/field_required_left.meem` |
-| `E0111` | الخطأ '…' غير معرَّف | 2 | `semantic_analyzer.py (visit_ErrorValueNode)` | `tests/programs/errors/akhtaa_misuse_use.meem` |
-| `E0112` | الخطأ '…' مكرر في 'اخطاء:' | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | `tests/programs/errors/akhtaa_misuse_use.meem` |
-| `E0113` | الخطأ '…' من المجموعة القياسية: لا يُعرَّف | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | `tests/programs/errors/akhtaa_misuse_use.meem` |
-| `E0114` | الدالة '…' ترجع '!فراغ': ارجع وحدها أو ارجع خطأ.اسم | 2 | `semantic_analyzer.py (fallible_return)` | — |
-| `E0115` | الدالة '…' ترجع '!…': ارجع قيمة أو خطأ | 2 | `semantic_analyzer.py (fallible_return)` | — |
-| `E0117` | الدالة '…' تُرجع '…' في موضع و '…' في موضع آخر | 2 | `semantic_analyzer.py (check_container_return)` | `tests/programs/errors/semantic_batch_a.meem` |
-| `E0118` | الدالة '…' غير معرفة | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
-| `E0119` | الدالة '…' لا تُؤخذ قيمة: أنواع معاملاتها أو إرجاعها غير محددة بالكامل | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/errors/fn_shared_value.meem` |
-| `E0120` | الدالة '…' معلنة بنوع الإرجاع '…' لكنها لا تُرجع أي قيمة | 2 | `semantic_analyzer.py (instantiate)` | `tests/programs/errors/semantic_batch_a.meem` |
-| `E0121` | الدالة '…' من نوع 'فراغ' ولا تُرجع قيمة يمكن استخدامها | 2 | `semantic_analyzer.py (analyze_value)` | — |
-| `E0122` | الدالة '…' من نوع 'فراغ' ولا يمكنها إرجاع قيمة | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |
-| `E0123` | الدالة '…' يجب أن تُرجع قيمة من النوع '…' | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |
-| `E0124` | الدالة '…' … لكن … | 2 | `semantic_analyzer.py (analyze_extern_call)` | `tests/programs/errors/semantic_kharjy.meem` |
-| `E0125` | الدالة أو الهيكل '…' غير معرّف | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | `tests/programs/errors/semantic_functions_and_structs.meem` |
-| `E0126` | الدالة الخارجية '…' لا تُؤخذ قيمة | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/errors/ptr_dalh_akhtaa.meem` |
-| `E0127` | الطرف الأيسر من '…' لا يمكن الإسناد إليه: نتيجة استدعاء '…' ليست موضعاً | 2 | `semantic_analyzer.py (require_deref_target)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0128` | العدد كبير جداً | 2 | `semantic_analyzer.py (visit_NumberNode)` | — |
-| `E0129` | العضو '…' مكرر في التعداد '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/errors/tadad_akhtaa.meem` |
-| `E0130` | العملية '…' غير مدعومة للأنواع '…' و '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_kharjy.meem` |
-| `E0131` | الفرع الافتراضي 'حاله _' مكرر | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `E0132` | الفهرس يجب أن يكون عدداً صحيحاً لكن وُجد '…' | 2 | `semantic_analyzer.py (index_low_level)` | — |
-| `E0133` | الفهرس … خارج حدود المصفوفة (الحجم …) | 2 | `semantic_analyzer.py (_check_array_bounds)` | — |
-| `E0134` | القسمة على صفر | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_batch_a.meem` |
-| `E0135` | القيم المسمّاة (اسم = قيمة) لإنشاء الهياكل فقط، و '…' ليس هيكلاً | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | `tests/programs/errors/semantic_kharjy.meem` |
-| `E0136` | القيمة من النوع '…' والقائمة عناصرها '…' | 2 | `collection_builtins.py (_check_container_search)` | — |
-| `E0137` | المؤشر من النوع '…' لا يملك حقولاً | 2 | `semantic_analyzer.py (_struct_field)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0138` | المتغير '…' غير معرف في هذا النطاق | 2 | `semantic_analyzer.py (undefined_name_error)` | `tests/programs/errors/semantic_atba_wsayt.meem` |
-| `E0139` | المتغير '…' غير معرّف: الإسناد في 'خاتمه' لا يعرّف متغيراً جديداً | 2 | `semantic_analyzer.py (visit_DeferNode)` | `tests/programs/errors/khatmh_variable_jdyd.meem` |
-| `E0140` | المتغير '…' معرّف سابقاً بنوع '…' ولا يمكن إعادة تعريفه بنوع '…' | 2 | `semantic_analyzer.py (visit_AssignNode)` | — |
-| `E0141` | المتغير أو الثابت '…' معرف بالفعل في هذا النطاق | 2 | `semantic_analyzer.py (visit_ConstAssignNode)` | — |
-| `E0142` | المصفوفات تتطلب عنصراً واحداً على الأقل | 2 | `semantic_analyzer.py (visit_ArrayNode)` | — |
-| `E0143` | المصفوفة مصرّح بأن حجمها … لكن في القيمة … | 2 | `semantic_analyzer.py (list_literal)` | `tests/programs/errors/semantic_types.meem` |
-| `E0144` | المعامل '…' في الدالة الخارجية '…' دالة تستدعيها C: مرّر اسم دالة معرَّفة مباشرة | 2 | `semantic_analyzer.py (analyze_extern_call)` | `tests/programs/errors/ptr_dalh_akhtaa.meem` |
-| `E0145` | المعامل المنطقي '…' يتطلب قيماً منطقية لكن وُجد النوع '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `E0146` | المقارنة '…' غير مدعومة للنوع '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/tadad_akhtaa.meem` |
-| `E0147` | المقارنة المباشرة للقوائم والمصفوفات والقواميس والهياكل غير مدعومة | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `E0148` | الملف المستورد '…' ليس بترميز UTF-8 | 2 | `modules.py (resolve_import)` | — |
-| `E0149` | الملف المستورد غير موجود: … | 2 | `modules.py (locate)` | `tests/programs/multi/v18_akhtaa_import.meem` |
-| `E0150` | الموضع في '…' عدد صحيح لا '…' | 2 | `collection_builtins.py (_require_index)` | `tests/programs/errors/functions_main_akhtaa.meem` |
-| `E0151` | النوع 'شريحة' يتطلب نوع عناصرها | 2 | `semantic_analyzer.py (resolve_declared)` | — |
-| `E0152` | النوع 'مؤشر' يتطلب نوع ما يشير إليه | 2 | `semantic_analyzer.py (resolve_declared)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0153` | النوع '…' غير محدد بالكامل أو لا يصلح هنا | 2 | `semantic_analyzer.py (type_argument)` | — |
-| `E0154` | النوع '…' في دالة تُمرَّر إلى C غير مدعوم | 2 | `semantic_analyzer.py (c_type)` | `tests/programs/errors/ptr_dalh_akhtaa.meem` |
-| `E0155` | النوع '…' في … للدالة الخارجية '…': … | 2 | `semantic_analyzer.py (c_type)` | `tests/programs/errors/semantic_kharjy.meem` |
-| `E0156` | النوع '…' لا يأخذ أنواع عناصر بين قوسين | 2 | `semantic_analyzer.py (resolve_container_type)` | `tests/programs/errors/semantic_types.meem` |
-| `E0157` | النوع '…' لا يدعم الفهرسة | 2 | `semantic_analyzer.py (_index_container_error)` | `tests/programs/errors/semantic_texts_and_copy.meem` |
-| `E0158` | النوع '…' لا يملك حقولاً | 2 | `semantic_analyzer.py (_struct_field)` | `tests/programs/errors/semantic_did_you_mean.meem` |
-| `E0159` | النوع '…' نوع إرجاع دالة فقط | 2 | `semantic_analyzer.py (resolve_declared)` | `tests/programs/errors/akhtaa_misuse_use.meem` |
-| `E0161` | الهيكل '…' غير معرّف | 2 | `semantic_analyzer.py (visit_StructInitNode)` | — |
-| `E0162` | الهيكل '…' لا يملك حقلاً باسم '…' | 2 | `semantic_analyzer.py (_struct_field)` | `tests/programs/errors/semantic_functions_and_structs.meem` |
-| `E0163` | الهيكل '…' معرَّف بعد '…' ولا يُحتوى بالقيمة قبل تعريفه | 2 | `semantic_analyzer.py (check_field_references)` | `tests/programs/errors/semantic_structs_nominal.meem` |
-| `E0164` | الهيكل '…' معرَّف في أكثر من ملف مستورد: … | 2 | `modules.py (type_name)` | `tests/programs/multi/v12b_structs_khta.meem` |
-| `E0165` | الهيكل '…' معرّف بالفعل (السطر …) | 2 | `semantic_analyzer.py (visit_StructDefNode)` | `tests/programs/errors/semantic_structs_nominal.meem` |
-| `E0166` | الهيكل '…' يحوي نفسه بالقيمة في الحقل '…' (حجمه يصير لا نهائياً) | 2 | `semantic_analyzer.py (check_field_references)` | `tests/programs/errors/semantic_structs_nominal.meem` |
-| `E0167` | الوحدة '…' غير موجودة | 2 | `modules.py (locate)` | `tests/programs/multi/v18_akhtaa_import.meem` |
-| `E0168` | الوحدة '…' لا تحوي '…' | 2 | `modules.py (qualified)` | `tests/programs/errors/semantic_ryadyat.meem` |
-| `E0169` | الوحدة '…' لا تحوي هيكلاً باسم '…' | 2 | `modules.py (type_expr)` | `tests/programs/multi/v12b_structs_khta.meem` |
-| `E0170` | الوحدة '…' ممنوعة بالخيار --no-system | 2 | `semantic_analyzer.py (check_system_imports)` | — |
-| `E0171` | الوسيط رقم 1 لـ 'دمج' يجب أن يكون قائمة نصوص لكن وُجد النوع '…' | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_texts_and_copy.meem` |
-| `E0172` | الوسيط رقم … لـ 'دمج_نصوص' من النوع '…' ولا يُدمج في نص | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/texts_with_allocator_akhtaa.meem` |
-| `E0173` | الوسيط رقم … لـ '…' لا يمكن طباعته: … | 2 | `semantic_analyzer.py (analyze_joined_arg)` | `tests/programs/errors/semantic_atba_wsayt.meem` |
-| `E0174` | الوسيط رقم … لـ '…' من النوع '…' ولا يمكن وضعه في رسالة | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_atba_wsayt.meem` |
-| `E0175` | الوسيط رقم … لـ '…' يجب أن يكون '…' لا '…' | 2 | `std_intrinsics.py (_expect)` | — |
-| `E0176` | الوسيط رقم … لـ '…' يجب أن يكون من النوع '…' لكن مُرّر '…' | 2 | `semantic_analyzer.py (analyze_indirect_call)` | `tests/programs/errors/semantic_call_expression.meem` |
-| `E0177` | الوسيط رقم … لـ '…' يجب أن يكون نصاً لكن وُجد النوع '…' | 2 | `collection_builtins.py (_require_text)` | `tests/programs/errors/semantic_texts_and_copy.meem` |
-| `E0178` | الوسيط رقم … لـ '…' يجب أن يكون … لكن وُجد النوع '…' | 2 | `builtin_funcs.py (_require)` | `tests/programs/errors/semantic_texts_and_copy.meem` |
-| `E0179` | الوسيط للمعامل '…' في الدالة '…' يجب أن يكون من النوع '…' لكن مُرّر '…' | 2 | `semantic_analyzer.py (analyze_call)` | `tests/programs/errors/semantic_types.meem` |
-| `E0180` | الوسيط للمعامل '…' في الدالة الخارجية '…' يجب أن يكون من النوع '…' (…) لكن مُرّر '…' | 2 | `semantic_analyzer.py (analyze_extern_call)` | `tests/programs/errors/semantic_kharjy.meem` |
-| `E0181` | الوسيط هنا نوع مكتوب (عدد64، بايت، اسم هيكل، مؤشر[...]، شريحة[...]) لا قيمة | 2 | `semantic_analyzer.py (written)` | — |
-| `E0182` | تصريح 'خارجي' في المستوى الأعلى من الملف فقط، لا داخل دالة | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/errors/semantic_kharjy.meem` |
-| `E0183` | تصريح 'خارجي' ممنوع بالخيار --no-ffi | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/extern/PermissionDenied.meem` |
-| `E0184` | تعذّر تحديد نوع ما تُرجعه الدالة '…' عند هذا الاستدعاء العودي | 2 | `semantic_analyzer.py (analyze_call)` | `tests/programs/errors/semantic_batch_a.meem` |
-| `E0185` | تعريفك لـ'…'… يحجب '…' المستوردة من '…' في الملف كله، وهو لم يُعرَّف بعد عند هذا السطر | 2 | `semantic_analyzer.py (raise_if_shadowing_definition_comes_later)` | `tests/programs/library/ryadyat_shadow_before_definition.meem` |
-| `E0186` | جملة 'استورد' بعد جمل أخرى | 2 | `modules.py (load_module)` | `tests/programs/multi/v18_akhtaa_import.meem` |
-| `E0187` | جميع عناصر … يجب أن تكون من نفس النوع (متوقع '…' ووجد '…') | 2 | `semantic_analyzer.py (_unify_element_types)` | `tests/programs/errors/semantic_types.meem` |
-| `E0188` | حجم المصفوفة يجب أن يكون 1 أو أكثر | 2 | `semantic_analyzer.py (resolve_container_type)` | `tests/programs/errors/semantic_types.meem` |
-| `E0189` | حجم المصفوفة يجب أن يكون عدداً صحيحاً لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_ArrayNode)` | — |
-| `E0190` | حدود 'مدى' يجب أن تكون أعداداً صحيحة لكن وُجد النوع '…' | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_builtin.meem` |
-| `E0191` | حدّا القطعة عددان صحيحان لا '…' | 2 | `lowlevel.py (check)` | — |
-| `E0192` | خطوة 'مدى' لا يمكن أن تكون صفراً | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_batch_a.meem` |
-| `E0193` | دالة 'طول' تعمل فقط مع القوائم والمصفوفات والقواميس والنصوص لكن وُجد النوع '…' | 2 | `builtin_funcs.py (check)` | — |
-| `E0194` | دالة 'طول' لا تعمل مع النوع '…' | 2 | `builtin_funcs.py (emit)` | — |
-| `E0195` | صيغة النوع '…' غير صحيحة | 2 | `semantic_analyzer.py (bad_form)` | `tests/programs/errors/semantic_types.meem` |
-| `E0196` | طول الشريحة عدد صحيح لا '…' | 2 | `lowlevel.py (check)` | — |
-| `E0197` | عدد العناصر في '…' عدد صحيح لا '…' | 2 | `lowlevel.py (check)` | — |
-| `E0198` | عملية البتات '…' على الأعداد الصحيحة فقط لكن وُجد النوع '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/ops_bits_akhtaa.meem` |
-| `E0199` | فهرس القائمة أو المصفوفة يجب أن يكون عدداً صحيحاً لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_IndexNode)` | — |
-| `E0200` | فهرس النص يجب أن يكون عدداً صحيحاً لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_IndexNode)` | `tests/programs/errors/semantic_texts_and_copy.meem` |
-| `E0201` | قيمة البديل من النوع '…' والتعبير يرجع '…' | 2 | `semantic_analyzer.py (yields_on_every_path)` | — |
-| `E0202` | قيمة الحقل '…' من النوع '…' لكن الحقل في الهيكل '…' من النوع '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0203` | قيمة حرفية تحجز من الافتراضي | 2 | `semantic_analyzer.py (check_literal_allocation)` | — |
-| `E0204` | كتلة 'والا' يُنتظر منها قيمة من النوع '…' | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/errors/akhtaa_misuse_use.meem` |
-| `E0205` | لا تحويل من '…' إلى '…' | 2 | `lowlevel.py (check)` | `tests/programs/errors/layer_low_akhtaa.meem` |
-| `E0206` | لا تُقارن المؤشرات إلا بـ '==' و '!=' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0207` | لا يمكن أن تكون عناصر '…' من النوع '…' | 2 | `semantic_analyzer.py (element)` | `tests/programs/errors/semantic_types.meem` |
-| `E0208` | لا يمكن أن يكون الحقل '…' من النوع '…' | 2 | `semantic_analyzer.py (struct_field_type)` | `tests/programs/errors/semantic_structs_nominal.meem` |
-| `E0209` | لا يمكن أن يكون نوع المعامل '…' هو '…' | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
-| `E0210` | لا يمكن إضافة عنصر إلى المصفوفة … لأن حجمها ثابت | 2 | `builtin_funcs.py (check)` | — |
-| `E0211` | لا يمكن إنشاء مؤشر إلى 'فراغ' | 2 | `semantic_analyzer.py (analyze_new)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0212` | لا يمكن إنشاء مؤشر إلى 'لاشيء' دون نوع | 2 | `semantic_analyzer.py (analyze_new)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0213` | لا يمكن إنشاء مؤشر إلى '…' | 2 | `semantic_analyzer.py (resolve_container_type)` | — |
-| `E0214` | لا يمكن إنشاء … من النوع '…': نوع العناصر غير محدد بالكامل | 2 | `semantic_analyzer.py (empty_literal_type)` | `tests/programs/errors/semantic_structs_nominal.meem` |
-| `E0215` | لا يمكن استخدام 'اضف' مع القاموس … | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_builtin.meem` |
-| `E0216` | لا يمكن استخدام الثابت '…' متغيراً للحلقة | 2 | `semantic_analyzer.py (check_loop_variable)` | `tests/programs/precision/loop_and_const.meem` |
-| `E0217` | لا يمكن استخدام نوع الكسر '…' في 'حالات' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | `tests/programs/errors/halat_by_float.meem` |
-| `E0218` | لا يمكن استخدام النوع '…' في 'حالات' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `E0219` | لا يمكن الإسناد إلى '….…': ما تصدّره الوحدة '…' ثوابت ودوال وهياكل، ولا يُعدَّل من خارجها | 2 | `modules.py (visit)` | `tests/programs/multi/v13b_consts_khta.meem` |
-| `E0220` | لا يمكن التكرار على النوع '…' | 2 | `semantic_analyzer.py (visit_ForInNode)` | `tests/programs/errors/semantic_did_you_mean.meem` |
-| `E0221` | لا يمكن تحرير الثابت '…': 'حرر' يجعل المؤشر لاشيء وهذا تعديل للثابت | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0222` | لا يمكن تحويل النوع '…' إلى عدد | 2 | `builtin_funcs.py (emit)` | — |
-| `E0223` | لا يمكن تحويل النوع '…' إلى كسر | 2 | `builtin_funcs.py (emit)` | — |
-| `E0224` | لا يمكن تحويل … إلى نص | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_add_texts.meem` |
-| `E0225` | لا يمكن تعديل قيمة الثابت '…' | 2 | `semantic_analyzer.py (visit_AssignNode)` | `tests/programs/errors/semantic_batch_a.meem` |
-| `E0226` | لا يمكن جمع '…' و '…' بـ '+': النوعان مختلفان ولا تحويل تلقائياً | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_atba_wsayt.meem` |
-| `E0227` | لا يمكن جمع '…' و '…' بـ '+=': النوعان مختلفان ولا تحويل تلقائياً | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | — |
-| `E0228` | لا يمكن فهرسة مؤشر | 2 | `semantic_analyzer.py (_index_container_error)` | — |
-| `E0229` | لا يمكن مقارنة أنواع مختلفة '…' و '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/tadad_akhtaa.meem` |
-| `E0230` | لا يوجد متغير عام باسم '…' | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | `tests/programs/errors/semantic_batch_a.meem` |
-| `E0231` | لا … بمخصص صريح لخانة من النوع '…': فيها قيمة مُدارة (نص أو قائمة أو قاموس) | 2 | `semantic_analyzer.py (check_explicit_allocator)` | — |
-| `E0232` | متغير الحلقة '…' معرّف سابقاً بالنوع '…' ولا يمكن أن يأخذ عناصر من النوع '…' | 2 | `semantic_analyzer.py (check_loop_variable)` | `tests/programs/precision/loop_and_const.meem` |
-| `E0233` | معامل السالب '-' ينطبق فقط على الأعداد لكن وُجد النوع '…' | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | — |
-| `E0234` | معامل النفي '!' يتطلب قيمة منطقية لكن وُجد النوع '…' | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | — |
-| `E0235` | مفتاح القاموس من النوع '…' لا '…' | 2 | `collection_builtins.py (_check_container_search)` | — |
-| `E0236` | مفتاح القاموس ينبغي أن يكون من النوع '…' وليس '…' | 2 | `semantic_analyzer.py (visit_IndexNode)` | `tests/programs/errors/semantic_builtin.meem` |
-| `E0237` | مقارن 'رتب_ب' من النوع '…' لكن وُجد '…' | 2 | `collection_builtins.py (check)` | `tests/programs/errors/semantic_rtb_b.meem` |
-| `E0238` | ناتج '…' هنا من النوع '…' ولا يمكن تخزينه في موضع من النوع '…' | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | `tests/programs/errors/semantic_builtin.meem` |
-| `E0239` | نفي البتات '~' على الأعداد الصحيحة فقط لكن وُجد النوع '…' | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | `tests/programs/errors/ops_bits_akhtaa.meem` |
-| `E0240` | نوع الإرجاع 'لاشيء' غير مدعوم؛ استخدم 'فراغ' للدوال التي لا تُرجع قيمة | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
-| `E0241` | نوع الإرجاع '…' غير صالح | 2 | `semantic_analyzer.py (resolve_declared)` | — |
-| `E0242` | نوع الإرجاع '…' في '…' غير صالح | 2 | `semantic_analyzer.py (resolve_function_type)` | — |
-| `E0243` | نوع الحالة '…' لا يطابق نوع التعبير '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `E0244` | نوع الحقل '…' غير محدد بالكامل: '…' | 2 | `semantic_analyzer.py (generic_field_type)` | `tests/programs/errors/semantic_structs_nominal.meem` |
-| `E0245` | نوع القيمة المرجعة '…' لا يطابق '…' في نوع الإرجاع '!…' للدالة '…' | 2 | `semantic_analyzer.py (fallible_return)` | — |
-| `E0246` | نوع القيمة المرجعة '…' لا يطابق نوع الإرجاع المعلن '…' للدالة '…' | 2 | `semantic_analyzer.py (visit_ReturnNode)` | `tests/programs/errors/semantic_types.meem` |
-| `E0247` | نوع المعامل '…' في '…' غير صالح | 2 | `semantic_analyzer.py (resolve_function_type)` | — |
-| `E0248` | نوع المفتاح '…' غير مدعوم في القواميس | 2 | `semantic_analyzer.py (dict_literal)` | `tests/programs/errors/semantic_types.meem` |
-| `E0249` | نوع غير معروف '…' | 2 | `semantic_analyzer.py (resolve_declared)` | `tests/programs/errors/semantic_types.meem` |
-| `E0250` | نوع ما يشير إليه المؤشر غير محدد بالكامل: '…' | 2 | `semantic_analyzer.py (resolve_container_type)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0251` | نوع مفتاح القاموس '…' لا يطابق المتوقع '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
-| `E0252` | نوع … '…' لا يطابق النوع المحدد '…' | 2 | `semantic_analyzer.py (apply_declared)` | `tests/programs/errors/numbers_sized_akhtaa.meem` |
-| `E0253` | هذا الملف برنامج لا مكتبة: فيه جملة تنفيذية في المستوى الأعلى | 2 | `modules.py (check_library_statements)` | `tests/programs/multi/v6_library_bad.meem` |
-| `E0254` | وسيط المخصص الأخير لـ '…' متروك | 2 | `semantic_analyzer.py (analyze_call)` | — |
-| `E0255` | … لا تكون من النوع '…': فيه قيمة مُدارة (نص أو قائمة أو قاموس) | 2 | `semantic_analyzer.py (require_raw_element)` | — |
-| `E0256` | … مخصص (من النوع 'مخصص') لا '…' | 2 | `allocators.py (require_allocator)` | `tests/programs/errors/layer_low_akhtaa.meem` |
-| `E0257` | … يجب أن يكون قيمة منطقية (صواب/خطاء) لكنه من النوع '…' | 2 | `semantic_analyzer.py (check_condition)` | `tests/programs/errors/semantic_multi.meem` |
-| `E0258` | …: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي) | 2 | `semantic_analyzer.py (no_default_error)` | `tests/programs/errors/no_default_akhtaa.meem` |
-| `E0388` | 'حالات' على التعداد '…' لا تذكر: … | 2 | `semantic_analyzer.py (visit_SwitchNode)` | `tests/programs/errors/union_tagged_akhtaa2.meem` |
-| `E0389` | آلية العدّ المرجعي استُعملت (…) وهي ممنوعة بـ MEEM_FORBID_RC | 2 | `codegen.py (forbid_rc)` | — |
-| `E0390` | استيراد دائري: … | 2 | `modules.py (resolve_import)` | `tests/programs/multi/v7_circular.meem` |
-| `E0391` | الحقل '…' في الهيكل '…' بلا نوع | 2 | `semantic_analyzer.py (untyped_field_error)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0392` | الصيغة القديمة لتعريف المصفوفة أُزيلت | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | `tests/programs/errors/forms_removed.meem` |
-| `E0393` | خطأ داخلي في المجمّع أثناء الفحص (…): … | 2 | `main.py (check_source)` | — |
-| `E0394` | فشل التحقق من كود LLVM الناتج: … | 2 | `codegen.py (finish_module)` | — |
-| `E0395` | لا يمكن مقارنة '…' بـ '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0396` | لا يمكن مقارنة '…' بـ '…': نوعان مختلفان من المؤشرات | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0397` | نتيجة … من النوع '!…' مهملة: قد يكون خطأً لم يُعالَج | 2 | `semantic_analyzer.py (fallible_misuse)` | `tests/programs/errors/akhtaa_misuse_use.meem` |
-| `E0398` | … بلا نوع عناصر | 2 | `semantic_analyzer.py (empty_literal_type)` | `tests/programs/errors/semantic_types.meem` |
-| `E0399` | … من النوع '!…' (قد يفشل) ولا يُستعمل كأنه '…' | 2 | `semantic_analyzer.py (fallible_misuse)` | `tests/programs/errors/akhtaa_misuse_use.meem` |
-| `E0406` | القيمة الافتراضية للحقل '…' من النوع '…' لكن الحقل من النوع '…' | 2 | `semantic_analyzer.py (struct_field_type)` | `tests/programs/errors/semantic_structs_nominal.meem` |
-| `E0407` | القيمة البديلة من النوع '…' والتعبير يرجع '…' عند النجاح | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/errors/akhtaa_misuse_use.meem` |
-| `E0408` | لا يمكن تعيين قيمة من النوع '…' للمتغير '…' من النوع '…' | 2 | `semantic_analyzer.py (visit_AssignNode)` | `tests/programs/errors/semantic_types.meem` |
-| `E0409` | نوع القيمة '…' لا يطابق نوع الحقل '…' وهو '…' | 2 | `semantic_analyzer.py (visit_SetFieldNode)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0410` | نوع القيمة '…' لا يطابق نوع العناصر '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
-| `E0411` | نوع القيمة '…' لا يطابق نوع عناصر القائمة '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | `tests/programs/errors/semantic_types.meem` |
-| `E0412` | نوع القيمة '…' لا يطابق نوع قيم القاموس '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0413` | نوع القيمة '…' لا يطابق نوع ما يشير إليه المؤشر '…' | 2 | `semantic_analyzer.py (visit_DerefAssignNode)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0414` | … لا تُكتب إلا داخل منطقة 'خطر' | 2 | `semantic_analyzer.py (require_unsafe)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0415` | … ممنوعة بالخيار --no-unsafe | 2 | `semantic_analyzer.py (forbid_when_no_unsafe)` | `tests/programs/errors/no_khtr.meem` |
-| `E0423` | الحقل '…' أُعطي قيمة أكثر من مرة في إنشاء الهيكل '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/errors/semantic_structs_nominal.meem` |
-| `E0424` | الهيكل '…' بلا حقول لكن مُرّرت له قيم | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
-| `E0425` | الهيكل '…' يملك … فقط لكن مُرّر … | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/errors/semantic_functions_and_structs.meem` |
-| `E0426` | قيمة بلا اسم بعد قيم مسمّاة في إنشاء الهيكل '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/errors/semantic_structs_nominal.meem` |
-| `E0435` | الملف '…' ليس بالامتداد .م: الملف الرئيسي ملف ميم | 2 | `modules.py (load_program)` | — |
-| `E0436` | '…' يبدأ بالقيمة لاشيء بلا نوع | 2 | `semantic_analyzer.py (visit_AssignNode)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0437` | '…' من النوع '…' لا يكون لاشيء | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/box_lashya.meem` |
-| `E0438` | النوع '…' غير صالح: '…' … | 2 | `semantic_analyzer.py (resolve_optional)` | — |
-| `E0439` | القيمة الاختيارية لا خطأ فيها يُسمّى '…' | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
-| `E0440` | الوسيط رقم … لـ '…' من النوع '…' وقد يكون لاشيء | 2 | `semantic_analyzer.py (analyze_builtin)` | `tests/programs/errors/text_c_lashya.meem` |
-| `E0441` | عنصر … من النوع '…' والمتوقع '…' | 2 | `semantic_analyzer.py (optional_elements)` | — |
-| `E0444` | النوع 'نص_او_لاشيء' أُزيل: اكتب نص؟ | 2 | `semantic_analyzer.py (c_type)` | `tests/programs/errors/semantic_kharjy.meem` |
-| `E0445` | 'مع' و'بسبب' تتبعان قيمة خطأ لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | `tests/programs/errors/context_akhtaa.meem` |
-| `E0446` | 'بسبب' تأخذ قيمة من النوع 'خطأ' لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | `tests/programs/errors/context_akhtaa.meem` |
-| `E0447` | 'مع' تأخذ قيماً مفردة (نص، عدد صحيح، كسر عشري، منطقي، رمز، تعداد، خطأ) لكن وُجد '…' | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | `tests/programs/errors/context_akhtaa.meem` |
-| `E0449` | 'حالات' على خطأ '…' لا تذكر: … | 2 | `semantic_analyzer.py (check_error_sets)` | — |
-| `E0450` | مجموعة أخطاء '…' غير معروفة هنا: أضف حاله _ | 2 | `semantic_analyzer.py (check_error_sets)` | — |
-| `E0451` | '…' لا ترجع الخطأ '…' | 2 | `semantic_analyzer.py (check_error_sets)` | — |
-| `E0453` | '…' قد ترجع الخطأ '…' وليس في مجموعتها المعلنة {…} | 2 | `semantic_analyzer.py (check_error_sets)` | — |
-| `E0454` | لا يُخرج من كتلة 'والا' في 'خاتمه' بـ '…': الدالة تخرج أصلاً | 2 | `semantic_analyzer.py (visit_DeferNode)` | `tests/programs/errors/khatmh_wala_akhtaa.meem` |
-| `E0455` | 'والا _' في جملة وحدها: لا قيمة بديلة تُعطى | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/errors/khatmh_wala_akhtaa.meem` |
-| `E0456` | النوع '…' أُزيل: اكتب حجمه، … في الغالب | 2 | `semantic_analyzer.py (resolve_declared)` | — |
-| `E0457` | الحرفية … خارج مدى '…' (من … إلى …) | 2 | `semantic_analyzer.py (adapt_literal)` | `tests/programs/errors/numbers_sized_akhtaa.meem` |
-| `E0458` | '…' بين '…' و'…': لا نوع يسعهما | 2 | `semantic_analyzer.py (numeric_peer)` | `tests/programs/errors/numbers_sized_akhtaa.meem` |
-| `E0459` | '…' لا يُسند إلى '…' ضمناً: قد لا تتسع القيمة | 2 | `semantic_analyzer.py (apply_declared)` | `tests/programs/errors/numbers_sized_akhtaa.meem` |
-| `E0460` | '…' على كسر يحتاج تقريباً: رياضيات.بتر أو ارضيه أو سقف أو قرب | 2 | `lowlevel.py (check)` | `tests/programs/errors/numbers_sized_akhtaa.meem` |
-| `E0461` | '-' على '…': لا سالب في الطبيعي | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | `tests/programs/errors/numbers_sized_akhtaa.meem` |
-| `E0463` | الحرفية الكسرية … حيث يُنتظر عدد صحيح '…' | 2 | `semantic_analyzer.py (adapt_literal)` | `tests/programs/errors/semantic_kharjy.meem` |
-| `E0464` | '…' ملتبس في الاستدعاء بالنقطة: … | 2 | `semantic_analyzer.py (try_uniform_call)` | — |
-| `E0465` | لا دالة '…' تُستدعى بالنقطة على قيمة من النوع '…' | 2 | `semantic_analyzer.py (try_uniform_call)` | `tests/programs/errors/numbers_sized_akhtaa.meem` |
-| `E0466` | 'حلل' تقرأ نصاً لا '…' | 2 | `builtin_funcs.py (check)` | — |
-| `E0467` | 'حلل' تقرأ عدداً من الأنواع العددية لا '…' | 2 | `builtin_funcs.py (check)` | — |
-| `E0468` | 'ملتف' تحوّل عدداً صحيحاً إلى نوع صحيح | 2 | `builtin_funcs.py (check)` | — |
-| `E0469` | '…' على الأعداد الصحيحة لا '…' | 2 | `builtin_funcs.py (check)` | — |
-| `E0470` | '…(...)' أُزيلت مع اسم النوع: اكتب … | 2 | `builtin_funcs.py (removed_conversion)` | `tests/programs/errors/convert_removed.meem` |
-| `E0477` | الهيكل '…' بالقيمة في … للدالة الخارجية '…': ميم لا تمرّر الهياكل إلى C بالقيمة | 2 | `semantic_analyzer.py (c_type)` | `tests/programs/errors/semantic_kharjy.meem` |
-| `E0478` | الهيكل المبهم '…' لا يُستعمل بالقيمة: لا حقول له ولا حجم | 2 | `semantic_analyzer.py (opaque_by_value)` | `tests/programs/errors/hykl_opaque_by_value.meem` |
-| `E0480` | عرض التعداد '…' نوع صحيح بحجمه لا '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/errors/tadad_values_bad.meem` |
-| `E0481` | قيمة العضو '…' (…) خارج مدى '…' (من … إلى …) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/errors/tadad_values_bad.meem` |
-| `E0482` | القيمة … مكررة في التعداد '…': العضوان '…' و'…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/errors/tadad_values_bad.meem` |
-| `E0486` | قيمة الصف بلا نوع معروف: نوعه من موضعه | 2 | `semantic_analyzer.py (visit_TupleNode)` | `tests/programs/errors/rows_bad.meem` |
-| `E0487` | الصف '…' … حقول لكن القيمة فيها … | 2 | `semantic_analyzer.py (analyze_tuple)` | — |
-| `E0488` | الحقل '…' في الصف من النوع '…' لكن القيمة من النوع '…' | 2 | `semantic_analyzer.py (analyze_tuple)` | `tests/programs/errors/rows_bad.meem` |
-| `E0489` | التفكيك يكون لصف، والقيمة من النوع '…' | 2 | `semantic_analyzer.py (visit_DestructureNode)` | `tests/programs/errors/rows_bad.meem` |
-| `E0490` | التفكيك فيه … أسماء والصف '…' فيه … حقول | 2 | `semantic_analyzer.py (visit_DestructureNode)` | `tests/programs/errors/rows_bad.meem` |
-| `E0491` | نوع الحقل '…' في الصف غير صالح: '…' | 2 | `semantic_analyzer.py (resolve_tuple_type)` | — |
-| `E0493` | 'نص_من_بايتات' تأخذ شريحة[بايت] لا '…' | 2 | `collection_builtins.py (check)` | — |
-| `E0495` | '_شريحة_بيانات' تأخذ شريحة لا '…' | 2 | `std_intrinsics.py (check)` | — |
-| `E0496` | التعداد الموسوم '…' لا يذكر نفسه بالقيمة: استعمل مؤشر[…] | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/errors/union_tagged_akhtaa.meem` |
-| `E0497` | العضو '…' في التعداد '…' له … حقول لكن الحاله اعطت … | 2 | `semantic_analyzer.py (visit_SwitchNode)` | `tests/programs/errors/union_tagged_akhtaa2.meem` |
-| `E0498` | العضو '…' في التعداد الموسوم '…' له حمولة: ابنِه بأقواس مثل ….…(…) | 2 | `semantic_analyzer.py (enum_member)` | — |
-| `E0499` | التعداد الموسوم '…': العرض لا يُحدَّد للتعداد الموسوم (وسمه دائماً i64) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `E0500` | العضو '…' في التعداد '…' لا حمولة له: استعمله بلا أقواس | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | — |
-| `E0501` | اسم الحقل '…' مكرر في حمولة العضو '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `E0502` | التعداد '…' لا يطابق تعداد التعبير '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `E0503` | العضو '…' في '…' يتطلب … لكن مُرّر … | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | — |
-| `E0504` | نمط 'حاله ….…(...)' يتطلب تعداداً موسوماً لكن التعبير من النوع '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `E0506` | تعذّر استنتاج معامل النوع '…' في '…' | 2 | `semantic_analyzer.py (infer_enum_args)` | `tests/programs/errors/generic_akhtaa.meem` |
-| `E0507` | … '…' يأخذ … (…) لكن مُرّر … | 2 | `semantic_analyzer.py (generic_bindings)` | `tests/programs/errors/generic_akhtaa.meem` |
-| `E0508` | نسخ … المعمَّم '…' لا ينتهي: كل نسخة تطلب نسخة بنوع أكبر (حد العمق …) | 2 | `semantic_analyzer.py (check_generic_budget)` | — |
-| `E0509` | معامل النوع '…' مكرر في … '…' | 2 | `semantic_analyzer.py (register_generic_template)` | `tests/programs/errors/generic_param_repeated.meem` |
-| `E0510` | معامل النوع '…' في … '…' باسم نوع مدمج | 2 | `semantic_analyzer.py (register_generic_template)` | `tests/programs/errors/generic_param_builtin.meem` |
-| `E0512` | الحقل '…' في الهيكل المعمَّم بلا نوع | 2 | `semantic_analyzer.py (generic_field_type)` | — |
-| `E0513` | معاملات النوع في '…' أنواع لا أعداد | 2 | `semantic_analyzer.py (resolve_generic_type)` | — |
-| `E0516` | السمة '…' غير معرَّفة | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `E0517` | '…' سمة قياسية في المجمّع ولا تُعرَّف في البرنامج | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `E0518` | السمة '…' معرَّفة بالفعل (السطر …) | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `E0519` | السمة '…' للأنواع المدمجة وحدها ولا يحققها نوع المبرمج | 2 | `semantic_analyzer.py (register_impl)` | — |
-| `E0520` | '…' يعلن '…' ولا دالة '…' له ولا تُشتق: … | 2 | `semantic_analyzer.py (verify_impls)` | — |
-| `E0521` | '…' لا يحقق '…' التي تطلبها '…' | 2 | `semantic_analyzer.py (check_type_constraints)` | — |
-| `E0522` | الدالة '…' مكررة في السمة '…' | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `E0523` | الدالة '…' في السمة '…' لا تأخذ معاملاً من '…' | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `E0524` | '…' ليس معامل نوع في '…' | 2 | `semantic_analyzer.py (check_constraints_declared)` | — |
-| `E0531` | إعلان التحقيق في المستوى الأعلى من الملف فقط | 2 | `semantic_analyzer.py (visit_ImplementsNode)` | — |
-| `E0532` | 'سمة' في المستوى الأعلى من الملف فقط | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `E0533` | الاسم '…' معرَّف نوعاً بالفعل | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `E0535` | النوع '…' غير معرَّف | 2 | `semantic_analyzer.py (named_type_for_impl)` | — |
-| `E0536` | '…' بين قيمتين من الاتحاد الموسوم '…' يحتاج 'يحقق قابل_للمساواة' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/union_tagged_equality.meem` |
-| `E0537` | '…' بين قيمتين اختياريتين ('…') غير مدعومة | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/optional_equality.meem` |
+| `—` | the variable '…' is not defined in this scope | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
+| `—` | '…' is a global variable and cannot be changed inside the function '…' without declaring that | 2 | `semantic_analyzer.py (global_write_error)` | — |
+| `—` | the result of … of type '!…' is dropped: it may be an unhandled error | 2 | `semantic_analyzer.py (fallible_misuse)` | — |
+| `—` | … is of type '!…' (it may fail) and is not used as if it were '…' | 2 | `semantic_analyzer.py (fallible_misuse)` | — |
+| `—` | unknown type '…' | 2 | `semantic_analyzer.py (resolve_declared)` | — |
+| `—` | a tuple value with no known type: its type comes from its place | 2 | `semantic_analyzer.py (visit_TupleNode)` | — |
+| `—` | … with no item type | 2 | `semantic_analyzer.py (empty_literal_type)` | — |
+| `—` | the type of … '…' does not match the declared type '…' | 2 | `semantic_analyzer.py (apply_declared)` | — |
+| `—` | the type '…' does not support indexing | 2 | `semantic_analyzer.py (_index_container_error)` | — |
+| `—` | the value's type '…' does not match the pointee's type '…' | 2 | `semantic_analyzer.py (visit_DerefAssignNode)` | — |
+| `—` | the type '…' is not defined | 2 | `semantic_analyzer.py (named_type_for_impl)` | — |
+| `—` | the field '…' in the struct '…' has no type | 2 | `semantic_analyzer.py (untyped_field_error)` | — |
+| `—` | the opaque struct '…' is not used by value: it has no fields and no size | 2 | `semantic_analyzer.py (opaque_by_value)` | — |
+| `—` | the value's type '…' does not match the type of the field '…', which is '…' | 2 | `semantic_analyzer.py (visit_SetFieldNode)` | — |
+| `—` | the returned value's type '…' does not match the declared return type '…' of the function '…' | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |
+| `—` | the function or struct '…' is not defined | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
+| `—` | your definition of '…'… shadows '…' imported from '…' in the whole file, and it is not defined yet at this line | 2 | `semantic_analyzer.py (raise_if_shadowing_definition_comes_later)` | — |
+| `—` | the name '…' is defined in more than one imported file: … | 2 | `semantic_analyzer.py (imported_constant)` | — |
+| `—` | '…' is a function's name, not a variable | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
+| `—` | '…' is a struct's name, not a variable | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
+| `—` | '…' is an imported module, not a value | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
+| `—` | 'global' is only used inside functions | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | — |
+| `—` | the function '…' is of type 'void' and returns no value that can be used | 2 | `semantic_analyzer.py (analyze_value)` | — |
+| `—` | the type '…' is not valid: '…' … | 2 | `semantic_analyzer.py (resolve_optional)` | — |
+| `—` | the tuple '…' has … fields but the value holds … | 2 | `semantic_analyzer.py (analyze_tuple)` | — |
+| `—` | the field '…' in the tuple is of type '…' but the value is of type '…' | 2 | `semantic_analyzer.py (analyze_tuple)` | — |
+| `—` | destructuring is for a tuple, and the value is of type '…' | 2 | `semantic_analyzer.py (visit_DestructureNode)` | — |
+| `—` | the destructuring has … names and the tuple '…' has … fields | 2 | `semantic_analyzer.py (visit_DestructureNode)` | — |
+| `—` | the return type '…' in '…' is not valid | 2 | `semantic_analyzer.py (resolve_function_type)` | — |
+| `—` | the type '…' does not take item types in brackets | 2 | `semantic_analyzer.py (resolve_container_type)` | — |
+| `—` | the form of the type '…' is not correct | 2 | `semantic_analyzer.py (bad_form)` | — |
+| `—` | an array's size must be 1 or more | 2 | `semantic_analyzer.py (resolve_container_type)` | — |
+| `—` | the fraction literal … where an integer '…' is expected | 2 | `semantic_analyzer.py (adapt_literal)` | — |
+| `—` | cannot build … of type '…': the item type is not fully specified | 2 | `semantic_analyzer.py (empty_literal_type)` | — |
+| `—` | the key type '…' is not supported in maps | 2 | `semantic_analyzer.py (dict_literal)` | — |
+| `—` | '…' is not assigned to '…' implicitly: the value may not fit | 2 | `semantic_analyzer.py (apply_declared)` | — |
+| `—` | the number is too large | 2 | `semantic_analyzer.py (visit_NumberNode)` | — |
+| `—` | …: the unit is in no_default mode (nothing allocates from the default allocator) | 2 | `semantic_analyzer.py (no_default_error)` | — |
+| `—` | 'no_default' is a header written at the top of the file before any statement | 2 | `semantic_analyzer.py (visit_NoDefaultNode)` | — |
+| `—` | a literal value that allocates from the default allocator | 2 | `semantic_analyzer.py (check_literal_allocation)` | — |
+| `—` | no … with an explicit allocator for a slot of type '…': it holds a managed value (a str, a list or a map) | 2 | `semantic_analyzer.py (check_explicit_allocator)` | — |
+| `—` | '…' between '…' and '…': no type holds them both | 2 | `semantic_analyzer.py (numeric_peer)` | — |
+| `—` | the comparison '…' is not supported for the type '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | cannot add '…' and '…' with '+': the two types differ and there is no automatic conversion | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | the operation '…' is not supported for the types '…' and '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | division by zero | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | item … is of type '…' and '…' was expected | 2 | `semantic_analyzer.py (optional_elements)` | — |
+| `—` | an array needs at least one item | 2 | `semantic_analyzer.py (visit_ArrayNode)` | — |
+| `—` | the variable or constant '…' is already defined in this scope | 2 | `semantic_analyzer.py (visit_ConstAssignNode)` | — |
+| `—` | cannot assign a value of type '…' to the variable '…' of type '…' | 2 | `semantic_analyzer.py (visit_AssignNode)` | — |
+| `—` | the value's type '…' does not match the item type '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
+| `—` | the left side of '…' cannot be assigned to: the result of calling '…' is not a place | 2 | `semantic_analyzer.py (require_deref_target)` | — |
+| `—` | 'new' with no allocator allocates from the default one | 2 | `semantic_analyzer.py (analyze_new)` | — |
+| `—` | cannot make a pointer to 'void' | 2 | `semantic_analyzer.py (analyze_new)` | — |
+| `—` | cannot make a pointer to 'nil' without a type | 2 | `semantic_analyzer.py (analyze_new)` | — |
+| `—` | cannot add '…' and '…' with '+=': the two types differ and there is no automatic conversion | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | — |
+| `—` | the result of '…' here is of type '…' and cannot be stored in a place of type '…' | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | — |
+| `—` | … is only written inside a 'danger' region | 2 | `semantic_analyzer.py (require_unsafe)` | — |
+| `—` | … is refused by the --no-unsafe option | 2 | `semantic_analyzer.py (forbid_when_no_unsafe)` | — |
+| `—` | … cannot be of type '…': it holds a managed value (a str, a list or a map) | 2 | `semantic_analyzer.py (require_raw_element)` | — |
+| `—` | the argument here is a written type (i64, byte, a struct's name, pointer[...], slice[...]), not a value | 2 | `semantic_analyzer.py (written)` | — |
+| `—` | the type '…' is not fully specified or does not fit here | 2 | `semantic_analyzer.py (type_argument)` | — |
+| `—` | 'unchecked' comes before an indexing or a conversion to a fixed-size type: unchecked container[index], unchecked i8(x) | 2 | `semantic_analyzer.py (visit_UncheckedNode)` | — |
+| `—` | the index must be an integer but '…' was found | 2 | `semantic_analyzer.py (index_low_level)` | — |
+| `—` | the constant '…' cannot be used as the loop variable | 2 | `semantic_analyzer.py (check_loop_variable)` | — |
+| `—` | 'stop' cannot be used outside a loop | 2 | `semantic_analyzer.py (visit_BreakNode)` | — |
+| `—` | 'skip' cannot be used outside a loop | 2 | `semantic_analyzer.py (visit_ContinueNode)` | — |
+| `—` | 'trait' is only at the top level of the file | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `—` | '…' is a standard trait in the compiler and is not defined in a program | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `—` | the trait '…' is already defined (line …) | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `—` | the name '…' is already defined as a type | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `—` | an impl declaration is only at the top level of the file | 2 | `semantic_analyzer.py (visit_ImplementsNode)` | — |
+| `—` | instantiating the generic … '…' never ends: every instance asks for one with a larger type (the depth limit is …) | 2 | `semantic_analyzer.py (check_generic_budget)` | — |
+| `—` | the … '…' takes … (…), got … | 2 | `semantic_analyzer.py (generic_bindings)` | — |
+| `—` | the field '…' in the generic struct has no type | 2 | `semantic_analyzer.py (generic_field_type)` | — |
+| `—` | the type of the field '…' is not fully specified: '…' | 2 | `semantic_analyzer.py (generic_field_type)` | — |
+| `—` | the enum '…' has no member named '…' | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | — |
+| `—` | the member '…' in the enum '…' has no payload: use it without brackets | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | — |
+| `—` | the member '…' in '…' needs …, got … | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | — |
+| `—` | could not infer the type parameter '…' in '…' | 2 | `semantic_analyzer.py (infer_enum_args)` | — |
+| `—` | the type parameters in '…' are types, not numbers | 2 | `semantic_analyzer.py (resolve_generic_type)` | — |
+| `—` | the struct '…' is already defined (line …) | 2 | `semantic_analyzer.py (visit_StructDefNode)` | — |
+| `—` | the field '…' in the cstruct '…' is of type '…': it has no layout in C | 2 | `semantic_analyzer.py (check_c_field)` | — |
+| `—` | the field '…' cannot be of type '…' | 2 | `semantic_analyzer.py (struct_field_type)` | — |
+| `—` | the default value of the field '…' is of type '…' but the field is of type '…' | 2 | `semantic_analyzer.py (struct_field_type)` | — |
+| `—` | the struct '…' has only …, got … | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
+| `—` | the struct '…' has no fields, but values were passed to it | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
+| `—` | the value of the field '…' is of type '…' but the field in the struct '…' is of type '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
+| `—` | the field '…' of the struct '…' has no default value and its value must be passed | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
+| `—` | the struct '…' is not defined | 2 | `semantic_analyzer.py (visit_StructInitNode)` | — |
+| `—` | the type '…' has no fields | 2 | `semantic_analyzer.py (_struct_field)` | — |
+| `—` | the struct '…' has no field named '…' | 2 | `semantic_analyzer.py (_struct_field)` | — |
+| `—` | the member '…' in the tagged union '…' has a payload: build it with brackets, like ….…(…) | 2 | `semantic_analyzer.py (enum_member)` | — |
+| `—` | 'enum' is only at the top level of the file | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `—` | the name '…' is already defined as a struct | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `—` | the enum '…' is already defined (line …) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `—` | the name '…' is already used for a struct | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
+| `—` | an 'extern' declaration is only at the top level of the file, not inside a function | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | — |
+| `—` | an 'extern' declaration is refused by the --no-ffi option | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | — |
+| `—` | the name '…' is already defined | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | — |
+| `—` | the function '…' …, got … | 2 | `semantic_analyzer.py (analyze_extern_call)` | — |
+| `—` | 'err_closure' in the function '…', which does not return an error | 2 | `semantic_analyzer.py (visit_DeferNode)` | — |
+| `—` | the variable '…' is not defined: an assignment in 'closure' does not define a new variable | 2 | `semantic_analyzer.py (visit_DeferNode)` | — |
+| `—` | 'return' cannot be used outside a function | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |
+| `—` | the function '…' is of type 'void' and cannot return a value | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |
+| `—` | the function '…' returns '!void': either 'return' alone or 'return error.name' | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `—` | 'errors:' is only at the top level of the file | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | — |
+| `—` | the error '…' is not defined | 2 | `semantic_analyzer.py (visit_ErrorValueNode)` | — |
+| `—` | 'try' in the function '…', which does not return an error (its type is '…') | 2 | `semantic_analyzer.py (visit_TryNode)` | — |
+| `—` | 'try' on an expression that cannot fail (its type is '…') | 2 | `semantic_analyzer.py (visit_TryNode)` | — |
+| `—` | 'with' and 'from' follow an error value, but '…' was found | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | — |
+| `—` | 'iferr' after an expression that cannot fail and is never nil (its type is '…') | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
+| `—` | an optional value holds no error to name '…' | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
+| `—` | an 'iferr' block is expected to give a value of type '…' | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
+| `—` | the fallback value is of type '…' and the expression returns '…' | 2 | `semantic_analyzer.py (yields_on_every_path)` | — |
+| `—` | the function '…' is not defined | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
+| `—` | named values (name = value) are only for building structs, and '…' is not a struct | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
+| `—` | '…' is a variable, not a function | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
+| `—` | '…' …, got … | 2 | `semantic_analyzer.py (analyze_builtin)` | — |
+| `—` | '…' is only used in the head of a 'for' loop | 2 | `semantic_analyzer.py (analyze_builtin)` | — |
+| `—` | argument number … to '…' cannot be printed: … | 2 | `semantic_analyzer.py (analyze_joined_arg)` | — |
+| `—` | the last allocator argument to '…' is left out | 2 | `semantic_analyzer.py (analyze_call)` | — |
+| `—` | '…' does not implement '…', which '…' requires | 2 | `semantic_analyzer.py (check_type_constraints)` | — |
+| `—` | the function '…' is declared with the return type '…' but it returns no value | 2 | `semantic_analyzer.py (instantiate)` | — |
+| `—` | the extern function '…' cannot be taken as a value | 2 | `semantic_analyzer.py (function_value)` | — |
+| `—` | the function '…' cannot be taken as a value: its parameter or return types are not fully specified | 2 | `semantic_analyzer.py (function_value)` | — |
+| `—` | '…' of type '…' …, got … | 2 | `semantic_analyzer.py (analyze_indirect_call)` | — |
+| `—` | no function '…' is called with a dot on a value of type '…' | 2 | `semantic_analyzer.py (try_uniform_call)` | — |
+| `—` | '…' is not a module imported in this file | 2 | `semantic_analyzer.py (visit_CallExprNode)` | — |
+| `—` | '…' is of type '…' and is not a function to call | 2 | `semantic_analyzer.py (visit_CallExprNode)` | — |
+| `—` | there is no global variable named '…' | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | — |
+| `—` | '…' is a command, not a function that returns a value | 2 | `semantic_analyzer.py (analyze_value)` | — |
+| `—` | the type '…' is only a function's return type | 2 | `semantic_analyzer.py (resolve_declared)` | — |
+| `—` | the return type '…' is not valid | 2 | `semantic_analyzer.py (resolve_declared)` | — |
+| `—` | the type '…' was removed: write its width, usually … | 2 | `semantic_analyzer.py (resolve_declared)` | — |
+| `—` | the type 'slice' needs its item type | 2 | `semantic_analyzer.py (resolve_declared)` | — |
+| `—` | the type 'pointer' needs its pointee type | 2 | `semantic_analyzer.py (resolve_declared)` | — |
+| `—` | the type of the field '…' in the tuple is not valid: '…' | 2 | `semantic_analyzer.py (resolve_tuple_type)` | — |
+| `—` | the type of the parameter '…' in '…' is not valid | 2 | `semantic_analyzer.py (resolve_function_type)` | — |
+| `—` | the items of '…' cannot be of type '…' | 2 | `semantic_analyzer.py (element)` | — |
+| `—` | cannot make a pointer to '…' | 2 | `semantic_analyzer.py (resolve_container_type)` | — |
+| `—` | the pointee's type is not fully specified: '…' | 2 | `semantic_analyzer.py (resolve_container_type)` | — |
+| `—` | the literal … is outside the range of '…' (… to …) | 2 | `semantic_analyzer.py (adapt_literal)` | — |
+| `—` | the array is declared with size … but the value holds … | 2 | `semantic_analyzer.py (list_literal)` | — |
+| `—` | the constant '…' is not defined in its module | 2 | `semantic_analyzer.py (visit_VarNode)` | — |
+| `—` | 'default' is named | 2 | `semantic_analyzer.py (visit_VarNode)` | — |
+| `—` | the logical operator '…' needs boolean values but the type '…' was found | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | the bitwise operation '…' is only for integers but the type '…' was found | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | cannot compare the different types '…' and '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | the bitwise not '~' is only for integers but the type '…' was found | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | — |
+| `—` | the not operator '!' needs a boolean value but the type '…' was found | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | — |
+| `—` | every item of … must be of the same type (expected '…' and found '…') | 2 | `semantic_analyzer.py (_unify_element_types)` | — |
+| `—` | an array's size must be an integer but '…' was found | 2 | `semantic_analyzer.py (visit_ArrayNode)` | — |
+| `—` | the value of the constant '…' cannot be changed | 2 | `semantic_analyzer.py (visit_AssignNode)` | — |
+| `—` | the index … is outside the array's bounds (the size is …) | 2 | `semantic_analyzer.py (_check_array_bounds)` | — |
+| `—` | a pointer cannot be indexed | 2 | `semantic_analyzer.py (_index_container_error)` | — |
+| `—` | a string's index must be an integer but '…' was found | 2 | `semantic_analyzer.py (visit_IndexNode)` | — |
+| `—` | the old form for defining an array was removed | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
+| `—` | the value's type '…' does not match the list's item type '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
+| `—` | '+=' on a str allocates from the default allocator | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | — |
+| `—` | … must be a boolean value (true/false) but it is of type '…' | 2 | `semantic_analyzer.py (check_condition)` | — |
+| `—` | the loop variable '…' was defined earlier with the type '…' and cannot take items of type '…' | 2 | `semantic_analyzer.py (check_loop_variable)` | — |
+| `—` | the type '…' cannot be used in 'match' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `—` | the fraction type '…' cannot be used in 'match' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `—` | the 'match' on the enum '…' does not name: … | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `—` | the 'match' on the error of '…' does not name: … | 2 | `semantic_analyzer.py (check_error_sets)` | — |
+| `—` | '…' is not a type parameter in '…' | 2 | `semantic_analyzer.py (check_constraints_declared)` | — |
+| `—` | the trait '…' is not defined | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `—` | the function '…' is repeated in the trait '…' | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `—` | the function '…' in the trait '…' takes no parameter of '…' | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `—` | the trait '…' is for the builtin types only and a type of your own does not implement it | 2 | `semantic_analyzer.py (register_impl)` | — |
+| `—` | the type parameter '…' is repeated in the … '…' | 2 | `semantic_analyzer.py (register_generic_template)` | — |
+| `—` | the type parameter '…' in the … '…' is named after a builtin type | 2 | `semantic_analyzer.py (register_generic_template)` | — |
+| `—` | the field '…' is repeated in the struct '…' | 2 | `semantic_analyzer.py (visit_StructDefNode)` | — |
+| `—` | the field '…' in the cstruct '…' has no type | 2 | `semantic_analyzer.py (visit_StructDefNode)` | — |
+| `—` | the struct '…' holds itself by value in the field '…' (its size would be infinite) | 2 | `semantic_analyzer.py (check_field_references)` | — |
+| `—` | the struct '…' is defined after '…' and is not held by value before it is defined | 2 | `semantic_analyzer.py (check_field_references)` | — |
+| `—` | the pointer of type '…' has no fields | 2 | `semantic_analyzer.py (_struct_field)` | — |
+| `—` | the width of the enum '…' is an integer type with its size, not '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `—` | the value of the member '…' (…) is outside the range of '…' (… to …) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `—` | the member '…' is repeated in the enum '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `—` | the tagged union '…': a width is not given for a tagged union (its tag is always i64) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `—` | the parameter name '…' is repeated in the function '…' | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
+| `—` | the return type 'nil' is not supported; use 'void' for functions that return no value | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
+| `—` | the type 'str_or_nil' was removed: write str? | 2 | `semantic_analyzer.py (c_type)` | — |
+| `—` | the struct '…' by value in … of the extern function '…': Meem does not pass structs to C by value | 2 | `semantic_analyzer.py (c_type)` | — |
+| `—` | the type '…' in … of the extern function '…': … | 2 | `semantic_analyzer.py (c_type)` | — |
+| `—` | the parameter '…' in the extern function '…' is a function C will call: pass the name of a defined function directly | 2 | `semantic_analyzer.py (analyze_extern_call)` | — |
+| `—` | the argument for the parameter '…' in the extern function '…' must be of type '…' (…) but '…' was passed | 2 | `semantic_analyzer.py (analyze_extern_call)` | — |
+| `—` | an 'iferr' block in a 'closure' is not left with '…': the function is leaving already | 2 | `semantic_analyzer.py (visit_DeferNode)` | — |
+| `—` | the function '…' must return a value of type '…' | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |
+| `—` | the function '…' returns '!…': return a value or an error | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `—` | the returned value's type '…' does not match '…' in the return type '!…' of the function '…' | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `—` | the error '…' is from the standard set: it is not defined again | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | — |
+| `—` | 'from' takes a value of type 'error' but '…' was found | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | — |
+| `—` | 'with' takes single values (a str, an integer, a fraction, a bool, a char, an enum, an error) but '…' was found | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | — |
+| `—` | 'iferr _' in a statement of its own: no fallback value is given | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
+| `—` | 'iferr value' on a '!void' expression, which has no result | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
+| `—` | the fallback value is of type '…' and the expression returns '…' on success | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
+| `—` | '…' is a variable of type '…': it does not hold the error | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
+| `—` | '…(...)' takes the member's number only | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
+| `—` | '…(...)' takes a number (the member's number from 0), not '…' | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
+| `—` | '…' with no allocator allocates from the default one (or frees to it) | 2 | `semantic_analyzer.py (analyze_builtin)` | — |
+| `—` | could not settle what the function '…' returns at this recursive call | 2 | `semantic_analyzer.py (analyze_call)` | — |
+| `—` | argument number … to '…' must be of type '…' but '…' was passed | 2 | `semantic_analyzer.py (analyze_indirect_call)` | — |
+| `—` | '…' is ambiguous in a dot call: … | 2 | `semantic_analyzer.py (try_uniform_call)` | — |
+| `—` | '…' declares '…' and has no '…' function, and one cannot be derived: … | 2 | `semantic_analyzer.py (verify_impls)` | — |
+| `—` | the module '…' is refused by the --no-system option | 2 | `semantic_analyzer.py (check_system_imports)` | — |
+| `—` | 'unchecked' comes before an assignment to an item: unchecked container[index] = value | 2 | `semantic_analyzer.py (analyze_statement)` | — |
+| `—` | '…' is defined locally in the function before it is declared global | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | — |
+| `—` | pointers are only compared with '==' and '!=' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | cannot compare '…' with '…': two different kinds of pointer | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | cannot compare '…' with '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | '…' between two optional values ('…') is not supported | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | comparing lists, arrays, maps and structs directly is not supported | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | '+' on two non-constant strings allocates from the default allocator | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | the minus operator '-' only applies to numbers but the type '…' was found | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | — |
+| `—` | '-' on '…': an unsigned type has no negative | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | — |
+| `—` | the variable '…' was defined earlier with the type '…' and cannot be defined again with the type '…' | 2 | `semantic_analyzer.py (visit_AssignNode)` | — |
+| `—` | '…' starts with the value nil and no type | 2 | `semantic_analyzer.py (visit_AssignNode)` | — |
+| `—` | a list's or an array's index must be an integer but '…' was found | 2 | `semantic_analyzer.py (visit_IndexNode)` | — |
+| `—` | the value's type '…' does not match the map's value type '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
+| `—` | the default branch 'case _' is repeated | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `—` | '…' may return the error '…', which is not in its declared set {…} | 2 | `semantic_analyzer.py (check_error_sets)` | — |
+| `—` | the error set of '…' is not known here: add case _ | 2 | `semantic_analyzer.py (check_error_sets)` | — |
+| `—` | '…' does not return the error '…' | 2 | `semantic_analyzer.py (check_error_sets)` | — |
+| `—` | the field '…' has no default value and comes after the field '…', which has one | 2 | `semantic_analyzer.py (visit_StructDefNode)` | — |
+| `—` | a value with no name after named values when building the struct '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
+| `—` | the field '…' was given a value more than once when building the struct '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
+| `—` | the value … is repeated in the enum '…': the members '…' and '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `—` | the type of the parameter '…' cannot be '…' | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
+| `—` | the error '…' is repeated in 'errors:' | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | — |
+| `—` | the function '…' returns '…' in one place and '…' in another | 2 | `semantic_analyzer.py (check_container_return)` | — |
+| `—` | argument number … to '…' is of type '…' and may be nil | 2 | `semantic_analyzer.py (analyze_builtin)` | — |
+| `—` | the argument for the parameter '…' in the function '…' must be of type '…' but '…' was passed | 2 | `semantic_analyzer.py (analyze_call)` | — |
+| `—` | '…' of type '…' is never nil | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | '…' between two values of the tagged union '…' needs 'impl Equatable' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `—` | the map's key should be of type '…', not '…' | 2 | `semantic_analyzer.py (visit_IndexNode)` | — |
+| `—` | the map's key type '…' does not match the expected '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
+| `—` | the pattern 'case ….…(...)' needs a tagged union but the expression is of type '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `—` | the enum '…' does not match the expression's enum '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `—` | the member '…' in the enum '…' has … fields but the case gave … | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `—` | the field name '…' is repeated in the payload of the member '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `—` | the type '…' in a function passed to C is not supported | 2 | `semantic_analyzer.py (c_type)` | — |
+| `—` | cannot iterate over the type '…' | 2 | `semantic_analyzer.py (visit_ForInNode)` | — |
+| `—` | the case's type '…' does not match the expression's type '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `—` | the tagged union '…' does not name itself by value: use pointer[…] | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `—` | 'len' does not work with the type '…' | 2 | `builtin_funcs.py (emit)` | — |
+| `—` | '…' only works with maps but the type '…' was found | 2 | `builtin_funcs.py (_check_dict_and_key)` | — |
+| `—` | '…' needs a pointer but the argument is of type '…' | 2 | `builtin_funcs.py (_require_pointer)` | — |
+| `—` | argument number … to '…' must be … but the type '…' was found | 2 | `builtin_funcs.py (_require)` | — |
+| `—` | 'range' is only used in the head of a 'for' loop | 2 | `builtin_funcs.py (emit)` | — |
+| `—` | 'len' only works with lists, arrays, maps and strings but the type '…' was found | 2 | `builtin_funcs.py (check)` | — |
+| `—` | 'append' only works with lists but … is of type '…' | 2 | `builtin_funcs.py (check)` | — |
+| `—` | an item cannot be appended to the array … because its size is fixed | 2 | `builtin_funcs.py (check)` | — |
+| `—` | 'append' cannot be used with the map … | 2 | `builtin_funcs.py (check)` | — |
+| `—` | 'append' only works with lists but the type '…' was found | 2 | `builtin_funcs.py (emit)` | — |
+| `—` | 'parse' reads text, not '…' | 2 | `builtin_funcs.py (check)` | — |
+| `—` | 'parse' reads a number of the numeric types, not '…' | 2 | `builtin_funcs.py (check)` | — |
+| `—` | 'wrapping' converts an integer into an integer type | 2 | `builtin_funcs.py (check)` | — |
+| `—` | cannot convert … into a str | 2 | `builtin_funcs.py (check)` | — |
+| `—` | 'copy' works with lists, maps, structs, arrays and strings but the type '…' was found | 2 | `builtin_funcs.py (check)` | — |
+| `—` | 'copy' does not work with the type '…' | 2 | `builtin_funcs.py (emit)` | — |
+| `—` | 'list_of' takes a list, not '…' | 2 | `builtin_funcs.py (check)` | — |
+| `—` | argument number 1 to 'join' must be a list of strings but the type '…' was found | 2 | `builtin_funcs.py (check)` | — |
+| `—` | the step of 'range' cannot be zero | 2 | `builtin_funcs.py (check)` | — |
+| `—` | argument number … to '…' is of type '…' and cannot be put in a message | 2 | `builtin_funcs.py (check)` | — |
+| `—` | '…' is for integers, not '…' | 2 | `builtin_funcs.py (check)` | — |
+| `—` | the constant '…' cannot be freed: 'free' makes the pointer nil, which changes the constant | 2 | `builtin_funcs.py (check)` | — |
+| `—` | argument number … to 'concat' is of type '…' and is not joined into a str | 2 | `builtin_funcs.py (check)` | — |
+| `—` | the bounds of 'range' must be integers but the type '…' was found | 2 | `builtin_funcs.py (check)` | — |
+| `—` | the item count in '…' is an integer, not '…' | 2 | `lowlevel.py (check)` | — |
+| `—` | 'c_str' takes a str but '…' was found | 2 | `lowlevel.py (check)` | — |
+| `—` | 'from_c_str' takes a c_str (pointer[u8]) but '…' was found | 2 | `lowlevel.py (check)` | — |
+| `—` | 'slice' takes a pointer to a block but '…' was found | 2 | `lowlevel.py (check)` | — |
+| `—` | a slice's length is an integer, not '…' | 2 | `lowlevel.py (check)` | — |
+| `—` | 'raw_slice' takes a raw_pointer but '…' was found | 2 | `lowlevel.py (check)` | — |
+| `—` | 'piece' takes a slice but '…' was found | 2 | `lowlevel.py (check)` | — |
+| `—` | no cast from '…' to '…' | 2 | `lowlevel.py (check)` | — |
+| `—` | '…' converts a number, not '…' | 2 | `lowlevel.py (check)` | — |
+| `—` | '…' on a fraction needs a rounding: math.trunc, floor, ceil or round | 2 | `lowlevel.py (check)` | — |
+| `—` | a piece's two bounds are integers, not '…' | 2 | `lowlevel.py (check)` | — |
+| `—` | … is an allocator (of type 'allocator'), not '…' | 2 | `allocators.py (require_allocator)` | — |
+| `—` | 'fixed_buffer' takes a slice[byte], not '…' | 2 | `allocators.py (check)` | — |
+| `—` | argument number … to '…' must be a str but the type '…' was found | 2 | `collection_builtins.py (_require_text)` | — |
+| `—` | the position in '…' is an integer, not '…' | 2 | `collection_builtins.py (_require_index)` | — |
+| `—` | '…' takes … but the type '…' was found | 2 | `collection_builtins.py (_check_container_search)` | — |
+| `—` | '…' on a list whose items are '…' is not supported | 2 | `collection_builtins.py (_check_container_search)` | — |
+| `—` | the value is of type '…' and the list's items are '…' | 2 | `collection_builtins.py (_check_container_search)` | — |
+| `—` | '…' works with lists but the type '…' was found | 2 | `collection_builtins.py (_require_list)` | — |
+| `—` | the map's key is of type '…', not '…' | 2 | `collection_builtins.py (_check_container_search)` | — |
+| `—` | 'sort' on a list whose items are '…' is not supported | 2 | `collection_builtins.py (check)` | — |
+| `—` | the comparator of 'sort_by' is of type '…' but '…' was found | 2 | `collection_builtins.py (check)` | — |
+| `—` | '…' works with maps but the type '…' was found | 2 | `collection_builtins.py (check)` | — |
+| `—` | 'str_from_bytes' takes a slice[byte], not '…' | 2 | `collection_builtins.py (check)` | — |
+| `—` | argument number … to '…' must be '…', not '…' | 2 | `std_intrinsics.py (_expect)` | — |
+| `—` | '_slice_data' takes a slice, not '…' | 2 | `std_intrinsics.py (check)` | — |
+| `—` | the module '…' does not exist | 2 | `modules.py (locate)` | — |
+| `—` | '…' is private to the module '…' (defined there with 'private') | 2 | `modules.py (qualified)` | — |
+| `—` | the enum '…' is defined in more than one imported file: … | 2 | `modules.py (enum_name)` | — |
+| `—` | the struct '…' is defined in more than one imported file: … | 2 | `modules.py (type_name)` | — |
+| `—` | cannot assign to '….…': what the module '…' exports are constants, functions and structs, and they are not changed from outside it | 2 | `modules.py (visit)` | — |
+| `—` | this file is a program, not a library: it has an executable statement at the top level | 2 | `modules.py (check_library_statements)` | — |
+| `—` | the imported file does not exist: … | 2 | `modules.py (locate)` | — |
+| `—` | '…' is a variable private to the module '…' | 2 | `modules.py (qualified)` | — |
+| `—` | '…' does not end in .meem: the main file must be a Meem source file | 2 | `modules.py (load_program)` | — |
+| `—` | an 'import' statement after other statements | 2 | `modules.py (load_module)` | — |
+| `—` | the name '…' is used for two modules imported in this file | 2 | `modules.py (load_module)` | — |
+| `—` | a circular import: … | 2 | `modules.py (resolve_import)` | — |
+| `—` | the imported file '…' is not UTF-8 | 2 | `modules.py (resolve_import)` | — |
+| `—` | '….…' is a function or a struct, not a constant | 2 | `modules.py (qualified)` | — |
+| `—` | the module '…' holds no struct named '…' | 2 | `modules.py (type_expr)` | — |
+| `—` | '…' is a standard module's name, and the project has a file with the same name: … | 2 | `modules.py (locate)` | — |
+| `—` | '….…' is a constant, not a function | 2 | `modules.py (qualified)` | — |
+| `—` | the module '…' does not hold '…' | 2 | `modules.py (qualified)` | — |
+| `—` | the reference-counting machinery was used (…) and MEEM_FORBID_RC forbids it | 2 | `codegen.py (forbid_rc)` | — |
+| `—` | verification of the generated LLVM code failed: … | 2 | `codegen.py (finish_module)` | — |
+| `—` | an internal compiler error during the check (…): … | 2 | `main.py (check_source)` | — |
 
 ## تحذير
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
-| `E0259` | '…' اسم وحدة قياسية؛ استُوردت القياسية لا الملف … | 2 | `modules.py (locate)` | — |
-| `E0260` | '…' ذاكرة يدوية: التحرير المزدوج والاستعمال بعد التحرير لا يُكشفان إلا مع --debug-mem | 0 | `semantic_analyzer.py (analyze_builtin)` | — |
-| `E0261` | '…' مذكور في 'خاتمه' تُنفَّذ بعد هذا الإرجاع: قد يرجع ما حرّرته | 0 | `semantic_analyzer.py (visit_ReturnNode)` | — |
-| `E0262` | إسناد جديد إلى '…' بعد ذكره في 'خاتمه': الخاتمة ستعمل على القيمة الجديدة لا القديمة | 2 | `semantic_analyzer.py (visit_AssignNode)` | `tests/programs/errors/khatmh_warnings.meem` |
-| `E0263` | الاسم '…' محجوز لدالة مدمجة | 2 | `semantic_analyzer.py (warn_builtin_name)` | `tests/programs/errors/warning_name_reserved.meem` |
-| `E0264` | الحجم المحدد (…) يختلف عن عدد العناصر (…) | 2 | `semantic_analyzer.py (visit_ArrayNode)` | — |
-| `E0265` | الدالة '…' أُعيد تعريفها | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
-| `E0266` | الدالة '…' قد تنتهي دون إرجاع قيمة | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | `tests/programs/errors/semantic_batch_a.meem` |
-| `E0267` | القيمة … مكررة في 'حالات' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `E0268` | المتغير '…' قد يُستخدم هنا قبل إسناد قيمة له | 0 | `semantic_analyzer.py (check_assigned)` | — |
-| `E0269` | المفتاح … مكرر في القاموس | 2 | `semantic_analyzer.py (dict_literal)` | — |
-| `E0271` | تعريف … '…' هنا يحجب '…' المستورد من '…' | 2 | `modules.py (warn_shadowed_imports)` | `tests/programs/errors/semantic_ryadyat.meem` |
-| `E0272` | نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر | 2 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/errors/semantic_ptrs.meem` |
-| `E0273` | هذا الإسناد يُنشئ متغيراً محلياً يحجب المتغير العام '…' | 0 | `semantic_analyzer.py (warn_shadowed_global)` | — |
-| `E0274` | هذا التعبير لا يؤدي أي عمل كجملة مستقلة | 2 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/errors/warnings.meem` |
-| `E0275` | هذا الكود لن يُنفَّذ أبداً | 2 | `semantic_analyzer.py (_analyze_block)` | — |
-| `E0276` | … '…' … الدالة المدمجة بالاسم نفسه | 0 | `semantic_analyzer.py (warn_builtin_name)` | — |
-| `E0400` | (في دالة لم تُستدعَ) … | 0 | `semantic_analyzer.py (demote_unused)` | `tests/programs/errors/akhtaa_misuse_use.meem` |
-| `E0452` | 'حاله _' لا تصلها قيمة: كل أخطاء '…' مذكورة | 0 | `semantic_analyzer.py (check_error_sets)` | — |
-| `E0471` | لا دليل على تحرير … '…': … | 0 | `memory_check.py (check_body)` | — |
-| `E0472` | … '…' يُحجز في كل … ولا يُحرَّر: … | 2 | `memory_check.py (check_body)` | `tests/programs/memory/warnings_memory.meem` |
-| `E0473` | 'حرر(…)' يعيد القائمة وحدها: أجزاء 'تقسيم' فيها تبقى بلا مالك | 0 | `memory_check.py (check_body)` | — |
-| `E0476` | … '…' باسم … '…' | 2 | `semantic_analyzer.py (warn_type_name)` | `tests/programs/check/name_kind_variable.meem` |
-| `E0514` | … المعمَّم '…' تجاوز … نسخة | 0 | `semantic_analyzer.py (check_generic_budget)` | — |
+| `—` | the variable '…' may be used here before a value is assigned to it | 0 | `semantic_analyzer.py (check_assigned)` | — |
+| `—` | this assignment creates a local variable that shadows the global '…' | 0 | `semantic_analyzer.py (warn_shadowed_global)` | — |
+| `—` | … '…' named after … '…' | 0 | `semantic_analyzer.py (warn_type_name)` | — |
+| `—` | a new assignment to '…' after it was named in 'closure': the closure will work on the new value, not the old one | 0 | `semantic_analyzer.py (visit_AssignNode)` | — |
+| `—` | the generic … '…' passed … instances | 0 | `semantic_analyzer.py (check_generic_budget)` | — |
+| `—` | the function '…' was defined again | 0 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
+| `—` | the function '…' may end without returning a value | 0 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
+| `—` | '…' is named in a 'closure' that runs after this return: it may return what you freed | 0 | `semantic_analyzer.py (visit_ReturnNode)` | — |
+| `—` | the name '…' is reserved for a builtin | 0 | `semantic_analyzer.py (warn_builtin_name)` | — |
+| `—` | this code will never run | 0 | `semantic_analyzer.py (_analyze_block)` | — |
+| `—` | this expression does no work as a statement of its own | 0 | `semantic_analyzer.py (analyze_statement)` | — |
+| `—` | the result of 'new' is dropped: the slot cannot be reached or freed after this line | 0 | `semantic_analyzer.py (analyze_statement)` | — |
+| `—` | the declared size (…) differs from how many items there are (…) | 0 | `semantic_analyzer.py (visit_ArrayNode)` | — |
+| `—` | (in a function that was never called) … | 0 | `semantic_analyzer.py (demote_unused)` | — |
+| `—` | … '…' … the builtin with the same name | 0 | `semantic_analyzer.py (warn_builtin_name)` | — |
+| `—` | '…' is manual memory: a double free and use after free are only caught with --debug-mem | 0 | `semantic_analyzer.py (analyze_builtin)` | — |
+| `—` | the key … is repeated in the map | 0 | `semantic_analyzer.py (dict_literal)` | — |
+| `—` | 'case _' is never reached: every error of '…' is named | 0 | `semantic_analyzer.py (check_error_sets)` | — |
+| `—` | the value … is repeated in 'match' | 0 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `—` | '…' is a standard module's name; the standard one was imported, not the file … | 0 | `modules.py (locate)` | — |
+| `—` | defining … '…' here shadows '…' imported from '…' | 0 | `modules.py (warn_shadowed_imports)` | — |
+| `—` | no evidence that it is freed … '…': … | 0 | `memory_check.py (check_body)` | — |
+| `—` | 'free(…)' returns the list alone: the parts from 'split' inside it are left with no owner | 0 | `memory_check.py (check_body)` | — |
+| `—` | … '…' is allocated on every … and never freed: … | 0 | `memory_check.py (check_body)` | — |
+| `—` | no evidence that … '…' is freed: … | 0 | `memory_check.py (check_body)` | — |
 
 ## توليد الكود
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
-| `E0277` | 'ارجع' خارج دالة | 2 | `codegen.py (_execute_statement)` | — |
-| `E0278` | 'تجاوز' خارج حلقة | 2 | `codegen.py (_execute_statement)` | — |
-| `E0279` | 'توقف' خارج حلقة | 2 | `codegen.py (_execute_statement)` | — |
-| `E0280` | 'جرّب' في دالة لا ترجع خطأ | 2 | `codegen.py (fail_current)` | — |
-| `E0281` | 'حرر' تتطلب مؤشراً لكن وُجد النوع '…' | 2 | `codegen.py (emit_free)` | — |
-| `E0282` | 'محتوى' تتطلب مؤشراً لكن وُجد النوع '…' | 2 | `codegen.py (deref_slot)` | — |
-| `E0283` | 'مدى' تتطلب من وسيط واحد إلى ثلاثة وسطاء | 2 | `codegen.py (execute_range_loop)` | — |
-| `E0284` | استدعاء '…' بلا نسخة دالة من المحلل الدلالي | 2 | `codegen.py (call_function)` | — |
-| `E0285` | الحقل '…' بلا قيمة | 2 | `codegen.py (build_struct)` | — |
-| `E0286` | الدالة '…' تتطلب … وسيطاً لكن مُرّر … | 2 | `codegen.py (call_function)` | — |
-| `E0287` | الدالة أو الهيكل '…' غير معرّف | 2 | `codegen.py (_eval_expr)` | — |
-| `E0288` | الدالة من نوع 'فراغ' ولا يمكنها إرجاع قيمة | 2 | `codegen.py (_execute_statement)` | — |
-| `E0289` | العملية '…' غير مدعومة للأنواع '…' و '…' | 2 | `codegen.py (apply_bin_op)` | — |
-| `E0290` | العملية '…' غير مدعومة للنوع '…' | 2 | `codegen.py (numeric_bin_op)` | — |
-| `E0291` | المتغير '…' غير معرف | 2 | `codegen.py (lookup_var)` | — |
-| `E0292` | المتغير '…' معرف بالفعل ولا يمكن إعادة تعريفه كـ ثابت | 2 | `codegen.py (_execute_statement)` | — |
-| `E0293` | المعامل المنطقي '…' يتطلب قيماً منطقية لكن وُجد النوع '…' | 2 | `codegen.py (operand)` | — |
-| `E0294` | النوع '…' لا يدعم الفهرسة | 2 | `codegen.py (index_slot)` | — |
-| `E0295` | النوع '…' لا يدعم تعيين الفهرس | 2 | `codegen.py (_execute_statement)` | — |
-| `E0296` | النوع '…' لا يملك حقولاً | 2 | `codegen.py (eval_slot)` | — |
-| `E0297` | الهيكل '…' لا يملك حقلاً باسم '…' | 2 | `codegen.py (eval_slot)` | — |
-| `E0298` | الهيكل '…' يملك … حقول فقط لكن مُرّر … قيمة | 2 | `codegen.py (build_struct)` | — |
-| `E0299` | تعذّر توليد الكود لهذه الجملة (…): … | 2 | `codegen.py (wrap_internal_error)` | — |
-| `E0300` | حدود 'مدى' يجب أن تكون أعداداً صحيحة لكن وُجد النوع '…' | 2 | `codegen.py (execute_range_loop)` | — |
-| `E0301` | عقدة '…' بلا نوع من المحلل الدلالي (…) | 2 | `codegen.py (sem)` | — |
-| `E0302` | فهرس القائمة أو المصفوفة يجب أن يكون عدداً صحيحاً لا '…' | 2 | `codegen.py (index_slot)` | — |
-| `E0303` | فهرس النص يجب أن يكون عدداً صحيحاً لا '…' | 2 | `codegen.py (eval_string_index)` | — |
-| `E0304` | لا نسخة محلَّلة للدالة '…' بالأنواع (…) | 2 | `codegen.py (function_instance)` | — |
-| `E0305` | لا يمكن إعادة تعريف الثابت '…' | 2 | `codegen.py (_execute_statement)` | — |
-| `E0306` | لا يمكن التكرار على النوع '…' | 2 | `codegen.py (_execute_statement)` | — |
-| `E0307` | لا يمكن تحويل النوع '…' إلى '…' | 2 | `codegen.py (coerce)` | — |
-| `E0308` | لا يمكن تخزين قيمة من النوع 'فراغ' في قاموس | 2 | `codegen.py (dict_runtime)` | — |
-| `E0309` | لا يمكن تعديل قيمة الثابت '…' | 2 | `codegen.py (_execute_statement)` | — |
-| `E0310` | لا يمكن دمج النوع '…' مع النصوص | 2 | `codegen.py (text_pieces)` | — |
-| `E0311` | لا يمكن طباعة قيمة من النوع 'فراغ' | 2 | `codegen.py (emit_print_plain)` | — |
-| `E0312` | لا يوجد متغير عام باسم '…' يمكن التصريح به هنا | 2 | `codegen.py (_execute_statement)` | — |
-| `E0313` | نتيجة هذا الاستدعاء ليست موضعاً يمكن التعديل عليه | 2 | `codegen.py (eval_slot)` | — |
-| `E0314` | نوع التعبير '…' غير مدعوم في توليد الكود | 2 | `codegen.py (_eval_expr)` | — |
-| `E0315` | نوع المفتاح '…' غير مدعوم في القواميس | 2 | `codegen.py (dict_runtime)` | — |
-| `E0316` | هذا التعبير ليس موضعاً يمكن التعديل عليه | 2 | `codegen.py (eval_slot)` | — |
-| `E0317` | يجب أن تُرجع الدالة قيمة من النوع '…' | 2 | `codegen.py (_execute_statement)` | — |
-| `E0318` | … يجب أن يكون قيمة منطقية لكنه من النوع '…' | 2 | `codegen.py (eval_condition)` | — |
-| `E0416` | الرمز '…' غير موجود في … (تصريح الدالة الخارجية '…') | 2 | `codegen.py (check_extern_symbols)` | `tests/programs/extern/rmz_missing.meem` |
-| `E0417` | المكتبة '…' المذكورة في تصريح الدالة الخارجية '…' غير موجودة أو تعذّر تحميلها (…) | 2 | `codegen.py (check_extern_symbols)` | `tests/programs/extern/library_missing.meem` |
+| `—` | could not generate code for this statement (…): … | 2 | `codegen.py (wrap_internal_error)` | — |
+| `—` | cannot convert the type '…' to '…' | 2 | `codegen.py (coerce)` | — |
+| `—` | the operation '…' is not supported for the type '…' | 2 | `codegen.py (numeric_bin_op)` | — |
+| `—` | the operation '…' is not supported for the types '…' and '…' | 2 | `codegen.py (apply_bin_op)` | — |
+| `—` | this expression is not a place that can be modified | 2 | `codegen.py (eval_slot)` | — |
+| `—` | the expression type '…' is not supported in code generation | 2 | `codegen.py (_eval_expr)` | — |
+| `—` | the struct '…' has only … fields, got … | 2 | `codegen.py (build_struct)` | — |
+| `—` | the node '…' has no type from the semantic analyzer (…) | 2 | `codegen.py (sem)` | — |
+| `—` | the variable '…' is not defined | 2 | `codegen.py (lookup_var)` | — |
+| `—` | the key type '…' is not supported in maps | 2 | `codegen.py (dict_runtime)` | — |
+| `—` | a value of type 'void' cannot be stored in a map | 2 | `codegen.py (dict_runtime)` | — |
+| `—` | the function '…' needs … arguments, got … | 2 | `codegen.py (call_function)` | — |
+| `—` | the call to '…' has no function instance from the semantic analyzer | 2 | `codegen.py (call_function)` | — |
+| `—` | 'try' in a function that does not return an error | 2 | `codegen.py (fail_current)` | — |
+| `—` | 'deref' needs a pointer but the type '…' was found | 2 | `codegen.py (deref_slot)` | — |
+| `—` | 'free' needs a pointer but the type '…' was found | 2 | `codegen.py (emit_free)` | — |
+| `—` | the type '…' does not support indexing | 2 | `codegen.py (index_slot)` | — |
+| `—` | a list's or an array's index must be an integer, not '…' | 2 | `codegen.py (index_slot)` | — |
+| `—` | a str's index must be an integer, not '…' | 2 | `codegen.py (eval_string_index)` | — |
+| `—` | … must be a boolean value but it is of type '…' | 2 | `codegen.py (eval_condition)` | — |
+| `—` | the symbol '…' is not in … (the extern declaration of '…') | 2 | `codegen.py (check_extern_symbols)` | — |
+| `—` | no analyzed instance of the function '…' with the types (…) | 2 | `codegen.py (function_instance)` | — |
+| `—` | this call's result is not a place that can be modified | 2 | `codegen.py (eval_slot)` | — |
+| `—` | the type '…' has no fields | 2 | `codegen.py (eval_slot)` | — |
+| `—` | the struct '…' has no field named '…' | 2 | `codegen.py (eval_slot)` | — |
+| `—` | the logical operator '…' needs boolean values but the type '…' was found | 2 | `codegen.py (operand)` | — |
+| `—` | 'stop' outside a loop | 2 | `codegen.py (_execute_statement)` | — |
+| `—` | the bounds of 'range' must be integers but the type '…' was found | 2 | `codegen.py (execute_range_loop)` | — |
+| `—` | 'skip' outside a loop | 2 | `codegen.py (_execute_statement)` | — |
+| `—` | 'range' takes one to three arguments | 2 | `codegen.py (execute_range_loop)` | — |
+| `—` | the field '…' has no value | 2 | `codegen.py (build_struct)` | — |
+| `—` | the library '…' named in the extern declaration of '…' is missing or could not be loaded (…) | 2 | `codegen.py (check_extern_symbols)` | — |
+| `—` | there is no global variable named '…' to declare here | 2 | `codegen.py (_execute_statement)` | — |
+| `—` | the type '…' cannot be joined with strings | 2 | `codegen.py (text_pieces)` | — |
+| `—` | a value of type 'void' cannot be printed | 2 | `codegen.py (emit_print_plain)` | — |
+| `—` | 'return' outside a function | 2 | `codegen.py (_execute_statement)` | — |
+| `—` | the function is of type 'void' and cannot return a value | 2 | `codegen.py (_execute_statement)` | — |
+| `—` | the function must return a value of type '…' | 2 | `codegen.py (_execute_statement)` | — |
+| `—` | the function or struct '…' is not defined | 2 | `codegen.py (_eval_expr)` | — |
+| `—` | the variable '…' is already defined and cannot be defined again as a constant | 2 | `codegen.py (_execute_statement)` | — |
+| `—` | the constant '…' cannot be defined again | 2 | `codegen.py (_execute_statement)` | — |
+| `—` | the value of the constant '…' cannot be changed | 2 | `codegen.py (_execute_statement)` | — |
+| `—` | the type '…' does not support assigning by index | 2 | `codegen.py (_execute_statement)` | — |
+| `—` | cannot iterate over the type '…' | 2 | `codegen.py (_execute_statement)` | — |
 
 ## تشغيل
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
-| `E0319` | 'نص_سي' على نص قيمته لاشيء (هل حُرّر بـ حرر؟) | 3 | `lowlevel.py (emit)` | — |
-| `E0320` | الشريحة أطول من كتلتها: طولها %lld عنصراً والكتلة %lld بايتاً | 3 | `lowlevel.py (emit)` | — |
-| `E0321` | الفهرس %lld خارج الحدود (الحجم %lld) | 3 | `collection_builtins.py (emit)` | `tests/programs/errors/runtime_index_outside_bounds.meem` |
-| `E0322` | الفهرس %lld خارج الكتلة (عدد عناصرها %lld) | 3 | `codegen.py (low_level_slot)` | `tests/programs/memory_debug/block_index_outside_it.meem` |
-| `E0323` | الفهرس %lld خارج حدود الشريحة (طولها %lld) | 3 | `codegen.py (low_level_slot)` | `tests/programs/errors/runtime_slab_bounds.meem` |
-| `E0324` | الفهرس %lld خارج حدود القائمة (طولها %lld) | 3 | `collection_builtins.py (_emit_list_remove)` | `tests/programs/errors/ahdhf_outside_list.meem` |
-| `E0325` | الفهرس %lld خارج حدود النص (الطول %lld) | 3 | `codegen.py (eval_string_index)` | `tests/programs/errors/runtime_index_text.meem` |
-| `E0326` | القطعة من %lld إلى %lld خارج الشريحة (طولها %lld) | 3 | `lowlevel.py (emit)` | — |
-| `E0327` | القيمة %lld التي أرجعتها الدالة '…' خارج مدى '…' الذي تنتظره C | 3 | `codegen.py (c_callback)` | — |
-| `E0328` | القيمة %lld خارج مدى '…' (من … إلى …) | 3 | `codegen.py (numeric_cast)` | `tests/programs/errors/call_callback_mda.meem` |
-| `E0329` | القيمة %lld خارج مدى النوع '…' للمعامل '…' في الدالة الخارجية '…' | 3 | `codegen.py (call_extern)` | — |
-| `E0332` | القيمة أكبر من مدى '…' | 3 | `codegen.py (numeric_cast)` | — |
-| `E0334` | المتغير '…' استُخدم قبل إسناد قيمة له | 3 | `codegen.py (_eval_expr)` | `tests/programs/safety/not_initialized_list.meem` |
-| `E0335` | المخصص أُعيد بـ 'اعد' من قبل | 3 | `allocators.py (emit)` | `tests/programs/errors/runtime_mkhss_aad_twice.meem` |
-| `E0336` | المفتاح %lld غير موجود في القاموس | 3 | `codegen.py (emit_missing_key_error)` | — |
-| `E0337` | المفتاح '%s' غير موجود في القاموس | 3 | `codegen.py (emit_missing_key_error)` | `tests/programs/errors/runtime_remove_key_not_present.meem` |
-| `E0338` | النظام والافتراضي لا يُعادان: 'اعد' للساحة والكاشف | 3 | `allocators.py (emit)` | `tests/programs/errors/runtime_aad_alnzam.meem` |
-| `E0339` | انتهت الدالة '…' دون إرجاع قيمة من النوع '…' (أضف 'ارجع' في كل المسارات) | 3 | `codegen.py (function_instance)` | — |
-| `E0340` | بنية دائرية لا تُنسخ (حاوية تحوي نفسها، أو تداخل أعمق من … مستوى) | 3 | `codegen.py (emit_copy_cycle_error)` | `tests/programs/types/structs_self_sign.meem` |
-| `E0341` | تجاوز النوع '…' في العملية '…' | 3 | `codegen.py (int_arith)` | `tests/programs/precision/tjawz_add.meem` |
-| `E0342` | تجاوز عمق العودية: امتلأ مكدس البرنامج (هل للدالة حالة توقف؟) | 3 | `target_os.py` | `tests/programs/safety/recursion_no_end.meem` |
-| `E0343` | تحرير بالمخصص الافتراضي لخانة حُجزت من مخصص آخر: حرّرها به، حرر(المؤشر, المخصص) | 3 | `codegen.py (emit_free)` | `tests/programs/memory_debug/allocators_owner_last.meem` |
-| `E0344` | تحرير جزء من كتلة: حرّر الشريحة التي أرجعها احجز كاملة | 3 | `codegen.py (emit_free)` | `tests/programs/errors/runtime_free_jza_from_block.meem` |
-| `E0345` | تحرير جزء من نص: حرّر النص الذي يملأ مخزنه (لا جزءاً منه ولا نصاً أُلحق بعده)، أو أنه حُرّر من قبل عبر اسم آخر | 3 | `codegen.py (emit_free_str)` | `tests/programs/errors/runtime_free_jza_from_text.meem` |
-| `E0346` | تحرير حاوية بمخصص غير الذي حجزها | 3 | `codegen.py (emit_free_container)` | `tests/programs/errors/runtime_free_box_with_allocator_last.meem` |
-| `E0347` | تحرير حاوية قيمتها لاشيء (هل حُرّرت من قبل؟) | 3 | `codegen.py (emit_free_container)` | `tests/programs/errors/runtime_free_box_twice.meem` |
-| `E0348` | تحرير شريحة لا تملك كتلة (فارغة، أو حُرّرت من قبل، أو من شريحة_خام) | 3 | `codegen.py (emit_free)` | — |
-| `E0349` | تحرير مؤشر قيمته لاشيء (هل حُرّر من قبل؟) | 3 | `codegen.py (emit_free)` | `tests/programs/memory_debug/unpack_empty.meem` |
-| `E0350` | تحرير مزدوج: الحاوية حُرّرت من قبل (عبر اسم آخر يحملها) | 3 | `codegen.py (emit_free_container)` | `tests/programs/memory_debug/box_free_double.meem` |
-| `E0351` | تحرير نص لا يملك مخزناً (نص حرفيّ، أو لاشيء، أو حُرّر من قبل) | 3 | `codegen.py (emit_free_str)` | — |
-| `E0352` | حوّل: حجم الشريحة %lld بايتاً لا ينقسم على حجم العنصر الجديد %lld | 3 | `lowlevel.py (emit)` | — |
-| `E0353` | خطأ لم يُعالَج: %s | 3 | `codegen.py (fail_current)` | `tests/programs/errors/trace_alkhta.meem` |
-| `E0354` | خطوة 'مدى' لا يمكن أن تكون صفراً | 3 | `codegen.py (execute_range_loop)` | `tests/programs/errors/runtime_step_zero.meem` |
-| `E0355` | رياضيات.جذر: لا جذر تربيعي لعدد سالب | 3 | `stdlib/math.meem` | `tests/programs/library/ryadyat_root_negative.meem` |
-| `E0356` | رياضيات.جيب_تمام_عكسي: القيمة يجب أن تكون بين -1 و 1 | 3 | `stdlib/math.meem` | — |
-| `E0357` | رياضيات.جيب_عكسي: القيمة يجب أن تكون بين -1 و 1 | 3 | `stdlib/math.meem` | `tests/programs/library/ryadyat_jyb_callback_outside.meem` |
-| `E0358` | رياضيات.قرب_الى: عدد الخانات يجب أن يكون بين 0 و 15 | 3 | `stdlib/math.meem` | `tests/programs/library/ryadyat_slots_bad.meem` |
-| `E0359` | رياضيات.لوغاريتم10: لا لوغاريتم لعدد غير موجب | 3 | `stdlib/math.meem` | `tests/programs/library/ryadyat_lwgharytm_zero.meem` |
-| `E0360` | رياضيات.لوغاريتم2: لا لوغاريتم لعدد غير موجب | 3 | `stdlib/math.meem` | — |
-| `E0361` | رياضيات.لوغاريتم: لا لوغاريتم لعدد غير موجب | 3 | `stdlib/math.meem` | — |
-| `E0362` | رياضيات.نسق: عدد الخانات يجب أن يكون بين 0 و100 | 3 | `stdlib/math.meem` | — |
-| `E0363` | رياضيات.نسق_عدد: العرض يجب أن يكون بين 0 و100 | 3 | `stdlib/math.meem` | — |
-| `E0364` | شريحة_خام: طول سالب، أو مؤشر لاشيء بطول %lld | 3 | `lowlevel.py (emit)` | — |
-| `E0365` | طول الشريحة %lld سالب | 3 | `lowlevel.py (emit)` | — |
-| `E0366` | عدد عناصر الكتلة %lld غير صالح (سالب أو أكبر من الممكن) | 3 | `lowlevel.py (allocate_block)` | — |
-| `E0367` | عشوائي.صحيح: الحد الأدنى أكبر من الحد الأعلى | 3 | `stdlib/random.meem` | — |
-| `E0368` | فك مؤشر قيمته لاشيء (تحقق منه أولاً: المؤشر != لاشيء) | 3 | `codegen.py (require_pointer)` | `tests/programs/ptrs/use_after_release.meem` |
-| `E0369` | لا يمكن استخدام نص قيمته لاشيء هنا (هل حُرّر بـ حرر؟) | 3 | `collection_builtins.py (_text)` | — |
-| `E0370` | لا يمكن تحويل الكسر %s إلى عدد: خارج مدى الأعداد الصحيحة أو ليس عدداً | 3 | `builtin_funcs.py (emit)` | `tests/programs/precision/count_from_not_addy.meem` |
-| `E0371` | مقدار الإزاحة %lld خارج المدى من 0 إلى … | 3 | `codegen.py (numeric_bin_op)` | `tests/programs/errors/runtime_shift_outside_range.meem` |
-| `E0374` | موضع الإدراج %lld خارج القائمة (من 0 إلى %lld) | 3 | `collection_builtins.py (emit)` | — |
-| `E0375` | ناتج '…' خارج مدى الأعداد الصحيحة: أصغر عدد صحيح مع المقسوم عليه -1 | 3 | `codegen.py (numeric_bin_op)` | `tests/programs/safety/rest_asghr_count.meem` |
-| `E0376` | نظام.التاريخ: تعذّر تحويل الوقت إلى التاريخ المحلي | 3 | `stdlib/os.meem` | — |
-| `E0377` | نظام.انهِ: رمز الخروج يجب أن يكون بين 0 و255 | 3 | `stdlib/os.meem` | — |
-| `E0378` | نظام.نم: المدة بالمللي ثانية لا تكون سالبة | 3 | `stdlib/os.meem` | — |
-| `E0379` | نفدت الذاكرة: تعذّر إنشاء المخصص | 3 | `allocators.py (create)` | — |
-| `E0380` | نفدت الذاكرة: تعذّر حجز %lld بايتاً من المخصص | 3 | `allocators.py (allocate)` | — |
-| `E0381` | نفدت الذاكرة: تعذّر حجز ذاكرة حاوية (أو أن مخصصها ساحة أُعيدت بـ 'اعد') | 3 | `runtime_lib.py (_out_of_memory)` | — |
-| `E0382` | نفدت الذاكرة: تعذّر حجز كتلة من %lld عنصراً | 3 | `lowlevel.py (_allocate)` | `tests/programs/errors/runtime_buffer_const_name_full.meem` |
-| `E0383` | … من مخصص أُعيد بـ 'اعد' | 3 | `allocators.py (require_live)` | `tests/programs/errors/runtime_mkhss_after_aad.meem` |
-| `E0401` | استعمال شريحة بعد تحرير كتلتها: … | 3 | `codegen.py (check_slice_owner)` | `tests/programs/memory_debug/slab_after_free.meem` |
-| `E0402` | استعمال مؤشر بعد تحريره: … | 3 | `codegen.py (require_pointer)` | `tests/programs/memory_debug/use_after_free_read.meem` |
-| `E0403` | القسمة على صفر | 3 | `codegen.py (numeric_bin_op)` | `tests/programs/errors/runtime_div_by_zero.meem` |
-| `E0404` | باقي القسمة على صفر | 3 | `codegen.py (numeric_bin_op)` | `tests/programs/errors/runtime_rest_by_zero.meem` |
-| `E0405` | تحرير مزدوج: … | 3 | `codegen.py (emit_free)` | `tests/programs/memory_debug/free_double.meem` |
-| `E0418` | النص المطلوب استبداله في 'استبدال' لا يمكن أن يكون فارغاً | 3 | `builtin_funcs.py (emit)` | `tests/programs/errors/runtime_astbdal_empty.meem` |
-| `E0419` | تحرير بمخصص أُعيد بـ 'اعد' | 3 | `allocators.py (free)` | — |
-| `E0420` | تحرير بمخصص غير الذي حجز الخانة | 3 | `allocators.py (free)` | `tests/programs/errors/runtime_mkhss_not_guard.meem` |
-| `E0421` | تحرير مزدوج: الخانة حُرّرت من قبل | 3 | `allocators.py (free)` | `tests/programs/errors/runtime_mkhss_free_double.meem` |
-| `E0422` | فاصل 'تقسيم' لا يمكن أن يكون نصاً فارغاً | 3 | `builtin_funcs.py (emit)` | `tests/programs/errors/runtime_tqsym_sep_empty.meem` |
-| `E0427` | نفدت الذاكرة: تعذّر حجز ذاكرة نص (أو أن مخصصه ساحة أُعيدت بـ 'اعد') | 3 | `runtime_lib.py (str_buffer)` | — |
-| `E0428` | الحاوية '…' استُعملت بعد تحريرها (قيمتها لاشيء) | 3 | `codegen.py (check_freed_container)` | `tests/programs/errors/box_after_free.meem` |
-| `E0429` | استعمال القائمة أو القاموس بعد التحرير (…) | 3 | `codegen.py (check_freed_container)` | `tests/programs/memory/kashf_arena_after_aad.meem` |
-| `E0430` | استعمال النص بعد التحرير (…) | 3 | `codegen.py (check_str_live)` | `tests/programs/memory/removing_during_passing.meem` |
-| `E0431` | تحرير مزدوج: النص حُرّر من قبل (عبر اسم آخر يحمله) | 3 | `codegen.py (emit_free_str)` | `tests/programs/memory/kashf_free_text_twice.meem` |
-| `E0443` | الدالة الخارجية '…' أرجعت NULL، والنوع 'نص' لا يكون لاشيء: صرّح بإرجاعها 'نص؟' | 3 | `codegen.py (call_extern)` | — |
-| `E0462` | القيمة %llu خارج مدى '…' (من … إلى …) | 3 | `codegen.py (numeric_cast)` | `tests/programs/errors/runtime_tbyay64_no_fits.meem` |
-| `E0492` | الموضع %lld في منتصف حرف: القطع بالبايت يكون على حدّ حرف UTF-8 | 3 | `collection_builtins.py (_utf8_boundary_check)` | `tests/programs/errors/jza_bayt_middle_letter.meem` |
-| `E0494` | ملفات: الملف استُعمل بعد إغلاقه | 3 | `stdlib/fs.meem` | `tests/programs/errors/file_after_closing_it.meem` |
-| `E0534` | مفتاح من النوع '…' غير موجود في القاموس | 3 | `codegen.py (emit_missing_key_error)` | — |
+| `—` | the separator of 'split' cannot be an empty string | 3 | `builtin_funcs.py (emit)` | — |
+| `—` | the text to replace in 'replace' cannot be empty | 3 | `builtin_funcs.py (emit)` | — |
+| `—` | the block's item count %lld is invalid (negative, or larger than possible) | 3 | `lowlevel.py (allocate_block)` | — |
+| `—` | out of memory: could not allocate a block of %lld items | 3 | `lowlevel.py (_allocate)` | — |
+| `—` | 'c_str' on a str whose value is nil (was it freed with free?) | 3 | `lowlevel.py (emit)` | — |
+| `—` | the slice's length %lld is negative | 3 | `lowlevel.py (emit)` | — |
+| `—` | raw_slice: a negative length, or a nil pointer with the length %lld | 3 | `lowlevel.py (emit)` | — |
+| `—` | the piece from %lld to %lld is outside the slice (its length is %lld) | 3 | `lowlevel.py (emit)` | — |
+| `—` | cast: the slice's size of %lld bytes does not divide by the new item's size %lld | 3 | `lowlevel.py (emit)` | — |
+| `—` | the slice is longer than its block: its length is %lld items and the block is %lld bytes | 3 | `lowlevel.py (emit)` | — |
+| `—` | … from an allocator that was ended with 'reset' | 3 | `allocators.py (require_live)` | — |
+| `—` | out of memory: could not create the allocator | 3 | `allocators.py (create)` | — |
+| `—` | out of memory: could not allocate %lld bytes from the allocator | 3 | `allocators.py (allocate)` | — |
+| `—` | the allocator was already ended with 'reset' | 3 | `allocators.py (emit)` | — |
+| `—` | system and default are not reset: 'reset' is for an arena and a tracker | 3 | `allocators.py (emit)` | — |
+| `—` | a double free: the slot was already freed | 3 | `allocators.py (free)` | — |
+| `—` | freeing with an allocator other than the one that allocated the slot | 3 | `allocators.py (free)` | — |
+| `—` | freeing with an allocator that was ended with 'reset' | 3 | `allocators.py (free)` | — |
+| `—` | a str whose value is nil cannot be used here (was it freed with free?) | 3 | `collection_builtins.py (_text)` | — |
+| `—` | the index %lld is outside the list's bounds (its length is %lld) | 3 | `collection_builtins.py (_emit_list_remove)` | — |
+| `—` | the position %lld is in the middle of a character: cutting by byte happens on a UTF-8 character boundary | 3 | `collection_builtins.py (_utf8_boundary_check)` | — |
+| `—` | the insert position %lld is outside the list (0 to %lld) | 3 | `collection_builtins.py (emit)` | — |
+| `—` | the index %lld is out of bounds (the size is %lld) | 3 | `collection_builtins.py (emit)` | — |
+| `—` | using a slice after its block was freed: … | 3 | `codegen.py (check_slice_owner)` | — |
+| `—` | a cyclic structure is not copied (a container holding itself, or nesting deeper than … levels) | 3 | `codegen.py (emit_copy_cycle_error)` | — |
+| `—` | the type '…' overflowed in the operation '…' | 3 | `codegen.py (int_arith)` | — |
+| `—` | unhandled error: %s | 3 | `codegen.py (fail_current)` | — |
+| `—` | dereferencing a pointer whose value is nil (check it first: pointer != nil) | 3 | `codegen.py (require_pointer)` | — |
+| `—` | freeing a pointer whose value is nil (was it freed before?) | 3 | `codegen.py (emit_free)` | — |
+| `—` | freeing a container whose value is nil (was it freed before?) | 3 | `codegen.py (emit_free_container)` | — |
+| `—` | freeing a str that owns no buffer (a literal, or nil, or already freed) | 3 | `codegen.py (emit_free_str)` | — |
+| `—` | freeing part of a str: free the str that fills its buffer (not a part of it and not one appended after it), or it was already freed under another name | 3 | `codegen.py (emit_free_str)` | — |
+| `—` | the index %lld is outside the str's bounds (the length is %lld) | 3 | `codegen.py (eval_string_index)` | — |
+| `—` | the index %lld is outside the slice's bounds (its length is %lld) | 3 | `codegen.py (low_level_slot)` | — |
+| `—` | the value %lld is outside the range of '…' (… to …) | 3 | `codegen.py (numeric_cast)` | — |
+| `—` | the value %llu is outside the range of '…' (… to …) | 3 | `codegen.py (numeric_cast)` | — |
+| `—` | the key '%s' is not in the map | 3 | `codegen.py (emit_missing_key_error)` | — |
+| `—` | the shift amount %lld is outside the range 0 to … | 3 | `codegen.py (numeric_bin_op)` | — |
+| `—` | the container '…' was used after it was freed (its value is nil) | 3 | `codegen.py (check_freed_container)` | — |
+| `—` | using the str after it was freed (…) | 3 | `codegen.py (check_str_live)` | — |
+| `—` | using a pointer after it was freed: … | 3 | `codegen.py (require_pointer)` | — |
+| `—` | freeing a slice that owns no block (empty, or already freed, or from raw_slice) | 3 | `codegen.py (emit_free)` | — |
+| `—` | freeing part of a block: free the whole slice that alloc returned | 3 | `codegen.py (emit_free)` | — |
+| `—` | a double free: … | 3 | `codegen.py (emit_free)` | — |
+| `—` | freeing a container with an allocator other than the one that allocated it | 3 | `codegen.py (emit_free_container)` | — |
+| `—` | a double free: the container was already freed (under another name holding it) | 3 | `codegen.py (emit_free_container)` | — |
+| `—` | a double free: the str was already freed (under another name holding it) | 3 | `codegen.py (emit_free_str)` | — |
+| `—` | the index %lld is outside the block (it holds %lld items) | 3 | `codegen.py (low_level_slot)` | — |
+| `—` | the value is larger than the range of '…' | 3 | `codegen.py (numeric_cast)` | — |
+| `—` | cannot convert the fraction %s to an integer: outside the integer range, or not a number | 3 | `codegen.py (numeric_cast)` | — |
+| `—` | the key %lld is not in the map | 3 | `codegen.py (emit_missing_key_error)` | — |
+| `—` | division by zero | 3 | `codegen.py (numeric_bin_op)` | — |
+| `—` | the remainder of a division by zero | 3 | `codegen.py (numeric_bin_op)` | — |
+| `—` | the result of '…' is outside the integer range: the smallest integer with -1 as the divisor | 3 | `codegen.py (numeric_bin_op)` | — |
+| `—` | the value %lld is outside the range of the type '…' for the parameter '…' in the extern function '…' | 3 | `codegen.py (call_extern)` | — |
+| `—` | using the list or the map after it was freed (…) | 3 | `codegen.py (check_freed_container)` | — |
+| `—` | freeing with the default allocator a slot allocated from another one: free it with that one, free(pointer, allocator) | 3 | `codegen.py (emit_free)` | — |
+| `—` | the value %lld returned by the function '…' is outside the range of '…' that C expects | 3 | `codegen.py (c_callback)` | — |
+| `—` | the step of 'range' cannot be zero | 3 | `codegen.py (execute_range_loop)` | — |
+| `—` | the function '…' ended without returning a value of type '…' (add 'return' on every path) | 3 | `codegen.py (function_instance)` | — |
+| `—` | a key of type '…' is not in the map | 3 | `codegen.py (emit_missing_key_error)` | — |
+| `—` | the extern function '…' returned NULL, and the type 'str' is never nil: declare its return as 'str?' | 3 | `codegen.py (call_extern)` | — |
+| `—` | the variable '…' was used before a value was assigned to it | 3 | `codegen.py (_eval_expr)` | — |
+| `—` | out of memory: could not allocate a str's memory (or its allocator is an arena that was reset) | 3 | `runtime_lib.py (str_buffer)` | — |
+| `—` | out of memory: could not allocate a container's memory (or its allocator is an arena that was reset) | 3 | `runtime_lib.py (_out_of_memory)` | — |
+| `—` | the recursion depth was exceeded: the program's stack filled up (does the function have a stopping case?) | 3 | `target_os.py` | — |
+| `—` | fs: the file was used after it was closed | 3 | `stdlib/fs.meem` | — |
+| `—` | math.format_int: the width must be between 0 and 100 | 3 | `stdlib/math.meem` | — |
+| `—` | math.format_float: the number of places must be between 0 and 100 | 3 | `stdlib/math.meem` | — |
+| `—` | math.log2: the logarithm needs a positive number | 3 | `stdlib/math.meem` | — |
+| `—` | math.log10: the logarithm needs a positive number | 3 | `stdlib/math.meem` | — |
+| `—` | math.log: the logarithm needs a positive number | 3 | `stdlib/math.meem` | — |
+| `—` | math.acos: the value must be between -1 and 1 | 3 | `stdlib/math.meem` | — |
+| `—` | math.asin: the value must be between -1 and 1 | 3 | `stdlib/math.meem` | — |
+| `—` | math.round_to: the number of places must be between 0 and 15 | 3 | `stdlib/math.meem` | — |
+| `—` | math.sqrt: a negative number has no square root | 3 | `stdlib/math.meem` | — |
+| `—` | os.sleep: the duration in milliseconds cannot be negative | 3 | `stdlib/os.meem` | — |
+| `—` | os.now: could not turn the time into the local date | 3 | `stdlib/os.meem` | — |
+| `—` | os.exit: the exit code must be between 0 and 255 | 3 | `stdlib/os.meem` | — |
+| `—` | random.randint: the lower bound is greater than the upper bound | 3 | `stdlib/random.meem` | — |
 
-الرسائل: 529، ولها مثال من البرامج المرجعية: 283.
+الرسائل: 526، ولها مثال من البرامج المرجعية: 0.

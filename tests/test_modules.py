@@ -19,9 +19,9 @@ class ModuleTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
-        self.project = self.path("مشروع")
-        self.standard = self.path("قياسية")
-        self.shared = self.path("مشتركة")
+        self.project = self.path("project")
+        self.standard = self.path("stdlike")
+        self.shared = self.path("shared")
         for folder in (self.project, self.standard, self.shared):
             os.makedirs(folder)
 
@@ -51,154 +51,154 @@ class ModuleTests(unittest.TestCase):
 
     @staticmethod
     def source(place):
-        return f'func mn_ayn() str:\n    return "{place}"\n'
+        return f'func from_ayn() str:\n    return "{place}"\n'
 
     def test_unquoted_name_search_order(self):
-        """القياسية أولاً، ثم مجلد الملف، ثم مكتبات/ في جذر المشروع، ثم MEEM_PATH."""
-        main = self.write("مشروع/رئيسي.م", "import whdh\natba(mn_ayn())\n")
-        self.write("مشتركة/وحده.م", self.source("MEEM_PATH"))
+        """stdlike أولاً، ثم مجلد الملف، ثم libraries/ في جذر المشروع، ثم MEEM_PATH."""
+        main = self.write("project/main.meem", 'import unit\nprint(from_ayn())\n')
+        self.write("shared/unit.meem", self.source("MEEM_PATH"))
 
         code, _, err = self.run_compiler(main)
         self.assertEqual(code, 2)                           # لا شيء في المستويات الثلاثة الأولى ولا MEEM_PATH
-        self.assertIn("الوحدة 'وحده' غير موجودة", err)
-        self.assertIn("مكتبات/وحده.م", err)
+        self.assertIn("the module 'unit' does not exist", err)
+        self.assertIn("libraries/unit.meem", err)
 
         code, out, _ = self.run_compiler(main, meem_path=self.shared)
         self.assertEqual((code, out), (0, "MEEM_PATH\n"))
 
-        self.write("مشروع/مكتبات/وحده.م", self.source("مكتبات"))
+        self.write("project/libraries/unit.meem", self.source("libraries"))
         code, out, _ = self.run_compiler(main, meem_path=self.shared)
-        self.assertEqual((code, out), (0, "مكتبات\n"))
+        self.assertEqual((code, out), (0, "libraries\n"))
 
-        self.write("مشروع/وحده.م", self.source("مجلد الملف"))
+        self.write("project/unit.meem", self.source("مجلد الملف"))
         code, out, _ = self.run_compiler(main, meem_path=self.shared)
         self.assertEqual((code, out), (0, "مجلد الملف\n"))
 
     def test_standard_library_wins_and_warns_about_local_file(self):
-        main = self.write("مشروع/رئيسي.م", "import whdh\natba(mn_ayn())\n")
-        self.write("قياسية/وحده.م", self.source("القياسية"))
-        self.write("مشروع/وحده.م", self.source("مجلد الملف"))
+        main = self.write("project/main.meem", 'import unit\nprint(from_ayn())\n')
+        self.write("stdlike/unit.meem", self.source("stdlike"))
+        self.write("project/unit.meem", self.source("مجلد الملف"))
         code, out, err = self.run_compiler(main)
-        self.assertEqual((code, out), (0, "القياسية\n"))
-        self.assertIn("اسم وحدة قياسية", err)
-        self.assertIn('import "وحده"', err)                 # التحذير يقترح الاستيراد المقتبس
+        self.assertEqual((code, out), (0, "stdlike\n"))
+        self.assertIn("is a standard module's name", err)
+        self.assertIn('import "unit"', err)                 # التحذير يقترح الاستيراد المقتبس
 
         # المقتبس يصل إلى ملف المستخدم
-        quoted = self.write("مشروع/مقتبس.م", 'import "وحده"\natba(mn_ayn())\n')
+        quoted = self.write("project/quoted.meem", 'import "unit"\nprint(from_ayn())\n')
         code, out, err = self.run_compiler(quoted)
         self.assertEqual((code, out, err), (0, "مجلد الملف\n", ""))
 
     def test_standard_name_duplicated_in_project_or_path_is_an_error(self):
-        main = self.write("مشروع/رئيسي.م", "import whdh\natba(mn_ayn())\n")
-        self.write("قياسية/وحده.م", self.source("القياسية"))
-        self.write("مشتركة/وحده.م", self.source("MEEM_PATH"))
+        main = self.write("project/main.meem", 'import unit\nprint(from_ayn())\n')
+        self.write("stdlike/unit.meem", self.source("stdlike"))
+        self.write("shared/unit.meem", self.source("MEEM_PATH"))
         code, _, err = self.run_compiler(main, meem_path=self.shared)
         self.assertEqual(code, 2)
-        self.assertIn("اسم وحدة قياسية، وفي المشروع ملف بالاسم نفسه", err)
+        self.assertIn("is a standard module's name, and the project has a file with the same name", err)
 
-        os.remove(self.path("مشتركة", "وحده.م"))
-        self.write("مشروع/مكتبات/وحده.م", self.source("مكتبات"))
+        os.remove(self.path("shared", "unit.meem"))
+        self.write("project/libraries/unit.meem", self.source("libraries"))
         code, _, err = self.run_compiler(main)
         self.assertEqual(code, 2)
-        self.assertIn("مكتبات/وحده.م", err)
+        self.assertIn("libraries/unit.meem", err)
 
     def test_library_search_is_relative_to_each_file(self):
-        """ملف في مجلد فرعي يستورد جاره باسمه، ومكتبات/ تُحسب من جذر المشروع لا من مجلده."""
-        main = self.write("مشروع/رئيسي.م", 'import "فرعي/وسيط"\natba(describe())\n')
-        self.write("مشروع/فرعي/وسيط.م",
-                   'import jar\nastwrd aamh\ndalh describe() str:\n    return mn_aljar() + "+" + mn_alaamh()\n')
-        self.write("مشروع/فرعي/جار.م", 'func mn_aljar() str:\n    return "جار"\n')
-        self.write("مشروع/مكتبات/عامه.م", 'func mn_alaamh() str:\n    return "عامه"\n')
+        """ملف في مجلد sub يستورد جاره باسمه، ومكتبات/ تُحسب من جذر المشروع لا من مجلده."""
+        main = self.write("project/main.meem", 'import "sub/middle"\nprint(describe())\n')
+        self.write("project/sub/middle.meem",
+                   'import neighbor\nimport shared_unit\nfunc describe() str:\n    return from_neighbor() + "+" + from_shared_unit()\n')
+        self.write("project/sub/neighbor.meem", 'func from_neighbor() str:\n    return "neighbor"\n')
+        self.write("project/libraries/shared_unit.meem", 'func from_shared_unit() str:\n    return "shared_unit"\n')
         code, out, _ = self.run_compiler(main)
-        self.assertEqual((code, out), (0, "جار+عامه\n"))
+        self.assertEqual((code, out), (0, "neighbor+shared_unit\n"))
 
     def test_check_json_names_the_file_of_each_diagnostic(self):
-        main = self.write("مشروع/رئيسي.م", "import whdh\natba(double(not_defined))\n")
-        self.write("مشروع/وحده.م", "func double(x i64) i64:\n    return x * 2\nghryb = [1, 2\n")
+        main = self.write("project/main.meem", 'import unit\nprint(double(not_defined))\n')
+        self.write("project/unit.meem", 'func double(x i64) i64:\n    return x * 2\nodd = [1, 2\n')
         code, out, _ = self.run_compiler(main, "--check", "--json")
         result = json.loads(out)
-        self.assertEqual((code, result["version"], result["file"], result["ok"]), (2, 3, "رئيسي.م", False))
-        self.assertEqual([d["file"] for d in result["diagnostics"]], ["وحده.م"])    # الخطأ النحوي في المستورَد
+        self.assertEqual((code, result["version"], result["file"], result["ok"]), (2, 3, "main.meem", False))
+        self.assertEqual([d["file"] for d in result["diagnostics"]], ["unit.meem"])    # الخطأ النحوي في المستورَد
 
-        self.write("مشروع/وحده.م", "func double(x i64) i64:\n    return x * 2\n")
+        self.write("project/unit.meem", 'func double(x i64) i64:\n    return x * 2\n')
         code, out, _ = self.run_compiler(main, "--check", "--json")
         result = json.loads(out)
-        self.assertEqual([(d["file"], d["line"]) for d in result["diagnostics"]], [("رئيسي.م", 2)])
+        self.assertEqual([(d["file"], d["line"]) for d in result["diagnostics"]], [("main.meem", 2)])
 
         # الفحص من الإدخال القياسي: الاستيراد يُحل نسبةً إلى مسار الاسم الممرَّر
         code, out, _ = self.run_compiler("--check", "--json", "--stdin", main,
-                                         stdin="import whdh\natba(double(4))\n")
+                                         stdin='import unit\nprint(double(4))\n')
         result = json.loads(out)
         self.assertEqual((code, result["ok"], result["diagnostics"]), (0, True, []))
 
     def test_single_file_messages_keep_their_format(self):
-        main = self.write("مشروع/وحيد.م", "print(not_defined)\n")
+        main = self.write("project/only.meem", 'print(not_defined)\n')
         code, out, err = self.run_compiler(main)
         self.assertEqual((code, out), (2, ""))              # خطأ الترجمة على stderr، ولا شيء على stdout
-        self.assertRegex(err, r"\[خطأ دلالي E\d{4}\] سطر 1:6 - ")
-        self.assertNotIn("وحيد.م:", err)
+        self.assertRegex(err, r"\[semantic error E\d{4}\] line 1:7 - ")
+        self.assertNotIn("whyd.m:", err)
 
     def test_list_module_describes_public_definitions(self):
-        self.write("قياسية/هندسه.م", (
+        self.write("stdlike/geometry.meem", (
             "## نسبة محيط الدائرة إلى قطرها.\n"
-            "const pi = 3.14159\n"
-            "خاص ثابت سري = 1\n"
-            "## نقطة في المستوي.\n"
-            "struct point:\n    x f64\n    y f64 = 0\n"
-            "## مساحة الدائرة.\n## مثال: مساحه(1.0)  ←  3.14159\n"
-            "func msahh(half_qtr f64) f64:\n    return pi * half_qtr * half_qtr\n"
-            "خاص داله مساعده() عدد64:\n    ارجع سري\n"
+            'const pi = 3.14159\n'
+            'private const sry = 1\n'
+            "## a point on the plane.\n"
+            'struct point:\n    x f64\n    y f64 = 0\n'
+            "## مساحة الدائرة.\n## مثال: area(1.0)  ←  3.14159\n"
+            'func area(half_qtr f64) f64:\n    return pi * half_qtr * half_qtr\n'
+            'private func msaadh() i64:\n    return sry\n'
         ))
-        code, out, _ = self.run_compiler("--list-module", "هندسه", "--json", cwd=self.project)
+        code, out, _ = self.run_compiler("--list-module", "geometry", "--json", cwd=self.project)
         self.assertEqual(code, 0, out)
         info = json.loads(out)
-        self.assertEqual((info["module"], info["standard"]), ("هندسه", True))
-        self.assertEqual([f["name"] for f in info["functions"]], ["مساحه"])
+        self.assertEqual((info["module"], info["standard"]), ("geometry", True))
+        self.assertEqual([f["name"] for f in info["functions"]], ["area"])
         function = info["functions"][0]
-        self.assertEqual(function["usage"], "مساحه(نصف_قطر كسر64)")
+        self.assertEqual(function["usage"], "area(half_qtr f64)")
         self.assertEqual((function["returns"], function["summary"]), ("f64", "مساحة الدائرة."))
-        self.assertEqual(function["doc"][1], "مثال: مساحه(1.0)  ←  3.14159")
-        self.assertEqual([(c["name"], c["type"]) for c in info["constants"]], [("باي", "f64")])
+        self.assertEqual(function["doc"][1], "مثال: area(1.0)  ←  3.14159")
+        self.assertEqual([(c["name"], c["type"]) for c in info["constants"]], [("pi", "f64")])
         self.assertEqual(info["structs"][0]["fields"], [
-            {"name": "س", "type": "f64", "has_default": False},
-            {"name": "ص", "type": "f64", "has_default": True},
+            {"name": "x", "type": "f64", "has_default": False},
+            {"name": "y", "type": "f64", "has_default": True},
         ])
 
-        code, out, _ = self.run_compiler("--list-module", "لا_وجود", "--json", cwd=self.project)
+        code, out, _ = self.run_compiler("--list-module", "no_such", "--json", cwd=self.project)
         self.assertEqual(code, 2)
-        self.assertIn("غير موجودة", out)
+        self.assertIn("does not exist", out)
 
     def test_emit_ir_and_debug_mem_with_several_files(self):
-        main = self.write("مشروع/رئيسي.م", "import whdh\nm = slot(4)\natba(deref(m) + double(1))\n")
-        self.write("مشروع/وحده.م",
-                   "func double(x i64) i64:\n    return x * 2\ndalh slot(x i64) pointer[i64]:\n    return new(x)\n")
+        main = self.write("project/main.meem", 'import unit\nm = slot(4)\nprint(deref(m) + double(1))\n')
+        self.write("project/unit.meem",
+                   'func double(x i64) i64:\n    return x * 2\nfunc slot(x i64) pointer[i64]:\n    return new(x)\n')
         code, out, _ = self.run_compiler(main, "--emit-ir")
         self.assertEqual((code, out), (0, "6\n"))
-        with open(self.path("مشروع", "رئيسي.ll"), encoding="utf-8") as f:
+        with open(self.path("project", "main.ll"), encoding="utf-8") as f:
             ir_text = f.read()
-        self.assertIn("ضاعف", ir_text)                      # دالة الوحدة المستوردة في وحدة LLVM نفسها
-        self.assertFalse(os.path.exists(self.path("مشروع", "وحده.ll")))
+        self.assertIn("double", ir_text)                      # دالة الوحدة المستوردة في وحدة LLVM نفسها
+        self.assertFalse(os.path.exists(self.path("project", "unit.ll")))
 
         code, out, err = self.run_compiler(main, "--debug-mem")
         self.assertEqual((code, out), (0, "6\n"))
-        self.assertIn("[ذاكرة] خانات لم تُحرَّر: 1 من 1", err)
-        self.assertIn("وحده.م، سطر 4: مؤشر[عدد64] × 1", err)    # موضع الإنشاء بملفه
+        self.assertIn("[memory] slots not freed: 1 of 1", err)
+        self.assertIn("unit.meem, line 4: pointer[i64] × 1", err)    # موضع الإنشاء بملفه
 
     def test_backslash_in_quoted_path(self):
-        main = self.write("مشروع/رئيسي.م", 'import "فرعي\\\\وحده"\natba(mn_ayn())\n')
-        self.write("مشروع/فرعي/وحده.م", self.source("مجلد فرعي"))
+        main = self.write("project/main.meem", 'import "sub\\\\unit"\nprint(from_ayn())\n')
+        self.write("project/sub/unit.meem", self.source("a sub folder"))
         code, out, _ = self.run_compiler(main)
-        self.assertEqual((code, out), (0, "مجلد فرعي\n"))
+        self.assertEqual((code, out), (0, "a sub folder\n"))
 
     def test_fix_rewrites_only_the_main_file(self):
-        main = self.write("مشروع/رئيسي.م", "import whdh\nq = []\nadf(q, value())\natba(q)\n")
-        library = self.write("مشروع/وحده.م", "مخزن = []\nداله قيمه() عدد64:\n    ارجع 7\n")
+        main = self.write("project/main.meem", 'import unit\nq = []\nappend(q, value())\nprint(q)\n')
+        library = self.write("project/unit.meem", 'buffer = []\nfunc value() i64:\n    return 7\n')
         code, out, _ = self.run_compiler(main, "--fix")
         self.assertEqual(code, 0, out)
-        with open(self.path("مشروع", "رئيسي_مصحح.م"), encoding="utf-8") as f:
-            self.assertEqual(f.read(), "import whdh\nq list[i64] = []\nadf(q, value())\natba(q)\n")
+        with open(self.path("project", "main_fixed.meem"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), 'import unit\nq list[i64] = []\nappend(q, value())\nprint(q)\n')
         with open(library, encoding="utf-8") as f:
-            self.assertIn("مخزن = []", f.read())            # الملف المستورد لم يُمسّ
+            self.assertIn("buffer = []", f.read())            # الملف المستورد لم يُمسّ
 
 
 if __name__ == "__main__":

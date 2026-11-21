@@ -74,7 +74,7 @@ def selected_seeds():
 
 def run_compiler(source, *options):
     with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "برنامج.م")
+        path = os.path.join(tmp, "program.meem")
         with open(path, "w", encoding="utf-8") as f:
             f.write(source)
         # تقرير القيم المُدارة الباقية (مع --debug-mem): شرط «صفر باقٍ» يُفحص على كل بذرة
@@ -113,15 +113,15 @@ def run_compiler(source, *options):
 WRAP_SEEDS = (1, 15, 21, 35, 42, 49)
 
 MEM_REPORT = re.compile(r"\[ذاكرة\] (?:خانات لم تُحرَّر: (\d+) من (\d+)|كل الخانات حُرّرت \(عددها (\d+)\)|(لم تُنشأ أي خانة))")
-RC_INTERNAL = "خطأ داخلي في إدارة الذاكرة"
-MEM_ERRORS = {"استعمال": "استعمال مؤشر بعد تحريره", "مزدوج": "تحرير مزدوج",
+RC_INTERNAL = "error inner in idara memory"
+MEM_ERRORS = {"استعمال": "use pointer after thryrh", "مزدوج": "تحرير مزدوج",
               "استعمال_حاوية": "استعمال القائمة أو القاموس بعد التحرير", "استعمال_نص": "استعمال النص بعد التحرير"}
 
 # صنف خطأ التشغيل في المرجع (fuzz_gen.RuntimeErrorExit.kind) ← أول نص رسالته؛ المعرّفات المقبولة من السجل نفسه (0.8.0)
 RUNTIME_KINDS = {
-    "skip": "skip kind", "باقي_صفر": "باقي القسمة على صفر",
-    "كسر_الى_عدد": "لا يمكن تحويل الكسر", "فك_لاشيء": "فك مؤشر قيمته لاشيء", "حرر_لاشيء": "تحرير مؤشر قيمته لاشيء",
-    "استعمال": "استعمال مؤشر بعد تحريره", "مزدوج": "تحرير مزدوج", "لم_يعالج": "خطأ لم يُعالَج",
+    "skip": "skip type", "باقي_صفر": "باقي القسمة على صفر",
+    "كسر_الى_عدد": "لا يمكن تحويل الكسر", "فك_لاشيء": "unpack pointer qymth nil", "حرر_لاشيء": "free pointer qymth nil",
+    "استعمال": "use pointer after thryrh", "مزدوج": "تحرير مزدوج", "لم_يعالج": "error not yaalj",
     "استعمال_حاوية": "استعمال القائمة أو القاموس بعد التحرير", "استعمال_نص": "استعمال النص بعد التحرير",
 }
 RUNTIME_LABEL = re.compile(r"^\[خطأ تشغيل(?: (E[0-9]{4}))?\]", re.M)
@@ -130,13 +130,13 @@ RUNTIME_LABEL = re.compile(r"^\[خطأ تشغيل(?: (E[0-9]{4}))?\]", re.M)
 def runtime_id_mismatch(kind, err):
     """رمز 3 في المرجع والمجمّع: معرّف أول رسالة تشغيل في stderr من الصنف الذي يتوقعه المرجع؟ يرجع الوصف أو None."""
     if kind not in RUNTIME_KINDS:
-        return f"صنف خطأ تشغيل غير معروف في المرجع: {kind}"
+        return f"snf error runtime not known in almrja: {kind}"
     allowed = {i for i, phase, text in MESSAGES if phase == "تشغيل" and text.startswith(RUNTIME_KINDS[kind])}
     found = RUNTIME_LABEL.search(err)
     if found is None:
-        return "رمز 3 بلا سطر «[خطأ تشغيل]»"
+        return "char 3 no line «[error runtime]»"
     if found.group(1) not in allowed:
-        return f"معرّف رسالة التشغيل {found.group(1)} والمرجع يتوقع «{RUNTIME_KINDS[kind]}» ({', '.join(sorted(allowed))})"
+        return f"defined message runtime {found.group(1)} والمرجع يتوقع «{RUNTIME_KINDS[kind]}» ({', '.join(sorted(allowed))})"
     return None
 
 
@@ -155,9 +155,9 @@ def memory_mismatch(seed, mem_bug=None):
     if findings:
         return "اختلاف أنواع بين المحلل والمولّد (وضع الظل)"
     if RC_INTERNAL in err:
-        return "خطأ في عدّ المراجع: " + next(line for line in err.splitlines() if RC_INTERNAL in line)
+        return "error in count almraja: " + next(line for line in err.splitlines() if RC_INTERNAL in line)
     if (out, code) != (expected_out, expected_code):
-        return f"الناتج أو رمز الخروج يخالف المرجع ({code} والمتوقع {expected_code})"
+        return f"result aw char exit ykhalf almrja ({code} والمتوقع {expected_code})"
     if code == 3:
         problem = runtime_id_mismatch(memory["runtime"], err)
         if problem:
@@ -166,7 +166,7 @@ def memory_mismatch(seed, mem_bug=None):
         # لا عدّ منذ 0.7.0: ما لم يُحرَّر من الافتراضي معلومة. والساحة العامة تُعاد بخاتمتها، فلا إنذار من مخصص
         # صريح (كتلها لم تبقَ عند أصلها) في أي بذرة
         if "[ذاكرة] إنذار" in err:
-            return "إنذار من مخصص صريح: " + next(line for line in err.splitlines() if "[ذاكرة] إنذار" in line)
+            return "indhar from allocator sryh: " + next(line for line in err.splitlines() if "[ذاكرة] إنذار" in line)
         m = MEM_REPORT.search(err)
         if m is None:
             live, total = 0, 0          # برنامج لم يحجز أي خانة: لا تقرير
@@ -177,12 +177,12 @@ def memory_mismatch(seed, mem_bug=None):
         else:
             live, total = int(m.group(1)), int(m.group(2))
         if (live, total) != (memory["live"], memory["total"]):
-            return (f"تقرير الذاكرة: {live} غير محرَّرة من {total}، "
-                    f"والنموذج: {memory['live']} من {memory['total']}")
+            return (f"report memory: {live} غير محرَّرة من {total}، "
+                    f"walnmwdhj: {memory['live']} من {memory['total']}")
     elif memory["error"] and MEM_ERRORS[memory["error"]] not in err:
-        return f"المتوقع خطأ «{MEM_ERRORS[memory['error']]}» ولم يظهر"
+        return f"almtwqa error «{MEM_ERRORS[memory['error']]}» ولم يظهر"
     elif not memory["error"] and any(text in err for text in MEM_ERRORS.values()):
-        return "خطأ ذاكرة لم يتوقعه النموذج"
+        return "error memory not ytwqah alnmwdhj"
     return None
 
 
@@ -196,7 +196,7 @@ class DifferentialTests(unittest.TestCase):
             counts = {}
             for code in EXIT_CODES.values():
                 counts[code] = counts.get(code, 0) + 1
-            print(f"\n[البذور] رموز الخروج: {dict(sorted(counts.items()))} من {len(EXIT_CODES)}", file=sys.stderr)
+            print(f"\n[albdhwr] chars exit: {dict(sorted(counts.items()))} من {len(EXIT_CODES)}", file=sys.stderr)
 
     def test_random_programs_match_python_reference(self):
         self.compare(selected_seeds(), wrap=False)
@@ -211,7 +211,7 @@ class DifferentialTests(unittest.TestCase):
                 problem = memory_mismatch(seed)
                 if problem == "skip":
                     self.skipTest("المرجع بطيء لهذه البذرة")
-                self.assertIsNone(problem, f"البذرة {seed} مع --debug-mem: {problem}")
+                self.assertIsNone(problem, f"البذرة {seed} with --debug-mem: {problem}")
 
     def test_debug_mem_catches_planted_bugs(self):
         """
@@ -219,7 +219,7 @@ class DifferentialTests(unittest.TestCase):
         قائمة أو قاموس أو نص بعد تحريره (منذ 0.10.0).
         """
         for seed in selected_seeds():
-            mem_bug = ("مزدوج", "قراءة", "كتابة", "قائمة", "قاموس", "نص")[seed % 6]
+            mem_bug = ("مزدوج", "قراءة", "كتابة", "list", "map", "str")[seed % 6]
             with self.subTest(seed=seed, mem_bug=mem_bug):
                 problem = memory_mismatch(seed, mem_bug)
                 if problem == "skip":
@@ -240,15 +240,15 @@ class DifferentialTests(unittest.TestCase):
                 problem = runtime_id_mismatch(memory["runtime"], err) if code == 3 == expected_code else None
                 if (out, code) != (expected_out, expected_code) or findings or problem:
                     keep = tempfile.mkdtemp(prefix=f"fuzz_seed{seed}_")
-                    for name, text in (("برنامج.م", source), ("مرجع.py", reference),
+                    for name, text in (("program.meem", source), ("reference.py", reference),
                                        ("متوقع.txt", expected_out), ("فعلي.txt", out + "\n--- stderr ---\n" + err)):
                         with open(os.path.join(keep, name), "w", encoding="utf-8") as f:
                             f.write(text)
                     what = ("اختلاف أنواع بين المحلل والمولّد (وضع الظل)" if findings else problem
                             or "الناتج يخالف المرجع")
                     self.fail(
-                        f"البذرة {seed}: {what} (رمز الخروج {code}، المتوقع {expected_code}). "
-                        f"الملفات في {keep}"
+                        f"البذرة {seed}: {what} (char exit {code}، المتوقع {expected_code}). "
+                        f"almlfat in {keep}"
                     )
 
 

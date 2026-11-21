@@ -94,7 +94,7 @@ class StdModuleTests(unittest.TestCase):
         for name in ("MEEM_STDLIB", "MEEM_PATH"):
             self.env.pop(name, None)
 
-    def write(self, source, name="برنامج.م"):
+    def write(self, source, name="program.meem"):
         path = os.path.join(self.tmp.name, name)
         with open(path, "w", encoding="utf-8") as f:
             f.write(source)
@@ -147,27 +147,27 @@ class StdModuleTests(unittest.TestCase):
     # ------------------------------------------------------------ نظام
     def test_arguments_environment_and_exit_code(self):
         program = ('import os\n'
-                   'وس = نظام.وسائط()\n'
+                   'ws = os.args()\n'
                    'print(len(ws), " ", ws)\n'
                    'print(os.env("متغير_ميم"), " ", os.env("متغير_لا_وجود_له") == nil)\n'
                    'print("قبل الإنهاء")\n'
-                   'نظام.انهِ(طول(وس))\n'
+                   'os.exit(len(ws))\n'
                    'print("لا يُطبع")\n')
         self.assertEqual(self.both(program), (0, "0 []\nقيمة صواب\nقبل الإنهاء\n", ""))
         self.assertEqual(self.both(program, args=["اول", "ثانٍ بفراغ", "--خيار", ""]),
                          (4, "4 [اول, ثانٍ بفراغ, --خيار, ]\nقيمة صواب\nقبل الإنهاء\n", ""))
 
     def test_exit_code_out_of_range_is_a_runtime_error(self):
-        code, out, err = self.both('import os\nnzam.exit(256)\n')
+        code, out, err = self.both('import os\nos.exit(256)\n')
         self.assertEqual((code, out), (3, ""))
         self.assertIn("نظام.انهِ: رمز الخروج يجب أن يكون بين 0 و255", err)
 
     def test_clocks(self):
         program = ('import os\n'
-                   'بداية = نظام.مؤقت()\n'
-                   'مج = 0\n'
+                   'start = os.monotonic()\n'
+                   'mj = 0\n'
                    'for z in range(0, 3000000):\n    mj += z % 7\n'
-                   'مدة = نظام.مؤقت() - بداية\n'
+                   'mda = os.monotonic() - start\n'
                    'print(mda > 0.0, " ", mda < 60.0, " ", mj)\n'
                    'print(os.time())\n')
         for run in (self.direct, self.built) if can_build() else (self.direct,):
@@ -181,16 +181,16 @@ class StdModuleTests(unittest.TestCase):
 
     # ------------------------------------------------------------ الإدخال
     def test_input_ended_tells_an_empty_line_from_the_end(self):
-        program = ('عدد_الاسطر = 0\n'
+        program = ('count_lines = 0\n'
                    'while !eof():\n'
-                   '    سطر = اقرأ()\n'
+                   '    line = read_line()\n'
                    '    عدد_الاسطر += 1\n'
                    '    print("[", line, "]")\n'
-                   'print(count_alastr, " ", eof(), " [", read_line(), "]")\n')
+                   'print(count_lines, " ", eof(), " [", read_line(), "]")\n')
         # اقرأ بعد نهاية الدخل: لاشيء (نص؟ منذ 0.11.0)، والسطر الفارغ نص فارغ
         self.assertEqual(self.both(program, stdin="ا\n\nب".encode()), (0, "[ا]\n[]\n[ب]\n3 صواب [لاشيء]\n", ""))
-        self.assertEqual(self.both(program, stdin=b""), (0, "0 صواب [لاشيء]\n", ""))
-        self.assertEqual(self.both(program, stdin=b"\n"), (0, "[]\n1 صواب [لاشيء]\n", ""))
+        self.assertEqual(self.both(program, stdin=b""), (0, '0 true [nil]\n', ""))
+        self.assertEqual(self.both(program, stdin=b"\n"), (0, '[]\n1 true [nil]\n', ""))
 
     # ------------------------------------------------------------ ملفات
     def test_files_round_trip(self):
@@ -199,14 +199,14 @@ class StdModuleTests(unittest.TestCase):
                    'try fs.write_file("جديد.txt", "سطر أول\\n")\n'
                    'try fs.append_file("جديد.txt", "سطر ثانٍ")\n'
                    'try fs.append_file("ملحق.txt", "")\n'
-                   'ن = جرّب ملفات.اقرأ_ملف("جديد.txt")\n'
+                   'n = try fs.read_file("جديد.txt")\n'
                    'print(len(n), " ", fs.file_exists("جديد.txt"), " ", fs.file_exists("."), " ", len(try fs.read_file("ملحق.txt")))\n'
                    'print(n)\n'
                    'try fs.write_file("جديد.txt", "بديل")\n'
                    'print(try fs.read_file("جديد.txt"))\n')
 
         def clean():
-            for name in ("جديد.txt", "ملحق.txt"):
+            for name in ("new.txt", "ملحق.txt"):
                 if os.path.exists(os.path.join(self.tmp.name, name)):
                     os.remove(os.path.join(self.tmp.name, name))
 
@@ -214,7 +214,7 @@ class StdModuleTests(unittest.TestCase):
         code, out, err = self.direct(program, "--debug-mem")
         # النصوص التي قرأتها الوحدة من الافتراضي ولم تُحرَّر: معلومة، لا خانة ولا قيمة مُدارة باقية (0.7.0)
         self.assertEqual((code, out, without_default_info(err)), expected)
-        with open(os.path.join(self.tmp.name, "جديد.txt"), encoding="utf-8") as f:
+        with open(os.path.join(self.tmp.name, "new.txt"), encoding="utf-8") as f:
             self.assertEqual(f.read(), "بديل")
         clean()
         if can_build():
@@ -224,27 +224,27 @@ class StdModuleTests(unittest.TestCase):
         """فشل القراءة والكتابة قيمة خطأ (docs/errors-design.md): تُعالَج بـ والا ويتابع البرنامج؛ وبـ جرّب في المستوى الأعلى
         «خطأ لم يُعالَج» برمز 3."""
         cases = (
-            ('ملفات.اقرأ_ملف("لا_وجود.txt")', "غير_موجود"),
-            ('ملفات.اقرأ_ملف(".")', "ليس_ملفا"),
-            ('ملفات.اكتب_ملف("مجلد_لا_وجود_له/س.txt", "ا")', "غير_موجود"),
-            ('ملفات.الحق_بملف("مجلد_لا_وجود_له/س.txt", "ا")', "غير_موجود"),
-            ('ملفات.اكتب_ملف(".", "ا")', "ليس_ملفا"),
+            ('fs.read_file("لا_وجود.txt")', "NotFound"),
+            ('fs.read_file(".")', "NotAFile"),
+            ('fs.write_file("مجلد_لا_وجود_له/س.txt", "ا")', "NotFound"),
+            ('fs.append_file("مجلد_لا_وجود_له/س.txt", "ا")', "NotFound"),
+            ('fs.write_file(".", "ا")', "NotAFile"),
         )
         for call, error in cases:
             with self.subTest(call=call):
-                code, out, err = self.both(f'import fs\natba("قبل")\n{call} iferr e:\n    print("خطأ ", error_name(e))\natba("بعد")\n')
-                self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
+                code, out, err = self.both(f'import fs\nprint("قبل")\n{call} iferr e:\n    print("خطأ ", error_name(e))\nprint("بعد")\n')
+                self.assertEqual((code, out, err), (0, f"before\nerror {error}\nبعد\n", ""))
                 # بـ --release: الملف المبني بلا كاشف، ومسار الخطأ («ثم») في وضع التطوير وحده (0.11.0)
-                code, out, err = self.both(f'import fs\natba("قبل")\njrb {call}\nاطبع("بعد")\n', "--release")
+                code, out, err = self.both(f'import fs\nprint("قبل")\ntry {call}\nprint("بعد")\n', "--release")
                 self.assertEqual((code, out), (3, "قبل\n"))
-                self.assertIn(f"خطأ لم يُعالَج: {error}", err)
+                self.assertIn(f"error not yaalj: {error}", err)
 
     def test_reading_rejects_bytes_that_are_not_text(self):
         """بايتات ليست UTF-8 أو بايت صفري: خطأ.ليس_نصا، لا نص مقطوع ولا معطوب. والصالح يُقرأ كاملاً."""
         cases = {
             "صالح.txt": ("عربي ✓ 😀 a\n".encode("utf-8"), None),
             "فارغ.txt": (b"", None),
-            "صفري.bin": ("قبل".encode("utf-8") + b"\x00" + "بعد".encode("utf-8"), "في الملف بايت صفري"),
+            "صفري.bin": ("قبل".encode("utf-8") + b"\x00" + "بعد".encode("utf-8"), "in file byte sfry"),
             "لاتيني.txt": ("مرحبا".encode("cp1256"), "الملف ليس بترميز UTF-8"),
             "تتمة_ناقصة.txt": (b"ab\xd8", "الملف ليس بترميز UTF-8"),
             "تتمة_بلا_بداية.txt": (b"a\x80b", "الملف ليس بترميز UTF-8"),
@@ -258,19 +258,19 @@ class StdModuleTests(unittest.TestCase):
             with self.subTest(file=name):
                 with open(os.path.join(self.tmp.name, name), "wb") as f:
                     f.write(content)
-                code, out, err = self.both(f'import fs\nn = fs.read_file("{name}") والا خ:\n'
-                                           f'    print("خطأ ", error_name(e))\n    ""\natba(len(n))\n')
+                code, out, err = self.both(f'import fs\nn = fs.read_file("{name}") iferr e:\n'
+                                           f'    print("خطأ ", error_name(e))\n    ""\nprint(len(n))\n')
                 if message is None:
                     self.assertEqual((code, out, err), (0, f"{len(content.decode('utf-8'))}\n", ""))
                 else:
                     # بايتات ليست UTF-8 أو بايت صفري: خطأ.ليس_نصا (كان خطأ تشغيل برسالة تميّز الحالتين)
-                    self.assertEqual((code, out, err), (0, "خطأ ليس_نصا\n0\n", ""))
+                    self.assertEqual((code, out, err), (0, 'error NotText\n0\n', ""))
 
     # ------------------------------------------------------------ عشوائي
     def test_random_is_xoshiro256_star_star_seeded_by_splitmix64(self):
         for seed in (0, 42, -1, 9223372036854775807):
             with self.subTest(seed=seed):
-                program = (f'import random\nashwayy.seed({seed})\n'
+                program = (f'import random\nrandom.seed({seed})\n'
                            'for z in range(0, 200):\n'
                            '    print(random.randint(1, 6), " ", random.randint(-1000000, 1000000), " ", random.float())\n'
                            'print(random.randint(-9223372036854775807 - 1, 9223372036854775807))\n'
@@ -286,7 +286,7 @@ class StdModuleTests(unittest.TestCase):
     def test_random_without_a_seed_differs_between_runs_and_stays_in_range(self):
         program = ('import random\n'
                    'for z in range(0, 2000):\n'
-                   '    ص = عشوائي.صحيح(3, 9)\n    ك = عشوائي.نسبة()\n'
+                   '    y = random.randint(3, 9)\n    k = random.float()\n'
                    '    if y < 3 or y > 9 or k < 0.0 or k >= 1.0:\n        print("خارج المدى")\n'
                    'print(random.randint(0, 1000000000000))\n')
         runs = {self.direct(program) for _ in range(3)}
@@ -296,7 +296,7 @@ class StdModuleTests(unittest.TestCase):
             self.assertNotIn("خارج", self.built(program)[1])
 
     def test_random_bounds_in_the_wrong_order_are_a_runtime_error(self):
-        code, out, err = self.both('import random\natba(random.randint(6, 1))\n')
+        code, out, err = self.both('import random\nprint(random.randint(6, 1))\n')
         self.assertEqual((code, out), (3, ""))
         self.assertIn("عشوائي.صحيح: الحد الأدنى أكبر من الحد الأعلى", err)
 
@@ -316,7 +316,7 @@ class StdModuleTests(unittest.TestCase):
 
     def test_format_places_out_of_range_are_a_runtime_error(self):
         for count in (-1, 101):
-            code, _, err = self.both(f'import math\natba(math.format_float(1.5, {count}))\n')
+            code, _, err = self.both(f'import math\nprint(math.format_float(1.5, {count}))\n')
             self.assertEqual(code, 3)
             self.assertIn("رياضيات.نسق: عدد الخانات يجب أن يكون بين 0 و100", err)
 
@@ -328,17 +328,17 @@ class StdModuleTests(unittest.TestCase):
         program = ('import fs\n'
                    'for line in try fs.read_lines("ويندوز.txt"):\n'
                    '    print(len(line), " ", contains(line, "\\r"))\n'
-                   'س = ساحة(النظام)\n'
-                   'ق = جرّب ملفات.اقرأ_سطور("ويندوز.txt", س)\n'
+                   'x = arena(system)\n'
+                   'q = try fs.read_lines("ويندوز.txt", x)\n'
                    'print(q[0], " ", len(q))\n'
-                   'اعد(س)\n')
+                   'reset(x)\n')
         code, out, err = self.both(program)
-        self.assertEqual((code, out), (0, "3 خطاء\n4 خطاء\n0 خطاء\n7 صواب\n4 خطاء\nخبز 5\n"), err)
+        self.assertEqual((code, out), (0, '3 false\n4 false\n0 false\n7 true\n4 false\nkhbz 5\n'), err)
 
     def test_lines_directories_and_deleting_files(self):
         """اقرأ_سطور، سرد_مجلد (مرتّباً بلا . و..)، انشئ_مجلد، احذف_ملف (بعد 0.7.0)."""
         program = ('import fs\n'
-                   'try fs.write_file("س.txt", "اول\\nثان\\n\\nاخير")\n'
+                   'جرّب ملفات.اكتب_ملف("س.txt", "اول\\nثان\\n\\nاخير")\n'
                    'try fs.write_file("فارغ.txt", "")\n'
                    'print(try fs.read_lines("س.txt"), " ", try fs.read_lines("فارغ.txt"))\n'
                    'try fs.create_dir("د")\n'
@@ -368,23 +368,23 @@ class StdModuleTests(unittest.TestCase):
 
     def test_directory_and_delete_failures_are_errors(self):
         cases = (
-            ('ملفات.سرد_مجلد("لا_وجود")', "غير_موجود"),
-            ('ملفات.انشئ_مجلد("لا_وجود/فرعي")', "غير_موجود"),
-            ('ملفات.انشئ_مجلد(".")', "موجود"),
-            ('ملفات.احذف_ملف("لا_وجود.txt")', "غير_موجود"),
-            ('ملفات.احذف_ملف(".")', "ليس_ملفا"),
-            ('ملفات.اقرأ_سطور("لا_وجود.txt")', "غير_موجود"),
+            ('fs.list_dir("لا_وجود")', "NotFound"),
+            ('fs.create_dir("لا_وجود/فرعي")', "NotFound"),
+            ('fs.create_dir(".")', "AlreadyExists"),
+            ('fs.remove_file("لا_وجود.txt")', "NotFound"),
+            ('fs.remove_file(".")', "NotAFile"),
+            ('fs.read_lines("لا_وجود.txt")', "NotFound"),
         )
         for call, error in cases:
             with self.subTest(call=call):
-                code, out, err = self.both(f'import fs\natba("قبل")\n{call} iferr e:\n    print("خطأ ", error_name(e))\natba("بعد")\n')
-                self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
+                code, out, err = self.both(f'import fs\nprint("قبل")\n{call} iferr e:\n    print("خطأ ", error_name(e))\nprint("بعد")\n')
+                self.assertEqual((code, out, err), (0, f"before\nerror {error}\nبعد\n", ""))
 
     def test_date_is_the_local_calendar_time(self):
         """التاريخ() بتوقيت TZ: يطابق ما يحسبه بايثون للحظة نفسها (بفرق ثانية على الأكثر)."""
         import datetime
         program = ('import os\n'
-                   'ت = نظام.التاريخ()\n'
+                   'tt = os.now()\n'
                    'print(tt.year, " ", tt.month, " ", tt.day, " ", tt.hour, " ", tt.minute, " ", tt.second)\n')
         for zone, offset in (("UTC", 0), ("UTC-3", 3)):
             with self.subTest(zone=zone):
@@ -397,8 +397,8 @@ class StdModuleTests(unittest.TestCase):
                 self.assertTrue(before.replace(microsecond=0) <= got <= after, (before, got, after))
 
     def test_modules_work_without_ffi_and_leave_nothing_alive(self):
-        program = ('import os\nastwrd fs\nastwrd random\nastwrd math\n'
-                   'عشوائي.بذرة(1)\n'
+        program = ('import os\nimport fs\nimport random\nimport math\n'
+                   'random.seed(1)\n'
                    'try fs.write_file("س.txt", math.format_float(random.float(), 3) + str(len(os.args())))\n'
                    'print(len(try fs.read_file("س.txt")), " ", os.env("متغير_ميم"))\n')
         self.env["MEEM_RC_REPORT"] = "1"
@@ -408,7 +408,7 @@ class StdModuleTests(unittest.TestCase):
         self.assertEqual(without_default_info(err), "")   # لا خانة ولا إنذار؛ ما بقي من الافتراضي معلومة
 
     def test_internal_intrinsics_are_not_visible_to_user_programs(self):
-        for call in ("_نظام_وسائط()", "_عشوائي_بين(1, 2)", '_نص_نسق(1.5, 2)', "_نظام_ساعة(صواب)"):
+        for call in ("_نظام_وسائط()", "_عشوائي_بين(1, 2)", '_نص_نسق(1.5, 2)', "_nzam_saaa(true)"):
             with self.subTest(call=call):
                 code, out, err = self.direct(f"س = {call}\n")
                 self.assertEqual((code, out), (2, ""))
@@ -419,70 +419,70 @@ class StdModuleTests(unittest.TestCase):
         program = ('import math\n'
                    'for z in [42, -7, 0, 123456, -9223372036854775807 - 1]:\n'
                    '    print("[", math.format_int(z, 5, false), "] [", math.format_int(z, 5, true), "]")\n'
-                   'س = ساحة(النظام)\n'
+                   'x = arena(system)\n'
                    'print(math.format_int(3, 3, true, x))\n'
-                   'اعد(س)\n')
+                   'reset(x)\n')
         expected = ("[   42] [00042]\n[   -7] [-0007]\n[    0] [00000]\n[123456] [123456]\n"
                     "[-9223372036854775808] [-9223372036854775808]\n003\n")
         self.assertEqual(self.both(program)[:2], (0, expected))
-        code, out, err = self.direct('import math\natba(math.format_int(1, 101, true))\n')
+        code, out, err = self.direct('import math\nprint(math.format_int(1, 101, true))\n')
         self.assertEqual((code, out), (3, ""))
         self.assertIn("رياضيات.نسق_عدد: العرض يجب أن يكون بين 0 و100", err)
 
     def test_iso_date_text_and_sleep(self):
         program = ('import os\n'
                    'print(os.format_date(os.DateTime(2026, 3, 7, 9, 5, 0)))\n'
-                   'ن = نظام.نص_التاريخ(نظام.التاريخ())\n'
+                   'n = os.format_date(os.now())\n'
                    'print(len(n), " ", sub(n, 10, 11))\n'
-                   'بداية = نظام.مؤقت()\n'
-                   'نظام.نم(150)\n'
-                   'نظام.نم(0)\n'
-                   'مدة = نظام.مؤقت() - بداية\n'
+                   'start = os.monotonic()\n'
+                   'os.sleep(150)\n'
+                   'os.sleep(0)\n'
+                   'mda = os.monotonic() - start\n'
                    'print(mda >= 0.15, " ", mda < 2.0)\n')
         self.assertEqual(self.both(program)[:2], (0, "2026-03-07T09:05:00\n19 T\nصواب صواب\n"))
-        code, out, err = self.direct('import os\nnzam.sleep(-1)\n')
+        code, out, err = self.direct('import os\nos.sleep(-1)\n')
         self.assertEqual(code, 3)
         self.assertIn("نظام.نم: المدة بالمللي ثانية لا تكون سالبة", err)
 
     def test_paths_join_and_split_without_touching_the_disk(self):
         program = ('import path\n'
                    'print(path.join("بيانات", "سجل.txt"), " ", path.join("بيانات/", "ا"), " ", path.join("", "ا"),'
-                   ' " ", مسارات.ضم("ب", "/tmp"))\n'
+                   ' " ", path.join("ب", "/tmp"))\n'
                    'for m in ["بيانات/2026/سجل.txt", "سجل", "ب/", "/س.tar.gz", ".bashrc", "ا.ب/ج"]:\n'
                    '    print("[", path.dir_name(m), "] [", path.file_name(m), "] [", path.extension(m), "]")\n')
         # الغياب لاشيء منذ 0.12.0 (كان نصاً فارغاً)
         expected = ("بيانات/سجل.txt بيانات/ا ا /tmp\n[بيانات/2026] [سجل.txt] [.txt]\n[لاشيء] [سجل] [لاشيء]\n"
-                    "[ب] [لاشيء] [لاشيء]\n[/] [س.tar.gz] [.gz]\n[لاشيء] [.bashrc] [لاشيء]\n[ا.ب] [ج] [لاشيء]\n")
+                    '[b] [nil] [nil]\n[/] [x.tar.gz] [.gz]\n[nil] [.bashrc] [nil]\n[a.b] [c] [nil]\n')
         self.assertEqual(self.both(program)[:2], (0, expected))
         # نصوص فقط: مسموحة مع --no-system (للملعب)
-        self.assertEqual(self.direct('import path\natba(path.file_name("ا/ب") iferr "")\n', "--no-system")[:2], (0, "ب\n"))
+        self.assertEqual(self.direct('import path\nprint(path.file_name("ا/ب") iferr "")\n', "--no-system")[:2], (0, "ب\n"))
 
     # ------------------------------------------------------------ بلا_افتراضي
-    VALUES = {"i64": "1", "f64": "1.5", "طبيعي64": "1", "عدد32": "1", "نص": '"ا"', "منطقي": "true", "رمز": "'ا'", "مخصص": "النظام",
-              "تاريخ": "نظام.تاريخ(2026, 1, 1, 0, 0, 0)",
+    VALUES = {"i64": "1", "f64": "1.5", "u64": "1", "i32": "1", "str": '"ا"', "bool": "true", "char": "'ا'", "allocator": "system",
+              "DateTime": "os.DateTime(2026, 1, 1, 0, 0, 0)",
               # القارئ والكاتب (0.14.0): مقابض الدخل والخرج القياسيين، والشريحة من احجز
-              "قارئ": "ملفات.الدخل()", "كاتب": "ملفات.الخرج()", "شريحة[بايت]": "alloc(byte, 4)"}
+              "Reader": "fs.stdin()", "Writer": "fs.stdout()", "slice[byte]": "alloc(byte, 4)"}
 
     def test_every_module_is_no_default_and_each_function_passes_the_check(self):
         """كل وحدة قياسية بترويسة بلا_افتراضي، وكل دالة علنية تُستدعى بقيم من أنواع معاملاتها فتمرّ --check."""
-        modules = ("رياضيات", "نظام", "ملفات", "عشوائي", "مسارات")
+        modules = ("math", "os", "fs", "random", "path")
         lines, calls = [f"import {m}" for m in modules], 0
         for module in modules:
             with open(os.path.join(PROJECT_ROOT, "my_compiler", "stdlib", module + ".م"), encoding="utf-8") as f:
                 code = [l for l in f.read().splitlines() if l.strip() and not l.startswith("#")]
-            self.assertEqual(code[0], "بلا_افتراضي", module)
+            self.assertEqual(code[0], "no_default", module)
             code, out, err = self.launch(self.compiler() + ["--list-module", module, "--json"], b"", {})
             self.assertEqual(code, 0, err)
             for fn in json.loads(out)["functions"]:
                 args = []
                 for param in fn["params"]:
                     t = param["type"]
-                    args.append(self.VALUES.get(t) or (f"[{self.VALUES[t[6:-1]]}]" if t.startswith("قائمة[") else None))
-                    self.assertIsNotNone(args[-1], f"{module}.{fn['name']}: نوع بلا قيمة في الاختبار {t}")
+                    args.append(self.VALUES.get(t) or (f"[{self.VALUES[t[6:-1]]}]" if t.startswith("list[") else None))
+                    self.assertIsNotNone(args[-1], f"{module}.{fn['name']}: kind no value in alakhtbar {t}")
                 call = f"{module}.{fn['name']}({', '.join(args)})"
                 if fn["returns"].startswith("!"):
                     call = "try " + call
-                lines.append(call if fn["returns"] in ("فراغ", "!فراغ") else f"ق{calls} = {call}")
+                lines.append(call if fn["returns"] in ("void", "!void") else f"ق{calls} = {call}")
                 calls += 1
         self.assertGreater(calls, 40)
         path = self.write("\n".join(lines) + "\n")

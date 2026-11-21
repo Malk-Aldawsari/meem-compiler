@@ -1,14 +1,14 @@
 # المدمجات
 
 **مولَّدة** من `builtin_funcs.BUILTINS` بـ`scripts/gen_handbook.py`؛ لا تُحرَّر باليد. المدمجة لا تحتاج استيراداً.
-كل مثال يُشغَّل في `tests/test_docs.py`. الأخطاء المذكورة لكل مدمجة هي رسائل مصدرها (الفهرس:
+all mthal yshghl in `tests/test_docs.py`. alakhtaa almdhkwra for builtin hy rsayl msdrha (index:
 [../errors/catalog.md](../errors/catalog.md)).
 
 ## `alloc`
 
-**الصيغة:** `alloc(kind, count[, almkhss])`
+**الصيغة:** `alloc(type, count[, allocator])`
 
-يحجز كتلة من عناصر متجاورة مصفَّرة ويرجع شريحة عليها (فهرستها بفحص حدود)؛ من المخصص إن مُرّر وإلا من الافتراضي، وتُحرَّر بـ حرر(الشريحة[, المخصص])
+allocates a block of adjacent zeroed items and returns a slice over it (indexing it is bounds-checked); from the allocator if passed and otherwise from the default, and it is freed with free(slice[, allocator])
 
 ```ميم
 sh = alloc(i32, 3)
@@ -23,9 +23,9 @@ free(sh)
 
 ## `alloc_raw`
 
-**الصيغة:** `alloc_raw(kind, count[, almkhss])`
+**الصيغة:** `alloc_raw(type, count[, allocator])`
 
-يحجز كتلة ويرجع مؤشراً إلى أولها، فهرسته بلا فحص حدود (داخل خطر)؛ تُحرَّر بـ حرر(المؤشر[, المخصص])
+allocates a block and returns a pointer to its start, whose indexing is not bounds-checked (inside danger); it is freed with free(pointer[, allocator])
 
 ```ميم
 danger:
@@ -39,11 +39,774 @@ danger:
 5
 ```
 
+## `append`
+
+**الصيغة:** `append(list, value)`
+
+appends a value to the end of the list
+
+**أخطاؤها:**
+
+- 'append' cannot be used with the map …
+- 'append' only works with lists but the type '…' was found
+- 'append' only works with lists but … is of type '…'
+- an item cannot be appended to the array … because its size is fixed
+
+```ميم
+q = [1]
+append(q, 2)
+print(q)
+```
+
+```الناتج
+[1, 2]
+```
+
+## `arena`
+
+**الصيغة:** `arena(parent)`
+
+an allocator that takes blocks from its parent and allocates from them in sequence; reset(a) returns them all at once (free alone returns nothing)
+
+```ميم
+arena = arena(default)
+closure reset(arena)
+q = split("ا ب ج", " ", arena)
+print(q)
+```
+
+```الناتج
+[ا, ب, ج]
+```
+
+## `byte_at`
+
+**الصيغة:** `byte_at(text, index)`
+
+the byte at that index (from 0) in the text, as a number from 0 to 255; outside the text is a runtime error
+
+**أخطاؤها:**
+
+- the index %lld is out of bounds (the size is %lld)
+
+```ميم
+print(byte_at("abc", 1))
+```
+
+```الناتج
+98
+```
+
+## `byte_len`
+
+**الصيغة:** `byte_len(text)`
+
+how many bytes the text holds in UTF-8 (not how many characters, as len gives), at no cost
+
+```ميم
+print(len("ميم"), " ", byte_len("ميم"))
+```
+
+```الناتج
+3 6
+```
+
+## `byte_slice`
+
+**الصيغة:** `byte_slice(text, start, end)   or   byte_slice(text, start)`
+
+a part of the text by byte positions, a view with no allocation like sub; both ends must fall on a UTF-8 character boundary or it is a runtime error, so the text stays valid. What falls outside the text is clipped to its ends
+
+```ميم
+print(byte_slice("ميم: 3", 0, 6))
+```
+
+```الناتج
+ميم
+```
+
+## `bytes`
+
+**الصيغة:** `bytes(text[, allocator])`
+
+a copy of the text's bytes as a slice[byte] (for binary writing, the network and C); it is freed with free(s[, allocator])
+
+المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
+
+```ميم
+sh = bytes("ab")
+print(sh)
+free(sh)
+```
+
+```الناتج
+[97, 98]
+```
+
+## `c_str`
+
+**الصيغة:** `c_str(text[, allocator])`
+
+a copy of the text ending in a zero for C functions (char *, the type c_str), allocated from the allocator if passed and otherwise from the default; it is freed with free(s[, allocator])
+
+المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
+
+**أخطاؤها:**
+
+- 'c_str' on a str whose value is nil (was it freed with free?)
+- 'c_str' takes a str but '…' was found
+
+```ميم
+e = c_str("ميم")
+danger:
+    print(from_c_str(e), " ", e[0])
+free(e)
+```
+
+```الناتج
+ميم 217
+```
+
+## `cause`
+
+**الصيغة:** `cause(e)`
+
+the earlier error that caused this one (after "from" when it was made), or nil
+
+(لا مثال بعد)
+
+## `chunk`
+
+**الصيغة:** `chunk(slice, from, to)`
+
+a part of a slice: from the index `from` up to but not including `to`, over the same memory (bounds-checked)
+
+**أخطاؤها:**
+
+- 'piece' takes a slice but '…' was found
+- a piece's two bounds are integers, not '…'
+- the piece from %lld to %lld is outside the slice (its length is %lld)
+
+```ميم
+sh = alloc(i64, 5)
+sh[3] = 3
+print(chunk(sh, 2, 4))
+free(sh)
+```
+
+```الناتج
+[0, 3]
+```
+
+## `concat`
+
+**الصيغة:** `concat(part, part, ...[, allocator])`
+
+builds a new string from single values (strings, integers, fractions, booleans and characters) as '+' joins them, from the allocator if passed and otherwise from the default (0.7.0)
+
+المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
+
+**أخطاؤها:**
+
+- argument number … to 'concat' is of type '…' and is not joined into a str
+
+```ميم
+n = concat("س = ", 3, "، ص = ", 4.5)
+print(n)
+```
+
+```الناتج
+س = 3، ص = 4.5
+```
+
+## `contains`
+
+**الصيغة:** `contains(text, part)   or   contains(list, value)   or   contains(map, key)`
+
+does the part appear in the text, or the value in the list, or the key in the map (as has)?
+
+```ميم
+print(contains("ميم", "ي"), " ", contains([1, 2], 3), " ", contains({"ا": 1}, "ا"))
+```
+
+```الناتج
+true false true
+```
+
+## `convert`
+
+**الصيغة:** `convert(value, type)`
+
+صيغ أخرى للاسم: `convert`
+
+reinterprets a pointer or a slice as another type: pointer[A] to pointer[B] or raw_pointer, slice[A] to slice[B] (inside danger)
+
+**أخطاؤها:**
+
+- cast: the slice's size of %lld bytes does not divide by the new item's size %lld
+- no cast from '…' to '…'
+
+```ميم
+danger:
+    m = alloc_raw(u8, 8)
+    m[0] = 1
+    z = convert(m, pointer[i64])
+    print(z[0])
+    free(m)
+```
+
+```الناتج
+1
+```
+
+## `copy`
+
+**الصيغة:** `copy(value[, allocator])`
+
+an independent deep copy of a list, a map, a struct or an array (with every container inside it), or a copy of a str (since 0.13.0), from the allocator if passed and otherwise from the default; strings inside containers are shared, not copied
+
+المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
+
+**أخطاؤها:**
+
+- 'copy' does not work with the type '…'
+- 'copy' works with lists, maps, structs, arrays and strings but the type '…' was found
+
+```ميم
+a = [[1], [2]]
+b = copy(a)
+append(b[0], 9)
+print(a, " ", b)
+```
+
+```الناتج
+[[1], [2]] [[1, 9], [2]]
+```
+
+## `deref`
+
+**الصيغة:** `deref(pointer)`
+
+the slot the pointer points at: it is read and assigned to (deref(p) = value)
+
+```ميم
+m = new("نص")
+print(deref(m))
+free(m)
+```
+
+```الناتج
+نص
+```
+
+## `ends_with`
+
+**الصيغة:** `ends_with(text, suffix)`
+
+does the text end with the suffix? (an empty suffix: true)
+
+```ميم
+print(ends_with("ملف.txt", ".txt"), " ", ends_with("ملف.txt", ".م"))
+```
+
+```الناتج
+true false
+```
+
+## `eof`
+
+**الصيغة:** `eof()`
+
+has standard input ended (so read_line has no further line to read)?
+
+```ميم
+lines = 0
+while true:
+    if eof():
+        stop
+    x = read_line()
+    lines += 1
+print("اسطر: ", lines)
+```
+
+```الناتج
+اسطر: 0
+```
+
+## `errno`
+
+**الصيغة:** `errno(e)`
+
+the system error number (errno) carried by the error, or 0
+
+(لا مثال بعد)
+
+## `error_name`
+
+**الصيغة:** `error_name(e)`
+
+the error's name alone as text (without its message and cause), with no allocation: for a map key or a comparison
+
+(لا مثال بعد)
+
+## `f32`
+
+**الصيغة:** `f32(value)`
+
+the value in the type 'f32': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)
+
+```ميم
+print(f32(0.1))
+```
+
+```الناتج
+0.1
+```
+
+## `f64`
+
+**الصيغة:** `f64(value)`
+
+the value in the type 'f64': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)
+
+(لا مثال بعد)
+
+## `find`
+
+**الصيغة:** `find(text, part)   or   find(list, value)`
+
+the index of the part's first occurrence in the text (counted in characters, from 0), or the index of the first item equal to the value in the list; nil when it is not there (i64? since 0.11.0, it used to be -1)
+
+```ميم
+print(find("مرحبا بالعالم", "بال"), " ", find([5, 7, 9], 9), " ", find([1], 4))
+```
+
+```الناتج
+6 2 nil
+```
+
+## `find_byte`
+
+**الصيغة:** `find_byte(text, part)   or   find_byte(text, part, from)`
+
+the index of the part's first occurrence in the text in bytes (from the index `from` if passed), or nil when it is not there
+
+```ميم
+print(find_byte("ميم: 3", ":"), " ", find_byte("ميم", "x"))
+```
+
+```الناتج
+6 nil
+```
+
+## `fixed_buffer`
+
+**الصيغة:** `fixed_buffer(byte_slice)`
+
+an allocator that allocates in sequence from the bytes of a given slice, with no system call; allocating from it after it fills is a runtime error (or error.OutOfMemory with try_alloc). free on it returns nothing
+
+**أخطاؤها:**
+
+- 'fixed_buffer' takes a slice[byte], not '…'
+
+```ميم
+danger:
+    raw = alloc(byte, 256)
+    m = fixed_buffer(raw)
+    e = new(7, m)
+    print(deref(e))
+    reset(m)
+    free(raw)
+```
+
+```الناتج
+7
+```
+
+## `free`
+
+**الصيغة:** `free(pointer[, allocator])`
+
+frees the slot the pointer points at and makes the pointer nil (with the allocator that allocated it; if left out, the default)
+
+**أخطاؤها:**
+
+- the constant '…' cannot be freed: 'free' makes the pointer nil, which changes the constant
+
+```ميم
+m = new(1)
+free(m)
+print(m == nil)
+```
+
+```الناتج
+true
+```
+
+## `from_c_str`
+
+**الصيغة:** `from_c_str(s)`
+
+a str viewing the bytes of a c_str with no copy, its length up to the first zero (inside danger); it stays valid as long as the memory does. A c_str whose value is nil gives nil (str? since 0.11.0)
+
+**أخطاؤها:**
+
+- 'from_c_str' takes a c_str (pointer[u8]) but '…' was found
+
+```ميم
+e = c_str("سي")
+danger:
+    print(len(from_c_str(e)))
+free(e)
+```
+
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[semantic error E0440] line 3:15 - argument number 1 to 'len' is of type 'str?' and may be nil
+   3 |     print(len(from_c_str(e)))
+     |               ^
+  hint: the value may be nil: check it first with  if x != nil:  (inside the block it has its own type), or give a fallback  x iferr value
+```
+
+## `has`
+
+**الصيغة:** `has(map, key)`
+
+is the key in the map?
+
+```ميم
+q = {"ا": 1}
+print(has(q, "ا"), " ", has(q, "ب"))
+```
+
+```الناتج
+true false
+```
+
+## `i16`
+
+**الصيغة:** `i16(value)`
+
+the value in the type 'i16': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)
+
+```ميم
+print(i16(-30000))
+```
+
+```الناتج
+-30000
+```
+
+## `i32`
+
+**الصيغة:** `i32(value)`
+
+the value in the type 'i32': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)
+
+```ميم
+print(i32(2000000000))
+```
+
+```الناتج
+2000000000
+```
+
+## `i64`
+
+**الصيغة:** `i64(value)`
+
+the value in the type 'i64': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)
+
+(لا مثال بعد)
+
+## `i8`
+
+**الصيغة:** `i8(value)`
+
+the value in the type 'i8': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)
+
+```ميم
+print(i8(100), " ", u8(255))
+```
+
+```الناتج
+100 255
+```
+
+## `insert`
+
+**الصيغة:** `insert(list, index, value)`
+
+inserts the value before the item at that index (0 to the list's length; the length means at its end, as append does)
+
+**أخطاؤها:**
+
+- the insert position %lld is outside the list (0 to %lld)
+
+```ميم
+q = [1, 3]
+insert(q, 1, 2)
+insert(q, 3, 4)
+print(q)
+```
+
+```الناتج
+[1, 2, 3, 4]
+```
+
+## `join`
+
+**الصيغة:** `join(strings, separator[, allocator])`
+
+joins a list of strings into one string with the separator between them
+
+المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
+
+**أخطاؤها:**
+
+- argument number 1 to 'join' must be a list of strings but the type '…' was found
+
+```ميم
+print(join(["ا", "ب", "ج"], " - "))
+```
+
+```الناتج
+ا - ب - ج
+```
+
+## `keys`
+
+**الصيغة:** `keys(map[, allocator])`
+
+a new list of the map's keys in insertion order, from the allocator (if left out, the default); string keys are copies
+
+المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
+
+```ميم
+q = {"ا": 1, "ب": 2}
+print(keys(q))
+```
+
+```الناتج
+[ا, ب]
+```
+
+## `len`
+
+**الصيغة:** `len(collection)`
+
+how many items a list, an array or a map holds, or how many characters a str holds
+
+**أخطاؤها:**
+
+- 'len' does not work with the type '…'
+- 'len' only works with lists, arrays, maps and strings but the type '…' was found
+
+```ميم
+print(len("مرحبا"), " ", len([1, 2, 3]), " ", len({"ا": 1}))
+```
+
+```الناتج
+5 3 1
+```
+
+## `list_of`
+
+**الصيغة:** `list_of(list, allocator)`
+
+a new list from the allocator with the same items as the list (a one-level copy: the containers and strings in it are shared); it grows from its allocator and is freed with free (0.7.0)
+
+المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
+
+**أخطاؤها:**
+
+- 'list_of' takes a list, not '…'
+
+```ميم
+arena = arena(default)
+q = list_of([1, 2, 3], arena)
+print(q)
+reset(arena)
+```
+
+```الناتج
+[1, 2, 3]
+```
+
+## `lower`
+
+**الصيغة:** `lower(text[, allocator])`
+
+turns Latin letters into lower case
+
+المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
+
+```ميم
+print(lower("MEEM ميم"))
+```
+
+```الناتج
+meem ميم
+```
+
+## `message`
+
+**الصيغة:** `message(e[, allocator])`
+
+a copy of the error's message (what followed 'with' when it was made) as text from the allocator, or nil when it has no message or its context was overwritten (since 0.12.0; it used to be an empty string). An empty message is nil too
+
+المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
+
+(لا مثال بعد)
+
+## `new`
+
+**الصيغة:** `new(value[, allocator])`
+
+allocates a new slot on the heap holding the value and returns a pointer to it (from the allocator if passed, otherwise from the default)
+
+```ميم
+m = new(41)
+print(deref(m) + 1)
+free(m)
+```
+
+```الناتج
+42
+```
+
+## `panic`
+
+**الصيغة:** `panic(message)`
+
+ends the program with a runtime error (exit code 3) and its message: for a programmer's mistake that cannot be carried on from
+
+```ميم
+print("قبل")
+panic("توقف هنا")
+```
+
+```خطأ
+رمز الخروج: 3
+--- stdout ---
+قبل
+--- stderr ---
+[runtime error] line 2:1 - توقف هنا
+  panic("توقف هنا")
+```
+
+## `parse`
+
+**الصيغة:** `parse(text, type)`
+
+reads the text as a number of the written type (i64, u8, f64...): !type, with error.InvalidFormat for text that is not a number, and error.OutOfRange for a number that does not fit in it
+
+**أخطاؤها:**
+
+- 'parse' reads a number of the numeric types, not '…'
+- 'parse' reads text, not '…'
+
+```ميم
+print((parse("42", i64) iferr 0) + 1, " ", parse("س", i64) iferr -1, " ", parse("300", byte) iferr 0, " ", parse("2.5", f64) iferr 0.0)
+```
+
+```الناتج
+43 -1 0 2.5
+```
+
+## `print`
+
+**الصيغة:** `print(value, value, ...)`
+
+prints the values one after another with no separator, then a newline
+
+```ميم
+print("س = ", 3, " ", [1, 2], " ", true)
+```
+
+```الناتج
+س = 3 [1, 2] true
+```
+
+## `range`
+
+**الصيغة:** `for i in range(end):   or   range(start, end)   or   range(start, end, step)`
+
+consecutive numbers for a for loop, from start up to but not including end
+
+**أخطاؤها:**
+
+- 'range' is only used in the head of a 'for' loop
+- the bounds of 'range' must be integers but the type '…' was found
+- the step of 'range' cannot be zero
+
+```ميم
+for z in range(0, 3):
+    print(z)
+```
+
+```الناتج
+0
+1
+2
+```
+
+## `raw_slice`
+
+**الصيغة:** `raw_slice(raw_pointer, type, length)`
+
+a slice over memory that came from a C library (inside danger; the length is the writer's responsibility)
+
+**أخطاؤها:**
+
+- 'raw_slice' takes a raw_pointer but '…' was found
+- raw_slice: a negative length, or a nil pointer with the length %lld
+
+```ميم
+extern func copy(n str) raw_pointer as "strdup"
+extern func ahrr_c(m raw_pointer) void as "free"
+raw = copy("abc")
+danger:
+    sh = raw_slice(raw, byte, 3)
+    print(sh)
+ahrr_c(raw)
+```
+
+```الناتج
+[97, 98, 99]
+```
+
+## `read_line`
+
+**الصيغة:** `read_line()   or   read_line("message", value, ...)`
+
+صيغ أخرى للاسم: `read_line`
+
+reads a line from the user's input (after showing an optional message); nil at the end of the input (str? since 0.11.0, it used to be an empty string indistinguishable from an empty line)
+
+المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
+
+**أخطاؤها:**
+
+- argument number … to '…' is of type '…' and cannot be put in a message
+
+```ميم
+x = read_line()
+print("[", x, "]")
+```
+
+```الناتج
+[nil]
+```
+
 ## `remove`
 
-**الصيغة:** `remove(map, key)   aw   remove(list, position)`
+**الصيغة:** `remove(map, key)   or   remove(list, index)`
 
-يحذف مفتاحاً من القاموس ويرجع قيمته (منذ 0.13.0؛ خطأ تشغيل إن لم يكن موجوداً، والقيمة لك: حرّرها إن كانت نصاً أو حاوية لا تحتاجها)، أو العنصر رقم الموضع من القائمة (خارجها خطأ تشغيل)
+removes a key from the map and returns its value (since 0.13.0; a runtime error when it is not there, and the value is yours: free it if it is a string or a container you do not need), or the item at that index from the list (outside it is a runtime error)
 
 ```ميم
 q = {"ا": 1, "ب": 2}
@@ -57,38 +820,17 @@ print(q, " ", l)
 {ب: 2} [10, 30]
 ```
 
-## `insert`
-
-**الصيغة:** `insert(list, position, value)`
-
-يدرج القيمة قبل العنصر رقم الموضع (من 0 إلى طول القائمة؛ الطول يعني آخرها كـ اضف)
-
-**أخطاؤها:**
-
-- موضع الإدراج %lld خارج القائمة (من 0 إلى %lld)
-
-```ميم
-q = [1, 3]
-insert(q, 1, 2)
-insert(q, 3, 4)
-print(q)
-```
-
-```الناتج
-[1, 2, 3, 4]
-```
-
 ## `replace`
 
-**الصيغة:** `replace(text, old, aljdyd[, almkhss])`
+**الصيغة:** `replace(text, old, new[, allocator])`
 
-يستبدل كل ظهور للنص القديم بالجديد
+replaces every occurrence of the old text with the new one
 
 المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
 
 **أخطاؤها:**
 
-- النص المطلوب استبداله في 'استبدال' لا يمكن أن يكون فارغاً
+- the text to replace in 'replace' cannot be empty
 
 ```ميم
 print(replace("قطة وقطة", "قطة", "كلب"))
@@ -98,61 +840,16 @@ print(replace("قطة وقطة", "قطة", "كلب"))
 كلب وكلب
 ```
 
-## `error_name`
-
-**الصيغة:** `error_name(e)`
-
-اسم الخطأ وحده نصاً (بلا رسالته وسببه)، بلا حجز: لمفتاح قاموس أو مقارنة
-
-(لا مثال بعد)
-
-## `append`
-
-**الصيغة:** `append(list, value)`
-
-يضيف قيمة إلى نهاية القائمة
-
-**أخطاؤها:**
-
-- 'اضف' تعمل مع القوائم فقط لكن وُجد النوع '…'
-- 'اضف' تعمل مع القوائم فقط لكن … من النوع '…'
-- لا يمكن إضافة عنصر إلى المصفوفة … لأن حجمها ثابت
-- لا يمكن استخدام 'اضف' مع القاموس …
-
-```ميم
-q = [1]
-append(q, 2)
-print(q)
-```
-
-```الناتج
-[1, 2]
-```
-
-## `print`
-
-**الصيغة:** `print(value, value, ...)`
-
-يطبع القيم متتالية بلا فاصل ثم سطراً جديداً
-
-```ميم
-print("س = ", 3, " ", [1, 2], " ", true)
-```
-
-```الناتج
-س = 3 [1, 2] صواب
-```
-
 ## `reset`
 
-**الصيغة:** `reset(almkhss)`
+**الصيغة:** `reset(allocator)`
 
-ينهي ساحة (يعيد كل كتلها إلى أصلها) أو كاشفاً (يبلّغ عمّا لم يُحرَّر)؛ لا يُستعمل المخصص بعدها
+ends an arena (returning all of its blocks to its parent) or a tracker (reporting whatever was not freed); the allocator is not used afterwards
 
 **أخطاؤها:**
 
-- المخصص أُعيد بـ 'اعد' من قبل
-- النظام والافتراضي لا يُعادان: 'اعد' للساحة والكاشف
+- system and default are not reset: 'reset' is for an arena and a tracker
+- the allocator was already ended with 'reset'
 
 ```ميم
 arena = arena(default)
@@ -169,7 +866,7 @@ reset(arena)
 
 **الصيغة:** `reverse(list)`
 
-يعكس ترتيب عناصر القائمة في مكانها
+reverses the order of the list's items in place
 
 ```ميم
 q = [1, 2, 3]
@@ -181,214 +878,11 @@ print(q)
 [3, 2, 1]
 ```
 
-## `read_line`
-
-**الصيغة:** `read_line()   aw   read_line("رسالة", value, ...)`
-
-صيغ أخرى للاسم: `read_line`
-
-يقرأ سطراً من إدخال المستخدم (بعد عرض رسالة اختيارية)؛ لاشيء عند نهاية الإدخال (نص؟ منذ 0.11.0، كان نصاً فارغاً لا يُفرَّق من سطر فارغ)
-
-المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
-
-**أخطاؤها:**
-
-- الوسيط رقم … لـ '…' من النوع '…' ولا يمكن وضعه في رسالة
-
-```ميم
-x = read_line()
-print("[", x, "]")
-```
-
-```الناتج
-[لاشيء]
-```
-
-## `eof`
-
-**الصيغة:** `eof()`
-
-هل انتهى الإدخال القياسي (فلا سطر آخر تقرؤه اقرأ)؟
-
-```ميم
-lines = 0
-while true:
-    if eof():
-        stop
-    x = read_line()
-    lines += 1
-print("اسطر: ", lines)
-```
-
-```الناتج
-اسطر: 0
-```
-
-## `byte_at`
-
-**الصيغة:** `byte_at(text, position)`
-
-البايت رقم الموضع (من 0) في النص، عدداً من 0 إلى 255؛ خارج النص خطأ تشغيل
-
-**أخطاؤها:**
-
-- الفهرس %lld خارج الحدود (الحجم %lld)
-
-```ميم
-print(byte_at("abc", 1))
-```
-
-```الناتج
-98
-```
-
-## `bytes`
-
-**الصيغة:** `bytes(text[, almkhss])`
-
-نسخة من بايتات النص شريحةً شريحة[بايت] (للكتابة الثنائية والشبكة وC)؛ تُحرَّر بـ حرر(ش[, المخصص])
-
-المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
-
-```ميم
-sh = bytes("ab")
-print(sh)
-free(sh)
-```
-
-```الناتج
-[97, 98]
-```
-
-## `find`
-
-**الصيغة:** `find(text, aljza)   aw   find(list, value)`
-
-موضع أول ظهور للجزء في النص (بعدد الأحرف، من 0)، أو فهرس أول عنصر يساوي القيمة في القائمة؛ لاشيء إن لم يوجد (عدد؟ منذ 0.11.0، كان -1)
-
-```ميم
-print(find("مرحبا بالعالم", "بال"), " ", find([5, 7, 9], 9), " ", find([1], 4))
-```
-
-```الناتج
-6 2 لاشيء
-```
-
-## `find_byte`
-
-**الصيغة:** `find_byte(text, aljza)   aw   find_byte(text, aljza, from)`
-
-موضع أول ظهور للجزء في النص بالبايت (من الموضع من إن مُرّر)، أو لاشيء إن لم يوجد
-
-```ميم
-print(find_byte("ميم: 3", ":"), " ", find_byte("ميم", "x"))
-```
-
-```الناتج
-6 لاشيء
-```
-
-## `split`
-
-**الصيغة:** `split(text, sep[, almkhss])`
-
-يقسّم النص عند كل ظهور للفاصل إلى قائمة نصوص
-
-المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
-
-**أخطاؤها:**
-
-- فاصل 'تقسيم' لا يمكن أن يكون نصاً فارغاً
-
-```ميم
-print(split("ا,ب,,ج", ","))
-```
-
-```الناتج
-[ا, ب, , ج]
-```
-
-## `new`
-
-**الصيغة:** `new(value[, almkhss])`
-
-يحجز خانة جديدة على الكومة فيها القيمة ويرجع مؤشراً إليها (من المخصص إن مُرّر، وإلا من الافتراضي)
-
-```ميم
-m = new(41)
-print(deref(m) + 1)
-free(m)
-```
-
-```الناتج
-42
-```
-
-## `sub`
-
-**الصيغة:** `sub(text, start, end)   aw   sub(text, start)`
-
-جزء من النص (بعدد الأحرف) عرضاً على بايتاته نفسها، بلا حجز ولا نسخ (0.7.0)؛ يعيش ما عاش النص الأصل، ولا يُحرَّر
-
-```ميم
-n = "مرحبا بالعالم"
-print(sub(n, 6), "|", sub(n, 0, 5))
-```
-
-```الناتج
-بالعالم|مرحبا
-```
-
-## `byte_slice`
-
-**الصيغة:** `byte_slice(text, start, end)   aw   byte_slice(text, start)`
-
-جزء من النص بمواضع البايت، عرضاً بلا حجز كـ جزء؛ والحدّان على حدّ حرف UTF-8 وإلا خطأ تشغيل، فالنص يبقى صالحاً. الخارج عن النص يُقصّ إلى طرفيه
-
-```ميم
-print(byte_slice("ميم: 3", 0, 6))
-```
-
-```الناتج
-ميم
-```
-
-## `wrapping_add`
-
-**الصيغة:** `wrapping_add(a, b)`
-
-جمع صحيحين بالتفاف معرَّف عند التجاوز (المتمم الثنائي بعرض نوعهما)، بلا خطأ تشغيل
-
-```ميم
-print(wrapping_add(i8(127), i8(1)), " ", wrapping_add(u8(250), 10))
-```
-
-```الناتج
--128 4
-```
-
-## `try_alloc`
-
-**الصيغة:** `try_alloc(kind, count[, almkhss])`
-
-مثل احجز، لكنه يرجع !شريحة: خطأ.لا_ذاكرة إن تعذّر الحجز بدل خطأ التشغيل
-
-```ميم
-sh = try_alloc(i64, 4) iferr e:
-    panic("لا ذاكرة")
-print(len(sh))
-free(sh)
-```
-
-```الناتج
-4
-```
-
 ## `size_of`
 
-**الصيغة:** `size_of(kind)`
+**الصيغة:** `size_of(type)`
 
-عدد البايتات التي يأخذها عنصر من هذا النوع في كتلة أو شريحة
+how many bytes one item of this type takes in a block or a slice
 
 ```ميم
 print(size_of(i64), " ", size_of(i32), " ", size_of(byte))
@@ -398,173 +892,41 @@ print(size_of(i64), " ", size_of(i32), " ", size_of(byte))
 8 4 1
 ```
 
-## `free`
+## `slice`
 
-**الصيغة:** `free(ptr[, almkhss])`
+**الصيغة:** `slice(pointer, length)`
 
-يحرر الخانة التي يشير إليها المؤشر ويجعل المؤشر لاشيء (بالمخصص الذي حجزها؛ المتروك الافتراضي)
-
-**أخطاؤها:**
-
-- لا يمكن تحرير الثابت '…': 'حرر' يجعل المؤشر لاشيء وهذا تعديل للثابت
-
-```ميم
-m = new(1)
-free(m)
-print(m == nil)
-```
-
-```الناتج
-صواب
-```
-
-## `lower`
-
-**الصيغة:** `lower(text[, almkhss])`
-
-يحوّل الحروف اللاتينية إلى صغيرة
-
-المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
-
-```ميم
-print(lower("MEEM ميم"))
-```
-
-```الناتج
-meem ميم
-```
-
-## `upper`
-
-**الصيغة:** `upper(text[, almkhss])`
-
-يحوّل الحروف اللاتينية إلى كبيرة
-
-المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
-
-```ميم
-print(upper("Meem ميم"))
-```
-
-```الناتج
-MEEM ميم
-```
-
-## `parse`
-
-**الصيغة:** `parse(text, type)`
-
-يقرأ النص عدداً من النوع المكتوب (عدد64، طبيعي8، كسر64...): !النوع، وخطأ.صيغة_خاطئة لنص ليس عدداً، وخطأ.خارج_المدى لعدد لا يتسع فيه
+a slice over a block: a pointer and a length that do not own the block; indexing it is bounds-checked (made inside danger)
 
 **أخطاؤها:**
 
-- 'حلل' تقرأ عدداً من الأنواع العددية لا '…'
-- 'حلل' تقرأ نصاً لا '…'
-
-```ميم
-print((parse("42", i64) iferr 0) + 1, " ", parse("س", i64) iferr -1, " ", parse("300", byte) iferr 0, " ", parse("2.5", f64) iferr 0.0)
-```
-
-```الناتج
-43 -1 0 2.5
-```
-
-## `convert`
-
-**الصيغة:** `convert(value, kind)`
-
-صيغ أخرى للاسم: `convert`
-
-يعيد تفسير مؤشر أو شريحة بنوع آخر: مؤشر[ا] إلى مؤشر[ب] أو مؤشر_خام، شريحة[ا] إلى شريحة[ب] (داخل خطر)
-
-**أخطاؤها:**
-
-- حوّل: حجم الشريحة %lld بايتاً لا ينقسم على حجم العنصر الجديد %lld
-- لا تحويل من '…' إلى '…'
+- 'slice' takes a pointer to a block but '…' was found
+- a slice's length is an integer, not '…'
+- the slice is longer than its block: its length is %lld items and the block is %lld bytes
+- the slice's length %lld is negative
 
 ```ميم
 danger:
-    m = alloc_raw(u8, 8)
-    m[0] = 1
-    z = convert(m, pointer[i64])
-    print(z[0])
+    m = alloc_raw(i64, 3)
+    sh = slice(m, 3)
+    sh[2] = 9
+    print(sh)
     free(m)
 ```
 
 ```الناتج
-1
-```
-
-## `panic`
-
-**الصيغة:** `panic(alrsala)`
-
-ينهي البرنامج بخطأ تشغيل (رمز الخروج 3) برسالته: لخطأ المبرمج الذي لا يُكمَل بعده
-
-```ميم
-print("قبل")
-panic("توقف هنا")
-```
-
-```خطأ
-رمز الخروج: 3
---- stdout ---
-قبل
---- stderr ---
-[خطأ تشغيل] سطر 2:1 - توقف هنا
-  خطا_قاتل("توقف هنا")
-```
-
-## `join`
-
-**الصيغة:** `join(list_texts, sep[, almkhss])`
-
-يدمج قائمة نصوص في نص واحد يفصل بينها الفاصل
-
-المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
-
-**أخطاؤها:**
-
-- الوسيط رقم 1 لـ 'دمج' يجب أن يكون قائمة نصوص لكن وُجد النوع '…'
-
-```ميم
-print(join(["ا", "ب", "ج"], " - "))
-```
-
-```الناتج
-ا - ب - ج
-```
-
-## `concat`
-
-**الصيغة:** `concat(chunk, chunk, ...[, almkhss])`
-
-يبني نصاً جديداً من قيم مفردة (نصوص وأعداد وكسور ومنطقي ورموز) كما يدمجها '+'، من المخصص إن مُرّر وإلا من الافتراضي (0.7.0)
-
-المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
-
-**أخطاؤها:**
-
-- الوسيط رقم … لـ 'دمج_نصوص' من النوع '…' ولا يُدمج في نص
-
-```ميم
-n = concat("س = ", 3, "، ص = ", 4.5)
-print(n)
-```
-
-```الناتج
-س = 3، ص = 4.5
+[0, 0, 9]
 ```
 
 ## `sort`
 
 **الصيغة:** `sort(list)`
 
-يرتّب قائمة أعداد أو كسور أو نصوص تصاعدياً في مكانها. الكسر ليس_عدداً في الآخر؛ النصوص بترتيب نقاط الترميز (لا ترتيب معجمي عربي)
+sorts a list of integers, fractions or strings in place, ascending. A not-a-number fraction goes last; strings go by code point (not Arabic dictionary order)
 
 **أخطاؤها:**
 
-- 'رتب' على قائمة عناصرها '…' غير مدعومة
+- 'sort' on a list whose items are '…' is not supported
 
 ```ميم
 q = [3, 1, 2]
@@ -582,11 +944,11 @@ print(q, " ", n)
 
 **الصيغة:** `sort_by(list, before)`
 
-يرتّب القائمة في مكانها بمقارن: قبل(ا, ب) صواب إن كان ا قبل ب. ترتيب مستقر (المتساويان يبقيان بترتيبهما)، ولأي نوع عناصر (منذ 0.8.0)
+sorts the list in place with a comparator: before(a, b) is true when a comes before b. A stable sort (equals keep their order), and for any item type (since 0.8.0)
 
 **أخطاؤها:**
 
-- مقارن 'رتب_ب' من النوع '…' لكن وُجد '…'
+- the comparator of 'sort_by' is of type '…' but '…' was found
 
 ```ميم
 struct person:
@@ -606,119 +968,168 @@ for sh in n:
 سارة 30
 ```
 
-## `message`
+## `split`
 
-**الصيغة:** `message(e[, almkhss])`
+**الصيغة:** `split(text, separator[, allocator])`
 
-نسخة من رسالة الخطأ (ما بعد «مع» عند إنشائه) نصاً من المخصص، أو لاشيء إن لم تكن له رسالة أو كُتب فوق سياقه (منذ 0.12.0؛ كانت نصاً فارغاً). ورسالة «مع ""» الفارغة لاشيء كذلك
+splits the text at every occurrence of the separator into a list of strings
 
 المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
 
-(لا مثال بعد)
+**أخطاؤها:**
 
-## `errno`
-
-**الصيغة:** `errno(e)`
-
-رقم خطأ النظام (errno) المرفق بالخطأ، أو 0
-
-(لا مثال بعد)
-
-## `arena`
-
-**الصيغة:** `arena(parent)`
-
-مخصص يأخذ كتلاً من أصله ويحجز منها بالتتابع؛ اعد(س) يعيدها كلها دفعة واحدة (حرر وحده لا يعيد شيئاً)
+- the separator of 'split' cannot be an empty string
 
 ```ميم
-arena = arena(default)
-closure reset(arena)
-q = split("ا ب ج", " ", arena)
-print(q)
+print(split("ا,ب,,ج", ","))
 ```
 
 ```الناتج
-[ا, ب, ج]
+[ا, ب, , ج]
 ```
 
-## `cause`
+## `starts_with`
 
-**الصيغة:** `cause(e)`
+**الصيغة:** `starts_with(text, prefix)`
 
-الخطأ السابق الذي سبّب هذا (بعد «بسبب» عند إنشائه)، أو لاشيء
+does the text start with the prefix? (an empty prefix: true)
 
-(لا مثال بعد)
+```ميم
+print(starts_with("مرحبا", "مر"), " ", starts_with("مرحبا", "حبا"))
+```
 
-## `slice`
+```الناتج
+true false
+```
 
-**الصيغة:** `slice(pointer, length)`
+## `str`
 
-شريحة فوق كتلة: مؤشر وطول، لا تملك الكتلة؛ فهرستها بفحص حدود (تُنشأ داخل خطر)
+**الصيغة:** `str(value[, allocator])`
+
+turns one single value (i64 and its siblings, f64, bool, char, nil) into text; a str stays as it is
+
+المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
 
 **أخطاؤها:**
 
-- 'شريحة' تأخذ مؤشراً إلى كتلة لكن وُجد '…'
-- الشريحة أطول من كتلتها: طولها %lld عنصراً والكتلة %lld بايتاً
-- طول الشريحة %lld سالب
-- طول الشريحة عدد صحيح لا '…'
+- cannot convert … into a str
 
 ```ميم
-danger:
-    m = alloc_raw(i64, 3)
-    sh = slice(m, 3)
-    sh[2] = 9
-    print(sh)
-    free(m)
+print(str(12) + str(0.5) + str(true))
 ```
 
 ```الناتج
-[0, 0, 9]
+120.5true
 ```
 
-## `raw_slice`
+## `str_from_bytes`
 
-**الصيغة:** `raw_slice(raw_pointer, kind, length)`
+**الصيغة:** `str_from_bytes(slice[, allocator])`
 
-شريحة فوق ذاكرة جاءت من مكتبة C (داخل خطر؛ الطول على مسؤولية كاتبها)
+an independent str from the bytes of a slice[byte] after a UTF-8 check; NotText when they are not UTF-8 or hold a zero byte. The caller owns it and frees it with free
+
+المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
 
 **أخطاؤها:**
 
-- 'شريحة_خام' تأخذ مؤشر_خام لكن وُجد '…'
-- شريحة_خام: طول سالب، أو مؤشر لاشيء بطول %lld
+- 'str_from_bytes' takes a slice[byte], not '…'
 
 ```ميم
-extern func copy(n str) raw_pointer as "strdup"
-extern func ahrr_c(m raw_pointer) void as "free"
-raw = copy("abc")
-danger:
-    sh = raw_slice(raw, byte, 3)
-    print(sh)
-ahrr_c(raw)
+sh = bytes("ميم")
+print(str_from_bytes(sh) iferr "؟")
+free(sh)
 ```
 
 ```الناتج
-[97, 98, 99]
+ميم
 ```
 
-## `wrapping_mul`
+## `sub`
 
-**الصيغة:** `wrapping_mul(a, b)`
+**الصيغة:** `sub(text, start, end)   or   sub(text, start)`
 
-ضرب صحيحين بالتفاف معرَّف عند التجاوز (المتمم الثنائي بعرض نوعهما)، بلا خطأ تشغيل
+a part of the text (counted in characters) as a view over its own bytes, with no allocation and no copy (0.7.0); it lives as long as the original text does, and is never freed
 
 ```ميم
-print(wrapping_mul(u8(16), 16), " ", wrapping_mul(i64(4611686018427387904), 2))
+n = "مرحبا بالعالم"
+print(sub(n, 6), "|", sub(n, 0, 5))
 ```
 
 ```الناتج
-0 -9223372036854775808
+بالعالم|مرحبا
+```
+
+## `substr`
+
+**الصيغة:** `substr(text, start, end[, allocator])   or   substr(text, start)`
+
+a part of the text from start up to but not including end (counted in characters)
+
+المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
+
+```ميم
+print(substr("مرحبا بالعالم", 0, 5), "|", substr("مرحبا", 2))
+```
+
+```الناتج
+مرحبا|حبا
+```
+
+## `tracker`
+
+**الصيغة:** `tracker(parent)`
+
+an allocator that wraps its parent and records every block: it catches a double free and a free with another allocator, and reports whatever was not freed at reset or at the end of the program
+
+```ميم
+k = tracker(default)
+m = new(1, k)
+free(m, k)
+reset(k)
+print("لا تسريب")
+```
+
+```الناتج
+لا تسريب
+```
+
+## `trim`
+
+**الصيغة:** `trim(text)`
+
+the text without the spaces at its start and end (space, 	, 
+, , , ), as a view over its own bytes with no allocation (like sub)
+
+```ميم
+print("[", trim("  نص  \n"), "]")
+```
+
+```الناتج
+[نص]
+```
+
+## `try_alloc`
+
+**الصيغة:** `try_alloc(type, count[, allocator])`
+
+like alloc, but it returns !slice: error.OutOfMemory when the allocation fails, instead of the runtime error
+
+```ميم
+sh = try_alloc(i64, 4) iferr e:
+    panic("لا ذاكرة")
+print(len(sh))
+free(sh)
+```
+
+```الناتج
+4
 ```
 
 ## `u16`
 
 **الصيغة:** `u16(value)`
 
-القيمة بالنوع 'طبيعي16': التوسيع لا يفشل، والتضييق خارج المدى خطأ تشغيل، وداخل بلا_فحص يلتف؛ والكسر إلى صحيح يحتاج اختيار التقريب (رياضيات.بتر ...)
+the value in the type 'u16': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)
 
 ```ميم
 print(u16(65535))
@@ -732,7 +1143,7 @@ print(u16(65535))
 
 **الصيغة:** `u32(value)`
 
-القيمة بالنوع 'طبيعي32': التوسيع لا يفشل، والتضييق خارج المدى خطأ تشغيل، وداخل بلا_فحص يلتف؛ والكسر إلى صحيح يحتاج اختيار التقريب (رياضيات.بتر ...)
+the value in the type 'u32': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)
 
 ```ميم
 print(u32(4000000000))
@@ -746,7 +1157,7 @@ print(u32(4000000000))
 
 **الصيغة:** `u64(value)`
 
-القيمة بالنوع 'طبيعي64': التوسيع لا يفشل، والتضييق خارج المدى خطأ تشغيل، وداخل بلا_فحص يلتف؛ والكسر إلى صحيح يحتاج اختيار التقريب (رياضيات.بتر ...)
+the value in the type 'u64': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)
 
 ```ميم
 print(u64(9223372036854775807))
@@ -762,7 +1173,7 @@ print(u64(9223372036854775807))
 
 صيغ أخرى للاسم: `byte`
 
-القيمة بالنوع 'طبيعي8': التوسيع لا يفشل، والتضييق خارج المدى خطأ تشغيل، وداخل بلا_فحص يلتف؛ والكسر إلى صحيح يحتاج اختيار التقريب (رياضيات.بتر ...)
+the value in the type 'u8': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)
 
 ```ميم
 danger:
@@ -773,184 +1184,27 @@ danger:
 7
 ```
 
-## `wrapping_sub`
+## `upper`
 
-**الصيغة:** `wrapping_sub(a, b)`
+**الصيغة:** `upper(text[, allocator])`
 
-طرح صحيحين بالتفاف معرَّف عند التجاوز (المتمم الثنائي بعرض نوعهما)، بلا خطأ تشغيل
-
-```ميم
-print(wrapping_sub(u8(0), 1))
-```
-
-```الناتج
-255
-```
-
-## `len`
-
-**الصيغة:** `len(almjmwaa)`
-
-عدد عناصر قائمة أو مصفوفة أو قاموس، أو عدد أحرف نص
-
-**أخطاؤها:**
-
-- دالة 'طول' تعمل فقط مع القوائم والمصفوفات والقواميس والنصوص لكن وُجد النوع '…'
-- دالة 'طول' لا تعمل مع النوع '…'
-
-```ميم
-print(len("مرحبا"), " ", len([1, 2, 3]), " ", len({"ا": 1}))
-```
-
-```الناتج
-5 3 1
-```
-
-## `byte_len`
-
-**الصيغة:** `byte_len(text)`
-
-عدد بايتات النص بترميز UTF-8 (لا عدد أحرفه كـ طول)، بلا كلفة: طول_بايت("ميم") = 6
-
-```ميم
-print(len("ميم"), " ", byte_len("ميم"))
-```
-
-```الناتج
-3 6
-```
-
-## `i16`
-
-**الصيغة:** `i16(value)`
-
-القيمة بالنوع 'عدد16': التوسيع لا يفشل، والتضييق خارج المدى خطأ تشغيل، وداخل بلا_فحص يلتف؛ والكسر إلى صحيح يحتاج اختيار التقريب (رياضيات.بتر ...)
-
-```ميم
-print(i16(-30000))
-```
-
-```الناتج
--30000
-```
-
-## `i32`
-
-**الصيغة:** `i32(value)`
-
-القيمة بالنوع 'عدد32': التوسيع لا يفشل، والتضييق خارج المدى خطأ تشغيل، وداخل بلا_فحص يلتف؛ والكسر إلى صحيح يحتاج اختيار التقريب (رياضيات.بتر ...)
-
-```ميم
-print(i32(2000000000))
-```
-
-```الناتج
-2000000000
-```
-
-## `i64`
-
-**الصيغة:** `i64(value)`
-
-القيمة بالنوع 'عدد64': التوسيع لا يفشل، والتضييق خارج المدى خطأ تشغيل، وداخل بلا_فحص يلتف؛ والكسر إلى صحيح يحتاج اختيار التقريب (رياضيات.بتر ...)
-
-(لا مثال بعد)
-
-## `i8`
-
-**الصيغة:** `i8(value)`
-
-القيمة بالنوع 'عدد8': التوسيع لا يفشل، والتضييق خارج المدى خطأ تشغيل، وداخل بلا_فحص يلتف؛ والكسر إلى صحيح يحتاج اختيار التقريب (رياضيات.بتر ...)
-
-```ميم
-print(i8(100), " ", u8(255))
-```
-
-```الناتج
-100 255
-```
-
-## `list_of`
-
-**الصيغة:** `list_of(list, almkhss)`
-
-قائمة جديدة من المخصص بعناصر القائمة نفسها (نسخة مستوى واحد: الحاويات والنصوص فيها مشتركة)؛ تكبر من مخصصها وتُحرَّر بـ حرر (0.7.0)
-
-المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
-
-**أخطاؤها:**
-
-- 'قائمة_من' تأخذ قائمة لا '…'
-
-```ميم
-arena = arena(default)
-q = list_of([1, 2, 3], arena)
-print(q)
-reset(arena)
-```
-
-```الناتج
-[1, 2, 3]
-```
-
-## `substr`
-
-**الصيغة:** `substr(text, start, end[, almkhss])   aw   substr(text, start)`
-
-جزء من النص من البداية إلى ما قبل النهاية (بعدد الأحرف)
+turns Latin letters into upper case
 
 المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
 
 ```ميم
-print(substr("مرحبا بالعالم", 0, 5), "|", substr("مرحبا", 2))
+print(upper("Meem ميم"))
 ```
 
 ```الناتج
-مرحبا|حبا
-```
-
-## `trim`
-
-**الصيغة:** `trim(text)`
-
-النص بلا فراغات في أوله وآخره (المسافة و\t و\n و\r و\v و\f)، عرضاً على بايتاته نفسها بلا حجز (كـ جزء)
-
-```ميم
-print("[", trim("  نص  \n"), "]")
-```
-
-```الناتج
-[نص]
-```
-
-## `chunk`
-
-**الصيغة:** `chunk(slice, from, to)`
-
-جزء من شريحة: من الفهرس «من» إلى ما قبل «الى»، على الذاكرة نفسها (بفحص الحدود)
-
-**أخطاؤها:**
-
-- 'قطعة' تأخذ شريحة لكن وُجد '…'
-- القطعة من %lld إلى %lld خارج الشريحة (طولها %lld)
-- حدّا القطعة عددان صحيحان لا '…'
-
-```ميم
-sh = alloc(i64, 5)
-sh[3] = 3
-print(chunk(sh, 2, 4))
-free(sh)
-```
-
-```الناتج
-[0, 3]
+MEEM ميم
 ```
 
 ## `values`
 
-**الصيغة:** `values(map[, almkhss])`
+**الصيغة:** `values(map[, allocator])`
 
-قائمة جديدة بقيم القاموس بترتيب الإدراج، من المخصص (المتروك الافتراضي)؛ القيم نفسها لا نُسخ (قائمة في القاموس هي القائمة نفسها)
+a new list of the map's values in insertion order, from the allocator (if left out, the default); the values themselves are not copied (a list in the map is that same list)
 
 المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
 
@@ -963,135 +1217,15 @@ print(values(q))
 [1, 2]
 ```
 
-## `tracker`
-
-**الصيغة:** `tracker(parent)`
-
-مخصص يلفّ أصله ويسجّل كل كتلة: يكشف التحرير المزدوج والتحرير بمخصص آخر، ويبلّغ عمّا لم يُحرَّر عند اعد أو عند نهاية البرنامج
-
-```ميم
-k = tracker(default)
-m = new(1, k)
-free(m, k)
-reset(k)
-print("لا تسريب")
-```
-
-```الناتج
-لا تسريب
-```
-
-## `f32`
-
-**الصيغة:** `f32(value)`
-
-القيمة بالنوع 'كسر32': التوسيع لا يفشل، والتضييق خارج المدى خطأ تشغيل، وداخل بلا_فحص يلتف؛ والكسر إلى صحيح يحتاج اختيار التقريب (رياضيات.بتر ...)
-
-```ميم
-print(f32(0.1))
-```
-
-```الناتج
-0.1
-```
-
-## `f64`
-
-**الصيغة:** `f64(value)`
-
-القيمة بالنوع 'كسر64': التوسيع لا يفشل، والتضييق خارج المدى خطأ تشغيل، وداخل بلا_فحص يلتف؛ والكسر إلى صحيح يحتاج اختيار التقريب (رياضيات.بتر ...)
-
-(لا مثال بعد)
-
-## `deref`
-
-**الصيغة:** `deref(ptr)`
-
-الخانة التي يشير إليها المؤشر: تُقرأ ويُسند إليها (محتوى(م) = قيمة)
-
-```ميم
-m = new("نص")
-print(deref(m))
-free(m)
-```
-
-```الناتج
-نص
-```
-
-## `fixed_buffer`
-
-**الصيغة:** `fixed_buffer(slab_bytes)`
-
-مخصص يحجز بالتتابع من بايتات شريحة معطاة، بلا نظام؛ الحجز منه بعد امتلائه خطأ تشغيل (أو خطأ.لا_ذاكرة مع حاول_احجز). حرر به لا يعيد شيئاً
-
-**أخطاؤها:**
-
-- 'مخزن_ثابت' يأخذ شريحة[بايت] لا '…'
-
-```ميم
-danger:
-    raw = alloc(byte, 256)
-    m = fixed_buffer(raw)
-    e = new(7, m)
-    print(deref(e))
-    reset(m)
-    free(raw)
-```
-
-```الناتج
-7
-```
-
-## `range`
-
-**الصيغة:** `for z in range(end):   aw   range(start, end)   aw   range(start, end, step)`
-
-أعداد متتالية لحلقة لكل، من البداية إلى ما قبل النهاية
-
-**أخطاؤها:**
-
-- 'مدى' تُستخدم فقط في رأس حلقة 'لكل'
-- حدود 'مدى' يجب أن تكون أعداداً صحيحة لكن وُجد النوع '…'
-- خطوة 'مدى' لا يمكن أن تكون صفراً
-
-```ميم
-for z in range(0, 3):
-    print(z)
-```
-
-```الناتج
-0
-1
-2
-```
-
-## `keys`
-
-**الصيغة:** `keys(map[, almkhss])`
-
-قائمة جديدة بمفاتيح القاموس بترتيب الإدراج، من المخصص (المتروك الافتراضي)؛ المفاتيح النصية نُسخ
-
-المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
-
-```ميم
-q = {"ا": 1, "ب": 2}
-print(keys(q))
-```
-
-```الناتج
-[ا, ب]
-```
-
 ## `wrapping`
 
 **الصيغة:** `wrapping(value, type)`
 
-القيمة في النوع الصحيح المكتوب بقطع بتاتها (التفاف معرَّف): ملتف(300, بايت) هو 44
+the value in the written integer type by cutting its bits (defined wrapping): wrapping(300, byte) is 44
 
 **أخطاؤها:**
 
-- 'ملتف' تحوّل عدداً صحيحاً إلى نوع صحيح
+- 'wrapping' converts an integer into an integer type
 
 ```ميم
 print(wrapping(300, byte), " ", wrapping(-1, u16))
@@ -1101,177 +1235,44 @@ print(wrapping(300, byte), " ", wrapping(-1, u16))
 44 65535
 ```
 
-## `from_c_str`
+## `wrapping_add`
 
-**الصيغة:** `from_c_str(e)`
+**الصيغة:** `wrapping_add(a, b)`
 
-نص يعرض بايتات نص_سي بلا نسخ، طوله حتى أول صفر (داخل خطر)؛ يبقى صالحاً ما بقيت الذاكرة. نص_سي قيمته لاشيء يعطي لاشيء (نص؟ منذ 0.11.0)
-
-**أخطاؤها:**
-
-- 'من_نص_سي' تأخذ نص_سي (مؤشر[طبيعي8]) لكن وُجد '…'
+adds two integers with defined wrapping on overflow (two's complement at their type's width), with no runtime error
 
 ```ميم
-e = c_str("سي")
-danger:
-    print(len(from_c_str(e)))
-free(e)
-```
-
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[خطأ دلالي E0440] سطر 3:14 - الوسيط رقم 1 لـ 'طول' من النوع 'نص؟' وقد يكون لاشيء
-   3 |     اطبع(طول(من_نص_سي(خ)))
-     |              ^
-  تلميح: القيمة قد تكون لاشيء: افحصها أولاً  اذا س != لاشيء:  (فهي داخل الكتلة من نوعها)، أو أعطِ بديلاً  س والا قيمة
-```
-
-## `copy`
-
-**الصيغة:** `copy(value[, almkhss])`
-
-نسخة عميقة مستقلة من قائمة أو قاموس أو هيكل أو مصفوفة (بكل ما بداخلها من حاويات)، أو نسخة من نص (منذ 0.13.0)، من المخصص إن مُرّر وإلا من الافتراضي؛ النصوص داخل الحاويات مشتركة لا تُنسخ
-
-المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
-
-**أخطاؤها:**
-
-- 'نسخ' تعمل مع القوائم والقواميس والهياكل والمصفوفات والنصوص لكن وُجد النوع '…'
-- 'نسخ' لا تعمل مع النوع '…'
-
-```ميم
-a = [[1], [2]]
-b = copy(a)
-append(b[0], 9)
-print(a, " ", b)
+print(wrapping_add(i8(127), i8(1)), " ", wrapping_add(u8(250), 10))
 ```
 
 ```الناتج
-[[1], [2]] [[1, 9], [2]]
+-128 4
 ```
 
-## `str`
+## `wrapping_mul`
 
-**الصيغة:** `str(value[, almkhss])`
+**الصيغة:** `wrapping_mul(a, b)`
 
-يحوّل قيمة مفردة (عدد64 وأخواتها، كسر64، منطقي، رمز، لاشيء) إلى نص؛ النص يبقى كما هو
-
-المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
-
-**أخطاؤها:**
-
-- لا يمكن تحويل … إلى نص
+multiplies two integers with defined wrapping on overflow (two's complement at their type's width), with no runtime error
 
 ```ميم
-print(str(12) + str(0.5) + str(true))
+print(wrapping_mul(u8(16), 16), " ", wrapping_mul(i64(4611686018427387904), 2))
 ```
 
 ```الناتج
-120.5صواب
+0 -9223372036854775808
 ```
 
-## `c_str`
+## `wrapping_sub`
 
-**الصيغة:** `c_str(text[, almkhss])`
+**الصيغة:** `wrapping_sub(a, b)`
 
-نسخة من النص منتهية بصفر لدوال C (char *، النوع نص_سي)، تُحجز من المخصص إن مُرّر وإلا من الافتراضي؛ تُحرَّر بـ حرر(خ[, المخصص])
-
-المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
-
-**أخطاؤها:**
-
-- 'نص_سي' تأخذ نصاً لكن وُجد '…'
-- 'نص_سي' على نص قيمته لاشيء (هل حُرّر بـ حرر؟)
+subtracts two integers with defined wrapping on overflow (two's complement at their type's width), with no runtime error
 
 ```ميم
-e = c_str("ميم")
-danger:
-    print(from_c_str(e), " ", e[0])
-free(e)
+print(wrapping_sub(u8(0), 1))
 ```
 
 ```الناتج
-ميم 217
-```
-
-## `str_from_bytes`
-
-**الصيغة:** `str_from_bytes(slab[, almkhss])`
-
-نص مستقل من بايتات شريحة[بايت] بعد فحص UTF-8؛ ليس_نصا إن لم تكن UTF-8 أو فيها بايت صفري. يملكه المستدعي ويحرره بـ حرر
-
-المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
-
-**أخطاؤها:**
-
-- 'نص_من_بايتات' تأخذ شريحة[بايت] لا '…'
-
-```ميم
-sh = bytes("ميم")
-print(str_from_bytes(sh) iferr "؟")
-free(sh)
-```
-
-```الناتج
-ميم
-```
-
-## `starts_with`
-
-**الصيغة:** `starts_with(text, prefix)`
-
-هل يبدأ النص بالبادئة؟ (البادئة الفارغة: صواب)
-
-```ميم
-print(starts_with("مرحبا", "مر"), " ", starts_with("مرحبا", "حبا"))
-```
-
-```الناتج
-صواب خطاء
-```
-
-## `contains`
-
-**الصيغة:** `contains(text, aljza)   aw   contains(list, value)   aw   contains(map, key)`
-
-هل يظهر الجزء في النص، أو القيمة في القائمة، أو المفتاح في القاموس (كـ يوجد)؟
-
-```ميم
-print(contains("ميم", "ي"), " ", contains([1, 2], 3), " ", contains({"ا": 1}, "ا"))
-```
-
-```الناتج
-صواب خطاء صواب
-```
-
-## `ends_with`
-
-**الصيغة:** `ends_with(text, allahqa)`
-
-هل ينتهي النص باللاحقة؟ (اللاحقة الفارغة: صواب)
-
-```ميم
-print(ends_with("ملف.txt", ".txt"), " ", ends_with("ملف.txt", ".meem"))
-```
-
-```الناتج
-صواب خطاء
-```
-
-## `has`
-
-**الصيغة:** `has(map, key)`
-
-هل المفتاح موجود في القاموس؟
-
-```ميم
-q = {"ا": 1}
-print(has(q, "ا"), " ", has(q, "ب"))
-```
-
-```الناتج
-صواب خطاء
+255
 ```

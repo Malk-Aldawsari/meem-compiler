@@ -310,7 +310,7 @@ class CodeGenerator:
         self.source_lines = source_code.splitlines() if source_code else []
 
         # سياق خاص بكل ترجمة: أنواع الهياكل المسمّاة تُسجَّل فيه باسمها
-        self.module = ir.Module(name="arabic_language_module", context=ir.Context())
+        self.module = ir.Module(name="meem_module", context=ir.Context())
         self.structs = {}               # اسم الهيكل -> (أسماء الحقول، أنواعها)
         STRUCT_LLVM_TYPES.clear()
         STRUCT_LLVM_TYPES.context = self.module.context

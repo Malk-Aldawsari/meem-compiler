@@ -472,7 +472,7 @@ def as_errors(warnings, option="--strict"):
 
 
 def fix_file(source_file, code_text):
-    """--fix: يكتب نسخة بالصيغ الجديدة في ملف مجاور (اسم_مصحح.م) ولا يمسّ الأصل."""
+    """--fix: يكتب نسخة بالصيغ الجديدة في ملف مجاور (اسم_fixed.meem) ولا يمسّ الأصل."""
     from .fixer import fix_source, remaining_warnings
     try:
         fixed, applied, skipped = fix_source(code_text, source_file)

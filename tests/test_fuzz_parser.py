@@ -20,9 +20,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CASES = int(os.environ.get("FUZZ_PARSER_CASES", "1500"))
 PIECES = ["(", ")", "[", "]", "{", "}", ":", ",", ".", "=", "==", "+", "-", "*", "/", "%", "!", "<", ">", "&", "|",
           "^", "~", "<<", "\"", "'", "\\", "\\x", "\\u12", "#", "\n", "\t", "    ", "0", "9223372036854775808", "1.5e",
-          "اذا", "غير ذلك", "طالما", "لكل", "في", "داله", "هيكل", "تعداد", "errors", "جرّب", "iferr", "خاتمه",
-          "خاتمه_عند_خطأ", "خطر", "ارجع", "استورد", "ثابت", "خارجي", "حالات", "حاله", "!عدد", "مؤشر[", "قائمة[",
-          "داله(عدد) عدد", "print(", "nil", "true", "‏", "﻿", "ـ", "\x00"]
+          "if", "غير ذلك", "while", "for", "in", "func", "struct", "enum", "errors", "try", "iferr", "closure",
+          "err_closure", "danger", "return", "import", "const", "extern", "match", "case", "!عدد", "pointer[", "list[",
+          "func(count) count", "print(", "nil", "true", "‏", "﻿", "ـ", "\x00"]
 
 
 def corpus():
@@ -72,16 +72,16 @@ def analyze(source):
         return                                      # main يحوّلها إلى رسالة «البرنامج أعقد مما يدعمه المجمّع»
     internal = [e for e in errors if e.kind == PHASE_INTERNAL]
     if internal:
-        raise AssertionError("خطأ داخلي: " + internal[0].message)
+        raise AssertionError("error inner: " + internal[0].message)
 
 
 class ParserFuzzTests(unittest.TestCase):
     def test_digits_that_are_not_decimal_are_not_numbers(self):
         """كشفه التشويش (0.8.0): ❻ و² «أرقام» عند str.isdigit ولا يقرؤها int فانهار المحلل اللفظي؛ والأرقام الهندية تبقى أعداداً."""
-        for text in ("س = ❻\n", "س = 1²\n", "print(③)\n"):
+        for text in ('x = ❻\n', 'x = 1²\n', 'print(③)\n'):
             with self.subTest(text=text):
                 analyze(text)
-        nodes = parse_code("س = ٣٤ + 1\n")
+        nodes = parse_code('x = 34 + 1\n')
         self.assertEqual(nodes[0].value_expr.left.value, 34)
 
     def test_mutated_sources_give_diagnostics_never_internal_errors(self):
@@ -104,7 +104,7 @@ class ParserFuzzTests(unittest.TestCase):
             path = os.path.join(os.environ.get("TMPDIR", "/tmp"), f"meem-fuzz-parser-{case}.م")
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
-            self.fail(f"{len(failures)} حالة انهارت؛ الأولى ({case}) محفوظة في {path}: {error}")
+            self.fail(f"{len(failures)} حالة انهارت؛ الأولى ({case}) mhfwza in {path}: {error}")
 
 
 if __name__ == "__main__":

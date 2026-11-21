@@ -327,7 +327,7 @@ class SemanticAnalyzer:
         found = list(found.values())
         if len(found) > 1:
             qualified = " or ".join(f"{alias}.{name}" for _m, alias in found)
-            files = " and".join(f"'{m.display}'" for m, _a in found)
+            files = " and ".join(f"'{m.display}'" for m, _a in found)
             self.raise_error(
                 f"the name '{name}' is defined in more than one imported file: {files}", node,
                 hint=f"write the name qualified to say which you mean: {qualified}", length=len(name),
@@ -620,7 +620,7 @@ class SemanticAnalyzer:
             if symbol is None or key is None or not is_optional(symbol.type):
                 return {}
             return {key: symbol.type[1]}
-        if cond.op == " and" and positive or cond.op == " or " and not positive:
+        if cond.op == "and" and positive or cond.op == "or" and not positive:
             facts = dict(self.narrowing_facts(cond.left, positive))
             facts.update(self.narrowing_facts(cond.right, positive))
             return facts
@@ -1713,11 +1713,11 @@ class SemanticAnalyzer:
         right_type = self.analyze_value(node.right)
         op = node.op
         oplen = len(op)
-        if op not in (" and", " or ") and is_numeric(left_type) and is_numeric(right_type):
+        if op not in ("and", "or") and is_numeric(left_type) and is_numeric(right_type):
             left_type, right_type, common = self.numeric_peer(node, left_type, right_type, op)
             node.sem_numeric = common           # المولّد يحوّل الطرفين إليه
 
-        if op in (" and", " or "):
+        if op in ("and", "or"):
             if UNKNOWN in (left_type, right_type):
                 return "bool"
             if left_type != "bool" or right_type != "bool":
@@ -1735,7 +1735,7 @@ class SemanticAnalyzer:
                 return "int"
             if not is_integer(left_type) or not is_integer(right_type):
                 bad = left_type if not is_integer(left_type) else right_type
-                logical = {"&": " and", "|": " or "}.get(op)
+                logical = {"&": "and", "|": "or"}.get(op)
                 self.raise_error(
                     f"the bitwise operation '{op}' is only for integers but the type '{type_to_arabic(bad)}' was found", node,
                     hint=(f"for the logical operation use '{logical}'." if logical and "bool" in (left_type, right_type)
@@ -2913,7 +2913,7 @@ class SemanticAnalyzer:
             missing = sorted(names - set(mentioned))
             if missing and not default:
                 self.report(f"the 'match' on the error of '{desc}' does not name: " + ", ".join(missing), node, length=len("match"),
-                            hint="add  " + " and".join(f"case error.{m}:" for m in missing[:3]) + "  or  case _:")
+                            hint="add  " + ", ".join(f"case error.{m}:" for m in missing[:3]) + "  or  case _:")
             elif default and not missing:
                 # لا يصير خطأ مع --strict: حماية مما يُضاف لاحقاً
                 self.warn_advisory(f"'case _' is never reached: every error of '{desc}' is named",
@@ -2938,7 +2938,7 @@ class SemanticAnalyzer:
     def combine_restrict(outer, inner):
         if outer is None:
             return inner
-        return (" and", outer, inner)
+        return ("and", outer, inner)
 
     @staticmethod
     def describe_call(expr):

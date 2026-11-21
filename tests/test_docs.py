@@ -35,7 +35,7 @@ def doc_pages():
 
 def run_example(source, flags=()):
     with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "مثال.م")
+        path = os.path.join(tmp, "example.meem")
         with open(path, "w", encoding="utf-8") as f:
             f.write(source)
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
@@ -128,10 +128,10 @@ class CheckJsonSchemaTests(unittest.TestCase):
         with open(os.path.join(HANDBOOK, "tools", "check-json.schema.json"), encoding="utf-8") as f:
             schema = json.load(f)
         programs = {
-            "سليم.م": "import math\natba(math.sqrt(4.0))\n",
-            "اخطاء.م": "س = 1\nس = \"ا\"\nداله ف(ا عدد64) عدد64:\n    اذا ا > 0:\n        ارجع 1\nم = احجز_خام(عدد64, 1)\n",
-            "نحوي.م": "if true\n",
-            "مكرر.م": "func f() void:\n    print(1)\ndalh f() void:\n    print(2)\n",
+            "sound.meem": 'import math\nprint(math.sqrt(4.0))\n',
+            "errors.m": 'x = 1\nx = "ا"\nfunc f(a i64) i64:\n    if a > 0:\n        return 1\nm = alloc_raw(i64, 1)\n',
+            "syntax.meem": 'if true\n',
+            "repeated.meem": 'func f() void:\n    print(1)\nfunc f() void:\n    print(2)\n',
         }
         for name, source in programs.items():
             with self.subTest(program=name):
@@ -155,7 +155,7 @@ FENCE = re.compile(r"^```(\S*)")
 INLINE = re.compile(r"`([^`\n]+)`")
 TOKEN = re.compile(r"\w+")
 # توقيعات مدمجات اسم وسيطها «عدد» (نصها في builtin_funcs.BUILTINS، والصفحة مولَّدة منه): اسم وسيط لا اسم نوع
-USAGE_SIGNATURES = ("alloc(kind, count", "alloc_raw(kind, count", "حاول_احجز(نوع, عدد", "alloc(n, count",
+USAGE_SIGNATURES = ("alloc(kind, count", "alloc_raw(kind, count", "try_alloc(kind, count", "alloc(n, count",
                     "وسّع(م, عدد", "احجز_محاذى(ن, عدد", "انسخ_ذاكرة(الى, من, عدد", "صفّر(م, عدد")
 NUMBER_WORDS = {9: "تسعة", 10: "عشرة", 11: "أحد عشر", 12: "اثنا عشر", 13: "ثلاثة عشر",
                 14: "أربعة عشر", 15: "خمسة عشر"}
@@ -209,9 +209,9 @@ class HandbookTruthTests(unittest.TestCase):
                     continue
                 for token in TOKEN.findall(code):
                     if token in REMOVED_TYPE_NAMES:
-                        found.append(f"{rel}:{number}: '{token}' أُزيل — اكتب "
+                        found.append(f"{rel}:{number}: '{token}' azyl — write "
                                      f"'{REMOVED_TYPE_NAMES[token]}' ({code.strip()[:60]})")
-        self.assertEqual(found, [], "أسماء مزالة في الكتاب:\n" + "\n".join(found))
+        self.assertEqual(found, [], 'asmaa removed in alktab:\n' + "\n".join(found))
 
     def test_removed_type_names_are_not_written_in_current_docs(self):
         """وثائق docs/ الحالية بلا اسم مزال؛ وسجلّات التصميم مستثناة بسطر في رأسها يقول ذلك."""
@@ -234,9 +234,9 @@ class HandbookTruthTests(unittest.TestCase):
                     continue
                 for token in TOKEN.findall(code):
                     if token in REMOVED_TYPE_NAMES:
-                        found.append(f"{rel}:{number}: '{token}' أُزيل — اكتب "
+                        found.append(f"{rel}:{number}: '{token}' azyl — write "
                                      f"'{REMOVED_TYPE_NAMES[token]}' ({code.strip()[:60]})")
-        self.assertEqual(found, [], "أسماء مزالة في وثائق حالية:\n" + "\n".join(found))
+        self.assertEqual(found, [], 'asmaa removed in wthayq halya:\n' + "\n".join(found))
 
     def test_handbook_says_the_version_it_describes(self):
         """ترويسة الكتاب تذكر إصدار المجمّع نفسه: «يصف 0.17.2» لا إصداراً سابقاً."""
@@ -253,11 +253,11 @@ class HandbookTruthTests(unittest.TestCase):
         from my_compiler import warning_policy
         places = [   # (الملف، الجملة، مجموعة السياسة، ما ينتهي عنده القسم)
             (os.path.join(PACKAGE, "CHANGELOG.md"), "تحذيراً صارت أخطاء ترجمة", warning_policy.AS_ERROR, "\n- "),
-            (os.path.join(PACKAGE, "CHANGELOG.md"), "تحذيراً خرجت من الوضع الافتراضي",
+            (os.path.join(PACKAGE, "CHANGELOG.md"), "thdhyra khrjt from mode default",
              warning_policy.AS_UNPROVEN, "\n- "),
             (os.path.join(HANDBOOK, "migration", "0.16-to-0.17.md"), "تحذيراً صارت أخطاء ترجمة",
              warning_policy.AS_ERROR, "\n### "),
-            (os.path.join(HANDBOOK, "migration", "0.16-to-0.17.md"), "تحذيراً خرجت من الوضع الافتراضي",
+            (os.path.join(HANDBOOK, "migration", "0.16-to-0.17.md"), "thdhyra khrjt from mode default",
              warning_policy.AS_UNPROVEN, "\n### "),
         ]
         for path, phrase, policy, end in places:
@@ -265,7 +265,7 @@ class HandbookTruthTests(unittest.TestCase):
                 with open(path, encoding="utf-8") as f:
                     text = f.read()
                 where = text.find(phrase)
-                self.assertNotEqual(where, -1, f"الجملة غائبة: {phrase}")
+                self.assertNotEqual(where, -1, f"sentence ghayba: {phrase}")
                 line_start = text.rfind("\n", 0, where) + 1
                 self.assertIn(NUMBER_WORDS[len(policy)], text[line_start:where],
                               f"العدّ لا يطابق warning_policy ({len(policy)}): {text[line_start:where]!r}")

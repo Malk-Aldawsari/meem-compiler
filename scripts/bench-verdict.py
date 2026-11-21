@@ -37,16 +37,16 @@ def main():
             worst_name, worst = title, ratio
 
     if mismatched:
-        print(f"تراجع: المخرجات تخالف الإصدار السابق في {len(mismatched)} برنامجاً: {mismatched[0]}")
+        print(f"traja: almkhrjat tkhalf alisdar prev in {len(mismatched)} brnamja: {mismatched[0]}")
         return 1
     if worst_name is None:
         print("تُخطَّت: لا برنامج قيس")
         return 0
     note = f"  (تعذّر {len(missing)})" if missing else ""
     if worst > limit:
-        print(f"تراجع: أسوأ نسبة {worst:.3f}× في «{worst_name}» (الحدّ {limit:.2f}×){note}")
+        print(f"traja: aswa float {worst:.3f}× in «{worst_name}» (الحدّ {limit:.2f}×){note}")
         return 1
-    print(f"لا تراجع: أسوأ نسبة {worst:.3f}× في «{worst_name}» (الحدّ {limit:.2f}×){note}")
+    print(f"no traja: aswa float {worst:.3f}× in «{worst_name}» (الحدّ {limit:.2f}×){note}")
     return 0
 
 
