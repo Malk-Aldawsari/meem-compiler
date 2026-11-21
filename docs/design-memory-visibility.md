@@ -202,7 +202,7 @@
        جمع = جمع + نص(ح) + "/"
    ```
    النموذج الأولي قال «لا يهرب» (صحيح بالقواعد البسيطة). كتبتُ التحرير الذي ستولّده (ج) يدوياً
-   ([مستعار_نص.م](experiments/memory-visibility/programs/مستعار_نص.م)): **في وضع الكاشف** طُبعت نفايات (`a/�/�/...`) برمز 0،
+   ([aliased_str.meem](experiments/memory-visibility/programs/aliased_str.meem)): **في وضع الكاشف** طُبعت نفايات (`a/�/�/...`) برمز 0،
    **وفي `--release`** طُبع `a/d/i/l/2/fallback2` بدل `a/b/c/d/1/fallback2`، برمز 0. ناتج خاطئ بصمت في الوضعين. فالقاعدة 4 في
    تعريف الهروب (`for` يمدّ عمر ما يكرَّر عليه إلى نهاية الحلقة) **شرط** لا تحسين.
 2. **الدالة قد ترجع وسيطها.** `func pass(x str) str: return x` في `memory/texts` و`memory/boxes`: `b = pass(a)` ثم تحرير `b`
@@ -273,7 +273,7 @@
 
 بالتشغيل المباشر `--release` (لا يُبنى شيء: الزمن يضم الترجمة الآنية نحو 0.22 ث، و«مرحبا» 0.225 ث و95.5 م.ب)، 5 جولات،
 الوسيط؛ و(ب) و(ج) **محاكاة يدوية** بـ`free` حيث سيولّده المجمّع
-([نصوص_ب.م](experiments/memory-visibility/programs/نصوص_ب.م)، [نصوص_ج.م](experiments/memory-visibility/programs/نصوص_ج.م)):
+([strings_b.meem](experiments/memory-visibility/programs/strings_b.meem)، [strings_j.meem](experiments/memory-visibility/programs/strings_j.meem)):
 
 | البرنامج | الصيغة | الزمن | ذروة الذاكرة | كتل باقية عند الخروج | الناتج |
 |---|---|---|---|---|---|
@@ -353,7 +353,7 @@
 **الفكرة:** كل حجز ضمني في دالة لا يهرب (القسم 4) يُحجز من ساحة تُنشأ عند دخول الدالة وتُعاد عند خروجها (كل مسار)؛ وما
 يهرب من الافتراضي (أو من مخصص المستدعي).
 
-**القياس** ([ساحة_*.م](experiments/memory-visibility/programs/)، دالة تبني نصاً لا يهرب، مليون نداء، `--release`):
+**القياس** ([arena_*.meem](experiments/memory-visibility/programs/)، دالة تبني نصاً لا يهرب، مليون نداء، `--release`):
 
 | | الزمن | الذروة | كتل باقية |
 |---|---|---|---|
@@ -498,11 +498,11 @@
 
 1. **`for` على قائمة حُرّرت أثناء الحلقة: سقوط في وضع الكاشف.** `q = [1, 2, 3]` ثم `for x in q: free(q) ...` (بالاسم نفسه أو
    باسم آخر): **رمز 139 (SIGSEGV)** في التشغيل المباشر، وفي `--release` يطبع `1 0 3`. memory-safety.md يعد بـ`E0428` للاسم
-   نفسه (كل الأوضاع) و`E0429` لاسم آخر (الكاشف). ([مستعار_قائمة.م](experiments/memory-visibility/programs/مستعار_قائمة.م)،
-   [مستعار_قائمة2.م](experiments/memory-visibility/programs/مستعار_قائمة2.م).) **إصلاح لـ0.12.1.**
-2. **`for` على نص حُرّر مخزنه أثناء الحلقة لا يُفحص:** نفايات `0xDF` برمز 0 في الكاشف (لا `E0430`). ([مستعار_نص.م](experiments/memory-visibility/programs/مستعار_نص.م).)
+   نفسه (كل الأوضاع) و`E0429` لاسم آخر (الكاشف). ([aliased_list.meem](experiments/memory-visibility/programs/aliased_list.meem)،
+   [aliased_list2.meem](experiments/memory-visibility/programs/aliased_list2.meem).) **إصلاح لـ0.12.1.**
+2. **`for` على نص حُرّر مخزنه أثناء الحلقة لا يُفحص:** نفايات `0xDF` برمز 0 في الكاشف (لا `E0430`). ([aliased_str.meem](experiments/memory-visibility/programs/aliased_str.meem).)
 3. **قائمة مستهلكي المؤقت متقادمة:** `TEMP_CONSUMERS` و`LOOP_TEXT_READERS` فيهما `count` و`float` (أُزيلتا) ولا `parse`:
-   `parse(a + b, i64)` يسرّب 1000 كتلة في 1000 دورة، و`len(a + b)` بجانبه لا يسرّب (مقيس: [حلل_مؤقت.م](experiments/memory-visibility/programs/حلل_مؤقت.م)).
+   `parse(a + b, i64)` يسرّب 1000 كتلة في 1000 دورة، و`len(a + b)` بجانبه لا يسرّب (مقيس: [parse_monotonic.meem](experiments/memory-visibility/programs/parse_monotonic.meem)).
 4. **التقرير ينسب حجز الدالة إلى سطرها لا إلى سطر النداء**، ويقطع عند عشرة مواضع: يصعب على المبتدئ أن يجد السبب.
 
 ## 14. الوعد النهائي
