@@ -4,7 +4,7 @@
 |---|---|
 | الفرع | `english-0.18` |
 | الحالة | قيد الإنجاز |
-| المرجع الوحيد للصيغة | [`.specs/english-syntax.md`](../../.specs/english-syntax.md) |
+| المرجع الوحيد للصيغة | `.specs/english-syntax.md` (مواصفة المالك، خارج المستودع) |
 | الأسماء التي قُرِّرت خارج المواصفة | [`english-names.md`](english-names.md) |
 | دليل الترحيل | [`handbook/migration/0.17-to-0.18.md`](handbook/migration/0.17-to-0.18.md) |
 
