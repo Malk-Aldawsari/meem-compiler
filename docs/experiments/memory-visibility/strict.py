@@ -14,20 +14,20 @@ for p in progs:
             continue                                   # يحرره المجمّع (ب)
         if any(w in why for w in OK_WHY):
             continue
-        if top and not loop and layer in ("ج", "د") and "عام تراه دالة" not in why and "اسم آخر" not in why:
+        if top and not loop and layer in ("ج", "د") and "global trah fn" not in why and "اسم آخر" not in why:
             continue                                   # يبقى مرئياً حتى الخروج: ليس تسريباً بالتعريف
-        if top and loop and layer == "د" and ("يُخزَّن" in why or "ListNode" in why or "عنصر" in why or "اضف" in why):
+        if top and loop and layer == "د" and ("يُخزَّن" in why or "ListNode" in why or "عنصر" in why or "append" in why):
             continue                                   # يُخزَّن في حاوية عامة تبقى حتى الخروج
-        if top and "عام تراه دالة" in why and not loop:
+        if top and "global trah fn" in why and not loop:
             continue
         kind = ("محلي دالة لا يُحرَّر" if layer == "ج" and not top else
                 "إلحاق ينمو (+=)" if layer == "ج*" else
-                "متغير يُعاد إسناده في حلقة" if layer == "ج" else
+                "variable yaad isnadh in loop" if layer == "ج" else
                 "يُمرَّر إلى دالة مجهولة الأثر" if "دالة" in why or "يُمرَّر" in why else
-                "يُخزَّن في حاوية/هيكل" if any(w in why for w in ("ListNode","DictNode","ArrayNode","SetField","عنصر","يُخزَّن","اضف")) else
+                "ykhzn in box/struct" if any(w in why for w in ("ListNode","DictNode","ArrayNode","SetField","عنصر","يُخزَّن","append")) else
                 "افتراضي حقل يُحجز مع كل إنشاء" if "إنشاء" in why else
-                "اسم آخر" if "اسم آخر" in why else "آخر: " + why)
+                "اسم آخر" if "اسم آخر" in why else "aakhr: " + why)
         rej[kind] += 1; lines[kind].append(line)
     n = sum(rej.values()); total_rej += (n > 0)
     print(f"{p:26} {'مرفوض' if n else 'مقبول'} ({n} موضعاً)", {k: (v, lines[k][:6]) for k, v in rej.items()})
-print("مرفوض:", total_rej, "من", len(progs))
+print("mrfwd:", total_rej, "من", len(progs))

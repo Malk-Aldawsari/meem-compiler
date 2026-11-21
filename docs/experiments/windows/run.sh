@@ -4,12 +4,12 @@
 #   docs/experiments/windows/run.sh <مجلد عمل>
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd); LANG_ROOT=$(cd "$HERE/../../../.." && pwd); W=${1:?مجلد عمل}
-mkdir -p "$W"; cp "$HERE"/programs/*.م "$HERE"/shim.c "$HERE"/layouts.c "$W"/
+mkdir -p "$W"; cp "$HERE"/programs/*.meem "$HERE"/shim.c "$HERE"/layouts.c "$W"/
 PY=$LANG_ROOT/.env/bin/python
 cd "$LANG_ROOT"
 # (أ) IR ميم بدالة البدء، ثم ملف كائني لكل هدف
 for p in مرحبا ارقام خطأ_تشغيل عودية ملف; do
-  $PY -m my_compiler.main build "$W/$p.م" --emit-obj --emit-ir="$W/$p.ll" -o "$W/$p-linux.o"
+  $PY -m my_compiler.main build "$W/$p.meem" --emit-obj --emit-ir="$W/$p.ll" -o "$W/$p-linux.o"
   $PY "$HERE/emit_pe.py" "$W/$p.ll" "$W"
 done
 # الصورة (مرة واحدة): podman run --name meem-win-link debian:12-slim apt-get install gcc-mingw-w64-x86-64-posix mingw-w64-x86-64-dev lld file

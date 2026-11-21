@@ -1,6 +1,6 @@
 # نموذج أولي (تجربة لا مجمّع): يصنّف مواضع الحجز الضمني في برنامج ميم بطبقات design-memory-visibility.
 # يقرأ الشجرة بعد التحليل الدلالي (الأنواع في sem_type) ولا يغيّر شيئاً في المجمّع.
-#   python -I proto.py برنامج.م [--json]
+#   python -I proto.py program.meem [--json]
 import sys, os, json
 sys.path.insert(0, "/home/geef/Desktop/lang")
 from my_compiler.modules import load_program
@@ -11,16 +11,16 @@ HEAP = ("list", "dict", "ptr", "slice")
 def is_heap(t):
     return t == "str" or (isinstance(t, tuple) and t and t[0] in HEAP)
 
-BUILDERS = {"نص", "قص", "استبدال", "حروف_كبيرة", "حروف_صغيرة", "دمج", "دمج_نصوص", "تقسيم", "نسخ", "مفاتيح", "قيم",
-            "اقرأ", "جديد", "احجز", "نص_سي"}
-STD_FRESH = {"ضم", "نسق", "نسق_عدد", "نص_التاريخ", "اقرأ_ملف", "اقرأ_سطور", "سرد_مجلد"}
+BUILDERS = {"str", "substr", "replace", "upper", "lower", "join", "concat", "split", "copy", "keys", "values",
+            "read_line", "new", "alloc", "c_str"}
+STD_FRESH = {"join", "format_float", "format_int", "format_date", "read_file", "read_lines", "list_dir"}
 # مستهلكون لا يحتفظون بالوسيط (ينسخون أو يقرؤون): مؤقتهم يُعاد بعدهم
-NONRETAIN = {"اطبع", "طول", "يحوي", "بحث", "يبدأ_بـ", "ينتهي_بـ", "حلل", "حروف_كبيرة", "حروف_صغيرة", "استبدال", "قص",
-             "تقسيم", "دمج", "دمج_نصوص", "نص", "نسخ", "يوجد", "حرر", "اسم_الخطأ", "رتب", "اعكس", "مفاتيح", "قيم", "احذف"}
-VIEWS = {"جزء", "قص_الفراغات", "الامتداد", "اسم_الملف", "المجلد"}     # ترجع عرضاً على وسيطها: الوسيط يصير له اسم آخر
-RETAIN_INTO = {"اضف", "ادرج"}                                       # تخزّن الوسيط في حاوية
+NONRETAIN = {"print", "len", "contains", "find", "starts_with", "ends_with", "parse", "upper", "lower", "replace", "substr",
+             "split", "join", "concat", "str", "copy", "has", "free", "error_name", "sort", "reverse", "keys", "values", "remove"}
+VIEWS = {"sub", "trim", "extension", "file_name", "dir_name"}     # ترجع عرضاً على وسيطها: الوسيط يصير له اسم آخر
+RETAIN_INTO = {"append", "insert"}                                       # تخزّن الوسيط في حاوية
 CMP = {"==", "!=", "<", ">", "<=", ">="}
-TODAY = {"اطبع", "طول", "يحوي", "بحث", "يبدأ_بـ", "ينتهي_بـ"}     # codegen.TEMP_CONSUMERS (0.8.0)
+TODAY = {"print", "len", "contains", "find", "starts_with", "ends_with"}     # codegen.TEMP_CONSUMERS (0.8.0)
 
 def base(name):
     return name.split("·")[-1].split("__")[-1].split(".")[-1]
@@ -56,13 +56,13 @@ def fresh(node, user_heap_fns):
             return None
         return "+"
     if isinstance(node, (ListNode, DictNode)) and not (isinstance(t, tuple) and t[0] == "array"):
-        return "حرفية " + ("قائمة" if isinstance(node, ListNode) else "قاموس")
+        return "حرفية " + ("list" if isinstance(node, ListNode) else "map")
     if isinstance(node, FuncCallNode):
         if getattr(node, "sem_allocator_last", False):
             return None                       # مخصص مكتوب: الحجز ظاهر
         b = base(node.name)
         if node.name in BUILDERS:
-            if b == "نص" and node.args and getattr(node.args[0], "sem_type", None) == "str":
+            if b == "str" and node.args and getattr(node.args[0], "sem_type", None) == "str":
                 return None
             return b
         if b in STD_FRESH and node.name != b:
@@ -77,7 +77,7 @@ def analyze(path):
     an = SemanticAnalyzer(code)
     errs, _w = an.analyze_program(prog)
     if errs:
-        raise SystemExit("أخطاء: " + str(errs[0])[:200])
+        raise SystemExit("akhtaa: " + str(errs[0])[:200])
     nodes = prog.main.nodes
     fns = [Fn("<المستوى الأعلى>", [n for n in nodes if not isinstance(n, FuncDefNode)], [])]
     def collect_fns(ns):
@@ -97,7 +97,7 @@ def analyze(path):
         for f in fns[1:]:
             rets, assigns, stored = [], {}, set()
             def walk(n):
-                if isinstance(n, FuncCallNode) and n.name in RETAIN_INTO | {"جديد"}:
+                if isinstance(n, FuncCallNode) and n.name in RETAIN_INTO | {"new"}:
                     stored.update(a.name for a in n.args if isinstance(a, VarNode))
                 if isinstance(n, (IndexAssignNode, SetFieldNode)) and isinstance(n.value_expr, VarNode):
                     stored.add(n.value_expr.name)
@@ -157,7 +157,7 @@ def analyze_fn(f, user_heap, globals_used):
             return
         kind = fresh(node, user_heap)
         fused = (isinstance(parent, BinaryOpNode) and parent.op == "+" and getattr(parent, "sem_type", None) == "str"
-                 and (kind == "+" or kind == "نص"))
+                 and (kind == "+" or kind == "str"))
         if kind is not None and fused:
             kind = None                     # جزء من سلسلة '+': يُكتب في نص الناتج نفسه بلا حجز (مقيس)
         if kind == "+" and isinstance(parent, AssignNode) and slot is parent.value_expr and any(
@@ -175,9 +175,9 @@ def analyze_fn(f, user_heap, globals_used):
                 sites.append({"line": node.line, "kind": kind, "ctx": ctx, "layer": "ب0" if today else layer, "why": why, "loop": loop})
         if isinstance(node, VarNode):
             use(node, parent, slot)
-        if isinstance(node, FuncCallNode) and node.name == "حرر" and node.args and isinstance(node.args[0], VarNode):
+        if isinstance(node, FuncCallNode) and node.name == "free" and node.args and isinstance(node.args[0], VarNode):
             freed.add(node.args[0].name)
-        if isinstance(node, FuncCallNode) and node.name == "حرر" and node.args and isinstance(node.args[0], GetFieldNode):
+        if isinstance(node, FuncCallNode) and node.name == "free" and node.args and isinstance(node.args[0], GetFieldNode):
             pass
         inner_loop = loop or isinstance(node, (ForInNode, WhileNode))
         for k in kids(node):
@@ -190,38 +190,38 @@ def analyze_fn(f, user_heap, globals_used):
         if isinstance(parent, ReturnNode):
             return "إرجاع", "د", "يهرب إلى المستدعي"
         if isinstance(parent, BinaryOpNode) and (parent.op in CMP or (parent.op == "+" and getattr(parent, "sem_type", None) == "str")):
-            return "مؤقت", "ب", "وسيط " + parent.op
+            return "monotonic", "ب", "وسيط " + parent.op
         if isinstance(parent, FuncCallNode):
             b = base(parent.name)
             if parent.name in NONRETAIN:
-                return "مؤقت", "ب", "وسيط " + parent.name
+                return "monotonic", "ب", "وسيط " + parent.name
             if b in VIEWS:
-                return "مؤقت", "د", "عرض عليه: " + b
+                return "monotonic", "د", "width alyh: " + b
             if parent.name in RETAIN_INTO:
                 if parent.args and slot is parent.args[0]:
-                    return "مؤقت", "ب", "حاوية تكبر"
+                    return "monotonic", "ب", "حاوية تكبر"
                 return "يُخزَّن", "د", parent.name
             if getattr(parent, "sem_extern", False):
-                return "خارجي", "د", "خارجي"
+                return "extern", "د", "extern"
             return "يُمرَّر", "د", "دالة " + parent.name
         if isinstance(parent, IndexAssignNode):
             if slot is parent.index_expr:
-                return "مؤقت", "ب", "مفتاح يُنسخ"
+                return "monotonic", "ب", "مفتاح يُنسخ"
             return "يُخزَّن", "د", "عنصر"
         if isinstance(parent, AugAssignNode) and slot is parent.value_expr:
-            return "مؤقت", "ب", "+= ينسخ"
+            return "monotonic", "ب", "+= ينسخ"
         if isinstance(parent, (SetFieldNode, StructInitNode, ListNode, DictNode)):
             return "يُخزَّن", "د", type(parent).__name__
         if isinstance(parent, IndexNode):
-            return "مؤقت", "ب", "فهرسة"
+            return "monotonic", "ب", "فهرسة"
         if isinstance(parent, IfNode) or isinstance(parent, WhileNode):
-            return "مؤقت", "ب", "شرط"
+            return "monotonic", "ب", "شرط"
         if isinstance(parent, ForInNode) and slot is parent.iterable_expr:
-            return "مؤقت", "ب", "ما يُكرَّر عليه"
+            return "monotonic", "ب", "ما يُكرَّر عليه"
         if isinstance(parent, (SwitchNode, CaseNode)):
-            return "مؤقت", "ب", "قيمة حالات"
+            return "monotonic", "ب", "value match"
         if isinstance(parent, StructFieldNode):
-            return "افتراضي حقل", "د", "يُحجز مع كل إنشاء"
+            return "افتراضي حقل", "د", "yhjz with all inshaa"
         return "آخر", "د", type(parent).__name__
     def use(v, parent, slot):
         n = v.name
@@ -229,25 +229,25 @@ def analyze_fn(f, user_heap, globals_used):
         if isinstance(parent, ReturnNode):
             why = "يُرجَع"
         elif isinstance(parent, AssignNode) and slot is parent.value_expr:
-            why = "اسم آخر: " + parent.var_name
+            why = "name aakhr: " + parent.var_name
         elif isinstance(parent, FuncCallNode):
             b = base(parent.name)
-            if parent.name in NONRETAIN or parent.name == "حرر":
+            if parent.name in NONRETAIN or parent.name == "free":
                 return
             if b in VIEWS:
-                why = "عرض: " + b
+                why = "width: " + b
             elif parent.name in RETAIN_INTO:
                 if parent.args and slot is parent.args[0]:
                     return                     # الحاوية نفسها: تكبر ولا تهرب
-                why = "يُخزَّن: " + parent.name
+                why = "ykhzn: " + parent.name
             elif getattr(parent, "sem_extern", False):
-                why = "خارجي"
+                why = "extern"
             else:
                 why = "يُمرَّر إلى " + parent.name
         elif isinstance(parent, IndexAssignNode) and slot is parent.value_expr:
             why = "يُخزَّن عنصراً"
         elif isinstance(parent, (SetFieldNode, StructInitNode, ListNode, DictNode)):
-            why = "يُخزَّن في " + type(parent).__name__
+            why = "ykhzn in " + type(parent).__name__
         elif isinstance(parent, DeferNode):
             return
         if why:
@@ -267,11 +267,11 @@ def analyze_fn(f, user_heap, globals_used):
     for name, lst in assigned.items():
         for node, kind, loop in lst:
             if name in freed:
-                layer, why = "د", "يحرره المبرمج (حرر/خاتمه)"
+                layer, why = "د", "yhrrh almbrmj (free/closure)"
             elif name in f.params:
                 layer, why = "د", "معامل يُعاد إسناده"
             elif name in globals_used:
-                layer, why = "د", "متغير عام تراه دالة"
+                layer, why = "د", "variable global trah fn"
             elif name in escapes:
                 layer, why = "د", escapes[name]
             else:

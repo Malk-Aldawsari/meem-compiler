@@ -55,7 +55,7 @@ def section(title):
 
 def show_asm(mod, name):
     ins = asm_of(mod, name)
-    print(f"  {name}: {len(ins)} تعليمة: " + " ; ".join(ins[:14]) + (" ..." if len(ins) > 14 else ""))
+    print(f"  {name}: {len(ins)} talyma: " + " ; ".join(ins[:14]) + (" ..." if len(ins) > 14 else ""))
 
 
 # ---------------------------------------------------------------- 1. عدد128 وطبيعي128
@@ -104,18 +104,18 @@ declare {i128, i1} @llvm.sadd.with.overflow.i128(i128, i128)
     show_asm(mod, "div128")
     show_asm(mod, "add_overflows")
     calls = [ln for ln in asm_of(mod, "div128") if "call" in ln]
-    print(f"  القسمة تستدعي: {calls or 'لا شيء (مضمَّنة)'}")
+    print(f"  div tstday: {calls or 'لا شيء (مضمَّنة)'}")
     try:
         eng = jit(mod)
     except Exception as e:                       # noqa: BLE001
-        print(f"  JIT: تعذّر الربط: {e}")
+        print(f"  JIT: tadhr alrbt: {e}")
         return
     out = (ctypes.c_uint64 * 2)()
     mul = ctypes.CFUNCTYPE(None, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_void_p)(eng.get_function_address("mul128"))
     mul(2**64 - 1, 2**64 - 1, ctypes.addressof(out))
-    print(f"  (2^64-1)^2: عال {out[1]} دان {out[0]}  (المتوقع {((2**64 - 1) ** 2) >> 64} و{((2**64 - 1) ** 2) & (2**64 - 1)})")
+    print(f"  (2^64-1)^2: عال {out[1]} دان {out[0]}  (المتوقع {((2**64 - 1) ** 2) >> 64} and{((2**64 - 1) ** 2) & (2**64 - 1)})")
     found = llvm.address_of_symbol("__udivti3")
-    print(f"  __udivti3 في عملية JIT قبل التحميل: {'موجود' if found else 'غير موجود'}")
+    print(f"  __udivti3 in op JIT before althmyl: {'AlreadyExists' if found else 'not AlreadyExists'}")
     if not found:
         # بلا الرمز تقفز القسمة إلى العنوان 0 (سقوط SIGSEGV في التشغيل الأول لهذا السكربت)؛ يُحمَّل من libgcc_s
         try:
@@ -123,7 +123,7 @@ declare {i128, i1} @llvm.sadd.with.overflow.i128(i128, i128)
             llvm.add_symbol("__udivti3", ctypes.cast(gcc.__udivti3, ctypes.c_void_p).value)
             print("  حُمّل __udivti3 من libgcc_s.so.1، وأُعيدت الترجمة")
         except OSError as e:
-            print(f"  تعذّر تحميل libgcc_s: {e}؛ لا تُشغَّل القسمة")
+            print(f"  tadhr thmyl libgcc_s: {e}؛ لا تُشغَّل القسمة")
             return
         mod = compile_ir(ir)
         eng = jit(mod)
@@ -132,7 +132,7 @@ declare {i128, i1} @llvm.sadd.with.overflow.i128(i128, i128)
     print(f"  (2^64 * 10 + 5) / 3 = {div(10, 5, 3)}  (المتوقع {(10 * 2**64 + 5) // 3 % 2**64})")
     ovf = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64)(
         eng.get_function_address("add_overflows"))
-    print(f"  تجاوز i128 (MAX + 1): {ovf(2**63 - 1, 2**64 - 1, 0, 1)}، و(1 + 1): {ovf(0, 1, 0, 1)}")
+    print(f"  skip i128 (MAX + 1): {ovf(2**63 - 1, 2**64 - 1, 0, 1)}, and(1 + 1): {ovf(0, 1, 0, 1)}")
 
 
 # ---------------------------------------------------------------- 2. الصف والإرجاع المتعدد
@@ -245,7 +245,7 @@ bad:
     c_side = BF(5, 17)
     raw = ctypes.cast(ctypes.pointer(c_side), ctypes.POINTER(ctypes.c_uint8))[0]
     mine = st(5, 17)
-    print(f"  تخطيط C (ctypes) للقيمة kind=5 len=17: {raw}، وIR المقترح: {mine}، ويقرأ len={gt(raw)}"
+    print(f"  tkhtyt C (ctypes) llqyma kind=5 len=17: {raw}, wIR almqtrh: {mine}، ويقرأ len={gt(raw)}"
           f"  ({'يطابق' if raw == mine else 'لا يطابق'} ABI لينكس x86-64)")
 
 
@@ -281,7 +281,7 @@ other:
     show_asm(mod, "area")
     td = TM.target_data
     val = llvm.parse_assembly(ir).get_struct_type("Val")
-    print(f"  حجم الموسوم {{i32, [8 x i8]}}: {td.get_abi_size(val)} بايت (الوسم 4 + حشو 4 + الحمولة 8)")
+    print(f"  حجم الموسوم {{i32, [8 x i8]}}: {td.get_abi_size(val)} byte (tag 4 + hshw 4 + alhmwla 8)")
     eng = jit(mod)
     bits = ctypes.CFUNCTYPE(ctypes.c_uint64, ctypes.c_double)(eng.get_function_address("bits_of"))
     print(f"  bits_of(1.0) = {bits(1.0)} (المتوقع 4607182418800017408، وهو ما أعطاه بديل ميم ب05)")
@@ -311,7 +311,7 @@ fail:
     eng = jit(mod)
     oc = ctypes.CFUNCTYPE(ctypes.c_int32)(eng.get_function_address("open_close"))
     print(f"  open_close() = {oc()} (0: فُتح وأُغلق)")
-    print("  في LLVM 22 المؤشرات كلها «ptr» بلا نوع: المؤشر المبهم المسمّى فحص في المجمّع وحده، ولا أثر في IR ولا في الشيفرة")
+    print("  in LLVM 22 ptrs klha «ptr» no kind: ptr opaque almsma check in almjma whdh, wla athr in IR wla in alshyfra")
 
 
 # ---------------------------------------------------------------- 6. قيم أعضاء التعداد
@@ -371,7 +371,7 @@ define {double} @speed_wrapped({double} %m, {double} %s) {
 """
     mod = compile_ir(ir)
     raw, wrapped = asm_of(mod, "speed_raw"), asm_of(mod, "speed_wrapped")
-    print(f"  speed_raw: {raw}\n  speed_wrapped: {wrapped}\n  متطابقتان: {raw == wrapped}")
+    print(f"  speed_raw: {raw}\n  speed_wrapped: {wrapped}\n  mttabqtan: {raw == wrapped}")
 
 
 # ---------------------------------------------------------------- 8. هيكل C بالقيمة (ABI)
@@ -398,7 +398,7 @@ define i32 @rem_via_naive(i32 %a, i32 %b) {
     eng = jit(mod)
     abi = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_int32, ctypes.c_int32)(eng.get_function_address("rem_via_abi"))
     naive = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_int32, ctypes.c_int32)(eng.get_function_address("rem_via_naive"))
-    print(f"  باقي 17/5 بتوقيع ABI (i64 مجمَّع): {abi(17, 5)}، وبالتوقيع الساذج {{i32, i32}}: {naive(17, 5)}  (المتوقع 2)")
+    print(f"  rest 17/5 btwqya ABI (i64 mjma): {abi(17, 5)}، وبالتوقيع الساذج {{i32, i32}}: {naive(17, 5)}  (المتوقع 2)")
     print("  (الساذج يقرأ الباقي من EDX، وC تضعه في النصف الأعلى من RAX: الهيكل بالقيمة يحتاج خفض ABI يكتبه المجمّع)")
 
 
@@ -462,5 +462,5 @@ if __name__ == "__main__":
         try:
             exp()
         except Exception as e:                       # noqa: BLE001
-            print(f"  فشلت التجربة: {type(e).__name__}: {e}")
+            print(f"  fshlt altjrba: {type(e).__name__}: {e}")
     sys.stdout.flush()

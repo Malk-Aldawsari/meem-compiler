@@ -2,64 +2,64 @@
 import subprocess, re, os, sys, json
 HERE = os.path.dirname(os.path.abspath(__file__))
 LANG = "/home/geef/Desktop/lang"
-SETUP = '''استورد مسارات
-استورد نظام
-استورد رياضيات
-اساس = "ا" + نص(1)
-ق0 = [1, 2, 3]
-د0 = {"ا": 1}
-كلمات0 = تقسيم("ا ب ج", " ")
-هيكل نقطة:
-    س عدد64
-    اسم نص
+SETUP = '''import path
+import os
+import math
+base = "ا" + str(1)
+q0 = [1, 2, 3]
+d0 = {"ا": 1}
+words0 = split("ا ب ج", " ")
+struct point:
+    x i64
+    name str
 '''
 # (الاسم، السطر الذي يتكرر، ما بعده لتحريره أو None)
 CASES = [
- ("+ نصان", 'ر = اساس + "ب"', "حرر(ر)"),
- ("+ ثلاثة (مؤقت وسيط)", 'ر = اساس + "ب" + اساس', "حرر(ر)"),
- ("+= إلحاق", 'ر = اساس\n    ر += "ب"', "حرر(ر)"),
- ("نص(عدد)", "ر = نص(ع)", "حرر(ر)"),
- ("نص(كسر)", "ر = نص(2.5)", "حرر(ر)"),
- ("نص(نص)", "ر = نص(اساس)", None),
- ("حرفي", 'ر = "ثابت"', None),
- ("جزء", "ر = جزء(اساس, 0, 1)", None),
- ("قص", "ر = قص(اساس, 0, 1)", "حرر(ر)"),
- ("قص_الفراغات", 'ر = قص_الفراغات(" ا ")', None),
- ("حروف_كبيرة", 'ر = حروف_كبيرة("abc")', "حرر(ر)"),
- ("استبدال", 'ر = استبدال(اساس, "ا", "ب")', "حرر(ر)"),
- ("تقسيم", 'ر = تقسيم("ا ب ج", " ")', "حرر(ر)"),
- ("دمج", 'ر = دمج(كلمات0, "-")', "حرر(ر)"),
- ("دمج_نصوص", 'ر = دمج_نصوص("ا", ع, "ب")', "حرر(ر)"),
- ("رسالة في اطبع", 'اطبع("ع=" + نص(ع))', None),
- ("قائمة حرفية", "ر = [1, 2, 3]", "حرر(ر)"),
- ("قائمة فارغة", "ر قائمة[عدد64] = []", "حرر(ر)"),
- ("قائمة قوائم", "ر = [[1], [2]]", "حرر(ر)"),
- ("قاموس حرفي", 'ر = {"ا": 1}', "حرر(ر)"),
- ("قاموس مفتاح مبني", 'ر = {"ا" + نص(ع): 1}', "حرر(ر)"),
- ("نسخ قائمة", "ر = نسخ(ق0)", "حرر(ر)"),
- ("مفاتيح", "ر = مفاتيح(د0)", "حرر(ر)"),
- ("اضف لقائمة تنمو", "اضف(ق0, ع)", None),
- ("اسناد قاموس مفتاح جديد", 'د0[نص(ع)] = ع', None),
- ("هيكل بنص مبني", 'ر = نقطة(ع, "ن" + نص(ع))', "حرر(ر.اسم)"),
- ("هيكل بحرفي", 'ر = نقطة(ع, "ن")', None),
- ("جديد", "ر = جديد(ع)", "حرر(ر)"),
- ("احجز", "ر = احجز(عدد64, 4)", "حرر(ر)"),
- ("مقارنة نصوص", 'ر = اساس == "ا1"', None),
- ("يحوي", 'ر = يحوي(اساس, "ا")', None),
- ("بحث", 'ر = بحث(اساس, "1")', None),
- ("حلل", 'ر = حلل("12", عدد64) والا 0', None),
- ("لكل على نص", "لكل ح في اساس:\n        ر = ح", None),
- ("فهرسة نص", "ر = اساس[0]", None),
- ("مسارات.ضم", 'ر = مسارات.ضم("ا", "ب")', "حرر(ر)"),
- ("مسارات.الامتداد", 'ر = مسارات.الامتداد("ا.م") والا ""', None),
- ("رياضيات.نسق", "ر = رياضيات.نسق(2.5, 2)", "حرر(ر)"),
- ("نظام.بيئة", 'ر = نظام.بيئة("HOME") والا ""', None),
- ("نظام.وسائط", "ر = نظام.وسائط()", None),
- ("اقرأ عند النهاية", 'ر = اقرأ() والا ""', None),
- ("استدعاء دالة ترجع نصاً", "ر = تحية(ع)", "حرر(ر)"),
+ ("+ نصان", 'r = base + "ب"', "free(r)"),
+ ("+ thlatha (monotonic arg)", 'r = base + "ب" + base', "free(r)"),
+ ("+= إلحاق", 'r = base\n    r += "ب"', "free(r)"),
+ ("str(count)", "r = str(z)", "free(r)"),
+ ("str(float)", "r = str(2.5)", "free(r)"),
+ ("str(str)", "r = str(base)", None),
+ ("حرفي", 'r = "ثابت"', None),
+ ("sub", "r = sub(base, 0, 1)", None),
+ ("substr", "r = substr(base, 0, 1)", "free(r)"),
+ ("trim", 'r = trim(" ا ")', None),
+ ("upper", 'r = upper("abc")', "free(r)"),
+ ("replace", 'r = replace(base, "ا", "ب")', "free(r)"),
+ ("split", 'r = split("ا ب ج", " ")', "free(r)"),
+ ("join", 'r = join(words0, "-")', "free(r)"),
+ ("concat", 'r = concat("ا", z, "ب")', "free(r)"),
+ ("message in print", 'print("ع=" + str(z))', None),
+ ("list literal", "r = [1, 2, 3]", "free(r)"),
+ ("list empty", "r list[i64] = []", "free(r)"),
+ ("list lists", "r = [[1], [2]]", "free(r)"),
+ ("map hrfy", 'r = {"ا": 1}', "free(r)"),
+ ("map key mbny", 'r = {"ا" + str(z): 1}', "free(r)"),
+ ("copy list", "r = copy(q0)", "free(r)"),
+ ("keys", "r = keys(d0)", "free(r)"),
+ ("append lqayma tnmw", "append(q0, z)", None),
+ ("assign map key new", 'd0[str(z)] = z', None),
+ ("struct bns mbny", 'r = point(z, "ن" + str(z))', "free(r.name)"),
+ ("struct bhrfy", 'r = point(z, "ن")', None),
+ ("new", "r = new(z)", "free(r)"),
+ ("alloc", "r = alloc(i64, 4)", "free(r)"),
+ ("مقارنة نصوص", 'r = base == "ا1"', None),
+ ("contains", 'r = contains(base, "ا")', None),
+ ("find", 'r = find(base, "1")', None),
+ ("parse", 'r = parse("12", i64) iferr 0', None),
+ ("for by str", 'for hh in base:\n        r = hh', None),
+ ("indexing str", "r = base[0]", None),
+ ("path.join", 'r = path.join("ا", "ب")', "free(r)"),
+ ("path.extension", 'r = path.extension("a.meem") iferr ""', None),
+ ("math.format_float", "r = math.format_float(2.5, 2)", "free(r)"),
+ ("os.env", 'r = os.env("HOME") iferr ""', None),
+ ("os.args", "r = os.args()", None),
+ ("read_line at end", 'r = read_line() iferr ""', None),
+ ("استدعاء دالة ترجع نصاً", "r = greeting(z)", "free(r)"),
  ("نتيجة غير مستعملة", 'اساس + "ب"', None),
 ]
-PRE_FN = 'داله تحية(ن عدد64) نص:\n    ارجع "اهلا " + نص(ن)\n'
+PRE_FN = 'func greeting(n i64) str:\n    return "اهلا " + str(n)\n'
 
 def report(text):
     blocks = {}
@@ -71,21 +71,21 @@ def report(text):
 
 def run(case):
     name, stmt, free = case
-    body = SETUP + PRE_FN + "لكل ع في مدى(1000):\n    " + stmt + "\n"
-    line_no = body.count("\n", 0, body.index("لكل ع في مدى(1000):")) + 2
+    body = SETUP + PRE_FN + 'for z in range(1000):\n    ' + stmt + "\n"
+    line_no = body.count("\n", 0, body.index("for z in range(1000):")) + 2
     last_line = line_no + stmt.count("\n")
     out = {}
     for label, extra in (("بلا", ""), ("بحرر", ("    " + free + "\n") if free else None)):
         if extra is None:
             continue
         src = body + extra
-        path = os.path.join(HERE, "inv.م")
+        path = os.path.join(HERE, "inv.meem")
         open(path, "w", encoding="utf-8").write(src)
         p = subprocess.run([LANG + "/.env/bin/python", "-m", "my_compiler", path, "--debug-mem"], cwd=LANG,
                            capture_output=True, input=b"", timeout=120)
         err = p.stderr.decode()
         if p.returncode != 0:
-            out[label] = "خطأ: " + err.strip().splitlines()[0][:100] if err.strip() else f"رمز {p.returncode}"
+            out[label] = "error: " + err.strip().splitlines()[0][:100] if err.strip() else f"char {p.returncode}"
             continue
         r = report(err)
         hits = [(l, v) for l, v in r.items() if line_no <= l <= last_line]

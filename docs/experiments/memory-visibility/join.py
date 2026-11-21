@@ -8,7 +8,7 @@ for p in progs:
         if len(parts) > 1 and parts[0].isdigit():
             layers[int(parts[0])].add(parts[1].rstrip("*").replace("ب0","ب"))
     dm = open(f"{S}/dm_{p}.txt", encoding="utf-8").read()
-    total = re.search(r"الافتراضي: (\d+)", dm); total = int(total.group(1)) if total else 0
+    total = re.search('default: (\\d+)', dm); total = int(total.group(1)) if total else 0
     acc = collections.Counter()
     for m in re.finditer(r"سطر (\d+): (?:(\d+) كتل[ةا]?|(كتلة واحدة)|(كتلتان))", dm):
         n = int(m.group(2)) if m.group(2) else (1 if m.group(3) else 2)

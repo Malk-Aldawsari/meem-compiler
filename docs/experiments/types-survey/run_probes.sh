@@ -11,8 +11,8 @@ ulimit -S -v 2500000
 cd "$LANG_ROOT"
 {
   echo "# $(cd my_compiler && git rev-parse --short HEAD)  $($PY -m my_compiler.main --version)"
-  for f in "$HERE"/probes/*.م; do
-    echo "=== $(basename "$f" .م)"
+  for f in "$HERE"/probes/*.meem; do
+    echo "=== $(basename "$f" .meem)"
     out=$(timeout 60 $PY -m my_compiler.main "$f" 2>&1); rc=$?
     printf '%s\n' "$out" | sed "s#$HERE/probes/##g" | grep -v '^\s*$' | head -14
     echo "--- exit: $rc"

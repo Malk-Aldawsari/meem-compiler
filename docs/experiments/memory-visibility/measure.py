@@ -18,10 +18,10 @@ def run(path, rounds, flags):
         walls.append(time.perf_counter() - t); rss.append(ru.ru_maxrss / 1024)
     out = subprocess.run([PY, "-m", "my_compiler", path] + flags, cwd=LANG, capture_output=True).stdout.decode()
     dm = subprocess.run([PY, "-m", "my_compiler", path, "--debug-mem"], cwd=LANG, capture_output=True).stderr.decode()
-    m = re.search(r"الافتراضي: (\d+) \((\d+) بايت\)", dm)
+    m = re.search('default: (\\d+) \\((\\d+) byte\\)', dm)
     return statistics.median(walls), statistics.stdev(walls) if len(walls) > 1 else 0, max(rss), out.strip().replace("\n", " "), (m.group(1), m.group(2)) if m else ("0", "0")
 if __name__ == "__main__":
     rounds = int(sys.argv[1]); os.chdir(LANG)
     for path in sys.argv[2:]:
         w, sd, r, out, dm = run(path, rounds, ["--release"])
-        print(f"{os.path.basename(path):12} زمن {w:6.3f} ±{sd:.3f} ث  ذروة {r:7.1f} م.ب  كتل باقية {dm[0]:>8} ({int(dm[1])/1e6:.1f} م.ب)  ناتج: {out}", flush=True)
+        print(f"{os.path.basename(path):12} زمن {w:6.3f} ±{sd:.3f} ث  ذروة {r:7.1f} م.ب  كتل باقية {dm[0]:>8} ({int(dm[1])/1e6:.1f} m.b)  result: {out}", flush=True)

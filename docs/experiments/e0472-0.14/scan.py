@@ -16,8 +16,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 LANG = os.path.dirname(ROOT)
 PY = sys.executable
 
-files = sorted(glob.glob(os.path.join(ROOT, "tests", "programs", "**", "*.م"), recursive=True))
-files += sorted(glob.glob(os.path.join(ROOT, "examples", "**", "*.م"), recursive=True))
+files = sorted(glob.glob(os.path.join(ROOT, "tests", "programs", "**", "*.meem"), recursive=True))
+files += sorted(glob.glob(os.path.join(ROOT, "examples", "**", "*.meem"), recursive=True))
 found, checked, failed = [], 0, []
 for path in files:
     proc = subprocess.run([PY, "-m", "my_compiler.main", path, "--check", "--json"], capture_output=True, cwd=LANG,
