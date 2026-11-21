@@ -247,7 +247,7 @@ meem --check --json file.meem --overlay path=content_file   # ملف مستور�
 
 | `role` | الكلمة | سياقية؟ |
 |---|---|---|
-| `if`، `else`، `else_if` | `if`، `غير ذلك`، `غير ذلك اذا` | |
+| `if`، `else`، `else_if` | `if`، `else`، `elif` | |
 | `switch`، `case`، `default_case` | `match`، `case`، `_` | |
 | `while`، `for`، `for_in` | `while`، `for`، `in` | |
 | `break`، `continue`، `return` | `stop`، `skip`، `return` | |
