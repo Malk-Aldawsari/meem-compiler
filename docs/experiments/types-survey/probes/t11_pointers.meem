@@ -1,0 +1,9 @@
+m pointer[i64] = new(41)
+danger:
+    n = alloc_raw(i32, 2)
+    n[0] = 7
+    print(deref(m) + 1, " ", n[0])
+    free(n)
+free(m)
+f pointer[i64] = nil
+print(f == nil, " ", size_of(pointer[i64]))

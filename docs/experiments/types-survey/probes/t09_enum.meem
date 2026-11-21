@@ -1,0 +1,14 @@
+enum color:
+    red
+    green
+    blue
+l = color.green
+print(l, " ", i64(l), " ", size_of(color))
+match l:
+    case color.red:
+        print("أحمر")
+    case color.green or color.blue:
+        print("غيره")
+for z in color:
+    print(z)
+print(color(2) iferr color.red)

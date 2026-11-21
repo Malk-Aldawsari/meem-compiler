@@ -1,0 +1,3 @@
+cstruct flag:
+    a u8 : 3
+    b u8 : 5

@@ -1,0 +1,8 @@
+func section(a i64, b i64, rest pointer[i64]) i64:
+    danger:
+        rest[0] = a % b
+    return a / b
+b = new(0)
+e = section(7, 2, b)
+print(e, " ", deref(b))
+free(b)

@@ -1,6 +1,6 @@
 # خرج الفحص `meem --check --json`
 
-`meem --check --json ملف.م` يطبع سطر JSON واحداً ولا ينفّذ البرنامج؛ رمز الخروج 0 بلا أخطاء و2 معها. مخططه (JSON Schema)
+`meem --check --json file.meem` يطبع سطر JSON واحداً ولا ينفّذ البرنامج؛ رمز الخروج 0 بلا أخطاء و2 معها. مخططه (JSON Schema)
 في [check-json.schema.json](check-json.schema.json)، **ويتحقق منه `tests/test_docs.py` على خرج المجمّع الفعلي** لبرامج
 فيها أخطاء وتحذيرات واستيراد ومنطقة خطرة. معاني الحقول وقواعدها (قيمة `file`، و`related`، والتحذيرات الاستشارية)
 في [../../tools-contract.md](../../tools-contract.md)، وهو العقد: رقمه `contract` لا يتغير معناه دون رفعه.

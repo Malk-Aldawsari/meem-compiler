@@ -1,0 +1,7 @@
+extern func length_c(n str) u64 as "strlen"
+extern func env_c(n str) str? as "getenv"
+extern func nskh_c(n str) owned_str as "strdup"
+extern func number(n c_str) i32 as "atoi"
+e = c_str("42")
+print(length_c("ميم"), " ", env_c("لا_يوجد_هذا_المتغير"), " ", nskh_c("نسخة"), " ", number(e))
+free(e)

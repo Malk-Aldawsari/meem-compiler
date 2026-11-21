@@ -1,0 +1,5 @@
+enum slahya:
+    read
+    write
+y = slahya.read | slahya.write
+print(y)

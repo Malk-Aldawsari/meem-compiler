@@ -1,0 +1,10 @@
+# ما ستفعله (ج) الساذجة: تحرير قيمة ن السابقة عند استبدالها، والحلقة تمرّ على حروفها
+func ytghyr_during_pass() str:
+    n = "ابجد" + str(1)
+    add = ""
+    for hh in n:
+        free(n)
+        n = "بديل" + str(2)
+        add = add + str(hh) + "/"
+    return add + n
+print(ytghyr_during_pass())

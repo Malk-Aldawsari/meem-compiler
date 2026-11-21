@@ -1,0 +1,7 @@
+struct mtr:
+    q f64
+struct second:
+    q f64
+func sraa(m mtr, th second) f64:
+    return m.q / th.q
+print(sraa(second(9.58), mtr(100.0)))

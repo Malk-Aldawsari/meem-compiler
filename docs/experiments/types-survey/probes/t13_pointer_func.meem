@@ -1,0 +1,6 @@
+func double(x i64) i64:
+    return x * 2
+func tbq(f func(i64) i64, x i64) i64:
+    return f(x)
+f func(i64) i64 = double
+print(tbq(f, 5), " ", f(1))

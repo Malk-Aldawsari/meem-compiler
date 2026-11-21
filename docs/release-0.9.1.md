@@ -58,7 +58,7 @@ find meem-0.9.1-linux-x86_64 -type f -print0 | LC_ALL=C sort -z | xargs -0 sha25
   غيرها، ولا في 1.0 (قرار المالك).
 - لا بايثون ولا llvmlite ولا مجمّع C ولا رابط: `meem build` يحمل سلسلته (mold وmusl)، والملف المبني ساكن لا يطلب شيئاً.
 - مساحة: 45 م.ب للأرشيف و195 م.ب مفكوكاً.
-- الاستعمال: `tar -xJf meem-0.9.1-linux-x86_64.tar.xz`، ثم `meem-0.9.1-linux-x86_64/meem برنامج.م`. يُنقل المجلد كما هو، ولا
+- الاستعمال: `tar -xJf meem-0.9.1-linux-x86_64.tar.xz`، ثم `meem-0.9.1-linux-x86_64/meem program.meem`. يُنقل المجلد كما هو، ولا
   يُكتب فيه شيء عند التشغيل.
 
 ## ما اختُبر
@@ -68,7 +68,7 @@ find meem-0.9.1-linux-x86_64 -type f -print0 | LC_ALL=C sort -z | xargs -0 sha25
 
 1. `sha256sum -c SHA256SUMS` يطابق (للأرشيفات الأربعة).
 2. تجزئة الشجرة المفكوكة تطابق شجرة البناء ملفاً ملفاً، و`meem --version` يطبع `meem 0.9.1+85cd0a7`.
-3. فحص القبول `scripts/test-bundle.py <المفكوك> --readonly --image=docker.io/library/debian:12-slim --image=docker.io/library/ubuntu:22.04`: **54 فحصاً نجحت** (الـ52 التي في 0.9.0 وفحصا رخصة ميم)، **ولا إخفاق ولا تجاوز**:
+3. فحص القبول `scripts/test-bundle.py <almfkwk> --readonly --image=docker.io/library/debian:12-slim --image=docker.io/library/ubuntu:22.04`: **54 فحصاً نجحت** (الـ52 التي في 0.9.0 وفحصا رخصة ميم)، **ولا إخفاق ولا تجاوز**:
    - على الجهاز ببيئة فارغة وفي حاوية bwrap ليس فيها إلا مكتبة C: الفحص الذاتي، و283 برنامجاً مرجعياً تشغيلاً.
    - الخيارات وأوامر الأدوات.
    - `meem build` لكل البرامج المرجعية (277).

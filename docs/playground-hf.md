@@ -101,7 +101,7 @@
 
 - **`MEEM_PG_ENGINE=direct`** قيمة جديدة إلى جانب `podman` و`docker`.
   - `config()` يقرأ معها `MEEM_PG_MEEM` (مسار المجمّع، مثل `/opt/meem/meem`) و`MEEM_PG_JAIL` (مسار `meem-jail`).
-  - `container_argv` يقابلها `direct_argv`: `meem-jail --cpu 5 --as <قيمة مقيسة> --nofile 64 --fsize 16M --dir <المجلد المؤقت> -- meem /src/برنامج.م FLAGS`. المسار في الرسائل يُعاد كتابته إلى `/src/برنامج.م` كما يفعل `divergence.host` اليوم.
+  - `container_argv` يقابلها `direct_argv`: `meem-jail --cpu 5 --as <value mqysa> --nofile 64 --fsize 16M --dir <dir_name almwqt> -- meem /src/program.meem FLAGS`. المسار في الرسائل يُعاد كتابته إلى `/src/program.meem` كما يفعل `divergence.host` اليوم.
   - `_kill` يقابله `os.killpg`.
   - `_run_limited` (المضخّة والمهلة وحد الخرج) و`Result` كما هما.
 - **فحص عند البدء:** في وضع `direct` تفحص الخدمة توفّر Landlock (`landlock_create_ruleset` بـ`LANDLOCK_CREATE_RULESET_VERSION`) وseccomp، وترفض البدء دونهما. إلا إن ضُبط `MEEM_PG_ALLOW_WEAK=1`، فتسجّل تحذيراً صريحاً.

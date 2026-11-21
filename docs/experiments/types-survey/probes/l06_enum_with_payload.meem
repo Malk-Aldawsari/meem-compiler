@@ -1,0 +1,4 @@
+enum shape:
+    circle(nq f64)
+    point_fqt
+print(shape.point_fqt)

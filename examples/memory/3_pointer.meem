@@ -1,0 +1,17 @@
+# المؤشر اليدوي: «جديد» يحجز خانة على الكومة، و«حرر» يعيدها. ما حجزته بيدك تحرره بيدك.
+# شغّله:  meem 3_pointer.meem --debug-mem   (لا يطبع الكاشف شيئاً: كل خانة حُرّرت)
+struct node:
+    value i64
+    taly pointer[node]
+
+head pointer[node] = nil
+for z in range(1, 4):
+    head = new(node(z, head))        # ثلاث خانات، كل واحدة تشير إلى ما قبلها
+
+total = 0
+while head != nil:
+    total += head.value
+    taly = head.taly                  # نحفظ التالي قبل تحرير الخانة
+    free(head)                         # الخانة تعود، و«راس» يصير لاشيء
+    head = taly
+print(total)

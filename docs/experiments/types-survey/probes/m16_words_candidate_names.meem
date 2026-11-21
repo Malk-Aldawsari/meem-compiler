@@ -1,0 +1,5 @@
+kind = 3
+row = 4
+union = 5
+vector = 6
+print(kind + row + union + vector)

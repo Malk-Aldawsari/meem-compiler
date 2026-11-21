@@ -1,6 +1,6 @@
 # my_compiler/tests/test_examples.py
 """
-أمثلة examples/ (مادة دروس الموقع): كل برنامج «اسم.م» يُشغَّل بـ --debug-mem مع تقرير القيم المُدارة، ويُقارن ما
+أمثلة examples/ (مادة دروس الموقع): كل برنامج «اسم.meem» يُشغَّل بـ --debug-mem مع تقرير القيم المُدارة، ويُقارن ما
 صدر عنه (stdout، ثم stderr وفيه تقرير الكاشف، ثم رمز الخروج) بالملف المجاور «اسم.out».
 
 تحديث الملفات بعد تغيير مقصود:  UPDATE_GOLDEN=1 python -m unittest my_compiler.tests.test_examples
@@ -53,7 +53,7 @@ def _make_test(path, folder):
 
 for _root, _dirs, _files in os.walk(EXAMPLES_DIR):
     for _name in sorted(_files):
-        if _name.endswith(".م"):
+        if _name.endswith(".meem"):
             _folder = os.path.relpath(_root, EXAMPLES_DIR).split(os.sep)[0]
             setattr(ExampleTests, f"test_{_folder}__{os.path.splitext(_name)[0]}",
                     _make_test(os.path.join(_root, _name), _folder))

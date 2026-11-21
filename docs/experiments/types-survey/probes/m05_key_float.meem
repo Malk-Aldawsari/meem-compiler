@@ -1,0 +1,2 @@
+d map[f64, i64] = {}
+print(d)

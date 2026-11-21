@@ -1,0 +1,5 @@
+6
+--- stderr ---
+[memory] slots not freed: 3 of 3 (48 bytes)
+  line 9: pointer[struct node] × 3
+--- exit: 0 ---

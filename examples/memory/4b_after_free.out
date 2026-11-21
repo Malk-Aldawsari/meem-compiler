@@ -1,0 +1,4 @@
+--- stderr ---
+[runtime error E0402] line 6:7 - using a pointer after it was freed: the slot was made on line 3 and freed on line 5
+  print(deref(n))       # خطأ: «ن» يشير إلى خانة حُرّرت
+--- exit: 3 ---

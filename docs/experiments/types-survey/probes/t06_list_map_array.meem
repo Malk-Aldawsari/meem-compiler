@@ -1,0 +1,10 @@
+q list[i64] = [1, 2]
+append(q, 3)
+d map[str, i64] = {"ا": 1}
+d["ب"] = 2
+m array[f64, 3] = [1.0, 2.0, 3.0]
+k map[char, bool] = {'ا': true}
+print(q, " ", d, " ", m, " ", k)
+free(q)
+free(d)
+free(k)

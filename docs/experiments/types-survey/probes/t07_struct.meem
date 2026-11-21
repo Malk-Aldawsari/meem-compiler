@@ -1,0 +1,10 @@
+struct point:
+    x f64
+    y f64 = 0.0
+struct kht:
+    from point
+    to point
+e = kht(point(1.0), point(x = 3.0, y = 4.0))
+b = e
+b.from.x = 9.0
+print(e, " ", b.from.x, " ", size_of(kht))

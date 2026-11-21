@@ -1,0 +1,2 @@
+cstruct file_c
+extern func open(m str, t str) pointer[file_c] as "fopen"

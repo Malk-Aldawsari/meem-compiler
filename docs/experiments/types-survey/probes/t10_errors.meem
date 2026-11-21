@@ -1,0 +1,11 @@
+errors:
+    empty
+    big
+func div(a i64, b i64) !{empty} i64:
+    if b == 0:
+        return error.empty with "القاسم", b
+    return a / b
+print(div(6, 3) iferr 0, " ", div(1, 0) iferr -1)
+div(1, 0) iferr e:
+    print(e)
+    -1

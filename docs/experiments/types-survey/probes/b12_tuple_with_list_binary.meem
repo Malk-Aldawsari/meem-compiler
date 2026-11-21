@@ -1,0 +1,13 @@
+# «زوج» بقائمة: يصح لنوع واحد فقط، ويحجز على الكومة
+func bounds(q list[i64]) list[i64]:
+    y = q[0]
+    k = q[0]
+    for z in q:
+        if z < y:
+            y = z
+        if z > k:
+            k = z
+    return [y, k]
+hh = bounds([3, 9, 1])
+print(hh[0], " ", hh[1])
+free(hh)

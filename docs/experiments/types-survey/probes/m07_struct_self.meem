@@ -1,0 +1,3 @@
+struct node:
+    value i64
+    taly node

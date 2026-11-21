@@ -1,0 +1,3 @@
+union value:
+    z i64
+    k f64

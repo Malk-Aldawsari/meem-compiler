@@ -1,0 +1,4 @@
+struct point:
+    x i64
+point = 3
+print(point)

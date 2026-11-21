@@ -1,0 +1,8 @@
+# مرجع: دالة تبني نصاً مؤقتاً لا يهرب، تُستدعى مليون مرة، بلا تحرير
+func twlha(z i64) i64:
+    n = "قيمة " + str(z)
+    return len(n)
+mj = 0
+for z in range(1000000):
+    mj += twlha(z)
+print(mj)

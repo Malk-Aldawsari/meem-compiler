@@ -1,0 +1,7 @@
+cstruct head:
+    kind u8
+    len i32
+cstruct packed head_maba:
+    kind u8
+    len i32
+print(size_of(head), " ", size_of(head_maba))

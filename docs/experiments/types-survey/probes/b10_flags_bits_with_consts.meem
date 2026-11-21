@@ -1,0 +1,5 @@
+const read = 1
+const write = 2
+const exec = 4
+y = read | write
+print(y, " ", (y & write) != 0, " ", (y & exec) != 0)

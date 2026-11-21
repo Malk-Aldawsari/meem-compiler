@@ -1,0 +1,7 @@
+mj = 0
+for z in range(1000):
+    mj += parse("1" + str(z), i64) iferr 0
+for z in range(1000):
+    if len("1" + str(z)) > 0:
+        mj += 1
+print(mj)

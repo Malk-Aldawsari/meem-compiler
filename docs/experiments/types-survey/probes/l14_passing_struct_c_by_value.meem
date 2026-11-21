@@ -1,0 +1,5 @@
+cstruct pair:
+    a i32
+    b i32
+extern func section_c(a i32, b i32) pair as "div"
+print(section_c(7, 2).a)

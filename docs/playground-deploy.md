@@ -86,7 +86,7 @@ sudo systemctl restart meem-playground                    # ليس لازماً:
 podman image prune -f                                     # القديمة
 ```
 
-التشغيلات الجارية تكمل بالصورة القديمة. للتراجع: `podman tag localhost/meem-playground:<السابق> localhost/meem-playground:latest`.
+التشغيلات الجارية تكمل بالصورة القديمة. للتراجع: `podman tag localhost/meem-playground:<prev> localhost/meem-playground:latest`.
 وتحديث شيفرة الخدمة: نسخ `my_compiler/` جديد ثم إعادة التشغيل (الطلبات الجارية تنقطع: ثوانٍ).
 
 ## 7. المراقبة والسجلّ
@@ -100,7 +100,7 @@ podman image prune -f                                     # القديمة
 ## 8. النسخ الاحتياطي
 
 لا بيانات للمستخدمين (لا شيفرة تُحفظ). يُحفظ: وحدة systemd وCaddyfile وملف journald (أو إعادة توليدها من المستودع)،
-وأرشيف الصورة المنشورة (`meem-playground-<الإصدار>.tar.gz`) للتراجع. شهادات Caddy تُعاد آلياً.
+وأرشيف الصورة المنشورة (`meem-playground-<alisdar>.tar.gz`) للتراجع. شهادات Caddy تُعاد آلياً.
 
 ## 9. gVisor (runsc)
 

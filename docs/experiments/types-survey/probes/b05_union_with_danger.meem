@@ -1,0 +1,7 @@
+# بتات كسر64 عدداً (بديل الاتحاد غير الموسوم وbitcast)
+danger:
+    m = alloc_raw(f64, 1)
+    m[0] = 1.0
+    z = convert(m, pointer[u64])
+    print(z[0])
+    free(m)

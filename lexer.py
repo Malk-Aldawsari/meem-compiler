@@ -74,11 +74,11 @@ def unescape(text):
         if ch == '\\' and i + 1 < n and text[i + 1] in NUMERIC_ESCAPES:
             kind, width = text[i + 1], NUMERIC_ESCAPES[text[i + 1]]
             digits = text[i + 2:i + 2 + width]
-            form = "\\x41" if kind == "x" else "\\u0628"
+            form = "\\x41" if kind == "x" else "\\u00e9"
             if len(digits) != width or any(d not in _HEX for d in digits):
                 written = next((k for k, d in enumerate(digits) if d not in _HEX), len(digits))
                 raise EscapeError(
-                    f"the form '\\{kind}' needs {'two digits' if width == 2 else 'four digits'} hex digits after it",
+                    f"the form '\\{kind}' needs {width} hex digits after it",
                     f"like {form}; and for a backslash in the text write \\\\.", i, 2 + written)
             code = int(digits, 16)
             if 0xD800 <= code <= 0xDFFF:

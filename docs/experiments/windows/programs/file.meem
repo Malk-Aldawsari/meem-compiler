@@ -1,0 +1,6 @@
+import fs
+fs.write_file("تجربة.txt", "سطر١\nسطر٢\n") iferr e:
+    print("فشلت الكتابة: ", e)
+n = fs.read_file("تجربة.txt") iferr "؟"
+print(n, len(n))
+print(fs.list_dir(".") iferr [])

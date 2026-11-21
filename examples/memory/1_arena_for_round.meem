@@ -1,0 +1,17 @@
+# الذاكرة الافتراضية (0.7.0): النصوص والقوائم والقواميس تُحجز من المخصص الافتراضي، وتعود كلها عند خروج البرنامج.
+# من أراد إعادتها أبكر يحررها بـ «حرر»، والأيسر أن يجمع ما يخص مرحلة في ساحة تُعاد دفعة واحدة.
+# شغّله هكذا لترى ما بقي حتى الخروج (معلومة لا خطأ):  meem 1_arena_for_round.meem --debug-mem
+func abn(number i64, m allocator) map[str, list[str]]:
+    names = list_of(["زيد", concat("عمرو", number, m)], m)
+    record map[str, list[str]] = copy({"اصل": names}, m)       # القاموس والمتغير يمسكان القائمة نفسها
+    record["صورة"] = copy(names, m)                              # نسخة مستقلة: قائمة ثانية
+    return record
+
+total = 0
+for round in range(0, 1000):
+    arena = arena(default)               # كل ما تبنيه الدورة في ساحتها...
+    closure reset(arena)                     # ...ويعود دفعة واحدة في نهاية الدورة
+    record = abn(round, arena)
+    append(record["صورة"], "جديد")
+    total += len(record["اصل"]) + len(record["صورة"])
+print(total)

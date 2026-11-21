@@ -1,0 +1,4 @@
+cstruct head:
+    name array[byte, 16]
+    len i32
+print(size_of(head))

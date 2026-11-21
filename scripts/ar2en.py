@@ -5,7 +5,7 @@ Translate Meem source from the Arabic syntax (0.17 and earlier, `.م`) to the En
 (0.18.0, `.meem`), following `.specs/english-syntax.md`.
 
     scripts/ar2en.py FILE.م [-o OUT.meem]      one file (prints to stdout with no -o)
-    scripts/ar2en.py DIR [-o OUTDIR]           every .م under DIR, keeping the tree
+    scripts/ar2en.py DIR [-o OUTDIR]           every .م (and .meem) under DIR, keeping the tree
     scripts/ar2en.py DIR --in-place            rewrite in place, renaming .م to .meem
     scripts/ar2en.py FILE --check              report what could not be translated, change nothing
 
@@ -109,6 +109,179 @@ STDLIB = {
     "اضف_اليها": "set_add", "يحوي_عنصر": "set_has", "احذف_منها": "set_remove",
     "طول_مجموعة": "set_len", "حرر_مجموعة": "free_set",
 }
+
+# ------------------------------------------------------------------ common identifier words
+# Identifiers are the program's own names, so they are not part of the spec. Transliteration
+# keeps a program working but reads badly (`اسم` -> `asm`), so the words that appear most in
+# Meem programs get a real English name here, word by word, and the rest transliterate.
+# Single Arabic letters are the usual stand-ins for x, y, z, a, b, ... in short examples.
+IDENTIFIERS = {
+    "س": "x", "ص": "y", "ع": "z", "ا": "a", "ب": "b", "ج": "c", "د": "d", "ن": "n", "ق": "q",
+    "م": "m", "ك": "k", "ف": "f", "ل": "l", "ه": "h", "ر": "r", "ز": "zz", "ح": "hh", "خ": "e",
+    "ش": "sh", "ط": "t", "ت": "tt", "ي": "i", "غ": "g", "ض": "w", "ث": "th", "أ": "a", "إ": "a",
+    "اسم": "name", "اسماء": "names", "اسم2": "name2", "الاسم": "name", "لقب": "nickname",
+    "نقطة": "point", "نقاط": "points", "نقطه": "point", "مجموع": "total", "قيمة": "value",
+    "قيمه": "value", "قيم": "values", "مربع": "square", "مربعات": "squares", "اول": "first",
+    "ثان": "second", "ثاني": "second", "ثالث": "third", "اخر": "last", "اخير": "last",
+    "عقدة": "node", "عقده": "node", "لون": "color", "الوان": "colors", "اصل": "parent",
+    "مكتبه": "library", "مكتبة": "library", "احمر": "red", "اخضر": "green", "ازرق": "blue",
+    "اصفر": "yellow", "ابيض": "white", "اسود": "black", "حد": "limit", "اصنع": "make",
+    "زوج": "pair", "ازواج": "pairs", "وصف": "describe", "اعمار": "ages", "عمر": "age",
+    "جمع": "add", "التالي": "next", "تالية": "next", "تال": "next", "سجل": "record",
+    "تحية": "greeting", "جدول": "table", "جداول": "tables", "فارغ": "empty", "فارغة": "empty",
+    "فارغه": "empty", "كلمات": "words", "كلمة": "word", "كلمه": "word", "ارقام": "numbers",
+    "رقم": "number", "عداد": "counter", "عدّاد": "counter", "عدّادات": "counters",
+    "قديم": "old", "ناتج": "result", "نتيجة": "result", "نتيجه": "result", "عدّ": "count",
+    "عدد": "count", "عدده": "count", "حساب": "calc", "فهرس": "index", "نسخة": "copy",
+    "نسخه": "copy", "راس": "head", "رأس": "head", "مسار": "path", "عناصر": "items",
+    "عنصر": "item", "محلي": "local", "محلية": "local", "شبكة": "grid", "شبكه": "grid",
+    "كبير": "big", "صغير": "small", "ضعف": "twice", "هدف": "target", "ابناء": "children",
+    "ابن": "child", "شجرة": "tree", "لاعب": "player", "دائرة": "circle", "مستطيل": "rect",
+    "اقصى": "max", "ادنى": "min", "قارن": "compare", "مقارنة": "comparison", "صندوق": "box",
+    "ضاعف": "double", "جذر": "root", "صحه": "health", "سطر": "line", "سطور": "lines",
+    "اساس": "base", "وسيط": "arg", "وسيطة": "arg", "حقيبة": "bag", "يسار": "left",
+    "يمين": "right", "جديدة": "fresh", "كبّر": "grow", "صفوف": "rows", "صف": "row",
+    "حرف": "letter", "حروف": "letters", "خام": "raw", "داخلية": "inner", "داخلي": "inner",
+    "رموز": "chars", "زد": "inc", "مخزن": "buffer", "خلية": "cell", "خلايا": "cells",
+    "فرز": "sort", "ترتيب": "order", "دالة": "fn", "غريب": "odd", "زوجي": "even",
+    "حامل": "holder", "انسخ": "copy_of", "صفّر": "clear", "افتح": "open", "اقفل": "lock",
+    "اغلق": "close", "فريق": "team", "مضروب": "factorial", "علبة": "box", "ارتفاع": "height",
+    "عرض": "width", "املأ": "fill", "املا": "fill", "اجمع": "sum", "نفّذ": "run",
+    "خانات": "slots", "خانة": "slot", "باقي": "rest", "مساحة": "area", "كسور": "fracs",
+    "مرر": "pass", "مفتاح": "key", "مفاتيحه": "its_keys", "فرع": "branch", "مركز": "center",
+    "عامة": "shared", "عميقة": "deep", "عميق": "deep", "آمنة": "safe", "اخرى": "other",
+    "جملة": "sentence", "جمله": "sentence", "درجة": "grade", "درجات": "grades",
+    "دورة": "round", "دوره": "round", "رحّب": "welcome", "سالب": "negative", "موجب": "positive",
+    "مدخل": "entry", "منطق": "flag", "نشط": "active", "نوع": "kind", "نصف": "half",
+    "محمد": "mohamed", "اتجاه": "dir", "شغّل": "start", "مكرر": "repeated", "شخص": "person",
+    "وعاء": "vessel", "سيء": "bad", "بكسل": "pixel", "خطوة": "step", "سابق": "prev",
+    "ناقص": "missing", "شكل": "shape", "أشكال": "shapes", "ورقة": "leaf", "قوه": "power",
+    "طاقة": "power", "الى": "to", "غلاف": "wrapper", "موضع": "pos", "مواضع": "places",
+    "مشترك": "shared", "مشتركة": "shared", "اشياء": "things", "شيء": "thing", "اختر": "pick",
+    "عمليات": "ops", "عملية": "op", "نصوص": "texts", "اسعار": "prices", "اغراض": "goods",
+    "تم": "done", "حالة": "state", "حالي": "current", "فشل": "fail", "اعداد": "numbers",
+    "ترتيب_الخاتمات": "closure_order", "حاوية": "box", "حاويات": "boxes", "حاويه": "box",
+    "معجم": "dict", "يحذف": "removes", "يستبدل": "replaces", "يكبّر": "grows",
+    "عنوان": "address", "معكوس": "reversed", "مرتب": "sorted", "كبيرة": "big",
+    "بداية": "start", "نهاية": "end", "مرات": "times", "حلقة": "loop", "حلقه": "loop",
+    "طول": "length", "حجم": "size", "ذاكرة": "memory", "كتلة": "block", "كتله": "block",
+    "كتل": "blocks", "ساحه": "arena", "ساحة": "arena", "الكاشف": "tracker", "افتراضي": "default",
+    "بديل": "fallback", "بدائل": "fallbacks", "مفقود": "missing", "ليس": "not", "نعم": "yes",
+    "لا": "no", "ربما": "maybe", "مجهول": "unknown", "مجهولة": "unknown", "عادي": "plain",
+    "عادية": "plain", "فاشلة": "failing", "ناجحة": "passing", "تحقق": "verify", "افحص": "check",
+    "ابحث": "find", "وجد": "found", "محرر": "freed", "محررة": "freed", "حُرّر": "freed",
+    "بقي": "left", "مهمل": "dropped", "مبكر": "early", "متأخر": "late", "لاحق": "later",
+    "مقدار": "amount", "بمقدار": "by", "سرعه": "speed", "سعه": "capacity", "صانع": "maker",
+    "مبتدئ": "beginner", "منقول": "moved", "موقع": "site", "اقوى": "strongest",
+    "القاب": "nicknames", "بطاقة": "card", "رصيد": "balance", "قل": "say", "اعمل": "work",
+    "صنع": "made", "صدّر": "export", "ينجح": "succeeds", "عمل": "work", "قفل": "lock",
+    "عامل": "worker", "خصائص": "props", "مقبض": "handle", "مختلط": "mixed", "مضغوط": "packed",
+    "اطراف": "ends", "بيت": "house", "مدينه": "city", "مدن": "cities", "دوله": "country",
+    "موظف": "employee", "موظفون": "employees", "محتويات": "contents", "مجلد": "folder",
+    "اقسام": "sections", "قسم": "section", "احياء": "districts", "حي": "district",
+    "توائم": "twins", "متوسط": "average", "نسب": "ratios", "فلتر": "filter", "تقرير": "report",
+    "ملخص": "summary", "علامة": "mark", "علامات": "marks", "ايام": "days", "ساعات": "hours",
+    "سنه": "year", "فصل": "season", "شتاء": "winter", "صيف": "summer", "مدار": "orbit",
+    "صورة": "image", "دوار": "spinner", "تصادم": "clash", "بادئة": "prefix", "مرور": "pass",
+    "هوية": "id", "نفسها": "itself", "محتواها": "its_content", "استعمل": "use",
+    "يستعمل": "uses", "تجاهل": "ignore", "كتب": "wrote", "رف": "shelf", "ارفف": "shelves",
+    "خر": "out", "دخل": "in", "مراحل": "stages", "مرحلة": "stage", "حيي": "greet",
+    "ذاتي": "self", "ذاتية": "self", "ربّع": "square_of", "اطرح": "sub", "اقسم": "div",
+    "ضرب": "mul", "قسمة": "div", "صفر": "zero", "حدود": "bounds", "سين": "x_axis",
+    "صاد": "y_axis", "مضاعف": "multiple", "محيط": "perimeter", "ما": "what", "مستقل": "standalone",
+    "اب": "parent", "اعمق": "deeper", "عمق": "depth", "كل": "all", "قلم": "pen",
+    "حائط": "wall", "لونه": "its_color", "جيوب": "pockets", "حقائب": "bags", "خزائن": "cabinets",
+    "شبكات": "grids", "مصفوفات": "arrays", "ثوابت": "consts", "متجه": "vector",
+    "قاعدة": "base", "غريبة": "odd", "ارضية": "floor", "وتر": "hypot", "بيئة": "env",
+    "وضع": "mode", "عدّل": "update", "احفظ": "save", "بدّل": "swap", "بدل": "swap",
+    "غيّر": "change", "ارسم": "draw", "ازاحة": "shift", "ازاحه": "shift", "سليم": "sound",
+    "سليمة": "sound", "سليمه": "sound", "يرجع": "returns", "اسرار": "secrets", "سر": "secret",
+    "مخفي": "hidden", "علنية": "public", "داخل": "inside", "خارج": "outside", "مساعدة": "helper",
+    "ابعاد": "dims", "مخزون": "stock", "المخزون": "stock", "ترحيب": "welcome", "كود": "code",
+    "نجح": "passed", "معطل": "disabled", "معطوب": "broken", "خطرة": "unsafe", "صيغة": "form",
+    "ركب": "build", "حلّل": "parse", "فاصل": "sep", "ثلاثي": "triple", "عشرة": "ten",
+    "اثنان": "two", "اثنين": "two", "احد": "one", "ثلاثمئة": "three_hundred", "شدة": "intensity",
+    "هندي": "indic", "هروب": "escape", "متوقف": "stopped", "محاوله": "attempt", "مرتبة": "ranked",
+    "مسافات": "spaces", "مسافة": "space", "منسوخ": "copied", "خالية": "empty", "احتياط": "spare",
+    "بالطول": "by_length", "امتداد": "ext", "كامل": "full", "طبّق": "apply", "حرّك": "move",
+    "اقارب": "neighbors", "قريب": "near", "باق": "rest", "ولد": "born", "ولّد": "gen",
+    "مؤكد": "sure", "بعثر": "scatter", "تطبع": "prints", "ادفع": "push", "انزل": "pop",
+    "القاع": "bottom", "بجسم": "with_body", "اظهر": "show", "اعرض": "show", "اما": "either",
+    "افشل": "fail_now", "فحص": "check", "تقدير": "estimate", "تنفيذ": "exec",
+    "صلاحيات": "perms", "قراءة": "read", "كتابة": "write", "ثلاث": "three", "طويل": "long",
+    "مهيأ": "initialized", "تهيئة": "init", "مطلق": "abs", "مرجعية": "refcount",
+    "فيبوناتشي": "fib", "اوصاف": "descriptions", "وسوم": "tags", "وسم": "tag", "مم": "mm",
+    "دن": "dn", "حرر": "release", "اطلق": "release", "احجز": "grab", "طرف": "end",
+    "لوحة": "board", "شفافيه": "alpha", "محفوظات": "history", "مهلة": "timeout",
+    # كلمات أسماء إضافية (من أسماء ملفات الاختبارات، 0.18.0)
+    "اتحاد": "union", "اثناء": "during", "اختياري": "optional", "ادوات": "tools",
+    "ارجاع": "return", "ازاله": "removing", "اساسيات": "basics", "استدعاء": "call",
+    "استعاره": "borrow", "استعمال": "use", "استيراد": "import", "اسطر": "lines",
+    "اسما": "name", "اسمان": "two_names", "اسمية": "nominal", "اسناد": "assign",
+    "اصدار": "release", "اغلاقه": "closing_it", "افتراضية": "default", "اقواس": "brackets",
+    "الاخطاء": "errors", "الادراج": "insert", "الارجاع": "return", "الاستدعاء": "call",
+    "الاستنتاج": "inference", "الاشارة": "sign", "الانواع": "types", "البتات": "bits",
+    "الترجمة": "compile", "التصريح": "declaration", "التعريف": "definition", "التفاف": "wrapping",
+    "التقييم": "evaluation", "التمرير": "passing", "الحاجز": "guard", "الحد": "limit",
+    "الحدود": "bounds", "الحرفيات": "literals", "الحقول": "fields", "الخروج": "exit",
+    "الدوال": "functions", "الذاكرة": "memory", "الزامي": "required", "الفهرس": "index",
+    "الفهرسة": "indexing", "القائمة": "list", "اللغة": "language", "المؤهل": "qualified",
+    "المدمجات": "builtins", "المدى": "range", "المستخدم": "user", "النداء": "call",
+    "النوع": "type", "الهروب": "escape", "امان": "safety", "انواع": "types",
+    "باحجامها": "sized", "بالاسم": "by_name", "بالبايت": "by_byte", "بالقيمة": "by_value",
+    "بالنقطة": "dot", "بايتات": "bytes", "بحقل": "with_field", "بخطوة": "with_step",
+    "بسطر": "with_line", "بعد": "after", "بقيم": "with_values", "بقيمة": "by_value",
+    "بلا": "no", "بمخصص": "with_allocator", "بمقارن": "with_comparator", "تتبع": "trace",
+    "تحذير": "warning", "تحذيرات": "warnings", "تحرير": "free", "تحكم": "control",
+    "تحويل": "convert", "تحويلات": "casts", "ترجع": "returns", "ترميز": "encoding",
+    "تسريب": "leak", "تشغيل": "runtime", "تعابير": "expressions", "تعاد": "reset",
+    "تعارض": "conflict", "تعبير": "expression", "تعدادات": "enums", "تعذر": "failed",
+    "تقصد": "you_mean", "تقييم": "evaluation", "تملك": "owns", "توسيع": "widening",
+    "جرب": "try", "حاول": "try", "حجب": "shadow", "حذف": "remove",
+    "حرفيات": "literals", "حرفية": "literal", "حقل": "field", "خارجها": "outside_it",
+    "خاطئ": "wrong", "خاطئة": "bad", "خطا": "error", "خيوط": "threads",
+    "دائري": "circular", "دفعة": "batch", "دقة": "precision", "دلالي": "semantic",
+    "دوال": "functions", "ذلك": "that", "رئيسي2": "main", "رقمية": "numeric",
+    "زائدة": "trailing", "ست": "six", "سداسية": "hex", "سريع": "fast",
+    "سلسله": "chain", "سوء": "misuse", "سي": "c", "سيئ": "bad",
+    "سيئة": "bad", "سياق": "context", "صارم": "strict", "صالح": "valid",
+    "صريحة": "explicit", "صيغ": "forms", "ضمنية": "implicit", "طباعة": "print",
+    "طبقة": "layer", "طرح": "sub", "عبر": "through", "عشري": "decimal",
+    "عكسي": "callback", "علم": "flag", "على": "by", "عميقه": "deep",
+    "عند": "at", "عودية": "recursion", "غموض": "ambiguity", "فاصلة": "comma",
+    "فك": "unpack", "فهرسة": "indexing", "فوقه": "over_it", "قاتل": "fatal",
+    "قبل": "before", "قديمه": "old", "قوائم": "lists", "قواميس": "maps",
+    "قوس": "bracket", "قياس": "measure", "كسر": "float", "كشف": "debug",
+    "كشف_الذاكرة": "memory_debug", "كقيمة": "as_value", "لانهاية": "infinity", "لانهايه": "infinity",
+    "لفظي": "lexical", "لم": "not", "مؤقتات": "temporaries", "مؤهّل": "qualified",
+    "ماسي": "diamond", "مالك": "owner", "مبهم": "opaque", "متتالية": "chained",
+    "متروك": "left", "متعارض": "conflicting", "متعدد": "multi", "متعددة": "many",
+    "متعدي": "transitive", "متغير": "variable", "متغيرا": "variable", "متغيرات": "variables",
+    "متنوعة": "various", "مجلدين": "two_folders", "محجوز": "reserved", "محجوزة": "reserved",
+    "مختصر": "short", "مخصصات": "allocators", "مدعوم": "supported", "مدمج": "builtin",
+    "مدمجة": "builtin", "مرتبطة": "related", "مرتين": "twice", "مركب": "compound",
+    "مزال": "removed", "مزالة": "removed", "مزدوج": "double", "مساواة": "equality",
+    "مسموح": "allowed", "مسموحة": "allowed", "مشروع": "project", "معامل": "param",
+    "معاملا": "as_param", "معلق": "pending", "معمّم": "generic", "معمّمة": "generic",
+    "مغلق": "closed", "مفقودة": "missing", "مكتبات": "libraries", "ملغاة": "cancelled",
+    "ملف": "file", "برنامج": "program", "مصحح": "fixed", "ممتدة": "continued", "ممتلئ": "full", "من": "from",
+    "منتصف": "middle", "منخفضة": "low", "مهملة": "dropped", "مواد": "items",
+    "موسوم": "tagged", "ميزات": "features", "ناقصة": "missing", "نحوي": "syntax",
+    "نصوص2": "texts", "نصوصا": "strings", "نصية": "string", "نقطتان": "colon",
+    "نوعان": "two_types", "هل": "did", "هندسة": "geometry", "هياكل": "structs",
+    "واحد": "one", "واحذف": "and_remove", "والاختياري": "and_optional", "وتكرار": "and_iteration",
+    "وثابت": "and_const", "وثنائية": "and_binary", "وحدات": "modules", "وحدة": "module",
+    "وحدتين": "two_modules", "وعرض": "and_width", "وقاموس": "and_map", "وكاتب": "and_writer",
+    "ومشاركة": "and_sharing", "ونسخ": "and_copy", "وهياكل": "and_structs", "ويوجد": "and_exists",
+    "يتسع": "fits", "يحرر": "frees", "يطابق": "matches", "يعالج": "handles",
+    "يغلق": "closes", "يفشل": "fails", "يكتب": "writes",
+    "غير": "not", "معروف": "known", "معرف": "defined", "معرّف": "defined", "موجود": "present",
+    "موجودة": "present", "مستدعاة": "called", "مستورد": "imported", "مستوردة": "imported",
+    "متاحة": "available", "تصريح": "declaration", "قائمة": "list", "قائمه": "list",
+    "قاموس": "map", "نص": "text", "مصفوفة": "array", "شريحة": "slab", "مؤشر": "ptr",
+    "مؤشرات": "ptrs", "رئيسي": "main", "رئيسية": "main", "فرعي": "sub", "المشروع": "project",
+    "عام": "shared_name", "خاص": "private_name", "ثابت": "const_name",
+}
 NAMES = {}
 for table in (KEYWORDS, TYPES, CONSTANTS, BUILTINS, TRAITS, ERRORS, MODULES, STDLIB):
     NAMES.update(table)
@@ -129,7 +302,17 @@ WORD = re.compile(r"[\w\u0640\u064B-\u0652\u0670]+", re.UNICODE)
 
 
 def transliterate(name):
-    """Arabic identifier -> ASCII, so it is a legal 0.18 identifier."""
+    """Arabic identifier -> ASCII, so it is a legal 0.18 identifier (a known word by name)."""
+    if name in IDENTIFIERS:
+        return IDENTIFIERS[name]
+    if name.startswith("ال") and name[2:] in IDENTIFIERS:      # «ال» التعريف
+        return IDENTIFIERS[name[2:]]
+    base = re.match(r"^(.*?)(\d+)$", name)
+    if base and base.group(1) in IDENTIFIERS:
+        return IDENTIFIERS[base.group(1)] + base.group(2)
+    parts = name.split("_")
+    if len(parts) > 1 and any(p in IDENTIFIERS for p in parts):
+        return "_".join(transliterate(p) if p else "" for p in parts)
     out = []
     for ch in name:
         if ch in LETTERS:
@@ -277,7 +460,9 @@ def main():
         root = args.source
         for base, dirs, names in os.walk(args.source):
             dirs.sort()
-            files += [os.path.join(base, n) for n in sorted(names) if n.endswith(".م")]
+            # ‎.م وكذلك .meem: ملف أُعيدت تسميته قبل ترجمة محتواه يبقى عربياً داخله
+            files += [os.path.join(base, n) for n in sorted(names)
+                      if n.endswith(".م") or n.endswith(".meem")]
     else:
         files = [args.source]
 

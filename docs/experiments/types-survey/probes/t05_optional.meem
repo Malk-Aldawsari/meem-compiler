@@ -1,0 +1,10 @@
+func bhth_first(q list[str], target str) i64?:
+    for f in range(len(q)):
+        if q[f] == target:
+            return f
+    return nil
+x = bhth_first(["ا", "ب"], "ب")
+y i64? = nil
+if x != nil:
+    print(x + 1)
+print(y iferr -1, " ", y)

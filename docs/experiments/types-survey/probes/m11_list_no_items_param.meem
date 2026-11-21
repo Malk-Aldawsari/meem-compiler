@@ -1,0 +1,3 @@
+func f(q list[i64]) i64:
+    return len(q)
+print(f(["ا"]))

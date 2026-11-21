@@ -1,0 +1,4 @@
+6
+--- stderr ---
+[memory] every slot was freed (3 of them).
+--- exit: 0 ---

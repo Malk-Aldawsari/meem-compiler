@@ -1,0 +1,4 @@
+struct n:
+    x i64
+x n? = nil
+print(x)
