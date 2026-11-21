@@ -188,7 +188,7 @@ class StdModuleTests(unittest.TestCase):
                    '    print("[", line, "]")\n'
                    'print(count_lines, " ", eof(), " [", read_line(), "]")\n')
         # اقرأ بعد نهاية الدخل: لاشيء (نص؟ منذ 0.11.0)، والسطر الفارغ نص فارغ
-        self.assertEqual(self.both(program, stdin="ا\n\nب".encode()), (0, "[ا]\n[]\n[ب]\n3 صواب [لاشيء]\n", ""))
+        self.assertEqual(self.both(program, stdin="ا\n\nب".encode()), (0, "[ا]\n[]\n[ب]\n3 true [nil]\n", ""))
         self.assertEqual(self.both(program, stdin=b""), (0, '0 true [nil]\n', ""))
         self.assertEqual(self.both(program, stdin=b"\n"), (0, '[]\n1 true [nil]\n', ""))
 
@@ -210,7 +210,7 @@ class StdModuleTests(unittest.TestCase):
                 if os.path.exists(os.path.join(self.tmp.name, name)):
                     os.remove(os.path.join(self.tmp.name, name))
 
-        expected = (0, "خطاء\n16 صواب خطاء 0\nسطر أول\nسطر ثانٍ\nبديل\n", "")
+        expected = (0, "false\n16 true false 0\nسطر أول\nسطر ثانٍ\nبديل\n", "")
         code, out, err = self.direct(program, "--debug-mem")
         # النصوص التي قرأتها الوحدة من الافتراضي ولم تُحرَّر: معلومة، لا خانة ولا قيمة مُدارة باقية (0.7.0)
         self.assertEqual((code, out, without_default_info(err)), expected)
@@ -333,12 +333,12 @@ class StdModuleTests(unittest.TestCase):
                    'print(q[0], " ", len(q))\n'
                    'reset(x)\n')
         code, out, err = self.both(program)
-        self.assertEqual((code, out), (0, '3 false\n4 false\n0 false\n7 true\n4 false\nkhbz 5\n'), err)
+        self.assertEqual((code, out), (0, '3 false\n4 false\n0 false\n7 true\n4 false\nخبز 5\n'), err)
 
     def test_lines_directories_and_deleting_files(self):
         """اقرأ_سطور، سرد_مجلد (مرتّباً بلا . و..)، انشئ_مجلد، احذف_ملف (بعد 0.7.0)."""
         program = ('import fs\n'
-                   'جرّب ملفات.اكتب_ملف("س.txt", "اول\\nثان\\n\\nاخير")\n'
+                   'try fs.write_file("س.txt", "اول\\nثان\\n\\nاخير")\n'
                    'try fs.write_file("فارغ.txt", "")\n'
                    'print(try fs.read_lines("س.txt"), " ", try fs.read_lines("فارغ.txt"))\n'
                    'try fs.create_dir("د")\n'
@@ -348,7 +348,7 @@ class StdModuleTests(unittest.TestCase):
                    'print(try fs.list_dir("د"))\n'
                    'try fs.remove_file("د/ب.txt")\n'
                    'print(try fs.list_dir("د"), " ", fs.file_exists("د/ب.txt"))\n')
-        expected = (0, "[اول, ثان, , اخير] []\n[ا.txt, ب.txt, ج]\n[ا.txt, ج] خطاء\n", "")
+        expected = (0, "[اول, ثان, , اخير] []\n[ا.txt, ب.txt, ج]\n[ا.txt, ج] false\n", "")
 
         def clean():
             import shutil
@@ -451,8 +451,8 @@ class StdModuleTests(unittest.TestCase):
                    'for m in ["بيانات/2026/سجل.txt", "سجل", "ب/", "/س.tar.gz", ".bashrc", "ا.ب/ج"]:\n'
                    '    print("[", path.dir_name(m), "] [", path.file_name(m), "] [", path.extension(m), "]")\n')
         # الغياب لاشيء منذ 0.12.0 (كان نصاً فارغاً)
-        expected = ("بيانات/سجل.txt بيانات/ا ا /tmp\n[بيانات/2026] [سجل.txt] [.txt]\n[لاشيء] [سجل] [لاشيء]\n"
-                    '[b] [nil] [nil]\n[/] [x.tar.gz] [.gz]\n[nil] [.bashrc] [nil]\n[a.b] [c] [nil]\n')
+        expected = ("بيانات/سجل.txt بيانات/ا ا /tmp\n[بيانات/2026] [سجل.txt] [.txt]\n[nil] [سجل] [nil]\n"
+                    "[ب] [nil] [nil]\n[/] [س.tar.gz] [.gz]\n[nil] [.bashrc] [nil]\n[ا.ب] [ج] [nil]\n")
         self.assertEqual(self.both(program)[:2], (0, expected))
         # نصوص فقط: مسموحة مع --no-system (للملعب)
         self.assertEqual(self.direct('import path\nprint(path.file_name("ا/ب") iferr "")\n', "--no-system")[:2], (0, "ب\n"))

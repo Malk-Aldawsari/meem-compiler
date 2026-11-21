@@ -111,8 +111,8 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 2)
         found = sorted((d["file"], d["line"], d["message"]) for d in report["diagnostics"])
         self.assertEqual(found, [
-            (os.path.join("sub", "access.meem"), 1, "الوحدة 'ملفات' ممنوعة بالخيار --no-system"),
-            ("playground.meem", 3, "الوحدة 'نظام' ممنوعة بالخيار --no-system"),
+            (os.path.join("sub", "access.meem"), 1, "the module 'fs' is refused by the --no-system option"),
+            ("playground.meem", 3, "the module 'os' is refused by the --no-system option"),
         ])
         code, out, err = self.meem(main, "--no-system")
         self.assertEqual((code, out), (2, ""))
@@ -130,18 +130,18 @@ class CliTests(unittest.TestCase):
             self.skipTest("لا مجمّع C على هذا الجهاز")
         # (اسم، حقول ميم، حقول C، معبّأ؟)
         cases = [
-            ("ا", ["x i8"], "int8_t s;", False),
-            ("ب", ["x i8", "y i64"], "int8_t s; int64_t p;", False),
-            ("ج", ["x i16", "y i8", "z i32"], "int16_t s; int8_t p; int32_t e;", False),
-            ("د", ["x f32", "y f64", "z u8"], "float s; double p; uint8_t e;", False),
-            ("ه", ["x array[u8, 5]", "y i32"], "uint8_t s[5]; int32_t p;", False),
-            ("ك", ["x u8", "ص ب", "z u16"], "uint8_t s; struct b p; uint16_t e;", False),
-            ("ز", ["x raw_pointer", "y u8", "z pointer[zz]"], "void *s; uint8_t p; struct z *e;", False),
-            ("ح", ["x array[c, 3]", "y i8"], "struct j s[3]; int8_t p;", False),
-            ("ط", ["x u8", "y i64", "z i16"], "uint8_t s; int64_t p; int16_t e;", True),
-            ("ي", ["x u64", "y u32", "ع ط"], "uint64_t s; uint32_t p; struct t e;", False),
+            ("a", ["x i8"], "int8_t s;", False),
+            ("b", ["x i8", "y i64"], "int8_t s; int64_t p;", False),
+            ("j", ["x i16", "y i8", "z i32"], "int16_t s; int8_t p; int32_t e;", False),
+            ("d", ["x f32", "y f64", "z u8"], "float s; double p; uint8_t e;", False),
+            ("h", ["x array[u8, 5]", "y i32"], "uint8_t s[5]; int32_t p;", False),
+            ("k", ["x u8", "y b", "z u16"], "uint8_t s; struct b p; uint16_t e;", False),
+            ("z", ["x raw_pointer", "y u8", "z pointer[z]"], "void *s; uint8_t p; struct z *e;", False),
+            ("hh", ["x array[j, 3]", "y i8"], "struct j s[3]; int8_t p;", False),
+            ("t", ["x u8", "y i64", "z i16"], "uint8_t s; int64_t p; int16_t e;", True),
+            ("y", ["x u64", "y u32", "z t"], "uint64_t s; uint32_t p; struct t e;", False),
         ]
-        latin = {"ا": "a", "ب": "b", "ج": "j", "د": "d", "ه": "h", "ك": "k", "ز": "z", "ح": "hh", "ط": "t", "ي": "y"}
+        latin = {name: name for name, *_ in cases}   # الأسماء ASCII أصلاً منذ 0.18.0
         meem_src, c_src, names = [], ["#include <stdio.h>", "#include <stdint.h>"], []
         for name, fields, c_fields, packed in cases:
             meem_src.append(("cstruct packed " if packed else "cstruct ") + name + ":")
@@ -276,7 +276,7 @@ class CliTests(unittest.TestCase):
         diagnostic = result["diagnostics"][0]
         self.assertEqual((diagnostic["phase"], diagnostic["severity"], diagnostic["line"], diagnostic["column"]),
                          ("lexical", "error", 1, 6))
-        self.assertIn(f"الملف {name} ليس بترميز UTF-8", diagnostic["message"])
+        self.assertIn(f"the file {name} is not UTF-8", diagnostic["message"])
         self.assertIn("Windows-1256", diagnostic["hint"])
 
     def test_check_json_on_a_file_that_is_not_utf8_prints_a_json_diagnostic(self):
@@ -340,7 +340,7 @@ class CliTests(unittest.TestCase):
     # program يستعمل كل صيغة أُزيلت في 0.8.0 مرة: سطر كل خطأ
     OLD_FORMS = (
         'struct point:\n'
-        "    س\n"                        # 2  حقل بلا نوع
+        "    x\n"                        # 2  حقل بلا نوع
         '    y = 2.5\n'                  # 3  حقل بلا نوع (بقيمة افتراضية)
         'm[3] = [1, 2, 3]\n'             # 4  تعريف المصفوفة القديم
         'q = []\n'                       # 5  قائمة فارغة بلا نوع
@@ -435,7 +435,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual((code, result["version"], result["ok"]), (2, 3, False))
         self.assertEqual(result["path"], main)
         self.assertEqual([(i["target"], i["alias"], i["quoted"], i["line"], i["standard"]) for i in result["imports"]],
-                         [("sub/unit", "وح", True, 1, False), ("sub/shared_unit", "shared_unit", True, 2, False)])
+                         [("sub/unit", "wh", True, 1, False), ("sub/shared_unit", "shared_unit", True, 2, False)])
         self.assertEqual(result["imports"][0]["path"], self.path("project/sub/unit.meem"))
         self.assertEqual([f["file"] for f in result["files"]], ["sub/unit.meem", "sub/shared_unit.meem", "checker.meem"])
         self.assertEqual([f["main"] for f in result["files"]], [False, False, True])
