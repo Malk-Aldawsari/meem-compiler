@@ -174,7 +174,7 @@ CATALOG_EXAMPLES = [
     ('تعبير بلا عمل (خطأ)', 'x = 1\nx + 1\nprint(x)', "this expression does no work as a statement of its own"),
     ('نوع غير مسموح في توقيع خارجي', 'extern "c" func length_c(n list[i64]) i64 as "strlen"', "the type 'list[i64]' in the parameter 'n' of the extern function 'length_c': is not passed to C"),
     ('تعريف يحجب اسماً مستورداً (خطأ)', 'import math\nfunc sqrt(x f64) f64:\n    return x\nprint(sqrt(4.0))', "defining the function 'sqrt' here shadows 'sqrt' imported from 'math'"),
-    ('حقل هيكل_سي بلا تخطيط C', 'هيكل_سي نافذة:\n    عنوان نص', "an unexpected token 'نافذة' after the end of the statement"),
+    ('حقل هيكل_سي بلا تخطيط C', 'cstruct window:\n    address str', "has no C layout"),
     ('كسر خارج مدى العدد (تشغيل)', 'import math\nx = 1.0\nfor z in range(0, 30):\n    x = x * 10000000000.0\nprint(math.trunc(x))', "cannot convert the fraction 9.999999999999998e+299 to an integer: outside the integer range, or not a number"),
     ('نص قيمته لاشيء (تشغيل)', 'n = "ا" + str(1)\nfree(n)\nprint(len(n))', "a str whose value is nil cannot be used here (was it freed with free?)"),
     ('تجاوز حدود 64 بت (تشغيل)', 'x = 9223372036854775807\nprint(x + 1)', "the type 'i64' overflowed in the operation '+'"),
@@ -207,7 +207,7 @@ CATALOG_EXAMPLES = [
     ('عناصر من أنواع مختلفة', 'q = [1, "اثنان", 3]', "every item of the list must be of the same type (expected 'i64' and found 'str')"),
     ('مصفوفة بحجم مخالف', 'm array[i64, 3] = [1, 2]', "the array is declared with size 3 but the value holds 2 items"),
     ('متغير الحلقة بنوع آخر', 'z = "نص"\nfor z in range(0, 3):\n    print(z)', "the loop variable 'z' was defined earlier with the type 'str' and cannot take items of type 'i64'"),
-    ('هيكل يحوي نفسه', 'هيكل عقدة:\n    قيمة عدد64\n    التالي عقدة', "an unexpected token 'عقدة' after the end of the statement"),
+    ('هيكل يحوي نفسه', 'struct node:\n    value i64\n    next node', "holds itself by value"),
     ('دمج على غير قائمة نصوص', 'print(join([1, 2], ","))', "argument number 1 to 'join' must be a list of strings but the type 'list[i64]' was found"),
     ('اضف على غير قائمة', 'n = "نص"\nappend(n, "س")', "'append' only works with lists but 'n' is of type 'str'"),
     ('خطوة مدى صفر', 'for z in range(0, 10, 0):\n    print(z)', "the step of 'range' cannot be zero"),
@@ -258,7 +258,7 @@ def parse_error_body(body):
 def builtins_page(catalog):
     lines = ["# المدمجات", "",
              "**مولَّدة** من `builtin_funcs.BUILTINS` بـ`scripts/gen_handbook.py`؛ لا تُحرَّر باليد. المدمجة لا تحتاج استيراداً.",
-             "all mthal yshghl in `tests/test_docs.py`. alakhtaa almdhkwra for builtin hy rsayl msdrha (index:",
+             "كل مثال يُشغَّل في `tests/test_docs.py`. الأخطاء المذكورة لكل مدمجة هي رسائل مصدرها (الفهرس:",
              "[../errors/catalog.md](../errors/catalog.md)).", ""]
     seen = set()
     for name, b in sorted(BUILTINS.items(), key=lambda kv: kv[0]):
@@ -294,7 +294,7 @@ def module_page(name):
     info = module_info(name)
     lines = [f"# الوحدة `{name}`", "",
              f"**مولَّدة** من تعليقات الشرح في `stdlib/{name}.meem` (`meem --list-module {name} --json`). تُستورد بـ`import {name}`",
-             f"وتُستدعى دوالها `{name}.fn(...)`. alshrh alatwl wamthlth in [../../stdlib.md](../../stdlib.md).", ""]
+             f"وتُستدعى دوالها `{name}.دالة(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).", ""]
     for fn in info.get("functions", []):
         lines += [f"## `{fn['name']}`", "", f"**التوقيع:** `{fn['usage']}`" + (f" ← `{fn['returns']}`" if fn.get("returns") else ""), ""]
         examples = []
@@ -334,7 +334,7 @@ COMPILE_CALLS = {"raise_error", "report", "make_error", "no_default_error", "err
 # warn_advisory: غلاف warn للتحذير الاستشاري (0.17.0)؛ ونصوصه تُجمع كما تُجمع نصوص warn
 WARN_CALLS = {"warn", "warn_advisory"}
 RUNTIME_CALLS = {"emit_runtime_error_if": 2, "emit_runtime_error": 1, "runtime_text": 0}
-PHASE_OF = {"lexer.py": "لفظي", "parser.py": "نحوي", "codegen.py": "توليد الكود", "main.py": "سطر الأوامر"}
+PHASE_OF = {"lexer.py": "lexical", "parser.py": "syntax", "codegen.py": "codegen", "main.py": "command line"}
 
 
 def template(node):
@@ -392,7 +392,7 @@ def _local_assigns(function):
     return assigns
 
 
-KIND_PHASE = {"PHASE_LEXICAL": "لفظي", "PHASE_SYNTAX": "نحوي", "PHASE_SEMANTIC": "دلالي", "PHASE_CODEGEN": "توليد الكود"}
+KIND_PHASE = {"PHASE_LEXICAL": "lexical", "PHASE_SYNTAX": "syntax", "PHASE_SEMANTIC": "semantic", "PHASE_CODEGEN": "codegen"}
 
 
 def scan_python():
@@ -427,22 +427,22 @@ def scan_python():
             if isinstance(node.func, ast.Name):
                 callee = node.func.id
                 if callee in ("lex_error", "EscapeError"):
-                    add(node.args[0], "لفظي", 2, node)
+                    add(node.args[0], "lexical", 2, node)
                 elif callee in ("runtime_id", "runtime_label"):
-                    add(node.args[0], "تشغيل", 3, node)
+                    add(node.args[0], "runtime", 3, node)
                 elif callee == "_emit_not_empty" and len(node.args) > 3:
-                    add(node.args[3], "تشغيل", 3, node)
+                    add(node.args[3], "runtime", 3, node)
                 elif callee == "fail":           # دالة محلية تبلّغ خطأ ترجمة (المولّد، وإنشاء الهيكل في المحلل)
-                    add(node.args[0], PHASE_OF.get(name, "دلالي"), 2, node)
+                    add(node.args[0], PHASE_OF.get(name, "semantic"), 2, node)
                 elif callee == "CompilerError":
                     kind = next((k.value for k in node.keywords if k.arg == "kind"), None)
                     phase = KIND_PHASE.get(getattr(kind, "id", None)) or (kind.value if isinstance(kind, ast.Constant)
-                                                                        else "دلالي")
+                                                                        else "semantic")
                     severity = next((k.value for k in node.keywords if k.arg == "severity"), None)
                     if getattr(severity, "id", None) == "SEVERITY_WARNING":
-                        phase = "تحذير"
+                        phase = "warning"
                     if phase in PHASE_ORDER:
-                        add(node.args[0], phase, 0 if phase == "تحذير" else 2, node)
+                        add(node.args[0], phase, 0 if phase == "warning" else 2, node)
                 continue
             if not isinstance(node.func, ast.Attribute):
                 continue
@@ -450,16 +450,16 @@ def scan_python():
             if attr in RUNTIME_CALLS:
                 index = RUNTIME_CALLS[attr]
                 if len(node.args) > index:
-                    add(node.args[index], "تشغيل", 3, node)
+                    add(node.args[index], "runtime", 3, node)
                 continue
             if attr == "check_assignable" and len(node.args) > 3:
-                add(node.args[3], "دلالي", 2, node)
+                add(node.args[3], "semantic", 2, node)
                 continue
             if attr in COMPILE_CALLS | WARN_CALLS:
                 if name == "main.py" and attr != "error":
                     continue
                 warn = attr in WARN_CALLS
-                phase = "تحذير" if warn else PHASE_OF.get(name, "دلالي")
+                phase = "warning" if warn else PHASE_OF.get(name, "semantic")
                 add(node.args[0], phase, 0 if warn else (1 if name == "main.py" else 2), node)
     return found
 
@@ -483,7 +483,7 @@ def scan_stdlib():
             if isinstance(node, FuncCallNode) and node.name == "panic" and node.args:
                 text = fatal_template(node.args[0])
                 if text:
-                    found.append((text, "تشغيل", 3, f"stdlib/{name}", None, None))
+                    found.append((text, "runtime", 3, f"stdlib/{name}", None, None))
             stack.extend(v for v in vars(node).values() if isinstance(v, (ASTNode, list, tuple)))
     return found
 
@@ -500,7 +500,7 @@ def reference_outputs():
     return texts
 
 
-PHASE_ORDER = {"لفظي": 0, "نحوي": 1, "دلالي": 2, "تحذير": 3, "توليد الكود": 4, "تشغيل": 5, "سطر الأوامر": 6}
+PHASE_ORDER = {"lexical": 0, "syntax": 1, "semantic": 2, "warning": 3, "codegen": 4, "runtime": 5, "command line": 6}
 
 
 def scanned_messages():
@@ -543,7 +543,7 @@ def catalog_page(entries):
              "موضع جزء متغير). لا يُحرَّر باليد.", "",
              "- **defined** const (mndh 0.8.0): ytbah almjma in tag alrsala (`[error semantic E0123]`) wfy `--check --json`",
              "  (الحقل `id`)، وسجلّه الواحد `message_ids.py`. لا يتغير بتحسين نص الرسالة، ولا يُعاد استعمال معرّف رسالة حُذفت.",
-             "  message yktbha program nfsh (`panic` in shyfrtk) no defined.",
+             "  رسالة يكتبها البرنامج نفسه (`panic` في شيفرتك) بلا معرّف.",
              "- **رمز الخروج:** 2 لأخطاء الترجمة (لا يُنفَّذ شيء)، 3 لأخطاء التشغيل، 1 لسطر الأوامر، 0 للتحذير (يصير 2 مع",
              "  `--strict` إلا الاستشاري). ([cli.md](../../cli.md))",
              "- **ما في قسم «تحذير» ورمز خروجه 2** تحذير صار **خطأ ترجمة** بسياسة التحذيرات (منذ 0.17.0،",
@@ -553,7 +553,7 @@ def catalog_page(entries):
              "  بسببها وإصلاحها مشغَّلين في [common.md](common.md).",
              "- رسائل `توليد الكود` غير رمز خارجي مفقود شبكة أمان: لا يبلغها برنامج يمرّ من الفحص الدلالي.", ""]
     lines += ["## أكثر الرسائل ظهوراً، بمثال", "",
-              "adt in mkhrjat albramj refcount. what not mnha in [common.md](common.md) (hnak bsbbh wislahh):", ""]
+              "عُدّت في مخرجات البرامج المرجعية. ما ليس منها في [common.md](common.md) (هناك بسببه وإصلاحه):", ""]
     for title, source, *want in CATALOG_EXAMPLES:
         block = example_block(source)
         if want and want[0] not in block:
@@ -586,7 +586,7 @@ def lexicon_page():
              f"- text byn `\"` and`\"`, walrmz (letter one) byn `'` و`'`. forms inside text walrmz: `\\n` `\\r` `\\t` `\\\\` `\\'` `\\\"`"
              " `\\0` (`lexer._ESCAPES`)، و`\\xHH` برقمين ست عشريين و`\\uHHHH` بأربعة: الحرف بنقطة ترميزه (`\\x41` هو `A`،"
              " و`\\u0628` هو `ب`) (منذ 0.8.0). صيغة رقمية ناقصة خطأ لفظي، وأي صيغة أخرى تبقى كما كُتبت.",
-             "- name ttaba ahrf (wmnha alarqam and`_` walkshyda) ynthy at space aw ahd hdhh: "
+             "- الاسم تتابع أحرف ASCII (ومنها الأرقام و`_`) ينتهي عند مسافة أو أحد هذه: "
              + " ".join(f"`{c}`" for c in d["identifier_stop_chars"]) + "." if d.get("identifier_stop_chars") else "", "",
              "## الكلمات المفتاحية", "",
              "«سياقية» تبقى اسماً عادياً خارج صيغتها؛ وغيرها محجوز.", "",
@@ -618,7 +618,7 @@ def options_page():
                           cwd=PROJECT, env=dict(os.environ, PYTHONPATH=PROJECT), timeout=60)
     info = json.loads(proc.stdout.decode("utf-8"))
     lines = ["# خيارات سطر الأوامر", "",
-             "**مولَّدة** من `meem --list-options --json` (العقد " + str(info.get("contract")) + "); alshrh in",
+             "**مولَّدة** من `meem --list-options --json` (العقد " + str(info.get("contract")) + "؛ الشرح في",
              "[../../cli.md](../../cli.md) و[../../tools-contract.md](../../tools-contract.md).", "",
              "| الخيار | القيمة | النطاق | منذ | الوصف |", "|---|---|---|---|---|"]
     for o in info["options"]:

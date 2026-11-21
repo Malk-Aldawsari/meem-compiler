@@ -19,7 +19,7 @@
   12 | print(l[0]("نص"))
      |            ^
 
-[semantic error E0091] line 13:11 - 'l[…]' of type 'func(i64) i64' needs 1 argument, got 2 arguments
+[semantic error E0089] line 13:11 - 'l[…]' of type 'func(i64) i64' needs 1 argument, got 2 arguments
   13 | print(l[0](1, 2))
      |           ^~~~
 

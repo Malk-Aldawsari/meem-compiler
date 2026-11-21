@@ -3,7 +3,7 @@
 [semantic error E0198] line 1:12 - the bitwise operation '&' is only for integers but the type 'bool' was found
    1 | print(true & false)
      |            ^
-  hint: for the logical operation use ' and'.
+  hint: for the logical operation use 'and'.
 
 [semantic error E0239] line 2:7 - the bitwise not '~' is only for integers but the type 'bool' was found
    2 | print(~true)

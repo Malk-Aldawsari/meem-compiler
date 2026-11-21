@@ -1,14 +1,32 @@
---- stderr ---
-
-[semantic error E0130] line 33:11 - the operation 'and' is not supported for the types 'bool' and 'bool'
-  33 | print(yes and no)
-     |           ^~~
-  hint: boolean values do not take part in arithmetic.
-
-[semantic error E0130] line 34:11 - the operation 'or' is not supported for the types 'bool' and 'bool'
-  34 | print(yes or no)
-     |           ^~
-  hint: boolean values do not take part in arithmetic.
-
-could not finish: 2 errors found.
---- exit: 2 ---
+13
+7
+30
+3
+-10
+26
+2.5
+5.0
+12.5
+1.0
+محمد
+مرحبا محمد!
+العمر: 25
+سطر	جدولة
+م
+حرف: م
+true
+false
+false
+false
+true
+true
+true
+false
+false
+true
+true
+3.14
+100
+4
+true
+--- exit: 0 ---

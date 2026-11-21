@@ -14,8 +14,8 @@ from .. import message_ids
 from ..diagnostics import CompilerError, PHASE_SEMANTIC, SEVERITY_WARNING
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PHASES = {"لفظي", "نحوي", "دلالي", "تحذير", "توليد الكود", "تشغيل"}
-LABEL = re.compile(r"^\[(?:خطأ|تحذير) [^\]\n]+\]", re.M)
+PHASES = {"lexical", "syntax", "semantic", "warning", "codegen", "runtime"}
+LABEL = re.compile(r"^\[(?:lexical|syntax|semantic|codegen|runtime|internal) (?:error|warning)[^\]\n]*\]", re.M)
 
 
 def scanner():
@@ -47,11 +47,11 @@ class MessageIdTests(unittest.TestCase):
         self.assertEqual(orphaned, [], "معرّفات بلا رسالة: عدّل نص سطرها إن تغيّر، أو انقله إلى RETIRED إن حُذفت")
 
     def test_diagnostics_carry_their_id(self):
-        warning = CompilerError("هذا التعبير لا يؤدي أي عمل كجملة مستقلة", 1, 1, "س + 1\n",
+        warning = CompilerError("this expression does no work as a statement of its own", 1, 1, "x + 1\n",
                                 kind=PHASE_SEMANTIC, severity=SEVERITY_WARNING)
         self.assertTrue(warning.id and warning.to_dict()["id"] == warning.id)
-        self.assertIn(f"[تحذير دلالي {warning.id}]", str(warning))
-        self.assertIsNone(CompilerError("نص لم يُسجَّل قط", 1, 1).to_dict()["id"])
+        self.assertIn(f"[semantic warning {warning.id}]", str(warning))
+        self.assertIsNone(CompilerError("a text never registered", 1, 1).to_dict()["id"])
 
     def test_reference_outputs_print_an_id_for_every_diagnostic(self):
         """كل وسم خطأ أو تحذير في مخرجات tests/programs فيه معرّف، إلا خطا_قاتل برسالة يكتبها البرنامج نفسه."""
@@ -60,7 +60,7 @@ class MessageIdTests(unittest.TestCase):
         for path, out in scanner().reference_outputs():
             for label in LABEL.findall(out):
                 if not re.search(r" E\d{4}\]$", label):
-                    if label == "[خطأ تشغيل]":
+                    if label == "[runtime error]":
                         user_fatal += 1
                         continue
                     without.append((path, label))

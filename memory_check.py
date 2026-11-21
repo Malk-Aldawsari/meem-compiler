@@ -360,13 +360,13 @@ class MemoryCheck:
                               self.confirmed_hint(var, in_loop), len(var))
                 else:
                     reason = "it is allocated on every round, and the previous one is lost on the next round without being freed"
-                    self.warn(f"no evidence that {noun} '{var}' is freed: {reason}", node,
+                    self.warn(f"no evidence that the {noun} '{var}' is freed: {reason}", node,
                               f"write after it  closure free({var}), so it is returned at the end of every round, or make it once before the loop.",
                               len(var))
                 continue
             problem = self.free_problem(body, path, frees, in_loop)
             if problem:
-                self.warn(f"no evidence that it is freed {noun} '{var}': " + problem, node,
+                self.warn(f"no evidence that the {noun} '{var}' is freed: " + problem, node,
                           f"right after the allocation write  closure free({var}), so it is freed on every exit from the block.", len(var))
                 continue
             if isinstance(node.value_expr, FuncCallNode) and node.value_expr.name == "split" \

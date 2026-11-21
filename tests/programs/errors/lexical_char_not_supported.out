@@ -3,5 +3,5 @@
 [lexical error E0002] line 1:7 - the character ';' is not supported
    1 | x = 5 ;
      |       ^
-  hint: the Arabic semicolon is not supported — write each statement on its own line.
+  hint: no semicolon ';' is needed — write each statement on its own line.
 --- exit: 2 ---

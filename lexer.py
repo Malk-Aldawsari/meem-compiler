@@ -20,9 +20,9 @@ _ESCAPES = {
 # رموز غير مدعومة في اللغة، مع تلميح مناسب لكل منها
 UNSUPPORTED_CHARS = {
     ";": "no semicolon ';' is needed — write each statement on its own line.",
-    ";": "the Arabic semicolon is not supported — write each statement on its own line.",
-    ",": "use the ASCII comma ',' to separate items.",
-    "?": "the optional type is written with '?': str?   i64?",
+    "؛": "the Arabic semicolon '؛' is not supported — write each statement on its own line.",
+    "،": "use the ASCII comma ',' to separate items.",
+    "؟": "the optional type is written with the ASCII '?': str?   i64?",
     "@": "'@' is not supported in code.",
     "$": "'$' is not supported in code.",
     "\\": "the backslash '\\' is only used inside strings.",
@@ -347,6 +347,15 @@ def tokenize(code):
             ):
                 i += 1
             ident = line[start:i]
+            if ident and not ident.isascii():
+                bad = next(c for c in ident if not c.isascii())
+                raise lex_error(
+                    f"the character '{bad}' is not supported in a name",
+                    line_num, col_num + ident.index(bad),
+                    hint="names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps "
+                         "every letter of every language).",
+                    length=len(ident),
+                )
             if ident:
                 if ident == "true":
                     tokens.append(Token(TOKEN_BOOL, True, line=line_num, column=col_num))

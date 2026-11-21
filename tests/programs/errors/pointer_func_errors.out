@@ -15,7 +15,7 @@
      |     ^~~~~~~~~~~~~~~~
   hint: a function pointer is one instance with fixed types: write the types in full (list[i64], not list).
 
-[semantic error E0091] line 21:7 - 'f' of type 'func(i64) i64' needs 1 argument, got 2 arguments
+[semantic error E0089] line 21:7 - 'f' of type 'func(i64) i64' needs 1 argument, got 2 arguments
   21 | print(f(1, 2))
      |       ^
 

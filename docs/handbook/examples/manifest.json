@@ -1,6 +1,6 @@
 {
  "generated_by": "scripts/gen_handbook.py",
- "release": "0.17.1",
+ "release": "0.7.0",
  "development": "0.17.3",
  "examples": [
   {
@@ -10,22 +10,22 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0193] سطر 1:6 - دالة 'طول' تعمل فقط مع القوائم والمصفوفات والقواميس والنصوص لكن وُجد النوع 'عدد64'\n   1 | اطبع(طول(5))\n     |      ^\n",
+   "stderr": "\n[semantic error E0193] line 1:7 - 'len' only works with lists, arrays, maps and strings but the type 'i64' was found\n   1 | print(len(5))\n     |       ^\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#2",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0179] سطر 3:10 - الوسيط للمعامل 'س' في الدالة 'ضعف' يجب أن يكون من النوع 'عدد64' لكن مُرّر 'نص'\n   3 | اطبع(ضعف(\"اثنان\"))\n     |          ^\n",
+   "stderr": "\n[semantic error E0179] line 3:13 - the argument for the parameter 'x' in the function 'twice' must be of type 'i64' but 'str' was passed\n   3 | print(twice(\"اثنان\"))\n     |             ^\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#3",
@@ -34,9 +34,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0125] سطر 1:5 - الدالة أو الهيكل 'نقطه' غير معرّف\n   1 | ن = نقطه(1, 2)\n     |     ^~~~\n  تلميح: عرّف الدالة بـ 'داله' قبل استدعائها (يجب أن يظهر تعريفها في الملف قبل أول استدعاء).\n",
+   "stderr": "\n[semantic error E0125] line 1:5 - the function or struct 'point' is not defined\n   1 | n = point(1, 2)\n     |     ^~~~~\n  hint: did you mean 'print'?\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#4",
@@ -45,9 +45,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ نحوي E0035] سطر 1:8 - متوقع ')' لكن وُجد '2'\n   1 | اطبع(1 2)\n     |        ^\n  تلميح: هل نسيت إغلاق قوس استدعاء 'اطبع' أو الفاصلة ',' بين الوسائط؟\n",
+   "stderr": "\n[syntax error E0035] line 1:9 - expected ')' but found '2'\n   1 | print(1 2)\n     |         ^\n  hint: did you forget to close the call bracket of 'print', or a comma ',' between the arguments?\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#5",
@@ -56,9 +56,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0130] سطر 1:11 - العملية '*' غير مدعومة للأنواع 'منطقي' و 'عدد64'\n   1 | اطبع(صواب * 2)\n     |           ^\n  تلميح: القيم المنطقية لا تدخل في العمليات الحسابية.\n",
+   "stderr": "\n[semantic error E0130] line 1:12 - the operation '*' is not supported for the types 'bool' and 'i64'\n   1 | print(true * 2)\n     |            ^\n  hint: boolean values do not take part in arithmetic.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#6",
@@ -67,22 +67,22 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "[خطأ تشغيل E0353] سطر 1:5 - خطأ لم يُعالَج: صيغة_خاطئة: «ليس عدداً» ليس عدداً\n  نشأ في: سطر 1\n  ن = جرّب حلل(\"ليس عدداً\", عدد64)\n",
+   "stderr": "[runtime error E0353] line 1:5 - unhandled error: InvalidFormat: «ليس عدداً' is not a number\n  raised in: line 1\n  n = try parse(\"ليس عدداً\", i64)\n",
    "exit": 3,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#7",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "بلا_افتراضي"
+    "no_default"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0258] سطر 2:5 - قيمة حرفية تحجز من الافتراضي: الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)\n   2 | ق = [1, 2]\n     |     ^\n  تلميح: اكتبها قائمة_من([...], م) بمخصص صريح، فتُبنى فيه مباشرة.\n",
+   "stderr": "\n[semantic error E0258] line 2:5 - a literal value that allocates from the default allocator: the unit is in no_default mode (nothing allocates from the default allocator)\n   2 | q = [1, 2]\n     |     ^\n  hint: write it as list_of([...], a) with an explicit allocator, so it is built there directly.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#8",
@@ -91,9 +91,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "[خطأ تشغيل E0337] سطر 2:7 - المفتاح 'ب' غير موجود في القاموس\n  اطبع(ق[\"ب\"])\n",
+   "stderr": "[runtime error E0337] line 2:8 - the key 'ب' is not in the map\n  print(q[\"ب\"])\n",
    "exit": 3,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#9",
@@ -102,35 +102,35 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0177] سطر 1:17 - الوسيط رقم 1 لـ 'حروف_كبيرة' يجب أن يكون نصاً لكن وُجد النوع 'عدد64'\n   1 | اطبع(حروف_كبيرة(5))\n     |                 ^\n",
+   "stderr": "\n[semantic error E0177] line 1:13 - argument number 1 to 'upper' must be a str but the type 'i64' was found\n   1 | print(upper(5))\n     |             ^\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#10",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0080] مثال.م:2:14 - 'جذر_c' خاص بالوحدة 'رياضيات' (معرَّف فيها بـ 'خاص')\n   2 | اطبع(رياضيات.جذر_c(4.0))\n     |              ^~~~~\n",
+   "stderr": "\n[semantic error E0168] example.meem:2:12 - the module 'math' does not hold 'root_c'\n   2 | print(math.root_c(4.0))\n     |            ^~~~~~\n  hint: what it holds: sqrt, pow, abs, abs_int, floor, ceil, round, trunc, round_to, min, max, min_int, max_int, sin, cos, tan, asin, acos, atan, atan2, to_radians, to_degrees, log, log10, log2, exp, gcd, lcm, is_nan, is_inf, format_float, format_int, pi, e\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#11",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "هيكل"
+    "struct"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0391] سطر 2:5 - الحقل 'س' في الهيكل 'نقطة' بلا نوع\n   2 |     س\n     |     ^\n  تلميح: اكتب نوع الحقل، مثل: س عدد64 (أو شغّل --fix فيكتبها عنك)\n",
+   "stderr": "\n[semantic error E0391] line 2:5 - the field 'x' in the struct 'point' has no type\n   2 |     x\n     |     ^\n  hint: write the field's type, like: x i64 (or run --fix and it writes them for you)\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#12",
@@ -139,78 +139,75 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0274] سطر 2:3 - هذا التعبير لا يؤدي أي عمل كجملة مستقلة\n   2 | س + 1\n     |   ^\n  تلميح: استخدم اطبع(...) لعرض القيمة، أو أسندها إلى متغير.\n",
+   "stderr": "\n[semantic error E0274] line 2:3 - this expression does no work as a statement of its own\n   2 | x + 1\n     |   ^\n  hint: use print(...) to show the value, or assign it to a variable.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#13",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "خارجي",
-    "داله"
+    "extern",
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0155] سطر 1:24 - النوع 'قائمة[عدد64]' في المعامل 'ن' للدالة الخارجية 'طول_c': لا يُمرَّر إلى C\n   1 | خارجي \"c\" داله طول_c(ن قائمة[عدد64]) عدد64 باسم \"strlen\"\n     |                        ^~~~~~~~~~~~\n  تلميح: أنواع تواقيع الدوال الخارجية: منطقي، رمز، نص، نص؟، نص_مملوك، مؤشر_خام، نص_سي، فراغ، عدد8، عدد16، عدد32، عدد64، طبيعي8، طبيعي16، طبيعي32، طبيعي64، كسر32، كسر64، بايت، ومؤشر[نوع C] (هيكل_سي، عدد32...)\n",
+   "stderr": "\n[semantic error E0155] line 1:28 - the type 'list[i64]' in the parameter 'n' of the extern function 'length_c': is not passed to C\n   1 | extern \"c\" func length_c(n list[i64]) i64 as \"strlen\"\n     |                            ^~~~~~~~~\n  hint: the types of an extern function's signature: bool, char, str, str?, owned_str, raw_pointer, c_str, void, i8, i16, i32, i64, u8, u16, u32, u64, f32, f64, byte, and pointer[a C type] (cstruct, i32...)\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#14",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "داله",
-    "استورد"
+    "func",
+    "import"
    ],
    "flags": [],
    "stdout": "4.0\n",
-   "stderr": "\n[تحذير دلالي E0271] مثال.م:2:1 - تعريف الدالة 'جذر' هنا يحجب 'جذر' المستورد من 'رياضيات'\n   2 | داله جذر(س كسر64) كسر64:\n     | ^\n  تلميح: داخل هذا الملف 'جذر' هو تعريفك؛ المستورد يبقى متاحاً بالاسم المؤهَّل رياضيات.جذر\n",
+   "stderr": "\n[semantic warning E0271] example.meem:2:1 - defining the function 'sqrt' here shadows 'sqrt' imported from 'math'\n   2 | func sqrt(x f64) f64:\n     | ^\n  hint: inside this file 'sqrt' is your definition; the imported one stays available under the qualified name math.sqrt\n",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#15",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
-   "tags": [
-    "هيكل_سي",
-    "هيكل"
-   ],
+   "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0108] سطر 2:11 - الحقل 'عنوان' في هيكل_سي 'نافذة' من النوع 'نص': لا تخطيط له في C\n   2 |     عنوان نص\n     |           ^~\n  تلميح: حقول هيكل_سي أنواع C: عدد8..عدد32 وطبيعي8..طبيعي64 وعدد (int64_t) وكسر وكسر32، ومؤشر[...] ومؤشر_خام ونص_سي، ومصفوفة منها، وهيكل_سي آخر. النص والقائمة والقاموس والمنطقي لا تُوضع فيه.\n",
+   "stderr": "\n[syntax error E0027] line 1:9 - an unexpected token 'نافذة' after the end of the statement\n   1 | هيكل_سي نافذة:\n     |         ^~~~~\n  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#16",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "استورد",
-    "لكل"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "[خطأ تشغيل E0370] <stdlib>/رياضيات.م:86:19 - لا يمكن تحويل الكسر 9.999999999999998e+299 إلى عدد: خارج مدى الأعداد الصحيحة أو ليس عدداً\n      ارجع _بتر_كسر(س)\n  موضع الاستدعاء في برنامجك: مثال.م:5:14\n  اطبع(رياضيات.بتر(س))\n",
+   "stderr": "[runtime error E0370] <stdlib>/math.meem:88:25 - cannot convert the fraction 9.999999999999998e+299 to an integer: outside the integer range, or not a number\n      return _trunc_float(x)\n  the call's place in your program: example.meem:5:12\n  print(math.trunc(x))\n",
    "exit": 3,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#17",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "حرر"
+    "free"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "[خطأ تشغيل E0369] سطر 3:10 - لا يمكن استخدام نص قيمته لاشيء هنا (هل حُرّر بـ حرر؟)\n  اطبع(طول(ن))\n",
+   "stderr": "[runtime error E0369] line 3:11 - a str whose value is nil cannot be used here (was it freed with free?)\n  print(len(n))\n",
    "exit": 3,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#18",
@@ -219,61 +216,61 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "[خطأ تشغيل E0341] سطر 2:8 - تجاوز النوع 'عدد64' في العملية '+'\n  اطبع(س + 1)\n",
+   "stderr": "[runtime error E0341] line 2:9 - the type 'i64' overflowed in the operation '+'\n  print(x + 1)\n",
    "exit": 3,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#19",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "هيكل"
+    "struct"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0202] سطر 4:17 - قيمة الحقل 'عمر' من النوع 'نص' لكن الحقل في الهيكل 'شخص' من النوع 'عدد64'\n   4 | ش = شخص(\"سارة\", \"ثلاثون\")\n     |                 ^\n",
+   "stderr": "\n[semantic error E0202] line 4:21 - the value of the field 'age' is of type 'str' but the field in the struct 'person' is of type 'i64'\n   4 | sh = person(\"سارة\", \"ثلاثون\")\n     |                     ^\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#20",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "هيكل"
+    "struct"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0162] سطر 4:8 - الهيكل 'نقطة' لا يملك حقلاً باسم 'ع'\n   4 | اطبع(ن.ع)\n     |        ^\n  تلميح: الحقول المتاحة: س\n",
+   "stderr": "\n[semantic error E0162] line 4:9 - the struct 'point' has no field named 'z'\n   4 | print(n.z)\n     |         ^\n  hint: the available fields: x\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#21",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0246] سطر 2:10 - نوع القيمة المرجعة 'نص' لا يطابق نوع الإرجاع المعلن 'عدد64' للدالة 'نصف'\n   2 |     ارجع \"نصف\"\n     |          ^\n  تلميح: النصوص لا تتحول إلى أعداد تلقائياً.\n",
+   "stderr": "\n[semantic error E0246] line 2:12 - the returned value's type 'str' does not match the declared return type 'i64' of the function 'half'\n   2 |     return \"نصف\"\n     |            ^\n  hint: strings are not turned into numbers on their own.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#22",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0173] سطر 3:18 - الوسيط رقم 2 لـ 'اطبع' لا يمكن طباعته: الدالة 'سجّل' من نوع 'فراغ' ولا تُرجع قيمة\n   3 | اطبع(\"الناتج: \", سجّل())\n     |                  ^~~~\n  تلميح: استدعِها في سطر مستقل قبل هذا السطر، أو غيّر نوع إرجاعها إذا أردت طباعة نتيجتها.\n",
+   "stderr": "\n[semantic error E0173] line 3:19 - argument number 2 to 'print' cannot be printed: the function 'sjl' is of type 'void' and returns no value\n   3 | print(\"الناتج: \", sjl())\n     |                   ^~~\n  hint: call it on a line of its own before this line, or change its return type if you want to print its result.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#23",
@@ -282,9 +279,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0225] سطر 2:1 - لا يمكن تعديل قيمة الثابت 'حد'\n   2 | حد = 20\n     | ^~\n  تلميح: الثوابت لا تتغير بعد تعريفها؛ استخدم متغيراً عادياً إذا أردت تعديل القيمة.\n",
+   "stderr": "\n[semantic error E0225] line 2:1 - the value of the constant 'limit' cannot be changed\n   2 | limit = 20\n     | ^~~~~\n  hint: constants do not change after they are defined; use an ordinary variable if you want to change the value.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#24",
@@ -293,48 +290,48 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0256] سطر 1:13 - الوسيط الثاني لـ 'جديد' مخصص (من النوع 'مخصص') لا 'عدد64'\n   1 | م = جديد(1, 5)\n     |             ^\n  تلميح: المخصصات: النظام، الافتراضي، ساحة(الاصل)، كاشف(الاصل)، مخزن_ثابت(شريحة).\n",
+   "stderr": "\n[semantic error E0256] line 1:12 - the second argument to 'new' is an allocator (of type 'allocator'), not 'i64'\n   1 | m = new(1, 5)\n     |            ^\n  hint: the allocators: system, default, arena(parent), tracker(parent), fixed_buffer(slice).\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#25",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "مؤشر"
+    "pointer"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "[خطأ تشغيل E0368] سطر 2:6 - فك مؤشر قيمته لاشيء (تحقق منه أولاً: المؤشر != لاشيء)\n  اطبع(محتوى(م))\n",
+   "stderr": "[runtime error E0368] line 2:7 - dereferencing a pointer whose value is nil (check it first: pointer != nil)\n  print(deref(m))\n",
    "exit": 3,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#26",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "خاتمه"
+    "closure"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ نحوي E0022] سطر 1:1 - بعد 'خاتمه' جملة بسيطة واحدة: استدعاء دالة أو إسناد\n   1 | خاتمه اذا صواب:\n     | ^~~~~\n  تلميح: الصيغة:  خاتمه حرر(م)   أو   خاتمه س = 0   أو   خاتمه ف() والا خ:  أو   خاتمه ف() والا _   أو   خاتمه جرّب ف()\n",
+   "stderr": "\n[syntax error E0022] line 1:1 - after 'closure' comes one simple statement: a function call or an assignment\n   1 | closure if true:\n     | ^~~~~~~\n  hint: the form is:  closure free(p)   or   closure x = 0   or   closure f() iferr e:   or   closure f() iferr _   or   closure try f()\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#27",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0084] سطر 4:5 - 'س' متغير عام، ولا يمكن تعديله داخل الدالة 'زد' دون التصريح بذلك\n   4 |     س += 1\n     |     ^\n  تلميح: أضف السطر «عام س» في بداية الدالة لتعديل المتغير العام، أو اختر اسماً آخر إن أردت متغيراً محلياً.\n",
+   "stderr": "\n[semantic error E0084] line 4:5 - 'x' is a global variable and cannot be changed inside the function 'inc' without declaring that\n   4 |     x += 1\n     |     ^\n  hint: add the line \"global x\" at the start of the function to change the global variable, or pick another name if you want a local one.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#28",
@@ -343,9 +340,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0249] سطر 1:3 - نوع غير معروف 'عددي'\n   1 | س عددي = 1\n     |   ^~~~\n  تلميح: هل تقصد 'عدد8'؟\n",
+   "stderr": "\n[semantic error E0249] line 1:3 - unknown type 'Numeric'\n   1 | x Numeric = 1\n     |   ^~~~~~~\n  hint: the available types: i64, f64 (and the other widths), str, char, bool, map, list, array, or the name of a defined struct.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#29",
@@ -354,35 +351,35 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0195] سطر 1:3 - صيغة النوع 'قائمة[عدد64, نص]' غير صحيحة\n   1 | ق قائمة[عدد64, نص] = []\n     |   ^~~~~\n  تلميح: الصيغة: قائمة[نوع_العناصر]\n",
+   "stderr": "\n[semantic error E0195] line 1:3 - the form of the type 'list[i64, str]' is not correct\n   1 | q list[i64, str] = []\n     |   ^~~~\n  hint: the form is: list[item_type]\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#30",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "هيكل"
+    "struct"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0110] سطر 4:5 - الحقل 'ص' من الهيكل 'نقطة' بلا قيمة افتراضية ويجب تمرير قيمته\n   4 | ن = نقطة(س = 1)\n     |     ^~~~\n  تلميح: مرّر قيمته بالترتيب أو بالاسم (نقطة(ص = ...))، أو أعطه قيمة افتراضية في التعريف: ص عدد64 = ...\n",
+   "stderr": "\n[semantic error E0110] line 4:5 - the field 'y' of the struct 'point' has no default value and its value must be passed\n   4 | n = point(x = 1)\n     |     ^~~~~\n  hint: pass its value in order or by name (point(y = ...)), or give it a default value in the definition: y i64 = ...\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#31",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0135] سطر 3:10 - القيم المسمّاة (اسم = قيمة) لإنشاء الهياكل فقط، و 'جمع' ليس هيكلاً\n   3 | اطبع(جمع(ا = 1, ب = 2))\n     |          ^\n  تلميح: مرّر الوسائط بالترتيب، أو استخدم '==' إن قصدت المقارنة.\n",
+   "stderr": "\n[semantic error E0135] line 3:11 - named values (name = value) are only for building structs, and 'add' is not a struct\n   3 | print(add(a = 1, b = 2))\n     |           ^\n  hint: pass the arguments in order, or use '==' if you meant a comparison.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#32",
@@ -391,9 +388,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0272] سطر 1:1 - نتيجة 'جديد' مهملة: الخانة لا يمكن الوصول إليها ولا تحريرها بعد هذا السطر\n   1 | جديد(5)\n     | ^~~~\n  تلميح: أسند المؤشر إلى متغير: م = جديد(...)\n",
+   "stderr": "\n[semantic error E0272] line 1:1 - the result of 'new' is dropped: the slot cannot be reached or freed after this line\n   1 | new(5)\n     | ^~~\n  hint: assign the pointer to a variable: p = new(...)\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#33",
@@ -402,22 +399,22 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0198] سطر 1:10 - عملية البتات '&' على الأعداد الصحيحة فقط لكن وُجد النوع 'كسر64'\n   1 | اطبع(1.5 & 1)\n     |          ^\n  تلميح: عمليات البتات على الأعداد الصحيحة (بالمتمم الثنائي).\n",
+   "stderr": "\n[semantic error E0198] line 1:11 - the bitwise operation '&' is only for integers but the type 'f64' was found\n   1 | print(1.5 & 1)\n     |           ^\n  hint: the bitwise operations are on integers (in two's complement).\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#34",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "بلا_افتراضي"
+    "no_default"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0258] سطر 2:5 - 'نص' بلا مخصص تحجز من الافتراضي (أو تحرر إليه): الوحدة في وضع بلا_افتراضي (لا حجز من المخصص الافتراضي)\n   2 | ن = نص(5)\n     |     ^~\n  تلميح: مرّر المخصص آخر الوسائط: نص(..., م).\n",
+   "stderr": "\n[semantic error E0258] line 2:5 - 'str' with no allocator allocates from the default one (or frees to it): the unit is in no_default mode (nothing allocates from the default allocator)\n   2 | n = str(5)\n     |     ^~~\n  hint: pass the allocator last: str(..., a).\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#35",
@@ -426,22 +423,22 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0063] سطر 1:10 - 'نسخ' تعمل مع القوائم والقواميس والهياكل والمصفوفات والنصوص لكن وُجد النوع 'عدد64'\n   1 | اطبع(نسخ(5))\n     |          ^\n  تلميح: القيم المفردة تُنسخ تلقائياً عند الإسناد.\n",
+   "stderr": "\n[semantic error E0063] line 1:12 - 'copy' works with lists, maps, structs, arrays and strings but the type 'i64' was found\n   1 | print(copy(5))\n     |            ^\n  hint: single values are copied on assignment on their own.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#36",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0168] مثال.م:2:14 - الوحدة 'رياضيات' لا تحوي 'جذرر'\n   2 | اطبع(رياضيات.جذرر(4.0))\n     |              ^~~~\n  تلميح: هل تقصد 'جذر'؟\n",
+   "stderr": "\n[semantic error E0168] example.meem:2:12 - the module 'math' does not hold 'jdhrr'\n   2 | print(math.jdhrr(4.0))\n     |            ^~~~~\n  hint: what it holds: sqrt, pow, abs, abs_int, floor, ceil, round, trunc, round_to, min, max, min_int, max_int, sin, cos, tan, asin, acos, atan, atan2, to_radians, to_degrees, log, log10, log2, exp, gcd, lcm, is_nan, is_inf, format_float, format_int, pi, e\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#37",
@@ -450,9 +447,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ لفظي E0005] سطر 1:10 - العامل '..' أُلغي من اللغة: استخدم \"+\" بين نصين، أو الفاصلة داخل اطبع\n   1 | اطبع(\"ا\" .. \"ب\")\n     |          ^~\n  تلميح: \"العدد \" + نص(5)   أو   اطبع(\"العدد \", 5)\n",
+   "stderr": "\n[lexical error E0005] line 1:11 - the '..' operator was removed from the language: use \"+\" between two strings, or a comma inside print\n   1 | print(\"ا\" .. \"ب\")\n     |           ^~\n  hint: \"the number \" + str(5) or print(\"the number \", 5)\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#38",
@@ -461,9 +458,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ لفظي E0007] سطر 1:6 - علامة تنصيص مزدوجة غير مغلقة\n   1 | اطبع(\"مرحبا)\n     |      ^~~~~~~\n  تلميح: أضف \" في نهاية النص.\n",
+   "stderr": "\n[lexical error E0007] line 1:7 - an unclosed double quote\n   1 | print(\"mrhba)\n     |       ^~~~~~~\n  hint: add a \" at the end of the text.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#39",
@@ -472,22 +469,22 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ نحوي E0024] سطر 1:8 - تعبير غير مكتمل: متوقع قيمة لكن وُجد نهاية السطر\n   1 | س = 1 +\n     |        ^\n  تلميح: أكمل التعبير بقيمة أو متغير (مثلاً بعد '=' أو '+').\n",
+   "stderr": "\n[syntax error E0024] line 1:8 - an incomplete expression: expected a value but found the end of the line\n   1 | x = 1 +\n     |        ^\n  hint: complete the expression with a value or a variable (after '=' or '+', say).\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#40",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0090] مثال.م:2:5 - 'رياضيات' وحدة مستوردة وليست قيمة\n   2 | س = رياضيات\n     |     ^~~~~~~\n  تلميح: اكتب ما تريده منها بعد النقطة: رياضيات.اسم   أو   رياضيات.دالة(...)\n",
+   "stderr": "\n[semantic error E0090] example.meem:2:5 - 'math' is an imported module, not a value\n   2 | x = math\n     |     ^~~~\n  hint: write what you want from it after the dot: math.name or math.function(...)\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#41",
@@ -496,9 +493,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0156] سطر 1:3 - النوع 'عدد64' لا يأخذ أنواع عناصر بين قوسين\n   1 | س عدد64[نص] = 1\n     |   ^~~~~\n  تلميح: الأقواس للحاويات والمؤشرات فقط: قائمة[عدد64]   قاموس[نص, عدد64]   مصفوفة[عدد64, 3]   مؤشر[عدد64]\n",
+   "stderr": "\n[semantic error E0156] line 1:3 - the type 'i64' does not take item types in brackets\n   1 | x i64[str] = 1\n     |   ^~~\n  hint: the brackets are for containers and pointers only: list[i64] map[str, i64] array[i64, 3] pointer[i64]\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#42",
@@ -507,22 +504,20 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0146] سطر 4:15 - المقارنة '<' غير مدعومة للنوع 'لون'\n   4 | اطبع(لون.احمر < لون.اخضر)\n     |               ^\n  تلميح: أعلن 'يحقق قابل_للمقارنة' في تعريف النوع وعرّف  داله <(ا لون, ب لون) منطقي\n",
+   "stderr": "\n[semantic error E0146] line 4:17 - the comparison '<' is not supported for the type 'color'\n   4 | print(color.red < color.green)\n     |                 ^\n  hint: declare 'impl Comparable' in the type's definition and define  func <(a color, b color) bool\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#43",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
-   "tags": [
-    "هيكل"
-   ],
+   "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0165] سطر 3:1 - الهيكل 'نقطة' معرّف بالفعل (السطر 1)\n   3 | هيكل نقطة:\n     | ^\n  تلميح: أسماء الهياكل فريدة في البرنامج كله ولو عُرّفت داخل دوال مختلفة؛ اختر اسماً آخر.\n",
+   "stderr": "\n[syntax error E0027] line 1:6 - an unexpected token 'نقطة' after the end of the statement\n   1 | هيكل نقطة:\n     |      ^~~~\n  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.\n\n[syntax error E0027] line 3:6 - an unexpected token 'نقطة' after the end of the statement\n   3 | هيكل نقطة:\n     |      ^~~~\n  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.\n\ncould not finish: 2 errors found.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#44",
@@ -531,9 +526,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0229] سطر 1:8 - لا يمكن مقارنة أنواع مختلفة 'عدد64' و 'نص'\n   1 | اطبع(1 == \"1\")\n     |        ^~\n",
+   "stderr": "\n[semantic error E0229] line 1:9 - cannot compare the different types 'i64' and 'str'\n   1 | print(1 == \"1\")\n     |         ^~\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#45",
@@ -542,9 +537,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0187] سطر 1:5 - جميع عناصر القائمة يجب أن تكون من نفس النوع (متوقع 'عدد64' ووجد 'نص')\n   1 | ق = [1, \"اثنان\", 3]\n     |     ^\n",
+   "stderr": "\n[semantic error E0187] line 1:5 - every item of the list must be of the same type (expected 'i64' and found 'str')\n   1 | q = [1, \"اثنان\", 3]\n     |     ^\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#46",
@@ -553,35 +548,33 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0143] سطر 1:22 - المصفوفة مصرّح بأن حجمها 3 لكن في القيمة عنصران\n   1 | م مصفوفة[عدد64, 3] = [1, 2]\n     |                      ^\n  تلميح: عدد العناصر بين القوسين يجب أن يساوي الحجم المكتوب في النوع.\n",
+   "stderr": "\n[semantic error E0143] line 1:19 - the array is declared with size 3 but the value holds 2 items\n   1 | m array[i64, 3] = [1, 2]\n     |                   ^\n  hint: how many items are in the brackets must equal the size written in the type.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#47",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "لكل"
+    "for"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0232] سطر 2:5 - متغير الحلقة 'ع' معرّف سابقاً بالنوع 'نص' ولا يمكن أن يأخذ عناصر من النوع 'عدد64'\n   2 | لكل ع في مدى(0, 3):\n     |     ^\n  تلميح: اختر اسماً آخر لمتغير الحلقة.\n",
+   "stderr": "\n[semantic error E0232] line 2:5 - the loop variable 'z' was defined earlier with the type 'str' and cannot take items of type 'i64'\n   2 | for z in range(0, 3):\n     |     ^\n  hint: pick another name for the loop variable.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#48",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
-   "tags": [
-    "هيكل"
-   ],
+   "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0166] سطر 3:12 - الهيكل 'عقدة' يحوي نفسه بالقيمة في الحقل 'التالي' (حجمه يصير لا نهائياً)\n   3 |     التالي عقدة\n     |            ^~~~\n  تلميح: للإشارة إلى هيكل من النوع نفسه استخدم مؤشر[عقدة]، ولعدة عناصر منه قائمة[عقدة].\n",
+   "stderr": "\n[syntax error E0027] line 1:6 - an unexpected token 'عقدة' after the end of the statement\n   1 | هيكل عقدة:\n     |      ^~~~\n  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#49",
@@ -590,9 +583,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0171] سطر 1:10 - الوسيط رقم 1 لـ 'دمج' يجب أن يكون قائمة نصوص لكن وُجد النوع 'قائمة[عدد64]'\n   1 | اطبع(دمج([1, 2], \",\"))\n     |          ^\n  تلميح: حوّل العناصر إلى نصوص أولاً بـ نص() وأضفها إلى قائمة نصوص.\n",
+   "stderr": "\n[semantic error E0171] line 1:12 - argument number 1 to 'join' must be a list of strings but the type 'list[i64]' was found\n   1 | print(join([1, 2], \",\"))\n     |            ^\n  hint: convert the items into strings first with str() and add them to a list of strings.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#50",
@@ -601,22 +594,22 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0042] سطر 2:1 - 'اضف' تعمل مع القوائم فقط لكن 'ن' من النوع 'نص'\n   2 | اضف(ن, \"س\")\n     | ^\n",
+   "stderr": "\n[semantic error E0042] line 2:1 - 'append' only works with lists but 'n' is of type 'str'\n   2 | append(n, \"س\")\n     | ^\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#51",
    "title": "فهرس رسائل الأخطاء والتحذيرات",
    "topic": "errors",
    "tags": [
-    "لكل"
+    "for"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0192] سطر 1:21 - خطوة 'مدى' لا يمكن أن تكون صفراً\n   1 | لكل ع في مدى(0, 10, 0):\n     |                     ^\n  تلميح: استخدم خطوة موجبة للعدّ تصاعدياً أو سالبة للعدّ تنازلياً.\n",
+   "stderr": "\n[semantic error E0192] line 1:23 - the step of 'range' cannot be zero\n   1 | for z in range(0, 10, 0):\n     |                       ^\n  hint: use a positive step to count up, or a negative one to count down.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/catalog.md#52",
@@ -625,9 +618,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0068] سطر 1:5 - 'اطبع' أمر وليست دالة تُرجع قيمة\n   1 | س = اطبع(\"ا\")\n     |     ^~~~\n  تلميح: استخدمها كجملة مستقلة فقط.\n",
+   "stderr": "\n[semantic error E0068] line 1:5 - 'print' is a command, not a function that returns a value\n   1 | x = print(\"ا\")\n     |     ^~~~~\n  hint: use it as a statement of its own only.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#1",
@@ -636,9 +629,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0226] سطر 1:15 - لا يمكن جمع 'نص' و 'عدد64' بـ '+': النوعان مختلفان ولا تحويل تلقائياً\n   1 | اطبع(\"العمر \" + 30)\n     |               ^\n  تلميح: حوّل القيمة صراحةً ليصير الطرفان نصين: \"العدد \" + نص(5)   أو افصل القيم بفاصلة داخل اطبع: اطبع(\"العدد \", 5)\n",
+   "stderr": "\n[semantic error E0226] line 1:16 - cannot add 'str' and 'i64' with '+': the two types differ and there is no automatic conversion\n   1 | print(\"العمر \" + 30)\n     |                ^\n  hint: convert the value explicitly so both sides are strings: \"the number \" + str(5)   or separate the values with a comma inside print: print(\"the number \", 5)\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#2",
@@ -649,7 +642,7 @@
    "stdout": "العمر 30\nالعمر 30\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#3",
@@ -658,9 +651,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ نحوي E0019] سطر 2:10 - انتهى السطر بشكل مفاجئ: متوقع ':'\n   2 | اذا س > 2\n     |          ^\n  تلميح: هل نسيت ':' في نهاية سطر الشرط؟\n",
+   "stderr": "\n[syntax error E0019] line 2:9 - the line ended abruptly: expected ':'\n   2 | if x > 2\n     |         ^\n  hint: did you forget the ':' at the end of the condition line?\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#4",
@@ -671,7 +664,7 @@
    "stdout": "3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#5",
@@ -680,9 +673,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ لفظي E0006] سطر 3:1 - المسافة البادئة (2) لا تطابق أي مستوى سابق\n   3 |   اطبع(2)\n     | ^~\n  تلميح: للعودة إلى كتلة سابقة استخدم نفس عدد مسافاتها تماماً (المستويات المفتوحة الآن: 4 أو 0).\n",
+   "stderr": "\n[lexical error E0006] line 3:1 - the indentation (2) does not match any earlier level\n   3 |   print(2)\n     | ^~\n  hint: to come back to an earlier block use exactly the same number of spaces it has (the levels open now: 4 or 0).\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#6",
@@ -693,7 +686,7 @@
    "stdout": "1\n2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#7",
@@ -702,9 +695,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0138] سطر 2:6 - المتغير 'عدد_' غير معرف في هذا النطاق\n   2 | اطبع(عدد_)\n     |      ^~~~\n  تلميح: هل تقصد 'عداد'؟\n",
+   "stderr": "\n[semantic error E0138] line 2:7 - the variable 'count_' is not defined in this scope\n   2 | print(count_)\n     |       ^~~~~~\n  hint: did you mean 'counter'?\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#8",
@@ -715,7 +708,7 @@
    "stdout": "1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#9",
@@ -724,9 +717,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0408] سطر 2:1 - لا يمكن تعيين قيمة من النوع 'نص' للمتغير 'س' من النوع 'عدد64'\n   2 | س = \"واحد\"\n     | ^\n  تلميح: النصوص لا تتحول إلى أعداد تلقائياً.\n",
+   "stderr": "\n[semantic error E0408] line 2:1 - cannot assign a value of type 'str' to the variable 'x' of type 'i64'\n   2 | x = \"واحد\"\n     | ^\n  hint: strings are not turned into numbers on their own.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#10",
@@ -737,33 +730,33 @@
    "stdout": "1 واحد\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#11",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0125] سطر 1:6 - الدالة أو الهيكل 'ضعف' غير معرّف\n   1 | اطبع(ضعف(2))\n     |      ^~~\n  تلميح: هل تقصد 'اضف'؟\n",
+   "stderr": "\n[semantic error E0125] line 1:7 - the function or struct 'twice' is not defined\n   1 | print(twice(2))\n     |       ^~~~~\n  hint: did you mean 'slice'?\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#12",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "4\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#13",
@@ -772,9 +765,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "[خطأ تشغيل E0321] سطر 2:7 - الفهرس 3 خارج الحدود (الحجم 3)\n  اطبع(ق[3])\n",
+   "stderr": "[runtime error E0321] line 2:8 - the index 3 is out of bounds (the size is 3)\n  print(q[3])\n",
    "exit": 3,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#14",
@@ -785,7 +778,7 @@
    "stdout": "3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#15",
@@ -794,9 +787,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "[خطأ تشغيل E0337] سطر 2:7 - المفتاح 'علي' غير موجود في القاموس\n  اطبع(ع[\"علي\"])\n",
+   "stderr": "[runtime error E0337] line 2:8 - the key 'علي' is not in the map\n  print(z[\"علي\"])\n",
    "exit": 3,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#16",
@@ -807,7 +800,7 @@
    "stdout": "لا عمر لعلي\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#17",
@@ -816,9 +809,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "[خطأ تشغيل E0403] سطر 2:9 - القسمة على صفر\n  اطبع(10 / ب)\n",
+   "stderr": "[runtime error E0403] line 2:10 - division by zero\n  print(10 / b)\n",
    "exit": 3,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#18",
@@ -829,7 +822,7 @@
    "stdout": "لا قسمة على صفر\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#19",
@@ -838,22 +831,22 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0463] سطر 1:11 - الحرفية الكسرية 2.5 حيث يُنتظر عدد صحيح 'عدد64'\n   1 | س عدد64 = 2.5\n     |           ^\n  تلميح: اكتب عدداً صحيحاً، أو حوّل بتقريب: رياضيات.قرب(...)\n",
+   "stderr": "\n[semantic error E0463] line 1:9 - the fraction literal 2.5 where an integer 'i64' is expected\n   1 | x i64 = 2.5\n     |         ^\n  hint: write an integer, or convert with a rounding: math.round(...)\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#20",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "2 2.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#21",
@@ -862,9 +855,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0399] سطر 1:6 - 'حلل(...)' من النوع '!عدد64' (قد يفشل) ولا يُستعمل كأنه 'عدد64'\n   1 | اطبع(حلل(\"ثلاثة\", عدد64) + 1)\n     |      ^~~\n  تلميح: عالج الخطأ في موضعه:  جرّب حلل(...)  (يمرّر الخطأ إلى مستدعي الدالة)   أو   حلل(...) والا قيمة_بديلة   أو   حلل(...) والا خ:  ثم كتلة تعالج «خ»\n",
+   "stderr": "\n[semantic error E0399] line 1:7 - 'parse(...)' is of type '!i64' (it may fail) and is not used as if it were 'i64'\n   1 | print(parse(\"ثلاثة\", i64) + 1)\n     |       ^~~~~\n  hint: handle the error where it is: try parse(...) (which passes the error to the function's caller), or parse(...) iferr fallback, or parse(...) iferr e: then a block that handles \"e\"\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#22",
@@ -875,85 +868,85 @@
    "stdout": "1\n3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#23",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0397] مثال.م:2:7 - نتيجة 'ملفات.اكتب_ملف(...)' من النوع '!فراغ' مهملة: قد يكون خطأً لم يُعالَج\n   2 | ملفات.اكتب_ملف(\"ناتج.txt\", \"سطر\\n\")\n     |       ^~~~~~~~~~~~~~\n  تلميح: عالج الخطأ في موضعه:  جرّب ملفات.اكتب_ملف(...)  (يمرّر الخطأ إلى مستدعي الدالة)   أو   ملفات.اكتب_ملف(...) والا خ:  ثم كتلة   أو   ملفات.اكتب_ملف(...) والا خ:  ثم كتلة تعالج «خ»\n",
+   "stderr": "\n[semantic error E0397] example.meem:2:4 - the result of 'fs.write_file(...)' of type '!void' is dropped: it may be an unhandled error\n   2 | fs.write_file(\"ناتج.txt\", \"سطر\\n\")\n     |    ^~~~~~~~~~~~~\n  hint: handle the error where it is: try fs.write_file(...) (which passes the error to the function's caller), or fs.write_file(...) iferr e: then a block, or fs.write_file(...) iferr e: then a block that handles \"e\"\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#24",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "سطر\nسطر ثانٍ\n\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#25",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0052] سطر 2:10 - 'جرّب' في الدالة 'اقرأ_عدد' التي لا ترجع خطأ (نوعها 'عدد64')\n   2 |     ارجع جرّب حلل(ن, عدد64)\n     |          ^~~~\n  تلميح: اجعل نوع إرجاعها '!عدد64' كي يمرّ الخطأ إلى مستدعيها، أو عالجه هنا بـ والا: التعبير والا قيمة_بديلة\n",
+   "stderr": "\n[semantic error E0052] line 2:12 - 'try' in the function 'aqra_count', which does not return an error (its type is 'i64')\n   2 |     return try parse(n, i64)\n     |            ^~~\n  hint: make its return type '!i64' so the error passes to its caller, or handle it here with iferr: expression iferr fallback\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#26",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "5 -1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#27",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0266] سطر 1:1 - الدالة 'اشارة' قد تنتهي دون إرجاع قيمة\n   1 | داله اشارة(س عدد64) نص:\n     | ^~~~~\n  تلميح: أضف 'ارجع قيمة' في نهاية الدالة وفي كل مسار من مسارات الشروط.\n",
+   "stderr": "\n[semantic error E0266] line 1:1 - the function 'ashara' may end without returning a value\n   1 | func ashara(x i64) str:\n     | ^~~~~~\n  hint: add 'return value' at the end of the function and on every path through the conditions.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#28",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "غير موجب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#29",
@@ -962,48 +955,48 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0147] سطر 1:13 - المقارنة المباشرة للقوائم والمصفوفات والقواميس والهياكل غير مدعومة\n   1 | اطبع([1, 2] == [1, 2])\n     |             ^~\n  تلميح: قارن العناصر واحداً واحداً (مثل م[0] == ن[0])، أو أعلن 'يحقق قابل_للمساواة' في تعريف الهيكل فيُشتق '=='.\n",
+   "stderr": "\n[semantic error E0147] line 1:14 - comparing lists, arrays, maps and structs directly is not supported\n   1 | print([1, 2] == [1, 2])\n     |              ^~\n  hint: compare the items one by one (like a[0] == b[0]), or declare 'impl Equatable' in the struct's definition so '==' is derived.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#30",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
-    "لكل"
+    "for"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#31",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
-    "حرر"
+    "free"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "[خطأ تشغيل E0349] سطر 3:1 - تحرير مؤشر قيمته لاشيء (هل حُرّر من قبل؟)\n  حرر(م)\n",
+   "stderr": "[runtime error E0349] line 3:1 - freeing a pointer whose value is nil (was it freed before?)\n  free(m)\n",
    "exit": 3,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#32",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
-    "حرر"
+    "free"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#33",
@@ -1012,22 +1005,22 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0414] سطر 1:5 - 'احجز_خام' لا تُكتب إلا داخل منطقة 'خطر'\n   1 | م = احجز_خام(عدد64, 2)\n     |     ^~~~~~~~\n  تلميح: ضعها في كتلة  خطر:  أو في دالة معرَّفة بـ  خطر داله ...\n",
+   "stderr": "\n[semantic error E0414] line 1:5 - 'alloc_raw' is only written inside a 'danger' region\n   1 | m = alloc_raw(i64, 2)\n     |     ^~~~~~~~~\n  hint: put it in a  danger:  block, or in a function defined with  danger func ...\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/errors/common.md#34",
    "title": "الأخطاء الشائعة: السبب والإصلاح",
    "topic": "errors",
    "tags": [
-    "حرر"
+    "free"
    ],
    "flags": [],
    "stdout": "[0, 5]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/02-types.md#1",
@@ -1038,93 +1031,94 @@
    "stdout": "3.5 [ميم, نون] [1, 2] [9, 2]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/02-types.md#2",
    "title": "الأنواع",
    "topic": "language",
    "tags": [
-    "داله",
-    "لكل"
+    "func",
+    "for"
    ],
    "flags": [],
-   "stdout": "60\nلاشيء -1 1\n",
+   "stdout": "60\nnil -1 1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/02-types.md#3",
    "title": "الأنواع",
    "topic": "language",
    "tags": [
-    "حرر",
-    "هيكل",
-    "داله",
-    "لكل"
+    "free",
+    "struct",
+    "func",
+    "for"
    ],
    "flags": [],
-   "stdout": "4\nلاشيء\n",
+   "stdout": "4\nnil\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/02-types.md#4",
    "title": "الأنواع",
    "topic": "language",
    "tags": [
-    "حرر",
-    "داله",
-    "لكل"
+    "free",
+    "func",
+    "for"
    ],
    "flags": [],
-   "stdout": "3 2 (خارج: 2, باقي: 1) 2\n3.0\n4.0\n",
+   "stdout": "3 2 (outside: 2, rest: 1) 2\n3.0\n4.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/02-types.md#5",
    "title": "الأنواع",
    "topic": "language",
    "tags": [
-    "هيكل",
-    "داله"
+    "struct",
+    "func"
    ],
    "flags": [],
    "stdout": "12.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/02-types.md#6",
    "title": "الأنواع",
    "topic": "language",
    "tags": [
-    "هيكل",
-    "داله"
+    "struct",
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0179] سطر 7:11 - الوسيط للمعامل 'م' في الدالة 'سرعة' يجب أن يكون من النوع 'هيكل متر' لكن مُرّر 'هيكل ثانية'\n   7 | اطبع(سرعة(ثانية(8.0), متر(100.0)))\n     |           ^\n  تلميح: 'متر' و 'ثانية' هيكلان مختلفان وإن تطابقت حقولهما: نوع الهيكل اسمه لا شكل حقوله. أنشئ القيمة بـ متر(...).\n",
+   "stderr": "\n[semantic error E0179] line 7:12 - the argument for the parameter 'm' in the function 'sraa' must be of type 'struct mtr' but 'struct second' was passed\n   7 | print(sraa(second(8.0), mtr(100.0)))\n     |            ^\n  hint: 'mtr' and 'second' are two different structs even when their fields match: a struct's type is its name, not the shape of its fields. Build the value with mtr(...).\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/02-types.md#7",
    "title": "الأنواع",
    "topic": "language",
    "tags": [
-    "حرر"
+    "free",
+    "slice"
    ],
    "flags": [],
    "stdout": "6 9 217 6 [ميم]\n9 ميم: 3\n255 10 17\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/02-types.md#8",
@@ -1133,9 +1127,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0408] سطر 2:1 - لا يمكن تعيين قيمة من النوع 'نص' للمتغير 'س' من النوع 'عدد64'\n   2 | س = \"نص\"\n     | ^\n  تلميح: النصوص لا تتحول إلى أعداد تلقائياً.\n",
+   "stderr": "\n[semantic error E0408] line 2:1 - cannot assign a value of type 'str' to the variable 'x' of type 'i64'\n   2 | x = \"نص\"\n     | ^\n  hint: strings are not turned into numbers on their own.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/03-expressions.md#1",
@@ -1143,10 +1137,10 @@
    "topic": "language",
    "tags": [],
    "flags": [],
-   "stdout": "14 -3 -1 0.5\nاب صواب 2 16\nصواب\n",
+   "stdout": "14 -3 -1 0.5\nاب true 2 16\ntrue\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/03-expressions.md#2",
@@ -1157,7 +1151,7 @@
    "stdout": "32 ريالاً\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/03-expressions.md#3",
@@ -1166,9 +1160,9 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0226] سطر 1:15 - لا يمكن جمع 'نص' و 'عدد64' بـ '+': النوعان مختلفان ولا تحويل تلقائياً\n   1 | اطبع(\"العمر \" + 30)\n     |               ^\n  تلميح: حوّل القيمة صراحةً ليصير الطرفان نصين: \"العدد \" + نص(5)   أو افصل القيم بفاصلة داخل اطبع: اطبع(\"العدد \", 5)\n",
+   "stderr": "\n[semantic error E0226] line 1:16 - cannot add 'str' and 'i64' with '+': the two types differ and there is no automatic conversion\n   1 | print(\"العمر \" + 30)\n     |                ^\n  hint: convert the value explicitly so both sides are strings: \"the number \" + str(5)   or separate the values with a comma inside print: print(\"the number \", 5)\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/03-expressions.md#4",
@@ -1177,24 +1171,24 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "[خطأ تشغيل E0321] سطر 2:7 - الفهرس 5 خارج الحدود (الحجم 2)\n  اطبع(ق[5])\n",
+   "stderr": "[runtime error E0321] line 2:8 - the index 5 is out of bounds (the size is 2)\n  print(q[5])\n",
    "exit": 3,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/04-statements.md#1",
    "title": "العبارات",
    "topic": "language",
    "tags": [
-    "خاتمه",
-    "داله",
-    "لكل"
+    "closure",
+    "func",
+    "for"
    ],
    "flags": [],
    "stdout": "مج = 12\nب\nا\nأولاً\nثانياً\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/04-statements.md#2",
@@ -1203,299 +1197,299 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ نحوي E0019] سطر 1:9 - انتهى السطر بشكل مفاجئ: متوقع ':'\n   1 | اذا صواب\n     |         ^\n  تلميح: هل نسيت ':' في نهاية سطر الشرط؟\n",
+   "stderr": "\n[syntax error E0019] line 1:8 - the line ended abruptly: expected ':'\n   1 | if true\n     |        ^\n  hint: did you forget the ':' at the end of the condition line?\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/05-functions.md#1",
    "title": "الدوال",
    "topic": "language",
    "tags": [
-    "داله",
-    "لكل"
+    "func",
+    "for"
    ],
    "flags": [],
    "stdout": "9 42 3628800\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/05-functions.md#2",
    "title": "الدوال",
    "topic": "language",
    "tags": [
-    "هيكل",
-    "داله"
+    "struct",
+    "func"
    ],
    "flags": [],
    "stdout": "10 49 81\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/05-functions.md#3",
    "title": "الدوال",
    "topic": "language",
    "tags": [
-    "حرر",
-    "داله",
-    "قاموس"
+    "free",
+    "func",
+    "map"
    ],
    "flags": [],
    "stdout": "10 -1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/05-functions.md#4",
    "title": "الدوال",
    "topic": "language",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0125] سطر 1:6 - الدالة أو الهيكل 'ضعف' غير معرّف\n   1 | اطبع(ضعف(2))\n     |      ^~~\n  تلميح: هل تقصد 'اضف'؟\n",
+   "stderr": "\n[semantic error E0125] line 1:7 - the function or struct 'twice' is not defined\n   1 | print(twice(2))\n     |       ^~~~~\n  hint: did you mean 'slice'?\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/06-structs.md#1",
    "title": "الهياكل",
    "topic": "language",
    "tags": [
-    "هيكل"
+    "struct"
    ],
    "flags": [],
-   "stdout": "نقطة { س: 3, ص: 4 } 10 نقطة { س: 1, ص: 7 } نقطة { س: 5, ص: 0 }\n",
+   "stdout": "point { x: 3, y: 4 } 10 point { x: 1, y: 7 } point { x: 5, y: 0 }\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/06-structs.md#2",
    "title": "الهياكل",
    "topic": "language",
    "tags": [
-    "هيكل"
+    "struct"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0425] سطر 3:5 - الهيكل 'نقطة' يملك حقلاً واحداً فقط لكن مُرّر قيمتان\n   3 | ا = نقطة(1, 2)\n     |     ^~~~\n  تلميح: الحقول: س\n",
+   "stderr": "\n[semantic error E0425] line 3:5 - the struct 'point' has only 1 field, got 2 values\n   3 | a = point(1, 2)\n     |     ^~~~~\n  hint: the fields: x\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/07-modules.md#1",
    "title": "الوحدات",
    "topic": "language",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "4.0 6 1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/07-modules.md#2",
    "title": "الوحدات",
    "topic": "language",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0167] سطر 1:1 - الوحدة 'وحدة_لا_وجود_لها' غير موجودة\n   1 | استورد وحدة_لا_وجود_لها\n     | ^~~~~~\n  ملاحظة: بُحث عنها في: المكتبة القياسية، وحدة_لا_وجود_لها.م، مكتبات/وحدة_لا_وجود_لها.م\n  تلميح: تأكد من اسم الملف ومن وجوده بجوار هذا الملف.\n",
+   "stderr": "\n[semantic error E0167] line 1:1 - the module 'module_no_wjwd_lha' does not exist\n   1 | import module_no_wjwd_lha\n     | ^~~~~~\n  note: it was looked for in: the standard library, module_no_wjwd_lha.meem, libraries/module_no_wjwd_lha.meem\n  hint: check the file's name and that it sits beside this file.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/08-memory.md#1",
-   "title": "الذاكرة: المخصصات و`خاتمه`",
+   "title": "الذاكرة: المخصصات و`closure`",
    "topic": "language",
    "tags": [
-    "خاتمه",
-    "ساحة",
-    "حرر",
-    "لكل"
+    "closure",
+    "arena",
+    "free",
+    "for"
    ],
    "flags": [],
    "stdout": "12 مرحبا 1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/08-memory.md#2",
-   "title": "الذاكرة: المخصصات و`خاتمه`",
+   "title": "الذاكرة: المخصصات و`closure`",
    "topic": "language",
    "tags": [
-    "حرر"
+    "free"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "[خطأ تشغيل E0349] سطر 3:1 - تحرير مؤشر قيمته لاشيء (هل حُرّر من قبل؟)\n  حرر(م)\n",
+   "stderr": "[runtime error E0349] line 3:1 - freeing a pointer whose value is nil (was it freed before?)\n  free(m)\n",
    "exit": 3,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/09-low-level.md#1",
-   "title": "الطبقة المنخفضة: `خطر` والشرائح والمؤشرات",
+   "title": "الطبقة المنخفضة: `danger` والشرائح والمؤشرات",
    "topic": "language",
    "tags": [
-    "حرر",
-    "خطر"
+    "free",
+    "danger"
    ],
    "flags": [],
    "stdout": "[200, 0, 0, 0] 4 4\n-5 44\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/09-low-level.md#2",
-   "title": "الطبقة المنخفضة: `خطر` والشرائح والمؤشرات",
+   "title": "الطبقة المنخفضة: `danger` والشرائح والمؤشرات",
    "topic": "language",
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0414] سطر 1:5 - 'احجز_خام' لا تُكتب إلا داخل منطقة 'خطر'\n   1 | م = احجز_خام(عدد64, 2)\n     |     ^~~~~~~~\n  تلميح: ضعها في كتلة  خطر:  أو في دالة معرَّفة بـ  خطر داله ...\n",
+   "stderr": "\n[semantic error E0414] line 1:5 - 'alloc_raw' is only written inside a 'danger' region\n   1 | m = alloc_raw(i64, 2)\n     |     ^~~~~~~~~\n  hint: put it in a  danger:  block, or in a function defined with  danger func ...\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/09-low-level.md#3",
-   "title": "الطبقة المنخفضة: `خطر` والشرائح والمؤشرات",
+   "title": "الطبقة المنخفضة: `danger` والشرائح والمؤشرات",
    "topic": "language",
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0457] سطر 2:8 - الحرفية 256 خارج مدى 'طبيعي8' (من 0 إلى 255)\n   2 | ش[0] = 256\n     |        ^\n  تلميح: اختر نوعاً أعرض، أو اكتب قيمة في المدى.\n",
+   "stderr": "\n[semantic error E0457] line 2:9 - the literal 256 is outside the range of 'u8' (0 to 255)\n   2 | sh[0] = 256\n     |         ^\n  hint: pick a wider type, or write a value inside the range.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/10-ffi.md#1",
    "title": "استدعاء C (FFI)",
    "topic": "language",
    "tags": [
-    "خارجي",
-    "هيكل_سي",
-    "هيكل",
-    "داله"
+    "extern",
+    "cstruct",
+    "struct",
+    "func"
    ],
    "flags": [],
    "stdout": "1.4142135623730951 6 8\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/10-ffi.md#2",
    "title": "استدعاء C (FFI)",
    "topic": "language",
    "tags": [
-    "خارجي",
-    "هيكل_سي",
-    "هيكل",
-    "داله",
-    "مؤشر"
+    "extern",
+    "cstruct",
+    "struct",
+    "func",
+    "pointer"
    ],
    "flags": [],
    "stdout": "0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/10-ffi.md#3",
    "title": "استدعاء C (FFI)",
    "topic": "language",
    "tags": [
-    "خارجي",
-    "هيكل_سي",
-    "هيكل",
-    "داله"
+    "extern",
+    "cstruct",
+    "struct",
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0477] سطر 4:36 - الهيكل 'زوج' بالقيمة في نوع الإرجاع للدالة الخارجية 'قسم_c': ميم لا تمرّر الهياكل إلى C بالقيمة\n   4 | خارجي داله قسم_c(ا عدد32, ب عدد32) زوج باسم \"div\"\n     |                                    ^~~\n  تلميح: مرّر مؤشراً إليه: مؤشر[زوج]، والهيكل بتخطيط C (هيكل_سي). وإن كانت دالة C تأخذه أو ترجعه بالقيمة فاكتب لها غلافاً صغيراً في C يأخذ مؤشراً ويكتب فيه.\n",
+   "stderr": "\n[semantic error E0477] line 4:37 - the struct 'pair' by value in the return type of the extern function 'section_c': Meem does not pass structs to C by value\n   4 | extern func section_c(a i32, b i32) pair as \"div\"\n     |                                     ^~~~\n  hint: pass a pointer to it: pointer[pair], with a C layout (cstruct). And if a C function takes it or returns it by value, write it a small wrapper in C that takes a pointer and writes into it.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/10-ffi.md#4",
    "title": "استدعاء C (FFI)",
    "topic": "language",
    "tags": [
-    "خارجي",
-    "داله"
+    "extern",
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ توليد الكود E0416] سطر 1:1 - الرمز 'no_such_function_xyz' غير موجود في المكتبة 'm' ولا في مكتبة C (تصريح الدالة الخارجية 'غريبة')\n   1 | خارجي \"m\" داله غريبة(س كسر64) كسر64 باسم \"no_such_function_xyz\"\n     | ^~~~~\n  تلميح: تأكد من اسم الدالة في C بعد 'باسم'، ومن اسم المكتبة بعد 'خارجي'.\n",
+   "stderr": "\n[codegen error E0416] line 1:1 - the symbol 'no_such_function_xyz' is not in the library 'm' and not in the C library (the extern declaration of 'odd')\n   1 | extern \"m\" func odd(x f64) f64 as \"no_such_function_xyz\"\n     | ^~~~~~\n  hint: check the C function's name after 'as', and the library's name after 'extern'.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/11-security.md#1",
    "title": "ما يستطيعه برنامج ميم على جهازك",
    "topic": "language",
    "tags": [
-    "خطر"
+    "danger"
    ],
    "flags": [],
    "stdout": "",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/12-enums.md#1",
    "title": "التعداد",
    "topic": "language",
    "tags": [
-    "داله",
-    "لكل"
+    "func",
+    "for"
    ],
    "flags": [],
-   "stdout": "0: احمر (0)\n1: اخضر (2)\n2: اصفر (1)\n3: احمر (0)\nاصفر احمر\n",
+   "stdout": "0: red (0)\n1: green (2)\n2: yellow (1)\n3: red (0)\nyellow red\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/12-enums.md#2",
    "title": "التعداد",
    "topic": "language",
    "tags": [
-    "لكل",
-    "قاموس"
+    "for",
+    "map"
    ],
    "flags": [],
-   "stdout": "{سبت: 8, احد: 7, اثنين: 6} 7\n",
+   "stdout": "{sbt: 8, one: 7, two: 6} 7\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/12-enums.md#3",
    "title": "التعداد",
    "topic": "language",
    "tags": [
-    "لكل"
+    "for"
    ],
    "flags": [],
-   "stdout": "غير_موجود 404 2 خطأ_الخادم\nيسار = -1\nوسط = 0\nيمين = 1\n",
+   "stdout": "NotFound 404 2 khta_alkhadm\nleft = -1\nwst = 0\nright = 1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/12-enums.md#4",
@@ -1504,36 +1498,35 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0481] سطر 2:5 - قيمة العضو 'احمر' (300) خارج مدى 'طبيعي8' (من 0 إلى 255)\n   2 |     احمر = 300\n     |     ^~~~\n  تلميح: وسّع عرض التعداد (تعداد الاسم: عدد64) أو صغّر القيمة.\n",
+   "stderr": "\n[semantic error E0481] line 2:5 - the value of the member 'red' (300) is outside the range of 'u8' (0 to 255)\n   2 |     red = 300\n     |     ^~~\n  hint: widen the enum (enum Name: i64) or make the value smaller.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/12-enums.md#5",
    "title": "التعداد",
    "topic": "language",
    "tags": [
-    "ساحة",
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "3.14159\n12.0\n0.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/12-enums.md#6",
    "title": "التعداد",
    "topic": "language",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
-   "stdout": "نجح:42\nفشل:404\n",
-   "stderr": "",
-   "exit": 0,
-   "version": "0.17.1"
+   "stdout": "",
+   "stderr": "\n[semantic error E0263] line 5:1 - the name 'print' is reserved for a builtin\n   5 | func print(n result) void:\n     | ^\n  hint: the call print(...) will always use the builtin; pick another name.\n",
+   "exit": 2,
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/12-enums.md#7",
@@ -1542,182 +1535,182 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0388] سطر 5:1 - 'حالات' على التعداد 'اشارة' لا تذكر: اخضر\n   5 | حالات ا:\n     | ^~~~~\n  تلميح: اذكر كل عضو في 'حاله'، أو أضف  حاله _:  لما بقي.\n",
+   "stderr": "\n[semantic error E0388] line 5:1 - the 'match' on the enum 'ashara' does not name: green\n   5 | match a:\n     | ^~~~~\n  hint: name every member in a 'case', or add  case _:  for the rest.\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/13-errors.md#1",
    "title": "معالجة الأخطاء",
    "topic": "language",
    "tags": [
-    "خاتمه",
-    "داله"
+    "closure",
+    "func"
    ],
    "flags": [],
    "stdout": "40\nأُلغيت العملية\nالرصيد لا يكفي\n0\n43 -1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/13-errors.md#2",
    "title": "معالجة الأخطاء",
    "topic": "language",
    "tags": [
-    "داله",
-    "استورد"
+    "func",
+    "import"
    ],
    "flags": [],
-   "stdout": "اعدادات_غير_متاحة: تعذّر التحميل ← غير_موجود: /لا/يوجد/اعداد.txt (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)\nاعدادات_غير_متاحة | 2\n0\n",
+   "stdout": "aadadat_not_available: تعذّر التحميل ← NotFound: /لا/يوجد/اعداد.txt (system number 2: no file or directory by this name)\naadadat_not_available | 2\n0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/13-errors.md#3",
    "title": "معالجة الأخطاء",
    "topic": "language",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
-   "stdout": "-1\n",
-   "stderr": "",
-   "exit": 0,
-   "version": "0.17.1"
+   "stdout": "",
+   "stderr": "\n[semantic error E0138] line 7:25 - the variable 'i64' is not defined in this scope\n   7 |     return try parse(n, i64)\n     |                         ^~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n",
+   "exit": 2,
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/13-errors.md#4",
    "title": "معالجة الأخطاء",
    "topic": "language",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0399] سطر 3:5 - 'نصف(...)' من النوع '!عدد64' (قد يفشل) ولا يُستعمل كأنه 'عدد64'\n   3 | س = نصف(\"8\")\n     |     ^~~\n  تلميح: عالج الخطأ في موضعه:  جرّب نصف(...)  (يمرّر الخطأ إلى مستدعي الدالة)   أو   نصف(...) والا قيمة_بديلة   أو   نصف(...) والا خ:  ثم كتلة تعالج «خ»\n",
+   "stderr": "\n[semantic error E0399] line 3:5 - 'half(...)' is of type '!i64' (it may fail) and is not used as if it were 'i64'\n   3 | x = half(\"8\")\n     |     ^~~~\n  hint: handle the error where it is: try half(...) (which passes the error to the function's caller), or half(...) iferr fallback, or half(...) iferr e: then a block that handles \"e\"\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/13-errors.md#5",
    "title": "معالجة الأخطاء",
    "topic": "language",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[خطأ دلالي E0204] سطر 3:9 - كتلة 'والا' يُنتظر منها قيمة من النوع 'عدد64'\n   3 | ك = ف() والا خ:\n     |         ^~~~\n  تلميح: اجعل آخر سطر في كل مسار من الكتلة القيمة البديلة (أو ارجع أو توقف أو تجاوز). مثال:\n    ن = حلل(نص_ما, عدد64) والا خ:\n        اطبع(\"ليس عدداً\")\n        0\n",
+   "stderr": "\n[semantic error E0204] line 3:9 - an 'iferr' block is expected to give a value of type 'i64'\n   3 | k = f() iferr e:\n     |         ^~~~~\n  hint: make the last line of every path in the block the fallback value (or return or stop or skip). For example:  n = parse(some_text, i64) iferr e: print(\"not a number\") 0\n",
    "exit": 2,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/14-generics.md#1",
    "title": "المعمّم: الدوال والهياكل والتعدادات",
    "topic": "language",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "20\n1.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/14-generics.md#2",
    "title": "المعمّم: الدوال والهياكل والتعدادات",
    "topic": "language",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "نص\n3.14\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/14-generics.md#3",
    "title": "المعمّم: الدوال والهياكل والتعدادات",
    "topic": "language",
    "tags": [
-    "هيكل"
+    "struct"
    ],
    "flags": [],
    "stdout": "عمر 31\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/14-generics.md#4",
    "title": "المعمّم: الدوال والهياكل والتعدادات",
    "topic": "language",
    "tags": [
-    "هيكل"
+    "struct"
    ],
    "flags": [],
    "stdout": "1 7\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/14-generics.md#5",
    "title": "المعمّم: الدوال والهياكل والتعدادات",
    "topic": "language",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "تم: 5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/14-generics.md#6",
    "title": "المعمّم: الدوال والهياكل والتعدادات",
    "topic": "language",
    "tags": [
-    "هيكل",
-    "داله"
+    "struct",
+    "func"
    ],
    "flags": [],
-   "stdout": "صواب صواب\n",
+   "stdout": "true true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/14-generics.md#7",
    "title": "المعمّم: الدوال والهياكل والتعدادات",
    "topic": "language",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "3 ا\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/language/14-generics.md#8",
    "title": "المعمّم: الدوال والهياكل والتعدادات",
    "topic": "language",
    "tags": [
-    "هيكل",
-    "قاموس"
+    "struct",
+    "map"
    ],
    "flags": [],
    "stdout": "1 10\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/learn/README.md#1",
@@ -1728,7 +1721,7 @@
    "stdout": "مرحبا بالعالم\nعمري 12 سنة\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/learn/README.md#2",
@@ -1739,7 +1732,7 @@
    "stdout": "14 3 3.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/learn/README.md#3",
@@ -1750,7 +1743,7 @@
    "stdout": "ما اسمك؟ أهلاً \n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/learn/README.md#4",
@@ -1761,21 +1754,21 @@
    "stdout": "ناجح\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/learn/README.md#5",
    "title": "منهج مقترح للمبتدئ",
    "topic": "learn",
    "tags": [
-    "لكل",
-    "طالما"
+    "for",
+    "while"
    ],
    "flags": [],
    "stdout": "55\n128\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/learn/README.md#6",
@@ -1786,47 +1779,46 @@
    "stdout": "[60, 70, 82, 95] 4 3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/learn/README.md#7",
    "title": "منهج مقترح للمبتدئ",
    "topic": "learn",
    "tags": [
-    "لكل"
+    "for"
    ],
    "flags": [],
    "stdout": "سارة: 30\nعلي: 25\nمنى: 28\n[سارة, علي, منى]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/learn/README.md#8",
    "title": "منهج مقترح للمبتدئ",
    "topic": "learn",
    "tags": [
-    "ساحة",
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "10.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/learn/README.md#9",
    "title": "منهج مقترح للمبتدئ",
    "topic": "learn",
    "tags": [
-    "هيكل"
+    "struct"
    ],
    "flags": [],
-   "stdout": "ليلى 91\nطالب { اسم: ليلى, درجة: 91 }\n",
+   "stdout": "ليلى 91\ntalb { name: ليلى, grade: 91 }\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/learn/README.md#10",
@@ -1834,190 +1826,191 @@
    "topic": "learn",
    "tags": [],
    "flags": [],
-   "stdout": "[تفاح, موز, عنب] صواب صواب\n",
+   "stdout": "[تفاح, موز, عنب] true true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/learn/README.md#11",
    "title": "منهج مقترح للمبتدئ",
    "topic": "learn",
    "tags": [
-    "استورد"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "9.0 3.14\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/learn/README.md#12",
    "title": "منهج مقترح للمبتدئ",
    "topic": "learn",
    "tags": [
-    "استورد",
-    "لكل"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "- خبز\n- حليب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/learn/README.md#13",
    "title": "منهج مقترح للمبتدئ",
    "topic": "learn",
    "tags": [
-    "خاتمه",
-    "حرر",
-    "لكل"
+    "closure",
+    "free",
+    "for"
    ],
    "flags": [],
    "stdout": "سطر 0\nسطر 1\nسطر 2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/migration/0.15-to-0.16.md#1",
    "title": "الترحيل من 0.15 إلى 0.16",
    "topic": "migration",
    "tags": [
-    "هيكل"
+    "struct"
    ],
    "flags": [],
    "stdout": "عمر 31\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/migration/0.15-to-0.16.md#2",
    "title": "الترحيل من 0.15 إلى 0.16",
    "topic": "migration",
    "tags": [
-    "داله"
+    "func"
    ],
    "flags": [],
    "stdout": "تم: 5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/migration/0.16-to-0.17.md#1",
    "title": "الترحيل من 0.16 إلى 0.17",
    "topic": "migration",
    "tags": [
-    "هيكل",
-    "داله"
+    "struct",
+    "func"
    ],
    "flags": [],
    "stdout": "1 3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/migration/0.16-to-0.17.md#2",
    "title": "الترحيل من 0.16 إلى 0.17",
    "topic": "migration",
    "tags": [
-    "حرر",
-    "استورد"
+    "free",
+    "import"
    ],
    "flags": [],
    "stdout": "4 9\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/migration/0.6-to-0.7.md#1",
    "title": "الترحيل من 0.6 إلى 0.7",
    "topic": "migration",
    "tags": [
-    "لكل"
+    "for"
    ],
    "flags": [],
    "stdout": "[اسم0, اسم1, اسم2]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/migration/0.6-to-0.7.md#2",
    "title": "الترحيل من 0.6 إلى 0.7",
    "topic": "migration",
    "tags": [
-    "خاتمه",
-    "حرر",
-    "لكل"
+    "closure",
+    "free",
+    "for"
    ],
    "flags": [],
    "stdout": "7\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/migration/0.7-to-0.8.md#1",
    "title": "الترحيل من 0.7 إلى 0.8",
    "topic": "migration",
    "tags": [
-    "هيكل"
+    "struct"
    ],
    "flags": [],
-   "stdout": "[1] نقطة { س: 2, ص: 0 }\n",
+   "stdout": "[1] point { x: 2, y: 0 }\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/migration/errors.md#1",
    "title": "الترحيل إلى معالجة الأخطاء (0.7.0)",
    "topic": "migration",
    "tags": [
-    "داله",
-    "استورد",
-    "لكل"
+    "func",
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "9 -1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/README.md#1",
    "title": "المكتبة القياسية",
    "topic": "stdlib",
    "tags": [
-    "خاتمه",
-    "حرر",
-    "داله",
-    "استورد",
-    "طالما"
+    "closure",
+    "free",
+    "func",
+    "import",
+    "while"
    ],
    "flags": [],
    "stdout": "2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/README.md#2",
    "title": "المكتبة القياسية",
    "topic": "stdlib",
    "tags": [
-    "حرر",
-    "استورد"
+    "free",
+    "import"
    ],
    "flags": [],
-   "stdout": "3 3\n2 صواب\n",
+   "stdout": "3 3\n2 true\n",
    "stderr": "",
    "exit": 0,
    "version": "0.17.3"
@@ -2027,27 +2020,27 @@
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
-    "حرر"
+    "free"
    ],
    "flags": [],
    "stdout": "[7, 0, 0] 3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#2",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
-    "حرر",
-    "خطر"
+    "free",
+    "danger"
    ],
    "flags": [],
    "stdout": "5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#3",
@@ -2055,21 +2048,24 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "{ب: 2} [10, 30]\n",
+   "stdout": "[1, 2]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#4",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "closure",
+    "arena"
+   ],
    "flags": [],
-   "stdout": "[1, 2, 3, 4]\n",
+   "stdout": "[ا, ب, ج]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#5",
@@ -2077,10 +2073,10 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "كلب وكلب\n",
+   "stdout": "98\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#6",
@@ -2088,69 +2084,74 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "[1, 2]\n",
+   "stdout": "3 6\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#7",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "slice"
+   ],
    "flags": [],
-   "stdout": "س = 3 [1, 2] صواب\n",
+   "stdout": "ميم\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#8",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
-    "ساحة"
+    "free"
    ],
    "flags": [],
-   "stdout": "2\n",
+   "stdout": "[97, 98]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#9",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "free",
+    "danger"
+   ],
    "flags": [],
-   "stdout": "[3, 2, 1]\n",
+   "stdout": "ميم 217\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#10",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "free"
+   ],
    "flags": [],
-   "stdout": "[لاشيء]\n",
+   "stdout": "[0, 3]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#11",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [
-    "طالما"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "اسطر: 0\n",
+   "stdout": "س = 3، ص = 4.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#12",
@@ -2158,23 +2159,25 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "98\n",
+   "stdout": "true false true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#13",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
-    "حرر"
+    "free",
+    "danger",
+    "pointer"
    ],
    "flags": [],
-   "stdout": "[97, 98]\n",
+   "stdout": "1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#14",
@@ -2182,21 +2185,23 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "6 2 لاشيء\n",
+   "stdout": "[[1], [2]] [[1, 9], [2]]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#15",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "free"
+   ],
    "flags": [],
-   "stdout": "6 لاشيء\n",
+   "stdout": "نص\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#16",
@@ -2204,23 +2209,23 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "[ا, ب, , ج]\n",
+   "stdout": "true false\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#17",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
-    "حرر"
+    "while"
    ],
    "flags": [],
-   "stdout": "42\n",
+   "stdout": "اسطر: 0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#18",
@@ -2228,10 +2233,10 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "بالعالم|مرحبا\n",
+   "stdout": "0.1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#19",
@@ -2239,10 +2244,10 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "ميم\n",
+   "stdout": "6 2 nil\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#20",
@@ -2250,47 +2255,51 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "-128 4\n",
+   "stdout": "6 nil\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#21",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
-    "حرر"
+    "free",
+    "danger"
    ],
    "flags": [],
-   "stdout": "4\n",
+   "stdout": "7\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#22",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "free"
+   ],
    "flags": [],
-   "stdout": "8 4 1\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#23",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
-    "حرر"
+    "free",
+    "danger"
    ],
    "flags": [],
-   "stdout": "صواب\n",
-   "stderr": "",
-   "exit": 0,
-   "version": "0.17.1"
+   "stdout": "",
+   "stderr": "\n[semantic error E0440] line 3:15 - argument number 1 to 'len' is of type 'str?' and may be nil\n   3 |     print(len(from_c_str(e)))\n     |               ^\n  hint: the value may be nil: check it first with  if x != nil:  (inside the block it has its own type), or give a fallback  x iferr value\n",
+   "exit": 2,
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#24",
@@ -2298,10 +2307,10 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "meem ميم\n",
+   "stdout": "true false\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#25",
@@ -2309,10 +2318,10 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "MEEM ميم\n",
+   "stdout": "-30000\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#26",
@@ -2320,25 +2329,21 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "43 -1 0 2.5\n",
+   "stdout": "2000000000\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#27",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [
-    "حرر",
-    "خطر",
-    "مؤشر"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "1\n",
+   "stdout": "100 255\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#28",
@@ -2346,10 +2351,10 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "قبل\n",
-   "stderr": "[خطأ تشغيل] سطر 2:1 - توقف هنا\n  خطا_قاتل(\"توقف هنا\")\n",
-   "exit": 3,
-   "version": "0.17.1"
+   "stdout": "[1, 2, 3, 4]\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#29",
@@ -2360,7 +2365,7 @@
    "stdout": "ا - ب - ج\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#30",
@@ -2368,10 +2373,10 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "س = 3، ص = 4.5\n",
+   "stdout": "[ا, ب]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#31",
@@ -2379,72 +2384,58 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "[1, 2, 3] [ا, ب]\n",
+   "stdout": "5 3 1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#32",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
-    "هيكل",
-    "داله",
-    "لكل"
+    "arena"
    ],
    "flags": [],
-   "stdout": "منى 25\nعلي 30\nسارة 30\n",
+   "stdout": "[1, 2, 3]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#33",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [
-    "خاتمه",
-    "ساحة"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "[ا, ب, ج]\n",
+   "stdout": "meem ميم\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#34",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
-    "حرر",
-    "خطر",
-    "شريحة"
+    "free"
    ],
    "flags": [],
-   "stdout": "[0, 0, 9]\n",
+   "stdout": "42\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#35",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [
-    "حرر",
-    "خطر",
-    "خارجي",
-    "داله",
-    "مؤشر",
-    "شريحة"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "[97, 98, 99]\n",
-   "stderr": "",
-   "exit": 0,
-   "version": "0.17.1"
+   "stdout": "قبل\n",
+   "stderr": "[runtime error] line 2:1 - توقف هنا\n  panic(\"توقف هنا\")\n",
+   "exit": 3,
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#36",
@@ -2452,10 +2443,10 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "0 -9223372036854775808\n",
+   "stdout": "43 -1 0 2.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#37",
@@ -2463,45 +2454,52 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "65535\n",
+   "stdout": "س = 3 [1, 2] true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#38",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "for"
+   ],
    "flags": [],
-   "stdout": "4000000000\n",
+   "stdout": "0\n1\n2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#39",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "free",
+    "danger",
+    "extern",
+    "func",
+    "pointer",
+    "slice"
+   ],
    "flags": [],
-   "stdout": "9223372036854775807\n",
+   "stdout": "[97, 98, 99]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#40",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [
-    "خطر"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "7\n",
+   "stdout": "[nil]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#41",
@@ -2509,10 +2507,10 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "255\n",
+   "stdout": "{ب: 2} [10, 30]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#42",
@@ -2520,21 +2518,23 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "5 3 1\n",
+   "stdout": "كلب وكلب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#43",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "arena"
+   ],
    "flags": [],
-   "stdout": "3 6\n",
+   "stdout": "2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#44",
@@ -2542,10 +2542,10 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "-30000\n",
+   "stdout": "[3, 2, 1]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#45",
@@ -2553,45 +2553,51 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "2000000000\n",
+   "stdout": "8 4 1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#46",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "free",
+    "danger",
+    "slice"
+   ],
    "flags": [],
-   "stdout": "100 255\n",
+   "stdout": "[0, 0, 9]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#47",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [
-    "ساحة"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "[1, 2, 3]\n",
+   "stdout": "[1, 2, 3] [ا, ب]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#48",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "struct",
+    "func",
+    "for"
+   ],
    "flags": [],
-   "stdout": "مرحبا|حبا\n",
+   "stdout": "منى 25\nعلي 30\nسارة 30\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#49",
@@ -2599,23 +2605,21 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "[نص]\n",
+   "stdout": "[ا, ب, , ج]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#50",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [
-    "حرر"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "[0, 3]\n",
+   "stdout": "true false\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#51",
@@ -2623,23 +2627,23 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "[1, 2]\n",
+   "stdout": "120.5true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#52",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
-    "حرر"
+    "free"
    ],
    "flags": [],
-   "stdout": "لا تسريب\n",
+   "stdout": "ميم\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#53",
@@ -2647,61 +2651,58 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "0.1\n",
+   "stdout": "بالعالم|مرحبا\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#54",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [
-    "حرر"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "نص\n",
+   "stdout": "مرحبا|حبا\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#55",
    "title": "المدمجات",
    "topic": "stdlib",
    "tags": [
-    "حرر",
-    "خطر"
+    "free"
    ],
    "flags": [],
-   "stdout": "7\n",
+   "stdout": "لا تسريب\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#56",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [
-    "لكل"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "0\n1\n2\n",
+   "stdout": "[نص]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#57",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "free"
+   ],
    "flags": [],
-   "stdout": "[ا, ب]\n",
+   "stdout": "4\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#58",
@@ -2709,24 +2710,21 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "44 65535\n",
+   "stdout": "65535\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#59",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [
-    "حرر",
-    "خطر"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[خطأ دلالي E0440] سطر 3:14 - الوسيط رقم 1 لـ 'طول' من النوع 'نص؟' وقد يكون لاشيء\n   3 |     اطبع(طول(من_نص_سي(خ)))\n     |              ^\n  تلميح: القيمة قد تكون لاشيء: افحصها أولاً  اذا س != لاشيء:  (فهي داخل الكتلة من نوعها)، أو أعطِ بديلاً  س والا قيمة\n",
-   "exit": 2,
-   "version": "0.17.1"
+   "stdout": "4000000000\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#60",
@@ -2734,48 +2732,45 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "[[1], [2]] [[1, 9], [2]]\n",
+   "stdout": "9223372036854775807\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#61",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [],
+   "tags": [
+    "danger"
+   ],
    "flags": [],
-   "stdout": "120.5صواب\n",
+   "stdout": "7\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#62",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [
-    "حرر",
-    "خطر"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "ميم 217\n",
+   "stdout": "MEEM ميم\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#63",
    "title": "المدمجات",
    "topic": "stdlib",
-   "tags": [
-    "حرر"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "ميم\n",
+   "stdout": "[1, 2]\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#64",
@@ -2783,10 +2778,10 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "صواب خطاء\n",
+   "stdout": "44 65535\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#65",
@@ -2794,10 +2789,10 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "صواب خطاء صواب\n",
+   "stdout": "-128 4\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#66",
@@ -2805,10 +2800,10 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "صواب خطاء\n",
+   "stdout": "0 -9223372036854775808\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/builtins.md#67",
@@ -2816,1331 +2811,1232 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "صواب خطاء\n",
+   "stdout": "255\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#1",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "4.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#2",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "1.4142135623730951\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#3",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "1024.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#4",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "3.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#5",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "2.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#6",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "7\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#7",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#8",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "-3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#9",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#10",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "-2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#11",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#12",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "-3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#13",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#14",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#15",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "-3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#16",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "3.14\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#17",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "3.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#18",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "1.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#19",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "2.5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#20",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "-4\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#21",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#22",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "0.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#23",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "1.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#24",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "0.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#25",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "1.5707963267948966\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#26",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "0.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#27",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "0.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#28",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "0.7853981633974483\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#29",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "3.141592653589793\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#30",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "180.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#31",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "0.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#32",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "3.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#33",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "3.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#34",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "1.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#35",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "6\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#36",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "6\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#37",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#38",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "12\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#39",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "خطاء\n",
+   "stdout": "false\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#40",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "خطاء\n",
+   "stdout": "false\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#41",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#42",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "3.14\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#43",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "2.000\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#44",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "-1234.6\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#45",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "0.12\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#46",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#47",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "00042\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#48",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "-007\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#49",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "123456\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#50",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد",
-    "لكل"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "[   7] 0007\n[  42] 0042\n[1234] 1234\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#51",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "3.14159 18.85\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/رياضيات.md#52",
-   "title": "الوحدة `رياضيات`",
+   "title": "الوحدة `math`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "2.71828 1.0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/عشوائي.md#1",
-   "title": "الوحدة `عشوائي`",
+   "title": "الوحدة `random`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/عشوائي.md#2",
-   "title": "الوحدة `عشوائي`",
+   "title": "الوحدة `random`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "5\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/عشوائي.md#3",
-   "title": "الوحدة `عشوائي`",
+   "title": "الوحدة `random`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مجموعات.md#1",
-   "title": "الوحدة `مجموعات`",
+   "title": "الوحدة `collections`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مجموعات.md#2",
-   "title": "الوحدة `مجموعات`",
+   "title": "الوحدة `collections`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مجموعات.md#3",
-   "title": "الوحدة `مجموعات`",
+   "title": "الوحدة `collections`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مجموعات.md#4",
-   "title": "الوحدة `مجموعات`",
+   "title": "الوحدة `collections`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "3\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مجموعات.md#5",
-   "title": "الوحدة `مجموعات`",
+   "title": "الوحدة `collections`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مجموعات.md#6",
-   "title": "الوحدة `مجموعات`",
+   "title": "الوحدة `collections`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "2\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مجموعات.md#7",
-   "title": "الوحدة `مجموعات`",
+   "title": "الوحدة `collections`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مجموعات.md#8",
-   "title": "الوحدة `مجموعات`",
+   "title": "الوحدة `collections`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "1\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مسارات.md#1",
-   "title": "الوحدة `مسارات`",
+   "title": "الوحدة `path`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "بيانات/سجل.txt\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مسارات.md#2",
-   "title": "الوحدة `مسارات`",
+   "title": "الوحدة `path`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "بيانات/سجل.txt\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مسارات.md#3",
-   "title": "الوحدة `مسارات`",
+   "title": "الوحدة `path`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "/tmp/ا\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مسارات.md#4",
-   "title": "الوحدة `مسارات`",
+   "title": "الوحدة `path`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "سجل.txt\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مسارات.md#5",
-   "title": "الوحدة `مسارات`",
+   "title": "الوحدة `path`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "سجل.txt\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مسارات.md#6",
-   "title": "الوحدة `مسارات`",
+   "title": "الوحدة `path`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مسارات.md#7",
-   "title": "الوحدة `مسارات`",
+   "title": "الوحدة `path`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "بيانات/2026\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مسارات.md#8",
-   "title": "الوحدة `مسارات`",
+   "title": "الوحدة `path`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "/\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مسارات.md#9",
-   "title": "الوحدة `مسارات`",
+   "title": "الوحدة `path`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مسارات.md#10",
-   "title": "الوحدة `مسارات`",
+   "title": "الوحدة `path`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": ".png\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مسارات.md#11",
-   "title": "الوحدة `مسارات`",
+   "title": "الوحدة `path`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": ".gz\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/مسارات.md#12",
-   "title": "الوحدة `مسارات`",
+   "title": "الوحدة `path`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#1",
-   "title": "الوحدة `ملفات`",
+   "title": "الوحدة `fs`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "16 حرفاً\nتعذّرت القراءة: غير_موجود: غائب.txt (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)\n",
+   "stdout": "16 حرفاً\nتعذّرت القراءة: NotFound: غائب.txt (system number 2: no file or directory by this name)\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#2",
-   "title": "الوحدة `ملفات`",
+   "title": "الوحدة `fs`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "بديل\nتعذّرت الكتابة: غير_موجود: لا_مجلد/ناتج.txt (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)\n",
+   "stdout": "بديل\nتعذّرت الكتابة: NotFound: لا_مجلد/ناتج.txt (system number 2: no file or directory by this name)\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#3",
-   "title": "الوحدة `ملفات`",
+   "title": "الوحدة `fs`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "حدث اول\nحدث ثان\n\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#4",
-   "title": "الوحدة `ملفات`",
+   "title": "الوحدة `fs`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "خطاء\n",
+   "stdout": "false\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#5",
-   "title": "الوحدة `ملفات`",
+   "title": "الوحدة `fs`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب خطاء خطاء\n",
+   "stdout": "true false false\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#6",
-   "title": "الوحدة `ملفات`",
+   "title": "الوحدة `fs`",
    "topic": "stdlib",
    "tags": [
-    "استورد",
-    "لكل"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "- خبز\n- حليب\n- تمر\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#7",
-   "title": "الوحدة `ملفات`",
+   "title": "الوحدة `fs`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "[ا.png, ب.png]\nليس مجلداً: ليس_مجلدا: صور/ا.png (رقم النظام 20: ليس مجلداً)\n",
+   "stdout": "[ا.png, ب.png]\nليس مجلداً: NotADirectory: صور/ا.png (system number 20: not a directory)\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#8",
-   "title": "الوحدة `ملفات`",
+   "title": "الوحدة `fs`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "مرة ثانية: موجود: ناتج (رقم النظام 17: موجود من قبل)\nبلا الأب: غير_موجود: لا/فرعي (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)\n",
+   "stdout": "مرة ثانية: AlreadyExists: ناتج (system number 17: it already exists)\nبلا الأب: NotFound: لا/فرعي (system number 2: no file or directory by this name)\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/ملفات.md#9",
-   "title": "الوحدة `ملفات`",
+   "title": "الوحدة `fs`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "خطاء\nمرة ثانية: غير_موجود: مؤقت.txt (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)\n",
+   "stdout": "false\nمرة ثانية: NotFound: مؤقت.txt (system number 2: no file or directory by this name)\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#1",
-   "title": "الوحدة `نظام`",
+   "title": "الوحدة `os`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "0\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#2",
-   "title": "الوحدة `نظام`",
+   "title": "الوحدة `os`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#3",
-   "title": "الوحدة `نظام`",
+   "title": "الوحدة `os`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
    "stdout": "قبل الإنهاء\n",
    "stderr": "",
    "exit": 4,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#4",
-   "title": "الوحدة `نظام`",
+   "title": "الوحدة `os`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#5",
-   "title": "الوحدة `نظام`",
+   "title": "الوحدة `os`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#6",
-   "title": "الوحدة `نظام`",
+   "title": "الوحدة `os`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#7",
-   "title": "الوحدة `نظام`",
+   "title": "الوحدة `os`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import",
+    "for"
    ],
    "flags": [],
    "stdout": "2026-03-07T09:05:00\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#8",
-   "title": "الوحدة `نظام`",
+   "title": "الوحدة `os`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب\n",
+   "stdout": "true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
+   "version": "0.17.3"
   },
   {
    "path": "docs/handbook/stdlib/نظام.md#9",
-   "title": "الوحدة `نظام`",
+   "title": "الوحدة `os`",
    "topic": "stdlib",
    "tags": [
-    "استورد"
+    "import"
    ],
    "flags": [],
-   "stdout": "صواب صواب صواب صواب\n",
+   "stdout": "true true true true\n",
    "stderr": "",
    "exit": 0,
-   "version": "0.17.1"
-  },
-  {
-   "path": "examples/memory/1_ساحة_لكل_دورة.م",
-   "title": "1_ساحة_لكل_دورة",
-   "topic": "memory",
-   "tags": [
-    "خاتمه",
-    "ساحة",
-    "حرر",
-    "داله",
-    "لكل",
-    "قاموس"
-   ],
-   "flags": [
-    "--debug-mem",
-    "--strict"
-   ],
-   "stdout": "5000\n",
-   "stderr": "",
-   "exit": 0,
-   "version": "0.17.1"
-  },
-  {
-   "path": "examples/memory/2_الحاق.م",
-   "title": "2_الحاق",
-   "topic": "memory",
-   "tags": [
-    "حرر",
-    "لكل"
-   ],
-   "flags": [
-    "--debug-mem",
-    "--strict"
-   ],
-   "stdout": "20001\n20001 20002\n",
-   "stderr": "[ذاكرة] معلومة: كتل لم تُحرَّر من الافتراضي: 12 (69781 بايت)، تعود للنظام عند الخروج\n  سطر 5: 11 كتلة، 69763 بايت\n  سطر 3: كتلة واحدة، 18 بايت\n  تلميح: الحجز المتكرر في سطر واحد (حلقة في الغالب) يُعاد بـ خاتمه حرر(...) بعد إنشائه، أو بساحة للمرحلة\n",
-   "exit": 0,
-   "version": "0.17.1"
-  },
-  {
-   "path": "examples/memory/3_مؤشر.م",
-   "title": "3_مؤشر",
-   "topic": "memory",
-   "tags": [
-    "حرر",
-    "هيكل",
-    "لكل",
-    "طالما",
-    "مؤشر"
-   ],
-   "flags": [
-    "--debug-mem",
-    "--strict"
-   ],
-   "stdout": "6\n",
-   "stderr": "[ذاكرة] كل الخانات حُرّرت (عددها 3).\n",
-   "exit": 0,
-   "version": "0.17.1"
-  },
-  {
-   "path": "examples/memory/3ب_تسريب.م",
-   "title": "3ب_تسريب",
-   "topic": "memory",
-   "tags": [
-    "حرر",
-    "هيكل",
-    "لكل",
-    "طالما",
-    "مؤشر"
-   ],
-   "flags": [
-    "--debug-mem",
-    "--strict"
-   ],
-   "stdout": "6\n",
-   "stderr": "[ذاكرة] خانات لم تُحرَّر: 3 من 3 (48 بايت)\n  سطر 9: مؤشر[هيكل عقدة] × 3\n",
-   "exit": 0,
-   "version": "0.17.1"
-  },
-  {
-   "path": "examples/memory/4_مزدوج.م",
-   "title": "4_مزدوج",
-   "topic": "memory",
-   "tags": [
-    "حرر"
-   ],
-   "flags": [
-    "--debug-mem",
-    "--strict"
-   ],
-   "stdout": "5\n",
-   "stderr": "[خطأ تشغيل E0405] سطر 7:1 - تحرير مزدوج: أُنشئت الخانة في السطر 3 وحُرّرت في السطر 6\n  حرر(ن)               # خطأ: الخانة محرَّرة من قبل\n",
-   "exit": 3,
-   "version": "0.17.1"
-  },
-  {
-   "path": "examples/memory/4ب_بعد_التحرير.م",
-   "title": "4ب_بعد_التحرير",
-   "topic": "memory",
-   "tags": [
-    "حرر"
-   ],
-   "flags": [
-    "--debug-mem",
-    "--strict"
-   ],
-   "stdout": "",
-   "stderr": "[خطأ تشغيل E0402] سطر 6:6 - استعمال مؤشر بعد تحريره: أُنشئت الخانة في السطر 3 وحُرّرت في السطر 5\n  اطبع(محتوى(ن))       # خطأ: «ن» يشير إلى خانة حُرّرت\n",
-   "exit": 3,
-   "version": "0.17.1"
+   "version": "0.17.3"
   }
  ]
 }
