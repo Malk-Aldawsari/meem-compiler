@@ -1175,7 +1175,7 @@ class Gen:
             form = r.random()
             if form < 0.35:
                 lang += [f"if {v} != nil:", f"    print({v} * 3, \" \", {v} == nil)", "else:", f"    print(\"no thing\", {v})"]
-                py += [f"if {v} is not None:", f"    out(mul({v}, 3), \" \", {v} is None)", "else:", f"    out(\"no Thing\", {v})"]
+                py += [f"if {v} is not None:", f"    out(mul({v}, 3), \" \", {v} is None)", "else:", f"    out(\"no thing\", {v})"]
             elif form < 0.7:
                 d = r.randint(-9, 9)
                 lang.append(f"print({v} iferr {d}, \" \", {v})")

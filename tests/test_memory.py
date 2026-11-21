@@ -21,7 +21,7 @@ from .. import codegen
 from . import test_golden
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-INTERNAL = "error inner in idara memory"
+INTERNAL = "[internal memory-management error]"
 REPORT_ENV = "MEEM_RC_REPORT"      # مع --debug-mem: يطبع سطر «حُرّرت كلها» أيضاً، لا الباقي وحده
 
 # برنامج يمرّ بكل مصدر لقيمة نص: حرفيّ، دمج، تحويل، قص، تقسيم، دمج قائمة، استبدال، إدخال، قاموس، FFI، نسخ
@@ -48,7 +48,7 @@ def run_source(source, *options, stdin=b"", mutate=None, report=False):
                       + "\nsys.argv = ['meem'] + sys.argv[1:]\nmain.run()\n")
             command = [sys.executable, "-c", script, path, *options]
         proc = subprocess.run(command, input=stdin, capture_output=True, cwd=tmp, env=env, timeout=120)
-        ir_path = os.path.join(tmp, "برنامج.ll")
+        ir_path = os.path.join(tmp, "program.ll")
         ir_text = None
         if os.path.exists(ir_path):
             with open(ir_path, encoding="utf-8") as f:
@@ -56,7 +56,7 @@ def run_source(source, *options, stdin=b"", mutate=None, report=False):
     return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8"), ir_text
 
 
-DEFAULT_INFO = re.compile(r"\[ذاكرة\] معلومة: كتل لم تُحرَّر من الافتراضي: (\d+) \((\d+) بايت\)[^\n]*\n(  [^\n]*\n)*")
+DEFAULT_INFO = re.compile(r"\[memory\] note: blocks not freed from default: (\d+) \((\d+) bytes\)[^\n]*\n(  [^\n]*\n)*")
 
 
 def default_blocks(err):
@@ -86,7 +86,7 @@ class StringValueTests(unittest.TestCase):
 
     def test_generated_code_never_calls_strdup_itself(self):
         source = ALL_STRING_SOURCES.replace('extern func copy_of_c(n str) owned_str as "strdup"\n', "").replace(
-            'انسخ_سي("من سي")', '"-"')
+            'copy_of_c("من سي")', '"-"')
         code, _, err, ir_text = run_source(source, "--emit-ir", stdin=b"x\n")
         self.assertEqual((code, err), (0, ""))
         self.assertNotIn("strdup", ir_text)
@@ -104,11 +104,11 @@ class StringValueTests(unittest.TestCase):
 
     def test_freeing_a_string_without_its_own_buffer_is_a_runtime_error(self):
         for program, message in (
-                ('x = "حرفيّ"\nfree(x)\n', "free str no ymlk mkhzna"),
-                ('x = "ا" + str(1)\nfree(x)\nfree(x)\n', "free str no ymlk mkhzna"),     # صار لاشيء بعد الأول
-                ('x = "ا" + str(1)\nb = x\nfree(x)\nfree(b)\n', "تحرير مزدوج")):
+                ('x = "حرفيّ"\nfree(x)\n', "freeing a str that owns no buffer"),
+                ('x = "ا" + str(1)\nfree(x)\nfree(x)\n', "freeing a str that owns no buffer"),     # صار لاشيء بعد الأول
+                ('x = "ا" + str(1)\nb = x\nfree(x)\nfree(b)\n', "a double free")):
             with self.subTest(program=program):
-                options = ("--debug-mem",) if message == "تحرير مزدوج" else ()
+                options = ("--debug-mem",) if message == "a double free" else ()
                 code, _, err, _ = run_source(program, *options)
                 self.assertEqual(code, 3, err)
                 self.assertIn(message, err)
@@ -130,8 +130,8 @@ class ManagedValueDetectorTests(unittest.TestCase):
     def test_report_counts_live_values_by_kind_and_site(self):
         code, out, err, _ = run_source(self.PROGRAM, report=True)
         self.assertEqual((code, out), (0, "211\n"))
-        self.assertTrue(err.startswith("[ذاكرة] خانات لم تُحرَّر: 1 من 1 (16 بايت)\n"
-                                       "  سطر 4: مؤشر[هيكل علبة] × 1\n"), err)
+        self.assertTrue(err.startswith("[memory] slots not freed: 1 of 1 (16 bytes)\n"
+                                       "  line 4: pointer[struct Box] × 1\n"), err)
         # القائمتان والقاموس: رأس وبيانات لكل قائمة، ورأس ومفاتيح وقيم للقاموس، بسطر إنشائها
         self.assertEqual(default_blocks(err), 7, err)
         self.assertIn("  line 5: ", err)
