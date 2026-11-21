@@ -31,10 +31,10 @@ import module_no_wjwd_lha
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0167] سطر 1:1 - الوحدة 'وحدة_لا_وجود_لها' غير موجودة
-   1 | استورد وحدة_لا_وجود_لها
+[semantic error E0167] line 1:1 - the module 'module_no_wjwd_lha' does not exist
+   1 | import module_no_wjwd_lha
      | ^~~~~~
-  ملاحظة: بُحث عنها في: المكتبة القياسية، وحدة_لا_وجود_لها.م، مكتبات/وحدة_لا_وجود_لها.م
-  تلميح: تأكد من اسم الملف ومن وجوده بجوار هذا الملف.
+  note: it was looked for in: the standard library, module_no_wjwd_lha.meem, libraries/module_no_wjwd_lha.meem
+  hint: check the file's name and that it sits beside this file.
 ```
 

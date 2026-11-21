@@ -276,10 +276,10 @@ print(sqrt(4.0))
 --- stdout ---
 --- stderr ---
 
-[syntax error E0027] line 1:9 - an unexpected token 'نافذة' after the end of the statement
+[lexical error E0538] line 1:1 - the character 'ه' is not supported in a name
    1 | هيكل_سي نافذة:
-     |         ^~~~~
-  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.
+     | ^~~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ### كسر خارج مدى العدد (تشغيل)
@@ -782,17 +782,10 @@ print(color.red < color.green)
 --- stdout ---
 --- stderr ---
 
-[syntax error E0027] line 1:6 - an unexpected token 'نقطة' after the end of the statement
+[lexical error E0538] line 1:1 - the character 'ه' is not supported in a name
    1 | هيكل نقطة:
-     |      ^~~~
-  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.
-
-[syntax error E0027] line 3:6 - an unexpected token 'نقطة' after the end of the statement
-   3 | هيكل نقطة:
-     |      ^~~~
-  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.
-
-could not finish: 2 errors found.
+     | ^~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ### مقارنة نوعين مختلفين
@@ -876,10 +869,10 @@ for z in range(0, 3):
 --- stdout ---
 --- stderr ---
 
-[syntax error E0027] line 1:6 - an unexpected token 'عقدة' after the end of the statement
+[lexical error E0538] line 1:1 - the character 'ه' is not supported in a name
    1 | هيكل عقدة:
-     |      ^~~~
-  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.
+     | ^~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ### دمج على غير قائمة نصوص

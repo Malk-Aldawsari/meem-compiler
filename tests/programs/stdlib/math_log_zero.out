@@ -1,6 +1,6 @@
 قبل الخطأ
 --- stderr ---
-[runtime error] <stdlib>/math.meem:188:9 - math.log10: the logarithm needs a positive number
+[runtime error E0359] <stdlib>/math.meem:188:9 - math.log10: the logarithm needs a positive number
           panic("math.log10: the logarithm needs a positive number")
   the call's place in your program: math_log_zero.meem:4:7
   print(log10(0))

@@ -1,8 +1,5 @@
+.md
 --- stderr ---
-
-[semantic error E0130] tracker_width_pending.meem:3:13 - the operation 'or' is not supported for the types 'bool' and 'bool'
-   3 | full = path.join("/ا/ب", "ملف.md")
-     |             ^~~~
-  note: in <stdlib>/path.meem, line 29: if first == "" or starts_with(second, "/"):
-  hint: boolean values do not take part in arithmetic.
---- exit: 2 ---
+[runtime error E0430] tracker_width_pending.meem:7:1 - using the str after it was freed (it was made at tracker_width_pending.meem:3 and freed at tracker_width_pending.meem:6)
+  print(ext)
+--- exit: 3 ---

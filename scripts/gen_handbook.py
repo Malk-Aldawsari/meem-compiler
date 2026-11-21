@@ -174,7 +174,7 @@ CATALOG_EXAMPLES = [
     ('تعبير بلا عمل (خطأ)', 'x = 1\nx + 1\nprint(x)', "this expression does no work as a statement of its own"),
     ('نوع غير مسموح في توقيع خارجي', 'extern "c" func length_c(n list[i64]) i64 as "strlen"', "the type 'list[i64]' in the parameter 'n' of the extern function 'length_c': is not passed to C"),
     ('تعريف يحجب اسماً مستورداً (خطأ)', 'import math\nfunc sqrt(x f64) f64:\n    return x\nprint(sqrt(4.0))', "defining the function 'sqrt' here shadows 'sqrt' imported from 'math'"),
-    ('حقل هيكل_سي بلا تخطيط C', 'cstruct window:\n    address str', "has no C layout"),
+    ('حقل هيكل_سي بلا تخطيط C', 'cstruct window:\n    address str', "it has no layout in C"),
     ('كسر خارج مدى العدد (تشغيل)', 'import math\nx = 1.0\nfor z in range(0, 30):\n    x = x * 10000000000.0\nprint(math.trunc(x))', "cannot convert the fraction 9.999999999999998e+299 to an integer: outside the integer range, or not a number"),
     ('نص قيمته لاشيء (تشغيل)', 'n = "ا" + str(1)\nfree(n)\nprint(len(n))', "a str whose value is nil cannot be used here (was it freed with free?)"),
     ('تجاوز حدود 64 بت (تشغيل)', 'x = 9223372036854775807\nprint(x + 1)', "the type 'i64' overflowed in the operation '+'"),
@@ -202,12 +202,12 @@ CATALOG_EXAMPLES = [
     ('وحدة في موضع قيمة', 'import math\nx = math\nprint(x)', "'math' is an imported module, not a value"),
     ('نوع بلا أنواع عناصر يأخذها', 'x i64[str] = 1', "the type 'i64' does not take item types in brackets"),
     ('مقارنة غير مدعومة', 'enum color:\n    red\n    green\nprint(color.red < color.green)', "the comparison '<' is not supported for the type 'color'"),
-    ('هيكل معرّف مرتين', 'هيكل نقطة:\n    س عدد64\nهيكل نقطة:\n    ص عدد64', "an unexpected token 'نقطة' after the end of the statement"),
+    ('هيكل معرّف مرتين', 'struct point:\n    x i64\nstruct point:\n    y i64', "is already defined"),
     ('مقارنة نوعين مختلفين', 'print(1 == "1")', "cannot compare the different types 'i64' and 'str'"),
     ('عناصر من أنواع مختلفة', 'q = [1, "اثنان", 3]', "every item of the list must be of the same type (expected 'i64' and found 'str')"),
     ('مصفوفة بحجم مخالف', 'm array[i64, 3] = [1, 2]', "the array is declared with size 3 but the value holds 2 items"),
     ('متغير الحلقة بنوع آخر', 'z = "نص"\nfor z in range(0, 3):\n    print(z)', "the loop variable 'z' was defined earlier with the type 'str' and cannot take items of type 'i64'"),
-    ('هيكل يحوي نفسه', 'struct node:\n    value i64\n    next node', "holds itself by value"),
+    ('هيكل يحوي نفسه', 'struct node:\n    value i64\n    next node', "holds itself by value in the field"),
     ('دمج على غير قائمة نصوص', 'print(join([1, 2], ","))', "argument number 1 to 'join' must be a list of strings but the type 'list[i64]' was found"),
     ('اضف على غير قائمة', 'n = "نص"\nappend(n, "س")', "'append' only works with lists but 'n' is of type 'str'"),
     ('خطوة مدى صفر', 'for z in range(0, 10, 0):\n    print(z)', "the step of 'range' cannot be zero"),
@@ -583,7 +583,7 @@ def lexicon_page():
              f"- امتداد الملفات: `{d['file_extension']}`. التعليق: `{d['comment']}` إلى آخر السطر.",
              f"- الكتل بالمسافة البادئة بعد `:`، لا بأقواس: المستوى {d['indent']['unit']} مسافات، والجدولة تُعدّ "
              f"{d['indent']['tab_width']}.",
-             f"- text byn `\"` and`\"`, walrmz (letter one) byn `'` و`'`. forms inside text walrmz: `\\n` `\\r` `\\t` `\\\\` `\\'` `\\\"`"
+             f"- النص بين `\"` و`\"`، والرمز (حرف واحد) بين `'` و`'`. الصيغ داخل النص والرمز: `\\n` `\\r` `\\t` `\\\\` `\\'` `\\\"`"
              " `\\0` (`lexer._ESCAPES`)، و`\\xHH` برقمين ست عشريين و`\\uHHHH` بأربعة: الحرف بنقطة ترميزه (`\\x41` هو `A`،"
              " و`\\u0628` هو `ب`) (منذ 0.8.0). صيغة رقمية ناقصة خطأ لفظي، وأي صيغة أخرى تبقى كما كُتبت.",
              "- الاسم تتابع أحرف ASCII (ومنها الأرقام و`_`) ينتهي عند مسافة أو أحد هذه: "

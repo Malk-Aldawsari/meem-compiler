@@ -1,0 +1,11 @@
+# النصوص: بناء نص من 400 ألف قطعة بالإلحاق، ثم البحث فيه (عدّ الظهور بالتقسيم، واستبدال)
+n = "" + str(0)
+for z in range(0, 400000):
+    n += "كلمة" + str(z % 1000) + " "
+print(len(n))
+times = 0
+for round in range(0, 20):
+    times += len(split(n, "كلمة77 ")) - 1
+print(times)
+fallback = replace(n, "كلمة5", "ك")
+print(len(fallback))

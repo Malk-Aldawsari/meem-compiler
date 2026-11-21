@@ -1,22 +1,6 @@
---- stderr ---
-
-[semantic error E0130] fs_bytes.meem:6:4 - the operation 'or' is not supported for the types 'bool' and 'bool'
-   6 | fs.write_file_bytes("تجربة_ثنائي.bin", sh) iferr e:
-     |    ^~~~~~~~~~~~~~~~
-  note: in <stdlib>/fs.meem, line 390: if written != u64(len(bytes)) or closed != 0:
-  hint: boolean values do not take part in arithmetic.
-
-[semantic error E0130] fs_bytes.meem:9:8 - the operation 'or' is not supported for the types 'bool' and 'bool'
-   9 | b = fs.read_file_bytes("تجربة_ثنائي.bin") iferr e:
-     |        ^~~~~~~~~~~~~~~
-  note: in <stdlib>/fs.meem, line 366: if file_size < 0 or fseek_c(file, 0, 0) != 0:
-  hint: boolean values do not take part in arithmetic.
-
-[semantic error E0130] fs_bytes.meem:22:20 - the operation 'and' is not supported for the types 'bool' and 'bool'
-  22 |         n = try fs.read_bytes(q, block)
-     |                    ^~~~~~~~~~
-  note: in <stdlib>/fs.meem, line 328: if n < len(bytes) and ferror_c(file) != 0:
-  hint: boolean values do not take part in arithmetic.
-
-could not finish: 3 errors found.
---- exit: 2 ---
+[0, 50, 100, 150, 200, 250] 6
+6
+4
+2 [200, 250, 0, 0, 0, 0, 0, 0]
+NotFound: /لا/يوجد (system number 2: no file or directory by this name)
+--- exit: 0 ---

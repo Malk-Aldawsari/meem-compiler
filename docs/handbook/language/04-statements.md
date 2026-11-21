@@ -60,9 +60,9 @@ if true
 --- stdout ---
 --- stderr ---
 
-[خطأ نحوي E0019] سطر 1:9 - انتهى السطر بشكل مفاجئ: متوقع ':'
-   1 | اذا صواب
-     |         ^
-  تلميح: هل نسيت ':' في نهاية سطر الشرط؟
+[syntax error E0019] line 1:8 - the line ended abruptly: expected ':'
+   1 | if true
+     |        ^
+  hint: did you forget the ':' at the end of the condition line?
 ```
 

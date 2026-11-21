@@ -1,54 +1,22 @@
---- stderr ---
-
-[semantic error E0130] line 6:25 - the operation 'and' is not supported for the types 'bool' and 'bool'
-   6 | print(check("ا", false) and check("ب", true))
-     |                         ^~~
-  hint: boolean values do not take part in arithmetic.
-
-[semantic error E0130] line 7:24 - the operation 'and' is not supported for the types 'bool' and 'bool'
-   7 | print(check("ج", true) and check("د", true))
-     |                        ^~~
-  hint: boolean values do not take part in arithmetic.
-
-[semantic error E0130] line 8:24 - the operation 'or' is not supported for the types 'bool' and 'bool'
-   8 | print(check("ه", true) or check("و", false))
-     |                        ^~
-  hint: boolean values do not take part in arithmetic.
-
-[semantic error E0130] line 9:25 - the operation 'or' is not supported for the types 'bool' and 'bool'
-   9 | print(check("ز", false) or check("ح", true))
-     |                         ^~
-  hint: boolean values do not take part in arithmetic.
-
-[semantic error E0130] line 10:25 - the operation 'or' is not supported for the types 'bool' and 'bool'
-  10 | print(check("1", false) or check("2", false) or check("3", true) or check("4", true))
-     |                         ^~
-  hint: boolean values do not take part in arithmetic.
-
-[semantic error E0130] line 11:24 - the operation 'and' is not supported for the types 'bool' and 'bool'
-  11 | print(check("5", true) and check("6", false) and check("7", true))
-     |                        ^~~
-  hint: boolean values do not take part in arithmetic.
-
-[semantic error E0130] line 16:15 - the operation 'and' is not supported for the types 'bool' and 'bool'
-  16 | if f < len(q) and q[f] == 3:
-     |               ^~~
-  hint: boolean values do not take part in arithmetic.
-
-[semantic error E0130] line 22:11 - the operation 'and' is not supported for the types 'bool' and 'bool'
-  22 | if m != 0 and 10 / m > 1:
-     |           ^~~
-  hint: boolean values do not take part in arithmetic.
-
-[semantic error E0130] line 28:22 - the operation 'and' is not supported for the types 'bool' and 'bool'
-  28 | if has(ages, "سارة") and ages["سارة"] > 18:
-     |                      ^~~
-  hint: boolean values do not take part in arithmetic.
-
-[semantic error E0130] line 34:14 - the operation 'and' is not supported for the types 'bool' and 'bool'
-  34 | while z < 10 and !(z == 3):
-     |              ^~~
-  hint: boolean values do not take part in arithmetic.
-
-could not finish: 10 errors found.
---- exit: 2 ---
+تقييم ا
+false
+تقييم ج
+تقييم د
+true
+تقييم ه
+true
+تقييم ز
+تقييم ح
+true
+تقييم 1
+تقييم 2
+تقييم 3
+true
+تقييم 5
+تقييم 6
+false
+خارج الحدود بأمان
+لا قسمة على صفر
+غير موجودة
+3
+--- exit: 0 ---

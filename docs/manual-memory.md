@@ -277,7 +277,7 @@ print(ages, " ", has(ages, "هند"))
 ```
 
 ```الناتج
-{زيد: 31, هند: 25} صواب
+{زيد: 31, هند: 25} true
 ```
 
 ```ميم-مقترح
@@ -369,13 +369,13 @@ print(sh.name, " ", sh.age)
 **8. قاموس من قوائم**
 
 ```ميم
-fswl map[str, list[str]] = {}
-fswl["الاول"] = ["زيد", "هند"]
-fswl["الثاني"] = []
-append(fswl["الثاني"], "عمرو")
-append(fswl["الاول"], "سلمى")
-for season in fswl:
-    print(season, ": ", fswl[season])
+seasons map[str, list[str]] = {}
+seasons["الاول"] = ["زيد", "هند"]
+seasons["الثاني"] = []
+append(seasons["الثاني"], "عمرو")
+append(seasons["الاول"], "سلمى")
+for season in seasons:
+    print(season, ": ", seasons[season])
 ```
 
 ```الناتج

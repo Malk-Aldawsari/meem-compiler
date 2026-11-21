@@ -64,5 +64,5 @@ collections.free_set(c)
 
 ```الناتج
 3 3
-2 صواب
+2 true
 ```

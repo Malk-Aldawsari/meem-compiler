@@ -74,7 +74,7 @@ print(apply(double, 4), " ", f(10), " ", f == double)
 ```
 
 ```الناتج
-8 20 صواب
+8 20 true
 ```
 
 **إلى C (استدعاء عكسي):** معامل `extern` من النوع `func(anwaa C) kind_C`، مثل `qsort`:

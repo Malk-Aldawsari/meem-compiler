@@ -160,7 +160,7 @@ class StdModuleTests(unittest.TestCase):
     def test_exit_code_out_of_range_is_a_runtime_error(self):
         code, out, err = self.both('import os\nos.exit(256)\n')
         self.assertEqual((code, out), (3, ""))
-        self.assertIn("نظام.انهِ: رمز الخروج يجب أن يكون بين 0 و255", err)
+        self.assertIn("os.exit: the exit code must be between 0 and 255", err)
 
     def test_clocks(self):
         program = ('import os\n'
@@ -298,7 +298,7 @@ class StdModuleTests(unittest.TestCase):
     def test_random_bounds_in_the_wrong_order_are_a_runtime_error(self):
         code, out, err = self.both('import random\nprint(random.randint(6, 1))\n')
         self.assertEqual((code, out), (3, ""))
-        self.assertIn("عشوائي.صحيح: الحد الأدنى أكبر من الحد الأعلى", err)
+        self.assertIn("random.randint: the lower bound is greater than the upper bound", err)
 
     # ------------------------------------------------------------ رياضيات.نسق
     def test_format_matches_exact_decimal_rounding(self):
@@ -318,7 +318,7 @@ class StdModuleTests(unittest.TestCase):
         for count in (-1, 101):
             code, _, err = self.both(f'import math\nprint(math.format_float(1.5, {count}))\n')
             self.assertEqual(code, 3)
-            self.assertIn("رياضيات.نسق: عدد الخانات يجب أن يكون بين 0 و100", err)
+            self.assertIn("math.format_float: the number of places must be between 0 and 100", err)
 
     # ------------------------------------------------------------ الحدود
     def test_read_lines_drops_the_windows_carriage_return(self):
@@ -412,7 +412,7 @@ class StdModuleTests(unittest.TestCase):
             with self.subTest(call=call):
                 code, out, err = self.direct(f"س = {call}\n")
                 self.assertEqual((code, out), (2, ""))
-                self.assertIn("غير معرفة", err)
+                self.assertIn("is not defined", err)
 
     # ------------------------------------------------------------ منذ 0.8.0: نسق_عدد، نص_التاريخ، نم، مسارات
     def test_integer_format_pads_with_spaces_or_zeros_after_the_sign(self):
@@ -427,7 +427,7 @@ class StdModuleTests(unittest.TestCase):
         self.assertEqual(self.both(program)[:2], (0, expected))
         code, out, err = self.direct('import math\nprint(math.format_int(1, 101, true))\n')
         self.assertEqual((code, out), (3, ""))
-        self.assertIn("رياضيات.نسق_عدد: العرض يجب أن يكون بين 0 و100", err)
+        self.assertIn("math.format_int: the width must be between 0 and 100", err)
 
     def test_iso_date_text_and_sleep(self):
         program = ('import os\n'
@@ -442,7 +442,7 @@ class StdModuleTests(unittest.TestCase):
         self.assertEqual(self.both(program)[:2], (0, "2026-03-07T09:05:00\n19 T\nصواب صواب\n"))
         code, out, err = self.direct('import os\nos.sleep(-1)\n')
         self.assertEqual(code, 3)
-        self.assertIn("نظام.نم: المدة بالمللي ثانية لا تكون سالبة", err)
+        self.assertIn("os.sleep: the duration in milliseconds cannot be negative", err)
 
     def test_paths_join_and_split_without_touching_the_disk(self):
         program = ('import path\n'

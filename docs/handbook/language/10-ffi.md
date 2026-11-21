@@ -57,10 +57,10 @@ extern func section_c(a i32, b i32) pair as "div"
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0477] سطر 4:36 - الهيكل 'زوج' بالقيمة في نوع الإرجاع للدالة الخارجية 'قسم_c': ميم لا تمرّر الهياكل إلى C بالقيمة
-   4 | خارجي داله قسم_c(ا عدد32, ب عدد32) زوج باسم "div"
-     |                                    ^~~
-  تلميح: مرّر مؤشراً إليه: مؤشر[زوج]، والهيكل بتخطيط C (هيكل_سي). وإن كانت دالة C تأخذه أو ترجعه بالقيمة فاكتب لها غلافاً صغيراً في C يأخذ مؤشراً ويكتب فيه.
+[semantic error E0477] line 4:37 - the struct 'pair' by value in the return type of the extern function 'section_c': Meem does not pass structs to C by value
+   4 | extern func section_c(a i32, b i32) pair as "div"
+     |                                     ^~~~
+  hint: pass a pointer to it: pointer[pair], with a C layout (cstruct). And if a C function takes it or returns it by value, write it a small wrapper in C that takes a pointer and writes into it.
 ```
 
 
@@ -79,9 +79,9 @@ print(odd(1.0))
 --- stdout ---
 --- stderr ---
 
-[خطأ توليد الكود E0416] سطر 1:1 - الرمز 'no_such_function_xyz' غير موجود في المكتبة 'm' ولا في مكتبة C (تصريح الدالة الخارجية 'غريبة')
-   1 | خارجي "m" داله غريبة(س كسر64) كسر64 باسم "no_such_function_xyz"
-     | ^~~~~
-  تلميح: تأكد من اسم الدالة في C بعد 'باسم'، ومن اسم المكتبة بعد 'خارجي'.
+[codegen error E0416] line 1:1 - the symbol 'no_such_function_xyz' is not in the library 'm' and not in the C library (the extern declaration of 'odd')
+   1 | extern "m" func odd(x f64) f64 as "no_such_function_xyz"
+     | ^~~~~~
+  hint: check the C function's name after 'as', and the library's name after 'extern'.
 ```
 

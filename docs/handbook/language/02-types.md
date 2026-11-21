@@ -70,7 +70,7 @@ print(first_even([1]), " ", first_even([1]) iferr -1, " ", find("ميم", "ي"))
 
 ```الناتج
 60
-لاشيء -1 1
+nil -1 1
 ```
 
 **الهيكل الاختياري** (منذ 0.14.0): دالة ترجع هيكلاً أو لاشيء، والفحص كبقية `n?`.
@@ -94,7 +94,7 @@ free(points)
 
 ```الناتج
 4
-لاشيء
+nil
 ```
 
 
@@ -113,7 +113,7 @@ free(places)
 ```
 
 ```الناتج
-3 2 (خارج: 2, باقي: 1) 2
+3 2 (outside: 2, rest: 1) 2
 3.0
 4.0
 ```
@@ -151,10 +151,10 @@ print(sraa(second(8.0), mtr(100.0)))
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0179] سطر 7:11 - الوسيط للمعامل 'م' في الدالة 'سرعة' يجب أن يكون من النوع 'هيكل متر' لكن مُرّر 'هيكل ثانية'
-   7 | اطبع(سرعة(ثانية(8.0), متر(100.0)))
-     |           ^
-  تلميح: 'متر' و 'ثانية' هيكلان مختلفان وإن تطابقت حقولهما: نوع الهيكل اسمه لا شكل حقوله. أنشئ القيمة بـ متر(...).
+[semantic error E0179] line 7:12 - the argument for the parameter 'm' in the function 'sraa' must be of type 'struct mtr' but 'struct second' was passed
+   7 | print(sraa(second(8.0), mtr(100.0)))
+     |            ^
+  hint: 'mtr' and 'second' are two different structs even when their fields match: a struct's type is its name, not the shape of its fields. Build the value with mtr(...).
 ```
 
 
@@ -197,9 +197,9 @@ x = "نص"
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0408] سطر 2:1 - لا يمكن تعيين قيمة من النوع 'نص' للمتغير 'س' من النوع 'عدد64'
-   2 | س = "نص"
+[semantic error E0408] line 2:1 - cannot assign a value of type 'str' to the variable 'x' of type 'i64'
+   2 | x = "نص"
      | ^
-  تلميح: النصوص لا تتحول إلى أعداد تلقائياً.
+  hint: strings are not turned into numbers on their own.
 ```
 

@@ -17,7 +17,7 @@ print(a, " ", b.x, " ", c, " ", point(5))
 ```
 
 ```الناتج
-نقطة { س: 3, ص: 4 } 10 نقطة { س: 1, ص: 7 } نقطة { س: 5, ص: 0 }
+point { x: 3, y: 4 } 10 point { x: 1, y: 7 } point { x: 5, y: 0 }
 ```
 
 
@@ -40,9 +40,9 @@ a = point(1, 2)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0425] سطر 3:5 - الهيكل 'نقطة' يملك حقلاً واحداً فقط لكن مُرّر قيمتان
-   3 | ا = نقطة(1, 2)
-     |     ^~~~
-  تلميح: الحقول: س
+[semantic error E0425] line 3:5 - the struct 'point' has only 1 field, got 2 values
+   3 | a = point(1, 2)
+     |     ^~~~~
+  hint: the fields: x
 ```
 

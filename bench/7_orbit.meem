@@ -1,0 +1,24 @@
+# قيم مُدارة كثيرة الحركة: نصوص تُخزَّن في قوائم وقواميس، وتُمرَّر لدوال، وتُنسخ وتُستبدل (لقياس كلفة العدّ)
+func atwl(a str, b str) str:
+    if len(a) >= len(b):
+        return a
+    return b
+names list[str] = []
+for z in range(0, 1000):
+    append(names, "اسم" + str(z))
+index map[str, list[str]] = {}
+for z in range(0, 100):
+    index["مجموعة" + str(z)] = []
+mj = 0
+for round in range(0, 300):
+    for z in range(0, 1000):
+        n = names[z]
+        m = names[(z * 7 + round) % 1000]
+        t = atwl(n, m)
+        row = index["مجموعة" + str(z % 100)]
+        if len(row) < 50:
+            append(row, t)
+        else:
+            row[(z + round) % 50] = t
+        mj += len(t)
+print(mj, " ", len(index["مجموعة7"]))

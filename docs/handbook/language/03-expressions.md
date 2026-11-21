@@ -21,8 +21,8 @@ print(contains(q, "ب") or q["ا"] == 1)
 
 ```الناتج
 14 -3 -1 0.5
-اب صواب 2 16
-صواب
+اب true 2 16
+true
 ```
 
 
@@ -62,10 +62,10 @@ print("العمر " + 30)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0226] سطر 1:15 - لا يمكن جمع 'نص' و 'عدد64' بـ '+': النوعان مختلفان ولا تحويل تلقائياً
-   1 | اطبع("العمر " + 30)
-     |               ^
-  تلميح: حوّل القيمة صراحةً ليصير الطرفان نصين: "العدد " + نص(5)   أو افصل القيم بفاصلة داخل اطبع: اطبع("العدد ", 5)
+[semantic error E0226] line 1:16 - cannot add 'str' and 'i64' with '+': the two types differ and there is no automatic conversion
+   1 | print("العمر " + 30)
+     |                ^
+  hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
 ```
 
 
@@ -78,7 +78,7 @@ print(q[5])
 رمز الخروج: 3
 --- stdout ---
 --- stderr ---
-[خطأ تشغيل E0321] سطر 2:7 - الفهرس 5 خارج الحدود (الحجم 2)
-  اطبع(ق[5])
+[runtime error E0321] line 2:8 - the index 5 is out of bounds (the size is 2)
+  print(q[5])
 ```
 

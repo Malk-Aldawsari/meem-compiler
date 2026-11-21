@@ -356,8 +356,8 @@
 
 | الخطأ | الكشف | الرسالة (رمز الخروج 3) |
 |---|---|---|
-| تحرير مزدوج | **دائماً**، بأي اسم | `free double: slot anshyt in line 4 whrrt in line 9` |
-| استعمال بعد التحرير | **دائماً**، بأي اسم، قراءةً وكتابة | `use pointer after thryrh: anshyt slot in line 4 whrrt in line 9` |
+| تحرير مزدوج | **دائماً**، بأي اسم | `free double: slot anshyt in line 4 freed_it in line 9` |
+| استعمال بعد التحرير | **دائماً**، بأي اسم، قراءةً وكتابة | `use pointer after thryrh: anshyt slot in line 4 freed_it in line 9` |
 | تسريب عند نهاية البرنامج | **كل** خانة لم تُحرَّر | تقرير على stderr (أدناه) |
 
 «دائماً» ممكنة لسببين معاً: لا حسابات على المؤشرات (كل مؤشر غير فارغ يبدأ عند خانة لها رأس)، والحجر

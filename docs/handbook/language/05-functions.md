@@ -104,9 +104,9 @@ func twice(x i64) i64:
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0125] سطر 1:6 - الدالة أو الهيكل 'ضعف' غير معرّف
-   1 | اطبع(ضعف(2))
-     |      ^~~
-  تلميح: هل تقصد 'اضف'؟
+[semantic error E0125] line 1:7 - the function or struct 'twice' is not defined
+   1 | print(twice(2))
+     |       ^~~~~
+  hint: did you mean 'slice'?
 ```
 

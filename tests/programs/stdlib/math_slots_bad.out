@@ -1,8 +1,7 @@
+قبل الخطأ
 --- stderr ---
-
-[semantic error E0130] math_slots_bad.meem:4:7 - the operation 'or' is not supported for the types 'bool' and 'bool'
-   4 | print(round_to(1.5, 16))
-     |       ^~~~~~~~
-  note: in <stdlib>/math.meem, line 94: if places < 0 or places > 15:
-  hint: boolean values do not take part in arithmetic.
---- exit: 2 ---
+[runtime error E0358] <stdlib>/math.meem:95:9 - math.round_to: the number of places must be between 0 and 15
+          panic("math.round_to: the number of places must be between 0 and 15")
+  the call's place in your program: math_slots_bad.meem:4:7
+  print(round_to(1.5, 16))
+--- exit: 3 ---

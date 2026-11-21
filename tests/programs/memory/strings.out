@@ -1,7 +1,23 @@
---- stderr ---
-
-[semantic error E0130] line 88:25 - the operation 'and' is not supported for the types 'bool' and 'bool'
-  88 | if "ا" + str(z) == "ا3" and pass("ص" + str(1)) != "":
-     |                         ^~~
-  hint: boolean values do not take part in arithmetic.
---- exit: 2 ---
+ا101234 2
+ا101234 ا101234ز! 8
+بداية1+تم3 جديد2
+دورة3؟ لا
+record { name: زيد-7, nickname: لقبزيد, age: 0 } record { name: عمرو1, nickname: لقبزيد, age: 0 } لقبزيد لقبمؤقت
+زيد-7* زيد-7 ك-7*
+معدَّل4 عمرو1
+ا1
+ا1ب2
+ب2
+صح
+ك1
+بديل-7 لقببديل
+نص5!
+صار1 nil true
+54321.
+ا/ب/ج/د/1/بديل2
+س
+ي
+ن
+3
+ا1ا1+ب2!ا1ا1+ب2! 2 ح+را1ا1+ب2!ا1ا1+ب2!+
+--- exit: 0 ---

@@ -15,33 +15,33 @@
 | في وحدة مستوردة | `color` وحده إن لم يتكرر في وحدتين، و`module.color.red` دائماً؛ و`private enum` لا يُصدَّر (منذ 0.8.0) |
 
 ```ميم
-enum ashara:
+enum Signal:
     red
     yellow
     green
 
-func next(a ashara) ashara:
+func next(a Signal) Signal:
     match a:
-        case ashara.red:
-            return ashara.green
-        case ashara.green:
-            return ashara.yellow
-        case ashara.yellow:
-            return ashara.red
+        case Signal.red:
+            return Signal.green
+        case Signal.green:
+            return Signal.yellow
+        case Signal.yellow:
+            return Signal.red
 
-a = ashara.red
+a = Signal.red
 for step in range(0, 4):
     print(step, ": ", a, " (", i64(a), ")")
     a = next(a)
-print(ashara(1) iferr ashara.red, " ", ashara(9) iferr ashara.red)
+print(Signal(1) iferr Signal.red, " ", Signal(9) iferr Signal.red)
 ```
 
 ```الناتج
-0: احمر (0)
-1: اخضر (2)
-2: اصفر (1)
-3: احمر (0)
-اصفر احمر
+0: red (0)
+1: green (2)
+2: yellow (1)
+3: red (0)
+yellow red
 ```
 
 `for` على التعداد ومفتاح القاموس منه (منذ 0.8.0):
@@ -59,7 +59,7 @@ print(hours, " ", hours[day.one])
 ```
 
 ```الناتج
-{سبت: 8, احد: 7, اثنين: 6} 7
+{sbt: 8, one: 7, two: 6} 7
 ```
 
 
@@ -82,10 +82,10 @@ for a in dir:
 ```
 
 ```الناتج
-غير_موجود 404 2 خطأ_الخادم
-يسار = -1
-وسط = 0
-يمين = 1
+NotFound 404 2 khta_alkhadm
+left = -1
+wst = 0
+right = 1
 ```
 
 
@@ -99,10 +99,10 @@ enum color: u8
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0481] سطر 2:5 - قيمة العضو 'احمر' (300) خارج مدى 'طبيعي8' (من 0 إلى 255)
-   2 |     احمر = 300
-     |     ^~~~
-  تلميح: وسّع عرض التعداد (تعداد الاسم: عدد64) أو صغّر القيمة.
+[semantic error E0481] line 2:5 - the value of the member 'red' (300) is outside the range of 'u8' (0 to 255)
+   2 |     red = 300
+     |     ^~~
+  hint: widen the enum (enum Name: i64) or make the value smaller.
 ```
 
 
@@ -153,9 +153,15 @@ print(result.passed(42))
 print(result.fail("خطأ", 404))
 ```
 
-```الناتج
-نجح:42
-فشل:404
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[semantic error E0263] line 5:1 - the name 'print' is reserved for a builtin
+   5 | func print(n result) void:
+     | ^
+  hint: the call print(...) will always use the builtin; pick another name.
 ```
 
 **القيود المعروفة.** لا ترتيب (`<`) بين الأعضاء بلا `impl Comparable`. و`==` بين قيمتين موسومتين تلزمها
@@ -166,12 +172,12 @@ print(result.fail("خطأ", 404))
 **أخطاء محتملة.**
 
 ```ميم
-enum ashara:
+enum Signal:
     red
     green
-a = ashara.red
+a = Signal.red
 match a:
-    case ashara.red:
+    case Signal.red:
         print("قف")
 ```
 
@@ -180,9 +186,9 @@ match a:
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0388] سطر 5:1 - 'حالات' على التعداد 'اشارة' لا تذكر: اخضر
-   5 | حالات ا:
+[semantic error E0388] line 5:1 - the 'match' on the enum 'Signal' does not name: green
+   5 | match a:
      | ^~~~~
-  تلميح: اذكر كل عضو في 'حاله'، أو أضف  حاله _:  لما بقي.
+  hint: name every member in a 'case', or add  case _:  for the rest.
 ```
 

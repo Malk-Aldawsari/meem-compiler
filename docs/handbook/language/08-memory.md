@@ -65,7 +65,7 @@ free(m)
 رمز الخروج: 3
 --- stdout ---
 --- stderr ---
-[خطأ تشغيل E0349] سطر 3:1 - تحرير مؤشر قيمته لاشيء (هل حُرّر من قبل؟)
-  حرر(م)
+[runtime error E0349] line 3:1 - freeing a pointer whose value is nil (was it freed before?)
+  free(m)
 ```
 

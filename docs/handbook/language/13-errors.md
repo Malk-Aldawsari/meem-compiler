@@ -23,15 +23,15 @@
 errors:
     balance_not_kaf
 
-func pop(balance i64, mblgh i64) !i64:
-    if mblgh > balance:
+func pop(balance i64, amount i64) !i64:
+    if amount > balance:
         return error.balance_not_kaf
-    return balance - mblgh
+    return balance - amount
 
-func shban(balance i64, mblgh i64) !i64:
+func shban(balance i64, amount i64) !i64:
     err_closure print("أُلغيت العملية")
-    after_first = try pop(balance, mblgh)
-    return try pop(after_first, mblgh)
+    after_first = try pop(balance, amount)
+    return try pop(after_first, amount)
 
 print(shban(100, 30) iferr -1)
 rest = shban(50, 30) iferr e:
@@ -82,8 +82,8 @@ print(parse("ثلاثة", i64) iferr 0)
 ```
 
 ```الناتج
-اعدادات_غير_متاحة: تعذّر التحميل ← غير_موجود: /لا/يوجد/اعداد.txt (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)
-اعدادات_غير_متاحة | 2
+aadadat_not_available: تعذّر التحميل ← NotFound: /لا/يوجد/اعداد.txt (system number 2: no file or directory by this name)
+aadadat_not_available | 2
 0
 ```
 
@@ -113,8 +113,15 @@ k = parse("س") iferr e:
 print(k)
 ```
 
-```الناتج
--1
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[semantic error E0138] line 7:25 - the variable 'i64' is not defined in this scope
+   7 |     return try parse(n, i64)
+     |                         ^~~
+  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.
 ```
 
 **خطأ لم يُعالَج** (منذ 0.11.0). رسالة `E0353` بالخطأ كله، ثم «نشأ في» بموضع أول `return` أرجعه (في كل الأوضاع)، ثم «ثم» لكل
@@ -145,10 +152,10 @@ x = half("8")
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0399] سطر 3:5 - 'نصف(...)' من النوع '!عدد64' (قد يفشل) ولا يُستعمل كأنه 'عدد64'
-   3 | س = نصف("8")
-     |     ^~~
-  تلميح: عالج الخطأ في موضعه:  جرّب نصف(...)  (يمرّر الخطأ إلى مستدعي الدالة)   أو   نصف(...) والا قيمة_بديلة   أو   نصف(...) والا خ:  ثم كتلة تعالج «خ»
+[semantic error E0399] line 3:5 - 'half(...)' is of type '!i64' (it may fail) and is not used as if it were 'i64'
+   3 | x = half("8")
+     |     ^~~~
+  hint: handle the error where it is: try half(...) (which passes the error to the function's caller), or half(...) iferr fallback, or half(...) iferr e: then a block that handles "e"
 ```
 
 
@@ -164,12 +171,9 @@ k = f() iferr e:
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0204] سطر 3:9 - كتلة 'والا' يُنتظر منها قيمة من النوع 'عدد64'
-   3 | ك = ف() والا خ:
-     |         ^~~~
-  تلميح: اجعل آخر سطر في كل مسار من الكتلة القيمة البديلة (أو ارجع أو توقف أو تجاوز). مثال:
-    ن = حلل(نص_ما, عدد64) والا خ:
-        اطبع("ليس عدداً")
-        0
+[semantic error E0204] line 3:9 - an 'iferr' block is expected to give a value of type 'i64'
+   3 | k = f() iferr e:
+     |         ^~~~~
+  hint: make the last line of every path in the block the fallback value (or return or stop or skip). For example:  n = parse(some_text, i64) iferr e: print("not a number") 0
 ```
 

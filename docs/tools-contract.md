@@ -96,7 +96,7 @@ meem --check --json ملف.م --overlay مسار=ملف_المحتوى   # مل�
 | `advisory` | منطقي | تحذير استشاري: يبقى تحذيراً مع `--strict` (القائمة أدناه) |
 | `unsafe` | نص، **يُذكر حين يوجد فقط** | معرّف خطأ المنطقة الخطرة (منذ 0.7.0): `unsafe-required` (عملية خارج `danger`)، `unsafe-disabled` (`--no-unsafe`)، `unsafe-managed` (قيمة مُدارة في ذاكرة خام). غيابه كـ`null` |
 | `phase` | `lexical` / `syntax` / `semantic` / `codegen` / `internal` | المرحلة، باسم ثابت |
-| `phase_label` | نص | اسم المرحلة بالعربية (للعرض) |
+| `phase_label` | نص | اسم المرحلة كما يُعرض (`lexical` و`syntax` و`semantic` و`codegen` و`warning` و`internal`) |
 | `message` | نص | الرسالة |
 | `line`، `column` | عدد | يبدآن من 1. `0` حين لا موضع |
 | `length` | عدد | طول الموضع بالحروف (نقاط ترميز) |
@@ -416,15 +416,15 @@ $ meem --version --json
 كل تشخيص في `--check --json` فيه `id` أولَ حقوله: نص `E` ثم أربعة أرقام، أو `null`.
 
 ```json
-{"version": 3, "ok": false, "file": "مثال.م", "path": "/مشروع/مثال.م",
+{"version": 3, "ok": false, "file": "example.meem", "path": "/project/example.meem",
  "summary": {"errors": 1, "warnings": 1},
  "diagnostics": [
-  {"id": "E0274", "file": null, "severity": "warning", "phase": "semantic", "phase_label": "دلالي",
-   "message": "هذا التعبير لا يؤدي أي عمل كجملة مستقلة", "line": 2, "column": 3, "length": 1,
-   "hint": "استخدم اطبع(...) لعرض القيمة، أو أسندها إلى متغير.", "notes": [], "related": [],
-   "path": "/مشروع/مثال.م", "source_line": "س + 1", "advisory": false},
-  {"id": "E0138", "file": null, "severity": "error", "phase": "semantic", "phase_label": "دلالي",
-   "message": "المتغير 'غير_معرف' غير معرف في هذا النطاق", "line": 3, "column": 6, "length": 8, ...}],
+  {"id": "E0274", "file": null, "severity": "warning", "phase": "semantic", "phase_label": "semantic",
+   "message": "this expression does no work as a statement of its own", "line": 2, "column": 3, "length": 1,
+   "hint": "use print(...) to show the value, or assign it to a variable.", "notes": [], "related": [],
+   "path": "/project/example.meem", "source_line": "x + 1", "advisory": false},
+  {"id": "E0138", "file": null, "severity": "error", "phase": "semantic", "phase_label": "semantic",
+   "message": "the variable 'not_defined' is not defined in this scope", "line": 3, "column": 7, "length": 11, ...}],
  "imports": [], "files": [...]}
 ```
 
@@ -432,7 +432,7 @@ $ meem --version --json
   `message_ids.py`). **للتعرّف على رسالة بعينها (لون، رابط إلى شرحها، تجاهل) اعتمد على `id` لا على `message`.**
 - **`null`** لثلاث حالات فقط: خطأ داخلي في المجمّع (`phase: "internal"`)، ورسالة `panic` يكتبها البرنامج نفسه (خطأ
   تشغيل، لا يظهر في `--check`)، ورسالة لم تُسجَّل (لا ينبغي أن تحدث: `tests/test_message_ids.py` يفشل حينها).
-- السجلّ اليوم 426 رسالة؛ والقائمة الكاملة بمعرّفاتها ونصوصها ومراحلها في فهرس الكتاب
+- السجلّ اليوم 538 معرّفاً (527 رسالة حيّة و11 محجوزة في `RETIRED`)؛ والقائمة الكاملة بمعرّفاتها ونصوصها ومراحلها في فهرس الكتاب
   (`docs/handbook/errors/catalog.md`، عمود «المعرّف»).
 - **الموقع:** فهرس الكتاب كان يشتق معرّفاً مؤقتاً من نص الرسالة (`M47EAAE`)؛ صار المعرّف الثابت (`E0274`). مراسي صفحة
   الفهرس المبنية على المعرّف المؤقت تتغير مرة واحدة الآن ثم تثبت.
@@ -442,12 +442,12 @@ $ meem --version --json
 السطر الأول من كل تشخيص على stderr يحمل المعرّف بعد اسم المرحلة:
 
 ```
-[خطأ دلالي E0138] سطر 3:6 - المتغير 'غير_معرف' غير معرف في هذا النطاق
-[تحذير دلالي E0274] سطر 2:3 - هذا التعبير لا يؤدي أي عمل كجملة مستقلة
-[خطأ تشغيل E0321] سطر 2:7 - الفهرس 5 خارج الحدود (الحجم 1)
-[خطأ تشغيل E0405] سطر 8:1 - تحرير مزدوج: أُنشئت الخانة في السطر 4 وحُرّرت في السطر 6
-[خطأ في الملف E0384] سطر 1 - الملف س.م ليس بترميز UTF-8 (بايت غير صالح 0xff عند الموضع 10)
-[خطأ تشغيل] سطر 1:1 - توقف                       ← خطا_قاتل("توقف") من البرنامج: بلا معرّف
+[semantic error E0138] line 3:7 - the variable 'not_defined' is not defined in this scope
+[semantic warning E0274] line 2:3 - this expression does no work as a statement of its own
+[runtime error E0321] line 2:7 - the index 5 is out of bounds (the size is 1)
+[runtime error E0405] line 8:1 - a double free: the slot was made on line 4 and freed on line 6
+[error in the file E0384] line 1 - the file x.meem is not UTF-8 (an invalid byte 0xff at position 10)
+[runtime error] line 1:1 - stopped                ← panic("stopped") من البرنامج: بلا معرّف
 ```
 
 أداة تحلل النص تقبل الوسم بالنمط:
@@ -626,8 +626,8 @@ $ meem --version --json
 | تحرير مزدوج | `free double:` | `free` على خانة حُرّرت من قبل، بأي اسم |
 | استعمال بعد التحرير | `use pointer after thryrh:` | قراءة أو كتابة عبر مؤشر حُرّرت خانته، بأي اسم |
 
-- بعد النقطتين دائماً `anshyt slot in line N whrrt in line M`؛ وفي برنامج متعدد الملفات
-  `anshyt slot in file:N whrrt in file:M`.
+- بعد النقطتين دائماً `anshyt slot in line N freed_it in line M`؛ وفي برنامج متعدد الملفات
+  `anshyt slot in file:N freed_it in file:M`.
 - السطر الأول يحمل موضع الخطأ نفسه (سطر:عمود، ومع اسم الملف في برنامج متعدد الملفات)، والثاني نص ذلك السطر.
 - بلا `--debug-mem`: `free(m)` ثم `free(m)` بالاسم نفسه خطأ تشغيل «تحرير مؤشر قيمته لاشيء (هل حُرّر من قبل؟)» لأن
   `free` يجعل وسيطه `nil`؛ أما عبر اسم آخر فالسلوك غير معرَّف (وهذا ما يكشفه الخيار).

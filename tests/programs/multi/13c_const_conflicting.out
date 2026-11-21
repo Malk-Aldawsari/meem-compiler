@@ -1,6 +1,6 @@
 --- stderr ---
 
-[semantic error E0100] 13c_const_conflicting.meem:5:7 - the name 'max' is defined in more than one imported file: 'consts1.meem' and'consts2.meem'
+[semantic error E0100] 13c_const_conflicting.meem:5:7 - the name 'max' is defined in more than one imported file: 'consts1.meem' and 'consts2.meem'
    5 | print(max)
      |       ^~~
   hint: write the name qualified to say which you mean: consts1.max or consts2.max

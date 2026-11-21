@@ -51,10 +51,10 @@ m = alloc_raw(i64, 2)
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0414] سطر 1:5 - 'احجز_خام' لا تُكتب إلا داخل منطقة 'خطر'
-   1 | م = احجز_خام(عدد64, 2)
-     |     ^~~~~~~~
-  تلميح: ضعها في كتلة  خطر:  أو في دالة معرَّفة بـ  خطر داله ...
+[semantic error E0414] line 1:5 - 'alloc_raw' is only written inside a 'danger' region
+   1 | m = alloc_raw(i64, 2)
+     |     ^~~~~~~~~
+  hint: put it in a  danger:  block, or in a function defined with  danger func ...
 ```
 
 
@@ -68,9 +68,9 @@ sh[0] = 256
 --- stdout ---
 --- stderr ---
 
-[خطأ دلالي E0457] سطر 2:8 - الحرفية 256 خارج مدى 'طبيعي8' (من 0 إلى 255)
-   2 | ش[0] = 256
-     |        ^
-  تلميح: اختر نوعاً أعرض، أو اكتب قيمة في المدى.
+[semantic error E0457] line 2:9 - the literal 256 is outside the range of 'u8' (0 to 255)
+   2 | sh[0] = 256
+     |         ^
+  hint: pick a wider type, or write a value inside the range.
 ```
 

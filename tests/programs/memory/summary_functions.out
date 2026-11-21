@@ -1,8 +1,9 @@
+21780 1000 محفوظ999
 --- stderr ---
-
-[semantic error E0130] summary_functions.meem:17:20 - the operation 'or' is not supported for the types 'bool' and 'bool'
-  17 |     mj += len(math.format_float(2.5, 2))
-     |                    ^~~~~~~~~~~~
-  note: in <stdlib>/math.meem, line 247: if places < 0 or places > 100:
-  hint: boolean values do not take part in arithmetic.
---- exit: 2 ---
+[memory] note: blocks not freed from default: 2002 (75490 bytes), returned to the system at exit
+  summary_functions.meem, line 18: 1000 blocks, 29890 bytes
+  summary_functions.meem, line 11 (called from line 18): one block, 24576 bytes
+  summary_functions.meem, line 17: 1000 blocks, 21000 bytes
+  summary_functions.meem, line 12: one block, 24 bytes
+  hint: a repeated allocation on one line (a loop, most likely) is returned with  closure free(...)  right after it is made, or with an arena for the stage
+--- exit: 0 ---

@@ -79,7 +79,7 @@ class StringValueTests(unittest.TestCase):
         self.assertEqual((plain[0], plain[2]), (0, ""))
         self.assertNotIn(INTERNAL, checked[2])
         self.assertEqual(checked[:2], plain[:2])
-        self.assertIn("حرفيّ|حرفيّ و121.5صوابح|رفي|ا-ب-ج|ا+ب+ج|سطر مُدخل|حرفيّ|ا+ب+ج|سطر مُدخل|ج", plain[1])
+        self.assertIn("حرفيّ|حرفيّ و121.5trueح|رفي|ا-ب-ج|ا+ب+ج|سطر مُدخل|حرفيّ|ا+ب+ج|سطر مُدخل|ج", plain[1])
         # ما لم يُحرَّر من النصوص معلومة وحدها: لا خانة ولا قيمة مُدارة باقية
         self.assertEqual(without_default_info(checked[2]), "")
         self.assertGreater(default_blocks(checked[2]), 0)
@@ -173,7 +173,7 @@ class NoReferenceCountingTests(unittest.TestCase):
         finally:
             os.environ.pop("MEEM_FORBID_RC") if saved is None else os.environ.__setitem__("MEEM_FORBID_RC", saved)
         self.assertEqual(code, 1, err)
-        self.assertIn("آلية العدّ المرجعي استُعملت", out + err)
+        self.assertIn("the reference-counting machinery was used", out + err)
 
 
 EXIT_LINE = re.compile(r"--- exit: (-?\d+) ---")
@@ -268,7 +268,7 @@ class ReferenceCountingTests(unittest.TestCase):
         program = 'q = [1]\nb = q\nfree(q)\nfree(b)\n'
         code, _, err, _ = run_source(program, "--debug-mem")
         self.assertEqual(code, 3, err)
-        self.assertIn("تحرير مزدوج: الحاوية حُرّرت من قبل", err)
+        self.assertIn("a double free: the container was already freed", err)
         code, _, err, _ = run_source('q = [1]\nfree(q)\nfree(q)\n')
         self.assertEqual(code, 3)
         self.assertIn("free box qymtha nil", err)

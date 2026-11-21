@@ -27,7 +27,7 @@ PIECES = ["(", ")", "[", "]", "{", "}", ":", ",", ".", "=", "==", "+", "-", "*",
 
 def corpus():
     sources = []
-    for path in sorted(glob.glob(os.path.join(ROOT, "tests", "programs", "**", "*.م"), recursive=True)):
+    for path in sorted(glob.glob(os.path.join(ROOT, "tests", "programs", "**", "*.meem"), recursive=True)):
         try:
             with open(path, encoding="utf-8") as f:
                 sources.append(f.read())
@@ -101,7 +101,7 @@ class ParserFuzzTests(unittest.TestCase):
                     break
         if failures:
             case, error, text = failures[0]
-            path = os.path.join(os.environ.get("TMPDIR", "/tmp"), f"meem-fuzz-parser-{case}.م")
+            path = os.path.join(os.environ.get("TMPDIR", "/tmp"), f"meem-fuzz-parser-{case}.meem")
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
             self.fail(f"{len(failures)} حالة انهارت؛ الأولى ({case}) mhfwza in {path}: {error}")
