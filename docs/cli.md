@@ -42,14 +42,18 @@ meem --version
 
 ```
 meem file.meem                 ترجمة الملف وتشغيله
-meem file.meem -- ا ب          ما بعد «--» وسائط للبرنامج (نظام.وسائط)
+meem file.meem -- a b          ما بعد «--» وسائط للبرنامج (os.args)
 meem --check file.meem         فحص دون تنفيذ
 meem --fix file.meem           نسخة بالصيغ الجديدة (file_fixed.meem) بجوار الأصل
 meem --version             رقم الإصدار:  meem 0.5.0
 meem --help                المساعدة كاملة
 ```
 
-خيارات التشغيل: `--strict`، `--debug-mem`، `--release`، `--wrap-overflow`، `--no-ffi`، `--emit-ir`، `--full-buffered`، `--debug`.
+خيارات التشغيل: `--strict`، `--debug-mem`، `--release`، `--fast`، `--no-ffi`، `--emit-ir`، `--full-buffered`، `--debug`.
+
+**الترحيل من 0.17 (الصيغة العربية):** `scripts/ar2en.py` تحوّل برنامجاً أو مجلداً كاملاً إلى الصيغة الإنجليزية
+(`--check` للتقرير وحده، و`--in-place` للتحويل في مكانه). التفاصيل في
+[handbook/migration/0.17-to-0.18.md](handbook/migration/0.17-to-0.18.md).
 
 **كاشف الذاكرة (0.10.0):** التشغيل المباشر يعمل به افتراضياً (استعمال الذاكرة بعد تحريرها والتحرير المزدوج أخطاء تشغيل
 برمز 3)، بلا تقرير عند النهاية؛ و`--debug-mem` يضيف التقرير، و`--release` يلغيه (أسرع وأخف). و`meem build` بلا كاشف
