@@ -63,9 +63,9 @@ stderr** (منذ 0.5.1) ورمز خروج 1. يأخذ نحو ثانية.
 ## الفحص: `meem --check --json`
 
 ```
-meem --check --json ملف.م
-meem --check --json --stdin ملف.م < المحتوى          # المحتوى من الإدخال؛ «ملف.م» يحدد الاسم ومجلد الاستيراد
-meem --check --json ملف.م --overlay مسار=ملف_المحتوى   # ملف مستورَد لم يُحفظ
+meem --check --json file.meem
+meem --check --json --stdin file.meem < المحتوى       # المحتوى من الإدخال؛ «file.meem» يحدد الاسم ومجلد الاستيراد
+meem --check --json file.meem --overlay path=content_file   # ملف مستورَد لم يُحفظ
 ```
 
 سطر JSON واحد على stdout. رمز الخروج 0 إن لم توجد أخطاء، و2 إن وُجدت.
@@ -74,8 +74,8 @@ meem --check --json ملف.م --overlay مسار=ملف_المحتوى   # مل�
 {
   "version": 3,
   "ok": false,
-  "file": "رئيسي.م",
-  "path": "/مشروع/رئيسي.م",
+  "file": "main.meem",
+  "path": "/project/main.meem",
   "summary": {"errors": 1, "warnings": 0},
   "diagnostics": [ { ... } ],
   "imports": [ { ... } ],
@@ -147,7 +147,7 @@ meem --check --json ملف.م --overlay مسار=ملف_المحتوى   # مل�
 ### المواضع المرتبطة `related`
 
 ```json
-"related": [{"kind": "origin", "file": "عامة.م", "path": "/مشروع/عامة.م", "line": 3, "column": 15}]
+"related": [{"kind": "origin", "file": "shared.meem", "path": "/project/shared.meem", "line": 3, "column": 15}]
 ```
 
 | `kind` | متى |
@@ -186,7 +186,7 @@ meem --check --json ملف.م --overlay مسار=ملف_المحتوى   # مل�
 - **الملف المفتوح نفسه**: `--stdin` مع اسمه. الاستيراد يُحل نسبةً لمسار الاسم.
 - **ملفات مستوردة غير محفوظة**: `--overlay path=file_almhtwa` لكل ملف (يتكرر؛ ويُقبل `--overlay=path=file`). حيث يحتاج
   المجمّع قراءة «مسار» يقرأ «ملف_المحتوى» بدله. «مسار» قد لا يكون موجوداً على القرص بعد (ملف جديد).
-  بهذا لا يحتاج المحرر نسخة ظل للمشروع: يكتب المحتوى غير المحفوظ في ملفات مؤقتة ويمرر أزواجها.
+  بهذا لا يحتاج المحرر نسخة ظل للproject: يكتب المحتوى غير المحفوظ في ملفات مؤقتة ويمرر أزواجها.
 - المسار يُطابَق بعد حلّه إلى مسار حقيقي. ملف التراكب يُقرأ UTF-8؛ تعذّر قراءته خطأ استعمال (رمز 1).
 
 `--overlay` يعمل مع التشغيل أيضاً، لا مع الفحص وحده.
@@ -289,21 +289,21 @@ meem --check --json ملف.م --overlay مسار=ملف_المحتوى   # مل�
 
 ## الوحدات المتاحة: `meem --list-modules [file.meem] --json`
 
-ما يجده `import name` من مجلد «ملف.م» (ويُعدّ هو الملف الرئيسي للمشروع)، أو من المجلد الحالي إن لم يُذكر ملف.
+ما يجده `import name` من مجلد «file.meem» (ويُعدّ هو الملف الرئيسي للproject)، أو من المجلد الحالي إن لم يُذكر ملف.
 
 ```json
-{"version": 1, "contract": 1, "directory": "/مشروع",
- "modules": [{"name": "رياضيات", "origin": "standard", "path": "/.../stdlib/رياضيات.م", "shadowed": false}]}
+{"version": 1, "contract": 1, "directory": "/project",
+ "modules": [{"name": "math", "origin": "standard", "path": "/.../stdlib/math.meem", "shadowed": false}]}
 ```
 
 - `origin`: `standard` (القياسية) · `local` (مجلد الملف) · `project` (`libraries/`) · `path` (`MEEM_PATH`)، بهذا الترتيب.
 - `shadowed`: الاسم نفسه ظهر في مستوى أسبق، فهذا الملف لا يصل إليه `import name`.
-- القائمة تضم كل ملف `.meem` في تلك المجلدات، ومنها برامج ليست مكتبات؛ المجمّع لا يميّزها قبل استيرادها.
+- القائمة تضم كل ملف `.meem` في تلك المجلدات، ومنها برامج ليست libraries؛ المجمّع لا يميّزها قبل استيرادها.
 
 ## وصف وحدة: `meem --list-module name|path --json`
 
 ```json
-{"version": 1, "module": "رياضيات", "file": "/.../رياضيات.م", "standard": true,
+{"version": 1, "module": "math", "file": "/.../math.meem", "standard": true,
  "functions": [{"name": "جذر", "usage": "جذر(س كسر)", "params": [{"name": "س", "type": "كسر"}],
                 "returns": "كسر", "summary": "...", "doc": ["...", "..."], "line": 12}],
  "structs":   [{"name": "...", "fields": [{"name": "...", "type": "...", "has_default": false}],
@@ -350,7 +350,7 @@ meem --check --json ملف.م --overlay مسار=ملف_المحتوى   # مل�
 | `build.static` | صواب: ملف ساكن بلا اعتماد. خطاء: يعتمد على مكتبة C للنظام وعلى `libraries` |
 | `build.linker` | مسار الرابط الذي استُعمل (المضمَّن في الحزمة، أو مجمّع C للنظام) |
 | `build.target` | `x86_64-linux-musl` أو `x86_64-linux-gnu`، أو `null` مع مجمّع C للنظام |
-| `build.libraries` | مكتبات C التي طلبتها تصريحات `extern` المستدعاة |
+| `build.libraries` | libraries C التي طلبتها تصريحات `extern` المستدعاة |
 | `build.optimized` | صواب إن بُني بمسار O2 (الافتراضي منذ 0.6.0)، وخطاء مع `-O0`. (في 0.5.2: صواب مع `-O`) |
 
 - `version` هنا نسخة خرج البناء (اليوم 1)، لا نسخة `--check --json`.
@@ -584,7 +584,7 @@ $ meem --version --json
 
 ```
 [ذاكرة] خانات لم تُحرَّر: 2 من 3 (24 بايت)
-  رئيسي.م، سطر 5: مؤشر[عدد] × 1
+  main.meem، سطر 5: مؤشر[عدد] × 1
   سطر 9: مؤشر[هيكل عقدة] × 1
 ```
 
@@ -597,7 +597,7 @@ $ meem --version --json
   [ذاكرة] معلومة: كتل لم تُحرَّر من الافتراضي: 3 (88 بايت)، تعود للنظام عند الخروج
     سطر 7: كتلتان، 25 بايت
   [ذاكرة] إنذار: كتل لم تُحرَّر من الكاشف المنشأ في السطر 2: 1 (8 بايت)
-    رئيسي.م، سطر 3: كتلة واحدة، 8 بايت
+    main.meem، سطر 3: كتلة واحدة، 8 بايت
   ```
 
   «معلومة» لما بقي من الافتراضي (القرار 5)، و«إنذار» لمخصص صريح (كاشف، أو النظام مع `--debug-mem`). تحت كلٍّ مواضع

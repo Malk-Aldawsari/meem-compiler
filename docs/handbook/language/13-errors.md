@@ -16,7 +16,7 @@
 | `err_closure sentence` | كـ`closure`، ولا تُنفَّذ إلا إن خرجت الدالة بخطأ؛ في مكدس واحد معها بعكس ترتيب الإعلان |
 | `errors:` ثم أسماء | أخطاء البرنامج، فوق المجموعة القياسية (`NotFound` `PermissionDenied` `AlreadyExists` `NotAFile` `NotADirectory` `NotText` `TooLarge` `InvalidFormat` `OutOfRange` `OutOfMemory` `SystemFailure`) |
 | `return error.name from e with values...` | خطأ بسياق (منذ 0.11.0): `from` تحفظ الخطأ السابق، و`with` رسالة من قيم مفردة كوسائط `print` |
-| `print(e)` و`str(e[, m])` | الخطأ كله (منذ 0.11.0): `name: alrsala (number system n: wsfh) ← alsbb ...`؛ وبلا سياق الاسم وحده |
+| `print(e)` و`str(e[, m])` | الخطأ كله (منذ 0.11.0): `name: the message (system number n: its description) ← the cause ...`؛ وبلا سياق الاسم وحده |
 | `error_name(e)`، `message(e[, m])`، `cause(e)`، `errno(e)` | الاسم وحده، ونسخة الرسالة، والخطأ السابق (`error?`)، و`errno` أو 0 |
 
 ```ميم

@@ -456,10 +456,10 @@ print(aqra_count("5") iferr -1, " ", aqra_count("س") iferr -1)
 **يسببه:**
 
 ```ميم
-func Signal(x i64) str:
+func sign_text(x i64) str:
     if x > 0:
         return "موجب"
-print(Signal(-1))
+print(sign_text(-1))
 ```
 
 ```خطأ
@@ -467,8 +467,8 @@ print(Signal(-1))
 --- stdout ---
 --- stderr ---
 
-[semantic error E0266] line 1:1 - the function 'Signal' may end without returning a value
-   1 | func Signal(x i64) str:
+[semantic error E0266] line 1:1 - the function 'sign_text' may end without returning a value
+   1 | func sign_text(x i64) str:
      | ^~~~~~
   hint: add 'return value' at the end of the function and on every path through the conditions.
 ```
@@ -477,11 +477,11 @@ print(Signal(-1))
 **يصلحه:**
 
 ```ميم
-func Signal(x i64) str:
+func sign_text(x i64) str:
     if x > 0:
         return "موجب"
     return "غير موجب"
-print(Signal(-1))
+print(sign_text(-1))
 ```
 
 ```الناتج
