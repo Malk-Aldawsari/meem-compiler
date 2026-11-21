@@ -200,7 +200,7 @@ English word; transliteration is there for other people's code.
 | `E0538` | `the character '…' is not supported in a name` | a new lexical message: rule 4 makes identifiers ASCII, so an Arabic letter in a name is an error with a hint, not an obscure syntax error. |
 | the `--fix` output file | `name_fixed.meem` | it was `الاسم_مصحح.م`. |
 | `tzamn` | kept | the one Arabic word, reserved for concurrency after 1.0 and not implemented yet, exactly as `تزامن` was in 0.17. |
-| the identifier table in `scripts/ar2en.py` | 753 words | the names a program gives its own variables are not in the specification. The tool gives the common ones a real English word (`اسم` → `name`, `س` → `x`) and transliterates the rest, so a converted program reads like English instead of like `asm`.
+| the identifier table in `scripts/ar2en.py` | 755 words | the names a program gives its own variables are not in the specification. The tool gives the common ones a real English word (`اسم` → `name`, `س` → `x`) and transliterates the rest, so a converted program reads like English instead of like `asm`.
 
 ## What stayed Arabic, and why
 
