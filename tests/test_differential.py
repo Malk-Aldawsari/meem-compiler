@@ -112,31 +112,34 @@ def run_compiler(source, *options):
 # بذور فيها تجاوز لحدود 64 بت: تُشغَّل أيضاً بوضع الالتفاف (--fast منذ 0.12.0)
 WRAP_SEEDS = (1, 15, 21, 35, 42, 49)
 
-MEM_REPORT = re.compile(r"\[ذاكرة\] (?:خانات لم تُحرَّر: (\d+) من (\d+)|كل الخانات حُرّرت \(عددها (\d+)\)|(لم تُنشأ أي خانة))")
-RC_INTERNAL = "error inner in idara memory"
-MEM_ERRORS = {"استعمال": "use pointer after thryrh", "مزدوج": "تحرير مزدوج",
-              "استعمال_حاوية": "استعمال القائمة أو القاموس بعد التحرير", "استعمال_نص": "استعمال النص بعد التحرير"}
+MEM_REPORT = re.compile(r"\[memory\] (?:slots not freed: (\d+) of (\d+)|every slot was freed \((\d+) of them\)|(no slot was made))")
+RC_INTERNAL = "[internal memory-management error]"
+MEM_ERRORS = {"use_after_free": "using a pointer after it was freed", "double_free": "a double free",
+              "use_box": "using the list or the map after it was freed",
+              "use_text": "using the str after it was freed"}
 
 # صنف خطأ التشغيل في المرجع (fuzz_gen.RuntimeErrorExit.kind) ← أول نص رسالته؛ المعرّفات المقبولة من السجل نفسه (0.8.0)
 RUNTIME_KINDS = {
-    "skip": "skip type", "باقي_صفر": "باقي القسمة على صفر",
-    "كسر_الى_عدد": "لا يمكن تحويل الكسر", "فك_لاشيء": "unpack pointer qymth nil", "حرر_لاشيء": "free pointer qymth nil",
-    "استعمال": "use pointer after thryrh", "مزدوج": "تحرير مزدوج", "لم_يعالج": "error not yaalj",
-    "استعمال_حاوية": "استعمال القائمة أو القاموس بعد التحرير", "استعمال_نص": "استعمال النص بعد التحرير",
+    "overflow": "the type '", "remainder_zero": "the remainder of a division by zero",
+    "float_to_int": "cannot convert the fraction", "deref_nil": "dereferencing a pointer whose value is nil",
+    "free_nil": "freeing a pointer whose value is nil",
+    "use_after_free": "using a pointer after it was freed", "double_free": "a double free",
+    "unhandled": "unhandled error", "use_box": "using the list or the map after it was freed",
+    "use_text": "using the str after it was freed",
 }
-RUNTIME_LABEL = re.compile(r"^\[خطأ تشغيل(?: (E[0-9]{4}))?\]", re.M)
+RUNTIME_LABEL = re.compile(r"^\[runtime error(?: (E[0-9]{4}))?\]", re.M)
 
 
 def runtime_id_mismatch(kind, err):
     """رمز 3 في المرجع والمجمّع: معرّف أول رسالة تشغيل في stderr من الصنف الذي يتوقعه المرجع؟ يرجع الوصف أو None."""
     if kind not in RUNTIME_KINDS:
-        return f"snf error runtime not known in almrja: {kind}"
-    allowed = {i for i, phase, text in MESSAGES if phase == "تشغيل" and text.startswith(RUNTIME_KINDS[kind])}
+        return f"a runtime error class the reference does not know: {kind}"
+    allowed = {i for i, phase, text in MESSAGES if phase == "runtime" and text.startswith(RUNTIME_KINDS[kind])}
     found = RUNTIME_LABEL.search(err)
     if found is None:
-        return "char 3 no line «[error runtime]»"
+        return "exit code 3 with no \"[runtime error]\" line"
     if found.group(1) not in allowed:
-        return f"defined message runtime {found.group(1)} والمرجع يتوقع «{RUNTIME_KINDS[kind]}» ({', '.join(sorted(allowed))})"
+        return f"runtime message id {found.group(1)} while the reference expects «{RUNTIME_KINDS[kind]}» ({', '.join(sorted(allowed))})"
     return None
 
 
@@ -155,9 +158,9 @@ def memory_mismatch(seed, mem_bug=None):
     if findings:
         return "اختلاف أنواع بين المحلل والمولّد (وضع الظل)"
     if RC_INTERNAL in err:
-        return "error in count almraja: " + next(line for line in err.splitlines() if RC_INTERNAL in line)
+        return "an error in the reference count: " + next(line for line in err.splitlines() if RC_INTERNAL in line)
     if (out, code) != (expected_out, expected_code):
-        return f"result aw char exit ykhalf almrja ({code} والمتوقع {expected_code})"
+        return f"the output or the exit code differs from the reference ({code}, expected {expected_code})"
     if code == 3:
         problem = runtime_id_mismatch(memory["runtime"], err)
         if problem:
@@ -219,7 +222,7 @@ class DifferentialTests(unittest.TestCase):
         قائمة أو قاموس أو نص بعد تحريره (منذ 0.10.0).
         """
         for seed in selected_seeds():
-            mem_bug = ("مزدوج", "قراءة", "كتابة", "list", "map", "str")[seed % 6]
+            mem_bug = ("double_free", "read_after_free", "write_after_free", "list", "map", "str")[seed % 6]
             with self.subTest(seed=seed, mem_bug=mem_bug):
                 problem = memory_mismatch(seed, mem_bug)
                 if problem == "skip":

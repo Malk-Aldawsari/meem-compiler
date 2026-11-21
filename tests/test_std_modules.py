@@ -153,9 +153,9 @@ class StdModuleTests(unittest.TestCase):
                    'print("قبل الإنهاء")\n'
                    'os.exit(len(ws))\n'
                    'print("لا يُطبع")\n')
-        self.assertEqual(self.both(program), (0, "0 []\nقيمة صواب\nقبل الإنهاء\n", ""))
+        self.assertEqual(self.both(program), (0, "0 []\nقيمة true\nقبل الإنهاء\n", ""))
         self.assertEqual(self.both(program, args=["اول", "ثانٍ بفراغ", "--خيار", ""]),
-                         (4, "4 [اول, ثانٍ بفراغ, --خيار, ]\nقيمة صواب\nقبل الإنهاء\n", ""))
+                         (4, "4 [اول, ثانٍ بفراغ, --خيار, ]\nقيمة true\nقبل الإنهاء\n", ""))
 
     def test_exit_code_out_of_range_is_a_runtime_error(self):
         code, out, err = self.both('import os\nos.exit(256)\n')
@@ -233,26 +233,26 @@ class StdModuleTests(unittest.TestCase):
         for call, error in cases:
             with self.subTest(call=call):
                 code, out, err = self.both(f'import fs\nprint("قبل")\n{call} iferr e:\n    print("خطأ ", error_name(e))\nprint("بعد")\n')
-                self.assertEqual((code, out, err), (0, f"before\nerror {error}\nبعد\n", ""))
+                self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
                 # بـ --release: الملف المبني بلا كاشف، ومسار الخطأ («ثم») في وضع التطوير وحده (0.11.0)
                 code, out, err = self.both(f'import fs\nprint("قبل")\ntry {call}\nprint("بعد")\n', "--release")
                 self.assertEqual((code, out), (3, "قبل\n"))
-                self.assertIn(f"error not yaalj: {error}", err)
+                self.assertIn(f"unhandled error: {error}", err)
 
     def test_reading_rejects_bytes_that_are_not_text(self):
         """بايتات ليست UTF-8 أو بايت صفري: خطأ.ليس_نصا، لا نص مقطوع ولا معطوب. والصالح يُقرأ كاملاً."""
         cases = {
             "صالح.txt": ("عربي ✓ 😀 a\n".encode("utf-8"), None),
             "فارغ.txt": (b"", None),
-            "صفري.bin": ("قبل".encode("utf-8") + b"\x00" + "بعد".encode("utf-8"), "in file byte sfry"),
-            "لاتيني.txt": ("مرحبا".encode("cp1256"), "الملف ليس بترميز UTF-8"),
-            "تتمة_ناقصة.txt": (b"ab\xd8", "الملف ليس بترميز UTF-8"),
-            "تتمة_بلا_بداية.txt": (b"a\x80b", "الملف ليس بترميز UTF-8"),
-            "اطول_من_اللازم.txt": (b"\xc0\xaf", "الملف ليس بترميز UTF-8"),
-            "اطول3.txt": (b"\xe0\x80\xaf", "الملف ليس بترميز UTF-8"),
-            "بديل.txt": (b"\xed\xa0\x80", "الملف ليس بترميز UTF-8"),
-            "فوق_المدى.txt": (b"\xf4\x90\x80\x80", "الملف ليس بترميز UTF-8"),
-            "بايت_ff.txt": (b"ok\xff", "الملف ليس بترميز UTF-8"),
+            "صفري.bin": ("قبل".encode("utf-8") + b"\x00" + "بعد".encode("utf-8"), "a zero byte in the file"),
+            "لاتيني.txt": ("مرحبا".encode("cp1256"), "the file is not UTF-8"),
+            "تتمة_ناقصة.txt": (b"ab\xd8", "the file is not UTF-8"),
+            "تتمة_بلا_بداية.txt": (b"a\x80b", "the file is not UTF-8"),
+            "اطول_من_اللازم.txt": (b"\xc0\xaf", "the file is not UTF-8"),
+            "اطول3.txt": (b"\xe0\x80\xaf", "the file is not UTF-8"),
+            "بديل.txt": (b"\xed\xa0\x80", "the file is not UTF-8"),
+            "فوق_المدى.txt": (b"\xf4\x90\x80\x80", "the file is not UTF-8"),
+            "بايت_ff.txt": (b"ok\xff", "the file is not UTF-8"),
         }
         for name, (content, message) in cases.items():
             with self.subTest(file=name):
@@ -264,7 +264,7 @@ class StdModuleTests(unittest.TestCase):
                     self.assertEqual((code, out, err), (0, f"{len(content.decode('utf-8'))}\n", ""))
                 else:
                     # بايتات ليست UTF-8 أو بايت صفري: خطأ.ليس_نصا (كان خطأ تشغيل برسالة تميّز الحالتين)
-                    self.assertEqual((code, out, err), (0, 'error NotText\n0\n', ""))
+                    self.assertEqual((code, out, err), (0, 'خطأ NotText\n0\n', ""))
 
     # ------------------------------------------------------------ عشوائي
     def test_random_is_xoshiro256_star_star_seeded_by_splitmix64(self):
@@ -378,7 +378,7 @@ class StdModuleTests(unittest.TestCase):
         for call, error in cases:
             with self.subTest(call=call):
                 code, out, err = self.both(f'import fs\nprint("قبل")\n{call} iferr e:\n    print("خطأ ", error_name(e))\nprint("بعد")\n')
-                self.assertEqual((code, out, err), (0, f"before\nerror {error}\nبعد\n", ""))
+                self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
 
     def test_date_is_the_local_calendar_time(self):
         """التاريخ() بتوقيت TZ: يطابق ما يحسبه بايثون للحظة نفسها (بفرق ثانية على الأكثر)."""

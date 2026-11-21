@@ -85,7 +85,7 @@ class CliTests(unittest.TestCase):
     def test_self_test_reports_one_line(self):
         code, out, err = self.meem("--self-test")
         self.assertEqual((code, err), (0, ""))
-        self.assertRegex(out, r"^meem \d+\.\d+\.\d+(\+[0-9a-f]{7}(\.dirty)?)?: الفحص الذاتي نجح \(4 فحوص في [\d.]+ ث\)\n$")
+        self.assertRegex(out, r"^meem \d+\.\d+\.\d+(\+[0-9a-f]{7}(\.dirty)?)?: the self-check passed \(4 checks in [\d.]+ s\)\n$")
 
     def test_self_test_names_the_failing_step(self):
         """تثبيت معطوب (يُحاكى بأمر يفشل دائماً بدل المجمّع): رمز الخروج 1 والرسالة تسمّي الخطوة والسبب."""
@@ -259,7 +259,7 @@ class CliTests(unittest.TestCase):
             self.assertEqual(result, direct)
         code, _, err = self.meem(source, "-O0")             # -O0 خيار بناء
         self.assertEqual(code, 1)
-        self.assertIn("taty with build", err)
+        self.assertIn("come with build", err)
 
     # ------------------------------------------------------------ الترميز
     BAD_SOURCE = 'x = "'.encode("utf-8") + "مرحبا".encode("cp1256") + '"\nprint(x)\n'.encode("utf-8")
@@ -421,7 +421,7 @@ class CliTests(unittest.TestCase):
             self.assertIsInstance(info[key], int)
         code, out, _ = self.meem("--help")
         self.assertEqual(code, 0)
-        for text in ("--check", "--version", "رموز الخروج", "MEEM_PATH"):
+        for text in ("--check", "--version", "Exit codes", "MEEM_PATH"):
             self.assertIn(text, out)
         self.assertEqual(self.meem("-h")[1], out)
 

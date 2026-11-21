@@ -47,7 +47,7 @@ class StressTests(unittest.TestCase):
         code, out, err, _ = self.run_source('func no_end(n i64) i64:\n    return no_end(n + 1) + 1\n'
                                             'print(no_end(0))\n')
         self.assertEqual((code, out), (3, ""))
-        self.assertIn("skip depth recursion", err)
+        self.assertIn("the recursion depth was exceeded", err)
 
     def test_deep_but_finite_recursion_completes(self):
         depth = 100000 * SCALE
