@@ -673,7 +673,8 @@ def generated():
              "tools/options.md": options_page(), "language/01-lexicon.md": lexicon_page()}
     for name in sorted(os.listdir(os.path.join(ROOT, "stdlib"))):
         if name.endswith(".meem"):
-            pages[f"stdlib/{name[:-2]}.md"] = module_page(name[:-2])
+            stem = name[:-len(".meem")]
+            pages[f"stdlib/{stem}.md"] = module_page(stem)
     return pages
 
 
