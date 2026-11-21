@@ -105,11 +105,11 @@ class ContractTests(unittest.TestCase):
 
     def test_each_status_the_page_displays(self):
         cases = {
-            "انتهى": ('اطبع("مرحبا")\n', "ran", 0),
-            "خطأ ترجمة": ("اطبع(\n", "ran", 2),
-            "خطأ تشغيل": ("س = 0\nاطبع(1 / س)\n", "ran", 3),
-            "تجاوز الزمن": ("طالما صواب:\n    س = 1\n", "timeout", None),
-            "الخرج مقطوع": ('لكل ع في مدى(0, 1000000):\n    اطبع("خرج كثير ", ع)\n', "output_limit", None),
+            "انتهى": ('print("مرحبا")\n', "ran", 0),
+            "خطأ ترجمة": ('print(\n', "ran", 2),
+            "خطأ تشغيل": ('x = 0\nprint(1 / x)\n', "ran", 3),
+            "تجاوز الزمن": ('while true:\n    x = 1\n', "timeout", None),
+            "الخرج مقطوع": ('for z in range(0, 1000000):\n    print("خرج كثير ", z)\n', "output_limit", None),
         }
         for name, (code, status, exit_code) in cases.items():
             with self.subTest(case=name):
@@ -127,7 +127,7 @@ class ContractTests(unittest.TestCase):
         self.assertTrue(body["reason"])
 
     def test_stderr_carries_the_debug_mem_report_and_text_is_unicode(self):
-        body = self.run_code('ن = "مرحبا " + نص(1)\nاطبع(ن)\n')
+        body = self.run_code('n = "مرحبا " + str(1)\nprint(n)\n')
         self.assertEqual(body["stdout"], "مرحبا 1\n")
         self.assertIn("[ذاكرة]", body["stderr"])
 

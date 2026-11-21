@@ -20,7 +20,7 @@
   MEEM_PG_IMAGE     صورة الملعب (الافتراضي localhost/meem-playground:latest)
   MEEM_PG_WORKDIR   مجلد الملفات المؤقتة لكل تشغيل على المضيف (الافتراضي مجلد النظام المؤقت)
 
-الاستعمال اليدوي:  python3 -m my_compiler.playground.sandbox برنامج.م
+الاستعمال اليدوي:  python3 -m my_compiler.playground.sandbox program.meem
 """
 
 import json
@@ -93,7 +93,7 @@ def container_argv(cfg, source_dir, name, image=None, command=None):
         "--ulimit", f"fsize={LIMITS['file_bytes']}:{LIMITS['file_bytes']}",
         "--ulimit", "core=0:0",
         "-v", f"{source_dir}:/src:ro",
-        image or cfg["image"], *(command or ["/src/برنامج.م", *FLAGS]),
+        image or cfg["image"], *(command or ["/src/program.meem", *FLAGS]),
     ]
     return argv
 
@@ -160,7 +160,7 @@ def run(source, stdin=""):
         return Result("rejected", reason="البرنامج أكبر من 64 ك.ب")
     with tempfile.TemporaryDirectory(prefix="meem-pg-", dir=cfg["workdir"]) as tmp:
         os.chmod(tmp, 0o755)
-        path = os.path.join(tmp, "برنامج.م")
+        path = os.path.join(tmp, "program.meem")
         with open(path, "wb") as f:
             f.write(source_bytes)
         os.chmod(path, 0o644)

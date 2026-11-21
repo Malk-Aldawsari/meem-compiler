@@ -23,11 +23,11 @@ import time
 
 from . import sandbox, server
 
-SMALL = 'اطبع("مرحبا بالعالم", " ", 6 * 7)\n'
+SMALL = 'print("مرحبا بالعالم", " ", 6 * 7)\n'
 # عدّ الأعداد الأولية بالقسمة حتى مليون: نحو ثانيتين من المعالج، تحت حد الخمس
-HEAVY = ("عد = 0\nلكل ن في مدى(2, 1000000):\n    اولي = صواب\n    ق = 2\n    طالما ق * ق <= ن:\n"
-         "        اذا ن % ق == 0:\n            اولي = خطاء\n            توقف\n        ق += 1\n    اذا اولي:\n"
-         "        عد += 1\nاطبع(عد)\n")
+HEAVY = ('ad = 0\nfor n in range(2, 1000000):\n    awly = true\n    q = 2\n    while q * q <= n:\n'
+         '        if n % q == 0:\n            awly = false\n            stop\n        q += 1\n    if awly:\n'
+         '        ad += 1\nprint(ad)\n')
 
 
 def percentile(values, p):
@@ -84,7 +84,7 @@ def throughput(port, code, clients, total):
 def peak_rss_mb(code, meem):
     """ذروة RSS لعملية المجمّع (الحزمة نفسها التي في الصورة) وهي تشغّل البرنامج، بالميغابايت."""
     with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "برنامج.م")
+        path = os.path.join(tmp, "program.meem")
         with open(path, "w", encoding="utf-8") as f:
             f.write(code)
         before = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss

@@ -84,38 +84,38 @@ class AbuseTests(unittest.TestCase):
     # ------------------------------------------------------------ عبر الخدمة: برامج ميم
     def test_infinite_loop_is_stopped_within_the_time_limit(self):
         start = time.monotonic()
-        body = self.run_code("س = 0\nطالما صواب:\n    س += 1\n")
+        body = self.run_code('x = 0\nwhile true:\n    x += 1\n')
         self.assertEqual((body["status"], body["exit_code"]), ("timeout", None))
         self.assertLess(time.monotonic() - start, sandbox.LIMITS["wall_seconds"] + 3)
 
     def test_huge_output_is_cut_at_64k_and_the_program_killed(self):
-        body = self.run_code('لكل ع في مدى(0, 10000000):\n    اطبع("سطر طويل للتجربة ", ع)\n')
+        body = self.run_code('for z in range(0, 10000000):\n    print("سطر طويل للتجربة ", z)\n')
         self.assertEqual((body["status"], body["truncated"]), ("output_limit", True))
         self.assertLessEqual(len(body["stdout"].encode("utf-8")), 64 * 1024)
 
     def test_one_very_long_line_is_cut_too(self):
-        body = self.run_code('ن = "ميم"\nلكل ع في مدى(0, 22):\n    ن = ن + ن\nاطبع(ن)\n')
+        body = self.run_code('n = "ميم"\nfor z in range(0, 22):\n    n = n + n\nprint(n)\n')
         self.assertEqual((body["status"], body["truncated"]), ("output_limit", True))
         self.assertNotIn("\n", body["stdout"][:-1])
 
     def test_unbounded_memory_is_killed(self):
-        body = self.run_code('ق قائمة[نص] = []\nطالما صواب:\n    اضف(ق, "مممممممممممممممممممممممم" + نص(طول(ق)))\n')
+        body = self.run_code('q list[str] = []\nwhile true:\n    append(q, "مممممممممممممممممممممممم" + str(len(q)))\n')
         self.assertEqual(body["status"], "timeout")
 
     def test_deep_recursion_is_a_runtime_error_not_a_kill(self):
-        body = self.run_code("داله ف(ن عدد) عدد:\n    ارجع ف(ن + 1) + 1\nاطبع(ف(0))\n")
+        body = self.run_code('func f(n count) count:\n    return f(n + 1) + 1\nprint(f(0))\n')
         self.assertEqual((body["status"], body["exit_code"]), ("ran", 3))
         self.assertIn("تجاوز عمق العودية", body["stderr"])
 
     def test_files_system_and_network_are_rejected_at_compile_time(self):
         cases = {
-            "ملفات": 'استورد ملفات\nاطبع(ملفات.اقرأ_ملف("/etc/passwd") والا "")\n',
-            "نظام": 'استورد نظام\nاطبع(نظام.بيئة("HOME"))\n',
-            "خارجي": 'خارجي داله مقبس(ن عدد32, ن2 عدد32, ن3 عدد32) عدد32 باسم "socket"\nاطبع(مقبس(2, 1, 0))\n',
-            "خطر": "خطر:\n    م = احجز_خام(عدد, 1)\n",
-            "مسار": 'استورد "../../etc/passwd"\n',
-            "مسار_مطلق": 'استورد "/proc/self/environ"\n',
-            "رابط_ذاتي": 'استورد "/src/برنامج"\n',
+            "fs": 'import fs\nprint(fs.read_file("/etc/passwd") iferr "")\n',
+            "os": 'import os\nprint(os.env("HOME"))\n',
+            "extern": 'extern func mqbs(n i32, n2 i32, n3 i32) i32 as "socket"\nprint(mqbs(2, 1, 0))\n',
+            "danger": 'danger:\n    m = alloc_raw(count, 1)\n',
+            "مسار": 'import "../../etc/passwd"\n',
+            "مسار_مطلق": 'import "/proc/self/environ"\n',
+            "رابط_ذاتي": 'import "/src/برنامج"\n',
         }
         for name, code in cases.items():
             with self.subTest(case=name):
@@ -128,14 +128,14 @@ class AbuseTests(unittest.TestCase):
         self.assertEqual((status, body["error"]), (400, "bad_encoding"))
         status, body, _ = self.post(None, raw=b"x" * (200 * 1024))
         self.assertEqual((status, body["error"]), (413, "too_large"))
-        status, body, _ = self.post({"code": "اطبع(1)", "stdin": "x"})
+        status, body, _ = self.post({"code": "print(1)", "stdin": "x"})
         self.assertEqual((status, body["error"]), (400, "bad_field"))
         status, body, _ = self.post(None, raw=b"not json")
         self.assertEqual((status, body["error"]), (400, "bad_json"))
-        status, body, resp = self.post({"code": "اطبع(1)"}, {"Origin": "https://evil.example"})
+        status, body, resp = self.post({"code": "print(1)"}, {"Origin": "https://evil.example"})
         self.assertEqual((status, body["error"], resp.getheader("Access-Control-Allow-Origin")),
                          (403, "forbidden_origin", None))
-        big = "اطبع(1)\n" + "#" * (65 * 1024)
+        big = 'print(1)\n' + "#" * (65 * 1024)
         status, body, _ = self.post({"code": big})
         self.assertEqual((status, body["status"]), (200, "rejected"))
 
@@ -145,7 +145,7 @@ class AbuseTests(unittest.TestCase):
 
         def one():
             try:
-                status, body, resp = self.post({"code": 'اطبع("مرحبا")\n'})
+                status, body, resp = self.post({"code": 'print("مرحبا")\n'})
                 with lock:
                     results.append((status, body.get("status") or body.get("error"), resp.getheader("Retry-After")))
             except OSError as e:
@@ -176,7 +176,7 @@ class AbuseTests(unittest.TestCase):
         try:
             def post(ip):
                 conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
-                conn.request("POST", "/run", json.dumps({"code": "اطبع(1)"}),
+                conn.request("POST", "/run", json.dumps({"code": "print(1)"}),
                              {"Content-Type": "application/json", "X-Real-IP": ip})
                 resp = conn.getresponse()
                 resp.read()
@@ -202,11 +202,11 @@ class AbuseTests(unittest.TestCase):
             return len(os.listdir("/proc/self/fd"))
 
         for _ in range(20):
-            self.run_code('اطبع("تسخين")\n')
+            self.run_code('print("تسخين")\n')
         rss0, fd0, threads0 = rss_kb(), fds(), threading.active_count()
         dirs0 = set(leftover_workdirs())
         for i in range(500):
-            body = self.run_code(f'اطبع("تشغيل {i}")\n' if i % 50 else "طالما صواب:\n    س = 1\n")
+            body = self.run_code(f'print("runtime {i}")\n' if i % 50 else 'while true:\n    x = 1\n')
             self.assertIn(body["status"], ("ran", "timeout"))
         self.assertEqual(leftover_containers(), [])
         self.assertEqual(set(leftover_workdirs()) - dirs0, set())
