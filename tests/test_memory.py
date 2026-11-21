@@ -131,7 +131,7 @@ class ManagedValueDetectorTests(unittest.TestCase):
         code, out, err, _ = run_source(self.PROGRAM, report=True)
         self.assertEqual((code, out), (0, "211\n"))
         self.assertTrue(err.startswith("[memory] slots not freed: 1 of 1 (16 bytes)\n"
-                                       "  line 4: pointer[struct Box] × 1\n"), err)
+                                       "  line 4: pointer[struct box] × 1\n"), err)
         # القائمتان والقاموس: رأس وبيانات لكل قائمة، ورأس ومفاتيح وقيم للقاموس، بسطر إنشائها
         self.assertEqual(default_blocks(err), 7, err)
         self.assertIn("  line 5: ", err)
@@ -271,7 +271,7 @@ class ReferenceCountingTests(unittest.TestCase):
         self.assertIn("a double free: the container was already freed", err)
         code, _, err, _ = run_source('q = [1]\nfree(q)\nfree(q)\n')
         self.assertEqual(code, 3)
-        self.assertIn("free box qymtha nil", err)
+        self.assertIn("freeing a container whose value is nil", err)
 
     # ------------------------------------------------------------ الإلحاق في المكان (بلا عدّ، 0.7.0)
 
@@ -313,7 +313,7 @@ class ReferenceCountingTests(unittest.TestCase):
         'extern func env(name str) str? as "getenv"\n'
         'x = "MEEM_INTERIOR_TEST=" + "قيمة" + str(1)\n'
         'x = x + "!"\n'                       # مخزن بسعة فائضة: الإلحاق التالي يصلح في مكانه لولا التجميد
-        'ضع_في_البيئة(س)\n'               # putenv تحتفظ بالمؤشر نفسه: البيئة تشير إلى بايتات س
+        'da_fy_albyya(x)\n'               # putenv تحتفظ بالمؤشر نفسه: البيئة تشير إلى بايتات س
         'x = x + "+ملحق"\n'
         'print(env("MEEM_INTERIOR_TEST"), " | ", x)\n'
     )
@@ -357,7 +357,7 @@ class ReferenceCountingTests(unittest.TestCase):
             'func yghyr() str:\n    global shared_name_n\n    shared_name_n = "تغيّر"\n    return "+ذيل"\n'
             'func local(x str) str:\n    x += "!"\n    n = x\n    n += n\n    return n\n'
             'n = "ا" + str(1)\nb = n\nn += "ب"\nn += n\n'                # حامل آخر، ثم المتغير في ذيله
-            'عام_ن += يغيّر()\n'                                         # الذيل يسند إلى المتغير نفسه
+            'shared_name_n += yghyr()\n'                                 # الذيل يسند إلى المتغير نفسه
             'q = ["x" + str(1), "y"]\nq[0] += "1"\n'
             'd = {"م": "قيمة" + str(2)}\nd["م"] += "!"\n'
             'bt = card("اسم" + str(3))\nbt.name += "-" + q[0]\n'
@@ -367,7 +367,7 @@ class ReferenceCountingTests(unittest.TestCase):
         )
         code, out, err, _ = run_source(program, report=True)
         self.assertEqual((code, out), (0, "ا1 ا1با1ب ع0+ذيل [x11, y] {م: قيمة2!} اسم3-x11 خانة4+ ا1!ا1!\n"), err)
-        self.assertEqual(without_default_info(err), "[ذاكرة] كل الخانات حُرّرت (عددها 1).\n")
+        self.assertEqual(without_default_info(err), "[memory] every slot was freed (1 of them).\n")
 
     def test_container_buffer_freed_twice_is_caught_in_debug_mode(self):
         # خطأ مزروع: إعادة الحاوية تعيد بياناتها مرتين

@@ -658,18 +658,15 @@ class AllocatorRuntime:
         self._print_blocks(b, fn, count, ", %lld bytes\n", [size])
 
     def _print_blocks(self, b, fn, count, tail, tail_args):
-        """«ن كتلة» بصيغة العدد العربية (كتلة واحدة، كتلتان، 3–10 كتل، 11 فما فوق كتلة) ثم ذيل printf بوسائطه."""
+        """«N block(s)» ثم ذيل printf بوسائطه: الإنجليزية مفرد وجمع لا صيغاً أربعاً."""
         cg = self.cg
         text = lambda t: cg.string_pool.get_global_string_ptr(b, t)
-        one, two, few, many, end = (fn.append_basic_block(x) for x in ("one", "two", "few", "many", "count_end"))
+        one, many, end = (fn.append_basic_block(x) for x in ("one", "many", "count_end"))
         switch = b.switch(count, many)
         switch.add_case(I64(1), one)
-        switch.add_case(I64(2), two)
-        for n in range(3, 11):
-            switch.add_case(I64(n), few)
-        for block, form in ((one, "one block"), (two, "two blocks"), (few, "%lld blocks"), (many, "%lld blocks")):
+        for block, form in ((one, "%lld block"), (many, "%lld blocks")):
             b.position_at_end(block)
-            args = [text(form + tail)] + ([count] if "%" in form else []) + list(tail_args)
+            args = [text(form + tail), count] + list(tail_args)
             cg.target.error_printf(cg, b, args)
             b.branch(end)
         b.position_at_end(end)

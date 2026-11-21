@@ -168,8 +168,8 @@ def memory_mismatch(seed, mem_bug=None):
     if code == 0:
         # لا عدّ منذ 0.7.0: ما لم يُحرَّر من الافتراضي معلومة. والساحة العامة تُعاد بخاتمتها، فلا إنذار من مخصص
         # صريح (كتلها لم تبقَ عند أصلها) في أي بذرة
-        if "[ذاكرة] إنذار" in err:
-            return "indhar from allocator sryh: " + next(line for line in err.splitlines() if "[ذاكرة] إنذار" in line)
+        if "[memory] alert" in err:
+            return "an alert from an explicit allocator: " + next(line for line in err.splitlines() if "[memory] alert" in line)
         m = MEM_REPORT.search(err)
         if m is None:
             live, total = 0, 0          # برنامج لم يحجز أي خانة: لا تقرير

@@ -111,8 +111,8 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 2)
         found = sorted((d["file"], d["line"], d["message"]) for d in report["diagnostics"])
         self.assertEqual(found, [
-            (os.path.join("sub", "access.meem"), 1, "the module 'fs' is refused by the --no-system option"),
             ("playground.meem", 3, "the module 'os' is refused by the --no-system option"),
+            (os.path.join("sub", "access.meem"), 1, "the module 'fs' is refused by the --no-system option"),
         ])
         code, out, err = self.meem(main, "--no-system")
         self.assertEqual((code, out), (2, ""))

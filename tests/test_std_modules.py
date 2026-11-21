@@ -478,11 +478,11 @@ class StdModuleTests(unittest.TestCase):
                 for param in fn["params"]:
                     t = param["type"]
                     args.append(self.VALUES.get(t) or (f"[{self.VALUES[t[6:-1]]}]" if t.startswith("list[") else None))
-                    self.assertIsNotNone(args[-1], f"{module}.{fn['name']}: kind no value in alakhtbar {t}")
+                    self.assertIsNotNone(args[-1], f"{module}.{fn['name']}: a type with no value in the test: {t}")
                 call = f"{module}.{fn['name']}({', '.join(args)})"
                 if fn["returns"].startswith("!"):
                     call = "try " + call
-                lines.append(call if fn["returns"] in ("void", "!void") else f"ق{calls} = {call}")
+                lines.append(call if fn["returns"] in ("void", "!void") else f"q{calls} = {call}")
                 calls += 1
         self.assertGreater(calls, 40)
         path = self.write("\n".join(lines) + "\n")
