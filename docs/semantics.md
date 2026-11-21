@@ -120,13 +120,13 @@ print(z, " ", last)
   (`q[f()] += c()`) يُحدَّد الموضع وتُقرأ قيمته أولاً ثم يُقيَّم الطرف الأيمن.
 
 ```ميم
-func athr(name str, value i64) i64:
+func trace(name str, value i64) i64:
     print("تقييم ", name)
     return value
-func thlatha(a i64, b i64, c i64) i64:
+func three_of(a i64, b i64, c i64) i64:
     return a + b + c
-print(thlatha(athr("ا", 1), athr("ب", 2), athr("ج", 3)))
-print(athr("يسار", 1) + athr("يمين", 2) * athr("ضرب", 3))
+print(three_of(trace("ا", 1), trace("ب", 2), trace("ج", 3)))
+print(trace("يسار", 1) + trace("يمين", 2) * trace("ضرب", 3))
 ```
 
 ```الناتج
