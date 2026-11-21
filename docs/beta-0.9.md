@@ -46,12 +46,12 @@ Issues (https://github.com/mim-programing-lang/meem-feedback). والتواصل 
 أصغر برنامج يُظهر الخطأ (والملفات التي يقرؤها إن وُجدت):
 
 ```ميم
-اطبع("...")
+print("...")
 ```
 
 ### الأمر
 ```sh
-meem برنامج.م
+meem myprogram.meem
 ```
 
 ### ما حدث
