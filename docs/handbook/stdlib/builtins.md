@@ -1097,8 +1097,7 @@ print("لا تسريب")
 
 **الصيغة:** `trim(text)`
 
-the text without the spaces at its start and end (space, 	, 
-, , , ), as a view over its own bytes with no allocation (like sub)
+the text without the spaces at its start and end (space, \t, \n, \r, \v, \f), as a view over its own bytes with no allocation (like sub)
 
 ```ميم
 print("[", trim("  نص  \n"), "]")
