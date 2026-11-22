@@ -186,11 +186,13 @@ Keywords, types, constants and builtins are **not** repeated here: they are in
 
 ## Identifiers inside a program
 
-Identifiers are ASCII in 0.18 (rule 4). `scripts/ar2en.py` transliterates an Arabic
-identifier letter by letter (`مجموع` -> `total`), which is correct but rarely pretty: the
-tool reports every identifier it transliterated so a human can rename it. Every identifier
-in this repository's own tests, examples and standard library was renamed by hand to a real
-English word; transliteration is there for other people's code.
+Identifiers are ASCII in 0.18 (rule 4), and they are the program's own names, so the
+specification leaves them to whoever writes the program. `scripts/ar2en.py` gives a name a
+real English word when it knows it (755 words: `مجموع` -> `total`, `س` -> `x`) and
+transliterates it otherwise (`اجزاء` -> `ajzaa`), reporting every name it transliterated so a
+human can rename it. The standard library and the examples were renamed by hand, word by
+word; the 409 test programs were converted by the tool, so a few of their variables keep a
+transliterated name where the table did not know the word.
 
 ## Added in the conversion (0.18.0)
 

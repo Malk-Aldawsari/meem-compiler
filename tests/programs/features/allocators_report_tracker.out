@@ -3,7 +3,7 @@
 النهاية
 --- stderr ---
 [memory] alert: blocks not freed from the tracker made on line 2: 1 (8 bytes)
-  line 3: one block, 8 bytes
+  line 3: 1 block, 8 bytes
 [memory] alert: blocks not freed from the tracker made on line 10: 12 (96 bytes)
   line 12: 12 blocks, 96 bytes
 --- exit: 0 ---

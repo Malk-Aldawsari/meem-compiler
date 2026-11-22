@@ -1,5 +1,5 @@
 مرحبا 42 1.5 true|سلام|[ا, ب, ج]|ا-ب-ج|ا+ب+ج|ABC|7|بالعالم|ثابت مطوي|b
 --- stderr ---
 [memory] alert: blocks not freed from the tracker made on line 16: 1 (25 bytes)
-  line 17: one block, 25 bytes
+  line 17: 1 block, 25 bytes
 --- exit: 0 ---
