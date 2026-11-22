@@ -126,10 +126,10 @@ meem --check --json file.meem --overlay path=content_file   # ملف مستور�
 موجود في مكتبتها (يُفحص قبل التشغيل):
 
 ```
-[خطأ توليد الكود E0416] سطر 3:1 - الرمز 'no_such_function_xyz' غير موجود في المكتبة 'm' ولا في مكتبة C (تصريح الدالة الخارجية 'غريبة')
-   3 | خارجي "m" داله غريبة(س كسر) كسر باسم "no_such_function_xyz"
-     | ^~~~~
-  تلميح: تأكد من اسم الدالة في C بعد 'باسم'، ومن اسم المكتبة بعد 'خارجي'.
+[codegen error E0416] line 3:1 - the symbol 'no_such_function_xyz' is not in libm.so.6 (the extern declaration of 'odd')
+   3 | extern "m" func odd(x f64) f64 as "no_such_function_xyz"
+     | ^~~~~~
+  hint: check the C function's name after 'as', and the library's name after 'extern'.
 ```
 
 `--check` لا يبلغ هذه المرحلة (لا يولّد كوداً)، فهذا الخطأ يظهر عند التشغيل وحده. ما عداه من أخطاء هذه المرحلة شبكة
@@ -282,7 +282,7 @@ meem --check --json file.meem --overlay path=content_file   # ملف مستور�
 ### صيغة `extern`
 
 ```
-خارجي ["مكتبة"] داله الاسم(معامل نوع, ...) نوع_الإرجاع [باسم "اسم_C"]
+extern ["library"] func name(param type, ...) return_type [as "c_name"]
 ```
 
 سطر واحد بلا `:` ولا جسم. الدالة المصرَّح بها تُستدعى كأي دالة، وتظهر في `--list-module`.
@@ -519,13 +519,13 @@ $ meem --version --json
 الكتل الباقية مجمَّعة بموضع الحجز بدل كتلة في كل سطر (التفصيل في القسم التالي):
 
 ```
-[ذاكرة] معلومة: كتل لم تُحرَّر من الافتراضي: 1000 (26890 بايت)، تعود للنظام عند الخروج
-  سطر 3: 1000 كتلة، 26890 بايت
-  تلميح: الحجز المتكرر في سطر واحد (حلقة في الغالب) يُعاد بـ خاتمه حرر(...) بعد إنشائه، أو بساحة للمرحلة
+[memory] note: blocks not freed from default: 1000 (26890 bytes), returned to the system at exit
+  line 3: 1000 blocks, 26890 bytes
+  hint: a repeated allocation on one line (a loop, most likely) is returned with  closure free(...)  right after it is made, or with an arena for the stage
 ```
 
-سطر الموضع: `  [file, ]line x: <count blocks>, <size> byte`، وعدد الكتل بصيغته العربية (`كتلة واحدة`، `ktltan`، `3 كتل`،
-`11 كتلة`). أداة تقرأ الحجم تأخذ آخر عدد قبل `byte`.
+سطر الموضع: `  [file, ]line x: <count> block(s), <size> bytes`، وعدد الكتل مفرداً أو جمعاً (`1 block`، `2 blocks`).
+أداة تقرأ الحجم تأخذ آخر عدد قبل `bytes`.
 
 ### 9. تحذير استشاري جديد مع `--strict`
 
@@ -554,7 +554,7 @@ $ meem --version --json
 - **تحذيرات الذاكرة افتراضية** (`E0471`، `E0472`، `E0473`، استشارية: `advisory: true`)، و`E0270` أُزيل (في `RETIRED`): محرر
   يعرض التحذيرات يراها في برامج كانت بلا تحذير. ونصوصها وقواعدها في [design-memory-visibility.md](design-memory-visibility.md).
 - **`--debug-mem=fail`** (في `--list-options`: `value` «fail» اختيارية): بعد التقرير، ما بقي عند الخروج يُنهي التشغيل **برمز 4**
-  وسطر `[ذاكرة] --debug-mem=fail: بقي ن عند الخروج لم يُحرَّر، فالتشغيل فاشل`. وقيمة غير `fail` خطأ استعمال (رمز 1).
+  وسطر `[memory] --debug-mem=fail: n left unfreed at exit, so the run failed`. وقيمة غير `fail` خطأ استعمال (رمز 1).
 - **تقرير `--debug-mem`**: المواضع كلها حتى 256 (كانت عشرة)، وسطر الموضع قد يحمل **موضع النداء**:
   `  [file, ]line x[ (ndaa from [file, ]line n)]: <count blocks>, <size> byte`. أداة تقرأ الحجم تأخذ آخر عدد قبل `byte` كما كانت.
 - **`remove(map, key)` ترجع قيمة** (نوعها في `--list-keywords`: «نوع قيم القاموس»)، و`copy` تقبل النص.
@@ -583,9 +583,9 @@ $ meem --version --json
 على stderr عند النهاية الطبيعية للبرنامج، وصيغته ثابتة:
 
 ```
-[ذاكرة] خانات لم تُحرَّر: 2 من 3 (24 بايت)
-  main.meem، سطر 5: مؤشر[عدد] × 1
-  سطر 9: مؤشر[هيكل عقدة] × 1
+[memory] slots not freed: 2 of 3 (24 bytes)
+  main.meem, line 5: pointer[i64] × 1
+  line 9: pointer[struct node] × 1
 ```
 
 أو `[memory] every slot was freed (3 of them).`
@@ -594,10 +594,10 @@ $ meem --version --json
 - **بعده تقرير المخصصات** (منذ 0.7.0؛ «القيم المُدارة» لم تعد: لا عدّ مراجع). لكل مخصص بقي فيه ما لم يُحرَّر:
 
   ```
-  [ذاكرة] معلومة: كتل لم تُحرَّر من الافتراضي: 3 (88 بايت)، تعود للنظام عند الخروج
-    سطر 7: كتلتان، 25 بايت
-  [ذاكرة] إنذار: كتل لم تُحرَّر من الكاشف المنشأ في السطر 2: 1 (8 بايت)
-    main.meem، سطر 3: كتلة واحدة، 8 بايت
+  [memory] note: blocks not freed from default: 3 (88 bytes), returned to the system at exit
+    line 7: 2 blocks, 25 bytes
+  [memory] alert: blocks not freed from the tracker made on line 2: 1 (8 bytes)
+    main.meem, line 3: 1 block, 8 bytes
   ```
 
   «معلومة» لما بقي من الافتراضي (القرار 5)، و«إنذار» لمخصص صريح (كاشف، أو النظام مع `--debug-mem`). تحت كلٍّ مواضع

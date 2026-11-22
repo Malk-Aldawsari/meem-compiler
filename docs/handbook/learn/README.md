@@ -310,9 +310,9 @@ for z in range(0, 1000):
 وما يطبعه `meem program.meem --debug-mem` في آخره:
 
 ```
-[ذاكرة] معلومة: كتل لم تُحرَّر من الافتراضي: 1000 (26890 بايت)، تعود للنظام عند الخروج
-  سطر 3: 1000 كتلة، 26890 بايت
-  تلميح: الحجز المتكرر في سطر واحد (حلقة في الغالب) يُعاد بـ خاتمه حرر(...) بعد إنشائه، أو بساحة للمرحلة
+[memory] note: blocks not freed from default: 1000 (26890 bytes), returned to the system at exit
+  line 3: 1000 blocks, 26890 bytes
+  hint: a repeated allocation on one line (a loop, most likely) is returned with  closure free(...)  right after it is made, or with an arena for the stage
 ```
 
 **أخطاء شائعة:** نسيان التحرير في حلقة طويلة يرفع ذروة الذاكرة (يكشفها `--debug-mem` بالسطر). وتحرير نص ثم استعماله

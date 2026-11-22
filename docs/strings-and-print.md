@@ -194,10 +194,10 @@ print("القيمة " + str(z))
 اللغة في 0.5.0**: استعماله خطأ ترجمة، ولا يُنفَّذ من البرنامج شيء:
 
 ```
-[خطأ لفظي] سطر 1:14 - العامل '..' أُلغي من اللغة: استخدم "+" بين نصين، أو الفاصلة داخل اطبع
-   1 | س = "العدد " .. 5
-     |              ^~
-  تلميح: "العدد " + نص(5)   أو   اطبع("العدد ", 5)
+[lexical error E0005] line 1:14 - the '..' operator was removed from the language: use "+" between two strings, or a comma inside print
+   1 | x = "the number " .. 5
+     |                   ^~
+  hint: "the number " + str(5) or print("the number ", 5)
 ```
 
 التحويل يدوي، بهذه القواعد:

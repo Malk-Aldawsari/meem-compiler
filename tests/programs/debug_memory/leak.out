@@ -6,6 +6,6 @@
   line 12: pointer[str] × 1
   line 13: pointer[list[i64]] × 1
 [memory] note: blocks not freed from default: 2 (56 bytes), returned to the system at exit
-  line 13: two blocks, 56 bytes
+  line 13: 2 blocks, 56 bytes
   hint: a repeated allocation on one line (a loop, most likely) is returned with  closure free(...)  right after it is made, or with an arena for the stage
 --- exit: 0 ---
