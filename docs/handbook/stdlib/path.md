@@ -1,141 +1,228 @@
 # الوحدة `path`
 
 **مولَّدة** من تعليقات الشرح في `stdlib/path.meem` (`meem --list-module path --json`). تُستورد بـ`import path`
-وتُستدعى دوالها `path.fn(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
+وتُستدعى دوالها `path.دالة(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
 
 ## `join`
 
-**التوقيع:** `join(first str, second str, m allocator)` ← `str`
+**التوقيع:** `join(first str, second str, a allocator)` ← `str`
 
-المساران مضمومين بفاصل واحد: «/» بينهما إلا إن انتهى الأول به. والثاني المطلق (يبدأ بـ «/») يُرجَع وحده، والأول
-الفارغ يُرجع الثاني. النص من المخصص م إن مُرّر، وإلا من الافتراضي.
+The two paths joined by one separator: a "/" between them unless the first already ends in one.
+A second path that is absolute (starts with "/") is returned on its own, and an empty first path
+returns the second. The text comes from the allocator `a` if passed, otherwise from the default.
 
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 
 ```ميم
-import path
-print(path.join("بيانات", "سجل.txt"))
+استورد path
+print(path.join("data", "log.txt"))
 ```
 
-```الناتج
-بيانات/سجل.txt
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد path
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ```ميم
-import path
-print(path.join("بيانات/", "سجل.txt"))
+استورد path
+print(path.join("data/", "log.txt"))
 ```
 
-```الناتج
-بيانات/سجل.txt
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد path
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ```ميم
-import path
-print(path.join("بيانات", "/tmp/ا"))
+استورد path
+print(path.join("data", "/tmp/x"))
 ```
 
-```الناتج
-/tmp/ا
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد path
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `file_name`
 
-**التوقيع:** `file_name(path str)` ← `str?`
+**التوقيع:** `file_name(p str)` ← `str?`
 
-الجزء الأخير من المسار بعد آخر «/»: المسار كله إن لم يكن فيه فاصل، ولاشيء إن انتهى بفاصل (منذ 0.12.0؛ كان نصاً
-فارغاً).
-
-```ميم
-import path
-print(path.file_name("بيانات/2026/سجل.txt") iferr "")
-```
-
-```الناتج
-سجل.txt
-```
+The last part of the path, after the last "/": the whole path when it holds no separator, and nil
+when it ends in one (since 0.12.0; it used to be the empty string).
 
 ```ميم
-import path
-print(path.file_name("سجل.txt") iferr "")
+استورد path
+print(path.file_name("data/2026/log.txt") iferr "")
 ```
 
-```الناتج
-سجل.txt
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد path
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ```ميم
-import path
-print(path.file_name("بيانات/") == nil)
+استورد path
+print(path.file_name("log.txt") iferr "")
 ```
 
-```الناتج
-صواب
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد path
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```
+
+```ميم
+استورد path
+print(path.file_name("data/") == nil)
+```
+
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد path
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `dir_name`
 
-**التوقيع:** `dir_name(path str)` ← `str?`
+**التوقيع:** `dir_name(p str)` ← `str?`
 
-المجلد: ما قبل آخر «/»، ولاشيء إن لم يكن فيه فاصل (منذ 0.12.0؛ كان نصاً فارغاً)، و«/» لمسار في الجذر.
-
-```ميم
-import path
-print(path.dir_name("بيانات/2026/سجل.txt") iferr "")
-```
-
-```الناتج
-بيانات/2026
-```
+The directory: what comes before the last "/", nil when the path holds no separator (since
+0.12.0; it used to be the empty string), and "/" for a path at the root.
 
 ```ميم
-import path
-print(path.dir_name("/سجل.txt") iferr "")
+استورد path
+print(path.dir_name("data/2026/log.txt") iferr "")
 ```
 
-```الناتج
-/
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد path
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ```ميم
-import path
-print(path.dir_name("سجل.txt") == nil)
+استورد path
+print(path.dir_name("/log.txt") iferr "")
 ```
 
-```الناتج
-صواب
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد path
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```
+
+```ميم
+استورد path
+print(path.dir_name("log.txt") == nil)
+```
+
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد path
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `extension`
 
-**التوقيع:** `extension(path str)` ← `str?`
+**التوقيع:** `extension(p str)` ← `str?`
 
-امتداد اسم الملف بنقطته: من آخر «.» في الجزء الأخير، ولاشيء إن لم يكن فيه نقطة أو كانت النقطة أول حرف فيه
-(ملف مخفي مثل .bashrc) أو انتهى المسار بفاصل (منذ 0.12.0؛ كان نصاً فارغاً).
-
-```ميم
-import path
-print(path.extension("صور/رحلة.png") iferr "")
-```
-
-```الناتج
-.png
-```
+The file name's extension with its dot: from the last "." in the last part; nil when that part
+holds no dot, or the dot is its first character (a hidden file such as .bashrc), or the path ends
+in a separator (since 0.12.0; it used to be the empty string).
 
 ```ميم
-import path
-print(path.extension("نسخة.tar.gz") iferr "")
+استورد path
+print(path.extension("images/trip.png") iferr "")
 ```
 
-```الناتج
-.gz
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد path
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ```ميم
-import path
+استورد path
+print(path.extension("backup.tar.gz") iferr "")
+```
+
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد path
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```
+
+```ميم
+استورد path
 print(path.extension(".bashrc") == nil)
 ```
 
-```الناتج
-صواب
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد path
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```

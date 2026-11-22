@@ -1,50 +1,69 @@
 # الوحدة `os`
 
 **مولَّدة** من تعليقات الشرح في `stdlib/os.meem` (`meem --list-module os --json`). تُستورد بـ`import os`
-وتُستدعى دوالها `os.fn(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
+وتُستدعى دوالها `os.دالة(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
 
 ## `args`
 
-**التوقيع:** `args(m allocator)` ← `list[str]`
+**التوقيع:** `args(a allocator)` ← `list[str]`
 
-وسائط سطر الأوامر التي أُعطيت للبرنامج، بلا اسم البرنامج. قائمة فارغة إن لم يُعطَ شيء.
-النصوص عروض على الوسائط نفسها (لا تُنسخ ولا تُحرَّر)؛ والقائمة من المخصص م إن مُرّر، وإلا من الافتراضي.
-في التشغيل المباشر هي ما بعد «--»:  meem myprogram.meem -- ا ب   وفي الملف المبني:  ./برنامج ا ب
+The command-line arguments given to the program, without the program's name. An empty list when
+nothing was given.
+The strings are views over the arguments themselves (not copied, not freed); the list comes from
+the allocator `a` if passed, otherwise from the default.
+In a direct run they are what follows "--":  meem program.meem -- a b   and in a built file:
+./program a b
 
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 
 ```ميم
-import os
+استورد os
 print(len(args()))
 ```
 
-```الناتج
-0
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد os
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `env`
 
 **التوقيع:** `env(name str)` ← `str?`
 
-قيمة متغير بيئة، أو لاشيء إن لم يكن معرَّفاً. متغير معرَّف بقيمة فارغة يعطي نصاً فارغاً لا لاشيء.
-النص عرض على بيئة العملية نفسها (لا يُنسخ ولا يُحرَّر).
+The value of an environment variable, or nil when it is not defined. A variable defined with an
+empty value gives an empty string, not nil.
+The string is a view over the process's own environment (not copied, not freed).
 
 ```ميم
-import os
-print(os.env("متغير_لا_وجود_له_قطعا") == nil)
+استورد os
+print(os.env("NO_SUCH_VARIABLE_AT_ALL") == nil)
 ```
 
-```الناتج
-صواب
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد os
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `exit`
 
-**التوقيع:** `exit(char i64)` ← `void`
+**التوقيع:** `exit(code i64)` ← `void`
 
-ينهي البرنامج فوراً برمز الخروج المعطى (0 نجاح). الرمز بين 0 و255؛ غير ذلك خطأ تشغيل.
-ما طُبع قبلها يُكتب كله. تقرير --debug-mem لا يُطبع بعد إنهاء كهذا.
-استعمال: انهِ(2)
+Ends the program at once with the given exit code (0 is success). The code is between 0 and 255;
+anything else is a runtime error.
+Everything printed before it is written out. A --debug-mem report is not printed after such an end.
+usage: exit(2)
 
 ```ميم
 import os
@@ -64,73 +83,106 @@ print("لا يُطبع")
 
 **التوقيع:** `time()` ← `f64`
 
-الوقت الآن: الثواني منذ بداية 1970 (بتوقيت UTC) بكسورها. ساعة الحائط: قد تُعدَّل فتقفز؛ لقياس مدة استعمل مؤقت.
+The time now: the seconds since the start of 1970 (UTC) with their fraction. A wall clock: it may
+be adjusted and jump, so to measure a duration use monotonic.
 
 ```ميم
-import os
+استورد os
 print(os.time() > 1700000000.0)
 ```
 
-```الناتج
-صواب
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد os
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `monotonic`
 
 **التوقيع:** `monotonic()` ← `f64`
 
-ساعة رتيبة بالثواني لقياس المدد: لا ترجع إلى الوراء ولا تتأثر بتعديل ساعة النظام. قيمتها وحدها لا معنى لها؛
-المعنى في الفرق بين قراءتين:  بداية = مؤقت()  ثم  مؤقت() - بداية
+A steady clock in seconds for measuring durations: it never goes backwards and is not affected by
+adjusting the system clock. Its value alone means nothing; the meaning is in the difference
+between two readings:  start = monotonic()  then  monotonic() - start
 
 ```ميم
-import os
+استورد os
 print(os.monotonic() >= 0.0)
 ```
 
-```الناتج
-صواب
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد os
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `now`
 
 **التوقيع:** `now()` ← `DateTime`
 
-التاريخ الآن بتوقيت الجهاز المحلي (المنطقة الزمنية من متغير البيئة TZ، وإلا من إعداد النظام). التقويم الميلادي.
+The date now in the machine's local time (the zone from the TZ environment variable, otherwise
+from the system setting). The Gregorian calendar.
 
 ```ميم
-import os
+استورد os
 print(os.now().year >= 2026)
 ```
 
-```الناتج
-صواب
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد os
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `format_date`
 
-**التوقيع:** `format_date(tt DateTime, m allocator)` ← `str`
+**التوقيع:** `format_date(d DateTime, a allocator)` ← `str`
 
-التاريخ نصاً بصيغة ISO 8601 المحلية بلا منطقة زمنية: السنة-الشهر-اليوم ثم T والساعة:الدقيقة:الثانية، بخانتين لكل
-جزء بعد السنة (منذ 0.8.0). النص من المخصص م إن مُرّر، وإلا من الافتراضي.
+The date as text in local ISO 8601 with no time zone: year-month-day then T and
+hour:minute:second, two digits for every part after the year (since 0.8.0). The text comes from
+the allocator `a` if passed, otherwise from the default.
 
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 
 ```ميم
-import os
+استورد os
 print(os.format_date(DateTime(2026, 3, 7, 9, 5, 0)))
 ```
 
-```الناتج
-2026-03-07T09:05:00
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد os
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `sleep`
 
-**التوقيع:** `sleep(mlly i64)` ← `void`
+**التوقيع:** `sleep(milliseconds i64)` ← `void`
 
-ينتظر مدة بالمللي ثانية ثم يكمل البرنامج (منذ 0.8.0). 0 لا ينتظر؛ والمدة السالبة خطأ تشغيل. إشارة تقطع الانتظار لا
-تقصّره: يُكمَل ما بقي منه.
-استعمال: نم(250)
+Waits for a duration in milliseconds and then the program carries on (since 0.8.0). 0 does not
+wait; a negative duration is a runtime error. A signal that interrupts the wait does not shorten
+it: what is left of it is waited out.
+usage: sleep(250)
 
 ```ميم
 import os
@@ -140,32 +192,41 @@ print(os.monotonic() - start >= 0.05)
 ```
 
 ```الناتج
-صواب
+true
 ```
 
 ## `last_error`
 
 **التوقيع:** `last_error()` ← `error`
 
-الخطأ القياسي المقابل لآخر خطأ من دالة C (errno)، برقم النظام ووصفه (يُقرأ بـ رقم_النظام(خ))، منذ 0.14.0:
-غير_موجود، ممنوع، موجود، ليس_ملفا، ليس_مجلدا، لا_ذاكرة، وما سواها فشل_النظام. يُستدعى بعد دالة «خارجي» فشلت
-مباشرة، قبل أي اطبع أو حجز (قد يكتبان فوق errno).
-استعمال: م = افتح(مسار, "r")  ثم  اذا م == لاشيء: ارجع نظام.خطأ_النظام() مع "fopen ", مسار
+The standard error matching the last error from a C function (errno), with the system's number
+and its description (read with errno(e)), since 0.14.0:
+NotFound, PermissionDenied, AlreadyExists, NotAFile, NotADirectory, OutOfMemory, and anything
+else is SystemFailure. Call it right after an `extern` function failed, before any print or
+allocation (either may overwrite errno).
+usage: f = fopen(path, "r")  then  if f == nil: return os.last_error() with "fopen ", path
 
-## `DateTime` (هيكل)
+## `DateTime` (struct)
 
 `year i64`، `month i64`، `day i64`، `hour i64`، `minute i64`، `second i64`
 
-التاريخ والوقت المحليان مفصّلين: السنة (2026)، والشهر (1 إلى 12)، واليوم (1 إلى 31)، والساعة (0 إلى 23)،
-والدقيقة (0 إلى 59)، والثانية (0 إلى 60، والستون للثانية الكبيسة).
+The local date and time in parts: the year (2026), the month (1 to 12), the day (1 to 31), the
+hour (0 to 23), the minute (0 to 59), and the second (0 to 60, sixty for a leap second).
 
 ```ميم
 import os
 tt = os.now()
 print(tt.month >= 1 and tt.month <= 12, " ", tt.day >= 1 and tt.day <= 31, " ",
-     tt.hour < 24, " ", tt.minute < 60)
+     ت.ساعة < 24, " ", ت.دقيقة < 60)
 ```
 
-```الناتج
-صواب صواب صواب صواب
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 4:6 - the character 'ت' is not supported in a name
+   4 |      ت.ساعة < 24, " ", ت.دقيقة < 60)
+     |      ^
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```

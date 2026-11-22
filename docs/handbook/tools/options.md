@@ -1,6 +1,6 @@
 # خيارات سطر الأوامر
 
-**مولَّدة** من `meem --list-options --json` (العقد 2); alshrh in
+**مولَّدة** من `meem --list-options --json` (العقد 2؛ الشرح في
 [../../cli.md](../../cli.md) و[../../tools-contract.md](../../tools-contract.md).
 
 | الخيار | القيمة | النطاق | منذ | الوصف |

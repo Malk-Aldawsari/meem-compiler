@@ -1,7 +1,7 @@
 # المدمجات
 
 **مولَّدة** من `builtin_funcs.BUILTINS` بـ`scripts/gen_handbook.py`؛ لا تُحرَّر باليد. المدمجة لا تحتاج استيراداً.
-all mthal yshghl in `tests/test_docs.py`. alakhtaa almdhkwra for builtin hy rsayl msdrha (index:
+كل مثال يُشغَّل في `tests/test_docs.py`. الأخطاء المذكورة لكل مدمجة هي رسائل مصدرها (الفهرس:
 [../errors/catalog.md](../errors/catalog.md)).
 
 ## `alloc`

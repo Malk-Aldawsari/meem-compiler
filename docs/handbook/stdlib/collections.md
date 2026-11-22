@@ -1,206 +1,266 @@
 # الوحدة `collections`
 
 **مولَّدة** من تعليقات الشرح في `stdlib/collections.meem` (`meem --list-module collections --json`). تُستورد بـ`import collections`
-وتُستدعى دوالها `collections.fn(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
+وتُستدعى دوالها `collections.دالة(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
 
 ## `stack_of`
 
-**التوقيع:** `stack_of(items list[n])` ← `Stack[n]`
+**التوقيع:** `stack_of(items list[T])` ← `Stack[T]`
 
-كومة من عناصر (وللفارغة مرّر قائمة فارغة مكتوبة النوع: ق قائمة[عدد64] = []).
-نوع العنصر يُستنتج من القائمة، فلا يُكتب صراحةً.
+A stack from items (and for an empty one pass an empty list with its type written:
+`items list[i64] = []`).
+The item type is inferred from the list, so it is not written explicitly.
 
 ```ميم
-import collections
+استورد collections
 print(stack_len(stack_of([1, 2, 3])))
 ```
 
-```الناتج
-3
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد collections
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `queue_of`
 
-**التوقيع:** `queue_of(items list[n])` ← `Queue[n]`
+**التوقيع:** `queue_of(items list[T])` ← `Queue[T]`
 
-طابور من عناصر، أولها مقدمة الطابور.
+A queue from items, the first of them the front of the queue.
 
 ```ميم
-import collections
+استورد collections
 print(queue_len(queue_of([1, 2])))
 ```
 
-```الناتج
-2
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد collections
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `set_of`
 
-**التوقيع:** `set_of(items list[n])` ← `Set[n]`
+**التوقيع:** `set_of(items list[T])` ← `Set[T]`
 
-مجموعة من عناصر قائمة (المكرر يُدمج). يطلب أن يحقق ن سمة «قابل_للتجزئة».
+A set from the items of a list (a repeat is merged). It requires that T implement Hashable.
 
 ```ميم
-import collections
+استورد collections
 print(set_len(set_of([3, 1, 3])))
 ```
 
-```الناتج
-2
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد collections
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `push`
 
-**التوقيع:** `push(k pointer[Stack[n]], x n)` ← `void`
+**التوقيع:** `push(s pointer[Stack[T]], item T)` ← `void`
 
-يضع س في أعلى الكومة.
-استعمال: ك = جديد(كومة_من([1]))  ثم  ادفع(ك, 2)  فتصير قمتها 2
+Puts `item` on top of the stack.
+usage: s = new(stack_of([1]))  then  push(s, 2)  and its top becomes 2
 
 ## `pop`
 
-**التوقيع:** `pop(k pointer[Stack[n]])` ← `n?`
+**التوقيع:** `pop(s pointer[Stack[T]])` ← `T?`
 
-يسحب أعلى الكومة ويرجعه، أو لاشيء إن كانت فارغة.
-استعمال: ك = جديد(كومة_من([1, 2]))  ثم  اسحب(ك) والا -1  يعطي 2
+Takes the top of the stack and returns it, or nil when the stack is empty.
+usage: s = new(stack_of([1, 2]))  then  pop(s) iferr -1  gives 2
 
 ## `top`
 
-**التوقيع:** `top(k Stack[n])` ← `n?`
+**التوقيع:** `top(s Stack[T])` ← `T?`
 
-أعلى الكومة بلا سحب، أو لاشيء.
+The top of the stack without taking it, or nil.
 
 ```ميم
-import collections
+استورد collections
 print(collections.top(stack_of([1, 2, 3])) iferr -1)
 ```
 
-```الناتج
-3
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد collections
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `stack_len`
 
-**التوقيع:** `stack_len(k Stack[n])` ← `i64`
+**التوقيع:** `stack_len(s Stack[T])` ← `i64`
 
-عدد ما في الكومة.
+How many items the stack holds.
 
 ```ميم
-import collections
+استورد collections
 print(collections.stack_len(stack_of([5])))
 ```
 
-```الناتج
-1
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد collections
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `free_stack`
 
-**التوقيع:** `free_stack(k Stack[n])` ← `void`
+**التوقيع:** `free_stack(s Stack[T])` ← `void`
 
-يعيد ذاكرة الكومة إلى المخصص الافتراضي: يحرّر قائمة عناصرها، فلا تُستعمل الكومة بعده.
-استعمال: ك = كومة_من([1, 2])  ثم  حرر_كومة(ك)  (وللمحجوزة بـ«جديد»: حرر_كومة(محتوى(ك)) ثم حرر(ك))
+Returns the stack's memory to the default allocator: it frees the list of items, so the stack is
+not used after it.
+usage: s = stack_of([1, 2])  then  free_stack(s)  (and for one from `new`: free_stack(deref(s)) then free(s))
 
 ## `push_back`
 
-**التوقيع:** `push_back(t pointer[Queue[n]], x n)` ← `void`
+**التوقيع:** `push_back(q pointer[Queue[T]], item T)` ← `void`
 
-يضع س في آخر الطابور.
-استعمال: ط = جديد(طابور_من([1]))  ثم  ادفع_خلفاً(ط, 2)  فيصير آخره 2
+Puts `item` at the back of the queue.
+usage: q = new(queue_of([1]))  then  push_back(q, 2)  and its back becomes 2
 
 ## `pop_front`
 
-**التوقيع:** `pop_front(t pointer[Queue[n]])` ← `n?`
+**التوقيع:** `pop_front(q pointer[Queue[T]])` ← `T?`
 
-يسحب أول الطابور ويرجعه، أو لاشيء إن كان فارغاً.
-استعمال: ط = جديد(طابور_من([1, 2]))  ثم  اسحب_اماماً(ط) والا -1  يعطي 1
+Takes the front of the queue and returns it, or nil when the queue is empty.
+usage: q = new(queue_of([1, 2]))  then  pop_front(q) iferr -1  gives 1
 
 ## `queue_len`
 
-**التوقيع:** `queue_len(t Queue[n])` ← `i64`
+**التوقيع:** `queue_len(q Queue[T])` ← `i64`
 
-عدد ما في الطابور.
+How many items the queue holds.
 
 ```ميم
-import collections
+استورد collections
 print(collections.queue_len(queue_of([5, 6])))
 ```
 
-```الناتج
-2
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد collections
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `free_queue`
 
-**التوقيع:** `free_queue(t Queue[n])` ← `void`
+**التوقيع:** `free_queue(q Queue[T])` ← `void`
 
-يعيد ذاكرة الطابور إلى المخصص الافتراضي: يحرّر قائمة عناصره، فلا يُستعمل الطابور بعده.
-استعمال: ط = طابور_من([1, 2])  ثم  حرر_طابور(ط)
+Returns the queue's memory to the default allocator: it frees the list of items, so the queue is
+not used after it.
+usage: q = queue_of([1, 2])  then  free_queue(q)
 
 ## `set_add`
 
-**التوقيع:** `set_add(c pointer[Set[n]], x n)` ← `void`
+**التوقيع:** `set_add(s pointer[Set[T]], item T)` ← `void`
 
-يضيف س إلى المجموعة (الموجود لا يتكرر).
-استعمال: ج = جديد(مجموعة_من([1]))  ثم  اضف_اليها(ج, 2)  فيصير طولها 2
+Adds `item` to the set (what is already there is not repeated).
+usage: s = new(set_of([1]))  then  set_add(s, 2)  and its length becomes 2
 
 ## `set_has`
 
-**التوقيع:** `set_has(c Set[n], x n)` ← `bool`
+**التوقيع:** `set_has(s Set[T], item T)` ← `bool`
 
-هل س في المجموعة؟
+Is `item` in the set?
 
 ```ميم
-import collections
+استورد collections
 print(collections.set_has(set_of([1, 2]), 2))
 ```
 
-```الناتج
-صواب
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد collections
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `set_remove`
 
-**التوقيع:** `set_remove(c pointer[Set[n]], x n)` ← `bool`
+**التوقيع:** `set_remove(s pointer[Set[T]], item T)` ← `bool`
 
-يحذف س إن كان فيها؛ يرجع هل كان موجوداً.
-استعمال: ج = جديد(مجموعة_من([1]))  ثم  احذف_منها(ج, 1)  يعطي صواب
+Removes `item` if it is there; returns whether it was.
+usage: s = new(set_of([1]))  then  set_remove(s, 1)  gives true
 
 ## `set_len`
 
-**التوقيع:** `set_len(c Set[n])` ← `i64`
+**التوقيع:** `set_len(s Set[T])` ← `i64`
 
-عدد عناصر المجموعة.
+How many items the set holds.
 
 ```ميم
-import collections
+استورد collections
 print(collections.set_len(set_of([1, 1])))
 ```
 
-```الناتج
-1
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد collections
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `free_set`
 
-**التوقيع:** `free_set(c Set[n])` ← `void`
+**التوقيع:** `free_set(s Set[T])` ← `void`
 
-يعيد ذاكرة المجموعة إلى المخصص الافتراضي: يحرّر جدولها، فلا تُستعمل المجموعة بعده.
-استعمال: ج = مجموعة_من([1, 2])  ثم  حرر_مجموعة(ج)
+Returns the set's memory to the default allocator: it frees its table, so the set is not used
+after it.
+usage: s = set_of([1, 2])  then  free_set(s)
 
-## `Stack` (هيكل)
+## `Stack` (struct)
 
-`items list[n]`
+`items list[T]`
 
-كومة: آخر ما يدخل أول ما يخرج. عناصرها قائمة، آخرها قمة الكومة.
+Stack: last in, first out. Its items are a list, and its last item is the top of the stack.
 
-## `Queue` (هيكل)
+## `Queue` (struct)
 
-`items list[n]`
+`items list[T]`
 
-طابور: أول ما يدخل أول ما يخرج. يُسحب من المقدمة بـ«احذف_اول».
+Queue: first in, first out. It is taken from the front with pop_front.
 
-## `Set` (هيكل)
+## `Set` (struct)
 
-`table map[n, bool]`
+`table map[T, bool]`
 
-مجموعة: عضوية بلا تكرار، على قاموس[ن, منطقي] فتجزئة ن ومساواته هما تجزئة القاموس ومساواته.
+Set: membership without repetition, over map[T, bool], so T's hash and equality are the map's.

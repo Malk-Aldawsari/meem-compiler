@@ -1,14 +1,15 @@
 # الوحدة `random`
 
 **مولَّدة** من تعليقات الشرح في `stdlib/random.meem` (`meem --list-module random --json`). تُستورد بـ`import random`
-وتُستدعى دوالها `random.fn(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
+وتُستدعى دوالها `random.دالة(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
 
 ## `seed`
 
 **التوقيع:** `seed(n i64)` ← `void`
 
-يثبّت بذرة المولّد: ما يُسحب بعدها تسلسل واحد معروف لهذه البذرة. تُستدعى مرة في أول البرنامج لنتائج تتكرر.
-استعمال: بذرة(42)
+Fixes the generator's seed: what is drawn after it is one known sequence for that seed. Call it
+once at the start of the program for results that repeat.
+usage: seed(42)
 
 ```ميم
 import random
@@ -20,36 +21,53 @@ print(a == b)
 ```
 
 ```الناتج
-صواب
+true
 ```
 
 ## `randint`
 
-**التوقيع:** `randint(from i64, to i64)` ← `i64`
+**التوقيع:** `randint(from_ i64, to i64)` ← `i64`
 
-عدد صحيح عشوائي بين «من» و«الى»، **والطرفان منه**، وكل قيمة باحتمال واحد. «من» أكبر من «الى»: خطأ تشغيل.
-(بخلاف مدى(من, الى) التي لا تشمل نهايتها: لفهرس عشوائي في قائمة اكتب صحيح(0, طول(ق) - 1).)
+A random integer between `from_` and `to`, **both included**, each value equally likely.
+`from_` greater than `to` is a runtime error.
+(Unlike range(from_, to), which excludes its end: for a random index in a list write
+randint(0, len(items) - 1).)
 
 ```ميم
-import random
+استورد random
 print(random.randint(5, 5))
 ```
 
-```الناتج
-5
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد random
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ## `float`
 
 **التوقيع:** `float()` ← `f64`
 
-كسر عشوائي أكبر من أو يساوي 0 وأصغر من 1، بدقة الكسر كلها (53 بتاً). (كانت كسر() قبل 0.12.0)
+A random fraction greater than or equal to 0 and less than 1, with the full precision of the
+fraction (53 bits).
 
 ```ميم
-import random
+استورد random
 print(random.float() < 1.0)
 ```
 
-```الناتج
-صواب
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد random
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```

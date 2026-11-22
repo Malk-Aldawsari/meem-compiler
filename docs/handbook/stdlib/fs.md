@@ -1,16 +1,18 @@
 # الوحدة `fs`
 
 **مولَّدة** من تعليقات الشرح في `stdlib/fs.meem` (`meem --list-module fs --json`). تُستورد بـ`import fs`
-وتُستدعى دوالها `fs.fn(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
+وتُستدعى دوالها `fs.دالة(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
 
 ## `read_file`
 
-**التوقيع:** `read_file(path str, m allocator)` ← `!str`
+**التوقيع:** `read_file(path str, a allocator)` ← `!str`
 
-محتوى الملف كله نصاً. يفشل بـ: غير_موجود، ممنوع، ليس_ملفا (مجلد)، كبير_جدا (أكبر من 1 غ.ب)، ليس_نصا (بايتات
-ليست UTF-8، أو بايت صفري)، لا_ذاكرة، فشل_النظام. نهايات الأسطر تبقى كما هي في الملف.
-النص من المخصص م إن مُرّر، وإلا من الافتراضي؛ يملكه المستدعي ويحرره بـ حرر(النص[, م]).
-استعمال: نص_الملف = جرّب اقرأ_ملف("بيانات.txt")   أو   اقرأ_ملف("بيانات.txt") والا ""
+The whole content of the file as text. It fails with: NotFound, PermissionDenied, NotAFile (a
+directory), TooLarge (bigger than 1 GB), NotText (bytes that are not UTF-8, or a zero byte),
+OutOfMemory, SystemFailure. Line endings stay as they are in the file.
+The text comes from the allocator `a` if passed, otherwise from the default; the caller owns it
+and frees it with free(text[, a]).
+usage: text = try read_file("data.txt")   or   read_file("data.txt") iferr ""
 
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 
@@ -26,16 +28,17 @@ ghayb = fs.read_file("غائب.txt") iferr e:
 
 ```الناتج
 16 حرفاً
-تعذّرت القراءة: غير_موجود: غائب.txt (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)
+تعذّرت القراءة: NotFound: غائب.txt (system number 2: no file or directory by this name)
 ```
 
 ## `write_file`
 
-**التوقيع:** `write_file(path str, deref str)` ← `!void`
+**التوقيع:** `write_file(path str, content str)` ← `!void`
 
-يكتب النص في الملف: ينشئه إن لم يوجد، ويستبدل محتواه كله إن وُجد. يفشل بـ: غير_موجود (مجلد ناقص في المسار)،
-ممنوع، ليس_ملفا، فشل_النظام. لا يضيف سطراً جديداً في الآخر.
-استعمال: جرّب اكتب_ملف("ناتج.txt", "السطر الأول\n")
+Writes the text into the file: it creates it when it does not exist, and replaces all of its
+content when it does. It fails with: NotFound (a missing directory in the path),
+PermissionDenied, NotAFile, SystemFailure. It adds no newline at the end.
+usage: try write_file("out.txt", "the first line\n")
 
 ```ميم
 import fs
@@ -48,15 +51,16 @@ fs.write_file("لا_مجلد/ناتج.txt", "س") iferr e:
 
 ```الناتج
 بديل
-تعذّرت الكتابة: غير_موجود: لا_مجلد/ناتج.txt (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)
+تعذّرت الكتابة: NotFound: لا_مجلد/ناتج.txt (system number 2: no file or directory by this name)
 ```
 
 ## `append_file`
 
-**التوقيع:** `append_file(path str, deref str)` ← `!void`
+**التوقيع:** `append_file(path str, content str)` ← `!void`
 
-يلحق النص بآخر الملف، وينشئه إن لم يوجد. أخطاؤه كـ اكتب_ملف.
-استعمال: جرّب الحق_بملف("سجل.txt", "حدث جديد\n")
+Appends the text to the end of the file, and creates it when it does not exist. Its errors are
+those of write_file.
+usage: try append_file("log.txt", "a new event\n")
 
 ```ميم
 import fs
@@ -75,15 +79,23 @@ print(try fs.read_file("سجل.txt"))
 
 **التوقيع:** `file_exists(path str)` ← `bool`
 
-هل في المسار ملف يُفتح للقراءة؟ خطاء لما لا وجود له، وللمجلد، ولما لا صلاحية لقراءته. لا تفشل.
+Is there a file at the path that opens for reading? false when there is nothing there, for a
+directory, and when there is no permission to read it. It does not fail.
 
 ```ميم
-import fs
-print(fs.file_exists("/مسار/لا/وجود/له"))
+استورد fs
+print(fs.file_exists("/no/such/path/at/all"))
 ```
 
-```الناتج
-خطاء
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
+   1 | استورد fs
+     | ^~~~~~
+  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
 ```
 
 ```ميم
@@ -93,17 +105,19 @@ print(fs.file_exists("هنا.txt"), " ", fs.file_exists("غائب.txt"), " ", fs
 ```
 
 ```الناتج
-صواب خطاء خطاء
+true false false
 ```
 
 ## `read_lines`
 
-**التوقيع:** `read_lines(path str, m allocator)` ← `!list[str]`
+**التوقيع:** `read_lines(path str, a allocator)` ← `!list[str]`
 
-سطور الملف: محتواه مقسوماً عند كل \n، بلا علامة النهاية نفسها. سطر أخير بلا نهاية سطر يُعدّ سطراً؛ والملف
-الفارغ قائمة فارغة. نهاية السطر \r\n (ويندوز) تُزال كلها: لا يبقى \r في آخر سطر (منذ 0.8.0).
-أخطاؤه كـ اقرأ_ملف. القائمة ونصوصها من المخصص م إن مُرّر، وإلا من الافتراضي.
-استعمال: لكل سطر في جرّب اقرأ_سطور("بيانات.txt"):
+The lines of the file: its content split at every \n, without the ending itself. A last line with
+no line ending counts as a line; an empty file gives an empty list. A \r\n ending (Windows) is
+removed whole: no \r is left at the end of a line (since 0.8.0).
+Its errors are those of read_file. The list and its strings come from the allocator `a` if
+passed, otherwise from the default.
+usage: for line in try read_lines("data.txt"):
 
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 
@@ -122,11 +136,12 @@ for line in try fs.read_lines("قائمة.txt"):
 
 ## `list_dir`
 
-**التوقيع:** `list_dir(path str, m allocator)` ← `!list[str]`
+**التوقيع:** `list_dir(path str, a allocator)` ← `!list[str]`
 
-أسماء ما في المجلد (ملفات ومجلدات) مرتّبة بترتيب نقاط الترميز، بلا "." و"..". يفشل بـ: غير_موجود، ممنوع،
-ليس_مجلدا، فشل_النظام. القائمة ونصوصها من المخصص م إن مُرّر، وإلا من الافتراضي.
-استعمال: لكل اسم في جرّب سرد_مجلد("."):
+The names of what is in the directory (files and directories) sorted by code point, without "."
+and "..". It fails with: NotFound, PermissionDenied, NotADirectory, SystemFailure. The list and
+its strings come from the allocator `a` if passed, otherwise from the default.
+usage: for name in try list_dir("."):
 
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 
@@ -143,15 +158,16 @@ x = fs.list_dir("صور/ا.png") iferr e:
 
 ```الناتج
 [ا.png, ب.png]
-ليس مجلداً: ليس_مجلدا: صور/ا.png (رقم النظام 20: ليس مجلداً)
+ليس مجلداً: NotADirectory: صور/ا.png (system number 20: not a directory)
 ```
 
 ## `create_dir`
 
 **التوقيع:** `create_dir(path str)` ← `!void`
 
-ينشئ مجلداً (لا ينشئ ما فوقه). يفشل بـ: موجود، غير_موجود (ما فوقه)، ممنوع، ليس_مجلدا، فشل_النظام.
-استعمال: جرّب انشئ_مجلد("ناتج")
+Creates a directory (it does not create the ones above it). It fails with: AlreadyExists,
+NotFound (the one above it), PermissionDenied, NotADirectory, SystemFailure.
+usage: try create_dir("out")
 
 ```ميم
 import fs
@@ -163,16 +179,17 @@ fs.create_dir("لا/فرعي") iferr e:
 ```
 
 ```الناتج
-مرة ثانية: موجود: ناتج (رقم النظام 17: موجود من قبل)
-بلا الأب: غير_موجود: لا/فرعي (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)
+مرة ثانية: AlreadyExists: ناتج (system number 17: it already exists)
+بلا الأب: NotFound: لا/فرعي (system number 2: no file or directory by this name)
 ```
 
 ## `remove_file`
 
 **التوقيع:** `remove_file(path str)` ← `!void`
 
-يحذف ملفاً (لا مجلداً). يفشل بـ: غير_موجود، ممنوع، ليس_ملفا (مجلد)، فشل_النظام.
-استعمال: جرّب احذف_ملف("مؤقت.txt")
+Removes a file (not a directory). It fails with: NotFound, PermissionDenied, NotAFile (a
+directory), SystemFailure.
+usage: try remove_file("temp.txt")
 
 ```ميم
 import fs
@@ -184,147 +201,164 @@ fs.remove_file("مؤقت.txt") iferr e:
 ```
 
 ```الناتج
-خطاء
-مرة ثانية: غير_موجود: مؤقت.txt (رقم النظام 2: لا ملف ولا مجلد بهذا الاسم)
+false
+مرة ثانية: NotFound: مؤقت.txt (system number 2: no file or directory by this name)
 ```
 
 ## `open_read`
 
 **التوقيع:** `open_read(path str)` ← `!Reader`
 
-يفتح الملف للقراءة سطراً سطراً أو بايتات. يفشل بـ: غير_موجود، ممنوع، فشل_النظام (والمسار في الخطأ).
-استعمال: ق = جرّب ملفات.افتح_للقراءة("بيانات.csv")  ثم  خاتمه ملفات.اغلق(ق)
+Opens the file for reading line by line or as bytes. It fails with: NotFound, PermissionDenied,
+SystemFailure (and the path is in the error).
+usage: r = try fs.open_read("data.csv")  then  closure fs.close(r)
 
 ## `open_write`
 
 **التوقيع:** `open_write(path str)` ← `!Writer`
 
-يفتح الملف للكتابة: ينشئه، أو يفرّغه إن وُجد. يفشل بـ: غير_موجود (مجلد ناقص)، ممنوع، ليس_ملفا، فشل_النظام.
-استعمال: ك = جرّب ملفات.افتح_للكتابة("ناتج.txt")  ثم  خاتمه جرّب ملفات.اغلق(ك)
+Opens the file for writing: it creates it, or empties it when it exists. It fails with: NotFound
+(a missing directory), PermissionDenied, NotAFile, SystemFailure.
+usage: w = try fs.open_write("out.txt")  then  closure try fs.close(w)
 
 ## `open_append`
 
 **التوقيع:** `open_append(path str)` ← `!Writer`
 
-يفتح الملف للإلحاق بآخره، وينشئه إن لم يوجد. أخطاؤه كـ افتح_للكتابة.
-استعمال: سجل = جرّب ملفات.افتح_للالحاق("خادم.log")  ثم  خاتمه جرّب ملفات.اغلق(سجل)
+Opens the file to append to its end, and creates it when it does not exist. Its errors are those
+of open_write.
+usage: log = try fs.open_append("server.log")  then  closure try fs.close(log)
 
 ## `stdin`
 
 **التوقيع:** `stdin()` ← `Reader`
 
-الدخل القياسي قارئاً، والخرج والخطأ القياسيان كاتبين. اغلق لا يغلقها، والخرج يشارك مخزن اطبع فلا يختلط ترتيبهما.
-استعمال: سطر = جرّب ملفات.اقرأ_سطر(ملفات.الدخل())
+The standard input as a reader. close does not close it, and the output shares print's own
+buffer so their order never mixes.
+usage: line = try fs.read_line(fs.stdin())
 
 ## `stdout`
 
 **التوقيع:** `stdout()` ← `Writer`
 
-الخرج القياسي كاتباً (مخزن اطبع نفسه).
-استعمال: جرّب ملفات.اكتب_سطر(ملفات.الخرج(), "تم")
+The standard output as a writer (print's own buffer).
+usage: try fs.write_line(fs.stdout(), "done")
 
 ## `stderr`
 
 **التوقيع:** `stderr()` ← `Writer`
 
-مجرى الأخطاء القياسي كاتباً.
-استعمال: جرّب ملفات.اكتب_سطر(ملفات.الخطأ(), "تحذير: ", رسالة_)
+The standard error stream as a writer.
+usage: try fs.write_line(fs.stderr(), "warning: ", detail)
 
 ## `read_line`
 
-**التوقيع:** `read_line(q Reader, m allocator)` ← `!str?`
+**التوقيع:** `read_line(r Reader, a allocator)` ← `!str?`
 
-السطر التالي بلا \n ولا \r\n، أو لاشيء عند نهاية الملف؛ والسطر الأخير بلا نهاية سطر سطر عادي. يفشل بـ: ليس_نصا
-(بايتات ليست UTF-8، أو بايت صفري)، كبير_جدا (أطول من 1 غ.ب)، فشل_النظام. النص من المخصص م، أو الافتراضي.
-استعمال:  سطر = جرّب ملفات.اقرأ_سطر(ق)  ثم  اذا سطر == لاشيء: توقف
+The next line without its \n or \r\n, or nil at the end of the file; and a last line with no line
+ending is an ordinary line. It fails with: NotText (bytes that are not UTF-8, or a zero byte),
+TooLarge (longer than 1 GB), SystemFailure. The text comes from the allocator `a`, or the default.
+usage:  line = try fs.read_line(r)  then  if line == nil: stop
 
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 
 ## `close`
 
-**التوقيع:** `close(q Reader)` ← `void`
+**التوقيع:** `close(r Reader)` ← `void`
 
-يغلق الملف. للقارئ لا يفشل؛ وللكاتب يفرّغ ما بقي في مخزنه أولاً فقد يفشل (!فراغ): اكتب  خاتمه جرّب ملفات.اغلق(ك).
-الإغلاق مرتين، والاستعمال بعد الإغلاق بأي اسم، خطأ تشغيل. والدخل والخرج والخطأ القياسية لا تُغلق (الكاتب يُفرَّغ).
-استعمال: خاتمه ملفات.اغلق(ق)   أو للكاتب   خاتمه جرّب ملفات.اغلق(ك)
+Closes the file. For a reader it does not fail; for a writer it flushes what is left in its
+buffer first, so it may fail (!void): write  closure try fs.close(w).
+Closing twice, and using it after closing under any name, is a runtime error. The standard input,
+output and error are not closed (a writer is flushed).
+usage: closure fs.close(r)   or for a writer   closure try fs.close(w)
 
 ## `write`
 
-**التوقيع:** `write(k Writer, text_ str)` ← `!void`
+**التوقيع:** `write(w Writer, text str)` ← `!void`
 
-يكتب القيم في الملف كما تُدمج بـ دمج_نصوص (نصوص، وأعداد، ورموز، وقيم منطقية، وأعضاء تعداد)، بلا فاصل بينها.
-اكتب_سطر يضيف \n في آخرها. يفشل بـ: ممنوع، فشل_النظام (القرص ممتلئ مثلاً، وقد يظهر عند التفريغ أو الإغلاق).
-استعمال: جرّب ملفات.اكتب(ك, اسم, ",", عدد_, "\n")   أو   جرّب ملفات.اكتب_سطر(ك, "مجموع: ", م)
+Writes the values into the file joined as concat joins them (strings, numbers, characters,
+booleans and enum members), with no separator between them. write_line adds \n at the end. It
+fails with: PermissionDenied, SystemFailure (a full disk, say, which may show up at a flush or a
+close).
+usage: try fs.write(w, name, ",", count, "\n")   or   try fs.write_line(w, "total: ", total)
 
 ## `write_line`
 
-**التوقيع:** `write_line(k Writer, text_ str)` ← `!void`
+**التوقيع:** `write_line(w Writer, text str)` ← `!void`
 
-اكتب ثم \n في آخر القيم.
-استعمال: جرّب ملفات.اكتب_سطر(ك, "مجموع: ", م)
+write and then \n at the end of the values.
+usage: try fs.write_line(w, "total: ", total)
 
 ## `flush`
 
-**التوقيع:** `flush(k Writer)` ← `!void`
+**التوقيع:** `flush(w Writer)` ← `!void`
 
-يفرّغ مخزن الكاتب إلى الملف الآن (لا يضيع ما كُتب إن قُتل البرنامج بعدها). يفشل بـ: فشل_النظام.
-استعمال: جرّب ملفات.فرّغ(سجل)
+Flushes the writer's buffer to the file now (so what was written is not lost if the program is
+killed afterwards). It fails with: SystemFailure.
+usage: try fs.flush(log)
 
 ## `read_bytes`
 
-**التوقيع:** `read_bytes(q Reader, sh slice[byte])` ← `!i64`
+**التوقيع:** `read_bytes(r Reader, bytes slice[byte])` ← `!i64`
 
-يملأ الشريحة من الملف حتى طولها، ويرجع عدد ما قُرئ؛ 0 عند نهاية الملف. يفشل بـ: فشل_النظام.
-استعمال: كتلة = احجز(بايت, 65536)  ثم  ن = جرّب ملفات.اقرأ_بايتات(ق, كتلة)
+Fills the slice from the file up to its length, and returns how much was read; 0 at the end of
+the file. It fails with: SystemFailure.
+usage: block = alloc(byte, 65536)  then  n = try fs.read_bytes(r, block)
 
 ## `write_bytes`
 
-**التوقيع:** `write_bytes(k Writer, sh slice[byte])` ← `!void`
+**التوقيع:** `write_bytes(w Writer, bytes slice[byte])` ← `!void`
 
-يكتب الشريحة كلها (والجزء منها بـ قطعة). يفشل بـ: ممنوع، فشل_النظام.
-استعمال: جرّب ملفات.اكتب_بايتات(ك, قطعة(كتلة, 0, ن))
+Writes the whole slice (and a part of it with chunk). It fails with: PermissionDenied,
+SystemFailure.
+usage: try fs.write_bytes(w, chunk(block, 0, n))
 
 ## `seek`
 
-**التوقيع:** `seek(q Reader, pos i64)` ← `!void`
+**التوقيع:** `seek(r Reader, offset i64)` ← `!void`
 
-ينقل موضع القراءة إلى البايت رقم موضع من أول الملف، و الموضع(ق) موضعها الآن. يفشلان بـ: فشل_النظام.
-استعمال: جرّب ملفات.انتقل(ق, 8)
+Moves the reading position to the byte numbered `offset` from the start of the file, and
+position(r) is where it is now. Both fail with: SystemFailure.
+usage: try fs.seek(r, 8)
 
 ## `position`
 
-**التوقيع:** `position(q Reader)` ← `!i64`
+**التوقيع:** `position(r Reader)` ← `!i64`
 
-موضع القراءة الآن بالبايت من أول الملف.
-استعمال: م = جرّب ملفات.الموضع(ق)
+The reading position now, in bytes from the start of the file.
+usage: at = try fs.position(r)
 
 ## `read_file_bytes`
 
-**التوقيع:** `read_file_bytes(path str, m allocator)` ← `!slice[byte]`
+**التوقيع:** `read_file_bytes(path str, a allocator)` ← `!slice[byte]`
 
-الملف كله بايتات، بلا فحص UTF-8 (للصور والملفات الثنائية). يفشل كـ اقرأ_ملف إلا ليس_نصا. الشريحة من المخصص م،
-أو الافتراضي، ويحررها المستدعي بـ حرر(ش[, م]).
-استعمال: ب = جرّب ملفات.اقرأ_ملف_بايتات("صورة.png")  ثم  خاتمه حرر(ب)
+The whole file as bytes, with no UTF-8 check (for images and binary files). It fails as read_file
+does, except NotText. The slice comes from the allocator `a`, or the default, and the caller
+frees it with free(bytes[, a]).
+usage: b = try fs.read_file_bytes("image.png")  then  closure free(b)
 
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 
 ## `write_file_bytes`
 
-**التوقيع:** `write_file_bytes(path str, sh slice[byte])` ← `!void`
+**التوقيع:** `write_file_bytes(path str, bytes slice[byte])` ← `!void`
 
-يكتب الشريحة في الملف: ينشئه أو يستبدل محتواه. أخطاؤه كـ اكتب_ملف.
-استعمال: جرّب ملفات.اكتب_ملف_بايتات("ناتج.bin", ش)
+Writes the slice into the file: it creates it or replaces its content. Its errors are those of
+write_file.
+usage: try fs.write_file_bytes("out.bin", bytes)
 
-## `Reader` (هيكل)
+## `Reader` (struct)
 
-`_box pointer[_box_file]`
+`_box pointer[_file_box]`
 
-ملف مفتوح للقراءة (من افتح_للقراءة أو الدخل()). يُغلق بـ اغلق(ق)، والأحسن  خاتمه ملفات.اغلق(ق)  بعد فتحه.
-استعمال: ق قارئ = جرّب ملفات.افتح_للقراءة("بيانات.txt")
+A file open for reading (from open_read or stdin()). It is closed with close(r), and better with
+closure fs.close(r) right after opening it.
+usage: r Reader = try fs.open_read("data.txt")
 
-## `Writer` (هيكل)
+## `Writer` (struct)
 
-`_box pointer[_box_file]`
+`_box pointer[_file_box]`
 
-ملف مفتوح للكتابة (من افتح_للكتابة أو افتح_للالحاق أو الخرج() أو الخطأ()). اغلق(ك) يفرّغ ما بقي وقد يفشل.
-استعمال: ك كاتب = جرّب ملفات.افتح_للكتابة("ناتج.txt")
+A file open for writing (from open_write or open_append or stdout() or stderr()). close(w)
+flushes what is left and may fail.
+usage: w Writer = try fs.open_write("out.txt")

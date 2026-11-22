@@ -5,7 +5,7 @@
 
 - **defined** const (mndh 0.8.0): ytbah almjma in tag alrsala (`[error semantic E0123]`) wfy `--check --json`
   (الحقل `id`)، وسجلّه الواحد `message_ids.py`. لا يتغير بتحسين نص الرسالة، ولا يُعاد استعمال معرّف رسالة حُذفت.
-  message yktbha program nfsh (`panic` in shyfrtk) no defined.
+  رسالة يكتبها البرنامج نفسه (`panic` في شيفرتك) بلا معرّف.
 - **رمز الخروج:** 2 لأخطاء الترجمة (لا يُنفَّذ شيء)، 3 لأخطاء التشغيل، 1 لسطر الأوامر، 0 للتحذير (يصير 2 مع
   `--strict` إلا الاستشاري). ([cli.md](../../cli.md))
 - **ما في قسم «تحذير» ورمز خروجه 2** تحذير صار **خطأ ترجمة** بسياسة التحذيرات (منذ 0.17.0،
@@ -17,7 +17,7 @@
 
 ## أكثر الرسائل ظهوراً، بمثال
 
-adt in mkhrjat albramj refcount. what not mnha in [common.md](common.md) (hnak bsbbh wislahh):
+عُدّت في مخرجات البرامج المرجعية. ما ليس منها في [common.md](common.md) (هناك بسببه وإصلاحه):
 
 ### وسيط مدمجة من نوع آخر
 
@@ -267,8 +267,8 @@ print(sqrt(4.0))
 ### حقل هيكل_سي بلا تخطيط C
 
 ```ميم
-هيكل_سي نافذة:
-    عنوان نص
+cstruct window:
+    address str
 ```
 
 ```خطأ
@@ -276,10 +276,10 @@ print(sqrt(4.0))
 --- stdout ---
 --- stderr ---
 
-[lexical error E0538] line 1:1 - the character 'ه' is not supported in a name
-   1 | هيكل_سي نافذة:
-     | ^~~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+[semantic error E0108] line 2:13 - the field 'address' in the cstruct 'window' is of type 'str': it has no layout in C
+   2 |     address str
+     |             ^~~
+  hint: a cstruct's fields are C types: i8..i32, u8..u64, i64 (int64_t), f64 and f32, pointer[...], raw_pointer and c_str, an array of those, and another cstruct. A str, a list, a map and a bool are not put in one.
 ```
 
 ### كسر خارج مدى العدد (تشغيل)
@@ -771,10 +771,10 @@ print(color.red < color.green)
 ### هيكل معرّف مرتين
 
 ```ميم
-هيكل نقطة:
-    س عدد64
-هيكل نقطة:
-    ص عدد64
+struct point:
+    x i64
+struct point:
+    y i64
 ```
 
 ```خطأ
@@ -782,10 +782,10 @@ print(color.red < color.green)
 --- stdout ---
 --- stderr ---
 
-[lexical error E0538] line 1:1 - the character 'ه' is not supported in a name
-   1 | هيكل نقطة:
-     | ^~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+[semantic error E0165] line 3:1 - the struct 'point' is already defined (line 1)
+   3 | struct point:
+     | ^
+  hint: struct names are unique in the whole program even when they are defined inside different functions; pick another name.
 ```
 
 ### مقارنة نوعين مختلفين
@@ -859,9 +859,9 @@ for z in range(0, 3):
 ### هيكل يحوي نفسه
 
 ```ميم
-هيكل عقدة:
-    قيمة عدد64
-    التالي عقدة
+struct node:
+    value i64
+    next node
 ```
 
 ```خطأ
@@ -869,10 +869,10 @@ for z in range(0, 3):
 --- stdout ---
 --- stderr ---
 
-[lexical error E0538] line 1:1 - the character 'ه' is not supported in a name
-   1 | هيكل عقدة:
-     | ^~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+[semantic error E0166] line 3:10 - the struct 'node' holds itself by value in the field 'next' (its size would be infinite)
+   3 |     next node
+     |          ^~~~
+  hint: to refer to a struct of the same type use pointer[node], and for several of them list[node].
 ```
 
 ### دمج على غير قائمة نصوص
@@ -945,560 +945,561 @@ x = print("ا")
 ```
 
 
-## لفظي
+## lexical
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
-| `—` | the bracket '…' was opened on line … and never closed | 2 | `lexer.py (tokenize)` | — |
-| `—` | the form '\…' needs … hex digits after it | 2 | `lexer.py (unescape)` | — |
-| `—` | '\u…' is half a surrogate pair, not a character | 2 | `lexer.py (unescape)` | — |
-| `—` | '...' (a variable number of arguments) is not supported: Meem has no variadic functions, and neither does an "extern" declaration | 2 | `lexer.py (tokenize)` | — |
-| `—` | the '..' operator was removed from the language: use "+" between two strings, or a comma inside print | 2 | `lexer.py (tokenize)` | — |
-| `—` | the character '…' is not supported | 2 | `lexer.py (tokenize)` | — |
-| `—` | an unclosed double quote | 2 | `lexer.py (tokenize)` | — |
-| `—` | an unclosed single quote | 2 | `lexer.py (tokenize)` | — |
-| `—` | a single-quoted character must hold exactly one character | 2 | `lexer.py (tokenize)` | — |
-| `—` | the … literal '…' is incomplete or holds something that is not one of its digits | 2 | `lexer.py (tokenize)` | — |
-| `—` | the indentation (…) does not match any earlier level | 2 | `lexer.py (tokenize)` | — |
-| `—` | the file … is not UTF-8 (an invalid byte 0x… at position …) | 2 | `main.py (decode_source)` | — |
+| `E0001` | '\u…' is half a surrogate pair, not a character | 2 | `lexer.py (unescape)` | — |
+| `E0002` | the character '…' is not supported | 2 | `lexer.py (tokenize)` | `tests/programs/errors/lexical_char_not_supported.meem` |
+| `E0003` | a single-quoted character must hold exactly one character | 2 | `lexer.py (tokenize)` | — |
+| `E0004` | the form '\…' needs … hex digits after it | 2 | `lexer.py (unescape)` | `tests/programs/errors/lexical_form_numeric.meem` |
+| `E0005` | the '..' operator was removed from the language: use "+" between two strings, or a comma inside print | 2 | `lexer.py (tokenize)` | `tests/programs/errors/colon_cancelled.meem` |
+| `E0006` | the indentation (…) does not match any earlier level | 2 | `lexer.py (tokenize)` | `tests/programs/errors/lexical_indent_leading.meem` |
+| `E0007` | an unclosed double quote | 2 | `lexer.py (tokenize)` | `tests/programs/errors/lexical_str_not_closed.meem` |
+| `E0008` | an unclosed single quote | 2 | `lexer.py (tokenize)` | — |
+| `E0384` | the file … is not UTF-8 (an invalid byte 0x… at position …) | 2 | `main.py (decode_source)` | `tests/programs/safety/encoding_not_valid.meem` |
+| `E0432` | '...' (a variable number of arguments) is not supported: Meem has no variadic functions, and neither does an "extern" declaration | 2 | `lexer.py (tokenize)` | `tests/programs/errors/lexical_three_dots.meem` |
+| `E0434` | the bracket '…' was opened on line … and never closed | 2 | `lexer.py (tokenize)` | `tests/programs/errors/bracket_not_closes.meem` |
+| `E0475` | the … literal '…' is incomplete or holds something that is not one of its digits | 2 | `lexer.py (tokenize)` | `tests/programs/errors/literal_hex_missing.meem` |
+| `E0538` | the character '…' is not supported in a name | 2 | `lexer.py (tokenize)` | — |
 
-## نحوي
-
-| المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
-|---|---|---|---|---|
-| `—` | an extra comma in the arguments of '…': there is no value after it | 2 | `parser.py (extra_comma_error)` | — |
-| `—` | an extra comma in the arguments of '…': there is no value before it | 2 | `parser.py (extra_comma_error)` | — |
-| `—` | the expression is deeper than the compiler supports (more than … levels of brackets or chained operations) | 2 | `parser.py (too_complex)` | — |
-| `—` | the file ended before the statement was complete: expected … | 2 | `parser.py (consume)` | — |
-| `—` | expected … but found … | 2 | `parser.py (consume)` | — |
-| `—` | '…' is a reserved word and cannot be a name | 2 | `parser.py (check_name)` | — |
-| `—` | '…' is a builtin's name and cannot be the name of a variable or a parameter | 2 | `parser.py (binding)` | — |
-| `—` | a tuple has two fields or more | 2 | `parser.py (parse_tuple_type)` | — |
-| `—` | an invalid field definition inside the struct | 2 | `parser.py (parse_struct_field)` | — |
-| `—` | the left side of '…' cannot be modified | 2 | `parser.py (_parse_statement)` | — |
-| `—` | the left side of '=' cannot be assigned to | 2 | `parser.py (_parse_statement)` | — |
-| `—` | 'from' comes before 'with': error.name from e with values | 2 | `parser.py (parse_error_context)` | — |
-| `—` | expected a fallback value or "name:" after 'iferr' | 2 | `parser.py (parse_catch)` | — |
-| `—` | 'iferr' does not chain: handle the error once | 2 | `parser.py (parse_catch)` | — |
-| `—` | the file ended before the expression was complete: expected a value or an expression | 2 | `parser.py (parse_primary)` | — |
-| `—` | the line ended abruptly: expected … | 2 | `parser.py (consume)` | — |
-| `—` | '?' once: an optional type is not optional again | 2 | `parser.py (parse_type)` | — |
-| `—` | the field '…' is repeated in the tuple | 2 | `parser.py (parse_tuple_type)` | — |
-| `—` | the blocks nest deeper than the compiler supports (more than … levels) | 2 | `parser.py (parse_block)` | — |
-| `—` | … needs a body (a block) after the colon | 2 | `parser.py (_parse_block)` | — |
-| `—` | an unexpected token … after the end of the statement | 2 | `parser.py (parse_statement)` | — |
-| `—` | the extern function '…' cannot be generic | 2 | `parser.py (_parse_statement)` | — |
-| `—` | an extern function is a declaration with no body: no ':' after it | 2 | `parser.py (_parse_statement)` | — |
-| `—` | nested functions are not supported: a function defined inside the function '…' | 2 | `parser.py (_parse_statement)` | — |
-| `—` | the trait '…' takes one type parameter | 2 | `parser.py (_parse_statement)` | — |
-| `—` | the trait '…' needs a function signature on a following line | 2 | `parser.py (_parse_statement)` | — |
-| `—` | the trait '…' has no signatures | 2 | `parser.py (_parse_statement)` | — |
-| `—` | expected a call or an assignment after 'closure' | 2 | `parser.py (_parse_statement)` | — |
-| `—` | after 'closure' comes one simple statement: a function call or an assignment | 2 | `parser.py (_parse_statement)` | — |
-| `—` | the cstruct '…' cannot be generic | 2 | `parser.py (_parse_statement)` | — |
-| `—` | the cstruct '…' does not implement traits | 2 | `parser.py (_parse_statement)` | — |
-| `—` | expected an expression after '…' | 2 | `parser.py (parse_unary)` | — |
-| `—` | expected a module name or a file path after 'import' | 2 | `parser.py (_parse_statement)` | — |
-| `—` | expected the function's name in C between quotes after 'as' | 2 | `parser.py (_parse_statement)` | — |
-| `—` | the enum '…' needs at least one member on a following line | 2 | `parser.py (_parse_statement)` | — |
-| `—` | a trait's lines are function signatures with no body | 2 | `parser.py (_parse_statement)` | — |
-| `—` | one signature per line, with no ':' and no body | 2 | `parser.py (_parse_statement)` | — |
-| `—` | 'errors:' needs at least one error name on a following line | 2 | `parser.py (_parse_statement)` | — |
-| `—` | an opaque struct with no fields cannot be packed | 2 | `parser.py (_parse_statement)` | — |
-| `—` | expected ',' or ']' after the type-parameter name | 2 | `parser.py (parse_type_params)` | — |
-| `—` | one member per line: name, or name(field type), or name = value | 2 | `parser.py (_parse_statement)` | — |
-| `—` | one error name per line | 2 | `parser.py (_parse_statement)` | — |
-| `—` | expected 'case' inside a 'match' block but found … | 2 | `parser.py (_parse_statement)` | — |
-| `—` | the value of the enum member '…' is an integer literal | 2 | `parser.py (_parse_statement)` | — |
-| `—` | named values (name = value) are only for building structs, not for calling a function pointer | 2 | `parser.py (parse_primary)` | — |
-| `—` | an incomplete expression: expected a value but found … | 2 | `parser.py (parse_primary)` | — |
-| `—` | a token that is not valid in this place: … | 2 | `parser.py (parse_primary)` | — |
-
-## دلالي
+## syntax
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
-| `—` | the variable '…' is not defined in this scope | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
-| `—` | '…' is a global variable and cannot be changed inside the function '…' without declaring that | 2 | `semantic_analyzer.py (global_write_error)` | — |
-| `—` | the result of … of type '!…' is dropped: it may be an unhandled error | 2 | `semantic_analyzer.py (fallible_misuse)` | — |
-| `—` | … is of type '!…' (it may fail) and is not used as if it were '…' | 2 | `semantic_analyzer.py (fallible_misuse)` | — |
-| `—` | unknown type '…' | 2 | `semantic_analyzer.py (resolve_declared)` | — |
-| `—` | a tuple value with no known type: its type comes from its place | 2 | `semantic_analyzer.py (visit_TupleNode)` | — |
-| `—` | … with no item type | 2 | `semantic_analyzer.py (empty_literal_type)` | — |
-| `—` | the type of … '…' does not match the declared type '…' | 2 | `semantic_analyzer.py (apply_declared)` | — |
-| `—` | the type '…' does not support indexing | 2 | `semantic_analyzer.py (_index_container_error)` | — |
-| `—` | the value's type '…' does not match the pointee's type '…' | 2 | `semantic_analyzer.py (visit_DerefAssignNode)` | — |
-| `—` | the type '…' is not defined | 2 | `semantic_analyzer.py (named_type_for_impl)` | — |
-| `—` | the field '…' in the struct '…' has no type | 2 | `semantic_analyzer.py (untyped_field_error)` | — |
-| `—` | the opaque struct '…' is not used by value: it has no fields and no size | 2 | `semantic_analyzer.py (opaque_by_value)` | — |
-| `—` | the value's type '…' does not match the type of the field '…', which is '…' | 2 | `semantic_analyzer.py (visit_SetFieldNode)` | — |
-| `—` | the returned value's type '…' does not match the declared return type '…' of the function '…' | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |
-| `—` | the function or struct '…' is not defined | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
-| `—` | your definition of '…'… shadows '…' imported from '…' in the whole file, and it is not defined yet at this line | 2 | `semantic_analyzer.py (raise_if_shadowing_definition_comes_later)` | — |
-| `—` | the name '…' is defined in more than one imported file: … | 2 | `semantic_analyzer.py (imported_constant)` | — |
-| `—` | '…' is a function's name, not a variable | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
-| `—` | '…' is a struct's name, not a variable | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
-| `—` | '…' is an imported module, not a value | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
-| `—` | 'global' is only used inside functions | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | — |
-| `—` | the function '…' is of type 'void' and returns no value that can be used | 2 | `semantic_analyzer.py (analyze_value)` | — |
-| `—` | the type '…' is not valid: '…' … | 2 | `semantic_analyzer.py (resolve_optional)` | — |
-| `—` | the tuple '…' has … fields but the value holds … | 2 | `semantic_analyzer.py (analyze_tuple)` | — |
-| `—` | the field '…' in the tuple is of type '…' but the value is of type '…' | 2 | `semantic_analyzer.py (analyze_tuple)` | — |
-| `—` | destructuring is for a tuple, and the value is of type '…' | 2 | `semantic_analyzer.py (visit_DestructureNode)` | — |
-| `—` | the destructuring has … names and the tuple '…' has … fields | 2 | `semantic_analyzer.py (visit_DestructureNode)` | — |
-| `—` | the return type '…' in '…' is not valid | 2 | `semantic_analyzer.py (resolve_function_type)` | — |
-| `—` | the type '…' does not take item types in brackets | 2 | `semantic_analyzer.py (resolve_container_type)` | — |
-| `—` | the form of the type '…' is not correct | 2 | `semantic_analyzer.py (bad_form)` | — |
-| `—` | an array's size must be 1 or more | 2 | `semantic_analyzer.py (resolve_container_type)` | — |
-| `—` | the fraction literal … where an integer '…' is expected | 2 | `semantic_analyzer.py (adapt_literal)` | — |
-| `—` | cannot build … of type '…': the item type is not fully specified | 2 | `semantic_analyzer.py (empty_literal_type)` | — |
-| `—` | the key type '…' is not supported in maps | 2 | `semantic_analyzer.py (dict_literal)` | — |
-| `—` | '…' is not assigned to '…' implicitly: the value may not fit | 2 | `semantic_analyzer.py (apply_declared)` | — |
-| `—` | the number is too large | 2 | `semantic_analyzer.py (visit_NumberNode)` | — |
-| `—` | …: the unit is in no_default mode (nothing allocates from the default allocator) | 2 | `semantic_analyzer.py (no_default_error)` | — |
-| `—` | 'no_default' is a header written at the top of the file before any statement | 2 | `semantic_analyzer.py (visit_NoDefaultNode)` | — |
-| `—` | a literal value that allocates from the default allocator | 2 | `semantic_analyzer.py (check_literal_allocation)` | — |
-| `—` | no … with an explicit allocator for a slot of type '…': it holds a managed value (a str, a list or a map) | 2 | `semantic_analyzer.py (check_explicit_allocator)` | — |
-| `—` | '…' between '…' and '…': no type holds them both | 2 | `semantic_analyzer.py (numeric_peer)` | — |
-| `—` | the comparison '…' is not supported for the type '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | cannot add '…' and '…' with '+': the two types differ and there is no automatic conversion | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | the operation '…' is not supported for the types '…' and '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | division by zero | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | item … is of type '…' and '…' was expected | 2 | `semantic_analyzer.py (optional_elements)` | — |
-| `—` | an array needs at least one item | 2 | `semantic_analyzer.py (visit_ArrayNode)` | — |
-| `—` | the variable or constant '…' is already defined in this scope | 2 | `semantic_analyzer.py (visit_ConstAssignNode)` | — |
-| `—` | cannot assign a value of type '…' to the variable '…' of type '…' | 2 | `semantic_analyzer.py (visit_AssignNode)` | — |
-| `—` | the value's type '…' does not match the item type '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
-| `—` | the left side of '…' cannot be assigned to: the result of calling '…' is not a place | 2 | `semantic_analyzer.py (require_deref_target)` | — |
-| `—` | 'new' with no allocator allocates from the default one | 2 | `semantic_analyzer.py (analyze_new)` | — |
-| `—` | cannot make a pointer to 'void' | 2 | `semantic_analyzer.py (analyze_new)` | — |
-| `—` | cannot make a pointer to 'nil' without a type | 2 | `semantic_analyzer.py (analyze_new)` | — |
-| `—` | cannot add '…' and '…' with '+=': the two types differ and there is no automatic conversion | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | — |
-| `—` | the result of '…' here is of type '…' and cannot be stored in a place of type '…' | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | — |
-| `—` | … is only written inside a 'danger' region | 2 | `semantic_analyzer.py (require_unsafe)` | — |
-| `—` | … is refused by the --no-unsafe option | 2 | `semantic_analyzer.py (forbid_when_no_unsafe)` | — |
-| `—` | … cannot be of type '…': it holds a managed value (a str, a list or a map) | 2 | `semantic_analyzer.py (require_raw_element)` | — |
-| `—` | the argument here is a written type (i64, byte, a struct's name, pointer[...], slice[...]), not a value | 2 | `semantic_analyzer.py (written)` | — |
-| `—` | the type '…' is not fully specified or does not fit here | 2 | `semantic_analyzer.py (type_argument)` | — |
-| `—` | 'unchecked' comes before an indexing or a conversion to a fixed-size type: unchecked container[index], unchecked i8(x) | 2 | `semantic_analyzer.py (visit_UncheckedNode)` | — |
-| `—` | the index must be an integer but '…' was found | 2 | `semantic_analyzer.py (index_low_level)` | — |
-| `—` | the constant '…' cannot be used as the loop variable | 2 | `semantic_analyzer.py (check_loop_variable)` | — |
-| `—` | 'stop' cannot be used outside a loop | 2 | `semantic_analyzer.py (visit_BreakNode)` | — |
-| `—` | 'skip' cannot be used outside a loop | 2 | `semantic_analyzer.py (visit_ContinueNode)` | — |
-| `—` | 'trait' is only at the top level of the file | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `—` | '…' is a standard trait in the compiler and is not defined in a program | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `—` | the trait '…' is already defined (line …) | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `—` | the name '…' is already defined as a type | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `—` | an impl declaration is only at the top level of the file | 2 | `semantic_analyzer.py (visit_ImplementsNode)` | — |
-| `—` | instantiating the generic … '…' never ends: every instance asks for one with a larger type (the depth limit is …) | 2 | `semantic_analyzer.py (check_generic_budget)` | — |
-| `—` | the … '…' takes … (…), got … | 2 | `semantic_analyzer.py (generic_bindings)` | — |
-| `—` | the field '…' in the generic struct has no type | 2 | `semantic_analyzer.py (generic_field_type)` | — |
-| `—` | the type of the field '…' is not fully specified: '…' | 2 | `semantic_analyzer.py (generic_field_type)` | — |
-| `—` | the enum '…' has no member named '…' | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | — |
-| `—` | the member '…' in the enum '…' has no payload: use it without brackets | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | — |
-| `—` | the member '…' in '…' needs …, got … | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | — |
-| `—` | could not infer the type parameter '…' in '…' | 2 | `semantic_analyzer.py (infer_enum_args)` | — |
-| `—` | the type parameters in '…' are types, not numbers | 2 | `semantic_analyzer.py (resolve_generic_type)` | — |
-| `—` | the struct '…' is already defined (line …) | 2 | `semantic_analyzer.py (visit_StructDefNode)` | — |
-| `—` | the field '…' in the cstruct '…' is of type '…': it has no layout in C | 2 | `semantic_analyzer.py (check_c_field)` | — |
-| `—` | the field '…' cannot be of type '…' | 2 | `semantic_analyzer.py (struct_field_type)` | — |
-| `—` | the default value of the field '…' is of type '…' but the field is of type '…' | 2 | `semantic_analyzer.py (struct_field_type)` | — |
-| `—` | the struct '…' has only …, got … | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
-| `—` | the struct '…' has no fields, but values were passed to it | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
-| `—` | the value of the field '…' is of type '…' but the field in the struct '…' is of type '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
-| `—` | the field '…' of the struct '…' has no default value and its value must be passed | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
-| `—` | the struct '…' is not defined | 2 | `semantic_analyzer.py (visit_StructInitNode)` | — |
-| `—` | the type '…' has no fields | 2 | `semantic_analyzer.py (_struct_field)` | — |
-| `—` | the struct '…' has no field named '…' | 2 | `semantic_analyzer.py (_struct_field)` | — |
-| `—` | the member '…' in the tagged union '…' has a payload: build it with brackets, like ….…(…) | 2 | `semantic_analyzer.py (enum_member)` | — |
-| `—` | 'enum' is only at the top level of the file | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `—` | the name '…' is already defined as a struct | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `—` | the enum '…' is already defined (line …) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `—` | the name '…' is already used for a struct | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
-| `—` | an 'extern' declaration is only at the top level of the file, not inside a function | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | — |
-| `—` | an 'extern' declaration is refused by the --no-ffi option | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | — |
-| `—` | the name '…' is already defined | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | — |
-| `—` | the function '…' …, got … | 2 | `semantic_analyzer.py (analyze_extern_call)` | — |
-| `—` | 'err_closure' in the function '…', which does not return an error | 2 | `semantic_analyzer.py (visit_DeferNode)` | — |
-| `—` | the variable '…' is not defined: an assignment in 'closure' does not define a new variable | 2 | `semantic_analyzer.py (visit_DeferNode)` | — |
-| `—` | 'return' cannot be used outside a function | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |
-| `—` | the function '…' is of type 'void' and cannot return a value | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |
-| `—` | the function '…' returns '!void': either 'return' alone or 'return error.name' | 2 | `semantic_analyzer.py (fallible_return)` | — |
-| `—` | 'errors:' is only at the top level of the file | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | — |
-| `—` | the error '…' is not defined | 2 | `semantic_analyzer.py (visit_ErrorValueNode)` | — |
-| `—` | 'try' in the function '…', which does not return an error (its type is '…') | 2 | `semantic_analyzer.py (visit_TryNode)` | — |
-| `—` | 'try' on an expression that cannot fail (its type is '…') | 2 | `semantic_analyzer.py (visit_TryNode)` | — |
-| `—` | 'with' and 'from' follow an error value, but '…' was found | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | — |
-| `—` | 'iferr' after an expression that cannot fail and is never nil (its type is '…') | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
-| `—` | an optional value holds no error to name '…' | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
-| `—` | an 'iferr' block is expected to give a value of type '…' | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
-| `—` | the fallback value is of type '…' and the expression returns '…' | 2 | `semantic_analyzer.py (yields_on_every_path)` | — |
-| `—` | the function '…' is not defined | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
-| `—` | named values (name = value) are only for building structs, and '…' is not a struct | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
-| `—` | '…' is a variable, not a function | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
-| `—` | '…' …, got … | 2 | `semantic_analyzer.py (analyze_builtin)` | — |
-| `—` | '…' is only used in the head of a 'for' loop | 2 | `semantic_analyzer.py (analyze_builtin)` | — |
-| `—` | argument number … to '…' cannot be printed: … | 2 | `semantic_analyzer.py (analyze_joined_arg)` | — |
-| `—` | the last allocator argument to '…' is left out | 2 | `semantic_analyzer.py (analyze_call)` | — |
-| `—` | '…' does not implement '…', which '…' requires | 2 | `semantic_analyzer.py (check_type_constraints)` | — |
-| `—` | the function '…' is declared with the return type '…' but it returns no value | 2 | `semantic_analyzer.py (instantiate)` | — |
-| `—` | the extern function '…' cannot be taken as a value | 2 | `semantic_analyzer.py (function_value)` | — |
-| `—` | the function '…' cannot be taken as a value: its parameter or return types are not fully specified | 2 | `semantic_analyzer.py (function_value)` | — |
-| `—` | '…' of type '…' …, got … | 2 | `semantic_analyzer.py (analyze_indirect_call)` | — |
-| `—` | no function '…' is called with a dot on a value of type '…' | 2 | `semantic_analyzer.py (try_uniform_call)` | — |
-| `—` | '…' is not a module imported in this file | 2 | `semantic_analyzer.py (visit_CallExprNode)` | — |
-| `—` | '…' is of type '…' and is not a function to call | 2 | `semantic_analyzer.py (visit_CallExprNode)` | — |
-| `—` | there is no global variable named '…' | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | — |
-| `—` | '…' is a command, not a function that returns a value | 2 | `semantic_analyzer.py (analyze_value)` | — |
-| `—` | the type '…' is only a function's return type | 2 | `semantic_analyzer.py (resolve_declared)` | — |
-| `—` | the return type '…' is not valid | 2 | `semantic_analyzer.py (resolve_declared)` | — |
-| `—` | the type '…' was removed: write its width, usually … | 2 | `semantic_analyzer.py (resolve_declared)` | — |
-| `—` | the type 'slice' needs its item type | 2 | `semantic_analyzer.py (resolve_declared)` | — |
-| `—` | the type 'pointer' needs its pointee type | 2 | `semantic_analyzer.py (resolve_declared)` | — |
-| `—` | the type of the field '…' in the tuple is not valid: '…' | 2 | `semantic_analyzer.py (resolve_tuple_type)` | — |
-| `—` | the type of the parameter '…' in '…' is not valid | 2 | `semantic_analyzer.py (resolve_function_type)` | — |
-| `—` | the items of '…' cannot be of type '…' | 2 | `semantic_analyzer.py (element)` | — |
-| `—` | cannot make a pointer to '…' | 2 | `semantic_analyzer.py (resolve_container_type)` | — |
-| `—` | the pointee's type is not fully specified: '…' | 2 | `semantic_analyzer.py (resolve_container_type)` | — |
-| `—` | the literal … is outside the range of '…' (… to …) | 2 | `semantic_analyzer.py (adapt_literal)` | — |
-| `—` | the array is declared with size … but the value holds … | 2 | `semantic_analyzer.py (list_literal)` | — |
-| `—` | the constant '…' is not defined in its module | 2 | `semantic_analyzer.py (visit_VarNode)` | — |
-| `—` | 'default' is named | 2 | `semantic_analyzer.py (visit_VarNode)` | — |
-| `—` | the logical operator '…' needs boolean values but the type '…' was found | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | the bitwise operation '…' is only for integers but the type '…' was found | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | cannot compare the different types '…' and '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | the bitwise not '~' is only for integers but the type '…' was found | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | — |
-| `—` | the not operator '!' needs a boolean value but the type '…' was found | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | — |
-| `—` | every item of … must be of the same type (expected '…' and found '…') | 2 | `semantic_analyzer.py (_unify_element_types)` | — |
-| `—` | an array's size must be an integer but '…' was found | 2 | `semantic_analyzer.py (visit_ArrayNode)` | — |
-| `—` | the value of the constant '…' cannot be changed | 2 | `semantic_analyzer.py (visit_AssignNode)` | — |
-| `—` | the index … is outside the array's bounds (the size is …) | 2 | `semantic_analyzer.py (_check_array_bounds)` | — |
-| `—` | a pointer cannot be indexed | 2 | `semantic_analyzer.py (_index_container_error)` | — |
-| `—` | a string's index must be an integer but '…' was found | 2 | `semantic_analyzer.py (visit_IndexNode)` | — |
-| `—` | the old form for defining an array was removed | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
-| `—` | the value's type '…' does not match the list's item type '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
-| `—` | '+=' on a str allocates from the default allocator | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | — |
-| `—` | … must be a boolean value (true/false) but it is of type '…' | 2 | `semantic_analyzer.py (check_condition)` | — |
-| `—` | the loop variable '…' was defined earlier with the type '…' and cannot take items of type '…' | 2 | `semantic_analyzer.py (check_loop_variable)` | — |
-| `—` | the type '…' cannot be used in 'match' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `—` | the fraction type '…' cannot be used in 'match' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `—` | the 'match' on the enum '…' does not name: … | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `—` | the 'match' on the error of '…' does not name: … | 2 | `semantic_analyzer.py (check_error_sets)` | — |
-| `—` | '…' is not a type parameter in '…' | 2 | `semantic_analyzer.py (check_constraints_declared)` | — |
-| `—` | the trait '…' is not defined | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `—` | the function '…' is repeated in the trait '…' | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `—` | the function '…' in the trait '…' takes no parameter of '…' | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
-| `—` | the trait '…' is for the builtin types only and a type of your own does not implement it | 2 | `semantic_analyzer.py (register_impl)` | — |
-| `—` | the type parameter '…' is repeated in the … '…' | 2 | `semantic_analyzer.py (register_generic_template)` | — |
-| `—` | the type parameter '…' in the … '…' is named after a builtin type | 2 | `semantic_analyzer.py (register_generic_template)` | — |
-| `—` | the field '…' is repeated in the struct '…' | 2 | `semantic_analyzer.py (visit_StructDefNode)` | — |
-| `—` | the field '…' in the cstruct '…' has no type | 2 | `semantic_analyzer.py (visit_StructDefNode)` | — |
-| `—` | the struct '…' holds itself by value in the field '…' (its size would be infinite) | 2 | `semantic_analyzer.py (check_field_references)` | — |
-| `—` | the struct '…' is defined after '…' and is not held by value before it is defined | 2 | `semantic_analyzer.py (check_field_references)` | — |
-| `—` | the pointer of type '…' has no fields | 2 | `semantic_analyzer.py (_struct_field)` | — |
-| `—` | the width of the enum '…' is an integer type with its size, not '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `—` | the value of the member '…' (…) is outside the range of '…' (… to …) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `—` | the member '…' is repeated in the enum '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `—` | the tagged union '…': a width is not given for a tagged union (its tag is always i64) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `—` | the parameter name '…' is repeated in the function '…' | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
-| `—` | the return type 'nil' is not supported; use 'void' for functions that return no value | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
-| `—` | the type 'str_or_nil' was removed: write str? | 2 | `semantic_analyzer.py (c_type)` | — |
-| `—` | the struct '…' by value in … of the extern function '…': Meem does not pass structs to C by value | 2 | `semantic_analyzer.py (c_type)` | — |
-| `—` | the type '…' in … of the extern function '…': … | 2 | `semantic_analyzer.py (c_type)` | — |
-| `—` | the parameter '…' in the extern function '…' is a function C will call: pass the name of a defined function directly | 2 | `semantic_analyzer.py (analyze_extern_call)` | — |
-| `—` | the argument for the parameter '…' in the extern function '…' must be of type '…' (…) but '…' was passed | 2 | `semantic_analyzer.py (analyze_extern_call)` | — |
-| `—` | an 'iferr' block in a 'closure' is not left with '…': the function is leaving already | 2 | `semantic_analyzer.py (visit_DeferNode)` | — |
-| `—` | the function '…' must return a value of type '…' | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |
-| `—` | the function '…' returns '!…': return a value or an error | 2 | `semantic_analyzer.py (fallible_return)` | — |
-| `—` | the returned value's type '…' does not match '…' in the return type '!…' of the function '…' | 2 | `semantic_analyzer.py (fallible_return)` | — |
-| `—` | the error '…' is from the standard set: it is not defined again | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | — |
-| `—` | 'from' takes a value of type 'error' but '…' was found | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | — |
-| `—` | 'with' takes single values (a str, an integer, a fraction, a bool, a char, an enum, an error) but '…' was found | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | — |
-| `—` | 'iferr _' in a statement of its own: no fallback value is given | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
-| `—` | 'iferr value' on a '!void' expression, which has no result | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
-| `—` | the fallback value is of type '…' and the expression returns '…' on success | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
-| `—` | '…' is a variable of type '…': it does not hold the error | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
-| `—` | '…(...)' takes the member's number only | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
-| `—` | '…(...)' takes a number (the member's number from 0), not '…' | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
-| `—` | '…' with no allocator allocates from the default one (or frees to it) | 2 | `semantic_analyzer.py (analyze_builtin)` | — |
-| `—` | could not settle what the function '…' returns at this recursive call | 2 | `semantic_analyzer.py (analyze_call)` | — |
-| `—` | argument number … to '…' must be of type '…' but '…' was passed | 2 | `semantic_analyzer.py (analyze_indirect_call)` | — |
-| `—` | '…' is ambiguous in a dot call: … | 2 | `semantic_analyzer.py (try_uniform_call)` | — |
-| `—` | '…' declares '…' and has no '…' function, and one cannot be derived: … | 2 | `semantic_analyzer.py (verify_impls)` | — |
-| `—` | the module '…' is refused by the --no-system option | 2 | `semantic_analyzer.py (check_system_imports)` | — |
-| `—` | 'unchecked' comes before an assignment to an item: unchecked container[index] = value | 2 | `semantic_analyzer.py (analyze_statement)` | — |
-| `—` | '…' is defined locally in the function before it is declared global | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | — |
-| `—` | pointers are only compared with '==' and '!=' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | cannot compare '…' with '…': two different kinds of pointer | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | cannot compare '…' with '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | '…' between two optional values ('…') is not supported | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | comparing lists, arrays, maps and structs directly is not supported | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | '+' on two non-constant strings allocates from the default allocator | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | the minus operator '-' only applies to numbers but the type '…' was found | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | — |
-| `—` | '-' on '…': an unsigned type has no negative | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | — |
-| `—` | the variable '…' was defined earlier with the type '…' and cannot be defined again with the type '…' | 2 | `semantic_analyzer.py (visit_AssignNode)` | — |
-| `—` | '…' starts with the value nil and no type | 2 | `semantic_analyzer.py (visit_AssignNode)` | — |
-| `—` | a list's or an array's index must be an integer but '…' was found | 2 | `semantic_analyzer.py (visit_IndexNode)` | — |
-| `—` | the value's type '…' does not match the map's value type '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
-| `—` | the default branch 'case _' is repeated | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `—` | '…' may return the error '…', which is not in its declared set {…} | 2 | `semantic_analyzer.py (check_error_sets)` | — |
-| `—` | the error set of '…' is not known here: add case _ | 2 | `semantic_analyzer.py (check_error_sets)` | — |
-| `—` | '…' does not return the error '…' | 2 | `semantic_analyzer.py (check_error_sets)` | — |
-| `—` | the field '…' has no default value and comes after the field '…', which has one | 2 | `semantic_analyzer.py (visit_StructDefNode)` | — |
-| `—` | a value with no name after named values when building the struct '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
-| `—` | the field '…' was given a value more than once when building the struct '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
-| `—` | the value … is repeated in the enum '…': the members '…' and '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `—` | the type of the parameter '…' cannot be '…' | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
-| `—` | the error '…' is repeated in 'errors:' | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | — |
-| `—` | the function '…' returns '…' in one place and '…' in another | 2 | `semantic_analyzer.py (check_container_return)` | — |
-| `—` | argument number … to '…' is of type '…' and may be nil | 2 | `semantic_analyzer.py (analyze_builtin)` | — |
-| `—` | the argument for the parameter '…' in the function '…' must be of type '…' but '…' was passed | 2 | `semantic_analyzer.py (analyze_call)` | — |
-| `—` | '…' of type '…' is never nil | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | '…' between two values of the tagged union '…' needs 'impl Equatable' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
-| `—` | the map's key should be of type '…', not '…' | 2 | `semantic_analyzer.py (visit_IndexNode)` | — |
-| `—` | the map's key type '…' does not match the expected '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
-| `—` | the pattern 'case ….…(...)' needs a tagged union but the expression is of type '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `—` | the enum '…' does not match the expression's enum '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `—` | the member '…' in the enum '…' has … fields but the case gave … | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `—` | the field name '…' is repeated in the payload of the member '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `—` | the type '…' in a function passed to C is not supported | 2 | `semantic_analyzer.py (c_type)` | — |
-| `—` | cannot iterate over the type '…' | 2 | `semantic_analyzer.py (visit_ForInNode)` | — |
-| `—` | the case's type '…' does not match the expression's type '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `—` | the tagged union '…' does not name itself by value: use pointer[…] | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
-| `—` | 'len' does not work with the type '…' | 2 | `builtin_funcs.py (emit)` | — |
-| `—` | '…' only works with maps but the type '…' was found | 2 | `builtin_funcs.py (_check_dict_and_key)` | — |
-| `—` | '…' needs a pointer but the argument is of type '…' | 2 | `builtin_funcs.py (_require_pointer)` | — |
-| `—` | argument number … to '…' must be … but the type '…' was found | 2 | `builtin_funcs.py (_require)` | — |
-| `—` | 'range' is only used in the head of a 'for' loop | 2 | `builtin_funcs.py (emit)` | — |
-| `—` | 'len' only works with lists, arrays, maps and strings but the type '…' was found | 2 | `builtin_funcs.py (check)` | — |
-| `—` | 'append' only works with lists but … is of type '…' | 2 | `builtin_funcs.py (check)` | — |
-| `—` | an item cannot be appended to the array … because its size is fixed | 2 | `builtin_funcs.py (check)` | — |
-| `—` | 'append' cannot be used with the map … | 2 | `builtin_funcs.py (check)` | — |
-| `—` | 'append' only works with lists but the type '…' was found | 2 | `builtin_funcs.py (emit)` | — |
-| `—` | 'parse' reads text, not '…' | 2 | `builtin_funcs.py (check)` | — |
-| `—` | 'parse' reads a number of the numeric types, not '…' | 2 | `builtin_funcs.py (check)` | — |
-| `—` | 'wrapping' converts an integer into an integer type | 2 | `builtin_funcs.py (check)` | — |
-| `—` | cannot convert … into a str | 2 | `builtin_funcs.py (check)` | — |
-| `—` | 'copy' works with lists, maps, structs, arrays and strings but the type '…' was found | 2 | `builtin_funcs.py (check)` | — |
-| `—` | 'copy' does not work with the type '…' | 2 | `builtin_funcs.py (emit)` | — |
-| `—` | 'list_of' takes a list, not '…' | 2 | `builtin_funcs.py (check)` | — |
-| `—` | argument number 1 to 'join' must be a list of strings but the type '…' was found | 2 | `builtin_funcs.py (check)` | — |
-| `—` | the step of 'range' cannot be zero | 2 | `builtin_funcs.py (check)` | — |
-| `—` | argument number … to '…' is of type '…' and cannot be put in a message | 2 | `builtin_funcs.py (check)` | — |
-| `—` | '…' is for integers, not '…' | 2 | `builtin_funcs.py (check)` | — |
-| `—` | the constant '…' cannot be freed: 'free' makes the pointer nil, which changes the constant | 2 | `builtin_funcs.py (check)` | — |
-| `—` | argument number … to 'concat' is of type '…' and is not joined into a str | 2 | `builtin_funcs.py (check)` | — |
-| `—` | the bounds of 'range' must be integers but the type '…' was found | 2 | `builtin_funcs.py (check)` | — |
-| `—` | the item count in '…' is an integer, not '…' | 2 | `lowlevel.py (check)` | — |
-| `—` | 'c_str' takes a str but '…' was found | 2 | `lowlevel.py (check)` | — |
-| `—` | 'from_c_str' takes a c_str (pointer[u8]) but '…' was found | 2 | `lowlevel.py (check)` | — |
-| `—` | 'slice' takes a pointer to a block but '…' was found | 2 | `lowlevel.py (check)` | — |
-| `—` | a slice's length is an integer, not '…' | 2 | `lowlevel.py (check)` | — |
-| `—` | 'raw_slice' takes a raw_pointer but '…' was found | 2 | `lowlevel.py (check)` | — |
-| `—` | 'piece' takes a slice but '…' was found | 2 | `lowlevel.py (check)` | — |
-| `—` | no cast from '…' to '…' | 2 | `lowlevel.py (check)` | — |
-| `—` | '…' converts a number, not '…' | 2 | `lowlevel.py (check)` | — |
-| `—` | '…' on a fraction needs a rounding: math.trunc, floor, ceil or round | 2 | `lowlevel.py (check)` | — |
-| `—` | a piece's two bounds are integers, not '…' | 2 | `lowlevel.py (check)` | — |
-| `—` | … is an allocator (of type 'allocator'), not '…' | 2 | `allocators.py (require_allocator)` | — |
-| `—` | 'fixed_buffer' takes a slice[byte], not '…' | 2 | `allocators.py (check)` | — |
-| `—` | argument number … to '…' must be a str but the type '…' was found | 2 | `collection_builtins.py (_require_text)` | — |
-| `—` | the position in '…' is an integer, not '…' | 2 | `collection_builtins.py (_require_index)` | — |
-| `—` | '…' takes … but the type '…' was found | 2 | `collection_builtins.py (_check_container_search)` | — |
-| `—` | '…' on a list whose items are '…' is not supported | 2 | `collection_builtins.py (_check_container_search)` | — |
-| `—` | the value is of type '…' and the list's items are '…' | 2 | `collection_builtins.py (_check_container_search)` | — |
-| `—` | '…' works with lists but the type '…' was found | 2 | `collection_builtins.py (_require_list)` | — |
-| `—` | the map's key is of type '…', not '…' | 2 | `collection_builtins.py (_check_container_search)` | — |
-| `—` | 'sort' on a list whose items are '…' is not supported | 2 | `collection_builtins.py (check)` | — |
-| `—` | the comparator of 'sort_by' is of type '…' but '…' was found | 2 | `collection_builtins.py (check)` | — |
-| `—` | '…' works with maps but the type '…' was found | 2 | `collection_builtins.py (check)` | — |
-| `—` | 'str_from_bytes' takes a slice[byte], not '…' | 2 | `collection_builtins.py (check)` | — |
-| `—` | argument number … to '…' must be '…', not '…' | 2 | `std_intrinsics.py (_expect)` | — |
-| `—` | '_slice_data' takes a slice, not '…' | 2 | `std_intrinsics.py (check)` | — |
-| `—` | the module '…' does not exist | 2 | `modules.py (locate)` | — |
-| `—` | '…' is private to the module '…' (defined there with 'private') | 2 | `modules.py (qualified)` | — |
-| `—` | the enum '…' is defined in more than one imported file: … | 2 | `modules.py (enum_name)` | — |
-| `—` | the struct '…' is defined in more than one imported file: … | 2 | `modules.py (type_name)` | — |
-| `—` | cannot assign to '….…': what the module '…' exports are constants, functions and structs, and they are not changed from outside it | 2 | `modules.py (visit)` | — |
-| `—` | this file is a program, not a library: it has an executable statement at the top level | 2 | `modules.py (check_library_statements)` | — |
-| `—` | the imported file does not exist: … | 2 | `modules.py (locate)` | — |
-| `—` | '…' is a variable private to the module '…' | 2 | `modules.py (qualified)` | — |
-| `—` | '…' does not end in .meem: the main file must be a Meem source file | 2 | `modules.py (load_program)` | — |
-| `—` | an 'import' statement after other statements | 2 | `modules.py (load_module)` | — |
-| `—` | the name '…' is used for two modules imported in this file | 2 | `modules.py (load_module)` | — |
-| `—` | a circular import: … | 2 | `modules.py (resolve_import)` | — |
-| `—` | the imported file '…' is not UTF-8 | 2 | `modules.py (resolve_import)` | — |
-| `—` | '….…' is a function or a struct, not a constant | 2 | `modules.py (qualified)` | — |
-| `—` | the module '…' holds no struct named '…' | 2 | `modules.py (type_expr)` | — |
-| `—` | '…' is a standard module's name, and the project has a file with the same name: … | 2 | `modules.py (locate)` | — |
-| `—` | '….…' is a constant, not a function | 2 | `modules.py (qualified)` | — |
-| `—` | the module '…' does not hold '…' | 2 | `modules.py (qualified)` | — |
-| `—` | the reference-counting machinery was used (…) and MEEM_FORBID_RC forbids it | 2 | `codegen.py (forbid_rc)` | — |
-| `—` | verification of the generated LLVM code failed: … | 2 | `codegen.py (finish_module)` | — |
-| `—` | an internal compiler error during the check (…): … | 2 | `main.py (check_source)` | — |
+| `E0009` | 'errors:' needs at least one error name on a following line | 2 | `parser.py (_parse_statement)` | — |
+| `E0010` | 'iferr' does not chain: handle the error once | 2 | `parser.py (parse_catch)` | — |
+| `E0011` | one error name per line | 2 | `parser.py (_parse_statement)` | — |
+| `E0012` | the expression is deeper than the compiler supports (more than … levels of brackets or chained operations) | 2 | `parser.py (too_complex)` | `tests/programs/safety/brackets_deeper_from_limit.meem` |
+| `E0013` | the enum '…' needs at least one member on a following line | 2 | `parser.py (_parse_statement)` | — |
+| `E0014` | an extern function is a declaration with no body: no ':' after it | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/syntax_extern.meem` |
+| `E0015` | nested functions are not supported: a function defined inside the function '…' | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/function_inside_function.meem` |
+| `E0016` | the left side of '=' cannot be assigned to | 2 | `parser.py (_parse_statement)` | — |
+| `E0017` | the left side of '…' cannot be modified | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/syntax_builtin.meem` |
+| `E0018` | named values (name = value) are only for building structs, not for calling a function pointer | 2 | `parser.py (parse_primary)` | — |
+| `E0019` | the line ended abruptly: expected … | 2 | `parser.py (consume)` | `tests/programs/errors/syntax_builtin.meem` |
+| `E0020` | the file ended before the expression was complete: expected a value or an expression | 2 | `parser.py (parse_primary)` | — |
+| `E0021` | the file ended before the statement was complete: expected … | 2 | `parser.py (consume)` | — |
+| `E0022` | after 'closure' comes one simple statement: a function call or an assignment | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/closure_errors.meem` |
+| `E0023` | the blocks nest deeper than the compiler supports (more than … levels) | 2 | `parser.py (parse_block)` | `tests/programs/safety/blocks_deeper_from_limit.meem` |
+| `E0024` | an incomplete expression: expected a value but found … | 2 | `parser.py (parse_primary)` | `tests/programs/errors/syntax_multi.meem` |
+| `E0025` | an invalid field definition inside the struct | 2 | `parser.py (parse_struct_field)` | — |
+| `E0026` | a token that is not valid in this place: … | 2 | `parser.py (parse_primary)` | — |
+| `E0027` | an unexpected token … after the end of the statement | 2 | `parser.py (parse_statement)` | `tests/programs/all_language.meem` |
+| `E0028` | one member per line: name, or name(field type), or name = value | 2 | `parser.py (_parse_statement)` | — |
+| `E0029` | expected 'case' inside a 'match' block but found … | 2 | `parser.py (_parse_statement)` | — |
+| `E0030` | expected a call or an assignment after 'closure' | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/closure_errors.meem` |
+| `E0031` | expected the function's name in C between quotes after 'as' | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/syntax_extern3.meem` |
+| `E0032` | expected a module name or a file path after 'import' | 2 | `parser.py (_parse_statement)` | — |
+| `E0033` | expected an expression after '…' | 2 | `parser.py (parse_unary)` | — |
+| `E0034` | expected a fallback value or "name:" after 'iferr' | 2 | `parser.py (parse_catch)` | — |
+| `E0035` | expected … but found … | 2 | `parser.py (consume)` | `tests/programs/errors/bracket_no_matches.meem` |
+| `E0036` | … needs a body (a block) after the colon | 2 | `parser.py (_parse_block)` | — |
+| `E0385` | the program is deeper than the compiler supports (very deep nesting in the expressions or the blocks) | 2 | `main.py (too_deep_error)` | — |
+| `E0386` | an extra comma in the arguments of '…': there is no value after it | 2 | `parser.py (extra_comma_error)` | `tests/programs/errors/syntax_comma_trailing.meem` |
+| `E0387` | an extra comma in the arguments of '…': there is no value before it | 2 | `parser.py (extra_comma_error)` | `tests/programs/errors/syntax_comma_trailing.meem` |
+| `E0433` | '…' is a reserved word and cannot be a name | 2 | `parser.py (check_name)` | `tests/programs/errors/word_reserved_name.meem` |
+| `E0442` | '?' once: an optional type is not optional again | 2 | `parser.py (parse_type)` | — |
+| `E0448` | 'from' comes before 'with': error.name from e with values | 2 | `parser.py (parse_error_context)` | `tests/programs/errors/context_errors_sort.meem` |
+| `E0474` | '…' is a builtin's name and cannot be the name of a variable or a parameter | 2 | `parser.py (binding)` | `tests/programs/errors/name_builtin_as_param.meem` |
+| `E0479` | an opaque struct with no fields cannot be packed | 2 | `parser.py (_parse_statement)` | — |
+| `E0483` | the value of the enum member '…' is an integer literal | 2 | `parser.py (_parse_statement)` | — |
+| `E0484` | a tuple has two fields or more | 2 | `parser.py (parse_tuple_type)` | `tests/programs/errors/tuple_with_field_one.meem` |
+| `E0485` | the field '…' is repeated in the tuple | 2 | `parser.py (parse_tuple_type)` | — |
+| `E0505` | expected ',' or ']' after the type-parameter name | 2 | `parser.py (parse_type_params)` | `tests/programs/errors/generic_errors.meem` |
+| `E0511` | the cstruct '…' cannot be generic | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/struct_c_generic.meem` |
+| `E0515` | the extern function '…' cannot be generic | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/extern_generic.meem` |
+| `E0525` | the trait '…' takes one type parameter | 2 | `parser.py (_parse_statement)` | — |
+| `E0526` | the trait '…' needs a function signature on a following line | 2 | `parser.py (_parse_statement)` | — |
+| `E0527` | a trait's lines are function signatures with no body | 2 | `parser.py (_parse_statement)` | — |
+| `E0528` | one signature per line, with no ':' and no body | 2 | `parser.py (_parse_statement)` | — |
+| `E0529` | the trait '…' has no signatures | 2 | `parser.py (_parse_statement)` | — |
+| `E0530` | the cstruct '…' does not implement traits | 2 | `parser.py (_parse_statement)` | — |
 
-## تحذير
+## semantic
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
-| `—` | the variable '…' may be used here before a value is assigned to it | 0 | `semantic_analyzer.py (check_assigned)` | — |
-| `—` | this assignment creates a local variable that shadows the global '…' | 0 | `semantic_analyzer.py (warn_shadowed_global)` | — |
-| `—` | … '…' named after … '…' | 0 | `semantic_analyzer.py (warn_type_name)` | — |
-| `—` | a new assignment to '…' after it was named in 'closure': the closure will work on the new value, not the old one | 0 | `semantic_analyzer.py (visit_AssignNode)` | — |
-| `—` | the generic … '…' passed … instances | 0 | `semantic_analyzer.py (check_generic_budget)` | — |
-| `—` | the function '…' was defined again | 0 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
-| `—` | the function '…' may end without returning a value | 0 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
-| `—` | '…' is named in a 'closure' that runs after this return: it may return what you freed | 0 | `semantic_analyzer.py (visit_ReturnNode)` | — |
-| `—` | the name '…' is reserved for a builtin | 0 | `semantic_analyzer.py (warn_builtin_name)` | — |
-| `—` | this code will never run | 0 | `semantic_analyzer.py (_analyze_block)` | — |
-| `—` | this expression does no work as a statement of its own | 0 | `semantic_analyzer.py (analyze_statement)` | — |
-| `—` | the result of 'new' is dropped: the slot cannot be reached or freed after this line | 0 | `semantic_analyzer.py (analyze_statement)` | — |
-| `—` | the declared size (…) differs from how many items there are (…) | 0 | `semantic_analyzer.py (visit_ArrayNode)` | — |
-| `—` | (in a function that was never called) … | 0 | `semantic_analyzer.py (demote_unused)` | — |
-| `—` | … '…' … the builtin with the same name | 0 | `semantic_analyzer.py (warn_builtin_name)` | — |
-| `—` | '…' is manual memory: a double free and use after free are only caught with --debug-mem | 0 | `semantic_analyzer.py (analyze_builtin)` | — |
-| `—` | the key … is repeated in the map | 0 | `semantic_analyzer.py (dict_literal)` | — |
-| `—` | 'case _' is never reached: every error of '…' is named | 0 | `semantic_analyzer.py (check_error_sets)` | — |
-| `—` | the value … is repeated in 'match' | 0 | `semantic_analyzer.py (visit_SwitchNode)` | — |
-| `—` | '…' is a standard module's name; the standard one was imported, not the file … | 0 | `modules.py (locate)` | — |
-| `—` | defining … '…' here shadows '…' imported from '…' | 0 | `modules.py (warn_shadowed_imports)` | — |
-| `—` | no evidence that it is freed … '…': … | 0 | `memory_check.py (check_body)` | — |
-| `—` | 'free(…)' returns the list alone: the parts from 'split' inside it are left with no owner | 0 | `memory_check.py (check_body)` | — |
-| `—` | … '…' is allocated on every … and never freed: … | 0 | `memory_check.py (check_body)` | — |
-| `—` | no evidence that … '…' is freed: … | 0 | `memory_check.py (check_body)` | — |
+| `E0037` | '+' on two non-constant strings allocates from the default allocator | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `E0038` | '+=' on a str allocates from the default allocator | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | — |
+| `E0039` | 'errors:' is only at the top level of the file | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | — |
+| `E0040` | 'return' cannot be used outside a function | 2 | `semantic_analyzer.py (visit_ReturnNode)` | `tests/programs/errors/semantic_functions_and_structs.meem` |
+| `E0041` | 'append' only works with lists but the type '…' was found | 2 | `builtin_funcs.py (emit)` | — |
+| `E0042` | 'append' only works with lists but … is of type '…' | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_builtin.meem` |
+| `E0043` | 'default' is named | 2 | `semantic_analyzer.py (visit_VarNode)` | — |
+| `E0044` | 'no_default' is a header written at the top of the file before any statement | 2 | `semantic_analyzer.py (visit_NoDefaultNode)` | `tests/programs/errors/no_default_errors.meem` |
+| `E0045` | 'unchecked' comes before an assignment to an item: unchecked container[index] = value | 2 | `semantic_analyzer.py (analyze_statement)` | — |
+| `E0046` | 'unchecked' comes before an indexing or a conversion to a fixed-size type: unchecked container[index], unchecked i8(x) | 2 | `semantic_analyzer.py (visit_UncheckedNode)` | `tests/programs/errors/layer_low_errors.meem` |
+| `E0047` | 'skip' cannot be used outside a loop | 2 | `semantic_analyzer.py (visit_ContinueNode)` | — |
+| `E0048` | 'enum' is only at the top level of the file | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `E0049` | 'stop' cannot be used outside a loop | 2 | `semantic_analyzer.py (visit_BreakNode)` | `tests/programs/errors/semantic_multi.meem` |
+| `E0050` | 'new' with no allocator allocates from the default one | 2 | `semantic_analyzer.py (analyze_new)` | — |
+| `E0051` | 'try' on an expression that cannot fail (its type is '…') | 2 | `semantic_analyzer.py (visit_TryNode)` | `tests/programs/errors/errors_misuse_use.meem` |
+| `E0052` | 'try' in the function '…', which does not return an error (its type is '…') | 2 | `semantic_analyzer.py (visit_TryNode)` | `tests/programs/errors/closure_iferr_errors.meem` |
+| `E0053` | 'err_closure' in the function '…', which does not return an error | 2 | `semantic_analyzer.py (visit_DeferNode)` | — |
+| `E0054` | 'sort' on a list whose items are '…' is not supported | 2 | `collection_builtins.py (check)` | `tests/programs/errors/functions_main_errors.meem` |
+| `E0055` | 'slice' takes a pointer to a block but '…' was found | 2 | `lowlevel.py (check)` | `tests/programs/errors/layer_low_errors.meem` |
+| `E0056` | 'raw_slice' takes a raw_pointer but '…' was found | 2 | `lowlevel.py (check)` | — |
+| `E0057` | 'global' is only used inside functions | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | `tests/programs/errors/semantic_batch_a.meem` |
+| `E0058` | 'list_of' takes a list, not '…' | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/containers_with_allocator_errors.meem` |
+| `E0059` | 'piece' takes a slice but '…' was found | 2 | `lowlevel.py (check)` | `tests/programs/errors/layer_low_errors.meem` |
+| `E0060` | 'fixed_buffer' takes a slice[byte], not '…' | 2 | `allocators.py (check)` | `tests/programs/errors/layer_low_errors.meem` |
+| `E0061` | 'range' is only used in the head of a 'for' loop | 2 | `builtin_funcs.py (emit)` | `tests/programs/errors/semantic_builtin.meem` |
+| `E0062` | 'from_c_str' takes a c_str (pointer[u8]) but '…' was found | 2 | `lowlevel.py (check)` | `tests/programs/errors/str_c_errors.meem` |
+| `E0063` | 'copy' works with lists, maps, structs, arrays and strings but the type '…' was found | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/containers_with_allocator_errors.meem` |
+| `E0064` | 'copy' does not work with the type '…' | 2 | `builtin_funcs.py (emit)` | — |
+| `E0065` | 'c_str' takes a str but '…' was found | 2 | `lowlevel.py (check)` | `tests/programs/errors/str_c_errors.meem` |
+| `E0066` | 'iferr value' on a '!void' expression, which has no result | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
+| `E0067` | 'iferr' after an expression that cannot fail and is never nil (its type is '…') | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/errors/errors_misuse_use.meem` |
+| `E0068` | '…' is a command, not a function that returns a value | 2 | `semantic_analyzer.py (analyze_value)` | `tests/programs/errors/semantic_builtin.meem` |
+| `E0069` | '…' is a function's name, not a variable | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
+| `E0070` | '…' is a struct's name, not a variable | 2 | `semantic_analyzer.py (undefined_name_error)` | — |
+| `E0071` | '…' is a standard module's name, and the project has a file with the same name: … | 2 | `modules.py (locate)` | — |
+| `E0072` | '…' with no allocator allocates from the default one (or frees to it) | 2 | `semantic_analyzer.py (analyze_builtin)` | — |
+| `E0073` | '…' takes … but the type '…' was found | 2 | `collection_builtins.py (_check_container_search)` | `tests/programs/errors/functions_main_errors.meem` |
+| `E0074` | '…' needs a pointer but the argument is of type '…' | 2 | `builtin_funcs.py (_require_pointer)` | `tests/programs/errors/semantic_extern.meem` |
+| `E0075` | '…' converts a number, not '…' | 2 | `lowlevel.py (check)` | `tests/programs/errors/semantic_builtin.meem` |
+| `E0076` | '…' works with lists but the type '…' was found | 2 | `collection_builtins.py (_require_list)` | `tests/programs/errors/semantic_sort_b.meem` |
+| `E0077` | '…' only works with maps but the type '…' was found | 2 | `builtin_funcs.py (_check_dict_and_key)` | `tests/programs/errors/semantic_builtin.meem` |
+| `E0078` | '…' works with maps but the type '…' was found | 2 | `collection_builtins.py (check)` | `tests/programs/errors/functions_main_errors.meem` |
+| `E0079` | '…' is only used in the head of a 'for' loop | 2 | `semantic_analyzer.py (analyze_builtin)` | — |
+| `E0080` | '…' is private to the module '…' (defined there with 'private') | 2 | `modules.py (qualified)` | `tests/programs/multi/25b_enum_imported_error.meem` |
+| `E0081` | '…' on a list whose items are '…' is not supported | 2 | `collection_builtins.py (_check_container_search)` | `tests/programs/errors/functions_main_errors.meem` |
+| `E0082` | '…' is not a module imported in this file | 2 | `semantic_analyzer.py (visit_CallExprNode)` | `tests/programs/errors/semantic_call_expression.meem` |
+| `E0083` | '…' is a variable private to the module '…' | 2 | `modules.py (qualified)` | — |
+| `E0084` | '…' is a global variable and cannot be changed inside the function '…' without declaring that | 2 | `semantic_analyzer.py (global_write_error)` | `tests/programs/errors/semantic_batch_a.meem` |
+| `E0085` | '…' is a variable of type '…': it does not hold the error | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
+| `E0086` | '…' is a variable, not a function | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
+| `E0087` | '…' is defined locally in the function before it is declared global | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | `tests/programs/errors/semantic_batch_a.meem` |
+| `E0088` | '…' is of type '…' and is not a function to call | 2 | `semantic_analyzer.py (visit_CallExprNode)` | `tests/programs/errors/semantic_call_expression.meem` |
+| `E0089` | '…' of type '…' …, got … | 2 | `semantic_analyzer.py (analyze_indirect_call)` | `tests/programs/errors/pointer_func_errors.meem` |
+| `E0090` | '…' is an imported module, not a value | 2 | `semantic_analyzer.py (undefined_name_error)` | `tests/programs/multi/18c_module_as_value.meem` |
+| `E0091` | '…' …, got … | 2 | `semantic_analyzer.py (analyze_builtin)` | `tests/programs/errors/semantic_builtin.meem` |
+| `E0092` | '…(...)' takes the member's number only | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
+| `E0093` | '…(...)' takes a number (the member's number from 0), not '…' | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | `tests/programs/errors/enum_errors.meem` |
+| `E0094` | '….…' is a constant, not a function | 2 | `modules.py (qualified)` | — |
+| `E0095` | '….…' is a function or a struct, not a constant | 2 | `modules.py (qualified)` | — |
+| `E0096` | the parameter name '…' is repeated in the function '…' | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | `tests/programs/errors/semantic_extern.meem` |
+| `E0097` | the name '…' is already used for a struct | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
+| `E0098` | the name '…' is used for two modules imported in this file | 2 | `modules.py (load_module)` | `tests/programs/multi/18_errors_import.meem` |
+| `E0099` | the name '…' is already defined | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/errors/semantic_extern.meem` |
+| `E0100` | the name '…' is defined in more than one imported file: … | 2 | `semantic_analyzer.py (imported_constant)` | `tests/programs/multi/12b_structs_error.meem` |
+| `E0101` | the name '…' is already defined as a struct | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `E0102` | the enum '…' has no member named '…' | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | `tests/programs/errors/enum_errors.meem` |
+| `E0103` | the enum '…' is already defined (line …) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `E0104` | the enum '…' is defined in more than one imported file: … | 2 | `modules.py (enum_name)` | `tests/programs/multi/25b_enum_imported_error.meem` |
+| `E0105` | the constant '…' is not defined in its module | 2 | `semantic_analyzer.py (visit_VarNode)` | — |
+| `E0106` | the field '…' has no default value and comes after the field '…', which has one | 2 | `semantic_analyzer.py (visit_StructDefNode)` | `tests/programs/errors/field_required_after_default.meem` |
+| `E0107` | the field '…' in the cstruct '…' has no type | 2 | `semantic_analyzer.py (visit_StructDefNode)` | `tests/programs/errors/struct_c_errors.meem` |
+| `E0108` | the field '…' in the cstruct '…' is of type '…': it has no layout in C | 2 | `semantic_analyzer.py (check_c_field)` | `tests/programs/errors/struct_c_errors.meem` |
+| `E0109` | the field '…' is repeated in the struct '…' | 2 | `semantic_analyzer.py (visit_StructDefNode)` | — |
+| `E0110` | the field '…' of the struct '…' has no default value and its value must be passed | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/errors/field_required_left.meem` |
+| `E0111` | the error '…' is not defined | 2 | `semantic_analyzer.py (visit_ErrorValueNode)` | `tests/programs/errors/errors_misuse_use.meem` |
+| `E0112` | the error '…' is repeated in 'errors:' | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | `tests/programs/errors/errors_misuse_use.meem` |
+| `E0113` | the error '…' is from the standard set: it is not defined again | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | `tests/programs/errors/errors_misuse_use.meem` |
+| `E0114` | the function '…' returns '!void': either 'return' alone or 'return error.name' | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `E0115` | the function '…' returns '!…': return a value or an error | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `E0117` | the function '…' returns '…' in one place and '…' in another | 2 | `semantic_analyzer.py (check_container_return)` | `tests/programs/errors/semantic_batch_a.meem` |
+| `E0118` | the function '…' is not defined | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
+| `E0119` | the function '…' cannot be taken as a value: its parameter or return types are not fully specified | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/errors/function_global_value.meem` |
+| `E0120` | the function '…' is declared with the return type '…' but it returns no value | 2 | `semantic_analyzer.py (instantiate)` | `tests/programs/errors/semantic_batch_a.meem` |
+| `E0121` | the function '…' is of type 'void' and returns no value that can be used | 2 | `semantic_analyzer.py (analyze_value)` | — |
+| `E0122` | the function '…' is of type 'void' and cannot return a value | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |
+| `E0123` | the function '…' must return a value of type '…' | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |
+| `E0124` | the function '…' …, got … | 2 | `semantic_analyzer.py (analyze_extern_call)` | `tests/programs/errors/allocator_errors_compile.meem` |
+| `E0125` | the function or struct '…' is not defined | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | `tests/programs/errors/convert_removed.meem` |
+| `E0126` | the extern function '…' cannot be taken as a value | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/errors/pointer_func_errors.meem` |
+| `E0127` | the left side of '…' cannot be assigned to: the result of calling '…' is not a place | 2 | `semantic_analyzer.py (require_deref_target)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0128` | the number is too large | 2 | `semantic_analyzer.py (visit_NumberNode)` | — |
+| `E0129` | the member '…' is repeated in the enum '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/errors/enum_errors.meem` |
+| `E0130` | the operation '…' is not supported for the types '…' and '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_batch_a.meem` |
+| `E0131` | the default branch 'case _' is repeated | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `E0132` | the index must be an integer but '…' was found | 2 | `semantic_analyzer.py (index_low_level)` | — |
+| `E0133` | the index … is outside the array's bounds (the size is …) | 2 | `semantic_analyzer.py (_check_array_bounds)` | — |
+| `E0134` | division by zero | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_batch_a.meem` |
+| `E0135` | named values (name = value) are only for building structs, and '…' is not a struct | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | `tests/programs/errors/semantic_extern.meem` |
+| `E0136` | the value is of type '…' and the list's items are '…' | 2 | `collection_builtins.py (_check_container_search)` | — |
+| `E0137` | the pointer of type '…' has no fields | 2 | `semantic_analyzer.py (_struct_field)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0138` | the variable '…' is not defined in this scope | 2 | `semantic_analyzer.py (undefined_name_error)` | `tests/programs/check/str_errors.meem` |
+| `E0139` | the variable '…' is not defined: an assignment in 'closure' does not define a new variable | 2 | `semantic_analyzer.py (visit_DeferNode)` | `tests/programs/errors/closure_variable_new.meem` |
+| `E0140` | the variable '…' was defined earlier with the type '…' and cannot be defined again with the type '…' | 2 | `semantic_analyzer.py (visit_AssignNode)` | — |
+| `E0141` | the variable or constant '…' is already defined in this scope | 2 | `semantic_analyzer.py (visit_ConstAssignNode)` | — |
+| `E0142` | an array needs at least one item | 2 | `semantic_analyzer.py (visit_ArrayNode)` | — |
+| `E0143` | the array is declared with size … but the value holds … | 2 | `semantic_analyzer.py (list_literal)` | `tests/programs/errors/semantic_types.meem` |
+| `E0144` | the parameter '…' in the extern function '…' is a function C will call: pass the name of a defined function directly | 2 | `semantic_analyzer.py (analyze_extern_call)` | `tests/programs/errors/pointer_func_errors.meem` |
+| `E0145` | the logical operator '…' needs boolean values but the type '…' was found | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `E0146` | the comparison '…' is not supported for the type '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/enum_errors.meem` |
+| `E0147` | comparing lists, arrays, maps and structs directly is not supported | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | — |
+| `E0148` | the imported file '…' is not UTF-8 | 2 | `modules.py (resolve_import)` | — |
+| `E0149` | the imported file does not exist: … | 2 | `modules.py (locate)` | `tests/programs/multi/18_errors_import.meem` |
+| `E0150` | the position in '…' is an integer, not '…' | 2 | `collection_builtins.py (_require_index)` | `tests/programs/errors/functions_main_errors.meem` |
+| `E0151` | the type 'slice' needs its item type | 2 | `semantic_analyzer.py (resolve_declared)` | — |
+| `E0152` | the type 'pointer' needs its pointee type | 2 | `semantic_analyzer.py (resolve_declared)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0153` | the type '…' is not fully specified or does not fit here | 2 | `semantic_analyzer.py (type_argument)` | — |
+| `E0154` | the type '…' in a function passed to C is not supported | 2 | `semantic_analyzer.py (c_type)` | `tests/programs/errors/pointer_func_errors.meem` |
+| `E0155` | the type '…' in … of the extern function '…': … | 2 | `semantic_analyzer.py (c_type)` | `tests/programs/errors/no_message_chained.meem` |
+| `E0156` | the type '…' does not take item types in brackets | 2 | `semantic_analyzer.py (resolve_container_type)` | `tests/programs/errors/semantic_types.meem` |
+| `E0157` | the type '…' does not support indexing | 2 | `semantic_analyzer.py (_index_container_error)` | `tests/programs/errors/semantic_strings_and_copy.meem` |
+| `E0158` | the type '…' has no fields | 2 | `semantic_analyzer.py (_struct_field)` | `tests/programs/errors/semantic_did_you_mean.meem` |
+| `E0159` | the type '…' is only a function's return type | 2 | `semantic_analyzer.py (resolve_declared)` | `tests/programs/errors/errors_misuse_use.meem` |
+| `E0161` | the struct '…' is not defined | 2 | `semantic_analyzer.py (visit_StructInitNode)` | — |
+| `E0162` | the struct '…' has no field named '…' | 2 | `semantic_analyzer.py (_struct_field)` | `tests/programs/errors/semantic_did_you_mean.meem` |
+| `E0163` | the struct '…' is defined after '…' and is not held by value before it is defined | 2 | `semantic_analyzer.py (check_field_references)` | `tests/programs/errors/semantic_structs_nominal.meem` |
+| `E0164` | the struct '…' is defined in more than one imported file: … | 2 | `modules.py (type_name)` | `tests/programs/multi/12b_structs_error.meem` |
+| `E0165` | the struct '…' is already defined (line …) | 2 | `semantic_analyzer.py (visit_StructDefNode)` | `tests/programs/errors/semantic_structs_nominal.meem` |
+| `E0166` | the struct '…' holds itself by value in the field '…' (its size would be infinite) | 2 | `semantic_analyzer.py (check_field_references)` | `tests/programs/errors/semantic_structs_nominal.meem` |
+| `E0167` | the module '…' does not exist | 2 | `modules.py (locate)` | `tests/programs/multi/10_diamond.meem` |
+| `E0168` | the module '…' does not hold '…' | 2 | `modules.py (qualified)` | `tests/programs/errors/semantic_math.meem` |
+| `E0169` | the module '…' holds no struct named '…' | 2 | `modules.py (type_expr)` | `tests/programs/multi/12b_structs_error.meem` |
+| `E0170` | the module '…' is refused by the --no-system option | 2 | `semantic_analyzer.py (check_system_imports)` | — |
+| `E0171` | argument number 1 to 'join' must be a list of strings but the type '…' was found | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_strings_and_copy.meem` |
+| `E0172` | argument number … to 'concat' is of type '…' and is not joined into a str | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/strings_with_allocator_errors.meem` |
+| `E0173` | argument number … to '…' cannot be printed: … | 2 | `semantic_analyzer.py (analyze_joined_arg)` | `tests/programs/errors/semantic_print_args.meem` |
+| `E0174` | argument number … to '…' is of type '…' and cannot be put in a message | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_print_args.meem` |
+| `E0175` | argument number … to '…' must be '…', not '…' | 2 | `std_intrinsics.py (_expect)` | — |
+| `E0176` | argument number … to '…' must be of type '…' but '…' was passed | 2 | `semantic_analyzer.py (analyze_indirect_call)` | `tests/programs/errors/pointer_func_errors.meem` |
+| `E0177` | argument number … to '…' must be a str but the type '…' was found | 2 | `collection_builtins.py (_require_text)` | `tests/programs/errors/functions_main_errors.meem` |
+| `E0178` | argument number … to '…' must be … but the type '…' was found | 2 | `builtin_funcs.py (_require)` | `tests/programs/errors/semantic_strings_and_copy.meem` |
+| `E0179` | the argument for the parameter '…' in the function '…' must be of type '…' but '…' was passed | 2 | `semantic_analyzer.py (analyze_call)` | `tests/programs/debug_memory/allocators.meem` |
+| `E0180` | the argument for the parameter '…' in the extern function '…' must be of type '…' (…) but '…' was passed | 2 | `semantic_analyzer.py (analyze_extern_call)` | `tests/programs/errors/semantic_extern.meem` |
+| `E0181` | the argument here is a written type (i64, byte, a struct's name, pointer[...], slice[...]), not a value | 2 | `semantic_analyzer.py (written)` | — |
+| `E0182` | an 'extern' declaration is only at the top level of the file, not inside a function | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/errors/semantic_extern.meem` |
+| `E0183` | an 'extern' declaration is refused by the --no-ffi option | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/extern/PermissionDenied.meem` |
+| `E0184` | could not settle what the function '…' returns at this recursive call | 2 | `semantic_analyzer.py (analyze_call)` | `tests/programs/errors/semantic_batch_a.meem` |
+| `E0185` | your definition of '…'… shadows '…' imported from '…' in the whole file, and it is not defined yet at this line | 2 | `semantic_analyzer.py (raise_if_shadowing_definition_comes_later)` | `tests/programs/stdlib/math_shadow_before_definition.meem` |
+| `E0186` | an 'import' statement after other statements | 2 | `modules.py (load_module)` | `tests/programs/multi/18_errors_import.meem` |
+| `E0187` | every item of … must be of the same type (expected '…' and found '…') | 2 | `semantic_analyzer.py (_unify_element_types)` | `tests/programs/errors/semantic_multi.meem` |
+| `E0188` | an array's size must be 1 or more | 2 | `semantic_analyzer.py (resolve_container_type)` | `tests/programs/errors/semantic_types.meem` |
+| `E0189` | an array's size must be an integer but '…' was found | 2 | `semantic_analyzer.py (visit_ArrayNode)` | — |
+| `E0190` | the bounds of 'range' must be integers but the type '…' was found | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_builtin.meem` |
+| `E0191` | a piece's two bounds are integers, not '…' | 2 | `lowlevel.py (check)` | — |
+| `E0192` | the step of 'range' cannot be zero | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_batch_a.meem` |
+| `E0193` | 'len' only works with lists, arrays, maps and strings but the type '…' was found | 2 | `builtin_funcs.py (check)` | — |
+| `E0194` | 'len' does not work with the type '…' | 2 | `builtin_funcs.py (emit)` | — |
+| `E0195` | the form of the type '…' is not correct | 2 | `semantic_analyzer.py (bad_form)` | `tests/programs/errors/semantic_types.meem` |
+| `E0196` | a slice's length is an integer, not '…' | 2 | `lowlevel.py (check)` | — |
+| `E0197` | the item count in '…' is an integer, not '…' | 2 | `lowlevel.py (check)` | — |
+| `E0198` | the bitwise operation '…' is only for integers but the type '…' was found | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/ops_bits_errors.meem` |
+| `E0199` | a list's or an array's index must be an integer but '…' was found | 2 | `semantic_analyzer.py (visit_IndexNode)` | — |
+| `E0200` | a string's index must be an integer but '…' was found | 2 | `semantic_analyzer.py (visit_IndexNode)` | `tests/programs/errors/semantic_strings_and_copy.meem` |
+| `E0201` | the fallback value is of type '…' and the expression returns '…' | 2 | `semantic_analyzer.py (yields_on_every_path)` | — |
+| `E0202` | the value of the field '…' is of type '…' but the field in the struct '…' is of type '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0203` | a literal value that allocates from the default allocator | 2 | `semantic_analyzer.py (check_literal_allocation)` | — |
+| `E0204` | an 'iferr' block is expected to give a value of type '…' | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/errors/errors_misuse_use.meem` |
+| `E0205` | no cast from '…' to '…' | 2 | `lowlevel.py (check)` | `tests/programs/errors/layer_low_errors.meem` |
+| `E0206` | pointers are only compared with '==' and '!=' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0207` | the items of '…' cannot be of type '…' | 2 | `semantic_analyzer.py (element)` | `tests/programs/errors/semantic_types.meem` |
+| `E0208` | the field '…' cannot be of type '…' | 2 | `semantic_analyzer.py (struct_field_type)` | `tests/programs/errors/semantic_structs_nominal.meem` |
+| `E0209` | the type of the parameter '…' cannot be '…' | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
+| `E0210` | an item cannot be appended to the array … because its size is fixed | 2 | `builtin_funcs.py (check)` | — |
+| `E0211` | cannot make a pointer to 'void' | 2 | `semantic_analyzer.py (analyze_new)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0212` | cannot make a pointer to 'nil' without a type | 2 | `semantic_analyzer.py (analyze_new)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0213` | cannot make a pointer to '…' | 2 | `semantic_analyzer.py (resolve_container_type)` | — |
+| `E0214` | cannot build … of type '…': the item type is not fully specified | 2 | `semantic_analyzer.py (empty_literal_type)` | `tests/programs/errors/semantic_structs_nominal.meem` |
+| `E0215` | 'append' cannot be used with the map … | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_builtin.meem` |
+| `E0216` | the constant '…' cannot be used as the loop variable | 2 | `semantic_analyzer.py (check_loop_variable)` | `tests/programs/precision/loop_and_const.meem` |
+| `E0217` | the fraction type '…' cannot be used in 'match' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | `tests/programs/errors/match_by_float.meem` |
+| `E0218` | the type '…' cannot be used in 'match' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `E0219` | cannot assign to '….…': what the module '…' exports are constants, functions and structs, and they are not changed from outside it | 2 | `modules.py (visit)` | `tests/programs/multi/13b_consts_error.meem` |
+| `E0220` | cannot iterate over the type '…' | 2 | `semantic_analyzer.py (visit_ForInNode)` | `tests/programs/errors/semantic_did_you_mean.meem` |
+| `E0221` | the constant '…' cannot be freed: 'free' makes the pointer nil, which changes the constant | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0224` | cannot convert … into a str | 2 | `builtin_funcs.py (check)` | `tests/programs/errors/semantic_add_strings.meem` |
+| `E0225` | the value of the constant '…' cannot be changed | 2 | `semantic_analyzer.py (visit_AssignNode)` | `tests/programs/errors/semantic_batch_a.meem` |
+| `E0226` | cannot add '…' and '…' with '+': the two types differ and there is no automatic conversion | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_add_strings.meem` |
+| `E0227` | cannot add '…' and '…' with '+=': the two types differ and there is no automatic conversion | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | — |
+| `E0228` | a pointer cannot be indexed | 2 | `semantic_analyzer.py (_index_container_error)` | — |
+| `E0229` | cannot compare the different types '…' and '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/enum_errors.meem` |
+| `E0230` | there is no global variable named '…' | 2 | `semantic_analyzer.py (visit_GlobalDeclNode)` | `tests/programs/errors/semantic_batch_a.meem` |
+| `E0231` | no … with an explicit allocator for a slot of type '…': it holds a managed value (a str, a list or a map) | 2 | `semantic_analyzer.py (check_explicit_allocator)` | — |
+| `E0232` | the loop variable '…' was defined earlier with the type '…' and cannot take items of type '…' | 2 | `semantic_analyzer.py (check_loop_variable)` | `tests/programs/precision/loop_and_const.meem` |
+| `E0233` | the minus operator '-' only applies to numbers but the type '…' was found | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | — |
+| `E0234` | the not operator '!' needs a boolean value but the type '…' was found | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | — |
+| `E0235` | the map's key is of type '…', not '…' | 2 | `collection_builtins.py (_check_container_search)` | — |
+| `E0236` | the map's key should be of type '…', not '…' | 2 | `semantic_analyzer.py (visit_IndexNode)` | `tests/programs/errors/semantic_builtin.meem` |
+| `E0237` | the comparator of 'sort_by' is of type '…' but '…' was found | 2 | `collection_builtins.py (check)` | `tests/programs/errors/semantic_sort_b.meem` |
+| `E0238` | the result of '…' here is of type '…' and cannot be stored in a place of type '…' | 2 | `semantic_analyzer.py (visit_AugAssignNode)` | `tests/programs/errors/semantic_builtin.meem` |
+| `E0239` | the bitwise not '~' is only for integers but the type '…' was found | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | `tests/programs/errors/ops_bits_errors.meem` |
+| `E0240` | the return type 'nil' is not supported; use 'void' for functions that return no value | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
+| `E0241` | the return type '…' is not valid | 2 | `semantic_analyzer.py (resolve_declared)` | — |
+| `E0242` | the return type '…' in '…' is not valid | 2 | `semantic_analyzer.py (resolve_function_type)` | — |
+| `E0243` | the case's type '…' does not match the expression's type '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `E0244` | the type of the field '…' is not fully specified: '…' | 2 | `semantic_analyzer.py (generic_field_type)` | `tests/programs/errors/semantic_structs_nominal.meem` |
+| `E0245` | the returned value's type '…' does not match '…' in the return type '!…' of the function '…' | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `E0246` | the returned value's type '…' does not match the declared return type '…' of the function '…' | 2 | `semantic_analyzer.py (visit_ReturnNode)` | `tests/programs/errors/semantic_batch_a.meem` |
+| `E0247` | the type of the parameter '…' in '…' is not valid | 2 | `semantic_analyzer.py (resolve_function_type)` | — |
+| `E0248` | the key type '…' is not supported in maps | 2 | `semantic_analyzer.py (dict_literal)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0249` | unknown type '…' | 2 | `semantic_analyzer.py (resolve_declared)` | `tests/programs/errors/semantic_multi.meem` |
+| `E0250` | the pointee's type is not fully specified: '…' | 2 | `semantic_analyzer.py (resolve_container_type)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0251` | the map's key type '…' does not match the expected '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
+| `E0252` | the type of … '…' does not match the declared type '…' | 2 | `semantic_analyzer.py (apply_declared)` | `tests/programs/errors/ints_sized_errors.meem` |
+| `E0253` | this file is a program, not a library: it has an executable statement at the top level | 2 | `modules.py (check_library_statements)` | — |
+| `E0254` | the last allocator argument to '…' is left out | 2 | `semantic_analyzer.py (analyze_call)` | — |
+| `E0255` | … cannot be of type '…': it holds a managed value (a str, a list or a map) | 2 | `semantic_analyzer.py (require_raw_element)` | — |
+| `E0256` | … is an allocator (of type 'allocator'), not '…' | 2 | `allocators.py (require_allocator)` | `tests/programs/debug_memory/allocators.meem` |
+| `E0257` | … must be a boolean value (true/false) but it is of type '…' | 2 | `semantic_analyzer.py (check_condition)` | `tests/programs/errors/semantic_multi.meem` |
+| `E0258` | …: the unit is in no_default mode (nothing allocates from the default allocator) | 2 | `semantic_analyzer.py (no_default_error)` | `tests/programs/errors/no_default_errors.meem` |
+| `E0388` | the 'match' on the enum '…' does not name: … | 2 | `semantic_analyzer.py (visit_SwitchNode)` | `tests/programs/errors/enum_errors.meem` |
+| `E0389` | the reference-counting machinery was used (…) and MEEM_FORBID_RC forbids it | 2 | `codegen.py (forbid_rc)` | — |
+| `E0390` | a circular import: … | 2 | `modules.py (resolve_import)` | — |
+| `E0391` | the field '…' in the struct '…' has no type | 2 | `semantic_analyzer.py (untyped_field_error)` | `tests/programs/errors/forms_removed.meem` |
+| `E0392` | the old form for defining an array was removed | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | `tests/programs/errors/forms_removed.meem` |
+| `E0393` | an internal compiler error during the check (…): … | 2 | `main.py (check_source)` | — |
+| `E0394` | verification of the generated LLVM code failed: … | 2 | `codegen.py (finish_module)` | — |
+| `E0395` | cannot compare '…' with '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0396` | cannot compare '…' with '…': two different kinds of pointer | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0397` | the result of … of type '!…' is dropped: it may be an unhandled error | 2 | `semantic_analyzer.py (fallible_misuse)` | `tests/programs/errors/errors_misuse_use.meem` |
+| `E0398` | … with no item type | 2 | `semantic_analyzer.py (empty_literal_type)` | `tests/programs/errors/forms_removed.meem` |
+| `E0399` | … is of type '!…' (it may fail) and is not used as if it were '…' | 2 | `semantic_analyzer.py (fallible_misuse)` | `tests/programs/errors/errors_misuse_use.meem` |
+| `E0406` | the default value of the field '…' is of type '…' but the field is of type '…' | 2 | `semantic_analyzer.py (struct_field_type)` | `tests/programs/errors/semantic_structs_nominal.meem` |
+| `E0407` | the fallback value is of type '…' and the expression returns '…' on success | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/errors/errors_misuse_use.meem` |
+| `E0408` | cannot assign a value of type '…' to the variable '…' of type '…' | 2 | `semantic_analyzer.py (visit_AssignNode)` | `tests/programs/errors/semantic_structs_nominal.meem` |
+| `E0409` | the value's type '…' does not match the type of the field '…', which is '…' | 2 | `semantic_analyzer.py (visit_SetFieldNode)` | `tests/programs/errors/semantic_did_you_mean.meem` |
+| `E0410` | the value's type '…' does not match the item type '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
+| `E0411` | the value's type '…' does not match the list's item type '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | `tests/programs/errors/functions_main_errors.meem` |
+| `E0412` | the value's type '…' does not match the map's value type '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | `tests/programs/errors/semantic_did_you_mean.meem` |
+| `E0413` | the value's type '…' does not match the pointee's type '…' | 2 | `semantic_analyzer.py (visit_DerefAssignNode)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0414` | … is only written inside a 'danger' region | 2 | `semantic_analyzer.py (require_unsafe)` | `tests/programs/errors/layer_low_errors.meem` |
+| `E0415` | … is refused by the --no-unsafe option | 2 | `semantic_analyzer.py (forbid_when_no_unsafe)` | `tests/programs/errors/no_danger.meem` |
+| `E0423` | the field '…' was given a value more than once when building the struct '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/errors/semantic_structs_nominal.meem` |
+| `E0424` | the struct '…' has no fields, but values were passed to it | 2 | `semantic_analyzer.py (analyze_struct_init)` | — |
+| `E0425` | the struct '…' has only …, got … | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/errors/semantic_functions_and_structs.meem` |
+| `E0426` | a value with no name after named values when building the struct '…' | 2 | `semantic_analyzer.py (analyze_struct_init)` | `tests/programs/errors/semantic_structs_nominal.meem` |
+| `E0435` | '…' does not end in .meem: the main file must be a Meem source file | 2 | `modules.py (load_program)` | — |
+| `E0436` | '…' starts with the value nil and no type | 2 | `semantic_analyzer.py (visit_AssignNode)` | `tests/programs/errors/semantic_did_you_mean.meem` |
+| `E0437` | '…' of type '…' is never nil | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/container_nil.meem` |
+| `E0438` | the type '…' is not valid: '…' … | 2 | `semantic_analyzer.py (resolve_optional)` | — |
+| `E0439` | an optional value holds no error to name '…' | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
+| `E0440` | argument number … to '…' is of type '…' and may be nil | 2 | `semantic_analyzer.py (analyze_builtin)` | `tests/programs/errors/str_c_nil.meem` |
+| `E0441` | item … is of type '…' and '…' was expected | 2 | `semantic_analyzer.py (optional_elements)` | — |
+| `E0444` | the type 'str_or_nil' was removed: write str? | 2 | `semantic_analyzer.py (c_type)` | — |
+| `E0445` | 'with' and 'from' follow an error value, but '…' was found | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | `tests/programs/errors/context_errors.meem` |
+| `E0446` | 'from' takes a value of type 'error' but '…' was found | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | `tests/programs/errors/context_errors.meem` |
+| `E0447` | 'with' takes single values (a str, an integer, a fraction, a bool, a char, an enum, an error) but '…' was found | 2 | `semantic_analyzer.py (visit_ErrorContextNode)` | `tests/programs/errors/context_errors.meem` |
+| `E0449` | the 'match' on the error of '…' does not name: … | 2 | `semantic_analyzer.py (check_error_sets)` | — |
+| `E0450` | the error set of '…' is not known here: add case _ | 2 | `semantic_analyzer.py (check_error_sets)` | — |
+| `E0451` | '…' does not return the error '…' | 2 | `semantic_analyzer.py (check_error_sets)` | — |
+| `E0453` | '…' may return the error '…', which is not in its declared set {…} | 2 | `semantic_analyzer.py (check_error_sets)` | — |
+| `E0454` | an 'iferr' block in a 'closure' is not left with '…': the function is leaving already | 2 | `semantic_analyzer.py (visit_DeferNode)` | `tests/programs/errors/closure_iferr_errors.meem` |
+| `E0455` | 'iferr _' in a statement of its own: no fallback value is given | 2 | `semantic_analyzer.py (visit_CatchNode)` | `tests/programs/errors/closure_iferr_errors.meem` |
+| `E0456` | the type '…' was removed: write its width, usually … | 2 | `semantic_analyzer.py (resolve_declared)` | — |
+| `E0457` | the literal … is outside the range of '…' (… to …) | 2 | `semantic_analyzer.py (adapt_literal)` | `tests/programs/errors/ints_sized_errors.meem` |
+| `E0458` | '…' between '…' and '…': no type holds them both | 2 | `semantic_analyzer.py (numeric_peer)` | `tests/programs/errors/ints_sized_errors.meem` |
+| `E0459` | '…' is not assigned to '…' implicitly: the value may not fit | 2 | `semantic_analyzer.py (apply_declared)` | `tests/programs/errors/ints_sized_errors.meem` |
+| `E0460` | '…' on a fraction needs a rounding: math.trunc, floor, ceil or round | 2 | `lowlevel.py (check)` | `tests/programs/errors/ints_sized_errors.meem` |
+| `E0461` | '-' on '…': an unsigned type has no negative | 2 | `semantic_analyzer.py (visit_UnaryOpNode)` | `tests/programs/errors/ints_sized_errors.meem` |
+| `E0463` | the fraction literal … where an integer '…' is expected | 2 | `semantic_analyzer.py (adapt_literal)` | `tests/programs/errors/semantic_extern.meem` |
+| `E0464` | '…' is ambiguous in a dot call: … | 2 | `semantic_analyzer.py (try_uniform_call)` | — |
+| `E0465` | no function '…' is called with a dot on a value of type '…' | 2 | `semantic_analyzer.py (try_uniform_call)` | `tests/programs/errors/ints_sized_errors.meem` |
+| `E0466` | 'parse' reads text, not '…' | 2 | `builtin_funcs.py (check)` | — |
+| `E0467` | 'parse' reads a number of the numeric types, not '…' | 2 | `builtin_funcs.py (check)` | — |
+| `E0468` | 'wrapping' converts an integer into an integer type | 2 | `builtin_funcs.py (check)` | — |
+| `E0469` | '…' is for integers, not '…' | 2 | `builtin_funcs.py (check)` | — |
+| `E0477` | the struct '…' by value in … of the extern function '…': Meem does not pass structs to C by value | 2 | `semantic_analyzer.py (c_type)` | `tests/programs/errors/semantic_extern.meem` |
+| `E0478` | the opaque struct '…' is not used by value: it has no fields and no size | 2 | `semantic_analyzer.py (opaque_by_value)` | `tests/programs/errors/struct_opaque_by_value.meem` |
+| `E0480` | the width of the enum '…' is an integer type with its size, not '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/errors/enum_values_bad.meem` |
+| `E0481` | the value of the member '…' (…) is outside the range of '…' (… to …) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/errors/enum_values_bad.meem` |
+| `E0482` | the value … is repeated in the enum '…': the members '…' and '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/errors/enum_values_bad.meem` |
+| `E0486` | a tuple value with no known type: its type comes from its place | 2 | `semantic_analyzer.py (visit_TupleNode)` | `tests/programs/errors/tuples_bad.meem` |
+| `E0487` | the tuple '…' has … fields but the value holds … | 2 | `semantic_analyzer.py (analyze_tuple)` | — |
+| `E0488` | the field '…' in the tuple is of type '…' but the value is of type '…' | 2 | `semantic_analyzer.py (analyze_tuple)` | `tests/programs/errors/tuples_bad.meem` |
+| `E0489` | destructuring is for a tuple, and the value is of type '…' | 2 | `semantic_analyzer.py (visit_DestructureNode)` | `tests/programs/errors/tuples_bad.meem` |
+| `E0490` | the destructuring has … names and the tuple '…' has … fields | 2 | `semantic_analyzer.py (visit_DestructureNode)` | `tests/programs/errors/tuples_bad.meem` |
+| `E0491` | the type of the field '…' in the tuple is not valid: '…' | 2 | `semantic_analyzer.py (resolve_tuple_type)` | — |
+| `E0493` | 'str_from_bytes' takes a slice[byte], not '…' | 2 | `collection_builtins.py (check)` | — |
+| `E0495` | '_slice_data' takes a slice, not '…' | 2 | `std_intrinsics.py (check)` | — |
+| `E0496` | the tagged union '…' does not name itself by value: use pointer[…] | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | `tests/programs/errors/union_tagged_errors.meem` |
+| `E0497` | the member '…' in the enum '…' has … fields but the case gave … | 2 | `semantic_analyzer.py (visit_SwitchNode)` | `tests/programs/errors/union_tagged_errors2.meem` |
+| `E0498` | the member '…' in the tagged union '…' has a payload: build it with brackets, like ….…(…) | 2 | `semantic_analyzer.py (enum_member)` | — |
+| `E0499` | the tagged union '…': a width is not given for a tagged union (its tag is always i64) | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `E0500` | the member '…' in the enum '…' has no payload: use it without brackets | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | — |
+| `E0501` | the field name '…' is repeated in the payload of the member '…' | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
+| `E0502` | the enum '…' does not match the expression's enum '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `E0503` | the member '…' in '…' needs …, got … | 2 | `semantic_analyzer.py (analyze_generic_enum_ctor)` | — |
+| `E0504` | the pattern 'case ….…(...)' needs a tagged union but the expression is of type '…' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `E0506` | could not infer the type parameter '…' in '…' | 2 | `semantic_analyzer.py (infer_enum_args)` | `tests/programs/errors/generic_errors2.meem` |
+| `E0507` | the … '…' takes … (…), got … | 2 | `semantic_analyzer.py (generic_bindings)` | `tests/programs/errors/generic_errors2.meem` |
+| `E0508` | instantiating the generic … '…' never ends: every instance asks for one with a larger type (the depth limit is …) | 2 | `semantic_analyzer.py (check_generic_budget)` | — |
+| `E0509` | the type parameter '…' is repeated in the … '…' | 2 | `semantic_analyzer.py (register_generic_template)` | `tests/programs/errors/generic_param_repeated.meem` |
+| `E0510` | the type parameter '…' in the … '…' is named after a builtin type | 2 | `semantic_analyzer.py (register_generic_template)` | `tests/programs/errors/generic_param_builtin.meem` |
+| `E0512` | the field '…' in the generic struct has no type | 2 | `semantic_analyzer.py (generic_field_type)` | — |
+| `E0513` | the type parameters in '…' are types, not numbers | 2 | `semantic_analyzer.py (resolve_generic_type)` | — |
+| `E0516` | the trait '…' is not defined | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `E0517` | '…' is a standard trait in the compiler and is not defined in a program | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `E0518` | the trait '…' is already defined (line …) | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `E0519` | the trait '…' is for the builtin types only and a type of your own does not implement it | 2 | `semantic_analyzer.py (register_impl)` | — |
+| `E0520` | '…' declares '…' and has no '…' function, and one cannot be derived: … | 2 | `semantic_analyzer.py (verify_impls)` | — |
+| `E0521` | '…' does not implement '…', which '…' requires | 2 | `semantic_analyzer.py (check_type_constraints)` | — |
+| `E0522` | the function '…' is repeated in the trait '…' | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `E0523` | the function '…' in the trait '…' takes no parameter of '…' | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `E0524` | '…' is not a type parameter in '…' | 2 | `semantic_analyzer.py (check_constraints_declared)` | — |
+| `E0531` | an impl declaration is only at the top level of the file | 2 | `semantic_analyzer.py (visit_ImplementsNode)` | — |
+| `E0532` | 'trait' is only at the top level of the file | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `E0533` | the name '…' is already defined as a type | 2 | `semantic_analyzer.py (visit_TraitDefNode)` | — |
+| `E0535` | the type '…' is not defined | 2 | `semantic_analyzer.py (named_type_for_impl)` | — |
+| `E0536` | '…' between two values of the tagged union '…' needs 'impl Equatable' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/union_tagged_equality.meem` |
+| `E0537` | '…' between two optional values ('…') is not supported | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/optional_equality.meem` |
 
-## توليد الكود
+## warning
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
-| `—` | could not generate code for this statement (…): … | 2 | `codegen.py (wrap_internal_error)` | — |
-| `—` | cannot convert the type '…' to '…' | 2 | `codegen.py (coerce)` | — |
-| `—` | the operation '…' is not supported for the type '…' | 2 | `codegen.py (numeric_bin_op)` | — |
-| `—` | the operation '…' is not supported for the types '…' and '…' | 2 | `codegen.py (apply_bin_op)` | — |
-| `—` | this expression is not a place that can be modified | 2 | `codegen.py (eval_slot)` | — |
-| `—` | the expression type '…' is not supported in code generation | 2 | `codegen.py (_eval_expr)` | — |
-| `—` | the struct '…' has only … fields, got … | 2 | `codegen.py (build_struct)` | — |
-| `—` | the node '…' has no type from the semantic analyzer (…) | 2 | `codegen.py (sem)` | — |
-| `—` | the variable '…' is not defined | 2 | `codegen.py (lookup_var)` | — |
-| `—` | the key type '…' is not supported in maps | 2 | `codegen.py (dict_runtime)` | — |
-| `—` | a value of type 'void' cannot be stored in a map | 2 | `codegen.py (dict_runtime)` | — |
-| `—` | the function '…' needs … arguments, got … | 2 | `codegen.py (call_function)` | — |
-| `—` | the call to '…' has no function instance from the semantic analyzer | 2 | `codegen.py (call_function)` | — |
-| `—` | 'try' in a function that does not return an error | 2 | `codegen.py (fail_current)` | — |
-| `—` | 'deref' needs a pointer but the type '…' was found | 2 | `codegen.py (deref_slot)` | — |
-| `—` | 'free' needs a pointer but the type '…' was found | 2 | `codegen.py (emit_free)` | — |
-| `—` | the type '…' does not support indexing | 2 | `codegen.py (index_slot)` | — |
-| `—` | a list's or an array's index must be an integer, not '…' | 2 | `codegen.py (index_slot)` | — |
-| `—` | a str's index must be an integer, not '…' | 2 | `codegen.py (eval_string_index)` | — |
-| `—` | … must be a boolean value but it is of type '…' | 2 | `codegen.py (eval_condition)` | — |
-| `—` | the symbol '…' is not in … (the extern declaration of '…') | 2 | `codegen.py (check_extern_symbols)` | — |
-| `—` | no analyzed instance of the function '…' with the types (…) | 2 | `codegen.py (function_instance)` | — |
-| `—` | this call's result is not a place that can be modified | 2 | `codegen.py (eval_slot)` | — |
-| `—` | the type '…' has no fields | 2 | `codegen.py (eval_slot)` | — |
-| `—` | the struct '…' has no field named '…' | 2 | `codegen.py (eval_slot)` | — |
-| `—` | the logical operator '…' needs boolean values but the type '…' was found | 2 | `codegen.py (operand)` | — |
-| `—` | 'stop' outside a loop | 2 | `codegen.py (_execute_statement)` | — |
-| `—` | the bounds of 'range' must be integers but the type '…' was found | 2 | `codegen.py (execute_range_loop)` | — |
-| `—` | 'skip' outside a loop | 2 | `codegen.py (_execute_statement)` | — |
-| `—` | 'range' takes one to three arguments | 2 | `codegen.py (execute_range_loop)` | — |
-| `—` | the field '…' has no value | 2 | `codegen.py (build_struct)` | — |
-| `—` | the library '…' named in the extern declaration of '…' is missing or could not be loaded (…) | 2 | `codegen.py (check_extern_symbols)` | — |
-| `—` | there is no global variable named '…' to declare here | 2 | `codegen.py (_execute_statement)` | — |
-| `—` | the type '…' cannot be joined with strings | 2 | `codegen.py (text_pieces)` | — |
-| `—` | a value of type 'void' cannot be printed | 2 | `codegen.py (emit_print_plain)` | — |
-| `—` | 'return' outside a function | 2 | `codegen.py (_execute_statement)` | — |
-| `—` | the function is of type 'void' and cannot return a value | 2 | `codegen.py (_execute_statement)` | — |
-| `—` | the function must return a value of type '…' | 2 | `codegen.py (_execute_statement)` | — |
-| `—` | the function or struct '…' is not defined | 2 | `codegen.py (_eval_expr)` | — |
-| `—` | the variable '…' is already defined and cannot be defined again as a constant | 2 | `codegen.py (_execute_statement)` | — |
-| `—` | the constant '…' cannot be defined again | 2 | `codegen.py (_execute_statement)` | — |
-| `—` | the value of the constant '…' cannot be changed | 2 | `codegen.py (_execute_statement)` | — |
-| `—` | the type '…' does not support assigning by index | 2 | `codegen.py (_execute_statement)` | — |
-| `—` | cannot iterate over the type '…' | 2 | `codegen.py (_execute_statement)` | — |
+| `E0259` | '…' is a standard module's name; the standard one was imported, not the file … | 2 | `modules.py (locate)` | — |
+| `E0260` | '…' is manual memory: a double free and use after free are only caught with --debug-mem | 0 | `semantic_analyzer.py (analyze_builtin)` | — |
+| `E0261` | '…' is named in a 'closure' that runs after this return: it may return what you freed | 0 | `semantic_analyzer.py (visit_ReturnNode)` | — |
+| `E0262` | a new assignment to '…' after it was named in 'closure': the closure will work on the new value, not the old one | 2 | `semantic_analyzer.py (visit_AssignNode)` | `tests/programs/errors/closure_warnings.meem` |
+| `E0263` | the name '…' is reserved for a builtin | 2 | `semantic_analyzer.py (warn_builtin_name)` | `tests/programs/errors/warning_name_reserved.meem` |
+| `E0264` | the declared size (…) differs from how many items there are (…) | 2 | `semantic_analyzer.py (visit_ArrayNode)` | — |
+| `E0265` | the function '…' was defined again | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
+| `E0266` | the function '…' may end without returning a value | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | `tests/programs/errors/semantic_batch_a.meem` |
+| `E0267` | the value … is repeated in 'match' | 2 | `semantic_analyzer.py (visit_SwitchNode)` | — |
+| `E0268` | the variable '…' may be used here before a value is assigned to it | 0 | `semantic_analyzer.py (check_assigned)` | — |
+| `E0269` | the key … is repeated in the map | 2 | `semantic_analyzer.py (dict_literal)` | — |
+| `E0271` | defining … '…' here shadows '…' imported from '…' | 2 | `modules.py (warn_shadowed_imports)` | `tests/programs/errors/semantic_math.meem` |
+| `E0272` | the result of 'new' is dropped: the slot cannot be reached or freed after this line | 2 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/errors/semantic_pointers.meem` |
+| `E0273` | this assignment creates a local variable that shadows the global '…' | 0 | `semantic_analyzer.py (warn_shadowed_global)` | — |
+| `E0274` | this expression does no work as a statement of its own | 2 | `semantic_analyzer.py (analyze_statement)` | `tests/programs/check/str_sound.meem` |
+| `E0275` | this code will never run | 2 | `semantic_analyzer.py (_analyze_block)` | — |
+| `E0276` | … '…' … the builtin with the same name | 0 | `semantic_analyzer.py (warn_builtin_name)` | — |
+| `E0400` | (in a function that was never called) … | 0 | `semantic_analyzer.py (demote_unused)` | `tests/programs/errors/convert_removed.meem` |
+| `E0452` | 'case _' is never reached: every error of '…' is named | 0 | `semantic_analyzer.py (check_error_sets)` | — |
+| `E0471` | no evidence that the … '…' is freed: … | 0 | `memory_check.py (check_body)` | — |
+| `E0472` | … '…' is allocated on every … and never freed: … | 2 | `memory_check.py (check_body)` | `tests/programs/memory/warnings_memory.meem` |
+| `E0473` | 'free(…)' returns the list alone: the parts from 'split' inside it are left with no owner | 0 | `memory_check.py (check_body)` | — |
+| `E0476` | … '…' named after … '…' | 2 | `semantic_analyzer.py (warn_type_name)` | `tests/programs/check/name_type_variable.meem` |
+| `E0514` | the generic … '…' passed … instances | 0 | `semantic_analyzer.py (check_generic_budget)` | — |
 
-## تشغيل
+## codegen
 
 | المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
 |---|---|---|---|---|
-| `—` | the separator of 'split' cannot be an empty string | 3 | `builtin_funcs.py (emit)` | — |
-| `—` | the text to replace in 'replace' cannot be empty | 3 | `builtin_funcs.py (emit)` | — |
-| `—` | the block's item count %lld is invalid (negative, or larger than possible) | 3 | `lowlevel.py (allocate_block)` | — |
-| `—` | out of memory: could not allocate a block of %lld items | 3 | `lowlevel.py (_allocate)` | — |
-| `—` | 'c_str' on a str whose value is nil (was it freed with free?) | 3 | `lowlevel.py (emit)` | — |
-| `—` | the slice's length %lld is negative | 3 | `lowlevel.py (emit)` | — |
-| `—` | raw_slice: a negative length, or a nil pointer with the length %lld | 3 | `lowlevel.py (emit)` | — |
-| `—` | the piece from %lld to %lld is outside the slice (its length is %lld) | 3 | `lowlevel.py (emit)` | — |
-| `—` | cast: the slice's size of %lld bytes does not divide by the new item's size %lld | 3 | `lowlevel.py (emit)` | — |
-| `—` | the slice is longer than its block: its length is %lld items and the block is %lld bytes | 3 | `lowlevel.py (emit)` | — |
-| `—` | … from an allocator that was ended with 'reset' | 3 | `allocators.py (require_live)` | — |
-| `—` | out of memory: could not create the allocator | 3 | `allocators.py (create)` | — |
-| `—` | out of memory: could not allocate %lld bytes from the allocator | 3 | `allocators.py (allocate)` | — |
-| `—` | the allocator was already ended with 'reset' | 3 | `allocators.py (emit)` | — |
-| `—` | system and default are not reset: 'reset' is for an arena and a tracker | 3 | `allocators.py (emit)` | — |
-| `—` | a double free: the slot was already freed | 3 | `allocators.py (free)` | — |
-| `—` | freeing with an allocator other than the one that allocated the slot | 3 | `allocators.py (free)` | — |
-| `—` | freeing with an allocator that was ended with 'reset' | 3 | `allocators.py (free)` | — |
-| `—` | a str whose value is nil cannot be used here (was it freed with free?) | 3 | `collection_builtins.py (_text)` | — |
-| `—` | the index %lld is outside the list's bounds (its length is %lld) | 3 | `collection_builtins.py (_emit_list_remove)` | — |
-| `—` | the position %lld is in the middle of a character: cutting by byte happens on a UTF-8 character boundary | 3 | `collection_builtins.py (_utf8_boundary_check)` | — |
-| `—` | the insert position %lld is outside the list (0 to %lld) | 3 | `collection_builtins.py (emit)` | — |
-| `—` | the index %lld is out of bounds (the size is %lld) | 3 | `collection_builtins.py (emit)` | — |
-| `—` | using a slice after its block was freed: … | 3 | `codegen.py (check_slice_owner)` | — |
-| `—` | a cyclic structure is not copied (a container holding itself, or nesting deeper than … levels) | 3 | `codegen.py (emit_copy_cycle_error)` | — |
-| `—` | the type '…' overflowed in the operation '…' | 3 | `codegen.py (int_arith)` | — |
-| `—` | unhandled error: %s | 3 | `codegen.py (fail_current)` | — |
-| `—` | dereferencing a pointer whose value is nil (check it first: pointer != nil) | 3 | `codegen.py (require_pointer)` | — |
-| `—` | freeing a pointer whose value is nil (was it freed before?) | 3 | `codegen.py (emit_free)` | — |
-| `—` | freeing a container whose value is nil (was it freed before?) | 3 | `codegen.py (emit_free_container)` | — |
-| `—` | freeing a str that owns no buffer (a literal, or nil, or already freed) | 3 | `codegen.py (emit_free_str)` | — |
-| `—` | freeing part of a str: free the str that fills its buffer (not a part of it and not one appended after it), or it was already freed under another name | 3 | `codegen.py (emit_free_str)` | — |
-| `—` | the index %lld is outside the str's bounds (the length is %lld) | 3 | `codegen.py (eval_string_index)` | — |
-| `—` | the index %lld is outside the slice's bounds (its length is %lld) | 3 | `codegen.py (low_level_slot)` | — |
-| `—` | the value %lld is outside the range of '…' (… to …) | 3 | `codegen.py (numeric_cast)` | — |
-| `—` | the value %llu is outside the range of '…' (… to …) | 3 | `codegen.py (numeric_cast)` | — |
-| `—` | the key '%s' is not in the map | 3 | `codegen.py (emit_missing_key_error)` | — |
-| `—` | the shift amount %lld is outside the range 0 to … | 3 | `codegen.py (numeric_bin_op)` | — |
-| `—` | the container '…' was used after it was freed (its value is nil) | 3 | `codegen.py (check_freed_container)` | — |
-| `—` | using the str after it was freed (…) | 3 | `codegen.py (check_str_live)` | — |
-| `—` | using a pointer after it was freed: … | 3 | `codegen.py (require_pointer)` | — |
-| `—` | freeing a slice that owns no block (empty, or already freed, or from raw_slice) | 3 | `codegen.py (emit_free)` | — |
-| `—` | freeing part of a block: free the whole slice that alloc returned | 3 | `codegen.py (emit_free)` | — |
-| `—` | a double free: … | 3 | `codegen.py (emit_free)` | — |
-| `—` | freeing a container with an allocator other than the one that allocated it | 3 | `codegen.py (emit_free_container)` | — |
-| `—` | a double free: the container was already freed (under another name holding it) | 3 | `codegen.py (emit_free_container)` | — |
-| `—` | a double free: the str was already freed (under another name holding it) | 3 | `codegen.py (emit_free_str)` | — |
-| `—` | the index %lld is outside the block (it holds %lld items) | 3 | `codegen.py (low_level_slot)` | — |
-| `—` | the value is larger than the range of '…' | 3 | `codegen.py (numeric_cast)` | — |
-| `—` | cannot convert the fraction %s to an integer: outside the integer range, or not a number | 3 | `codegen.py (numeric_cast)` | — |
-| `—` | the key %lld is not in the map | 3 | `codegen.py (emit_missing_key_error)` | — |
-| `—` | division by zero | 3 | `codegen.py (numeric_bin_op)` | — |
-| `—` | the remainder of a division by zero | 3 | `codegen.py (numeric_bin_op)` | — |
-| `—` | the result of '…' is outside the integer range: the smallest integer with -1 as the divisor | 3 | `codegen.py (numeric_bin_op)` | — |
-| `—` | the value %lld is outside the range of the type '…' for the parameter '…' in the extern function '…' | 3 | `codegen.py (call_extern)` | — |
-| `—` | using the list or the map after it was freed (…) | 3 | `codegen.py (check_freed_container)` | — |
-| `—` | freeing with the default allocator a slot allocated from another one: free it with that one, free(pointer, allocator) | 3 | `codegen.py (emit_free)` | — |
-| `—` | the value %lld returned by the function '…' is outside the range of '…' that C expects | 3 | `codegen.py (c_callback)` | — |
-| `—` | the step of 'range' cannot be zero | 3 | `codegen.py (execute_range_loop)` | — |
-| `—` | the function '…' ended without returning a value of type '…' (add 'return' on every path) | 3 | `codegen.py (function_instance)` | — |
-| `—` | a key of type '…' is not in the map | 3 | `codegen.py (emit_missing_key_error)` | — |
-| `—` | the extern function '…' returned NULL, and the type 'str' is never nil: declare its return as 'str?' | 3 | `codegen.py (call_extern)` | — |
-| `—` | the variable '…' was used before a value was assigned to it | 3 | `codegen.py (_eval_expr)` | — |
-| `—` | out of memory: could not allocate a str's memory (or its allocator is an arena that was reset) | 3 | `runtime_lib.py (str_buffer)` | — |
-| `—` | out of memory: could not allocate a container's memory (or its allocator is an arena that was reset) | 3 | `runtime_lib.py (_out_of_memory)` | — |
-| `—` | the recursion depth was exceeded: the program's stack filled up (does the function have a stopping case?) | 3 | `target_os.py` | — |
-| `—` | fs: the file was used after it was closed | 3 | `stdlib/fs.meem` | — |
-| `—` | math.format_int: the width must be between 0 and 100 | 3 | `stdlib/math.meem` | — |
-| `—` | math.format_float: the number of places must be between 0 and 100 | 3 | `stdlib/math.meem` | — |
-| `—` | math.log2: the logarithm needs a positive number | 3 | `stdlib/math.meem` | — |
-| `—` | math.log10: the logarithm needs a positive number | 3 | `stdlib/math.meem` | — |
-| `—` | math.log: the logarithm needs a positive number | 3 | `stdlib/math.meem` | — |
-| `—` | math.acos: the value must be between -1 and 1 | 3 | `stdlib/math.meem` | — |
-| `—` | math.asin: the value must be between -1 and 1 | 3 | `stdlib/math.meem` | — |
-| `—` | math.round_to: the number of places must be between 0 and 15 | 3 | `stdlib/math.meem` | — |
-| `—` | math.sqrt: a negative number has no square root | 3 | `stdlib/math.meem` | — |
-| `—` | os.sleep: the duration in milliseconds cannot be negative | 3 | `stdlib/os.meem` | — |
-| `—` | os.now: could not turn the time into the local date | 3 | `stdlib/os.meem` | — |
-| `—` | os.exit: the exit code must be between 0 and 255 | 3 | `stdlib/os.meem` | — |
-| `—` | random.randint: the lower bound is greater than the upper bound | 3 | `stdlib/random.meem` | — |
+| `E0277` | 'return' outside a function | 2 | `codegen.py (_execute_statement)` | — |
+| `E0278` | 'skip' outside a loop | 2 | `codegen.py (_execute_statement)` | — |
+| `E0279` | 'stop' outside a loop | 2 | `codegen.py (_execute_statement)` | — |
+| `E0280` | 'try' in a function that does not return an error | 2 | `codegen.py (fail_current)` | — |
+| `E0281` | 'free' needs a pointer but the type '…' was found | 2 | `codegen.py (emit_free)` | — |
+| `E0282` | 'deref' needs a pointer but the type '…' was found | 2 | `codegen.py (deref_slot)` | — |
+| `E0283` | 'range' takes one to three arguments | 2 | `codegen.py (execute_range_loop)` | — |
+| `E0284` | the call to '…' has no function instance from the semantic analyzer | 2 | `codegen.py (call_function)` | — |
+| `E0285` | the field '…' has no value | 2 | `codegen.py (build_struct)` | — |
+| `E0286` | the function '…' needs … arguments, got … | 2 | `codegen.py (call_function)` | — |
+| `E0287` | the function or struct '…' is not defined | 2 | `codegen.py (_eval_expr)` | — |
+| `E0288` | the function is of type 'void' and cannot return a value | 2 | `codegen.py (_execute_statement)` | — |
+| `E0289` | the operation '…' is not supported for the types '…' and '…' | 2 | `codegen.py (apply_bin_op)` | — |
+| `E0290` | the operation '…' is not supported for the type '…' | 2 | `codegen.py (numeric_bin_op)` | — |
+| `E0291` | the variable '…' is not defined | 2 | `codegen.py (lookup_var)` | — |
+| `E0292` | the variable '…' is already defined and cannot be defined again as a constant | 2 | `codegen.py (_execute_statement)` | — |
+| `E0293` | the logical operator '…' needs boolean values but the type '…' was found | 2 | `codegen.py (operand)` | — |
+| `E0294` | the type '…' does not support indexing | 2 | `codegen.py (index_slot)` | — |
+| `E0295` | the type '…' does not support assigning by index | 2 | `codegen.py (_execute_statement)` | — |
+| `E0296` | the type '…' has no fields | 2 | `codegen.py (eval_slot)` | — |
+| `E0297` | the struct '…' has no field named '…' | 2 | `codegen.py (eval_slot)` | — |
+| `E0298` | the struct '…' has only … fields, got … | 2 | `codegen.py (build_struct)` | — |
+| `E0299` | could not generate code for this statement (…): … | 2 | `codegen.py (wrap_internal_error)` | — |
+| `E0300` | the bounds of 'range' must be integers but the type '…' was found | 2 | `codegen.py (execute_range_loop)` | — |
+| `E0301` | the node '…' has no type from the semantic analyzer (…) | 2 | `codegen.py (sem)` | — |
+| `E0302` | a list's or an array's index must be an integer, not '…' | 2 | `codegen.py (index_slot)` | — |
+| `E0303` | a str's index must be an integer, not '…' | 2 | `codegen.py (eval_string_index)` | — |
+| `E0304` | no analyzed instance of the function '…' with the types (…) | 2 | `codegen.py (function_instance)` | — |
+| `E0305` | the constant '…' cannot be defined again | 2 | `codegen.py (_execute_statement)` | — |
+| `E0306` | cannot iterate over the type '…' | 2 | `codegen.py (_execute_statement)` | — |
+| `E0307` | cannot convert the type '…' to '…' | 2 | `codegen.py (coerce)` | — |
+| `E0308` | a value of type 'void' cannot be stored in a map | 2 | `codegen.py (dict_runtime)` | — |
+| `E0309` | the value of the constant '…' cannot be changed | 2 | `codegen.py (_execute_statement)` | — |
+| `E0310` | the type '…' cannot be joined with strings | 2 | `codegen.py (text_pieces)` | — |
+| `E0311` | a value of type 'void' cannot be printed | 2 | `codegen.py (emit_print_plain)` | — |
+| `E0312` | there is no global variable named '…' to declare here | 2 | `codegen.py (_execute_statement)` | — |
+| `E0313` | this call's result is not a place that can be modified | 2 | `codegen.py (eval_slot)` | — |
+| `E0314` | the expression type '…' is not supported in code generation | 2 | `codegen.py (_eval_expr)` | — |
+| `E0315` | the key type '…' is not supported in maps | 2 | `codegen.py (dict_runtime)` | — |
+| `E0316` | this expression is not a place that can be modified | 2 | `codegen.py (eval_slot)` | — |
+| `E0317` | the function must return a value of type '…' | 2 | `codegen.py (_execute_statement)` | — |
+| `E0318` | … must be a boolean value but it is of type '…' | 2 | `codegen.py (eval_condition)` | — |
+| `E0416` | the symbol '…' is not in … (the extern declaration of '…') | 2 | `codegen.py (check_extern_symbols)` | `tests/programs/extern/char_missing.meem` |
+| `E0417` | the library '…' named in the extern declaration of '…' is missing or could not be loaded (…) | 2 | `codegen.py (check_extern_symbols)` | `tests/programs/extern/stdlib_missing.meem` |
 
-الرسائل: 526، ولها مثال من البرامج المرجعية: 0.
+## runtime
+
+| المعرّف | الرسالة | رمز الخروج | المصدر | مثال يسببها |
+|---|---|---|---|---|
+| `E0319` | 'c_str' on a str whose value is nil (was it freed with free?) | 3 | `lowlevel.py (emit)` | — |
+| `E0320` | the slice is longer than its block: its length is %lld items and the block is %lld bytes | 3 | `lowlevel.py (emit)` | — |
+| `E0321` | the index %lld is out of bounds (the size is %lld) | 3 | `collection_builtins.py (emit)` | `tests/programs/errors/runtime_index_outside_bounds.meem` |
+| `E0322` | the index %lld is outside the block (it holds %lld items) | 3 | `codegen.py (low_level_slot)` | `tests/programs/debug_memory/block_index_outside_it.meem` |
+| `E0323` | the index %lld is outside the slice's bounds (its length is %lld) | 3 | `codegen.py (low_level_slot)` | `tests/programs/errors/runtime_slice_bounds.meem` |
+| `E0324` | the index %lld is outside the list's bounds (its length is %lld) | 3 | `collection_builtins.py (_emit_list_remove)` | `tests/programs/errors/remove_outside_list.meem` |
+| `E0325` | the index %lld is outside the str's bounds (the length is %lld) | 3 | `codegen.py (eval_string_index)` | `tests/programs/errors/runtime_index_str.meem` |
+| `E0326` | the piece from %lld to %lld is outside the slice (its length is %lld) | 3 | `lowlevel.py (emit)` | — |
+| `E0327` | the value %lld returned by the function '…' is outside the range of '…' that C expects | 3 | `codegen.py (c_callback)` | — |
+| `E0328` | the value %lld is outside the range of '…' (… to …) | 3 | `codegen.py (numeric_cast)` | `tests/programs/errors/call_callback_range.meem` |
+| `E0329` | the value %lld is outside the range of the type '…' for the parameter '…' in the extern function '…' | 3 | `codegen.py (call_extern)` | — |
+| `E0332` | the value is larger than the range of '…' | 3 | `codegen.py (numeric_cast)` | — |
+| `E0334` | the variable '…' was used before a value was assigned to it | 3 | `codegen.py (_eval_expr)` | `tests/programs/safety/not_initialized_list.meem` |
+| `E0335` | the allocator was already ended with 'reset' | 3 | `allocators.py (emit)` | `tests/programs/errors/runtime_allocator_reset_twice.meem` |
+| `E0336` | the key %lld is not in the map | 3 | `codegen.py (emit_missing_key_error)` | — |
+| `E0337` | the key '%s' is not in the map | 3 | `codegen.py (emit_missing_key_error)` | `tests/programs/errors/runtime_key_not_AlreadyExists.meem` |
+| `E0338` | system and default are not reset: 'reset' is for an arena and a tracker | 3 | `allocators.py (emit)` | `tests/programs/errors/runtime_reset_system.meem` |
+| `E0339` | the function '…' ended without returning a value of type '…' (add 'return' on every path) | 3 | `codegen.py (function_instance)` | — |
+| `E0340` | a cyclic structure is not copied (a container holding itself, or nesting deeper than … levels) | 3 | `codegen.py (emit_copy_cycle_error)` | `tests/programs/types/structs_self_sign.meem` |
+| `E0341` | the type '…' overflowed in the operation '…' | 3 | `codegen.py (int_arith)` | `tests/programs/precision/skip_add.meem` |
+| `E0342` | the recursion depth was exceeded: the program's stack filled up (does the function have a stopping case?) | 3 | `target_os.py` | `tests/programs/safety/recursion_no_end.meem` |
+| `E0343` | freeing with the default allocator a slot allocated from another one: free it with that one, free(pointer, allocator) | 3 | `codegen.py (emit_free)` | `tests/programs/debug_memory/allocators_owner_last.meem` |
+| `E0344` | freeing part of a block: free the whole slice that alloc returned | 3 | `codegen.py (emit_free)` | `tests/programs/errors/runtime_free_sub_from_block.meem` |
+| `E0345` | freeing part of a str: free the str that fills its buffer (not a part of it and not one appended after it), or it was already freed under another name | 3 | `codegen.py (emit_free_str)` | `tests/programs/errors/runtime_free_sub_from_str.meem` |
+| `E0346` | freeing a container with an allocator other than the one that allocated it | 3 | `codegen.py (emit_free_container)` | `tests/programs/errors/runtime_free_container_with_allocator_last.meem` |
+| `E0347` | freeing a container whose value is nil (was it freed before?) | 3 | `codegen.py (emit_free_container)` | `tests/programs/errors/runtime_free_container_twice.meem` |
+| `E0348` | freeing a slice that owns no block (empty, or already freed, or from raw_slice) | 3 | `codegen.py (emit_free)` | — |
+| `E0349` | freeing a pointer whose value is nil (was it freed before?) | 3 | `codegen.py (emit_free)` | `tests/programs/debug_memory/unpack_empty.meem` |
+| `E0350` | a double free: the container was already freed (under another name holding it) | 3 | `codegen.py (emit_free_container)` | `tests/programs/debug_memory/container_free_double.meem` |
+| `E0351` | freeing a str that owns no buffer (a literal, or nil, or already freed) | 3 | `codegen.py (emit_free_str)` | — |
+| `E0352` | cast: the slice's size of %lld bytes does not divide by the new item's size %lld | 3 | `lowlevel.py (emit)` | — |
+| `E0353` | unhandled error: %s | 3 | `codegen.py (fail_current)` | `tests/programs/errors/error_not_handles.meem` |
+| `E0354` | the step of 'range' cannot be zero | 3 | `codegen.py (execute_range_loop)` | `tests/programs/errors/runtime_step_zero.meem` |
+| `E0355` | math.sqrt: a negative number has no square root | 3 | `stdlib/math.meem` | `tests/programs/stdlib/math_sqrt_negative.meem` |
+| `E0356` | math.acos: the value must be between -1 and 1 | 3 | `stdlib/math.meem` | — |
+| `E0357` | math.asin: the value must be between -1 and 1 | 3 | `stdlib/math.meem` | `tests/programs/stdlib/math_sin_callback_outside.meem` |
+| `E0358` | math.round_to: the number of places must be between 0 and 15 | 3 | `stdlib/math.meem` | `tests/programs/stdlib/math_slots_bad.meem` |
+| `E0359` | math.log10: the logarithm needs a positive number | 3 | `stdlib/math.meem` | `tests/programs/stdlib/math_log_zero.meem` |
+| `E0360` | math.log2: the logarithm needs a positive number | 3 | `stdlib/math.meem` | — |
+| `E0361` | math.log: the logarithm needs a positive number | 3 | `stdlib/math.meem` | — |
+| `E0362` | math.format_float: the number of places must be between 0 and 100 | 3 | `stdlib/math.meem` | — |
+| `E0363` | math.format_int: the width must be between 0 and 100 | 3 | `stdlib/math.meem` | — |
+| `E0364` | raw_slice: a negative length, or a nil pointer with the length %lld | 3 | `lowlevel.py (emit)` | — |
+| `E0365` | the slice's length %lld is negative | 3 | `lowlevel.py (emit)` | — |
+| `E0366` | the block's item count %lld is invalid (negative, or larger than possible) | 3 | `lowlevel.py (allocate_block)` | — |
+| `E0367` | random.randint: the lower bound is greater than the upper bound | 3 | `stdlib/random.meem` | — |
+| `E0368` | dereferencing a pointer whose value is nil (check it first: pointer != nil) | 3 | `codegen.py (require_pointer)` | `tests/programs/pointers/unpack_empty_deref.meem` |
+| `E0369` | a str whose value is nil cannot be used here (was it freed with free?) | 3 | `collection_builtins.py (_text)` | — |
+| `E0370` | cannot convert the fraction %s to an integer: outside the integer range, or not a number | 3 | `codegen.py (numeric_cast)` | `tests/programs/precision/int_from_float_big.meem` |
+| `E0371` | the shift amount %lld is outside the range 0 to … | 3 | `codegen.py (numeric_bin_op)` | `tests/programs/errors/runtime_shift_outside_range.meem` |
+| `E0374` | the insert position %lld is outside the list (0 to %lld) | 3 | `collection_builtins.py (emit)` | — |
+| `E0375` | the result of '…' is outside the integer range: the smallest integer with -1 as the divisor | 3 | `codegen.py (numeric_bin_op)` | `tests/programs/safety/division_min_int.meem` |
+| `E0376` | os.now: could not turn the time into the local date | 3 | `stdlib/os.meem` | — |
+| `E0377` | os.exit: the exit code must be between 0 and 255 | 3 | `stdlib/os.meem` | — |
+| `E0378` | os.sleep: the duration in milliseconds cannot be negative | 3 | `stdlib/os.meem` | — |
+| `E0379` | out of memory: could not create the allocator | 3 | `allocators.py (create)` | — |
+| `E0380` | out of memory: could not allocate %lld bytes from the allocator | 3 | `allocators.py (allocate)` | — |
+| `E0381` | out of memory: could not allocate a container's memory (or its allocator is an arena that was reset) | 3 | `runtime_lib.py (_out_of_memory)` | — |
+| `E0382` | out of memory: could not allocate a block of %lld items | 3 | `lowlevel.py (_allocate)` | `tests/programs/errors/runtime_buffer_const_full.meem` |
+| `E0383` | … from an allocator that was ended with 'reset' | 3 | `allocators.py (require_live)` | `tests/programs/errors/runtime_allocator_after_reset.meem` |
+| `E0401` | using a slice after its block was freed: … | 3 | `codegen.py (check_slice_owner)` | `tests/programs/debug_memory/slice_after_free.meem` |
+| `E0402` | using a pointer after it was freed: … | 3 | `codegen.py (require_pointer)` | `tests/programs/debug_memory/allocators_use_after_reset.meem` |
+| `E0403` | division by zero | 3 | `codegen.py (numeric_bin_op)` | `tests/programs/errors/runtime_division_by_zero.meem` |
+| `E0404` | the remainder of a division by zero | 3 | `codegen.py (numeric_bin_op)` | `tests/programs/errors/runtime_remainder_by_zero.meem` |
+| `E0405` | a double free: … | 3 | `codegen.py (emit_free)` | `tests/programs/debug_memory/free_double.meem` |
+| `E0418` | the text to replace in 'replace' cannot be empty | 3 | `builtin_funcs.py (emit)` | `tests/programs/errors/runtime_replace_empty.meem` |
+| `E0419` | freeing with an allocator that was ended with 'reset' | 3 | `allocators.py (free)` | — |
+| `E0420` | freeing with an allocator other than the one that allocated the slot | 3 | `allocators.py (free)` | `tests/programs/errors/runtime_allocator_not_guard.meem` |
+| `E0421` | a double free: the slot was already freed | 3 | `allocators.py (free)` | `tests/programs/errors/runtime_allocator_free_double.meem` |
+| `E0422` | the separator of 'split' cannot be an empty string | 3 | `builtin_funcs.py (emit)` | `tests/programs/errors/runtime_split_separator_empty.meem` |
+| `E0427` | out of memory: could not allocate a str's memory (or its allocator is an arena that was reset) | 3 | `runtime_lib.py (str_buffer)` | — |
+| `E0428` | the container '…' was used after it was freed (its value is nil) | 3 | `codegen.py (check_freed_container)` | `tests/programs/errors/container_after_free.meem` |
+| `E0429` | using the list or the map after it was freed (…) | 3 | `codegen.py (check_freed_container)` | `tests/programs/memory/tracker_arena_after_reset.meem` |
+| `E0430` | using the str after it was freed (…) | 3 | `codegen.py (check_str_live)` | `tests/programs/memory/removing_during_passing.meem` |
+| `E0431` | a double free: the str was already freed (under another name holding it) | 3 | `codegen.py (emit_free_str)` | `tests/programs/memory/tracker_free_str_twice.meem` |
+| `E0443` | the extern function '…' returned NULL, and the type 'str' is never nil: declare its return as 'str?' | 3 | `codegen.py (call_extern)` | — |
+| `E0462` | the value %llu is outside the range of '…' (… to …) | 3 | `codegen.py (numeric_cast)` | `tests/programs/errors/runtime_u64_no_fits.meem` |
+| `E0492` | the position %lld is in the middle of a character: cutting by byte happens on a UTF-8 character boundary | 3 | `collection_builtins.py (_utf8_boundary_check)` | `tests/programs/errors/sub_byte_middle_char.meem` |
+| `E0494` | fs: the file was used after it was closed | 3 | `stdlib/fs.meem` | `tests/programs/errors/file_after_closing_it.meem` |
+| `E0534` | a key of type '…' is not in the map | 3 | `codegen.py (emit_missing_key_error)` | — |
+
+الرسائل: 527، ولها مثال من البرامج المرجعية: 278.
