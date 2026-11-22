@@ -417,7 +417,7 @@
 |---|---|---|---|
 | `Stack[n]` | لا يوجد | وحدة `collections` بميم: `push`، `pop` (`n?`)، `top` (`n?`)، `len` | `Comparable` |
 | `Queue[n]` | لا يوجد | حلقة على `list[n]`: `push_back`، `pop_front` (`n?`) | — |
-| `Set[n]` | `map[n, bool]` يدوياً | `append`، `contains`، `remove`، `union_ma`، `tqata` | `Hashable` |
+| `Set[n]` | `map[n, bool]` يدوياً | `append`، `contains`، `remove`، `union_with`، `tqata` | `Hashable` |
 | `qnaa[n]` | **لا تزامن في ميم** (لا خيوط) | **خارج هذا التصميم**: القناة بلا خيوط طابور؛ وتنتظر تصميم التزامن بعد 1.0 | — |
 | `reverse`، `contains`، `find`، `max`/`min` على قائمة | مدمجات بايثون تولّد IR | **تبقى مدمجات** قبل 1.0 (أداؤها نفسه)، وتُنقل إلى ميم مع الاستضافة الذاتية حين تكتب المكتبة نفسها | — |
 | `sort` | مدمجة للأنواع المدمجة | تقبل `Comparable` | — |

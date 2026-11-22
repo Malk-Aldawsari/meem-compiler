@@ -1,26 +1,26 @@
 # سياق الخطأ (منذ 0.11.0): «بسبب» تحفظ الخطأ السابق و«مع» رسالة بقيم كوسائط اطبع، واطبع(خ) تطبعه كله.
 # والمقارنة وحالات على الاسم وحده؛ واسم_الخطأ ورسالة وسبب ورقم_النظام تقرأ السياق
 errors:
-    numbers_fasd
-    aadadat_not_available
+    BadNumbers
+    SettingsUnavailable
 func aqra_numbers(path str, lines list[str]) !i64:
     for f in range(0, len(lines)):
         n = parse(lines[f], i64) iferr e:
-            return error.numbers_fasd from e with path, ":", f + 1, " ", true, " ", 1.5
+            return error.BadNumbers from e with path, ":", f + 1, " ", true, " ", 1.5
     return len(lines)
 func hml() !i64:
     return aqra_numbers("اعداد.txt", ["1", "ثلاثة"]) iferr e:
-        return error.aadadat_not_available from e
+        return error.SettingsUnavailable from e
 k = hml() iferr e:
     print(e)
-    print(error_name(e), " [", message(e), "] ", errno(e), " ", e == error.aadadat_not_available)
+    print(error_name(e), " [", message(e), "] ", errno(e), " ", e == error.SettingsUnavailable)
     x = cause(e)
     if x != nil:
         print("السبب: ", x, " | رسالته: ", message(x), " | سببه: ", cause(x))
     match e:
-        case error.aadadat_not_available:
+        case error.SettingsUnavailable:
             print("حاله بالاسم")
         case _:
             print("لا")
     -1
-print(k, " ", str(error.numbers_fasd with "نص"), " ", error.PermissionDenied)
+print(k, " ", str(error.BadNumbers with "نص"), " ", error.PermissionDenied)

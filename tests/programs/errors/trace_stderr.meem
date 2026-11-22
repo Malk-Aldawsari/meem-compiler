@@ -1,10 +1,10 @@
 # خطأ لم يُعالَج (منذ 0.11.0): رسالته بالسياق، ثم «نشأ في» بموضع ارجع الأول (كل الأوضاع)، ثم «ثم» لكل جرّب مرّره
 # (وضع التطوير: الكاشف)
 errors:
-    numbers_fasd
+    BadNumbers
 func c(n str) !i64:
     if n == "":
-        return error.numbers_fasd with "النص فارغ"
+        return error.BadNumbers with "النص فارغ"
     return 1
 func b(n str) !i64:
     return try c(n) + 1

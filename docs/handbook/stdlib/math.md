@@ -10,35 +10,21 @@
 The square root. A negative number: runtime error.
 
 ```ميم
-استورد math
+import math
 print(math.sqrt(16.0))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+4.0
 ```
 
 ```ميم
-استورد math
+import math
 print(math.sqrt(2))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+1.4142135623730951
 ```
 
 ## `pow`
@@ -48,35 +34,21 @@ print(math.sqrt(2))
 The base raised to the power.
 
 ```ميم
-استورد math
+import math
 print(math.pow(2, 10))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+1024.0
 ```
 
 ```ميم
-استورد math
+import math
 print(math.pow(9, 0.5))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+3.0
 ```
 
 ## `abs`
@@ -86,19 +58,12 @@ print(math.pow(9, 0.5))
 The absolute value of a fraction.
 
 ```ميم
-استورد math
+import math
 print(math.abs(-2.5))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+2.5
 ```
 
 ## `abs_int`
@@ -108,19 +73,12 @@ print(math.abs(-2.5))
 The absolute value of an integer. The smallest integer: runtime error (it has no positive twin).
 
 ```ميم
-استورد math
+import math
 print(math.abs_int(-7))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+7
 ```
 
 ## `floor`
@@ -130,35 +88,21 @@ print(math.abs_int(-7))
 The largest integer that does not exceed x. Outside the integer range: runtime error.
 
 ```ميم
-استورد math
+import math
 print(math.floor(2.7))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+2
 ```
 
 ```ميم
-استورد math
+import math
 print(math.floor(-2.1))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+-3
 ```
 
 ## `ceil`
@@ -168,35 +112,21 @@ print(math.floor(-2.1))
 The smallest integer not less than x. Outside the integer range: runtime error.
 
 ```ميم
-استورد math
+import math
 print(math.ceil(2.1))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+3
 ```
 
 ```ميم
-استورد math
+import math
 print(math.ceil(-2.7))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+-2
 ```
 
 ## `round`
@@ -206,51 +136,30 @@ print(math.ceil(-2.7))
 The nearest integer; a half goes away from zero. Outside the integer range: runtime error.
 
 ```ميم
-استورد math
+import math
 print(math.round(2.5))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+3
 ```
 
 ```ميم
-استورد math
+import math
 print(math.round(-2.5))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+-3
 ```
 
 ```ميم
-استورد math
+import math
 print(math.round(2.4))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+2
 ```
 
 ## `trunc`
@@ -261,35 +170,21 @@ The integer part of the fraction, dropping what is after the point (towards zero
 `عدد(x)` before 0.12.0. Outside the i64 range, or not a number: runtime error.
 
 ```ميم
-استورد math
+import math
 print(math.trunc(3.9))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+3
 ```
 
 ```ميم
-استورد math
+import math
 print(math.trunc(-3.9))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+-3
 ```
 
 ## `round_to`
@@ -299,35 +194,21 @@ print(math.trunc(-3.9))
 Rounds to a number of decimal places (0 to 15). Anything else: runtime error.
 
 ```ميم
-استورد math
+import math
 print(math.round_to(3.14159, 2))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+3.14
 ```
 
 ```ميم
-استورد math
+import math
 print(math.round_to(2.5, 0))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+3.0
 ```
 
 ## `min`
@@ -337,19 +218,12 @@ print(math.round_to(2.5, 0))
 The smaller of two fractions.
 
 ```ميم
-استورد math
+import math
 print(math.min(2.5, 1.5))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+1.5
 ```
 
 ## `max`
@@ -359,19 +233,12 @@ print(math.min(2.5, 1.5))
 The larger of two fractions.
 
 ```ميم
-استورد math
+import math
 print(math.max(2.5, 1.5))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+2.5
 ```
 
 ## `min_int`
@@ -381,19 +248,12 @@ print(math.max(2.5, 1.5))
 The smaller of two integers.
 
 ```ميم
-استورد math
+import math
 print(math.min_int(3, -4))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+-4
 ```
 
 ## `max_int`
@@ -403,19 +263,12 @@ print(math.min_int(3, -4))
 The larger of two integers.
 
 ```ميم
-استورد math
+import math
 print(math.max_int(3, -4))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+3
 ```
 
 ## `sin`
@@ -425,19 +278,12 @@ print(math.max_int(3, -4))
 The sine of the angle (in radians).
 
 ```ميم
-استورد math
+import math
 print(math.sin(0))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+0.0
 ```
 
 ## `cos`
@@ -447,19 +293,12 @@ print(math.sin(0))
 The cosine of the angle (in radians).
 
 ```ميم
-استورد math
+import math
 print(math.cos(0))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+1.0
 ```
 
 ## `tan`
@@ -469,19 +308,12 @@ print(math.cos(0))
 The tangent of the angle (in radians).
 
 ```ميم
-استورد math
+import math
 print(math.tan(0))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+0.0
 ```
 
 ## `asin`
@@ -491,19 +323,12 @@ print(math.tan(0))
 The angle whose sine is x (in radians). x outside [-1, 1]: runtime error.
 
 ```ميم
-استورد math
+import math
 print(math.asin(1))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+1.5707963267948966
 ```
 
 ## `acos`
@@ -513,19 +338,12 @@ print(math.asin(1))
 The angle whose cosine is x (in radians). x outside [-1, 1]: runtime error.
 
 ```ميم
-استورد math
+import math
 print(math.acos(1))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+0.0
 ```
 
 ## `atan`
@@ -535,19 +353,12 @@ print(math.acos(1))
 The angle whose tangent is x (in radians).
 
 ```ميم
-استورد math
+import math
 print(math.atan(0))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+0.0
 ```
 
 ## `atan2`
@@ -558,19 +369,12 @@ The angle of the point (x, y) from the horizontal axis (in radians, between -pi 
 order is y then x.
 
 ```ميم
-استورد math
+import math
 print(math.atan2(1, 1))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+0.7853981633974483
 ```
 
 ## `to_radians`
@@ -580,19 +384,12 @@ print(math.atan2(1, 1))
 Turns degrees into radians.
 
 ```ميم
-استورد math
+import math
 print(math.to_radians(180))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+3.141592653589793
 ```
 
 ## `to_degrees`
@@ -602,19 +399,12 @@ print(math.to_radians(180))
 Turns radians into degrees.
 
 ```ميم
-استورد math
+import math
 print(math.to_degrees(pi))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+180.0
 ```
 
 ## `log`
@@ -624,19 +414,12 @@ print(math.to_degrees(pi))
 The natural logarithm. A non-positive number: runtime error.
 
 ```ميم
-استورد math
+import math
 print(math.log(1))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+0.0
 ```
 
 ## `log10`
@@ -646,19 +429,12 @@ print(math.log(1))
 The logarithm to base 10. A non-positive number: runtime error.
 
 ```ميم
-استورد math
+import math
 print(math.log10(100))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+2.0
 ```
 
 ## `log2`
@@ -668,19 +444,12 @@ print(math.log10(100))
 The logarithm to base 2. A non-positive number: runtime error.
 
 ```ميم
-استورد math
+import math
 print(math.log2(8))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+3.0
 ```
 
 ## `exp`
@@ -690,19 +459,12 @@ print(math.log2(8))
 Euler's number raised to x.
 
 ```ميم
-استورد math
+import math
 print(math.exp(0))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+1.0
 ```
 
 ## `gcd`
@@ -712,35 +474,21 @@ print(math.exp(0))
 The greatest common divisor of two integers (the sign is dropped; zero with n gives n).
 
 ```ميم
-استورد math
+import math
 print(math.gcd(-12, 18))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+6
 ```
 
 ```ميم
-استورد math
+import math
 print(math.gcd(0, 5))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+5
 ```
 
 ## `lcm`
@@ -750,19 +498,12 @@ print(math.gcd(0, 5))
 The least common multiple of two integers (zero if either is zero).
 
 ```ميم
-استورد math
+import math
 print(math.lcm(4, 6))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+12
 ```
 
 ## `is_nan`
@@ -772,19 +513,12 @@ print(math.lcm(4, 6))
 Is the value "not a number" (the result of an undefined operation such as 0.0 / 0.0)?
 
 ```ميم
-استورد math
+import math
 print(math.is_nan(1.5))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+false
 ```
 
 ## `is_inf`
@@ -794,35 +528,21 @@ print(math.is_nan(1.5))
 Is the value infinite (positive or negative)?
 
 ```ميم
-استورد math
+import math
 print(math.is_inf(1.5))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+false
 ```
 
 ```ميم
-استورد math
+import math
 print(math.is_inf(1.0 / 0.0))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+true
 ```
 
 ## `format_float`
@@ -839,83 +559,48 @@ The text comes from the allocator `a` if passed, otherwise from the default.
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 
 ```ميم
-استورد math
+import math
 print(math.format_float(3.14159, 2))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+3.14
 ```
 
 ```ميم
-استورد math
+import math
 print(math.format_float(2, 3))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+2.000
 ```
 
 ```ميم
-استورد math
+import math
 print(math.format_float(-1234.5678, 1))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+-1234.6
 ```
 
 ```ميم
-استورد math
+import math
 print(math.format_float(0.125, 2))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+0.12
 ```
 
 ```ميم
-استورد math
+import math
 print(math.format_float(2.5, 0))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+2
 ```
 
 ## `format_int`
@@ -930,51 +615,30 @@ The text comes from the allocator `a` if passed, otherwise from the default.
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 
 ```ميم
-استورد math
+import math
 print(math.format_int(42, 5, true))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+00042
 ```
 
 ```ميم
-استورد math
+import math
 print(math.format_int(-7, 4, true))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+-007
 ```
 
 ```ميم
-استورد math
+import math
 print(math.format_int(123456, 3, true))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد math
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+123456
 ```
 
 ```ميم

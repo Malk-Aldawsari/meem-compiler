@@ -143,7 +143,7 @@ MODULE_EXAMPLES = {
                           'print(fs.file_exists("مؤقت.txt"))\n'
                           'fs.remove_file("مؤقت.txt") iferr e:\n    print("مرة ثانية: ", e)'),
     ("os", "DateTime"): ('import os\ntt = os.now()\nprint(tt.month >= 1 and tt.month <= 12, " ", tt.day >= 1 and tt.day <= 31, " ",\n'
-                       '     ت.ساعة < 24, " ", ت.دقيقة < 60)'),
+                       '     tt.hour < 24, " ", tt.minute < 60)'),
     ("os", "exit"): 'import os\nprint("قبل الإنهاء")\nos.exit(4)\nprint("لا يُطبع")',
     ("os", "sleep"): ('import os\nstart = os.monotonic()\nos.sleep(50)\nprint(os.monotonic() - start >= 0.05)'),
     ("math", "format_int"): ('import math\nfor z in [7, 42, 1234]:\n    print("[", math.format_int(z, 4, false), "] ",'
@@ -294,7 +294,7 @@ def module_page(name):
     info = module_info(name)
     lines = [f"# الوحدة `{name}`", "",
              f"**مولَّدة** من تعليقات الشرح في `stdlib/{name}.meem` (`meem --list-module {name} --json`). تُستورد بـ`import {name}`",
-             f"وتُستدعى دوالها `{name}.دالة(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).", ""]
+             f"وتُستدعى دوالها `{name}.fn(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).", ""]
     for fn in info.get("functions", []):
         lines += [f"## `{fn['name']}`", "", f"**التوقيع:** `{fn['usage']}`" + (f" ← `{fn['returns']}`" if fn.get("returns") else ""), ""]
         examples = []
@@ -308,8 +308,8 @@ def module_page(name):
         if fn["params"] and fn["params"][-1]["type"] == "allocator":
             lines += ["المخصص الأخير اختياري: إن تُرك فالافتراضي.", ""]
         for expr, result in examples:
-            source = f"استورد {name}\nprint({name}.{expr})" if expr.split("(")[0] == fn["name"] else \
-                f"استورد {name}\nprint({expr})"
+            source = f"import {name}\nprint({name}.{expr})" if expr.split("(")[0] == fn["name"] else \
+                f"import {name}\nprint({expr})"
             lines.append(example_block(source))
         if (name, fn["name"]) in MODULE_EXAMPLES:
             lines.append(example_block(MODULE_EXAMPLES[(name, fn["name"])]))

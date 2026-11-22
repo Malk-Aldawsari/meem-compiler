@@ -68,11 +68,11 @@ print(n + 1, " ", parse("س", i64) iferr -1)
 ```ميم
 import fs
 errors:
-    aadadat_not_available
+    SettingsUnavailable
 
 func hml() !str:
     return fs.read_file("/لا/يوجد/اعداد.txt") iferr e:
-        return error.aadadat_not_available from e with "تعذّر التحميل"
+        return error.SettingsUnavailable from e with "تعذّر التحميل"
 
 n = hml() iferr e:
     print(e)
@@ -82,8 +82,8 @@ print(parse("ثلاثة", i64) iferr 0)
 ```
 
 ```الناتج
-aadadat_not_available: تعذّر التحميل ← NotFound: /لا/يوجد/اعداد.txt (system number 2: no file or directory by this name)
-aadadat_not_available | 2
+SettingsUnavailable: تعذّر التحميل ← NotFound: /لا/يوجد/اعداد.txt (system number 2: no file or directory by this name)
+SettingsUnavailable | 2
 0
 ```
 
@@ -97,16 +97,16 @@ aadadat_not_available | 2
 
 ```ميم
 errors:
-    numbers_fasd
+    BadNumbers
 
-func parse(n str) !{numbers_fasd, InvalidFormat, OutOfRange} i64:
+func parse(n str) !{BadNumbers, InvalidFormat, OutOfRange} i64:
     if n == "":
-        return error.numbers_fasd
+        return error.BadNumbers
     return try parse(n, i64)
 
 k = parse("س") iferr e:
     match e:
-        case error.numbers_fasd:
+        case error.BadNumbers:
             0
         case error.InvalidFormat or error.OutOfRange:
             -1

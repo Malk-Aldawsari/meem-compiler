@@ -73,11 +73,11 @@ print(q[0](5), " ", z.f(7), " ", pick(1)(9))
 ```ميم
 errors:
     negative
-func double_mwjba(x i64) !i64:
+func double_positive(x i64) !i64:
     if x < 0:
         return error.negative with x
     return x * 2
-maaljat map[str, func(i64) !i64] = {"ضاعف": double_mwjba}
+maaljat map[str, func(i64) !i64] = {"ضاعف": double_positive}
 f = maaljat["ضاعف"]
 print(f(5) iferr -1, " ", f(-3) iferr -1)
 free(maaljat)

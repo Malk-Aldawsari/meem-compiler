@@ -112,7 +112,7 @@ enum color: u8
 enum shape:
     circle(nq f64)
     rect(z f64, t f64)
-    point_fqt
+    point_only
 
 func area(sh shape) f64:
     match sh:
@@ -120,13 +120,13 @@ func area(sh shape) f64:
             return 3.14159 * nq * nq
         case shape.rect(z, t):
             return z * t
-        case shape.point_fqt:
+        case shape.point_only:
             return 0.0
     return 0.0
 
 print(area(shape.circle(1.0)))
 print(area(shape.rect(3.0, 4.0)))
-print(area(shape.point_fqt))
+print(area(shape.point_only))
 ```
 
 ```الناتج

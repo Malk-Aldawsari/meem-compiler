@@ -1,6 +1,6 @@
-aadadat_not_available ← numbers_fasd: اعداد.txt:2 true 1.5 ← InvalidFormat: «ثلاثة' is not a number
-aadadat_not_available [nil] 0 true
-السبب: numbers_fasd: اعداد.txt:2 true 1.5 ← InvalidFormat: «ثلاثة' is not a number | رسالته: اعداد.txt:2 true 1.5 | سببه: InvalidFormat: «ثلاثة' is not a number
+SettingsUnavailable ← BadNumbers: اعداد.txt:2 true 1.5 ← InvalidFormat: «ثلاثة' is not a number
+SettingsUnavailable [nil] 0 true
+السبب: BadNumbers: اعداد.txt:2 true 1.5 ← InvalidFormat: «ثلاثة' is not a number | رسالته: اعداد.txt:2 true 1.5 | سببه: InvalidFormat: «ثلاثة' is not a number
 حاله بالاسم
--1 numbers_fasd: نص PermissionDenied
+-1 BadNumbers: نص PermissionDenied
 --- exit: 0 ---

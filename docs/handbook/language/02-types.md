@@ -79,16 +79,16 @@ nil -1 1
 struct point:
     x i64
     y i64
-func first_mwjba(q list[point]) point?:
+func first_positive(q list[point]) point?:
     for n in q:
         if n.x > 0:
             return n
     return nil
 points list[point] = [point(-1, 2), point(3, 4)]
-m = first_mwjba(points)
+m = first_positive(points)
 if m != nil:
     print(m.y)
-print(first_mwjba([point(-5, 0)]))
+print(first_positive([point(-5, 0)]))
 free(points)
 ```
 

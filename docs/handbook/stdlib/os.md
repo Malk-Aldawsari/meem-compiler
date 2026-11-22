@@ -17,19 +17,12 @@ In a direct run they are what follows "--":  meem program.meem -- a b   and in a
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 
 ```ميم
-استورد os
+import os
 print(len(args()))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد os
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+0
 ```
 
 ## `env`
@@ -41,19 +34,12 @@ empty value gives an empty string, not nil.
 The string is a view over the process's own environment (not copied, not freed).
 
 ```ميم
-استورد os
+import os
 print(os.env("NO_SUCH_VARIABLE_AT_ALL") == nil)
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد os
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+true
 ```
 
 ## `exit`
@@ -87,19 +73,12 @@ The time now: the seconds since the start of 1970 (UTC) with their fraction. A w
 be adjusted and jump, so to measure a duration use monotonic.
 
 ```ميم
-استورد os
+import os
 print(os.time() > 1700000000.0)
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد os
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+true
 ```
 
 ## `monotonic`
@@ -111,19 +90,12 @@ adjusting the system clock. Its value alone means nothing; the meaning is in the
 between two readings:  start = monotonic()  then  monotonic() - start
 
 ```ميم
-استورد os
+import os
 print(os.monotonic() >= 0.0)
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد os
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+true
 ```
 
 ## `now`
@@ -134,19 +106,12 @@ The date now in the machine's local time (the zone from the TZ environment varia
 from the system setting). The Gregorian calendar.
 
 ```ميم
-استورد os
+import os
 print(os.now().year >= 2026)
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد os
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+true
 ```
 
 ## `format_date`
@@ -160,19 +125,12 @@ the allocator `a` if passed, otherwise from the default.
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 
 ```ميم
-استورد os
+import os
 print(os.format_date(DateTime(2026, 3, 7, 9, 5, 0)))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد os
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+2026-03-07T09:05:00
 ```
 
 ## `sleep`
@@ -217,16 +175,9 @@ hour (0 to 23), the minute (0 to 59), and the second (0 to 60, sixty for a leap 
 import os
 tt = os.now()
 print(tt.month >= 1 and tt.month <= 12, " ", tt.day >= 1 and tt.day <= 31, " ",
-     ت.ساعة < 24, " ", ت.دقيقة < 60)
+     tt.hour < 24, " ", tt.minute < 60)
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 4:6 - the character 'ت' is not supported in a name
-   4 |      ت.ساعة < 24, " ", ت.دقيقة < 60)
-     |      ^
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+true true true true
 ```

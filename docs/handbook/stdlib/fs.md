@@ -83,19 +83,12 @@ Is there a file at the path that opens for reading? false when there is nothing 
 directory, and when there is no permission to read it. It does not fail.
 
 ```ميم
-استورد fs
+import fs
 print(fs.file_exists("/no/such/path/at/all"))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد fs
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+false
 ```
 
 ```ميم

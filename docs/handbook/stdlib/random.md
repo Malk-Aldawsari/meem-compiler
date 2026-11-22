@@ -34,19 +34,12 @@ A random integer between `from_` and `to`, **both included**, each value equally
 randint(0, len(items) - 1).)
 
 ```ميم
-استورد random
+import random
 print(random.randint(5, 5))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد random
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+5
 ```
 
 ## `float`
@@ -57,17 +50,10 @@ A random fraction greater than or equal to 0 and less than 1, with the full prec
 fraction (53 bits).
 
 ```ميم
-استورد random
+import random
 print(random.float() < 1.0)
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد random
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+true
 ```

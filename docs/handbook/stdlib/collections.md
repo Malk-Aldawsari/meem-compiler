@@ -12,19 +12,12 @@ A stack from items (and for an empty one pass an empty list with its type writte
 The item type is inferred from the list, so it is not written explicitly.
 
 ```ميم
-استورد collections
+import collections
 print(stack_len(stack_of([1, 2, 3])))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد collections
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+3
 ```
 
 ## `queue_of`
@@ -34,19 +27,12 @@ print(stack_len(stack_of([1, 2, 3])))
 A queue from items, the first of them the front of the queue.
 
 ```ميم
-استورد collections
+import collections
 print(queue_len(queue_of([1, 2])))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد collections
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+2
 ```
 
 ## `set_of`
@@ -56,19 +42,12 @@ print(queue_len(queue_of([1, 2])))
 A set from the items of a list (a repeat is merged). It requires that T implement Hashable.
 
 ```ميم
-استورد collections
+import collections
 print(set_len(set_of([3, 1, 3])))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد collections
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+2
 ```
 
 ## `push`
@@ -92,19 +71,12 @@ usage: s = new(stack_of([1, 2]))  then  pop(s) iferr -1  gives 2
 The top of the stack without taking it, or nil.
 
 ```ميم
-استورد collections
+import collections
 print(collections.top(stack_of([1, 2, 3])) iferr -1)
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد collections
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+3
 ```
 
 ## `stack_len`
@@ -114,19 +86,12 @@ print(collections.top(stack_of([1, 2, 3])) iferr -1)
 How many items the stack holds.
 
 ```ميم
-استورد collections
+import collections
 print(collections.stack_len(stack_of([5])))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد collections
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+1
 ```
 
 ## `free_stack`
@@ -158,19 +123,12 @@ usage: q = new(queue_of([1, 2]))  then  pop_front(q) iferr -1  gives 1
 How many items the queue holds.
 
 ```ميم
-استورد collections
+import collections
 print(collections.queue_len(queue_of([5, 6])))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد collections
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+2
 ```
 
 ## `free_queue`
@@ -195,19 +153,12 @@ usage: s = new(set_of([1]))  then  set_add(s, 2)  and its length becomes 2
 Is `item` in the set?
 
 ```ميم
-استورد collections
+import collections
 print(collections.set_has(set_of([1, 2]), 2))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد collections
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+true
 ```
 
 ## `set_remove`
@@ -224,19 +175,12 @@ usage: s = new(set_of([1]))  then  set_remove(s, 1)  gives true
 How many items the set holds.
 
 ```ميم
-استورد collections
+import collections
 print(collections.set_len(set_of([1, 1])))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[lexical error E0538] line 1:1 - the character 'ا' is not supported in a name
-   1 | استورد collections
-     | ^~~~~~
-  hint: names are ASCII in Meem: letters, digits and '_' (text inside quotes keeps every letter of every language).
+```الناتج
+1
 ```
 
 ## `free_set`

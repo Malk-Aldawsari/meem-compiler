@@ -1,5 +1,5 @@
 --- stderr ---
-[runtime error E0353] line 13:1 - unhandled error: numbers_fasd: النص فارغ
+[runtime error E0353] line 13:1 - unhandled error: BadNumbers: النص فارغ
   raised in: line 7 (c)
   then:      line 10 (b)
   then:      line 12 (a)
