@@ -339,7 +339,8 @@ class Contains(Builtin):
 class Trim(Builtin):
     names = ("trim",)
     usage = "trim(text)"
-    summary = "the text without the spaces at its start and end (space, \t, \n, \r, \v, \f), as a view over its own bytes with no allocation (like sub)"
+    summary = ("the text without the spaces at its start and end (space, \\t, \\n, \\r, \\v, \\f), "
+               "as a view over its own bytes with no allocation (like sub)")
     returns = "str"
     pure = True
 

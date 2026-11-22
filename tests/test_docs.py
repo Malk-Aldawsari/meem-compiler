@@ -253,11 +253,11 @@ class HandbookTruthTests(unittest.TestCase):
         from my_compiler import warning_policy
         places = [   # (الملف، الجملة، مجموعة السياسة، ما ينتهي عنده القسم)
             (os.path.join(PACKAGE, "CHANGELOG.md"), "تحذيراً صارت أخطاء ترجمة", warning_policy.AS_ERROR, "\n- "),
-            (os.path.join(PACKAGE, "CHANGELOG.md"), "thdhyra khrjt from mode default",
+            (os.path.join(PACKAGE, "CHANGELOG.md"), "تحذيراً خرجت من الوضع الافتراضي",
              warning_policy.AS_UNPROVEN, "\n- "),
             (os.path.join(HANDBOOK, "migration", "0.16-to-0.17.md"), "تحذيراً صارت أخطاء ترجمة",
              warning_policy.AS_ERROR, "\n### "),
-            (os.path.join(HANDBOOK, "migration", "0.16-to-0.17.md"), "thdhyra khrjt from mode default",
+            (os.path.join(HANDBOOK, "migration", "0.16-to-0.17.md"), "تحذيراً خرجت من الوضع الافتراضي",
              warning_policy.AS_UNPROVEN, "\n### "),
         ]
         for path, phrase, policy, end in places:
@@ -265,7 +265,7 @@ class HandbookTruthTests(unittest.TestCase):
                 with open(path, encoding="utf-8") as f:
                     text = f.read()
                 where = text.find(phrase)
-                self.assertNotEqual(where, -1, f"sentence ghayba: {phrase}")
+                self.assertNotEqual(where, -1, f"الجملة غائبة: {phrase}")
                 line_start = text.rfind("\n", 0, where) + 1
                 self.assertIn(NUMBER_WORDS[len(policy)], text[line_start:where],
                               f"العدّ لا يطابق warning_policy ({len(policy)}): {text[line_start:where]!r}")

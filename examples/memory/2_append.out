@@ -3,6 +3,6 @@
 --- stderr ---
 [memory] note: blocks not freed from default: 12 (69781 bytes), returned to the system at exit
   line 5: 11 blocks, 69763 bytes
-  line 3: one block, 18 bytes
+  line 3: 1 block, 18 bytes
   hint: a repeated allocation on one line (a loop, most likely) is returned with  closure free(...)  right after it is made, or with an arena for the stage
 --- exit: 0 ---
