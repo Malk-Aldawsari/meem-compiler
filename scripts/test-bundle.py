@@ -167,7 +167,7 @@ def feature_checks(exe, bundle, work):
     os.makedirs(os.path.dirname(explicit))
     code, out, _ = run([exe, hello, f"--emit-ir={explicit}"])
     report(code == 0 and os.path.getsize(explicit) > 100, "--emit-ir=مسار صريح")
-    locked = os.path.join(work, "مقفل")
+    locked = os.path.join(work, "locked")
     locked_source = write("locked/program.meem", 'print("من مجلد مقفل")\n')
     os.chmod(locked, 0o555)
     try:
@@ -514,7 +514,7 @@ def main():
             print("\n6) لا كتابة داخل مجلد الحزمة")
             after = listing(bundle)
             changed = sorted(set(before) ^ set(after)) + sorted(k for k in before if k in after and before[k] != after[k])
-            report(not changed, "list almlfat (size wzmn altadyl) not ttghyr", "، ".join(changed[:5]))
+            report(not changed, "قائمة الملفات (الحجم وزمن التعديل) لم تتغير", "، ".join(changed[:5]))
 
             if "--no-timing" not in options:
                 timings(exe, work)
