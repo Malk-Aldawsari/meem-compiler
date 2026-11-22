@@ -1,6 +1,6 @@
 3000
 --- stderr ---
 [memory] note: blocks not freed from default: 2 (32792 bytes), returned to the system at exit
-  report_line_user.meem, line 6: one block, 32768 bytes
-  report_line_user.meem, line 4: one block, 24 bytes
+  report_line_user.meem, line 6: 1 block, 32768 bytes
+  report_line_user.meem, line 4: 1 block, 24 bytes
 --- exit: 0 ---

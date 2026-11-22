@@ -1,6 +1,6 @@
 3 نص1
 --- stderr ---
 [memory] note: blocks not freed from default: 1 (22 bytes), returned to the system at exit
-  line 3: one block, 22 bytes
+  line 3: 1 block, 22 bytes
 [memory] --debug-mem=fail: 1 left unfreed at exit, so the run failed
 --- exit: 4 ---

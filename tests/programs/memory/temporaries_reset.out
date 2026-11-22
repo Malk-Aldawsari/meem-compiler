@@ -1,10 +1,10 @@
 2000 سص 7
 --- stderr ---
 [memory] note: blocks not freed from default: 3003 (108196 bytes), returned to the system at exit
-  line 14: one block, 49152 bytes
+  line 14: 1 block, 49152 bytes
   line 13: 2000 blocks, 38000 bytes
   line 8: 1000 blocks, 21000 bytes
-  line 5: one block, 24 bytes
-  line 3: one block, 20 bytes
+  line 5: 1 block, 24 bytes
+  line 3: 1 block, 20 bytes
   hint: a repeated allocation on one line (a loop, most likely) is returned with  closure free(...)  right after it is made, or with an arena for the stage
 --- exit: 0 ---
