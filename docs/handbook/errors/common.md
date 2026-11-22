@@ -469,7 +469,7 @@ print(sign_text(-1))
 
 [semantic error E0266] line 1:1 - the function 'sign_text' may end without returning a value
    1 | func sign_text(x i64) str:
-     | ^~~~~~
+     | ^~~~~~~~~
   hint: add 'return value' at the end of the function and on every path through the conditions.
 ```
 
