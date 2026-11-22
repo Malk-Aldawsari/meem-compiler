@@ -162,7 +162,7 @@ def feature_checks(exe, bundle, work):
     hello = write("hello.meem", 'print("مرحبا")\n')
     # --emit-ir: بجوار المصدر، بمسار صريح، ومن مجلد مصدر للقراءة فقط
     code, out, _ = run([exe, hello, "--emit-ir"])
-    report(code == 0 and os.path.getsize(os.path.join(work, "مرحبا.ll")) > 100, "--emit-ir بجوار المصدر")
+    report(code == 0 and os.path.getsize(os.path.join(work, "hello.ll")) > 100, "--emit-ir بجوار المصدر")
     explicit = os.path.join(work, "خرج", "صريح.ll")
     os.makedirs(os.path.dirname(explicit))
     code, out, _ = run([exe, hello, f"--emit-ir={explicit}"])
@@ -172,9 +172,9 @@ def feature_checks(exe, bundle, work):
     os.chmod(locked, 0o555)
     try:
         code, out, err = run([exe, locked_source, "--emit-ir"])
-        moved = os.path.join(tempfile.gettempdir(), "برنامج.ll")
+        moved = os.path.join(tempfile.gettempdir(), "program.ll")
         ok = code == 0 and out == "من مجلد مقفل\n" and moved in err and os.path.exists(moved)
-        report(ok and not os.path.exists(os.path.join(locked, "برنامج.ll")),
+        report(ok and not os.path.exists(os.path.join(locked, "program.ll")),
                "--emit-ir ومجلد المصدر للقراءة فقط: الملف في المجلد المؤقت", err.strip()[-200:])
         if os.path.exists(moved):
             os.unlink(moved)
@@ -184,7 +184,7 @@ def feature_checks(exe, bundle, work):
     # --debug-mem: تحرير مزدوج يُكشف
     double = write("double.meem", 'm = new(5)\nn = m\nfree(m)\nfree(n)\n')
     code, out, err = run([exe, double, "--debug-mem"])
-    report(code == 3 and "تحرير مزدوج" in err, "--debug-mem يكشف التحرير المزدوج", err.strip()[-200:])
+    report(code == 3 and "a double free" in err, "--debug-mem يكشف التحرير المزدوج", err.strip()[-200:])
 
     # --overlay: محتوى الملف المستورَد من ملف آخر
     main = write("project/main.meem", 'import "unit"\nprint(double(21))\n')
@@ -204,14 +204,14 @@ def feature_checks(exe, bundle, work):
     math_user = write("computes.meem", 'import math\nprint(sqrt(16.0))\n')
     code, out, _ = run([exe, math_user])
     bundled = (code, out) == (0, "4.0\n")
-    code, out, err = run([exe, math_user], env=dict(CLEAN_ENV, MEEM_STDLIB=os.path.join(work, "قياسية_بديلة")))
+    code, out, err = run([exe, math_user], env=dict(CLEAN_ENV, MEEM_STDLIB=os.path.join(work, "stdlike")))
     report(bundled and (code, out) == (0, "99.0\n"), "MEEM_STDLIB (والمكتبة المرفقة بدونه)", err.strip()[-200:])
     # تقرير الكاشف (0.7.0): ما لم يُحرَّر من الافتراضي معلومة، ولا شيء حين يُحرَّر كل ما حُجز
     leak = write("report.meem", 'q = [1, 2]\nprint(len(q))\n')
     code, out, err = run([exe, leak, "--debug-mem"])
     freed = write("freed.meem", 'q = [1, 2]\nprint(len(q))\nfree(q)\n')
     silent = run([exe, freed, "--debug-mem"])[2]
-    report(code == 0 and "[ذاكرة] معلومة" in err and silent == "", "تقرير --debug-mem: معلومة لما بقي، وصمت لما حُرّر",
+    report(code == 0 and "[memory] note" in err and silent == "", "تقرير --debug-mem: معلومة لما بقي، وصمت لما حُرّر",
            err.strip()[-200:])
 
     # أوامر الأدوات
@@ -224,7 +224,7 @@ def feature_checks(exe, bundle, work):
     report(code == 0 and inside, "--list-modules: المكتبة القياسية من داخل الحزمة",
            ", ".join(m["name"] for m in standard))
     code, out, _ = run([exe, "--list-module", "math", "--json"])
-    report(code == 0 and json.loads(out)["functions"], "--list-module رياضيات")
+    report(code == 0 and json.loads(out)["functions"], "--list-module math")
     for option in ("--help", "--list-keywords", "--list-types"):
         code, out, _ = run([exe, option])
         report(code == 0 and len(out) > 200, option)
@@ -244,7 +244,7 @@ def license_checks(bundle):
     absent = [name for name in referenced
               if not os.path.isfile(os.path.join(bundle, "licenses", name))
               or os.path.getsize(os.path.join(bundle, "licenses", name)) == 0]
-    report(bool(referenced) and not absent, f"all file rkhsa yshyr ilyh NOTICE AlreadyExists ({len(referenced)} ملفاً)",
+    report(bool(referenced) and not absent, f"كل ملف رخصة يشير إليه NOTICE موجود ({len(referenced)} ملفاً)",
            "، ".join(absent))
 
     # المكتبات المضمَّنة فعلاً: كل مكتبة مشتركة في _internal عدا مكتبة بايثون نفسها (رخصتها رخصة بايثون)
@@ -257,7 +257,7 @@ def license_checks(bundle):
         match = re.search(r"licenses/([^\s،؛]+)", line or "")
         if match is None or match.group(1) in absent:
             unlicensed.append(name)
-    report(not unlicensed, f"for library mdmna line in NOTICE brkhstha ({len(bundled)} مكتبة)", "، ".join(unlicensed))
+    report(not unlicensed, f"لكل مكتبة مضمَّنة سطر في NOTICE برخصتها ({len(bundled)} مكتبة)", "، ".join(unlicensed))
 
     toolchain = os.path.join(bundle, "_internal", "my_compiler", "toolchain")
     if os.path.isdir(toolchain):
@@ -349,7 +349,7 @@ def build_checks(exe, bundle, work, sandbox_wanted):
         report(code == 0 and info["static"] is False and run([zout])[:2] == (0, 'true\n'),
                "مكتبة C خارج libc (zlib): تُربط حركياً بالنظام", (text + err)[-200:])
         code, text, err = run([exe, "build", zlib, "-o", zout, "--static"], env=dict(CLEAN_ENV, PATH="/sbin:/usr/sbin"))
-        report(code == 2 and "فلا يُربط ساكناً" in err, "--static مع مكتبة خارجية: خطأ ترجمة يشرح")
+        report(code == 2 and "it is not linked statically" in err, "--static مع مكتبة خارجية: خطأ ترجمة يشرح")
 
     # كل البرامج المرجعية: تُبنى ثم يُشغَّل الملف
     ok, summary, failed = golden_suite([exe], build=True)
@@ -366,7 +366,7 @@ def build_checks(exe, bundle, work, sandbox_wanted):
     code, text, err = run(empty + ["/bin/sh", "-c", "true"])
     report(code != 0, "حاوية التشغيل فارغة (لا صدفة ولا مكتبة C)")
     ok, summary, failed = golden_suite(inside, build=True, run_prefix=empty, tmpdir=shared)
-    report(ok, f"bnaa inside box (no gcc) wtshghyl in box2 empty: matches almrja ({summary})", "، ".join(failed[:6]))
+    report(ok, f"بناء داخل الحاوية (بلا gcc) وتشغيل في حاوية فارغة: يطابق المرجع ({summary})", "، ".join(failed[:6]))
 
 
 def best_time(command, env, cwd, reps=9):
@@ -426,7 +426,7 @@ def glibc_check(bundle):
             declared = json.load(f).get("glibc")
     except (OSError, ValueError):
         declared = None
-    report(found is not None and declared == found, f"أدنى glibc تطلبه ملفات الحزمة: {found} (almaln in bundle-info.json: {declared})",
+    report(found is not None and declared == found, f"أدنى glibc تطلبه ملفات الحزمة: {found} (المعلَن في bundle-info.json: {declared})",
            by_version.get(top, "") if top else "")
 
 
@@ -462,7 +462,7 @@ def main():
     readonly = "--readonly" in options
 
     size = sum(os.lstat(os.path.join(root, name)).st_size for root, _d, files in os.walk(bundle) for name in files)
-    print(f"الحزمة: {bundle}\nsize: {size / 1e6:.1f} m.b in {sum(len(f) for _r, _d, f in os.walk(bundle))} ملفاً")
+    print(f"الحزمة: {bundle}\nالحجم: {size / 1e6:.1f} م.ب في {sum(len(f) for _r, _d, f in os.walk(bundle))} ملفاً")
     if readonly:
         subprocess.run(["chmod", "-R", "a-w", bundle], check=True)
         print("dir_name llqraaa fqt (chmod -R a-w)")

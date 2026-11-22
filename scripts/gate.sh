@@ -64,8 +64,14 @@ if [ -n "$PREV_TAG" ] && [ -f "$PREV_ARCHIVE" ]; then
     tar -xf "$PREV_ARCHIVE" -C "$PREV_DIR"
     PREV_MEEM="$PREV_DIR/meem-${PREV_TAG#v}-linux-x86_64/meem"
     note "  السابق: $PREV_TAG ($("$PREV_MEEM" --version))"
+    # برامج bench للوسم السابق: المجمّع القديم يقيس شيفرته هو، فالمقارنة على العمل نفسه لا على
+    # الصيغة نفسها (لزمت في 0.18.0 حين صارت اللغة إنجليزية، وتصحّ في كل إصدار)
+    PREV_BENCH="$LOGS/prev-bench"
+    mkdir -p "$PREV_BENCH"
+    git -C "$REPO" archive "$PREV_TAG" bench | tar -x -C "$PREV_BENCH" --strip-components=1
     (cd "$LANG_ROOT" && "$PY" "$REPO/bench/compare.py" --old "$PREV_MEEM" --new "$BUNDLE/meem" \
-        --rounds "${BENCH_ROUNDS:-3}" --json "$LOGS/bench-compare.json" > "$LOGS/bench-compare.log" 2>&1)
+        --old-src "$PREV_BENCH" --rounds "${BENCH_ROUNDS:-3}" \
+        --json "$LOGS/bench-compare.json" > "$LOGS/bench-compare.log" 2>&1)
     note "  $("$PY" "$REPO/scripts/bench-verdict.py" "$LOGS/bench-compare.json" 2>&1 | tail -1)"
 else
     note "  تُخطَّت: لا أرشيف للإصدار السابق (${PREV_TAG:-بلا وسم سابق})"
