@@ -206,5 +206,74 @@ class LanguageTableTests(unittest.TestCase):
         self.assertNotIn("لا يجب أن يُطبع", proc.stdout.decode("utf-8").replace(source, ""))
 
 
+class CommentTests(unittest.TestCase):
+    """التعليقات (0.18.1): «//» و«/* */» المتداخلة، و«#!»، وما ليس تعليقاً داخل التنصيص."""
+
+    def strip(self, source):
+        from my_compiler.lexer import strip_comments
+        return strip_comments(source)
+
+    def names(self, source):
+        from my_compiler.lexer import tokenize
+        from my_compiler.tokens import TOKEN_IDENT, TOKEN_STRING, TOKEN_NUMBER
+        kept = (TOKEN_IDENT, TOKEN_STRING, TOKEN_NUMBER)
+        return [t.value for t in tokenize(source) if t.type in kept]
+
+    def test_the_stripper_keeps_every_line_and_column_in_place(self):
+        source = 'x = 1   // تعليق\ny = 2\n'
+        stripped = self.strip(source)
+        self.assertEqual(len(stripped), len(source))
+        self.assertEqual(stripped.count("\n"), source.count("\n"))
+        self.assertEqual(stripped.splitlines()[0].rstrip(), "x = 1")
+        self.assertEqual(stripped.splitlines()[1], "y = 2")
+
+    def test_a_block_comment_spans_lines_and_nests(self):
+        source = '/* a\n   b /* c */ d */\nx = 1\n'
+        self.assertEqual(self.names(source), ["x", 1])
+        self.assertEqual(self.strip(source).splitlines()[0].strip(), "")
+
+    def test_a_block_comment_between_two_values_leaves_the_statement_whole(self):
+        self.assertEqual(self.names('x = 2 /* بين */ + 3\n'), ["x", 2, 3])
+
+    def test_a_comment_marker_inside_a_string_is_text(self):
+        self.assertEqual(self.names('print("a // b")\n'), ["print", "a // b"])
+        self.assertEqual(self.names('print("a /* b */ c")\n'), ["print", "a /* b */ c"])
+        self.assertEqual(self.names("print('/')\n"), ["print"])
+
+    def test_an_unclosed_block_comment_is_a_lexical_error_at_its_opening(self):
+        from my_compiler.diagnostics import CompilerError
+        from my_compiler.lexer import tokenize
+        with self.assertRaises(CompilerError) as caught:
+            tokenize('x = 1\n/* فُتح\nprint(x)\n')
+        error = caught.exception
+        self.assertEqual((error.line, error.column), (2, 1))
+        self.assertEqual(error.id, "E0539")
+        self.assertIn("unclosed", error.message)
+
+    def test_the_innermost_close_does_not_end_a_nested_comment(self):
+        from my_compiler.diagnostics import CompilerError
+        from my_compiler.lexer import tokenize
+        with self.assertRaises(CompilerError):
+            tokenize('/* أول /* ثان */\nprint(1)\n')
+
+    def test_a_shebang_is_read_on_the_first_line_only(self):
+        self.assertEqual(self.names('#!/usr/bin/env meem\nx = 1\n'), ["x", 1])
+        from my_compiler.diagnostics import CompilerError
+        from my_compiler.lexer import tokenize
+        with self.assertRaises(CompilerError):
+            tokenize('x = 1\n#!/usr/bin/env meem\n')
+
+    def test_the_hash_comment_was_removed(self):
+        from my_compiler.diagnostics import CompilerError
+        from my_compiler.lexer import tokenize
+        with self.assertRaises(CompilerError) as caught:
+            tokenize('x = 1  # تعليق\n')
+        self.assertIn("//", caught.exception.hint)
+
+    def test_a_comment_line_does_not_open_or_close_a_block(self):
+        source = 'func f() i64:\n    // تعليق\n    return 1\nprint(f())\n'
+        self.assertEqual(self.names(source), ["func", "f", "i64", "return", 1, "print", "f"])
+
+
 if __name__ == "__main__":
     unittest.main()

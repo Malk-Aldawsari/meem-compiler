@@ -1,0 +1,7 @@
+--- stderr ---
+
+[lexical error E0539] line 2:1 - an unclosed '/*' comment
+   2 | /* الأول /* الثاني */
+     | ^~
+  hint: every /* needs a */ after it, and a /* inside a comment opens a nested comment that needs its own */ as well.
+--- exit: 2 ---

@@ -1,0 +1,7 @@
+--- stderr ---
+
+[lexical error E0002] line 2:9 - the character '#' is not supported
+   2 | x = 1   # تعليق بالصيغة القديمة
+     |         ^
+  hint: a comment is written with // for one line, or /* ... */ for several (the '#' comment was removed in 0.18.1; '#!' is still read on the first line of the file).
+--- exit: 2 ---
