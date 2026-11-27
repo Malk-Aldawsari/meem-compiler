@@ -1,35 +1,35 @@
 --- stderr ---
 
-[semantic error E0179] semantic_math2.meem:3:12 - the argument for the parameter 'x' in the function 'sqrt' must be of type 'f64' but 'str' was passed
+[semantic error E0179] semantic_math2.me:3:12 - the argument for the parameter 'x' in the function 'sqrt' must be of type 'f64' but 'str' was passed
    3 | print(sqrt("16"))
      |            ^
 
-[semantic error E0463] semantic_math2.meem:4:11 - the fraction literal 1.5 where an integer 'i64' is expected
+[semantic error E0463] semantic_math2.me:4:11 - the fraction literal 1.5 where an integer 'i64' is expected
    4 | print(gcd(1.5, 2))
      |           ^
   hint: write an integer, or convert with a rounding: math.round(...)
 
-[semantic error E0125] semantic_math2.meem:5:7 - the function or struct 'jdhrr' is not defined
+[semantic error E0125] semantic_math2.me:5:7 - the function or struct 'jdhrr' is not defined
    5 | print(jdhrr(4))
      |       ^~~~~
   hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
 
-[semantic error E0125] semantic_math2.meem:6:7 - the function or struct 'root_c' is not defined
+[semantic error E0125] semantic_math2.me:6:7 - the function or struct 'root_c' is not defined
    6 | print(root_c(4))
      |       ^~~~~~
   hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
 
-[semantic error E0252] semantic_math2.meem:7:9 - the type of the assigned value 'f64' does not match the declared type 'i64'
+[semantic error E0252] semantic_math2.me:7:9 - the type of the assigned value 'f64' does not match the declared type 'i64'
    7 | x i64 = sqrt(4)
      |         ^
   hint: there is no automatic conversion from a fraction to an integer.
 
-[semantic error E0125] semantic_math2.meem:8:7 - the function or struct 'akbr' is not defined
+[semantic error E0125] semantic_math2.me:8:7 - the function or struct 'akbr' is not defined
    8 | print(akbr(1, 2))
      |       ^~~~
   hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
 
-[semantic error E0124] semantic_math2.meem:9:7 - the function 'sqrt' needs 1 argument, got none
+[semantic error E0124] semantic_math2.me:9:7 - the function 'sqrt' needs 1 argument, got none
    9 | print(sqrt())
      |       ^~~~
   hint: the definition: func sqrt(x f64) f64

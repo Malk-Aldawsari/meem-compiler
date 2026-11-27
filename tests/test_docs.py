@@ -35,7 +35,7 @@ def doc_pages():
 
 def run_example(source, flags=()):
     with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "example.meem")
+        path = os.path.join(tmp, "example.me")
         with open(path, "w", encoding="utf-8") as f:
             f.write(source)
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)
@@ -128,10 +128,10 @@ class CheckJsonSchemaTests(unittest.TestCase):
         with open(os.path.join(HANDBOOK, "tools", "check-json.schema.json"), encoding="utf-8") as f:
             schema = json.load(f)
         programs = {
-            "sound.meem": 'import math\nprint(math.sqrt(4.0))\n',
+            "sound.me": 'import math\nprint(math.sqrt(4.0))\n',
             "errors.m": 'x = 1\nx = "ا"\nfunc f(a i64) i64:\n    if a > 0:\n        return 1\nm = alloc_raw(i64, 1)\n',
-            "syntax.meem": 'if true\n',
-            "repeated.meem": 'func f() void:\n    print(1)\nfunc f() void:\n    print(2)\n',
+            "syntax.me": 'if true\n',
+            "repeated.me": 'func f() void:\n    print(1)\nfunc f() void:\n    print(2)\n',
         }
         for name, source in programs.items():
             with self.subTest(program=name):

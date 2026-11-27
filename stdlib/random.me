@@ -1,0 +1,34 @@
+// random — random numbers from a deterministic generator: the same seed gives the same sequence on
+// every machine, every platform and every release.
+// Status: experimental (the interface may change before it is declared stable).
+//
+// The algorithm is xoshiro256** (Blackman and Vigna); its 256-bit state is filled from the seed with
+// splitmix64. With no seed the generator takes one from the system's randomness source at first use,
+// so the sequence differs on every run.
+// **Not for cryptography and not for passwords**: whoever sees a few outputs can predict the rest.
+
+// Nothing in this module allocates from the default allocator: what allocates takes its allocator
+// (docs/allocators.md)
+no_default
+
+//# Fixes the generator's seed: what is drawn after it is one known sequence for that seed. Call it
+//# once at the start of the program for results that repeat.
+//# usage: seed(42)
+func seed(n i64) void:
+    _random_seed(n)
+
+//# A random integer between `from_` and `to`, **both included**, each value equally likely.
+//# `from_` greater than `to` is a runtime error.
+//# (Unlike range(from_, to), which excludes its end: for a random index in a list write
+//# randint(0, len(items) - 1).)
+//# example: randint(5, 5)  ←  5
+func randint(from_ i64, to i64) i64:
+    if from_ > to:
+        panic("random.randint: the lower bound is greater than the upper bound")
+    return _random_between(from_, to)
+
+//# A random fraction greater than or equal to 0 and less than 1, with the full precision of the
+//# fraction (53 bits).
+//# example: float() < 1.0  ←  true
+func float() f64:
+    return _random_float()

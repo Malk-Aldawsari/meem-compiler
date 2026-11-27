@@ -1,0 +1,19 @@
+// --debug-mem: ما أنشأته «مجموعات» يعود كله بدوال التحرير (لا كتلة باقية ولا خانة)
+import collections
+
+q list[i64] = []
+for x in range(0, 500):
+    append(q, x)
+k = collections.stack_of(q)
+print(collections.stack_len(k))
+collections.free_stack(k)
+
+c = collections.set_of([1, 2, 3, 2, 1])
+print(collections.set_len(c))
+collections.free_set(c)
+
+m = new(collections.queue_of([9]))
+collections.push_back(m, 10)
+print(collections.pop_front(m) iferr -1)
+collections.free_queue(deref(m))
+free(m)

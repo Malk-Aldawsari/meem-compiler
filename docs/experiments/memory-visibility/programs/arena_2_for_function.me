@@ -1,0 +1,10 @@
+// ساحة تلقائية لكل دالة (محاكاة يدوية): كل ما لا يهرب من ساحة تُعاد عند الخروج
+func twlha(z i64) i64:
+    x = arena(default)
+    closure reset(x)
+    n = concat("قيمة ", z, x)
+    return len(n)
+mj = 0
+for z in range(1000000):
+    mj += twlha(z)
+print(mj)

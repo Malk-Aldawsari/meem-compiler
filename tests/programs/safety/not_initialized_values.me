@@ -1,0 +1,29 @@
+// ح2: متغير معرّف في فرع لم يُنفَّذ. قبل الإصلاح: محتوى المكدس. بعده: تحذير، وقيمة صفرية ثابتة.
+func f() i64:
+    if false:
+        x = 5
+    return x
+func c() str:
+    for z in range(0):
+        n = "x"
+    return n + "!"
+func k() f64:
+    while false:
+        q = 1.5
+    return q
+print(f(), " ", c(), " ", k())
+if false:
+    shared_name_later = 9
+print(shared_name_later)
+// معرّف في كل الفروع: لا تحذير
+if true:
+    sure = 1
+else:
+    sure = 2
+print(sure)
+match 2:
+    case 1:
+        mn_halat = "ا"
+    case _:
+        mn_halat = "ب"
+print(mn_halat)

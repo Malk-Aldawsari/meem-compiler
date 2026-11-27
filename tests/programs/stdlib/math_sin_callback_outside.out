@@ -1,7 +1,7 @@
 قبل الخطأ
 --- stderr ---
-[runtime error E0357] <stdlib>/math.meem:146:9 - math.asin: the value must be between -1 and 1
+[runtime error E0357] <stdlib>/math.me:146:9 - math.asin: the value must be between -1 and 1
           panic("math.asin: the value must be between -1 and 1")
-  the call's place in your program: math_sin_callback_outside.meem:4:7
+  the call's place in your program: math_sin_callback_outside.me:4:7
   print(asin(1.5))
 --- exit: 3 ---

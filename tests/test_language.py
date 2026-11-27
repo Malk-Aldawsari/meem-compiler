@@ -128,8 +128,8 @@ class LanguageTableTests(unittest.TestCase):
                             self.assertNotIn(f'"{state}"', line, f"{name}:{number} makes {state} without thread_state")
 
     def test_fixture_program_uses_every_word_of_the_language(self):
-        """programs/all_language.meem (ملف اختبار المجمّع وتلوين المحرر) يجب أن يستعمل كل ما في وصف اللغة."""
-        with open(os.path.join(PACKAGE_DIR, "tests", "programs", "all_language.meem"), "r", encoding="utf-8") as f:
+        """programs/all_language.me (ملف اختبار المجمّع وتلوين المحرر) يجب أن يستعمل كل ما في وصف اللغة."""
+        with open(os.path.join(PACKAGE_DIR, "tests", "programs", "all_language.me"), "r", encoding="utf-8") as f:
             source = f.read()
         used = {str(tok.value) for tok in lexer.tokenize(source)}
         used.update({"true", "false", "nil"} & set(source.replace("(", " ").replace(")", " ").replace(",", " ").split()))
@@ -146,10 +146,10 @@ class LanguageTableTests(unittest.TestCase):
             expected.update(b["aliases"])
         expected.update(op["symbol"] for op in info["operators"])
         self.assertNotIn("..", {op["symbol"] for op in info["operators"]})      # أُلغي في 0.5.0
-        # ترويسة الوحدة لا تُكتب إلا في أول ملف وتغيّر قواعده كلها: تُختبر في programs/features/no_default.meem
+        # ترويسة الوحدة لا تُكتب إلا في أول ملف وتغيّر قواعده كلها: تُختبر في programs/features/no_default.me
         expected.discard("no_default")
         self.assertEqual(expected - used, set(),
-                         "words of the language that programs/all_language.meem does not use")
+                         "words of the language that programs/all_language.me does not use")
 
     def test_list_keywords_json_from_command_line(self):
         env = dict(os.environ, PYTHONPATH=PROJECT_ROOT)
@@ -195,13 +195,13 @@ class LanguageTableTests(unittest.TestCase):
         env = dict(os.environ, PYTHONPATH=PROJECT_ROOT)
         source = 'print("لا يجب أن يُطبع")\nprint(not_defined)\n'
         proc = subprocess.run(
-            [sys.executable, "-m", "my_compiler.main", "--check", "--json", "--stdin", "file.meem"],
+            [sys.executable, "-m", "my_compiler.main", "--check", "--json", "--stdin", "file.me"],
             input=source.encode("utf-8"), capture_output=True, cwd=PROJECT_ROOT, env=env, timeout=60,
         )
         self.assertEqual(proc.returncode, 2)
         result = json.loads(proc.stdout.decode("utf-8"))
         self.assertFalse(result["ok"])
-        self.assertEqual(result["file"], "file.meem")
+        self.assertEqual(result["file"], "file.me")
         self.assertEqual((result["diagnostics"][0]["line"], result["diagnostics"][0]["column"]), (2, 7))
         self.assertNotIn("لا يجب أن يُطبع", proc.stdout.decode("utf-8").replace(source, ""))
 

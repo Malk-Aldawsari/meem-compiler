@@ -1,6 +1,6 @@
 --- stderr ---
 
-[semantic error E0390] circular_b.meem:1:1 - a circular import: circular_a ← circular_b ← circular_a
+[semantic error E0390] circular_b.me:1:1 - a circular import: circular_a ← circular_b ← circular_a
    1 | import circular_a
      | ^~~~~~
   hint: two modules do not each import the other; move what they share into a third module that both import.

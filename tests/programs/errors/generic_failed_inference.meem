@@ -1,9 +1,0 @@
-# تعذّر استنتاج معامل النوع: خطأ واحد في موضعه، ولا خطأ متتالٍ عن «نوع لا يملك حقولاً» في جسم الدالة
-struct vessel[n]:
-    items list[n]
-
-func release_vessel[n](z vessel[n], m allocator) void:
-    free(z.items, m)
-
-z = vessel([])
-release_vessel(z, system)

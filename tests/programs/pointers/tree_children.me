@@ -1,0 +1,70 @@
+// شجرة بأبناء متعددين بصورتين: الأبناء بالقيمة (قائمة[شجرة])، والأبناء بمؤشرات (قائمة[مؤشر[فرع]])
+struct tree:
+    name str
+    children list[tree] = []
+struct branch:
+    name str
+    parent pointer[branch] = nil
+    children list[pointer[branch]] = []
+
+// ---- بالقيمة: اضف يُدخل نسخة من الهيكل
+func count_tree(sh tree) i64:
+    z = 1
+    for child in sh.children:
+        z += count_tree(child)
+    return z
+sqrt = tree("جذر")
+born = tree("ولد")
+append(sqrt.children, born)
+born.name = "تغيّر بعد الإضافة"
+append(sqrt.children[0].children, tree("حفيد"))
+append(sqrt.children, tree("بنت", [tree("حفيدة"), tree("حفيد2")]))
+print(sqrt)
+print(count_tree(sqrt), " ", sqrt.children[0].name, " ", born.name)
+
+// ---- بمؤشرات: العقدة واحدة يراها الأب والأبناء، ولكل ابن مؤشر إلى أبيه
+func gen(parent pointer[branch], name str) pointer[branch]:
+    child = new(branch(name, parent))
+    append(parent.children, child)
+    return child
+func count(f pointer[branch]) i64:
+    z = 1
+    for child in f.children:
+        z += count(child)
+    return z
+func depth(f pointer[branch]) i64:
+    deeper = 0
+    for child in f.children:
+        z = depth(child)
+        if z > deeper:
+            deeper = z
+    return deeper + 1
+func path(f pointer[branch]) str:
+    if f.parent == nil:
+        return f.name
+    return path(f.parent) + "/" + f.name
+func draw(f pointer[branch], shift str) void:
+    print(shift, f.name, " (", len(f.children), ")")
+    for child in f.children:
+        draw(child, shift + "  ")
+func release_branch(f pointer[branch]) i64:
+    z = 1
+    for child in f.children:
+        z += release_branch(child)
+    free(f)
+    return z
+
+parent2 = new(branch("اصل"))
+a = gen(parent2, "ا")
+b = gen(parent2, "ب")
+a1 = gen(a, "ا1")
+a2 = gen(a, "ا2")
+deep = gen(gen(a2, "س"), "ص")
+a.name = "ألف"
+print(count(parent2), " ", depth(parent2), " ", path(deep), " ", path(b))
+draw(parent2, "")
+print(parent2.children[0] == a, " ", a1.parent == a, " ", a1.parent == b, " ", deep.parent.parent == a2)
+// طباعة هيكل فيه مؤشرات وقائمة مؤشرات: لا تتبع المؤشر
+print(deref(a))
+print(parent2.children)
+print(release_branch(parent2))

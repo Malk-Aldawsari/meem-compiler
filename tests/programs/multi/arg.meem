@@ -1,5 +1,0 @@
-# وسيط.م — تستورد مكتبه وتبني عليها
-import library
-
-func twice_square(x i64) i64:
-    return square(x) * 2

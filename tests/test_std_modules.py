@@ -94,7 +94,7 @@ class StdModuleTests(unittest.TestCase):
         for name in ("MEEM_STDLIB", "MEEM_PATH"):
             self.env.pop(name, None)
 
-    def write(self, source, name="program.meem"):
+    def write(self, source, name="program.me"):
         path = os.path.join(self.tmp.name, name)
         with open(path, "w", encoding="utf-8") as f:
             f.write(source)
@@ -468,8 +468,8 @@ class StdModuleTests(unittest.TestCase):
         modules = ("math", "os", "fs", "random", "path")
         lines, calls = [f"import {m}" for m in modules], 0
         for module in modules:
-            with open(os.path.join(PROJECT_ROOT, "my_compiler", "stdlib", module + ".meem"), encoding="utf-8") as f:
-                code = [l for l in f.read().splitlines() if l.strip() and not l.startswith("#")]
+            with open(os.path.join(PROJECT_ROOT, "my_compiler", "stdlib", module + ".me"), encoding="utf-8") as f:
+                code = [l for l in f.read().splitlines() if l.strip() and not l.startswith("//")]
             self.assertEqual(code[0], "no_default", module)
             code, out, err = self.launch(self.compiler() + ["--list-module", module, "--json"], b"", {})
             self.assertEqual(code, 0, err)

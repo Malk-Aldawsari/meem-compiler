@@ -1,0 +1,132 @@
+// المرحلة 1: أنواع الحاويات بعناصرها في المتغيرات والمعاملات ونوع الإرجاع، و [] و {} من السياق
+names list[str] = []
+append(names, "علي")
+append(names, "سارة")
+print(names, " ", len(names))
+
+ages map[str, i64] = {}
+ages["علي"] = 30
+print(ages)
+
+grades map[i64, f64] = {}
+grades[1] = 9.5
+grades[2] = 7
+print(grades)
+
+// الأعداد الصحيحة حيث يُنتظر كسر
+fracs list[f64] = [1, 2.5, 3]
+print(fracs)
+ratios map[str, f64] = {"ا": 1, "ب": 2}
+print(ratios)
+
+// مصفوفة بالصيغة الجديدة، وإسنادها كاملة لاحقاً
+table array[i64, 3] = [10, 20, 30]
+print(table, " ", len(table), " ", table[2])
+table = [7, 8, 9]
+table[0] = 70
+print(table)
+consts array[f64, 2] = [1, 2]
+print(consts)
+
+// أنواع متداخلة
+grid list[list[i64]] = []
+append(grid, [])
+append(grid, [1, 2])
+append(grid[0], 5)
+print(grid)
+index map[str, list[str]] = {}
+index["فواكه"] = []
+append(index["فواكه"], "تفاح")
+index["خضار"] = ["خس"]
+print(index)
+arrays list[array[i64, 2]] = []
+append(arrays, [1, 2])
+print(arrays)
+
+// إسناد [] و {} إلى متغير معرّف: يأخذ نوعه
+names = []
+print(len(names))
+append(names, "خالد")
+ages = {}
+ages["جديد"] = 1
+print(names, ages)
+
+// ثابت بنوع حاوية
+const days list[str] = ["سبت", "احد"]
+print(days)
+
+// المعاملات ونوع الإرجاع
+func total(q list[i64]) i64:
+    m = 0
+    for z in q:
+        m += z
+    return m
+
+func average(q list[f64]) f64:
+    if len(q) == 0:
+        return 0.0
+    m = 0.0
+    for z in q:
+        m += z
+    return m / f64(len(q))
+
+func filter(q list[i64], limit i64) list[i64]:
+    result list[i64] = []
+    for z in q:
+        if z > limit:
+            append(result, z)
+    return result
+
+func count(words list[str]) map[str, i64]:
+    result map[str, i64] = {}
+    for k in words:
+        if has(result, k):
+            result[k] += 1
+        else:
+            result[k] = 1
+    return result
+
+func empty() list[str]:
+    return []
+
+func first_thlatha(q list[i64]) array[i64, 3]:
+    return [q[0], q[1], q[2]]
+
+func total_array(m array[i64, 3]) i64:
+    return m[0] + m[1] + m[2]
+
+// عودية بنوع إرجاع مصرّح به كاملاً: لا يلزم أن تسبق حالة التوقف الاستدعاء
+func count_tnazly(n i64) list[i64]:
+    q = count_tnazly_mn(n)
+    return q
+func count_tnazly_mn(n i64) list[i64]:
+    if n > 0:
+        rest = count_tnazly_mn(n - 1)
+        append(rest, n)
+        return rest
+    return []
+
+print(total([1, 2, 3]), " ", total([]), " ", average([1, 2, 4]), " ", average([]))
+print(filter([5, 1, 9, 3], 2), " ", filter([], 0), " ", count(["ا", "ب", "ا"]), " ", count([]))
+f = empty()
+append(f, "نص")
+print(f, " ", first_thlatha([4, 5, 6, 7]), " ", total_array([1, 2, 3]), " ", total_array(table))
+print(count_tnazly(4))
+
+// النوع الجزئي ما زال مقبولاً: «أي قائمة»
+func length_ay(q list) i64:
+    return len(q)
+print(length_ay(names), " ", length_ay([1.5]), " ", length_ay(grid))
+
+// هيكل داخل نوع حاوية (مواصفة جزئية إلى أن تصير الهياكل اسمية)
+struct point:
+    x i64 = 0
+    y i64 = 0
+points list[point] = [point(1, 2)]
+append(points, point(3, 4))
+func total_x(n list[point]) i64:
+    m = 0
+    for z in n:
+        m += z.x
+    return m
+print(total_x(points))

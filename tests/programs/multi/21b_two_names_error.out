@@ -1,6 +1,6 @@
 --- stderr ---
 
-[semantic error E0098] 21b_two_names_error.meem:2:1 - the name 'shape' is used for two modules imported in this file
+[semantic error E0098] 21b_two_names_error.me:2:1 - the name 'shape' is used for two modules imported in this file
    2 | import "items/shape"
      | ^~~~~~
   hint: give one of them another name:  import "items/shape" as other_name

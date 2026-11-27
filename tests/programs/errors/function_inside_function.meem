@@ -1,6 +1,0 @@
-# تعريف دالة داخل دالة خطأ ترجمة (الإغلاقات غير مدعومة)
-func kharjya(x i64) i64:
-    func inner(y i64) i64:
-        return y * 2
-    return inner(x)
-print(kharjya(3))

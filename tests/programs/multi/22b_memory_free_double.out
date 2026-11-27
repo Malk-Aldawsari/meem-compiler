@@ -1,4 +1,4 @@
 --- stderr ---
-[runtime error E0405] 22b_memory_free_double.meem:6:1 - a double free: the slot was made at pointers_module.meem:5 and freed at pointers_module.meem:7
+[runtime error E0405] 22b_memory_free_double.me:6:1 - a double free: the slot was made at pointers_module.me:5 and freed at pointers_module.me:7
   free(copy)
 --- exit: 3 ---

@@ -1,5 +1,5 @@
 5
 --- stderr ---
 [runtime error E0405] line 7:1 - a double free: the slot was made on line 3 and freed on line 6
-  free(n)               # خطأ: الخانة محرَّرة من قبل
+  free(n)               // خطأ: الخانة محرَّرة من قبل
 --- exit: 3 ---

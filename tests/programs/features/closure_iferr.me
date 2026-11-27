@@ -1,0 +1,33 @@
+// خاتمه ... والا (منذ 0.11.0): «والا خ:» تعالج فشل التنظيف، و«والا _» تهمله صراحةً؛ و«خاتمه جرّب» فشلها خطأ الدالة
+// الناجحة وتُنفَّذ بعده الخاتمات المعلنة قبله كمسار فشل، وفي خروج بخطأ يبقى الخطأ الأول
+import fs
+errors:
+    fail_alaghlaq
+    fail_work
+func work(path str) !void:
+    try fs.write_file(path, "س")
+    closure fs.remove_file(path) iferr e:
+        print("تعذّر الحذف: ", error_name(e))
+    closure fs.remove_file(path) iferr _
+    print("كُتب")
+work("خاتمه_والا_مؤقت.txt") iferr e:
+    print("فشل: ", e)
+func close_mwrd(succeeds bool) !void:
+    if !succeeds:
+        return error.fail_alaghlaq
+func export(aghlaq_succeeds bool, work_succeeds bool) !i64:
+    closure print("  خاتمه أولى")
+    err_closure print("  عند خطأ")
+    closure try close_mwrd(aghlaq_succeeds)
+    if !work_succeeds:
+        return error.fail_work
+    return 7
+print(export(true, true) iferr -1)
+b = export(false, true) iferr e:
+    print("  الخطأ: ", error_name(e))
+    -1
+print(b)
+c = export(false, false) iferr e:
+    print("  الخطأ: ", error_name(e))
+    -2
+print(c)

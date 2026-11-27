@@ -1,6 +1,6 @@
 --- stderr ---
 
-[semantic error E0125] 4b_not_transitive_error.meem:6:7 - the function or struct 'square' is not defined
+[semantic error E0125] 4b_not_transitive_error.me:6:7 - the function or struct 'square' is not defined
    6 | print(square(3))
      |       ^~~~~~
   hint: 'square' is defined in the module 'library', which this file has not imported (an import does not pass through modules); add at the top of the file: import library

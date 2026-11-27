@@ -1,0 +1,29 @@
+// التعداد البسيط (docs/enums.md): التعريف، والقيمة، والطباعة بالاسم، وعدد() ولون(ن) بـ !لون، وحالات المكتملة
+enum color:
+    red
+    green
+    blue
+
+struct pen:
+    name str
+    its_color color
+
+func describe(l color) str:
+    match l:
+        case color.red:
+            return "دافئ"
+        case color.green or color.blue:
+            return "بارد"
+
+l color = color.green
+print(l, " ", str(l), " ", i64(l), " ", l == color.green, " ", l != color.red)
+print(describe(color.red), " ", describe(l))
+q = pen("حبر", color.blue)
+print(q)
+colors list[color] = [color.red, color.blue]
+print(colors)
+print(color(2) iferr color.red, " ", color(7) iferr color.red)
+x = color(-1) iferr e:
+    print("خطأ: ", e)
+    color.green
+print(x)

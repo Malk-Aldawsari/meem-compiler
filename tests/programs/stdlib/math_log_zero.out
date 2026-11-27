@@ -1,7 +1,7 @@
 قبل الخطأ
 --- stderr ---
-[runtime error E0359] <stdlib>/math.meem:188:9 - math.log10: the logarithm needs a positive number
+[runtime error E0359] <stdlib>/math.me:188:9 - math.log10: the logarithm needs a positive number
           panic("math.log10: the logarithm needs a positive number")
-  the call's place in your program: math_log_zero.meem:4:7
+  the call's place in your program: math_log_zero.me:4:7
   print(log10(0))
 --- exit: 3 ---

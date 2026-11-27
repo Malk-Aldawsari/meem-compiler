@@ -1,11 +1,11 @@
 --- stderr ---
 
-[semantic error E0219] 13b_consts_error.meem:4:8 - cannot assign to 'consts1.max': what the module 'consts1' exports are constants, functions and structs, and they are not changed from outside it
+[semantic error E0219] 13b_consts_error.me:4:8 - cannot assign to 'consts1.max': what the module 'consts1' exports are constants, functions and structs, and they are not changed from outside it
    4 | consts1.max = 5
      |        ^~~~~~~
   hint: if you need to change state in the module, have it expose a function that does so.
 
-[semantic warning E0271] 13b_consts_error.meem:5:1 - defining the name 'name_alwhda' here shadows 'name_alwhda' imported from 'consts1'
+[semantic warning E0271] 13b_consts_error.me:5:1 - defining the name 'name_alwhda' here shadows 'name_alwhda' imported from 'consts1'
    5 | name_alwhda = "تغيير"
      | ^
   hint: inside this file 'name_alwhda' is your definition; the imported one stays available under the qualified name consts1.name_alwhda

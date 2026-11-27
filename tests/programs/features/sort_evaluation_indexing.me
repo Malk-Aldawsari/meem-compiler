@@ -1,0 +1,46 @@
+// حاوية[فهرس]: الحاوية تُقيَّم قبل الفهرس، من اليسار كما في كل اللغة
+struct row:
+    slots array[i64, 3]
+
+table = [[1, 2, 3], [4, 5, 6]]
+rows = [row([10, 20, 30])]
+dict = {"ا": [7, 8, 9]}
+
+func box() list[i64]:
+    print("الحاوية")
+    return [10, 20, 30]
+
+func index(f i64) i64:
+    print("الفهرس")
+    return f
+
+func text_box() str:
+    print("النص")
+    return "سلام"
+
+// الفهرس يكبّر القائمة التي قُرئت منها الحاوية (يتحرك مخزنها)
+func grows() i64:
+    global rows
+    for z in range(0, 200):
+        append(rows, row([z, z, z]))
+    return 2
+
+// الفهرس يستبدل القائمة الداخلية التي قُرئت قبله: القيمة المقروءة تبقى حية
+func replaces() i64:
+    global table
+    table[0] = [100, 200, 300]
+    return 1
+
+func removes() i64:
+    global dict
+    remove(dict, "ا")
+    return 0
+
+print(box()[index(1)])
+print(text_box()[index(2)])
+print(rows[0].slots[grows()], " ", len(rows))
+print(table[0][replaces()], " ", table[0][1])
+print(dict["ا"][removes()], " ", len(dict))
+table[1][index(0)] = 40
+table[1][index(2)] += 1
+print(table[1])

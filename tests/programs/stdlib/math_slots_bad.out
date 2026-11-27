@@ -1,7 +1,7 @@
 قبل الخطأ
 --- stderr ---
-[runtime error E0358] <stdlib>/math.meem:95:9 - math.round_to: the number of places must be between 0 and 15
+[runtime error E0358] <stdlib>/math.me:95:9 - math.round_to: the number of places must be between 0 and 15
           panic("math.round_to: the number of places must be between 0 and 15")
-  the call's place in your program: math_slots_bad.meem:4:7
+  the call's place in your program: math_slots_bad.me:4:7
   print(round_to(1.5, 16))
 --- exit: 3 ---

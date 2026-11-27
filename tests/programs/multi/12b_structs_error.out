@@ -1,20 +1,20 @@
 --- stderr ---
 
-[semantic error E0100] 12b_structs_error.meem:3:5 - the name 'point' is defined in more than one imported file: 'shape1.meem' and 'shape2.meem'
+[semantic error E0100] 12b_structs_error.me:3:5 - the name 'point' is defined in more than one imported file: 'shape1.me' and 'shape2.me'
    3 | a = point(1, 2)
      |     ^~~~~
   hint: write the name qualified to say which you mean: shape1.point or shape2.point
 
-[semantic error E0164] 12b_structs_error.meem:4:3 - the struct 'point' is defined in more than one imported file: 'shape1.meem' and 'shape2.meem'
+[semantic error E0164] 12b_structs_error.me:4:3 - the struct 'point' is defined in more than one imported file: 'shape1.me' and 'shape2.me'
    4 | b point = shape1.parent()
      |   ^~~~~
   hint: write the type qualified: shape1.point or shape2.point
 
-[semantic error E0169] 12b_structs_error.meem:7:10 - the module 'shape1' holds no struct named 'circle'
+[semantic error E0169] 12b_structs_error.me:7:10 - the module 'shape1' holds no struct named 'circle'
    7 | d shape1.circle = parent()
      |          ^~~~~~
 
-[semantic error E0082] 12b_structs_error.meem:8:10 - 'shape3' is not a module imported in this file
+[semantic error E0082] 12b_structs_error.me:8:10 - 'shape3' is not a module imported in this file
    8 | h shape3.point = parent()
      |          ^~~~~~
   hint: did you mean 'shape2'?

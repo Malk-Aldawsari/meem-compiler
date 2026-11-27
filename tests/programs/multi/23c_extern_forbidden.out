@@ -1,17 +1,17 @@
 --- stderr ---
 
-[semantic error E0125] 23c_extern_forbidden.meem:3:7 - the function or struct 'root_c' is not defined
+[semantic error E0125] 23c_extern_forbidden.me:3:7 - the function or struct 'root_c' is not defined
    3 | print(sqrt(9))
      |       ^~~~
-  note: in arithmetic.meem, line 9: return root_c(x)
+  note: in arithmetic.me, line 9: return root_c(x)
   hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
 
-[semantic error E0183] arithmetic.meem:2:9 - an 'extern' declaration is refused by the --no-ffi option
+[semantic error E0183] arithmetic.me:2:9 - an 'extern' declaration is refused by the --no-ffi option
    2 | private extern "m" func root_c(x f64) f64 as "sqrt"
      |         ^~~~~~
   hint: extern functions are called without the compiler checking what they do; use the standard library's modules, or run without --no-ffi if you trust the program.
 
-[semantic error E0183] arithmetic.meem:3:1 - an 'extern' declaration is refused by the --no-ffi option
+[semantic error E0183] arithmetic.me:3:1 - an 'extern' declaration is refused by the --no-ffi option
    3 | extern "m" func pow(base f64, power f64) f64 as "pow"
      | ^~~~~~
   hint: extern functions are called without the compiler checking what they do; use the standard library's modules, or run without --no-ffi if you trust the program.

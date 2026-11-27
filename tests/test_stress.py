@@ -23,7 +23,7 @@ class StressTests(unittest.TestCase):
 
     def run_source(self, source, *options, timeout=240, memory_cap=None):
         with tempfile.TemporaryDirectory(prefix="meem-stress-") as tmp:
-            path = os.path.join(tmp, "program.meem")
+            path = os.path.join(tmp, "program.me")
             with open(path, "w", encoding="utf-8") as f:
                 f.write(source)
             start = time.monotonic()

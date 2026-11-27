@@ -1,0 +1,20 @@
+// شكل: دائرة أو مستطيل، بوسم تعداد وحقول للكل (بديل التعداد بحمولة)
+enum kind_shape:
+    circle
+    rect
+struct shape:
+    kind kind_shape
+    nq f64 = 0.0
+    z f64 = 0.0
+    t f64 = 0.0
+func area(sh shape) f64:
+    match sh.kind:
+        case kind_shape.circle:
+            return 3.14159 * sh.nq * sh.nq
+        case kind_shape.rect:
+            return sh.z * sh.t
+ashkal list[shape] = [shape(kind_shape.circle, nq = 1.0), shape(kind_shape.rect, z = 2.0, t = 3.0)]
+for sh in ashkal:
+    print(area(sh))
+print(size_of(shape))
+free(ashkal)

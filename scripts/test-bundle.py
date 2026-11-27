@@ -155,11 +155,11 @@ def feature_checks(exe, bundle, work):
         return path
 
     # المكدس الكبير: عودية بعمق 90 ألف لا تتسع في مكدس الخيط العادي
-    deep = write("deep.meem", 'func down(n i64) i64:\n    if n == 0:\n        return 0\n    return 1 + down(n - 1)\nprint(down(90000))\n')
+    deep = write("deep.me", 'func down(n i64) i64:\n    if n == 0:\n        return 0\n    return 1 + down(n - 1)\nprint(down(90000))\n')
     code, out, err = run([exe, deep])
     report((code, out) == (0, "90000\n"), "تشغيل بمكدس كبير (عودية بعمق 90000)", err.strip()[-200:])
 
-    hello = write("hello.meem", 'print("مرحبا")\n')
+    hello = write("hello.me", 'print("مرحبا")\n')
     # --emit-ir: بجوار المصدر، بمسار صريح، ومن مجلد مصدر للقراءة فقط
     code, out, _ = run([exe, hello, "--emit-ir"])
     report(code == 0 and os.path.getsize(os.path.join(work, "hello.ll")) > 100, "--emit-ir بجوار المصدر")
@@ -168,7 +168,7 @@ def feature_checks(exe, bundle, work):
     code, out, _ = run([exe, hello, f"--emit-ir={explicit}"])
     report(code == 0 and os.path.getsize(explicit) > 100, "--emit-ir=مسار صريح")
     locked = os.path.join(work, "locked")
-    locked_source = write("locked/program.meem", 'print("من مجلد مقفل")\n')
+    locked_source = write("locked/program.me", 'print("من مجلد مقفل")\n')
     os.chmod(locked, 0o555)
     try:
         code, out, err = run([exe, locked_source, "--emit-ir"])
@@ -182,13 +182,13 @@ def feature_checks(exe, bundle, work):
         os.chmod(locked, 0o755)
 
     # --debug-mem: تحرير مزدوج يُكشف
-    double = write("double.meem", 'm = new(5)\nn = m\nfree(m)\nfree(n)\n')
+    double = write("double.me", 'm = new(5)\nn = m\nfree(m)\nfree(n)\n')
     code, out, err = run([exe, double, "--debug-mem"])
     report(code == 3 and "a double free" in err, "--debug-mem يكشف التحرير المزدوج", err.strip()[-200:])
 
     # --overlay: محتوى الملف المستورَد من ملف آخر
-    main = write("project/main.meem", 'import "unit"\nprint(double(21))\n')
-    unit = write("project/unit.meem", 'func double(x i64) i64:\n    return x * 2\n')
+    main = write("project/main.me", 'import "unit"\nprint(double(21))\n')
+    unit = write("project/unit.me", 'func double(x i64) i64:\n    return x * 2\n')
     unsaved = write("not_saved.txt", 'func double(x str) str:\n    return x .. x\n')
     code, out, _ = run([exe, "--check", "--json", main])
     plain_ok = code == 0 and json.loads(out)["ok"]
@@ -196,20 +196,20 @@ def feature_checks(exe, bundle, work):
     report(plain_ok and code == 2 and not json.loads(out)["ok"], "--overlay يستبدل محتوى ملف مستورَد")
 
     # متغيرات البيئة
-    library = write("outside_libs/far_tools.meem", 'func three() i64:\n    return 3\n')
-    user = write("imports.meem", 'import far_tools\nprint(three())\n')
+    library = write("outside_libs/far_tools.me", 'func three() i64:\n    return 3\n')
+    user = write("imports.me", 'import far_tools\nprint(three())\n')
     code, out, err = run([exe, user], env=dict(CLEAN_ENV, MEEM_PATH=os.path.dirname(library)))
     report((code, out) == (0, "3\n"), "MEEM_PATH", err.strip()[-200:])
-    write("stdlike/math.meem", 'func sqrt(x f64) f64:\n    return 99.0\n')
-    math_user = write("computes.meem", 'import math\nprint(sqrt(16.0))\n')
+    write("stdlike/math.me", 'func sqrt(x f64) f64:\n    return 99.0\n')
+    math_user = write("computes.me", 'import math\nprint(sqrt(16.0))\n')
     code, out, _ = run([exe, math_user])
     bundled = (code, out) == (0, "4.0\n")
     code, out, err = run([exe, math_user], env=dict(CLEAN_ENV, MEEM_STDLIB=os.path.join(work, "stdlike")))
     report(bundled and (code, out) == (0, "99.0\n"), "MEEM_STDLIB (والمكتبة المرفقة بدونه)", err.strip()[-200:])
     # تقرير الكاشف (0.7.0): ما لم يُحرَّر من الافتراضي معلومة، ولا شيء حين يُحرَّر كل ما حُجز
-    leak = write("report.meem", 'q = [1, 2]\nprint(len(q))\n')
+    leak = write("report.me", 'q = [1, 2]\nprint(len(q))\n')
     code, out, err = run([exe, leak, "--debug-mem"])
-    freed = write("freed.meem", 'q = [1, 2]\nprint(len(q))\nfree(q)\n')
+    freed = write("freed.me", 'q = [1, 2]\nprint(len(q))\nfree(q)\n')
     silent = run([exe, freed, "--debug-mem"])[2]
     report(code == 0 and "[memory] note" in err and silent == "", "تقرير --debug-mem: معلومة لما بقي، وصمت لما حُرّر",
            err.strip()[-200:])
@@ -306,7 +306,7 @@ def build_checks(exe, bundle, work, sandbox_wanted):
     report(os.path.isfile(os.path.join(toolchain, "mold", "mold")) and os.path.isfile(os.path.join(toolchain, "musl", "libc.a")),
            "سلسلة الربط مضمَّنة في الحزمة (mold و musl)")
 
-    hello = write("build_hello.meem", 'print("مرحبا من ملف مستقل")\n')
+    hello = write("build_hello.me", 'print("مرحبا من ملف مستقل")\n')
     out = os.path.join(work, "مرحبا_مبني")
     started = time.perf_counter()
     code, text, err = run([exe, "build", hello, "-o", out, "--json"])
@@ -322,7 +322,7 @@ def build_checks(exe, bundle, work, sandbox_wanted):
         report("statically linked" in described, "الملف ساكن: لا يعتمد على أي مكتبة", described.strip()[-120:])
 
     # رمز الخروج وخطأ التشغيل والإدخال والمكدس الكبير، كالتشغيل المباشر
-    program = write("build_behaviour.meem", (
+    program = write("build_behaviour.me", (
         'func down(n i64) i64:\n    if n == 0:\n        return 0\n    return 1 + down(n - 1)\n'
         'name = read_line("")\nprint("اهلا ", name, " ", down(90000))\nx = 0\nprint(1 / x)\n'))
     direct = run([exe, program], stdin="زيد\n".encode("utf-8"))
@@ -342,7 +342,7 @@ def build_checks(exe, bundle, work, sandbox_wanted):
 
     # مكتبة C خارج libc: حركي تلقائياً، و--static معها خطأ واضح
     if any(os.path.exists(os.path.join(folder, "libz.so.1")) for folder in (LIB_DIR, "/usr/lib/x86_64-linux-gnu")):
-        zlib = write("build_inc.meem", 'extern "z" func copy_inc() str? as "zlibVersion"\nprint(copy_inc() != nil)\n')
+        zlib = write("build_inc.me", 'extern "z" func copy_inc() str? as "zlibVersion"\nprint(copy_inc() != nil)\n')
         zout = os.path.join(work, "زد_مبني")
         code, text, err = run([exe, "build", zlib, "-o", zout, "--json"], env=dict(CLEAN_ENV, PATH="/sbin:/usr/sbin"))
         info = json.loads(text)["build"] if code == 0 else None
@@ -431,9 +431,9 @@ def glibc_check(bundle):
 
 
 def timings(exe, work):
-    hello = os.path.join(work, "hello.meem")
-    medium = os.path.join(PROGRAMS, "all_language.meem")
-    importer = os.path.join(work, "computes.meem")
+    hello = os.path.join(work, "hello.me")
+    medium = os.path.join(PROGRAMS, "all_language.me")
+    importer = os.path.join(work, "computes.me")
     current = [sys.executable, "-m", "my_compiler.main"]
     current_env = dict(os.environ, PYTHONPATH=PROJECT_ROOT)
     rows = [("تشغيل «مرحبا»", [hello]), ("--version", ["--version"]),

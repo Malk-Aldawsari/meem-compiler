@@ -74,7 +74,7 @@ def selected_seeds():
 
 def run_compiler(source, *options):
     with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "program.meem")
+        path = os.path.join(tmp, "program.me")
         with open(path, "w", encoding="utf-8") as f:
             f.write(source)
         # تقرير القيم المُدارة الباقية (مع --debug-mem): شرط «صفر باقٍ» يُفحص على كل بذرة
@@ -243,7 +243,7 @@ class DifferentialTests(unittest.TestCase):
                 problem = runtime_id_mismatch(memory["runtime"], err) if code == 3 == expected_code else None
                 if (out, code) != (expected_out, expected_code) or findings or problem:
                     keep = tempfile.mkdtemp(prefix=f"fuzz_seed{seed}_")
-                    for name, text in (("program.meem", source), ("reference.py", reference),
+                    for name, text in (("program.me", source), ("reference.py", reference),
                                        ("متوقع.txt", expected_out), ("فعلي.txt", out + "\n--- stderr ---\n" + err)):
                         with open(os.path.join(keep, name), "w", encoding="utf-8") as f:
                             f.write(text)

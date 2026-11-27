@@ -1,0 +1,41 @@
+// احذف / يوجد
+ages = {"احمد": 25, "محمد": 30, "سارة": 22}
+print(has(ages, "محمد"))
+print(has(ages, "خالد"))
+remove(ages, "محمد")
+print(ages)
+print(len(ages))
+print(has(ages, "محمد"))
+ages["محمد"] = 31
+print(ages)
+remove(ages, "احمد")
+remove(ages, "محمد")
+remove(ages, "سارة")
+print(ages)
+print(len(ages))
+ages["جديد"] = 1
+print(ages)
+
+squares = {1: 1, 2: 4, 3: 9, 4: 16}
+if has(squares, 3):
+    remove(squares, 3)
+print(squares)
+print(!has(squares, 3))
+
+// عدّ التكرارات بـ يوجد
+counter = {"ا": 0}
+remove(counter, "ا")
+for word in ["تفاح", "موز", "تفاح", "تفاح"]:
+    if has(counter, word):
+        counter[word] += 1
+    else:
+        counter[word] = 1
+print(counter)
+
+// الحذف أثناء المرور لا يقرأ خارج العناصر الحالية
+numbers = {1: "ا", 2: "ب", 3: "ج"}
+for m in numbers:
+    print(m)
+    if m == 1:
+        remove(numbers, 3)
+print(numbers)

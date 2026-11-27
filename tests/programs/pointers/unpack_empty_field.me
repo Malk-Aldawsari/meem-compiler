@@ -1,0 +1,7 @@
+// الفك التلقائي لمؤشر فارغ في سلسلة حقول: الخطأ عند الحلقة الفارغة
+struct node:
+    value i64
+    next pointer[node] = nil
+head = new(node(1, new(node(2))))
+print(head.next.value)
+print(head.next.next.value)

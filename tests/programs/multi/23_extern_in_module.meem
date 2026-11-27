@@ -1,4 +1,0 @@
-# دوال خارجية في وحدة مستوردة: العلنية تُستدعى مباشرة ومؤهَّلة، والخاصة من داخل الوحدة فقط
-import arithmetic
-print(sqrt(9), " ", arithmetic.sqrt(2.25), " ", pow(2, 8), " ", arithmetic.pow(3, 2))
-print(sqrt(-1))

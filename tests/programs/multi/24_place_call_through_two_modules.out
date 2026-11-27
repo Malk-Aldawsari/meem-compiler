@@ -3,8 +3,8 @@
 2
 قبل
 --- stderr ---
-[runtime error E0403] generic.meem:5:14 - division by zero
+[runtime error E0403] generic.me:5:14 - division by zero
       return x / ala
-  the call's place in your program: 24_place_call_through_two_modules.meem:7:12
+  the call's place in your program: 24_place_call_through_two_modules.me:7:12
       return half_safe(100, b)
 --- exit: 3 ---

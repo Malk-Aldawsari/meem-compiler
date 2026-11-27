@@ -1,8 +1,0 @@
-# الثوابت تُستورد باسمها مباشرة ومؤهَّلة؛ ومتغير في ملفي يحجب الثابت المستورد مع تحذير
-import consts1
-import consts2
-min = 50
-print(name_alwhda, " ", consts1.max, " ", consts2.max, " ", min, " ", consts2.min, " ", dims[1])
-func inside_fn() i64:
-    return consts1.max + dims[0]
-print(inside_fn())

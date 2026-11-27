@@ -1,0 +1,17 @@
+// مؤشرات الدوال التي ترجع !ن (منذ 0.14.0، design-0.11 القسم 2.5): متغير ومعامل وقاموس
+errors:
+    negative
+func root_aamn(x i64) !i64:
+    if x < 0:
+        return error.negative with x
+    return x * 2
+func twice(x i64) i64:
+    return x * 2
+f func(i64) !i64 = root_aamn
+print(f(5) iferr -1, " ", f(-3) iferr -1)
+func apply(d func(i64) !i64, x i64) !i64:
+    return try d(x) + 1
+print(apply(root_aamn, 10) iferr -1)
+table map[str, func(i64) !i64] = {"جذر": root_aamn}
+print(table["جذر"](7) iferr -1)
+free(table)

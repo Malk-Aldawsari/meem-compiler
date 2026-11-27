@@ -1,0 +1,42 @@
+// الملفات الثنائية (منذ 0.14.0): الملف كله بايتات، والقراءة بكتل في شريحة، والنسخ بكتل، والانتقال والموضع
+import fs
+sh = alloc(byte, 6)
+for f in range(6):
+    sh[f] = u8(f * 50)
+fs.write_file_bytes("تجربة_ثنائي.bin", sh) iferr e:
+    print(e)
+free(sh)
+b = fs.read_file_bytes("تجربة_ثنائي.bin") iferr e:
+    panic("؟")
+print(b, " ", len(b))
+free(b)
+func copy_of(mn str, to str) !i64:
+    q = try fs.open_read(mn)
+    closure fs.close(q)
+    k = try fs.open_write(to)
+    closure try fs.close(k)
+    block = alloc(byte, 4)
+    closure free(block)
+    total = 0
+    while true:
+        n = try fs.read_bytes(q, block)
+        if n == 0:
+            stop
+        try fs.write_bytes(k, chunk(block, 0, n))
+        total += n
+    return total
+print(copy_of("تجربة_ثنائي.bin", "تجربة_نسخة.bin") iferr -1)
+q = fs.open_read("تجربة_نسخة.bin") iferr e:
+    panic("؟")
+fs.seek(q, 4) iferr e:
+    print(e)
+print(fs.position(q) iferr -1)
+k2 = alloc(byte, 8)
+print(fs.read_bytes(q, k2) iferr -1, " ", k2)
+free(k2)
+fs.close(q)
+missing = fs.open_read("/لا/يوجد") iferr e:
+    print(e)
+    q
+fs.remove_file("تجربة_ثنائي.bin") iferr _
+fs.remove_file("تجربة_نسخة.bin") iferr _

@@ -1,11 +1,11 @@
 --- stderr ---
 
-[semantic error E0185] math_shadow_before_definition.meem:4:7 - your definition of 'max' on line 5 shadows 'max' imported from 'math' in the whole file, and it is not defined yet at this line
+[semantic error E0185] math_shadow_before_definition.me:4:7 - your definition of 'max' on line 5 shadows 'max' imported from 'math' in the whole file, and it is not defined yet at this line
    4 | print(max(1, 2))
      |       ^~~
   hint: write it qualified to call the imported one: math.max, or move your definition before this line.
 
-[semantic error E0271] math_shadow_before_definition.meem:5:1 - defining the function 'max' here shadows 'max' imported from 'math'
+[semantic error E0271] math_shadow_before_definition.me:5:1 - defining the function 'max' here shadows 'max' imported from 'math'
    5 | func max(a f64, b f64) f64:
      | ^
   note: a warning treated as an error because of the option --strict

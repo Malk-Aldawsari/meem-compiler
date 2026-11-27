@@ -1,0 +1,18 @@
+// سلسلة من مليون عقدة، كل عقدة تملك التالية عبر قائمة: التخلي عنها لا يستهلك المكدس (قائمة عمل، لا عودية)
+struct loop:
+    number i64
+    next list[loop] = []
+
+func length_alslslh(hh loop) i64:
+    z = 1
+    while len(hh.next) > 0:
+        hh = hh.next[0]
+        z += 1
+    return z
+
+head = loop(0)
+for z in range(1, 1000000):
+    head = loop(z, [head])
+print(length_alslslh(head), " ", head.number)
+head = loop(-1)
+print("أُفلتت السلسلة")

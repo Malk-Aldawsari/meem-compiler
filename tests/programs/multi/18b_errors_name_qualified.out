@@ -1,26 +1,26 @@
 --- stderr ---
 
-[semantic error E0168] 18b_errors_name_qualified.meem:8:15 - the module 'library' does not hold 'mrbaa'
+[semantic error E0168] 18b_errors_name_qualified.me:8:15 - the module 'library' does not hold 'mrbaa'
    8 | print(library.mrbaa(2))
      |               ^~~~~
   hint: did you mean 'space_mrbaa'?
 
-[semantic error E0168] 18b_errors_name_qualified.meem:10:14 - the module 'library' does not hold 'pi'
+[semantic error E0168] 18b_errors_name_qualified.me:10:14 - the module 'library' does not hold 'pi'
   10 | print(library.pi)
      |              ^~
   hint: what it holds: record_astdaaa, astdaaaat, square, square_total, space_mrbaa, welcome, point, bay_tqryby
 
-[semantic error E0095] 18b_errors_name_qualified.meem:11:14 - 'square' is a function or a struct, not a constant
+[semantic error E0095] 18b_errors_name_qualified.me:11:14 - 'square' is a function or a struct, not a constant
   11 | print(library.square)
      |              ^~~~~~
   hint: to call it write library.square(...) with the brackets.
 
-[semantic error E0095] 18b_errors_name_qualified.meem:12:8 - 'h.rect' is a function or a struct, not a constant
+[semantic error E0095] 18b_errors_name_qualified.me:12:8 - 'h.rect' is a function or a struct, not a constant
   12 | print(h.rect)
      |        ^~~~
   hint: to call it write h.rect(...) with the brackets.
 
-[semantic error E0219] 18b_errors_name_qualified.meem:13:8 - cannot assign to 'library.bay_tqryby': what the module 'library' exports are constants, functions and structs, and they are not changed from outside it
+[semantic error E0219] 18b_errors_name_qualified.me:13:8 - cannot assign to 'library.bay_tqryby': what the module 'library' exports are constants, functions and structs, and they are not changed from outside it
   13 | library.bay_tqryby = 3
      |        ^~~~~~~
   hint: if you need to change state in the module, have it expose a function that does so.

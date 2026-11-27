@@ -1,11 +1,11 @@
 --- stderr ---
 
-[semantic error E0391] old.meem:2:5 - the field 'a' in the struct 'pair' has no type
+[semantic error E0391] old.me:2:5 - the field 'a' in the struct 'pair' has no type
    2 |     a = 0
      |     ^
   hint: write the field's type, like: a i64 = value (or run --fix and it writes them for you)
 
-[semantic error E0391] old.meem:3:5 - the field 'b' in the struct 'pair' has no type
+[semantic error E0391] old.me:3:5 - the field 'b' in the struct 'pair' has no type
    3 |     b = 0
      |     ^
   hint: write the field's type, like: b i64 = value (or run --fix and it writes them for you)

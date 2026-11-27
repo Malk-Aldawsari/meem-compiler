@@ -1,0 +1,13 @@
+// أخطاء استدعاء التعبير: ليس دالة، واسم ليس وحدة ولا متغيراً، ونوع الوسيط وعدده
+struct n:
+    x i64
+a = n(1)
+print(a.x(2))
+print(odd.fn(1))
+q = [1, 2]
+print(q[0](3))
+func twice(x i64) i64:
+    return x * 2
+l list[func(i64) i64] = [twice]
+print(l[0]("نص"))
+print(l[0](1, 2))

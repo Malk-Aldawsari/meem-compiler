@@ -1,0 +1,83 @@
+// عمليات النصوص: فهرسة، قص، تقسيم، دمج، استبدال، حروف كبيرة/صغيرة
+x = "مرحبا بالعالم"
+print(x[0])
+print(x[5])
+print(x[len(x) - 1])
+print(x[0] == 'م')
+hh char = "abc"[1]
+print(hh)
+print("طول: ", len(x))
+letters = 0
+for f in range(len(x)):
+    if x[f] == 'ا':
+        letters += 1
+print(letters)
+
+// قص
+print(substr(x, 0, 5))
+print(substr(x, 6))
+print(substr(x, 6, 9))
+print("[", substr(x, 3, 3), "]")
+print("[", substr(x, 5, 2), "]")
+print(substr(x, -5, 3))
+print(substr(x, 10, 100))
+print("[", substr(x, 50), "]")
+print(substr("hello world", 6))
+print(substr("ab€cd😀ef", 2, 6))
+
+// تقسيم
+ajzaa = split("تفاح,موز,عنب", ",")
+print(ajzaa)
+print(len(ajzaa), " ", ajzaa[1])
+print(split("ا--ب--ج", "--"))
+print(split("بلا فاصل", ","))
+print(split(",ا,,ب,", ","))
+print(len(split("", ",")))
+for word in split("واحد اثنان ثلاثة", " "):
+    print("- ", word)
+append(ajzaa, "كرز")
+print(ajzaa)
+
+// دمج
+print(join(ajzaa, " + "))
+print(join(["وحيد"], ", "))
+print("[", join(split("ا ب ج", " "), ""), "]")
+empty = split("س", "س")
+print(join(empty, "|"))
+print(join(split("2024-01-15", "-"), "/"))
+
+// استبدال
+print(replace("مرحبا يا علي يا علي", "علي", "سارة"))
+print(replace("aaa", "a", "bb"))
+print(replace("aaa", "aa", "b"))
+print(replace("بلا تغيير", "س", "ص"))
+print("[", replace("احذف المسافات كلها", " ", ""), "]")
+print(replace(replace("ا.ب.ج", ".", "-"), "-", " "))
+
+// حروف كبيرة / صغيرة (للحروف اللاتينية؛ العربية لا تتغير)
+print(upper("Hello World 123"))
+print(lower("Hello World 123"))
+print(upper("مرحبا abc"))
+print(lower("ÉCOLE Zz"))
+parent = "MiXeD"
+print(upper(parent), " ", lower(parent), " ", parent)
+
+// تركيب العمليات
+func address(text_raw str) str:
+    if len(text_raw) == 0:
+        return ""
+    return upper(substr(text_raw, 0, 1)) + lower(substr(text_raw, 1))
+words = split("hELLO wORLD fROM tests", " ")
+spare = copy(words)
+for f in range(len(words)):
+    words[f] = address(words[f])
+print(join(words, " "))
+print(join(spare, " "))
+
+func reversed(n str) str:
+    result = ""
+    for f in range(len(n) - 1, -1, -1):
+        result = result + str(n[f])
+    return result
+print(reversed("سلام"))
+print(reversed("abc"))

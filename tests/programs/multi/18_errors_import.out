@@ -1,22 +1,22 @@
 --- stderr ---
 
-[semantic error E0098] 18_errors_import.meem:3:1 - the name 'library' is used for two modules imported in this file
+[semantic error E0098] 18_errors_import.me:3:1 - the name 'library' is used for two modules imported in this file
    3 | import other as library
      | ^~~~~~
   hint: give one of them another name:  import other as other_name
 
-[semantic error E0167] 18_errors_import.meem:4:1 - the module 'library2' does not exist
+[semantic error E0167] 18_errors_import.me:4:1 - the module 'library2' does not exist
    4 | import library2
      | ^~~~~~
-  note: it was looked for in: the standard library, library2.meem, libraries/library2.meem
+  note: it was looked for in: the standard library, library2.me, libraries/library2.me
   hint: did you mean 'library'?
 
-[semantic error E0149] 18_errors_import.meem:5:1 - the imported file does not exist: tools/not_found.meem
+[semantic error E0149] 18_errors_import.me:5:1 - the imported file does not exist: tools/not_found.me
    5 | import "tools/not_found"
      | ^~~~~~
   hint: the path between the quotes is relative to this file's directory.
 
-[semantic error E0186] 18_errors_import.meem:8:1 - an 'import' statement after other statements
+[semantic error E0186] 18_errors_import.me:8:1 - an 'import' statement after other statements
    8 | import other
      | ^~~~~~
   hint: write every import statement at the top of the file, before any definition or statement.

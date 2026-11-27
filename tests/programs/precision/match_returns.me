@@ -1,0 +1,18 @@
+// لا تحذير «قد تنتهي دون إرجاع» حين تُرجع كل الفروع مع حاله _
+func describe(x i64) str:
+    match x:
+        case 1:
+            return "واحد"
+        case 2 or 3:
+            if x == 2:
+                return "اثنان"
+            else:
+                return "ثلاثة"
+        case _:
+            return "غير ذلك"
+// بلا حاله _ : التحذير يبقى
+func missing(x i64) str:
+    match x:
+        case 1:
+            return "واحد"
+print(describe(1), " ", describe(3), " ", describe(9), " ", missing(1))

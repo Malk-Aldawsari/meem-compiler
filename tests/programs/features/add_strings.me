@@ -1,0 +1,31 @@
+// '+' على نصين يدمجهما في نص جديد؛ سلسلة ا + ب + ج نص واحد، والإلحاق بمتغير في مكانه
+greeting = "يا " + "هلا"
+print(greeting)
+print("يا ", "هلا")
+name = "زيد" + str(1)
+sentence = greeting + " " + name + "!"
+print(sentence, " ", len(sentence), " ", "ا" + "ب" == "اب", " ", ("ا" + "ب") + ("ج" + "د"))
+n = ""
+for z in range(0, 1000):
+    n = n + "ا" + str(z % 10)
+print(len(n), " ", substr(n, 0, 6))
+func join(a str, b str) str:
+    return a + "-" + b
+print(join("س", "ص") + join(name, greeting), " ", 1 + 2, " ", 1.5 + 2)
+empty str? = nil
+empty = "x"
+print("طول: " + str(len(n)))
+// '+' بين نصين دمج، و'+' بين عددين يبقى جمعاً
+print("مج: ", 1 + 2, " ", "ا" + "ب", 3, " ", "س", "ص" + "ع")
+// نص؟ لا يُجمع قبل فحصه (منذ 0.11.0): والا تعطي بديله، واطبع تعرض لاشيء
+func maybe(n i64) str?:
+    if n > 0:
+        return "موجب"
+    return nil
+print((maybe(1) iferr "-") + "/" + (maybe(0) iferr "-"), " ", maybe(0))
+struct card:
+    name str
+b = card("ا" + "ب")
+b.name = b.name + b.name
+q = ["x" + "y", b.name + "!"]
+print(b.name, " ", q)

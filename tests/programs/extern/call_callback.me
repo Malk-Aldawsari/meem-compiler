@@ -1,0 +1,25 @@
+// استدعاء عكسي: دالة ميم تُمرَّر باسمها إلى C (qsort)؛ المجمّع يولّد غلافاً بتوقيع C (عدد32 للإرجاع يُفحص مداه)
+extern func sort(base raw_pointer, count_items u64, size_item u64, compare func(raw_pointer, raw_pointer) i32) void as "qsort"
+
+danger func compare_tsaady(a raw_pointer, b raw_pointer) i32:
+    return convert(a, pointer[i32])[0] - convert(b, pointer[i32])[0]
+
+danger func compare_tnazly(a raw_pointer, b raw_pointer) i32:
+    return -compare_tsaady(a, b)
+
+danger func atba_block(k pointer[i32], n i64) void:
+    line = ""
+    for f in range(0, n):
+        line += str(k[f]) + " "
+    print(line)
+
+danger:
+    k = alloc_raw(i32, 6)
+    values = [5, -2, 9, 0, 3, 3]
+    for f in range(0, 6):
+        k[f] = i32(values[f])
+    sort(convert(k, raw_pointer), 6, size_of(i32), compare_tsaady)
+    atba_block(k, 6)
+    sort(convert(k, raw_pointer), 6, size_of(i32), compare_tnazly)
+    atba_block(k, 6)
+    free(k)

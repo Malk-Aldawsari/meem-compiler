@@ -1,3 +1,0 @@
-# --no-ffi يرفض التصريح الخارجي في وحدة مستوردة غير قياسية
-import arithmetic
-print(sqrt(9))

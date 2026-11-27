@@ -1,0 +1,29 @@
+// أخطاء مؤشر الدالة
+extern func sqrt(x f64) f64 as "sqrt"
+extern func sort(q raw_pointer, n u64, hh u64, f func(raw_pointer, raw_pointer) i32) void as "qsort"
+extern func bad(f func(str) void) void as "free"
+
+func shared_name_kind(q list) i64:
+    return len(q)
+
+func double(x i64) i64:
+    return x * 2
+
+func compare(a raw_pointer, b raw_pointer) i64:
+    return 0
+
+danger func unsafe() i64:
+    return 1
+
+a = sqrt
+b = shared_name_kind
+f = double
+print(f(1, 2))
+print(f("ا"))
+print(f == double)
+m func(f64) i64 = double
+c = compare
+sort(nil, 0, 4, c)
+e = unsafe
+l func(str) str = str
+print(f < double)

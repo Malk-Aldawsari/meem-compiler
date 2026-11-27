@@ -1,6 +1,6 @@
 --- stderr ---
 
-[semantic error E0080] 23b_extern_private_error.meem:2:18 - 'root_c' is private to the module 'arithmetic' (defined there with 'private')
+[semantic error E0080] 23b_extern_private_error.me:2:18 - 'root_c' is private to the module 'arithmetic' (defined there with 'private')
    2 | print(arithmetic.root_c(4))
      |                  ^~~~~~
 --- exit: 2 ---

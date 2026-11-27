@@ -1,0 +1,8 @@
+// مسار أعمق من 16 موضعاً: الستة عشر الأولى ثم «و ن غيرها» (منذ 0.11.0، وضع التطوير)
+errors:
+    bottom
+func pop(n i64) !i64:
+    if n == 0:
+        return error.bottom
+    return try pop(n - 1)
+try pop(20)

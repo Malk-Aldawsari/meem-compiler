@@ -1,0 +1,18 @@
+// --debug-mem: تقرير ما لم يُحرَّر عند نهاية البرنامج، بموضع الإنشاء ونوعه. رمز الخروج لا يتغير
+struct node:
+    value i64
+    next pointer[node] = nil
+func make(q i64) pointer[i64]:
+    return new(q)
+head pointer[node] = nil
+for z in range(5):
+    head = new(node(z, head))
+a = make(1)
+b = make(2)
+c = new("نص")
+d = new([1, 2, 3])
+free(b)
+old = head
+head = head.next
+free(old)
+print("انتهى: ", head.value, " ", deref(a))

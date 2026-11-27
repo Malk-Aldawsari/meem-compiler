@@ -1,0 +1,6 @@
+// --debug-mem مع عدة ملفات: رسالة التحرير المزدوج تذكر ملفَي الإنشاء والتحرير
+import pointers_module
+a = node_fresh(1)
+copy = a
+release_node(a)
+free(copy)

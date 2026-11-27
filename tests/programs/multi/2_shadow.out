@@ -4,7 +4,7 @@
 3
 --- stderr ---
 
-[semantic warning E0271] 2_shadow.meem:4:1 - defining the function 'square' here shadows 'square' imported from 'library'
+[semantic warning E0271] 2_shadow.me:4:1 - defining the function 'square' here shadows 'square' imported from 'library'
    4 | func square(x i64) i64:
      | ^
   hint: inside this file 'square' is your definition; the imported one stays available under the qualified name library.square

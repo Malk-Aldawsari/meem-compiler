@@ -1,0 +1,56 @@
+// هيكل_سي: تخطيط C (ترتيب الحقول ومحاذاة المنصة)، ومؤشره يمرّ إلى خارجي
+
+cstruct point:
+    x i32
+    y i32
+
+cstruct mixed:
+    a u8
+    b f64
+    c i16
+    d array[u8, 3]
+    h point
+    w_ pointer[mixed]
+
+cstruct packed packed:
+    a u8
+    b i32
+    c i16
+
+cstruct ends:
+    a i8
+    b i64
+    c f32
+    d raw_pointer
+
+// هيكل عادي يحوي هيكل_سي (لا العكس)
+struct wrapper:
+    name str
+    pos point
+
+print(size_of(point), " ", size_of(mixed), " ", size_of(packed), " ", size_of(ends))
+
+extern func copy_of(to pointer[point], mn pointer[point], n u64) raw_pointer as "memcpy"
+extern func fill(m pointer[mixed], value i32, n u64) raw_pointer as "memset"
+
+m = new(point(3, 4))
+n = new(point(0, 0))
+copy_of(n, m, size_of(point))
+q = deref(n)
+print(q.x, " ", q.y)
+free(m)
+free(n)
+
+e = new(mixed(1, 2.5, -3, [4, 5, 6], point(7, 8), nil))
+fill(e, 255, size_of(mixed))
+k = deref(e)
+print(k.a, " ", k.c, " ", k.d[2], " ", k.h.x)
+free(e)
+
+g = wrapper("ميم", point(-1, 2))
+g.pos.y = 20
+print(g.name, " ", g.pos.x, " ", g.pos.y)
+
+// الاسم كلمة سياقية: يبقى اسماً عادياً بلا اسم بعده
+cstruct = 5
+print(cstruct)

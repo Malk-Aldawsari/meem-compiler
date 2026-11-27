@@ -1,9 +1,0 @@
-# --debug-mem: تحرير الخانة مرتين عبر اسمين (في الوضع العادي سلوك غير معرَّف)
-struct point:
-    x i64
-a = new(point(1))
-b = a
-free(a)
-print("حُرّرت مرة")
-free(b)
-print("لا يُطبع")

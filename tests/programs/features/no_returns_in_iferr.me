@@ -1,0 +1,18 @@
+// نظام.انهِ وخطا_قاتل لا ترجعان: تُقبلان آخر مسار في كتلة «والا» وآخر الدالة (منذ 0.11.0؛ كانت E0204 وE0266)
+import os
+func div(b i64) !i64:
+    if b == 0:
+        return error.OutOfRange
+    return 10 / b
+func positive(n i64) i64:
+    if n > 0:
+        return n
+    panic("سالب")
+print(positive(3))
+x = div(2) iferr e:
+    os.exit(4)
+print(x)
+y = div(0) iferr e:
+    print("لا قسمة على صفر")
+    os.exit(4)
+print("لا يُطبع")

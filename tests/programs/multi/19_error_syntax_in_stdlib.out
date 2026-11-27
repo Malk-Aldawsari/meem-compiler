@@ -1,6 +1,6 @@
 --- stderr ---
 
-[syntax error E0035] syntax_bad.meem:3:16 - expected the type of the parameter 'i64' but found ':'
+[syntax error E0035] syntax_bad.me:3:16 - expected the type of the parameter 'i64' but found ':'
    3 | func naqsa( i64:
      |                ^
   hint: every parameter is written like this: name type — for example:  func add(a i64, b i64) i64:

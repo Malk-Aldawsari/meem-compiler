@@ -1,5 +1,5 @@
 --- stderr ---
 
-[error in the file E0384] line 3 - the file encoding_not_valid_line3.meem is not UTF-8 (an invalid byte 0xe3 at position 47)
+[error in the file E0384] line 3 - the file encoding_not_valid_line3.me is not UTF-8 (an invalid byte 0xe3 at position 44)
   hint: save the file as UTF-8 from your editor (a file saved in the Windows Arabic encoding, Windows-1256, needs converting).
 --- exit: 2 ---

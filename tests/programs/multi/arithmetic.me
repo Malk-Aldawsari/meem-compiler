@@ -1,0 +1,9 @@
+// وحدة تلفّ دوال C: المستورِد يستدعي دوالها ولا يرى التصريحات الخاصة
+private extern "m" func root_c(x f64) f64 as "sqrt"
+extern "m" func pow(base f64, power f64) f64 as "pow"
+
+func sqrt(x f64) f64:
+    if x < 0:
+        print("جذر عدد سالب")
+        return 0
+    return root_c(x)

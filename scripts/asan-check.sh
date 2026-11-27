@@ -26,16 +26,16 @@ count=0
 while IFS= read -r -d '' src; do
     rel="${src#$REPO/tests/programs/}"
     case "$rel" in multi/*|modules/*|stdlib/*) continue;; esac
-    stem="${src%.meem}"
+    stem="${src%.me}"
     { [ -e "$stem.args" ] || [ -e "$stem.in" ] || [ ! -e "$stem.out" ]; } && continue
     name="$(printf '%s' "$rel" | tr '/' '_')"
-    name="${name%.meem}"
+    name="${name%.me}"
     (cd "$LANG_ROOT" && PYTHONDONTWRITEBYTECODE=1 "$PY" -m my_compiler "$src" $MEEM_FLAGS --emit-ir="$WORK/ir/$name.ll" \
         < /dev/null > "$WORK/ir/$name.expected" 2> "$WORK/ir/$name.expected_err")
     echo $? > "$WORK/ir/$name.code"
     [ -s "$WORK/ir/$name.ll" ] || { rm -f "$WORK/ir/$name".*; continue; }
     count=$((count + 1))
-done < <(find "$REPO/tests/programs" -name '*.meem' -print0 | sort -z)
+done < <(find "$REPO/tests/programs" -name '*.me' -print0 | sort -z)
 echo "IR: $count برنامجاً" | tee "$WORK/ASAN.txt"
 
 # حدود الموارد وفق سياسة CLAUDE.md

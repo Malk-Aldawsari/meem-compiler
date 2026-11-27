@@ -1,5 +1,0 @@
-# ثابت معرَّف في وحدتين مستوردتين: خطأ عند استعماله غير مؤهَّل فقط
-import consts1
-import consts2
-print(consts1.max + consts2.max)
-print(max)

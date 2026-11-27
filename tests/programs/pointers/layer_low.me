@@ -1,0 +1,44 @@
+// الطبقة المنخفضة (0.7.0) فوق المخصصات: احجز يرجع شريحة بفحص حدود (خارج خطر)، قطعة، حجم_النوع، مخزن_ثابت،
+// حاول_احجز، طبيعي64، والتحويل إلى الأنواع ثابتة الحجم؛ واحجز_خام وبلا_فحص داخل خطر
+struct pair:
+    a i64
+    b f64
+
+k = alloc(i32, 10)
+closure free(k)
+for z in range(0, 10):
+    k[z] = i32(z * 1000)
+total = 0
+for q in chunk(k, 2, 5):
+    total += q
+print("مجموع القطعة ", total, " طول ", len(k), " حجم ", size_of(i32))
+
+x = arena(system)
+closure reset(x)
+zz = alloc(pair, 3, x)
+zz[1] = pair(5, 2.5)
+print(zz[1].a, " ", zz[1].b)
+
+m = fixed_buffer(alloc(byte, 64))
+a = alloc(i64, 4, m)
+b = try_alloc(i64, 100, m) iferr e:
+    print("حاول_احجز: ", e)
+    alloc(i64, 0)
+print("المخزن: ", len(a), " ", len(b))
+
+t = alloc(u64, 2)
+closure free(t)
+t[0] = 9223372036854775807
+print("طبيعي64 ", t[0])
+print("تحويل ", i8(-100), " ", u16(65535), " ", f32(0.5))
+
+danger:
+    raw = alloc_raw(byte, 1)
+    closure free(raw)
+    three_hundred = 300
+    raw[0] = unchecked u8(three_hundred)
+    print("بلا_فحص يقطع ", raw[0], " ويلف ", unchecked i8(200))
+
+monotonic = alloc(i64, 2)
+free(monotonic)
+print("بعد حرر ", monotonic == nil, " ", len(monotonic))

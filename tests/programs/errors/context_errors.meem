@@ -1,6 +1,0 @@
-# أخطاء ترجمة سياق الخطأ (منذ 0.11.0): مع وبسبب بعد غير خطأ، وسبب ليس خطأً، وقيمة ليست مفردة، وبسبب بعد مع
-x = 5 with "نص"
-y = error.PermissionDenied from 3
-z = error.PermissionDenied with [1, 2]
-n str? = nil
-m = error.PermissionDenied with n

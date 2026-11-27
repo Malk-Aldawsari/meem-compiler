@@ -1,0 +1,13 @@
+// النص بالبايت (منذ 0.14.0، design-0.11 القسم 4): الطول والبايت والجزء والبحث بمواضع البايت، والنسخ إلى شريحة ومنها
+n = "ميم abc"
+print(len(n), " ", byte_len(n), " ", byte_at(n, 0), " ", byte_at(n, 6))
+print("[", byte_slice(n, 0, 2), "] [", byte_slice(n, 7), "]")
+print(find_byte(n, "abc"), " ", find_byte(n, "م", 1), " ", find_byte(n, "x"))
+sh = bytes(n)
+print(len(sh), " ", sh[0])
+m = str_from_bytes(sh) iferr "؟"
+print(m, " ", m == n)
+free(m)
+sh[1] = 255
+print(str_from_bytes(sh) iferr "فاسد")
+free(sh)

@@ -1,5 +1,0 @@
-# مكتبة بترويسة بلا_افتراضي: كل ما يحجز يأخذ مخصصه، والمخصص الأخير متروك عند المستدعي = الافتراضي
-no_default
-
-func greeting(name str, m allocator) str:
-    return concat("مرحبا ", name, m)

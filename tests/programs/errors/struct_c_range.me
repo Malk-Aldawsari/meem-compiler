@@ -1,0 +1,11 @@
+// عنصر مصفوفة بحجم ثابت في هيكل_سي: الكتابة تفحص المدى
+cstruct name_const_name:
+    len u8
+    letters array[u8, 4]
+
+a = name_const_name(2, [109, 101, 0, 0])
+print(a)
+for hh in a.letters:
+    print(hh)
+n = 256
+a.letters[3] = u8(n)

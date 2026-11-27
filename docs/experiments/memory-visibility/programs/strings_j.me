@@ -1,0 +1,20 @@
+// محاكاة (ب) و(ج) يدوياً: ومعها المحلي الذي لا يهرب يُعاد عند آخر استعمال
+n = "" + str(0)
+for z in range(0, 400000):
+    monotonic = "كلمة" + str(z % 1000) + " "
+    n += monotonic
+    free(monotonic)
+print(len(n))
+times = 0
+for round in range(0, 20):
+    ajzaa = split(n, "كلمة77 ")
+    times += len(ajzaa) - 1
+    for i in range(len(ajzaa)):
+        jza_ = ajzaa[i]
+        free(jza_)
+    free(ajzaa)
+print(times)
+fallback = replace(n, "كلمة5", "ك")
+free(n)
+print(len(fallback))
+free(fallback)

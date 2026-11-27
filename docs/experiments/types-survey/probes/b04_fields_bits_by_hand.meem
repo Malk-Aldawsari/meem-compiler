@@ -1,9 +1,0 @@
-# حقل نوعه 3 بتات وطوله 5 بتات في بايت واحد (بديل حقول البتات)
-func build(kind u8, amount u8) u8:
-    return (kind & 7) | ((amount & 31) << 3)
-func nwah(b u8) u8:
-    return b & 7
-func twlh(b u8) u8:
-    return (b >> 3) & 31
-b = build(5, 17)
-print(b, " ", nwah(b), " ", twlh(b))

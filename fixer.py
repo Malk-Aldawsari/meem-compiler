@@ -26,8 +26,9 @@ from .parser import parse_code
 from .semantic_analyzer import SemanticAnalyzer
 
 _ID = "[^\\s" + re.escape("".join(sorted(set(lexer.IDENT_STOP)))) + "]+"
+_COMMENT = r"//.*"              # 0.18.1: التعليق «//» (وكان «#»)
 _EMPTY_ASSIGN = re.compile(
-    rf"^(\s*(?:const\s+)?)({_ID})(?:\s+{_ID})?(\s*=\s*)(\[\s*\]|\{{\s*\}})(\s*(?:#.*)?)$"
+    rf"^(\s*(?:const\s+)?)({_ID})(?:\s+{_ID})?(\s*=\s*)(\[\s*\]|\{{\s*\}})(\s*(?:{_COMMENT})?)$"
 )
 
 
@@ -36,7 +37,7 @@ def _array_target(name):
 
 
 def _field_line(name):
-    return re.compile(rf"^(\s*){re.escape(name)}(\s*(?:=.*|#.*)?)$")
+    return re.compile(rf"^(\s*){re.escape(name)}(\s*(?:=.*|{_COMMENT})?)$")
 
 
 def _analyze(code_text, path):

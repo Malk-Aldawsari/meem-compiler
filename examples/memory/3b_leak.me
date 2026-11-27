@@ -1,0 +1,15 @@
+// النسخة التي ننسى فيها «حرر»: الخانات الثلاث تبقى محجوزة حتى نهاية البرنامج.
+// شغّله:  meem 3b_leak.meem --debug-mem   والكاشف يذكر ما لم يُحرَّر وسطر حجزه.
+struct node:
+    value i64
+    taly pointer[node]
+
+head pointer[node] = nil
+for z in range(1, 4):
+    head = new(node(z, head))
+
+total = 0
+while head != nil:
+    total += head.value
+    head = head.taly                   // نسينا حرر: الخانة ضاعت ولا اسم يصل إليها
+print(total)

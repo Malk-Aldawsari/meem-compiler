@@ -1,0 +1,7 @@
+// '==' و'!=' على اتحاد موسوم لا يعلن 'يحقق قابل_للمساواة': خطأ ترجمة بتلميح، لا نتيجة خاطئة بصمت
+enum shape:
+    circle(nq f64)
+    square(w f64)
+
+print(shape.circle(1.0) == shape.circle(1.0))
+print(shape.circle(1.0) != shape.square(2.0))

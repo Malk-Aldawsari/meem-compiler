@@ -1,0 +1,7 @@
+// مقبض C مبهم: مؤشر_خام (لا يفرّق النوع بين مقبض ملف ومقبض غيره)
+extern func open(m str, t str) raw_pointer as "fopen"
+extern func close(m raw_pointer) i32 as "fclose"
+m = open("/etc/hostname", "r")
+print(m != nil)
+if m != nil:
+    print(close(m))

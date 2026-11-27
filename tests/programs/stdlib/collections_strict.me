@@ -1,0 +1,12 @@
+// --strict-memory: الدرجة الثانية على برنامج يستعمل «مجموعات» ويحرّر كل ما أنشأه
+import collections
+
+k = collections.stack_of([1, 2])
+collections.free_stack(k)
+
+t = collections.queue_of([3])
+collections.free_queue(t)
+
+c = collections.set_of([4, 4, 5])
+print(collections.set_len(c))
+collections.free_set(c)

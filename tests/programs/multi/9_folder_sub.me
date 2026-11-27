@@ -1,0 +1,7 @@
+// الاستيراد المقتبس: مسار نسبي بمجلد فرعي، مع اسم مؤهَّل بديل
+import "tools/geometry"
+import "tools/geometry.meem" as h
+
+m = rect(3, 4)
+print(area(m), " ", geometry.perimeter(m), " ", h.area(h.rect(2, 5)))
+print(m)

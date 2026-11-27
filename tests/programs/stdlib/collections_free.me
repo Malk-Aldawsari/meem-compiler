@@ -1,0 +1,26 @@
+// مجموعات: إنشاء الثلاثة واستعمالها ثم تحريرها بـ حرر_كومة و حرر_طابور و حرر_مجموعة
+import collections
+
+k = collections.stack_of([1, 2, 3])
+print(collections.top(k) iferr -1, " ", collections.stack_len(k))
+collections.free_stack(k)
+
+t = collections.queue_of([5, 6])
+print(collections.queue_len(t))
+collections.free_queue(t)
+
+c = collections.set_of([3, 1, 3])
+print(collections.set_has(c, 3), " ", collections.set_len(c))
+collections.free_set(c)
+
+// المحجوزة بـ«جديد»: تحرير الحقل ثم الخانة
+m = new(collections.stack_of([7]))
+collections.push(m, 8)
+print(collections.pop(m) iferr -1, " ", collections.stack_len(deref(m)))
+collections.free_stack(deref(m))
+free(m)
+
+// مجموعة نصوص: مفتاح القاموس نص، فتحريرها تحرير جدولها وحده
+n = collections.set_of(["الف", "باء", "الف"])
+print(collections.set_len(n), " ", collections.set_has(n, "باء"))
+collections.free_set(n)

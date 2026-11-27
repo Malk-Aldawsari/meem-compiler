@@ -1,0 +1,21 @@
+// الدالة العامة الضمنية (مدرجة رسمياً منذ 0.11.0، docs/design-0.11.md القسم 13.2): معامل نوعه صنف حاوية بلا عناصر
+// يجعل الدالة تُنسخ لكل نوع وسيط، ونوع ما ترجعه يُستنتج لكل نسخة
+func first(q list) i64:
+    return len(q)
+func copy_makwsa(q list) list:
+    n = copy(q)
+    reverse(n)
+    return n
+func its_keys(d map) i64:
+    return len(keys(d))
+func total_slab(sh slice[i64]) i64:
+    m = 0
+    for z in sh:
+        m += z
+    return m
+print(first([1, 2, 3]), " ", first(["ا", "ب"]), " ", copy_makwsa([1, 2]), " ", copy_makwsa(["س", "ص"]))
+print(its_keys({"ا": 1}), " ", its_keys({1: true, 2: false}))
+sh = alloc(i64, 3)
+sh[1] = 5
+print(total_slab(sh))
+free(sh)

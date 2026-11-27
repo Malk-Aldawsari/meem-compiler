@@ -1,5 +1,0 @@
-# --debug-mem: فك المؤشر الفارغ وتحريره يبقيان بالرسالة نفسها، ولا تقرير ذاكرة عند خطأ التشغيل
-m pointer[i64] = new(1)
-f pointer[i64] = nil
-print(deref(m))
-free(f)

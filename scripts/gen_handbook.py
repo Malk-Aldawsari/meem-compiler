@@ -224,7 +224,7 @@ EXAMPLE_FLAGS = ("--debug-mem", "--strict")      # كما يشغّل tests/test_
 def run(source, meem=None, stdin="", flags=()):
     """(stdout، stderr، رمز الخروج) لمصدر في مجلد مؤقت؛ بالمجمّع الجاري أو بحزمة."""
     with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "example.meem")
+        path = os.path.join(tmp, "example.me")
         with open(path, "w", encoding="utf-8") as f:
             f.write(source)
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT)
@@ -293,7 +293,7 @@ def module_info(name):
 def module_page(name):
     info = module_info(name)
     lines = [f"# الوحدة `{name}`", "",
-             f"**مولَّدة** من تعليقات الشرح في `stdlib/{name}.meem` (`meem --list-module {name} --json`). تُستورد بـ`import {name}`",
+             f"**مولَّدة** من تعليقات الشرح في `stdlib/{name}.me` (`meem --list-module {name} --json`). تُستورد بـ`import {name}`",
              f"وتُستدعى دوالها `{name}.fn(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).", ""]
     for fn in info.get("functions", []):
         lines += [f"## `{fn['name']}`", "", f"**التوقيع:** `{fn['usage']}`" + (f" ← `{fn['returns']}`" if fn.get("returns") else ""), ""]
@@ -496,7 +496,7 @@ def reference_outputs():
         for f in sorted(files):
             if f.endswith(".out"):
                 with open(os.path.join(root, f), encoding="utf-8") as fh:
-                    texts.append((os.path.relpath(os.path.join(root, f[:-4] + ".meem"), ROOT), fh.read()))
+                    texts.append((os.path.relpath(os.path.join(root, f[:-4] + ".me"), ROOT), fh.read()))
     return texts
 
 
@@ -643,7 +643,7 @@ def manifest(pages):
     for root, dirs, files in os.walk(examples):
         dirs.sort()
         for f in sorted(files):
-            if f.endswith(".meem"):
+            if f.endswith(".me"):
                 path = os.path.join(root, f)
                 with open(path, encoding="utf-8") as fh:
                     source = fh.read()
@@ -672,8 +672,8 @@ def generated():
     pages = {"stdlib/builtins.md": builtins_page(catalog), "errors/catalog.md": catalog_page(catalog),
              "tools/options.md": options_page(), "language/01-lexicon.md": lexicon_page()}
     for name in sorted(os.listdir(os.path.join(ROOT, "stdlib"))):
-        if name.endswith(".meem"):
-            stem = name[:-len(".meem")]
+        if name.endswith(".me"):
+            stem = name[:-len(".me")]
             pages[f"stdlib/{stem}.md"] = module_page(stem)
     return pages
 

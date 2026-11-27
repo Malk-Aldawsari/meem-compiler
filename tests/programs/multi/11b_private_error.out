@@ -1,22 +1,22 @@
 --- stderr ---
 
-[semantic error E0080] 11b_private_error.meem:3:15 - 'helper' is private to the module 'secrets' (defined there with 'private')
+[semantic error E0080] 11b_private_error.me:3:15 - 'helper' is private to the module 'secrets' (defined there with 'private')
    3 | print(secrets.helper(1))
      |               ^~~~~~
 
-[semantic error E0080] 11b_private_error.meem:5:14 - 'secret_limit' is private to the module 'secrets' (defined there with 'private')
+[semantic error E0080] 11b_private_error.me:5:14 - 'secret_limit' is private to the module 'secrets' (defined there with 'private')
    5 | print(secrets.secret_limit)
      |              ^~~~~~~~~~~~
 
-[semantic error E0080] 11b_private_error.meem:7:11 - 'inner' is private to the module 'secrets' (defined there with 'private')
+[semantic error E0080] 11b_private_error.me:7:11 - 'inner' is private to the module 'secrets' (defined there with 'private')
    7 | x secrets.inner = secrets.inner(1)
      |           ^~~~~
 
-[semantic error E0080] 11b_private_error.meem:7:27 - 'inner' is private to the module 'secrets' (defined there with 'private')
+[semantic error E0080] 11b_private_error.me:7:27 - 'inner' is private to the module 'secrets' (defined there with 'private')
    7 | x secrets.inner = secrets.inner(1)
      |                           ^~~~~
 
-[semantic error E0083] 11b_private_error.meem:8:14 - 'private_name_' is a variable private to the module 'secrets'
+[semantic error E0083] 11b_private_error.me:8:14 - 'private_name_' is a variable private to the module 'secrets'
    8 | print(secrets.private_name_)
      |              ^~~~~~~~~~~~~
   hint: a module's non-constant variables are not imported; a module exposes its state through functions, or define it as 'const'.

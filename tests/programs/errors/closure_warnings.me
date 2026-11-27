@@ -1,0 +1,14 @@
+// تحذيرا خاتمه: إرجاع ما ذُكر فيها (لمؤشر أو حاوية)، وإعادة الإسناد بعد ذكره فيها
+func slot() pointer[i64]:
+    m = new(1)
+    closure free(m)
+    return m
+
+func count_fqt(n i64) i64:
+    closure print("لا تحذير لعدد ", n)
+    return n
+
+x = 1
+closure print("س عند الخروج ", x)
+x = 3
+print(count_fqt(4))

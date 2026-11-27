@@ -1,0 +1,32 @@
+// الدوال الرئيسية للنصوص والقوائم والقواميس (بعد 0.7.0): بحث ويحوي وقص_الفراغات ويبدأ_بـ وينتهي_بـ، وادرج واحذف ورتب واعكس، ومفاتيح وقيم
+n = "  مرحبا بالعالم، مرحبا  "
+print(find(n, "مرحبا"), " ", find(n, "غائب"), " ", find(n, ""), " ", contains(n, "عالم"))
+print("[", trim(n), "] [", trim("   "), "]")
+print(starts_with("ميم", "مي"), " ", ends_with("ميم", "يم"), " ", starts_with("م", "ميم"), " ", ends_with("ا", ""))
+q = [5, 3, 8]
+insert(q, 0, 1)
+insert(q, 4, 9)
+insert(q, 2, 7)
+print(q)
+remove(q, 1)
+print(q, " ", find(q, 8), " ", contains(q, 4))
+sort(q)
+print(q)
+reverse(q)
+print(q)
+k = [2.5, -1.0, 0.0 / 0.0, 1.0]
+sort(k)
+print(k)
+x = ["ب", "ا", "أ", "بب", ""]
+sort(x)
+print(x, " ", find(x, "بب"))
+d = {"ا": 1, "ب": 2, "ج": 3}
+remove(d, "ب")
+print(keys(d), " ", values(d), " ", contains(d, "ج"), " ", contains(d, "ب"))
+sah = arena(default)
+m = keys(d, sah)
+reset(sah)
+f list[i64] = []
+reverse(f)
+sort(f)
+print(f, " ", keys({1: "ا"}))

@@ -469,14 +469,14 @@ def convert_file(path, destination, check=False, quiet=False):
     except UnicodeDecodeError as e:
         if not quiet:
             print(f"{path}: not UTF-8 ({e.reason}) — left alone")
-        return [], []
+        return [], [], False
     text, names, unknown = translate(source)
     if check:
         if unknown and not quiet:
             print(f"{path}: {len(unknown)} line(s) still hold Arabic in code:")
             for line in unknown[:5]:
                 print(f"    {line[:90]}")
-        return names, unknown
+        return names, unknown, False
     if destination is None:
         sys.stdout.write(text)
     else:
@@ -485,7 +485,7 @@ def convert_file(path, destination, check=False, quiet=False):
             f.write(text)
         if not quiet:
             print(f"{path} -> {destination}" + (f"  ({len(unknown)} line(s) need a human)" if unknown else ""))
-    return names, unknown
+    return names, unknown, True
 
 
 def main():
@@ -514,11 +514,11 @@ def main():
     for path in files:
         destination = None if (args.check or (args.out is None and not args.in_place and root is None)) \
             else target_path(path, args.out, root, args.in_place)
-        names, unknown = convert_file(path, destination, args.check, args.quiet)
+        names, unknown, written = convert_file(path, destination, args.check, args.quiet)
         for name in names:
             all_names[name] = transliterate(name)
         bad += len(unknown)
-        if args.in_place and not args.keep_old and not args.check \
+        if written and args.in_place and not args.keep_old and not args.check \
                 and path.endswith((".م", ".meem")) and destination != path:
             os.remove(path)
     if not args.quiet and len(files) > 1:

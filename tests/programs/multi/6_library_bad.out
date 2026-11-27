@@ -1,8 +1,8 @@
 --- stderr ---
 
-[semantic error E0253] library_bad.meem:5:1 - this file is a program, not a library: it has an executable statement at the top level
+[semantic error E0253] library_bad.me:5:1 - this file is a program, not a library: it has an executable statement at the top level
    5 | print("هذه جملة تنفيذية في مكتبة")
      | ^
-  note: imported from 6_library_bad.meem, line 2
+  note: imported from 6_library_bad.me, line 2
   hint: a library file holds definitions (functions, structs, constants) and variable initialization only; move this statement into a function, or run the file as a program of its own instead of importing it.
 --- exit: 2 ---

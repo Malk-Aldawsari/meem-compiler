@@ -1,6 +1,6 @@
 --- stderr ---
 
-[semantic error E0100] 21c_two_names_two_types.meem:4:7 - the name 'describe' is defined in more than one imported file: 'tools/shape.meem' and 'items/shape.meem'
+[semantic error E0100] 21c_two_names_two_types.me:4:7 - the name 'describe' is defined in more than one imported file: 'tools/shape.me' and 'items/shape.me'
    4 | print(describe())
      |       ^~~~~~~~
   hint: write the name qualified to say which you mean: a.describe or m.describe

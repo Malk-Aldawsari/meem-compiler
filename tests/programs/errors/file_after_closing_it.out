@@ -1,7 +1,7 @@
 أُغلق
 --- stderr ---
-[runtime error E0494] <stdlib>/fs.meem:198:9 - fs: the file was used after it was closed
+[runtime error E0494] <stdlib>/fs.me:198:9 - fs: the file was used after it was closed
           panic("fs: the file was used after it was closed")
-  the call's place in your program: file_after_closing_it.meem:7:4
+  the call's place in your program: file_after_closing_it.me:7:4
   fs.close(b)
 --- exit: 3 ---

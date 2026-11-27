@@ -190,7 +190,7 @@ def discover_programs():
     found = []
     for root, _dirs, files in os.walk(PROGRAMS_DIR):
         for name in files:
-            if name.endswith(".meem") and is_program(os.path.join(root, name)):
+            if name.endswith(".me") and is_program(os.path.join(root, name)):
                 found.append(os.path.join(root, name))
     return sorted(found)
 

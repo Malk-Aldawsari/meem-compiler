@@ -1,7 +1,7 @@
 قبل الخطأ
 --- stderr ---
-[runtime error E0341] <stdlib>/math.meem:61:16 - the type 'i64' overflowed in the operation '-'
+[runtime error E0341] <stdlib>/math.me:61:16 - the type 'i64' overflowed in the operation '-'
           return -n
-  the call's place in your program: math_abs_min_int.meem:5:7
+  the call's place in your program: math_abs_min_int.me:5:7
   print(abs_int(asghr_count))
 --- exit: 3 ---

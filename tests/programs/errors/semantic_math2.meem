@@ -1,9 +1,0 @@
-# أخطاء الأنواع والأسماء عند استعمال وحدة رياضيات
-import math
-print(sqrt("16"))
-print(gcd(1.5, 2))
-print(jdhrr(4))
-print(root_c(4))
-x i64 = sqrt(4)
-print(akbr(1, 2))
-print(sqrt())

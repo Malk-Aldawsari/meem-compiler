@@ -1,3 +1,0 @@
-# نوع الإرجاع إلزامي في تعريف الدالة (docs/semantics.md)
-func add(a i64, b i64):
-    return a + b

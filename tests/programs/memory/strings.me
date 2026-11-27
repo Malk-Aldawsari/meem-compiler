@@ -1,0 +1,139 @@
+// عدّ المراجع للنصوص (4ج): كل قاعدة ملكية مرة على الأقل، بلا قوائم ولا قواميس، فلا يبقى نص حياً عند النهاية
+// (test_memory يشغّله بتقرير القيم المُدارة ويفحص «صفر باقٍ»)
+extern func env(name str) str? as "getenv"
+struct record:
+    name str
+    nickname str = "بلا"
+    age i64 = 0
+struct pair:
+    first record
+    second record
+
+shared_name_text = "بداية" + str(1)
+
+func pass(x str) str:
+    return x
+func local(x str) str:
+    m = x + "!"
+    return m
+func dropped(x str) i64:
+    n = x + x
+    closure free(n)
+    return len(n)
+func change() str:
+    global shared_name_text
+    shared_name_text = "جديد" + str(2)
+    return "تم" + str(3)
+func two(a str, b str) str:
+    return a + "+" + b
+func early(n i64) str:
+    for z in range(0, 10):
+        monotonic = "دورة" + str(z)
+        closure free(monotonic)
+        if z == n:
+            return monotonic + "؟"
+    return "لا"
+func abn(name str) record:
+    x = record(name + "-" + str(7), "لقب" + name)
+    return x
+func nickname_mn(x record) str:
+    return x.nickname
+func swap(x record) record:
+    x.name = x.name + "*"
+    return x
+func awdy(n i64) str:
+    if n == 0:
+        return "."
+    return str(n) + awdy(n - 1)
+
+// 1) مؤقتات وإعادة إسناد
+a = "ا" + str(1)
+for z in range(0, 5):
+    a = a + str(z)
+a = a
+print(a, " ", len("س" + str(9)))
+// 2) دوال
+b = pass(a)
+c = local(pass(b + "ز"))
+dropped(c)
+local("مهملة")
+print(b, " ", c, " ", dropped("حرفي"))
+// 3) عام يغيّره المستدعى أثناء تمريره
+print(two(shared_name_text, change()), " ", shared_name_text)
+// 4) إرجاع مبكر
+print(early(3), " ", early(99))
+// 5) هياكل
+x1 = abn("زيد")
+x2 = x1
+x2.name = "عمرو" + str(1)
+x1 = x1
+print(x1, " ", x2, " ", nickname_mn(x1), " ", nickname_mn(abn("مؤقت")))
+x3 = swap(x1)
+print(x3.name, " ", x1.name, " ", swap(abn("ك")).name)
+zz = pair(x1, abn("داخل"))
+zz.second = x2
+zz.first.nickname = "معدَّل" + str(4)
+n = copy(zz)
+print(n.first.nickname, " ", zz.second.name)
+// 6) مصفوفة نصوص وهياكل
+m array[str, 3] = ["ا" + str(1), "ثابت", pass("ب" + str(2))]
+m[1] = m[0] + m[2]
+m[0] = m[0]
+for item in m:
+    print(item)
+// 7) شروط وحلقات بمؤقتات
+z = 0
+while str(z) != "3":
+    z += 1
+if "ا" + str(z) == "ا3" and pass("ص" + str(1)) != "":
+    print("صح")
+for hh in "نص" + str(12):
+    if hh == '1':
+        stop
+// 8) اختر على نص، وتوقف/تجاوز داخلها
+for k in range(0, 4):
+    match "ف" + str(k):
+        case "ف0":
+            skip
+        case "ف" + str(2) or "لا":
+            stop
+        case _:
+            print("ك", k)
+// 9) مؤشرات
+e = new(abn("خانة"))
+e.name = e.name + "~"
+deref(e) = abn("بديل")
+print(e.name, " ", deref(e).nickname)
+free(e)
+khn = new("نص" + str(5))
+deref(khn) = deref(khn) + "!"
+print(deref(khn))
+free(khn)
+// 10) لاشيء يصير نصاً، و FFI
+f str? = nil
+f = "صار" + str(1)
+print(f, " ", env("لا_وجود_له"), " ", env("PATH") != nil)
+print(awdy(5))
+// 11) جسم الحلقة يسند إلى المتغير الذي تمرّ الحلقة على نصه
+func ytghyr_athnaa_almrwr() str:
+    parent = "ابجد" + str(1)
+    closure free(parent)
+    n = parent
+    add = ""
+    for hh in n:
+        n = "بديل" + str(2)
+        add = add + str(hh) + "/"
+    closure free(n)
+    return add + n
+print(ytghyr_athnaa_almrwr())
+shared_name_loop = "سين" + str(3)
+for hh in shared_name_loop:
+    shared_name_loop = "تغيّر"
+    print(hh)
+// 12) '+' على النصوص: الملكية نفسها (مؤقتات، نقل، إلحاق في المكان، إرجاع)
+func add(a str, b str) str:
+    return a + "+" + b
+sentence = "ا" + str(1)
+sentence = sentence + add(sentence, "ب" + str(2)) + "!"
+sentence = sentence + sentence
+print(sentence, " ", len("س" + str(9)), " ", add("ح", "ر") + add(sentence, ""))

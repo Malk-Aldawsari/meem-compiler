@@ -1,0 +1,13 @@
+// حقول هيكل_سي أنواع C فقط، وخارجي يقبل مؤشراً إلى نوع C وحده
+struct plain:
+    x i64
+
+cstruct bad:
+    n str
+    m bool
+    q list[i64]
+    z plain
+    f pointer[plain]
+    b = 3
+
+extern func f(m pointer[plain]) void as "free"

@@ -1,6 +1,6 @@
 --- stderr ---
 
-[semantic error E0138] 5b_variable_private_error.meem:5:7 - the variable 'count_alastdaaaat' is not defined in this scope
+[semantic error E0138] 5b_variable_private_error.me:5:7 - the variable 'count_alastdaaaat' is not defined in this scope
    5 | print(count_alastdaaaat)
      |       ^~~~~~~~~~~~~~~~~
   hint: 'count_alastdaaaat' is a variable private to the module 'library': a module's non-constant variables are not imported; a module exposes them through functions.

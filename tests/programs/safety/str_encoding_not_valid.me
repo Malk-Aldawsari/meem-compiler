@@ -1,0 +1,16 @@
+// نص فيه UTF-8 غير صالح أو ناقص (يأتي من الإدخال): البايت غير الصالح حرف بديل واحد، ولا يُقرأ ما بعد نهاية النص
+func check(x str) void:
+    count_letters = 0
+    fallbacks = 0
+    for hh in x:
+        count_letters += 1
+        if hh == '�':
+            fallbacks += 1
+    print("طول=", len(x), " حروف=", count_letters, " بدائل=", fallbacks)
+    if len(x) > 0:
+        last = x[len(x) - 1]
+        print("الأخير بديل؟ ", last == '�', "  الأول بديل؟ ", x[0] == '�', "  قص(1)=", len(substr(x, 1)))
+for line in range(7):
+    check(read_line() iferr "")
+print((try parse("٣٫٥", f64)) + 1, " ", (try parse("3٫25", f64)), " ", (try parse("٠٫٥", f64)))
+print((try parse("٣٫٥", i64)))

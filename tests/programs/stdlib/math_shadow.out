@@ -1,7 +1,7 @@
 -1.0 2.0
 --- stderr ---
 
-[semantic warning E0271] math_shadow.meem:3:1 - defining the function 'max' here shadows 'max' imported from 'math'
+[semantic warning E0271] math_shadow.me:3:1 - defining the function 'max' here shadows 'max' imported from 'math'
    3 | func max(a f64, b f64) f64:
      | ^
   hint: inside this file 'max' is your definition; the imported one stays available under the qualified name math.max

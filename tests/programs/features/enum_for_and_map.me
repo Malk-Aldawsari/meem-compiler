@@ -1,0 +1,27 @@
+// لكل على التعداد (أعضاؤه بترتيبها)، ومفتاح القاموس من التعداد، ورسالة المفتاح الغائب باسم العضو
+enum day:
+    sbt
+    one
+    two
+
+for i in day:
+    print(i, " ", i64(i))
+
+func count_days() i64:
+    n = 0
+    for i in day:
+        n += 1
+        if i == day.one:
+            skip
+    return n
+print(count_days())
+
+hours = {day.sbt: 8, day.two: 6}
+hours[day.one] = 4
+print(hours, " ", hours[day.one], " ", has(hours, day.two))
+remove(hours, day.sbt)
+print(keys(hours), " ", values(hours))
+for i in hours:
+    print(i, ": ", hours[i])
+m map[day, str] = {}
+print(m[day.sbt])

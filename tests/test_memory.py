@@ -34,7 +34,7 @@ def run_source(source, *options, stdin=b"", mutate=None, report=False):
     report: تقرير القيم المُدارة الباقية مع --debug-mem.
     """
     with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "program.meem")
+        path = os.path.join(tmp, "program.me")
         with open(path, "w", encoding="utf-8") as f:
             f.write(source)
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)

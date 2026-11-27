@@ -1,0 +1,12 @@
+// مخزن السياق حلقة من 64 خانة لا تُحرَّر (منذ 0.11.0): بعد 64 خطأً أحدث يبقى الاسم سليماً، والسياق «لم يعد متاحاً»؛
+// ومن أراده دائماً نسخ رسالته في وقتها
+errors:
+    old
+first = error.old with "السطر 3"
+copied = message(first)
+for f in range(0, 64):
+    n = parse("س", i64) iferr 0
+print(first, " | ", copied, " | ", first == error.old, " | [", message(first), "] ", cause(first))
+ten = "ميم ميم ميم ميم ميم ميم ميم ميم ميم ميم "
+second = error.old with "رسالة فوق 256 بايتاً تُقطع على حدّ حرف: ", ten, ten, ten, ten, ten
+print(second)

@@ -1,0 +1,8 @@
+import init_a
+// تهيئة متغير المكتبة تستدعي دالة من وحدة مستوردة: المستورَد يُهيَّأ أولاً
+stock list[i64] = [result_a(), multiple]
+func add_to_stock(q i64) i64:
+    append(stock, q)
+    return len(stock)
+func stock_list() list[i64]:
+    return stock

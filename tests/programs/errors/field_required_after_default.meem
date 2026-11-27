@@ -1,5 +1,0 @@
-# الحقول ذات القيمة الافتراضية في آخر الهيكل (docs/semantics.md)
-struct point:
-    x i64 = 1
-    y i64
-print(point(y=3))

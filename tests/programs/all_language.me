@@ -1,0 +1,268 @@
+// الاستيراد في أول الملف: وحدة بمسار مقتبس، مع اسم مؤهَّل بديل
+import "modules/greeting" as tt
+import math
+// ملف يحتوي كل كلمة وصيغة في اللغة: يُستعمل لاختبار المجمّع ولاختبار تلوين المحرر.
+// الاختبار tests/test_language.py يفشل إن أضيفت كلمة إلى اللغة ولم تُضف هنا.
+
+// ---- الأنواع والقيم الثابتة والأعداد والنصوص والرموز
+name str = "علي"
+letter char = 'م'
+age i64 = 25
+length_mtr f64 = 1.75
+active bool = true
+stopped = false
+empty str? = nil
+const t = 3.14
+const limit i64 = 100
+escape = "سطر\nجدولة\t\"اقتباس\" \\ نهاية"
+chars = ['ا', '\n', '\'']
+indic = 42 + 7
+small = 0.5
+
+// ---- القوائم والمصفوفات والقواميس
+numbers list = [1, 2, 3]
+table array[i64, 3] = [10, 20, 30]
+spaces list[f64] = []
+index map[str, list[i64]] = {}
+ages map = {"علي": 30, "سارة": 25}
+copy = copy(numbers)
+append(copy, 4)
+remove(ages, "علي")
+
+// ---- المعاملات
+calc = (age + 5 - 2) * 3 / 4 % 7
+age += 1
+age -= 1
+age *= 2
+age /= 2
+age %= 50
+comparison = age == 25 and age != 0 and age < 99 and age > 1 and age <= 25 and age >= 25
+flag = !stopped or active
+sentence = "العمر: " + str(age) + " سنة"
+
+// ---- الهياكل والدوال
+struct point:
+    x2 i64
+    y i64 = 0
+
+func akbr_awla(a i64, b i64) bool:
+    return a > b
+func add(a i64, b i64) i64:
+    return a + b
+
+func greeting(mn str) void:
+    print("اهلا ", mn)
+
+counter = 0
+func inc() void:
+    global counter
+    counter += 1
+
+func pairs(hta i64) list[i64]:
+    result = [0]
+    for z in range(2, hta, 2):
+        append(result, z)
+    return result
+
+func first(m array) i64:
+    return m[0]
+
+// 'باسم' و'معبّأ' سياقيتان: اسمان عاديان خارج صيغتهما (و«عام» و«اخطاء» محجوزتان منذ 0.11.0)
+year = 2024
+as = 1
+
+// ---- الشروط
+if age > 60:
+    print("كبير")
+elif age > 18:
+    print("بالغ")
+else:
+    print("صغير")
+if has(ages, "سارة"): print(ages["سارة"])
+
+match letter:
+    case 'ا' or 'ب':
+        print("اول")
+    case 'م':
+        print("ميم")
+    case _:
+        print("اخر")
+
+// ---- الحلقات
+round = 0
+while true:
+    round += 1
+    if round == 2:
+        skip
+    if round > 3:
+        stop
+for number in numbers:
+    print(number)
+for f in range(len(name)):
+    print(name[f])
+
+// ---- بقية الدوال المدمجة
+entry = read_line("ادخل عددا: ") iferr "0"
+second = read_line() iferr "0"
+print((parse(entry, i64) iferr 0) + 1, " ", (parse(second, f64) iferr 0.0) * 2, " ", str(true))
+words = split("تفاح,موز", ",")
+print(join(words, " + "), " ", substr(name, 0, 2), " ", replace(name, "ع", "و"))
+print(upper("abc"), lower("XYZ"))
+
+n = point(3)
+inc()
+greeting(name)
+print(add(n.x2, n.y), " ", pairs(7), " ", counter, " ", year, " ", as, " ", first(table))
+print(calc, " ", comparison, " ", flag, " ", sentence, " ", indic, " ", small, " ", t + f64(limit))
+print(escape, chars, table, copy, ages, empty, length_mtr)
+// المؤشرات: خانة على الكومة تُنشأ بـ جديد، تُقرأ وتُكتب بـ محتوى، وتُحرَّر بـ حرر (هنا بـ خاتمه عند الخروج)
+func mthal_ptr() i64:
+    m pointer[i64] = new(41)
+    closure free(m)
+    deref(m) += 1
+    value = deref(m)
+    return value
+print("مؤشر: ", mthal_ptr())
+// المخصصات (0.7.0): النظام والافتراضي، ساحة تُعاد كلها بـ اعد، وكاشف يبلّغ عمّا لم يُحرَّر؛ والمخصص الأخير يجوز تركه
+func slot_mn(value i64, m allocator) pointer[i64]:
+    return new(value, m)
+x_arena = arena(system)
+k_kashf = tracker(default)
+e_arena = slot_mn(1, x_arena)
+e_kashf = slot_mn(2, k_kashf)
+e_default = slot_mn(3)
+print("مخصصات: ", deref(e_arena) + deref(e_kashf) + deref(e_default))
+free(e_kashf, k_kashf)
+free(e_default)
+reset(k_kashf)
+reset(x_arena)
+// من الوحدة المستوردة: الاسم مباشرة، والاسم المؤهَّل؛ و«خاص» تخفي التعريف عمّن يستورد هذا الملف
+private func inner() str:
+    return tt.welcome("ميم")
+print(inner(), " ", welcome("علي"), " ", tt.greeting_aftradya)
+// دالة من مكتبة C، ومؤشر خام منها
+extern "m" func root_trbyay(x2 f64) f64 as "sqrt"
+extern func grab_memory(baytat u64) raw_pointer as "malloc"
+extern func release_memory(m raw_pointer) void as "free"
+memory raw_pointer = grab_memory(8)
+print("خارجي: ", root_trbyay(81), " ", memory != nil)
+release_memory(memory)
+// خطأ المبرمج الذي لا يُكمَل بعده
+if len(entry) < 0:
+    panic("طول سالب")
+// نهاية الإدخال (بعد أن قُرئ كله)
+print("انتهى الدخل: ", eof())
+// الطبقة المنخفضة: احجز (شريحة) وحاول_احجز وقطعة وحجم_النوع ومخزن_ثابت والتحويل إلى الأنواع ثابتة الحجم وحقولها؛
+// وداخل خطر: احجز_خام وشريحة وشريحة_خام وحوّل وبلا_فحص
+struct color:
+    red u8
+    alpha i16 = -1
+danger func total_block(k pointer[i32], n i64) i64:
+    total = 0
+    for q in chunk(slice(k, n), 0, n):
+        total += q
+    return total
+block = alloc(i32, 4)
+closure free(block)
+block[3] = 7
+color_ = color(u8(i64(i8(100)) + i64(u32(1))))
+buffer = fixed_buffer(alloc(byte, 64))
+attempt = try_alloc(i64, 1, buffer) iferr alloc(i64, 1)
+print("منخفض: ", len(chunk(block, 1, 4)), " ", size_of(i32), " ", attempt != nil, " ", color_)
+danger:
+    raw_ = alloc_raw(i32, 4)
+    closure free(raw_)
+    unchecked raw_[0] = 5
+    raw_[3] = 7
+    baytat slice[byte] = convert(slice(raw_, 4), slice[byte])
+    word = convert(raw_, pointer[u32])
+    mn_sy = grab_memory(16)
+    raw = raw_slice(mn_sy, byte, 16)
+    print("منخفض: ", total_block(raw_, 4), " ", word[3], " ", len(baytat), " ", len(raw), " ", unchecked u8(-1))
+    release_memory(mn_sy)
+print("تحويل: ", i8(1) + i16(2) + i32(3) + u8(4) + u16(5) + i64(u32(6)) + i64(u64(7)) + byte(8), " ", f32(0.5), " ", f64(f32(0.25)))
+print("التفاف: ", wrapping_add(i8(127), i8(1)), " ", wrapping_sub(u8(0), 1), " ", wrapping_mul(u8(16), 16), " ", wrapping(300, byte), " ", parse("7", i16) iferr 0)
+arena_text = arena(system)
+print("نصوص: ", concat("ا", 1, true, arena_text), " ", sub("مرحبا", 1, 3), " ", substr("مرحبا", 0, 2, arena_text))
+reset(arena_text)
+box = list_of([1, 2], arena(system))
+print("حاويات: ", box, " ", copy({"م": [1]}, system))
+free(box)
+// عمليات البتات (0.7.0)
+btat = 12
+print("بتات: ", btat & 10, " ", btat | 3, " ", btat ^ 5, " ", ~btat, " ", 1 << 4, " ", -16 >> 2)
+// هيكل_سي (بعد 0.7.0): تخطيط C، والمعبّأ بلا حشو
+cstruct head_mlf:
+    kind u8
+    len i32
+cstruct packed head_maba:
+    kind u8
+    len i32
+print("هيكل_سي: ", size_of(head_mlf), " ", size_of(head_maba))
+// نص_سي (بعد 0.7.0): نسخة منتهية بصفر لـ C، ومن_نص_سي يعرضها بلا نسخ داخل خطر
+text_c = c_str("سي")
+danger:
+    print("نص_سي: ", from_c_str(text_c))
+free(text_c)
+// الدوال الرئيسية (بعد 0.7.0)
+ranked = [3, 1, 2]
+insert(ranked, 0, 9)
+remove(ranked, 0)
+sort(ranked)
+reverse(ranked)
+sort_by(ranked, akbr_awla)
+map_main = {"ا": 1}
+print("رئيسية: ", ranked, " ", find("ميم", "يم"), " ", contains(ranked, 2), " ", trim(" م "), " ", starts_with("ميم", "م"), " ", ends_with("ميم", "م"), " ", keys(map_main), " ", values(map_main))
+// معالجة الأخطاء (بعد 0.7.0): !ن، وأخطاء البرنامج، وجرّب، ووالا، وخاتمه_عند_خطأ
+errors:
+    negative
+func int_root(x2 i64) !i64:
+    err_closure print("فشل الجذر")
+    if x2 < 0:
+        return error.negative from error.OutOfRange with "س = ", x2
+    return math.trunc(root_trbyay(f64(x2)))
+func two_roots(a i64, b i64) !i64:
+    x2 = try int_root(a)
+    y = try int_root(b)
+    return x2 + y
+e_result = two_roots(16, -1) iferr e:
+    print("خطأ: ", e, " ", e == error.negative)
+    print(error_name(e), " [", message(e), "] ", cause(e), " ", errno(e))
+    -1
+print("اخطاء: ", two_roots(16, 9) iferr 0, " ", e_result)
+// التعداد (بعد 0.7.0)
+enum season:
+    summer
+    winter
+f_ = season.winter
+match f_:
+    case season.summer:
+        print("تعداد: حار")
+    case season.winter:
+        print("تعداد: ", f_, " ", i64(f_), " ", season(0) iferr season.winter)
+// النص بالبايت (0.14.0)
+text_bayt = "ميم"
+baytat_mym = bytes(text_bayt)
+print(byte_len(text_bayt), " ", byte_at(text_bayt, 0), " ", byte_slice(text_bayt, 2, 4), " ", find_byte(text_bayt, "م", 1), " ", str_from_bytes(baytat_mym) iferr "؟")
+free(baytat_mym)
+// السمات (0.17.0): سمة بتواقيعها، ويحقق في تعريف النوع، والقيد على معامل النوع
+trait qabl_llwsf[n]:
+    func describe_(x2 n) str
+
+struct grade impl Comparable and qabl_llwsf:
+    value2 i64
+
+func <(a grade, b grade) bool:
+    return a.value2 < b.value2
+
+func describe_(x2 grade) str:
+    return "درجة " + str(x2.value2)
+
+func asghr_[n impl Comparable](a n, b n) n:
+    if a < b:
+        return a
+    return b
+
+d_a = grade(3)
+d_b = grade(7)
+print("سمات: ", describe_(asghr_(d_a, d_b)), " ", d_a == grade(3), " ", asghr_(9, 4))

@@ -1,7 +1,7 @@
 5
 --- stderr ---
-[runtime error E0403] generic.meem:5:14 - division by zero
+[runtime error E0403] generic.me:5:14 - division by zero
       return x / ala
-  the call's place in your program: 15_error_runtime_in_stdlib.meem:4:7
+  the call's place in your program: 15_error_runtime_in_stdlib.me:4:7
   print(safe(10, 0))
 --- exit: 3 ---

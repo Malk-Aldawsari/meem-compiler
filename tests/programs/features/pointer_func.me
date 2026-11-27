@@ -1,0 +1,62 @@
+// مؤشر الدالة (بعد 0.7.0): النوع داله(عدد) عدد، والقيمة اسم دالة معرَّفة بلا أقواس، ويُستدعى بمتغير أو معامل
+func double(x i64) i64:
+    return x * 2
+
+func square_of(x i64) i64:
+    return x * x
+
+func apply(f func(i64) i64, q list[i64]) list[i64]:
+    result list[i64] = []
+    for z in q:
+        append(result, f(z))
+    return result
+
+func pick(square bool) func(i64) i64:
+    if square:
+        return square_of
+    return double
+
+// جدول دوال في هيكل: ما يجعل «صنفاً» يكتبه المستخدم
+struct op:
+    name str
+    run func(i64, i64) i64
+
+func sum(a i64, b i64) i64:
+    return a + b
+
+func sub(a i64, b i64) i64:
+    return a - b
+
+func greet(n str) void:
+    print("اهلا ", n)
+
+print(apply(double, [1, 2, 3]))
+print(apply(pick(true), [1, 2, 3]))
+ops = [op("جمع", sum), op("طرح", sub)]
+for z in ops:
+    f = z.run
+    print(z.name, " ", f(7, 3))
+print(ops[0])
+tt func(str) void = greet
+tt("ميم")
+
+// المساواة: الدالة نفسها
+f1 = double
+print(f1 == double, " ", f1 == square_of, " ", f1 != square_of)
+
+// الهياكل والمصفوفات معاملاتٍ وإرجاعاً، والعودية عبر المؤشر
+struct point:
+    x i64
+    y i64
+
+func move(n point, m array[i64, 2]) point:
+    return point(n.x + m[0], n.y + m[1])
+
+func count_tnazlya(n i64) i64:
+    if n == 0:
+        return 0
+    self = count_tnazlya
+    return 1 + self(n - 1)
+
+hh = move
+print(hh(point(1, 2), [10, 20]), " ", count_tnazlya(5))

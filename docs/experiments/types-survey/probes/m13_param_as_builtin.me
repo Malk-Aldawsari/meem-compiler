@@ -1,0 +1,9 @@
+// معامل اسمه اسم مدمجة (طول) يُقرأ استدعاءً داخل قوسين
+func build(kind u8, len u8) u8:
+    return (kind & 7) | ((len & 31) << 3)
+func nwah(b u8) u8:
+    return b & 7
+func twlh(b u8) u8:
+    return (b >> 3) & 31
+b = build(5, 17)
+print(b, " ", nwah(b), " ", twlh(b))

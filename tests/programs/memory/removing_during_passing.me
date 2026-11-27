@@ -1,0 +1,43 @@
+// قيمة مقروءة من موضع يزيلها منه استدعاء في الجملة نفسها: تبقى حية حتى نهاية الجملة
+// (حذف من قاموس، استبدال عنصر قائمة، إسناد لعام، تحرير خانة).
+struct box:
+    its_content str
+q = {"ا": "قيمة" + str(1), "ب": "ثانية" + str(2)}
+l = ["اول" + str(1), "ثان" + str(2)]
+e = new(box("في الخانة" + str(3)))
+z = box("عام" + str(4))
+
+func ahdhf_warja(key str) str:
+    remove(q, key)
+    return "حُذف " + key
+func astbdl_first() str:
+    l[0] = "بديل" + str(9)
+    return "استُبدل"
+func release_ha() str:
+    global e
+    free(e)
+    return "حُرّرت"
+func change_shared_name() str:
+    global z
+    z = box("غيره" + str(5))
+    return "تغيّر"
+func show(value str, message str) void:
+    print(value, " | ", message)
+func show_box(value box, message str) void:
+    print(value, " | ", message)
+
+show(q["ا"], ahdhf_warja("ا"))
+print(q["ب"], " ", ahdhf_warja("ب"), " ", len(q))
+show(l[0], astbdl_first())
+print(l[0], " ", l[1], astbdl_first())
+show(e.its_content, release_ha())
+show(z.its_content, change_shared_name())
+show_box(z, change_shared_name())
+print(z.its_content == "غيره5", " ", e == nil)
+// المفتاح نفسه يُحذف وهو ممرَّر
+keys = {"م" + str(1): 1, "م" + str(2): 2}
+for m in keys:
+    show(m, str(len(keys)))
+    remove(keys, m)
+    print(m)
+    stop

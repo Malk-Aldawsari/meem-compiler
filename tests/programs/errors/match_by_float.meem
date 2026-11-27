@@ -1,5 +1,0 @@
-# حالات لا تعمل على كسر (docs/semantics.md)
-k = 1.5
-match k:
-    case 1.5:
-        print("كسر")

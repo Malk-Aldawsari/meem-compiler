@@ -1,9 +1,0 @@
-# التجربة 3: اسم معرَّف في ملفين مستورَدين
-import library
-import other
-
-print(fryda())
-print(library.square(2))
-print(other.square(2))
-
-print(square(2))

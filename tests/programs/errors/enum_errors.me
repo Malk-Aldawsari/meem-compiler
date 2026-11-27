@@ -1,0 +1,17 @@
+// أخطاء التعداد: عضو مكرر، حالات ناقصة، عضو غير موجود، تعدادان مختلفان، الترتيب، والتحويل من غير عدد
+enum color:
+    red
+    green
+enum dir:
+    shmal
+    shmal
+enum empty_:
+    x
+l = color.red
+match l:
+    case color.red:
+        print(1)
+print(color.yellow)
+print(l == dir.shmal)
+print(l < color.green)
+z = color("1")

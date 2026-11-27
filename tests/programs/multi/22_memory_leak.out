@@ -1,6 +1,6 @@
 1
 --- stderr ---
 [memory] slots not freed: 2 of 3 (24 bytes)
-  22_memory_leak.meem, line 5: pointer[i64] × 1
-  pointers_module.meem, line 5: pointer[struct node] × 1
+  22_memory_leak.me, line 5: pointer[i64] × 1
+  pointers_module.me, line 5: pointer[struct node] × 1
 --- exit: 0 ---

@@ -1,6 +1,0 @@
-# هيكل_سي بعد التصريح الخارجي الذي يستعمله: الترتيب لا يهم (منذ 0.11.0؛ كان E0155)
-extern func clear(m pointer[pair], n u64) raw_pointer as "memset"
-cstruct pair:
-    a i32
-    b i32
-print("تمّ")

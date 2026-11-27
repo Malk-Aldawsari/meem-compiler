@@ -1,6 +1,6 @@
 --- stderr ---
 
-[semantic error E0100] 3b_conflict_error.meem:9:7 - the name 'square' is defined in more than one imported file: 'library.meem' and 'other.meem'
+[semantic error E0100] 3b_conflict_error.me:9:7 - the name 'square' is defined in more than one imported file: 'library.me' and 'other.me'
    9 | print(square(2))
      |       ^~~~~~
   hint: write the name qualified to say which you mean: library.square or other.square
