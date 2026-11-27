@@ -985,7 +985,7 @@ x = print("ا")
 | `E0024` | an incomplete expression: expected a value but found … | 2 | `parser.py (parse_primary)` | `tests/programs/errors/syntax_multi.meem` |
 | `E0025` | an invalid field definition inside the struct | 2 | `parser.py (parse_struct_field)` | — |
 | `E0026` | a token that is not valid in this place: … | 2 | `parser.py (parse_primary)` | — |
-| `E0027` | an unexpected token … after the end of the statement | 2 | `parser.py (parse_statement)` | `tests/programs/all_language.meem` |
+| `E0027` | an unexpected token … after the end of the statement | 2 | `parser.py (parse_statement)` | — |
 | `E0028` | one member per line: name, or name(field type), or name = value | 2 | `parser.py (_parse_statement)` | — |
 | `E0029` | expected 'case' inside a 'match' block but found … | 2 | `parser.py (_parse_statement)` | — |
 | `E0030` | expected a call or an assignment after 'closure' | 2 | `parser.py (_parse_statement)` | `tests/programs/errors/closure_errors.meem` |
@@ -1063,10 +1063,10 @@ x = print("ا")
 | `E0077` | '…' only works with maps but the type '…' was found | 2 | `builtin_funcs.py (_check_dict_and_key)` | `tests/programs/errors/semantic_builtin.meem` |
 | `E0078` | '…' works with maps but the type '…' was found | 2 | `collection_builtins.py (check)` | `tests/programs/errors/functions_main_errors.meem` |
 | `E0079` | '…' is only used in the head of a 'for' loop | 2 | `semantic_analyzer.py (analyze_builtin)` | — |
-| `E0080` | '…' is private to the module '…' (defined there with 'private') | 2 | `modules.py (qualified)` | `tests/programs/multi/25b_enum_imported_error.meem` |
+| `E0080` | '…' is private to the module '…' (defined there with 'private') | 2 | `modules.py (qualified)` | `tests/programs/multi/11b_private_error.meem` |
 | `E0081` | '…' on a list whose items are '…' is not supported | 2 | `collection_builtins.py (_check_container_search)` | `tests/programs/errors/functions_main_errors.meem` |
 | `E0082` | '…' is not a module imported in this file | 2 | `semantic_analyzer.py (visit_CallExprNode)` | `tests/programs/errors/semantic_call_expression.meem` |
-| `E0083` | '…' is a variable private to the module '…' | 2 | `modules.py (qualified)` | — |
+| `E0083` | '…' is a variable private to the module '…' | 2 | `modules.py (qualified)` | `tests/programs/multi/11b_private_error.meem` |
 | `E0084` | '…' is a global variable and cannot be changed inside the function '…' without declaring that | 2 | `semantic_analyzer.py (global_write_error)` | `tests/programs/errors/semantic_batch_a.meem` |
 | `E0085` | '…' is a variable of type '…': it does not hold the error | 2 | `semantic_analyzer.py (visit_CatchNode)` | — |
 | `E0086` | '…' is a variable, not a function | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
@@ -1078,7 +1078,7 @@ x = print("ا")
 | `E0092` | '…(...)' takes the member's number only | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
 | `E0093` | '…(...)' takes a number (the member's number from 0), not '…' | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | `tests/programs/errors/enum_errors.meem` |
 | `E0094` | '….…' is a constant, not a function | 2 | `modules.py (qualified)` | — |
-| `E0095` | '….…' is a function or a struct, not a constant | 2 | `modules.py (qualified)` | — |
+| `E0095` | '….…' is a function or a struct, not a constant | 2 | `modules.py (qualified)` | `tests/programs/multi/18b_errors_name_qualified.meem` |
 | `E0096` | the parameter name '…' is repeated in the function '…' | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | `tests/programs/errors/semantic_extern.meem` |
 | `E0097` | the name '…' is already used for a struct | 2 | `semantic_analyzer.py (visit_FuncDefNode)` | — |
 | `E0098` | the name '…' is used for two modules imported in this file | 2 | `modules.py (load_module)` | `tests/programs/multi/18_errors_import.meem` |
@@ -1138,7 +1138,7 @@ x = print("ا")
 | `E0153` | the type '…' is not fully specified or does not fit here | 2 | `semantic_analyzer.py (type_argument)` | — |
 | `E0154` | the type '…' in a function passed to C is not supported | 2 | `semantic_analyzer.py (c_type)` | `tests/programs/errors/pointer_func_errors.meem` |
 | `E0155` | the type '…' in … of the extern function '…': … | 2 | `semantic_analyzer.py (c_type)` | `tests/programs/errors/no_message_chained.meem` |
-| `E0156` | the type '…' does not take item types in brackets | 2 | `semantic_analyzer.py (resolve_container_type)` | `tests/programs/errors/semantic_types.meem` |
+| `E0156` | the type '…' does not take item types in brackets | 2 | `semantic_analyzer.py (resolve_container_type)` | `tests/programs/errors/semantic_did_you_mean.meem` |
 | `E0157` | the type '…' does not support indexing | 2 | `semantic_analyzer.py (_index_container_error)` | `tests/programs/errors/semantic_strings_and_copy.meem` |
 | `E0158` | the type '…' has no fields | 2 | `semantic_analyzer.py (_struct_field)` | `tests/programs/errors/semantic_did_you_mean.meem` |
 | `E0159` | the type '…' is only a function's return type | 2 | `semantic_analyzer.py (resolve_declared)` | `tests/programs/errors/errors_misuse_use.meem` |
@@ -1148,7 +1148,7 @@ x = print("ا")
 | `E0164` | the struct '…' is defined in more than one imported file: … | 2 | `modules.py (type_name)` | `tests/programs/multi/12b_structs_error.meem` |
 | `E0165` | the struct '…' is already defined (line …) | 2 | `semantic_analyzer.py (visit_StructDefNode)` | `tests/programs/errors/semantic_structs_nominal.meem` |
 | `E0166` | the struct '…' holds itself by value in the field '…' (its size would be infinite) | 2 | `semantic_analyzer.py (check_field_references)` | `tests/programs/errors/semantic_structs_nominal.meem` |
-| `E0167` | the module '…' does not exist | 2 | `modules.py (locate)` | `tests/programs/multi/10_diamond.meem` |
+| `E0167` | the module '…' does not exist | 2 | `modules.py (locate)` | `tests/programs/multi/18_errors_import.meem` |
 | `E0168` | the module '…' does not hold '…' | 2 | `modules.py (qualified)` | `tests/programs/errors/semantic_math.meem` |
 | `E0169` | the module '…' holds no struct named '…' | 2 | `modules.py (type_expr)` | `tests/programs/multi/12b_structs_error.meem` |
 | `E0170` | the module '…' is refused by the --no-system option | 2 | `semantic_analyzer.py (check_system_imports)` | — |
@@ -1160,7 +1160,7 @@ x = print("ا")
 | `E0176` | argument number … to '…' must be of type '…' but '…' was passed | 2 | `semantic_analyzer.py (analyze_indirect_call)` | `tests/programs/errors/pointer_func_errors.meem` |
 | `E0177` | argument number … to '…' must be a str but the type '…' was found | 2 | `collection_builtins.py (_require_text)` | `tests/programs/errors/functions_main_errors.meem` |
 | `E0178` | argument number … to '…' must be … but the type '…' was found | 2 | `builtin_funcs.py (_require)` | `tests/programs/errors/semantic_strings_and_copy.meem` |
-| `E0179` | the argument for the parameter '…' in the function '…' must be of type '…' but '…' was passed | 2 | `semantic_analyzer.py (analyze_call)` | `tests/programs/debug_memory/allocators.meem` |
+| `E0179` | the argument for the parameter '…' in the function '…' must be of type '…' but '…' was passed | 2 | `semantic_analyzer.py (analyze_call)` | `tests/programs/errors/semantic_functions_and_structs.meem` |
 | `E0180` | the argument for the parameter '…' in the extern function '…' must be of type '…' (…) but '…' was passed | 2 | `semantic_analyzer.py (analyze_extern_call)` | `tests/programs/errors/semantic_extern.meem` |
 | `E0181` | the argument here is a written type (i64, byte, a struct's name, pointer[...], slice[...]), not a value | 2 | `semantic_analyzer.py (written)` | — |
 | `E0182` | an 'extern' declaration is only at the top level of the file, not inside a function | 2 | `semantic_analyzer.py (visit_ExternFuncNode)` | `tests/programs/errors/semantic_extern.meem` |
@@ -1232,15 +1232,15 @@ x = print("ا")
 | `E0250` | the pointee's type is not fully specified: '…' | 2 | `semantic_analyzer.py (resolve_container_type)` | `tests/programs/errors/semantic_pointers.meem` |
 | `E0251` | the map's key type '…' does not match the expected '…' | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | — |
 | `E0252` | the type of … '…' does not match the declared type '…' | 2 | `semantic_analyzer.py (apply_declared)` | `tests/programs/errors/ints_sized_errors.meem` |
-| `E0253` | this file is a program, not a library: it has an executable statement at the top level | 2 | `modules.py (check_library_statements)` | — |
+| `E0253` | this file is a program, not a library: it has an executable statement at the top level | 2 | `modules.py (check_library_statements)` | `tests/programs/multi/6_library_bad.meem` |
 | `E0254` | the last allocator argument to '…' is left out | 2 | `semantic_analyzer.py (analyze_call)` | — |
 | `E0255` | … cannot be of type '…': it holds a managed value (a str, a list or a map) | 2 | `semantic_analyzer.py (require_raw_element)` | — |
-| `E0256` | … is an allocator (of type 'allocator'), not '…' | 2 | `allocators.py (require_allocator)` | `tests/programs/debug_memory/allocators.meem` |
+| `E0256` | … is an allocator (of type 'allocator'), not '…' | 2 | `allocators.py (require_allocator)` | `tests/programs/errors/allocator_errors_compile.meem` |
 | `E0257` | … must be a boolean value (true/false) but it is of type '…' | 2 | `semantic_analyzer.py (check_condition)` | `tests/programs/errors/semantic_multi.meem` |
 | `E0258` | …: the unit is in no_default mode (nothing allocates from the default allocator) | 2 | `semantic_analyzer.py (no_default_error)` | `tests/programs/errors/no_default_errors.meem` |
 | `E0388` | the 'match' on the enum '…' does not name: … | 2 | `semantic_analyzer.py (visit_SwitchNode)` | `tests/programs/errors/enum_errors.meem` |
 | `E0389` | the reference-counting machinery was used (…) and MEEM_FORBID_RC forbids it | 2 | `codegen.py (forbid_rc)` | — |
-| `E0390` | a circular import: … | 2 | `modules.py (resolve_import)` | — |
+| `E0390` | a circular import: … | 2 | `modules.py (resolve_import)` | `tests/programs/multi/7_circular.meem` |
 | `E0391` | the field '…' in the struct '…' has no type | 2 | `semantic_analyzer.py (untyped_field_error)` | `tests/programs/errors/forms_removed.meem` |
 | `E0392` | the old form for defining an array was removed | 2 | `semantic_analyzer.py (visit_IndexAssignNode)` | `tests/programs/errors/forms_removed.meem` |
 | `E0393` | an internal compiler error during the check (…): … | 2 | `main.py (check_source)` | — |
@@ -1502,4 +1502,4 @@ x = print("ا")
 | `E0494` | fs: the file was used after it was closed | 3 | `stdlib/fs.meem` | `tests/programs/errors/file_after_closing_it.meem` |
 | `E0534` | a key of type '…' is not in the map | 3 | `codegen.py (emit_missing_key_error)` | — |
 
-الرسائل: 527، ولها مثال من البرامج المرجعية: 278.
+الرسائل: 527، ولها مثال من البرامج المرجعية: 281.

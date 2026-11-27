@@ -1312,7 +1312,7 @@
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[semantic error E0167] line 1:1 - the module 'module_no_wjwd_lha' does not exist\n   1 | import module_no_wjwd_lha\n     | ^~~~~~\n  note: it was looked for in: the standard library, module_no_wjwd_lha.meem, libraries/module_no_wjwd_lha.meem\n  hint: check the file's name and that it sits beside this file.\n",
+   "stderr": "\n[semantic error E0167] line 1:1 - the module 'no_such_module' does not exist\n   1 | import no_such_module\n     | ^~~~~~\n  note: it was looked for in: the standard library, no_such_module.meem, libraries/no_such_module.meem\n  hint: check the file's name and that it sits beside this file.\n",
    "exit": 2,
    "version": "0.18.0"
   },
@@ -1530,9 +1530,9 @@
     "func"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[semantic error E0263] line 5:1 - the name 'print' is reserved for a builtin\n   5 | func print(n result) void:\n     | ^\n  hint: the call print(...) will always use the builtin; pick another name.\n",
-   "exit": 2,
+   "stdout": "نجح:42\nفشل:404\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.18.0"
   },
   {
@@ -1582,9 +1582,9 @@
     "func"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[semantic error E0138] line 7:25 - the variable 'i64' is not defined in this scope\n   7 |     return try parse(n, i64)\n     |                         ^~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n",
-   "exit": 2,
+   "stdout": "-1\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.18.0"
   },
   {

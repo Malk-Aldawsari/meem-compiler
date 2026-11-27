@@ -203,6 +203,9 @@ transliterated name where the table did not know the word.
 | the `--fix` output file | `name_fixed.meem` | it was `الاسم_مصحح.م`. |
 | `tzamn` | kept | the one Arabic word, reserved for concurrency after 1.0 and not implemented yet, exactly as `تزامن` was in 0.17. |
 | the identifier table in `scripts/ar2en.py` | 755 words | the names a program gives its own variables are not in the specification. The tool gives the common ones a real English word (`اسم` → `name`, `س` → `x`) and transliterates the rest, so a converted program reads like English instead of like `asm`.
+| Arabic-Indic digits in a number | still read | `٤٢` and `۷` are numerals, not names: rule 4 is about identifiers, so the lexer keeps reading both blocks (U+0660 and U+06F0) and `all_language.meem` still covers it. `scripts/ar2en.py` writes them in ASCII in a converted program. |
+| a struct or enum a *program* defines | keeps the case of its Arabic original (`point`, `rect`, `stage`) | rule 6 fixes the names of the language and its standard library (`DateTime`, `Reader`, `Stack`, `NotFound` — all PascalCase). A program's own type is the program's own name, like its variables, and renaming 409 test programs' structs would say nothing about the language. |
+| a name that collided only after the Arabic article was dropped | renamed by hand | Arabic told `افتراضي` (a variable) from `الافتراضي` (the allocator constant), and `حلّل` from `حلل`; English does not. Where the two met in one file the local name changed (`from_default`, `parse_number`, `show`, `secrets`, `generic`, `linked_list`), never the language's name. |
 
 ## What stayed Arabic, and why
 
@@ -210,3 +213,5 @@ transliterated name where the table did not know the word.
 - **Comments** in programs and tests, and **the prose of the book and the documentation** — prose, not syntax. The book explains the English syntax in Arabic.
 - **The Python comments and docstrings inside the compiler** — developer documentation for whoever reads the compiler, not a surface the language user ever sees. (A question for the owner: should these be translated too? It is a large, purely internal change.)
 - **`scripts/migrate-numerics.py`** — the 0.12.0 migration tool reads Arabic sources by design, so its Arabic names are the input format.
+- **The fence tags of the documentation's code blocks** — ```ميم, ```الناتج, ```خطأ and ```ميم-مقترح: they are part of the Arabic prose of the book, read by `tests/test_docs.py`, and no program ever sees them.
+- **The names discussed inside the design records** (`docs/design-*.md`, `docs/release-0.1x.md`, the experiment logs) — those documents record decisions taken when the syntax was Arabic, and a candidate name they weigh (`هذا`, `قالب`, `طابق`, `اين`) is the Arabic word that was weighed. Translating it would rewrite what happened. Where such a document names something the language has **today**, it uses today's English name.
