@@ -279,8 +279,12 @@ def describe_language():
         "version": LANGUAGE_INFO_VERSION,
         "contract": TOOLS_CONTRACT_VERSION,
         "features": list(FEATURES),
-        "file_extension": ".meem",
-        "comment": "#",
+        "file_extension": ".me",
+        # «comment» يبقى نصاً واحداً (علامة تعليق السطر) فلا يكسر قارئاً قديماً، و«block_comment» حقل
+        # جديد لتعليق الأسطر المتعددة: إضافة اسم ليست كسراً للعقد (docs/tools-contract.md)
+        "comment": lexer.LINE_COMMENT,
+        "block_comment": {"open": lexer.BLOCK_COMMENT_OPEN, "close": lexer.BLOCK_COMMENT_CLOSE,
+                          "nested": True, "shebang": lexer.SHEBANG},
         "indent": {"unit": 4, "tab_width": lexer.TAB_WIDTH},
         "string": {"quote": '"', "char_quote": "'", "escapes": sorted(lexer._ESCAPES),
                    "numeric_escapes": dict(lexer.NUMERIC_ESCAPES)},

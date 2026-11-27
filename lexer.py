@@ -19,6 +19,8 @@ _ESCAPES = {
 
 # رموز غير مدعومة في اللغة، مع تلميح مناسب لكل منها
 UNSUPPORTED_CHARS = {
+    "#": "a comment is written with // for one line, or /* ... */ for several (the '#' comment was "
+         "removed in 0.18.1; '#!' is still read on the first line of the file).",
     ";": "no semicolon ';' is needed — write each statement on its own line.",
     "؛": "the Arabic semicolon '؛' is not supported — write each statement on its own line.",
     "،": "use the ASCII comma ',' to separate items.",
@@ -51,6 +53,100 @@ IDENT_STOP = (
 # صيغ رقمية (منذ 0.8.0): \xHH رقمان ست عشريان و \uHHHH أربعة، ونقطة الترميز هي القيمة (U+00HH أو U+HHHH)
 NUMERIC_ESCAPES = {'x': 2, 'u': 4}
 _HEX = "0123456789abcdefABCDEF"
+
+
+# التعليقات (0.18.1): «//» حتى آخر السطر، و«/* */» عبر الأسطر ومتداخلة، و«#!» في أول سطر الملف وحده
+LINE_COMMENT = "//"
+BLOCK_COMMENT_OPEN = "/*"
+BLOCK_COMMENT_CLOSE = "*/"
+SHEBANG = "#!"
+
+
+class CommentError(ValueError):
+    """تعليق «/*» بلا إغلاق: line وcolumn موضع فتحه."""
+    def __init__(self, message, hint, line, column, length):
+        super().__init__(message)
+        self.hint, self.line, self.column, self.length = hint, line, column, length
+
+
+def strip_comments(code):
+    """
+    يُبيّض التعليقات ويُبقي كل حرف آخر في موضعه نفسه (السطر والعمود)، فتشير الرسائل إلى الموضع الصحيح.
+    النصوص وحرفيات الأحرف لا تُمسّ: «//» و«/*» داخل التنصيص نصٌّ لا تعليق. و«/*» المتداخلة تُعدّ،
+    فلا يُغلق التعليق إلا بعدد «*/» يساوي عدد «/*». و«/*» بلا إغلاق خطأ لفظي يشير إلى موضع فتحه.
+    """
+    out = []
+    i, n = 0, len(code)
+    line, column = 1, 1
+    opens = []                          # مواضع «/*» المفتوحة: (سطر، عمود)
+
+    if code.startswith(SHEBANG):        # سطر التنفيذ للنظام: ليس شيفرة، ويُقبل في أول سطر الملف وحده
+        while i < n and code[i] != "\n":
+            out.append(" ")
+            i += 1
+            column += 1
+
+    while i < n:
+        ch = code[i]
+        if ch == "\n":
+            out.append(ch)
+            i += 1
+            line, column = line + 1, 1
+            continue
+        if opens:                       # داخل تعليق كتلة: كل شيء فراغ، ويُعدّ الفتح والإغلاق
+            if code.startswith(BLOCK_COMMENT_OPEN, i):
+                opens.append((line, column))
+            elif code.startswith(BLOCK_COMMENT_CLOSE, i):
+                opens.pop()
+            else:
+                out.append(" ")
+                i += 1
+                column += 1
+                continue
+            out.append("  ")
+            i += 2
+            column += 2
+            continue
+        if ch in ('"', "'"):            # نص أو حرف: يُنقل كما هو حتى علامته المقابلة أو آخر السطر
+            out.append(ch)
+            i += 1
+            column += 1
+            while i < n and code[i] not in (ch, "\n"):
+                step = 2 if (code[i] == "\\" and i + 1 < n and code[i + 1] != "\n") else 1
+                out.append(code[i:i + step])
+                i += step
+                column += step
+            if i < n and code[i] == ch:
+                out.append(ch)
+                i += 1
+                column += 1
+            continue
+        if code.startswith(LINE_COMMENT, i):
+            while i < n and code[i] != "\n":
+                out.append(" ")
+                i += 1
+                column += 1
+            continue
+        if code.startswith(BLOCK_COMMENT_OPEN, i):
+            opens.append((line, column))
+            out.append("  ")
+            i += 2
+            column += 2
+            continue
+        out.append(ch)
+        i += 1
+        column += 1
+
+    if opens:
+        first_line, first_column = opens[0]
+        deep = f" {len(opens)} comments are open here, so it needs {len(opens)} of them." if len(opens) > 1 else ""
+        raise CommentError(
+            "an unclosed '/*' comment",
+            "every /* needs a */ after it, and a /* inside a comment opens a nested comment that needs "
+            "its own */ as well." + deep,
+            first_line, first_column, 2,
+        )
+    return "".join(out)
 
 
 class EscapeError(ValueError):
@@ -99,6 +195,11 @@ OPENING = {v: k for k, v in CLOSING.items()}
 
 def tokenize(code):
     code = code.lstrip("﻿")
+    try:
+        code = strip_comments(code)
+    except CommentError as e:
+        raise CompilerError(str(e), e.line, e.column, code, kind=PHASE_LEXICAL,
+                            hint=e.hint, length=e.length) from None
     tokens = []
     lines = code.splitlines()
     indent_stack = [0]
@@ -135,7 +236,7 @@ def tokenize(code):
 
     for line_num, line in enumerate(lines, 1):
         stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
+        if not stripped:                # سطر فارغ، أو سطر صار فراغاً لأنه تعليق: لا رموز ولا مسافة بادئة
             continue
 
         indent = 0
@@ -192,9 +293,6 @@ def tokenize(code):
             if ch in (' ', '\t'):
                 i += 1
                 continue
-
-            if ch == '#':
-                break
 
             col_num = i + 1
 

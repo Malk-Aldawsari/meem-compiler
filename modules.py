@@ -33,7 +33,8 @@ from .diagnostics import (
 from .lang_types import ARABIC_TYPES, STRUCT_DISPLAY, TYPE_ALIASES, REMOVED_TYPE_NAMES
 from .parser import parse_code
 
-EXTENSION = ".meem"
+EXTENSION = ".me"               # 0.18.1: كان ".meem"، و".م" حتى 0.17 (".m" مأخوذ لـObjective-C وMATLAB)
+OLD_EXTENSIONS = (".meem", ".م")   # امتدادات الإصدارات السابقة: رسالتها تذكر الامتداد الجديد
 PROJECT_LIB_DIR = "libraries"
 PATH_ENV = "MEEM_PATH"
 STDLIB_ENV = "MEEM_STDLIB"          # للاختبارات: مجلد يحل محل المكتبة القياسية المرفقة
@@ -768,9 +769,13 @@ def load_program(main_path, main_code, overlays=None, check_extension=False):
     if check_extension and not main_path.endswith(EXTENSION):
         name = os.path.basename(main_path)
         stem = os.path.splitext(name)[0]
+        old = next((ext for ext in OLD_EXTENSIONS if name.endswith(ext)), None)
+        hint = f"rename the file to {stem or name}{EXTENSION}"
+        if old:
+            hint += f" ('{old}' was the extension before 0.18.1; the tool scripts/ar2en.py renames it for you)"
         raise CompilationFailed([CompilerError(
-            f"'{name}' does not end in .meem: the main file must be a Meem source file", 1, 1, main_code,
-            kind=PHASE_SEMANTIC, hint=f"rename the file to {stem or name}{EXTENSION}", length=1,
+            f"'{name}' does not end in .me: the main file must be a Meem source file", 1, 1, main_code,
+            kind=PHASE_SEMANTIC, hint=hint, length=1,
             file=name, path=main_path,
         )], [])
     return Loader(main_path, main_code, overlays).load()

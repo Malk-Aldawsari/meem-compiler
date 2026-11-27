@@ -57,11 +57,11 @@ PROGRAM = "meem"
 HELP = """meem — the Meem language compiler
 
 Usage:
-  meem file.meem [options]            compile the file and run it
-  meem file.meem [options] -- args    what follows "--" are the program's own arguments (os.args)
-  meem --check file.meem [options]    check the file without running it
-  meem build file.meem [-o out]       build a standalone executable that runs without Meem or Python
-  meem --fix file.meem                write a copy in the new forms (file_fixed.meem) beside the original
+  meem file.me [options]            compile the file and run it
+  meem file.me [options] -- args    what follows "--" are the program's own arguments (os.args)
+  meem --check file.me [options]    check the file without running it
+  meem build file.me [-o out]       build a standalone executable that runs without Meem or Python
+  meem --fix file.me                write a copy in the new forms (file_fixed.me) beside the original
   meem --version [--json]             the version number
   meem --self-test                    a quick self-check of the installation: one line on success,
                                       or exit code 1 with a message naming the cause
@@ -108,7 +108,7 @@ For tools (all of them accept --json):
   meem --list-keywords           the language's keywords, types, constants, builtins and operators
   meem --list-types              the types, their forms, and the types allowed in extern signatures
   meem --list-options            every command-line option: what it takes and when it was added
-  meem --list-modules [file.meem]  the modules "import" can find from the file's directory (or the
+  meem --list-modules [file.me]  the modules "import" can find from the file's directory (or the
                                  current one)
   meem --list-module name|path   a module's public functions, structs and constants with their
                                  signatures and doc comments
@@ -123,7 +123,7 @@ the standard library, the file's directory, libraries/ beside the main file, the
 MEEM_PATH environment variable. The details are in docs/cli.md, and the tools' output contract in
 docs/tools-contract.md."""
 
-USAGE = "error: please name the source file. For example:  meem main.meem\nFor help:  meem --help"
+USAGE = "error: please name the source file. For example:  meem main.me\nFor help:  meem --help"
 
 # ===================================================================
 #  خيارات سطر الأوامر: مصدرها الواحد. المحلل (parse_args) يقرؤها، و meem --list-options [--json] يعرضها للأدوات.
@@ -137,7 +137,7 @@ OPTION_LIST_VERSION = 1
 OPTIONS = (
     {"name": "--check", "value": None, "scope": "tool", "since": None, "description": "check the file without running it"},
     {"name": "--fix", "value": None, "scope": "tool", "since": None,
-     "description": "write a copy in the new forms (file_fixed.meem) beside the original"},
+     "description": "write a copy in the new forms (file_fixed.me) beside the original"},
     {"name": "--json", "value": None, "scope": "any", "since": None, "description": "structured JSON output for the command it accompanies"},
     {"name": "--stdin", "value": None, "scope": "check", "since": None,
      "description": "read the code from standard input; the named file only sets the name and the import directory"},
@@ -417,7 +417,7 @@ def self_test():
     try:
         with tempfile.TemporaryDirectory(prefix="meem-self-test-") as folder:
             for index, (title, source, options, verify) in enumerate(steps):
-                path = os.path.join(folder, f"check{index + 1}.meem")
+                path = os.path.join(folder, f"check{index + 1}.me")
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(source)
                 try:
@@ -472,7 +472,7 @@ def as_errors(warnings, option="--strict"):
 
 
 def fix_file(source_file, code_text):
-    """--fix: يكتب نسخة بالصيغ الجديدة في ملف مجاور (اسم_fixed.meem) ولا يمسّ الأصل."""
+    """--fix: يكتب نسخة بالصيغ الجديدة في ملف مجاور (اسم_fixed.me) ولا يمسّ الأصل."""
     from .fixer import fix_source, remaining_warnings
     try:
         fixed, applied, skipped = fix_source(code_text, source_file)
@@ -682,7 +682,7 @@ def run():
         if building:
             positional = positional[1:]
             if not positional:
-                raise UsageError("build needs the source file. For example: meem build myprogram.meem -o myprogram")
+                raise UsageError("build needs the source file. For example: meem build myprogram.me -o myprogram")
         elif any(option in values for option in ("-o", "--target", "--link-arg")) or \
                 args & {"--static", "--dynamic", "--emit-obj", "-O", "-O0", "--cpu=native"}:
             raise UsageError("the build options (-o, -O0, --cpu=native, --static, --dynamic, --emit-obj, --target, "

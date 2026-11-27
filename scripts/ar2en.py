@@ -2,11 +2,11 @@
 # my_compiler/scripts/ar2en.py
 """
 Translate Meem source from the Arabic syntax (0.17 and earlier, `.م`) to the English syntax
-(0.18.0, `.meem`), following `.specs/english-syntax.md`.
+(0.18.1: `.me`, and `//` or `/* */` comments), following `.specs/english-syntax.md`.
 
-    scripts/ar2en.py FILE.م [-o OUT.meem]      one file (prints to stdout with no -o)
-    scripts/ar2en.py DIR [-o OUTDIR]           every .م (and .meem) under DIR, keeping the tree
-    scripts/ar2en.py DIR --in-place            rewrite in place, renaming .م to .meem
+    scripts/ar2en.py FILE.م [-o OUT.me]        one file (prints to stdout with no -o)
+    scripts/ar2en.py DIR [-o OUTDIR]           every .م/.meem/.me under DIR, keeping the tree
+    scripts/ar2en.py DIR --in-place            rewrite in place, renaming .م and .meem to .me
     scripts/ar2en.py FILE --check              report what could not be translated, change nothing
 
 What it does, in this order, token by token (never inside a string or a comment's text):
@@ -16,7 +16,7 @@ What it does, in this order, token by token (never inside a string or a comment'
   * identifiers the program itself defines (variables, functions, fields) are **transliterated**
     to ASCII when they are Arabic, because identifiers are ASCII-only in 0.18 (rule 4).
 
-Strings (and the text of `#` comments) keep their UTF-8 bytes untouched (rule 4). A line that
+Strings (and the text of comments) keep their UTF-8 bytes untouched (rule 4). A line that
 cannot be translated with confidence is left as it is and listed by `--check`.
 """
 import argparse
@@ -336,20 +336,34 @@ def transliterate(name):
 # ------------------------------------------------------------------ the pass
 STRING = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'')
 COMMENT = re.compile(r"#.*$")
+# 0.18.1: التعليق «//» لسطر و«/* */» لعدة أسطر، و«#» حُذف. فكل «#» في أول تعليق السطر يصير «//»،
+# إلا «#!» في أول سطر الملف (سطر تنفيذ للنظام، يبقى كما هو)
+NEW_LINE_COMMENT = "//"
 COMPOUND = [(k, v) for k, v in KEYWORDS.items() if " " in k]
+
+
+def comment_start(line):
+    """
+    بداية تعليق السطر خارج النصوص، أو None. «#» (حتى 0.18.0) و«//» (منذ 0.18.1) كلاهما تعليق في
+    المصدر الذي نحوّله، ولا يُعدّ ما بين علامتي تنصيص.
+    """
+    masked = STRING.sub(lambda m: " " * len(m.group(0)), line)
+    places = [masked.find("#"), masked.find(NEW_LINE_COMMENT)]
+    places = [x for x in places if x >= 0]
+    return min(places) if places else None
 
 
 def split_code(line):
     """[(is_code, text)] for one line: strings and the comment are not code."""
     parts, at = [], 0
-    comment = COMMENT.search(line)
-    end = comment.start() if comment else len(line)
+    comment = comment_start(line)
+    end = comment if comment is not None else len(line)
     for m in STRING.finditer(line, 0, end):
         parts.append((True, line[at:m.start()]))
         parts.append((False, m.group(0)))
         at = m.end()
     parts.append((True, line[at:end]))
-    if comment:
+    if comment is not None:
         parts.append((False, line[end:]))
     return parts
 
@@ -404,18 +418,42 @@ def translate_code(text, unknown, mapping):
     return text
 
 
+def comment_marker(part, first_line):
+    """علامة التعليق في 0.18.1: «#» تصير «//»، و«#!» في أول سطر الملف تبقى كما هي."""
+    if not part.startswith("#") or (first_line and part.startswith("#!")):
+        return part
+    return NEW_LINE_COMMENT + part[1:]
+
+
 def translate(source):
     """(translated text, identifiers transliterated, lines that kept Arabic in code)."""
     mapping = identifier_map(source)
     unknown, out = [], []
-    for line in source.split("\n"):
-        out.append("".join(part if not code else translate_code(part, unknown, mapping)
-                           for code, part in split_code(line)))
+    for index, line in enumerate(source.split("\n")):
+        pieces = []
+        for code, part in split_code(line):
+            if code:
+                pieces.append(translate_code(part, unknown, mapping))
+            else:
+                pieces.append(comment_marker(part, index == 0) if part.startswith("#") else part)
+        out.append("".join(pieces))
     return "\n".join(out), sorted(mapping), unknown
 
 
+SOURCE_EXTENSIONS = (".م", ".meem", ".me")   # ‎.م حتى 0.17، و.meem في 0.18.0، و.me منذ 0.18.1
+EXTENSION = ".me"
+
+
+def new_name(path):
+    """اسم الملف بامتداد 0.18.1: «.م» و«.meem» تصيران «.me»، و«.me» تبقى."""
+    for old in (".م", ".meem"):
+        if path.endswith(old):
+            return path[:-len(old)] + EXTENSION
+    return path
+
+
 def target_path(path, out_dir, root=None, in_place=False):
-    base = path[:-2] + ".meem" if path.endswith(".م") else path
+    base = new_name(path)
     if in_place or out_dir is None:
         return base
     if root is None:
@@ -452,12 +490,13 @@ def convert_file(path, destination, check=False, quiet=False):
 
 def main():
     parser = argparse.ArgumentParser(description="Translate Meem source from Arabic to English syntax.")
-    parser.add_argument("source", help="a .م file, or a directory to walk")
+    parser.add_argument("source", help="a .م/.meem/.me file, or a directory to walk")
     parser.add_argument("-o", "--out", help="output file, or output directory for a directory source")
-    parser.add_argument("--in-place", action="store_true", help="rewrite next to the source as .meem")
+    parser.add_argument("--in-place", action="store_true", help="rewrite next to the source as .me")
     parser.add_argument("--check", action="store_true", help="report only; change nothing")
     parser.add_argument("--quiet", action="store_true")
-    parser.add_argument("--keep-old", action="store_true", help="with --in-place: keep the .م file")
+    parser.add_argument("--keep-old", action="store_true",
+                        help="with --in-place: keep the file under its old name (.م or .meem)")
     args = parser.parse_args()
 
     files, root = [], None
@@ -467,7 +506,7 @@ def main():
             dirs.sort()
             # ‎.م وكذلك .meem: ملف أُعيدت تسميته قبل ترجمة محتواه يبقى عربياً داخله
             files += [os.path.join(base, n) for n in sorted(names)
-                      if n.endswith(".م") or n.endswith(".meem")]
+                      if n.endswith(SOURCE_EXTENSIONS)]
     else:
         files = [args.source]
 
@@ -479,8 +518,8 @@ def main():
         for name in names:
             all_names[name] = transliterate(name)
         bad += len(unknown)
-        if args.in_place and not args.keep_old and not args.check and path.endswith(".م") \
-                and destination != path:
+        if args.in_place and not args.keep_old and not args.check \
+                and path.endswith((".م", ".meem")) and destination != path:
             os.remove(path)
     if not args.quiet and len(files) > 1:
         print(f"\n{len(files)} file(s), {len(all_names)} identifier(s) transliterated, "

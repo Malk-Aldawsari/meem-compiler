@@ -438,7 +438,7 @@ MESSAGES = (
     ('E0432', 'lexical', "'...' (a variable number of arguments) is not supported: Meem has no variadic functions, and neither does an \"extern\" declaration"),
     ('E0433', 'syntax', "'…' is a reserved word and cannot be a name"),
     ('E0434', 'lexical', "the bracket '…' was opened on line … and never closed"),
-    ('E0435', 'semantic', "'…' does not end in .meem: the main file must be a Meem source file"),
+    ('E0435', 'semantic', "'…' does not end in .me: the main file must be a Meem source file"),
     ('E0436', 'semantic', "'…' starts with the value nil and no type"),
     ('E0437', 'semantic', "'…' of type '…' is never nil"),
     ('E0438', 'semantic', "the type '…' is not valid: '…' …"),
@@ -550,6 +550,7 @@ MESSAGES = (
     ('E0536', 'semantic', "'…' between two values of the tagged union '…' needs 'impl Equatable'"),
     ('E0537', 'semantic', "'…' between two optional values ('…') is not supported"),
     ('E0538', 'lexical', "the character '…' is not supported in a name"),
+    ('E0539', 'lexical', "an unclosed '/*' comment"),
 )
 
 # رسائل حُذفت من المجمّع: معرّفاتها محجوزة لا تُعاد
