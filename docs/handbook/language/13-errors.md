@@ -99,12 +99,12 @@ SettingsUnavailable | 2
 errors:
     BadNumbers
 
-func parse(n str) !{BadNumbers, InvalidFormat, OutOfRange} i64:
+func parse_number(n str) !{BadNumbers, InvalidFormat, OutOfRange} i64:
     if n == "":
         return error.BadNumbers
     return try parse(n, i64)
 
-k = parse("س") iferr e:
+k = parse_number("س") iferr e:
     match e:
         case error.BadNumbers:
             0
@@ -113,15 +113,8 @@ k = parse("س") iferr e:
 print(k)
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[semantic error E0138] line 7:25 - the variable 'i64' is not defined in this scope
-   7 |     return try parse(n, i64)
-     |                         ^~~
-  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.
+```الناتج
+-1
 ```
 
 **خطأ لم يُعالَج** (منذ 0.11.0). رسالة `E0353` بالخطأ كله، ثم «نشأ في» بموضع أول `return` أرجعه (في كل الأوضاع)، ثم «ثم» لكل

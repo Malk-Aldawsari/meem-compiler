@@ -1,2 +1,2 @@
-import "ادوات/شكل"
-import "مواد/شكل"
+import "tools/shape"
+import "items/shape"

@@ -1,8 +1,6 @@
+1
 --- stderr ---
-
-[semantic error E0167] line 2:1 - the module 'ptrs_whda' does not exist
-   2 | import ptrs_whda
-     | ^~~~~~
-  note: it was looked for in: the standard library, ptrs_whda.meem, libraries/ptrs_whda.meem
-  hint: check the file's name and that it sits beside this file.
---- exit: 2 ---
+[memory] slots not freed: 2 of 3 (24 bytes)
+  22_memory_leak.meem, line 5: pointer[i64] × 1
+  pointers_module.meem, line 5: pointer[struct node] × 1
+--- exit: 0 ---

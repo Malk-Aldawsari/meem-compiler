@@ -2,10 +2,10 @@
 func mn(m allocator) pointer[i64]:
     return new(1, m)
 
-default = mn(default)
-os = mn(system)
-monotonic = mn(default)
-free(monotonic, default)
-arena = arena(default)
-cell = new(3, arena)
-print(deref(default) + deref(os) + deref(cell))
+from_default = mn(default)
+from_system = mn(system)
+temp = mn(default)
+free(temp, default)
+scratch = arena(default)
+cell = new(3, scratch)
+print(deref(from_default) + deref(from_system) + deref(cell))

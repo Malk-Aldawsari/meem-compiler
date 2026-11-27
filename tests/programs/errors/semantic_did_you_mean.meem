@@ -1,22 +1,23 @@
-# اقتراح «هل تقصد؟» لاسم يطابق اسماً موجوداً بعد تطبيع الهمزات والتاء المربوطة والهاء والتشكيل
-func max(a i64, b i64) i64:
+# اقتراح «هل تقصد؟» لاسم يطابق اسماً موجوداً بعد تطبيع الشرطات السفلية وحالة الأحرف
+func max_of(a i64, b i64) i64:
     return a
-struct list_almham:
-    count_almham i64 = 0
+struct task_list:
+    task_count i64 = 0
 total_grades = 5
-print(akbr(1, 2))
-print(total_aldrjaa)
-m = list_almham2()
-print(mjmwa_aldrjat)
-print(itba)
-atba(1)
-twl("نص")
+print(MaxOf(1, 2))
+print(totalgrades)
+m = TaskList()
+print(Total_Grades)
+print(printed)
+PRINT(1)
+LEN("نص")
 append(total_grades, 1)
 q list[i64] = []
+r LIST[i64] = []
 x i64 = total_grades
-print(max(1, 2).hql)
-h = list_almham()
-print(h.count_almham, h.count_almham2)
+print(max_of(1, 2).field)
+h = task_list()
+print(h.task_count, h.taskcount)
 # لاشيء بلا نوع: التلميح بصيغة الموضع
 struct old:
     target = nil

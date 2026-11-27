@@ -7,8 +7,8 @@ func grow(n str) !str:
     return n + "!"
 func empty_yfshl(n str) !str:
     return error.fail_stage with n
-func start(stages list[stage], in str) !str:
-    n = in
+func start(stages list[stage], input str) !str:
+    n = input
     for m in stages:
         n = m.run(n) iferr e:
             return error.fail_stage from e with m.name

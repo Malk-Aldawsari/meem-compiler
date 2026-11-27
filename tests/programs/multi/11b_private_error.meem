@@ -1,8 +1,8 @@
 import secrets
 print(helper(1))
 print(secrets.helper(1))
-print(limit_sry)
-print(secrets.limit_sry)
+print(secret_limit)
+print(secrets.secret_limit)
 d = inner(1)
 x secrets.inner = secrets.inner(1)
 print(secrets.private_name_)

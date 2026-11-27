@@ -1,8 +1,7 @@
 --- stderr ---
 
-[semantic error E0167] line 2:1 - the module 'nhwy_syy' does not exist
-   2 | import nhwy_syy
-     | ^~~~~~
-  note: it was looked for in: the standard library, nhwy_syy.meem, libraries/nhwy_syy.meem
-  hint: check the file's name and that it sits beside this file.
+[syntax error E0035] syntax_bad.meem:3:16 - expected the type of the parameter 'i64' but found ':'
+   3 | func naqsa( i64:
+     |                ^
+  hint: every parameter is written like this: name type — for example:  func add(a i64, b i64) i64:
 --- exit: 2 ---

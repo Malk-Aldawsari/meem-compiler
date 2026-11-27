@@ -1,8 +1,14 @@
 --- stderr ---
 
-[semantic error E0167] line 2:1 - the module 'qdymh' does not exist
-   2 | import qdymh
-     | ^~~~~~
-  note: it was looked for in: the standard library, qdymh.meem, libraries/qdymh.meem
-  hint: check the file's name and that it sits beside this file.
+[semantic error E0391] old.meem:2:5 - the field 'a' in the struct 'pair' has no type
+   2 |     a = 0
+     |     ^
+  hint: write the field's type, like: a i64 = value (or run --fix and it writes them for you)
+
+[semantic error E0391] old.meem:3:5 - the field 'b' in the struct 'pair' has no type
+   3 |     b = 0
+     |     ^
+  hint: write the field's type, like: b i64 = value (or run --fix and it writes them for you)
+
+could not finish: 2 errors found.
 --- exit: 2 ---

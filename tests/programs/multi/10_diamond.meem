@@ -1,6 +1,6 @@
 # أ و ب يستوردان ج: ج تُحمَّل وتُهيَّأ مرة واحدة، فالعدّاد واحد مشترك
-import masy_a
-import masy_b
-import masy_c
+import diamond_a
+import diamond_b
+import diamond_j
 
-print(mn_a(), " ", mn_b(), " ", sjl(), " ", masy_a.mn_a())
+print(mn_a(), " ", mn_b(), " ", sjl(), " ", diamond_a.mn_a())

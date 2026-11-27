@@ -1,8 +1,4 @@
 --- stderr ---
-
-[semantic error E0167] line 2:1 - the module 'ptrs_whda' does not exist
-   2 | import ptrs_whda
-     | ^~~~~~
-  note: it was looked for in: the standard library, ptrs_whda.meem, libraries/ptrs_whda.meem
-  hint: check the file's name and that it sits beside this file.
---- exit: 2 ---
+[runtime error E0405] 22b_memory_free_double.meem:6:1 - a double free: the slot was made at pointers_module.meem:5 and freed at pointers_module.meem:7
+  free(copy)
+--- exit: 3 ---

@@ -1,8 +1,3 @@
---- stderr ---
-
-[semantic error E0167] line 2:1 - the module 'texts_sryha' does not exist
-   2 | import texts_sryha
-     | ^~~~~~
-  note: it was looked for in: the standard library, texts_sryha.meem, libraries/texts_sryha.meem
-  hint: check the file's name and that it sits beside this file.
---- exit: 2 ---
+مرحبا ميم
+مرحبا عالم
+--- exit: 0 ---

@@ -2,7 +2,7 @@
 import library
 import other as library
 import library2
-import "ادوات/غير_موجود"
-import "ادوات/هندسة" as h
+import "tools/not_found"
+import "tools/geometry" as h
 print(1)
 import other

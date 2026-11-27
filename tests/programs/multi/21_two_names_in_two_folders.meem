@@ -1,6 +1,6 @@
 # وحدتان باسم الملف نفسه في مجلدين: لكلٍّ اسم مؤهَّل بـ «باسم»، وهيكلاهما نوعان مختلفان يُذكران بمسار وحدتهما
-import "ادوات/شكل" as a
-import "مواد\\شكل" as m
+import "tools/shape" as a
+import "items\\shape" as m
 print(a.describe(), " | ", m.describe())
 print(a.make(), " ", m.make())
 n a.point = a.make()

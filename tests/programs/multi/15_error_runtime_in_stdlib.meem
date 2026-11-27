@@ -1,4 +1,4 @@
 # خطأ تشغيل داخل دالة مكتبة: الرسالة تذكر ملف المكتبة وسطرها
-import shared
+import generic
 print(safe(10, 2))
 print(safe(10, 0))

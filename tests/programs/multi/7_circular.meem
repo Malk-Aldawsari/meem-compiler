@@ -1,3 +1,3 @@
 # التجربة 7: استيراد دائري (يجب أن يفشل)
-import dayry_a
+import circular_a
 print(mn_a())

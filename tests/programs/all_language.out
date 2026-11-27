@@ -1,14 +1,41 @@
---- stderr ---
-
-[syntax error E0027] line 81:6 - an unexpected token 'has' after the end of the statement
-  81 | idha has(ages, "سارة"): print(ages["سارة"])
-     |      ^~~
-  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.
-
-[syntax error E0027] line 226:13 - an unexpected token 'root_shyh' after the end of the statement
- 226 |     y = jrb root_shyh(b)
-     |             ^~~~~~~~~
-  hint: write each statement on its own line, and check the commas ',' between items and that the brackets balance.
-
-could not finish: 2 errors found.
---- exit: 2 ---
+بالغ
+25
+ميم
+1
+2
+3
+ع
+ل
+ي
+ادخل عددا: 42 5.0 true
+تفاح + موز عل ولي
+ABCxyz
+اهلا علي
+3 [0, 2, 4, 6] 1 2024 1 10
+0 true true العمر: 25 سنة 49 0.5 103.14
+سطر
+جدولة	"اقتباس" \ نهاية[ا, 
+, '][10, 20, 30][1, 2, 3, 4]{سارة: 25}nil1.75
+مؤشر: 42
+مخصصات: 6
+أهلاً ميم أهلاً علي أهلاً
+خارجي: 9.0 true
+انتهى الدخل: true
+منخفض: 3 4 true color { red: 101, alpha: -1 }
+منخفض: 12 7 16 16 255
+تحويل: 36 0.5 0.25
+التفاف: -128 255 0 44 7
+نصوص: ا1true رح مر
+حاويات: [1, 2] {م: [1]}
+بتات: 8 15 9 -13 16 -4
+هيكل_سي: 8 5
+نص_سي: سي
+رئيسية: [3, 2, 1] 1 true م true true [ا] [1]
+فشل الجذر
+خطأ: negative: س = -1 ← OutOfRange true
+negative [س = -1] OutOfRange 0
+اخطاء: 7 -1
+تعداد: winter 1 summer
+6 217 ي 4 ميم
+سمات: درجة 3 true 4
+--- exit: 0 ---

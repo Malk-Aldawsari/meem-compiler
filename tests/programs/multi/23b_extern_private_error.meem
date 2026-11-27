@@ -1,2 +1,2 @@
-import calc
-print(calc.root_c(4))
+import arithmetic
+print(arithmetic.root_c(4))

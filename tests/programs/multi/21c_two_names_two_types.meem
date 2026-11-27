@@ -1,4 +1,4 @@
-import "ادوات/شكل" as a
-import "مواد/شكل" as m
+import "tools/shape" as a
+import "items/shape" as m
 n a.point = m.make()
 print(describe())

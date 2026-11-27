@@ -1,7 +1,4 @@
---- stderr ---
-
-[syntax error E0433] line 10:32 - 'in' is a reserved word and cannot be a name
-  10 | func start(stages list[stage], in str) !str:
-     |                                ^~
-  hint: name it in_ or a name that says what is in it.
---- exit: 2 ---
+س!!
+fail_stage: ج ← fail_stage: ص!!
+[]
+--- exit: 0 ---

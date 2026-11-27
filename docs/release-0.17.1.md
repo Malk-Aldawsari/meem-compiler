@@ -57,7 +57,7 @@
 |---|---|
 | أ | `test_language.test_builtins_declare_their_type_argument_positions` |
 | ب | `test_language.test_features_name_the_number_exponent` |
-| ج | `errors/generic_param_repeated` و`generic_param_builtin` و`hykl_c_generic` و`kharjy_generic` (ملف `.out` يثبّت موضع السهم) |
+| ج | `errors/generic_param_repeated` و`generic_param_builtin` و`هيكل_سي_معمّم` و`خارجي_معمّم` (ملف `.out` يثبّت موضع السهم) |
 | د | `errors/hykl_c_generic` (ناتجه خطأ واحد لا خطآن) |
 
 ---

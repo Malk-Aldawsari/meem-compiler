@@ -1,5 +1,5 @@
 # وحدة تستدعي وحدة أخرى: خطأ التشغيل يقع على بُعد ملفين من البرنامج
-import shared
+import generic
 
-func half_aamn(a i64, b i64) i64:
-    return shared.safe(a, b) / 2
+func half_safe(a i64, b i64) i64:
+    return generic.safe(a, b) / 2

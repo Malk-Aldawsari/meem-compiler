@@ -1,8 +1,7 @@
 --- stderr ---
 
-[semantic error E0167] line 2:1 - the module 'dayry_a' does not exist
-   2 | import dayry_a
+[semantic error E0390] circular_b.meem:1:1 - a circular import: circular_a ← circular_b ← circular_a
+   1 | import circular_a
      | ^~~~~~
-  note: it was looked for in: the standard library, dayry_a.meem, libraries/dayry_a.meem
-  hint: check the file's name and that it sits beside this file.
+  hint: two modules do not each import the other; move what they share into a third module that both import.
 --- exit: 2 ---

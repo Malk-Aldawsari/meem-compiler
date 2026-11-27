@@ -1,7 +1,16 @@
 --- stderr ---
 
-[semantic error E0168] 14_error_in_stdlib.meem:5:14 - the module 'shared' does not hold 'deep'
-   5 | print(shared.deep([1.5]))
-     |              ^~~~
-  hint: what it holds: greeting_project
+[semantic error E0226] 14_error_in_stdlib.meem:4:7 - cannot add 'str' and 'i64' with '+': the two types differ and there is no automatic conversion
+   4 | print(first_zayd_wahd(["نص"]))
+     |       ^~~~~~~~~~~~~~~
+  note: in generic.meem, line 3: return q[0] + 1
+  hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
+
+[semantic error E0246] 14_error_in_stdlib.meem:5:15 - the returned value's type 'f64' does not match the declared return type 'i64' of the function 'generic.first_zayd_wahd'
+   5 | print(generic.deep([1.5]))
+     |               ^~~~
+  note: in generic.meem, line 3: return q[0] + 1
+  hint: there is no automatic conversion from a fraction to an integer.
+
+could not finish: 2 errors found.
 --- exit: 2 ---

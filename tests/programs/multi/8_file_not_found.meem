@@ -1,2 +1,2 @@
 # التجربة 8: ملف غير موجود (يجب أن يفشل برسالة تذكر المسار)
-import no_wjwd_lh
+import not_found_module

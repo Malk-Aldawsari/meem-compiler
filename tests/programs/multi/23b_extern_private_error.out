@@ -1,8 +1,6 @@
 --- stderr ---
 
-[semantic error E0167] line 1:1 - the module 'calc' does not exist
-   1 | import calc
-     | ^~~~~~
-  note: it was looked for in: the standard library, calc.meem, libraries/calc.meem
-  hint: check the file's name and that it sits beside this file.
+[semantic error E0080] 23b_extern_private_error.meem:2:18 - 'root_c' is private to the module 'arithmetic' (defined there with 'private')
+   2 | print(arithmetic.root_c(4))
+     |                  ^~~~~~
 --- exit: 2 ---

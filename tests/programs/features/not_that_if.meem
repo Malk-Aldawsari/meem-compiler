@@ -20,7 +20,7 @@ elif x == 5:
 print("بعد السلسلة بلا غير ذلك")
 
 if x > 100: print("كبير")
-else idha x > 3: print("متوسط")
+elif x > 3: print("متوسط")
 else: print("صغير")
 
 for z in [1, 2, 3]:

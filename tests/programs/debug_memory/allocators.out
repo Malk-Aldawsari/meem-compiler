@@ -1,18 +1,8 @@
+5
 --- stderr ---
-
-[semantic error E0179] line 7:16 - the argument for the parameter 'm' in the function 'mn' must be of type 'allocator' but 'pointer[i64]' was passed
-   7 | monotonic = mn(default)
-     |                ^
-
-[semantic error E0256] line 9:15 - the arena's parent is an allocator (of type 'allocator'), not 'pointer[i64]'
-   9 | arena = arena(default)
-     |               ^
-  hint: the allocators: system, default, arena(parent), tracker(parent), fixed_buffer(slice).
-
-[semantic error E0256] line 10:15 - the second argument to 'new' is an allocator (of type 'allocator'), not 'unknown'
-  10 | cell = new(3, arena)
-     |               ^
-  hint: the allocators: system, default, arena(parent), tracker(parent), fixed_buffer(slice).
-
-could not finish: 3 errors found.
---- exit: 2 ---
+[memory] note: blocks not freed from default: 2 (536 bytes), returned to the system at exit
+  line 9: 1 block, 528 bytes
+  line 3 (called from line 5): 1 block, 8 bytes
+[memory] alert: blocks not freed from system: 1 (8 bytes)
+  line 3 (called from line 6): 1 block, 8 bytes
+--- exit: 0 ---

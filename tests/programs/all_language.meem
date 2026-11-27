@@ -1,5 +1,5 @@
 # الاستيراد في أول الملف: وحدة بمسار مقتبس، مع اسم مؤهَّل بديل
-import "وحدات/تحية" as tt
+import "modules/greeting" as tt
 import math
 # ملف يحتوي كل كلمة وصيغة في اللغة: يُستعمل لاختبار المجمّع ولاختبار تلوين المحرر.
 # الاختبار tests/test_language.py يفشل إن أضيفت كلمة إلى اللغة ولم تُضف هنا.
@@ -16,7 +16,7 @@ const t = 3.14
 const limit i64 = 100
 escape = "سطر\nجدولة\t\"اقتباس\" \\ نهاية"
 chars = ['ا', '\n', '\'']
-indic = 42 + x
+indic = ٤٢ + ۷
 small = 0.5
 
 # ---- القوائم والمصفوفات والقواميس
@@ -78,7 +78,7 @@ elif age > 18:
     print("بالغ")
 else:
     print("صغير")
-idha has(ages, "سارة"): print(ages["سارة"])
+if has(ages, "سارة"): print(ages["سارة"])
 
 match letter:
     case 'ا' or 'ب':
@@ -216,20 +216,20 @@ print("رئيسية: ", ranked, " ", find("ميم", "يم"), " ", contains(ranke
 # معالجة الأخطاء (بعد 0.7.0): !ن، وأخطاء البرنامج، وجرّب، ووالا، وخاتمه_عند_خطأ
 errors:
     negative
-func root_shyh(x2 i64) !i64:
+func int_root(x2 i64) !i64:
     err_closure print("فشل الجذر")
     if x2 < 0:
         return error.negative from error.OutOfRange with "س = ", x2
     return math.trunc(root_trbyay(f64(x2)))
-func jdhran(a i64, b i64) !i64:
-    x2 = try root_shyh(a)
-    y = jrb root_shyh(b)
+func two_roots(a i64, b i64) !i64:
+    x2 = try int_root(a)
+    y = try int_root(b)
     return x2 + y
-e_result = jdhran(16, -1) iferr e:
+e_result = two_roots(16, -1) iferr e:
     print("خطأ: ", e, " ", e == error.negative)
     print(error_name(e), " [", message(e), "] ", cause(e), " ", errno(e))
     -1
-print("اخطاء: ", jdhran(16, 9) iferr 0, " ", e_result)
+print("اخطاء: ", two_roots(16, 9) iferr 0, " ", e_result)
 # التعداد (بعد 0.7.0)
 enum season:
     summer

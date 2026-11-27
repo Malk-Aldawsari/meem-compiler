@@ -1,5 +1,5 @@
 # وحدة في مجلد فرعي؛ تستورد جارتها بمسار مقتبس نسبي لمجلدها هي
-import "قياس"
+import "measure"
 
 struct rect:
     width i64

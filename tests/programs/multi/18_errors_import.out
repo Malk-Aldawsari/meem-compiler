@@ -11,13 +11,8 @@
   note: it was looked for in: the standard library, library2.meem, libraries/library2.meem
   hint: did you mean 'library'?
 
-[semantic error E0149] 18_errors_import.meem:5:1 - the imported file does not exist: ادوات/غير_موجود.meem
-   5 | import "ادوات/غير_موجود"
-     | ^~~~~~
-  hint: the path between the quotes is relative to this file's directory.
-
-[semantic error E0149] 18_errors_import.meem:6:1 - the imported file does not exist: ادوات/هندسة.meem
-   6 | import "ادوات/هندسة" as h
+[semantic error E0149] 18_errors_import.meem:5:1 - the imported file does not exist: tools/not_found.meem
+   5 | import "tools/not_found"
      | ^~~~~~
   hint: the path between the quotes is relative to this file's directory.
 
@@ -26,5 +21,5 @@
      | ^~~~~~
   hint: write every import statement at the top of the file, before any definition or statement.
 
-could not finish: 5 errors found.
+could not finish: 4 errors found.
 --- exit: 2 ---

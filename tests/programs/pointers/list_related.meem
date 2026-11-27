@@ -2,14 +2,14 @@
 struct node:
     value i64
     next pointer[node] = nil
-struct list:
+struct linked_list:
     head pointer[node] = nil
     count_items i64 = 0
 
-func adf_llras(q pointer[list], value i64) void:
+func adf_llras(q pointer[linked_list], value i64) void:
     q.head = new(node(value, q.head))
     q.count_items += 1
-func adf_lldhyl(q pointer[list], value i64) void:
+func adf_lldhyl(q pointer[linked_list], value i64) void:
     fresh = new(node(value))
     q.count_items += 1
     if q.head == nil:
@@ -19,7 +19,7 @@ func adf_lldhyl(q pointer[list], value i64) void:
     while current.next != nil:
         current = current.next
     current.next = fresh
-func kns(q pointer[list]) str:
+func kns(q pointer[linked_list]) str:
     result = "["
     current = q.head
     while current != nil:
@@ -28,14 +28,14 @@ func kns(q pointer[list]) str:
             result = result + " -> "
         current = current.next
     return result + "]"
-func find(q pointer[list], value i64) pointer[node]:
+func find(q pointer[linked_list], value i64) pointer[node]:
     current = q.head
     while current != nil:
         if current.value == value:
             return current
         current = current.next
     return nil
-func ahdhf_value(q pointer[list], value i64) bool:
+func ahdhf_value(q pointer[linked_list], value i64) bool:
     if q.head == nil:
         return false
     if q.head.value == value:
@@ -54,7 +54,7 @@ func ahdhf_value(q pointer[list], value i64) bool:
             return true
         prev = prev.next
     return false
-func reverse(q pointer[list]) void:
+func reverse(q pointer[linked_list]) void:
     prev pointer[node] = nil
     current = q.head
     while current != nil:
@@ -63,7 +63,7 @@ func reverse(q pointer[list]) void:
         prev = current
         current = next2
     q.head = prev
-func release_all(q pointer[list]) i64:
+func release_all(q pointer[linked_list]) i64:
     freed = 0
     while q.head != nil:
         next2 = q.head.next
@@ -73,7 +73,7 @@ func release_all(q pointer[list]) i64:
     q.count_items = 0
     return freed
 
-q = new(list())
+q = new(linked_list())
 print(kns(q), " ", q.count_items)
 for z in range(1, 4):
     adf_lldhyl(q, z * 10)

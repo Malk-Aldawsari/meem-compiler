@@ -272,7 +272,7 @@ meem --check --json file.meem --overlay path=content_file   # ملف مستور�
 - `types`: أنواع اللغة `{word, description}`، ومنها **`raw_pointer`** (مؤشر من مكتبة C: يُخزَّن ويُمرَّر ويُقارن بـ`nil`).
 - `type_forms`: صيغ الأنواع المركّبة `{form, example}` (`list[...]`، `map[...]`، `array[...]`، `pointer[...]`).
 - **`extern_types`**: الأنواع المقبولة في تواقيع `extern` وما يقابلها في C: `{word, c_type}`. بعضها أنواع لغة (`i64`، `str`)،
-  وبعضها يُكتب في تواقيع `extern` فقط (`owned_str`، `c_str`، `raw_pointer`، `void`؛ و`str?` منذ 0.11.0 بدل `text_aw_lashya`
+  وبعضها يُكتب في تواقيع `extern` فقط (`owned_str`، `c_str`، `raw_pointer`، `void`؛ و`str?` منذ 0.11.0 بدل `نص_او_لاشيء`
   المزال). والأسماء المزالة في 0.12.0 (`count`، `float`، `size`) ليست فيها: الأحجام بأسمائها (`i8`..`i64`،
   `u8`..`u64`، `f32`، `f64`، `byte`). يُلوَّن نوعاً داخل
   توقيع `extern`، واسماً عادياً خارجه.

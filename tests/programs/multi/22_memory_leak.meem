@@ -1,5 +1,5 @@
 # --debug-mem مع عدة ملفات: تقرير التسريب يذكر ملف موضع الإنشاء
-import ptrs_whda
+import pointers_module
 a = node_fresh(1)
 b = node_fresh(2)
 c = new(5)

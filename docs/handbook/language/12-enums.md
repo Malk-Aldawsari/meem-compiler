@@ -142,26 +142,20 @@ enum result:
     passed(value i64)
     fail(cause str, code i64)
 
-func print(n result) void:
+func show(n result) void:
     match n:
         case result.passed(q):
             print("نجح:", q)
         case result.fail(_, code):
             print("فشل:", code)
 
-print(result.passed(42))
-print(result.fail("خطأ", 404))
+show(result.passed(42))
+show(result.fail("خطأ", 404))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[semantic error E0263] line 5:1 - the name 'print' is reserved for a builtin
-   5 | func print(n result) void:
-     | ^
-  hint: the call print(...) will always use the builtin; pick another name.
+```الناتج
+نجح:42
+فشل:404
 ```
 
 **القيود المعروفة.** لا ترتيب (`<`) بين الأعضاء بلا `impl Comparable`. و`==` بين قيمتين موسومتين تلزمها

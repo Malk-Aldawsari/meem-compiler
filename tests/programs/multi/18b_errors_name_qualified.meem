@@ -1,6 +1,6 @@
 # أخطاء الاسم المؤهَّل
 import library
-import "ادوات/هندسة" as h
+import "tools/geometry" as h
 struct n:
     x i64
 a = n(1)

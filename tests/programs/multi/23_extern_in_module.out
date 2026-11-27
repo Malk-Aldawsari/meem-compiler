@@ -1,8 +1,4 @@
---- stderr ---
-
-[semantic error E0167] line 2:1 - the module 'calc' does not exist
-   2 | import calc
-     | ^~~~~~
-  note: it was looked for in: the standard library, calc.meem, libraries/calc.meem
-  hint: check the file's name and that it sits beside this file.
---- exit: 2 ---
+3.0 1.5 256.0 9.0
+جذر عدد سالب
+0.0
+--- exit: 0 ---

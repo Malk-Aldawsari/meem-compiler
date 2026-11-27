@@ -1,8 +1,0 @@
---- stderr ---
-
-[semantic error E0167] line 2:1 - the module 'no_wjwd_lh' does not exist
-   2 | import no_wjwd_lh
-     | ^~~~~~
-  note: it was looked for in: the standard library, no_wjwd_lh.meem, libraries/no_wjwd_lh.meem
-  hint: check the file's name and that it sits beside this file.
---- exit: 2 ---

@@ -114,7 +114,7 @@ setvbuf clock_gettime getentropy __errno_location pthread_*` (ten). **what not i
 | `fs.meem:10, 48, 91` | `fopen(path, "rb")` بمسار UTF-8 | `fopen` في CRT ويندوز يفسّر المسار **بصفحة الترميز المحلية لا UTF-8** إلا بـ manifest «UTF-8 active code page» (ويندوز 10 1903+) أو `_wfopen`: **معرفة عامة، غير مجرَّب**. المسار العربي ينكسر | م |
 | `fs.meem:24, 138` | `mkdir(path, 511)` | `mkdir` في mingw بمعامل واحد (الثاني يُهمل بلا ضرر في ABI ويندوز x64: **تقدير**) | ص |
 | `fs.meem:21–23` | `opendir/readdir/closedir` | موجودة في mingw-w64 (`libmingwex`)؛ رُبطت في `file` | — |
-| `os.meem:12–24` | `struct tm` بحقلي `tm_gmtoff` و`tm_zone` (56 بايتاً) | **36 بايتاً في mingw-w64** (بلا الحقلين): `frq_ghryntsh` يُقرأ من خارج البنية | ص |
+| `os.meem:12–24` | `struct tm` بحقلي `tm_gmtoff` و`tm_zone` (56 بايتاً) | **36 بايتاً في mingw-w64** (بلا الحقلين): `فرق_غرينتش` يُقرأ من خارج البنية | ص |
 | `os.meem:31` | `localtime_r` | ليست رمزاً في CRT ويندوز (`localtime_s` بترتيب معاملين معكوس: **معرفة عامة**)؛ **غير مجرَّب بالربط** | ص |
 | `os.meem:29` | `nanosleep` | في winpthreads (**معرفة عامة**، غير مجرَّب) أو `Sleep` | ص |
 | `path.meem:4, 14, 25–29` | الفاصل `/` وحده، والمطلق «يبدأ بـ /» | `\` و`C:\` و`\\server\` لا تُعرف: `join` و`file_name` و`dir_name` تخطئ مع مسارات ويندوز | م |

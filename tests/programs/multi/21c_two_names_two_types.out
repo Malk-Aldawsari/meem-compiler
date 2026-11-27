@@ -1,14 +1,7 @@
 --- stderr ---
 
-[semantic error E0149] line 1:1 - the imported file does not exist: ادوات/شكل.meem
-   1 | import "ادوات/شكل" as a
-     | ^~~~~~
-  hint: the path between the quotes is relative to this file's directory.
-
-[semantic error E0149] line 2:1 - the imported file does not exist: مواد/شكل.meem
-   2 | import "مواد/شكل" as m
-     | ^~~~~~
-  hint: the path between the quotes is relative to this file's directory.
-
-could not finish: 2 errors found.
+[semantic error E0100] 21c_two_names_two_types.meem:4:7 - the name 'describe' is defined in more than one imported file: 'tools/shape.meem' and 'items/shape.meem'
+   4 | print(describe())
+     |       ^~~~~~~~
+  hint: write the name qualified to say which you mean: a.describe or m.describe
 --- exit: 2 ---

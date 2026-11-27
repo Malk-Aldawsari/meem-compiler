@@ -294,8 +294,13 @@ LETTERS = {
     "م": "m", "ن": "n", "ه": "h", "و": "w", "ي": "y", "ى": "a", "ة": "a", "ئ": "y", "ؤ": "w",
     "َ": "", "ِ": "", "ُ": "", "ْ": "", "ّ": "", "ً": "", "ٍ": "", "ٌ": "", "ـ": "",
 }
+# the two Arabic-Indic digit blocks: ٠-٩ (U+0660) and ۰-۹ (U+06F0, the extended block). A number
+# written with either is the same number, and the compiler still reads both, but a converted program
+# writes it in ASCII.
 DIGITS = {"٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7",
-          "٨": "8", "٩": "9"}
+          "٨": "8", "٩": "9",
+          "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7",
+          "۸": "8", "۹": "9"}
 ARABIC = re.compile(r"[؀-ۿ]")
 # a word for our purposes: letters, digits, `_`, and the Arabic marks that sit inside a name
 WORD = re.compile(r"[\w\u0640\u064B-\u0652\u0670]+", re.UNICODE)

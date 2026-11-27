@@ -1,3 +1,3 @@
-import dayry_b
+import circular_b
 func mn_a() i64:
     return 1

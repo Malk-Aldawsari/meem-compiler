@@ -1,14 +1,10 @@
+قبل
+10
+2
+قبل
 --- stderr ---
-
-[semantic error E0125] 24_place_call_through_two_modules.meem:7:12 - the function or struct 'half_aamn' is not defined
-   7 |     return half_aamn(100, b)
-     |            ^~~~~~~~~
-  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
-
-[semantic error E0125] 24_place_call_through_two_modules.meem:10:7 - the function or struct 'half_aamn' is not defined
-  10 | print(half_aamn(8, 2))
-     |       ^~~~~~~~~
-  hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
-
-could not finish: 2 errors found.
---- exit: 2 ---
+[runtime error E0403] generic.meem:5:14 - division by zero
+      return x / ala
+  the call's place in your program: 24_place_call_through_two_modules.meem:7:12
+      return half_safe(100, b)
+--- exit: 3 ---

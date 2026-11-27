@@ -1,14 +1,7 @@
 --- stderr ---
 
-[semantic error E0149] line 1:1 - the imported file does not exist: ادوات/شكل.meem
-   1 | import "ادوات/شكل"
+[semantic error E0098] 21b_two_names_error.meem:2:1 - the name 'shape' is used for two modules imported in this file
+   2 | import "items/shape"
      | ^~~~~~
-  hint: the path between the quotes is relative to this file's directory.
-
-[semantic error E0149] line 2:1 - the imported file does not exist: مواد/شكل.meem
-   2 | import "مواد/شكل"
-     | ^~~~~~
-  hint: the path between the quotes is relative to this file's directory.
-
-could not finish: 2 errors found.
+  hint: give one of them another name:  import "items/shape" as other_name
 --- exit: 2 ---

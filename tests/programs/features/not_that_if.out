@@ -1,14 +1,11 @@
---- stderr ---
-
-[syntax error E0035] line 23:6 - expected ':' but found 'idha'
-  23 | else idha x > 3: print("متوسط")
-     |      ^~~~
-  hint: the form is:  else:   or   elif condition:
-
-[syntax error E0433] line 24:1 - 'else' is a reserved word and cannot be a name
-  24 | else: print("صغير")
-     | ^~~~
-  hint: name it else_ or a name that says what is in it.
-
-could not finish: 2 errors found.
---- exit: 2 ---
+ممتاز
+جيد جدا
+جيد
+راسب
+خمسة
+بعد السلسلة بلا غير ذلك
+متوسط
+اول
+ثاني
+اخير
+--- exit: 0 ---

@@ -23,7 +23,7 @@ print(math.sqrt(16.0), " ", math.gcd(12, 18), " ", z.randint(1, 1))
 **أخطاء محتملة.**
 
 ```ميم
-import module_no_wjwd_lha
+import no_such_module
 ```
 
 ```خطأ
@@ -31,10 +31,10 @@ import module_no_wjwd_lha
 --- stdout ---
 --- stderr ---
 
-[semantic error E0167] line 1:1 - the module 'module_no_wjwd_lha' does not exist
-   1 | import module_no_wjwd_lha
+[semantic error E0167] line 1:1 - the module 'no_such_module' does not exist
+   1 | import no_such_module
      | ^~~~~~
-  note: it was looked for in: the standard library, module_no_wjwd_lha.meem, libraries/module_no_wjwd_lha.meem
+  note: it was looked for in: the standard library, no_such_module.meem, libraries/no_such_module.meem
   hint: check the file's name and that it sits beside this file.
 ```
 

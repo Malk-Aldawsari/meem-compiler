@@ -1,7 +1,2 @@
---- stderr ---
-
-[semantic error E0125] 16_init.meem:3:7 - the function or struct 'stock' is not defined
-   3 | print(stock(), " ", adf_llmkhzwn(5), " ", stock())
-     |       ^~~~~
-  hint: did you mean 'stock2'?
---- exit: 2 ---
+[21, 3, 5] 3 [21, 3, 5]
+--- exit: 0 ---
