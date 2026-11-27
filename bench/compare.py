@@ -22,6 +22,21 @@ import run as bench          # noqa: E402
 PY = sys.executable
 
 
+def resolve(folder, source):
+    """
+    مسار البرنامج في مجلد مصادر. بالاسم نفسه إن وُجد، وإلا بالرقم الذي يبدأ به الاسم: أسماء
+    bench تغيّرت مع اللغة (0.18.0: «1_حلقة.م» ← «1_loop.meem»)، والرقم هو ما يثبت. حين يبدأ
+    بالرقم أكثر من ملف (3_اجسام.م و3_اجسام_سي.م) يُختار أقلّها مقاطع: الأصل لا المتغيّر.
+    """
+    path = os.path.join(folder, source)
+    if os.path.exists(path):
+        return path
+    prefix = source.split("_", 1)[0] + "_"
+    found = sorted((len(name.split("_")), name) for name in os.listdir(folder)
+                   if name.startswith(prefix) and os.path.splitext(name)[1] in (".م", ".meem"))
+    return os.path.join(folder, found[0][1]) if found else path
+
+
 def main():
     args = sys.argv[1:]
     old = args[args.index("--old") + 1]
@@ -44,7 +59,7 @@ def main():
         outputs = []
         for name, command in compilers.items():
             exe = os.path.join(bench.WORK, f"c{key}_{name}")
-            path = os.path.join(old_src if name == "old" else new_src, source)
+            path = resolve(old_src if name == "old" else new_src, source)
             proc = subprocess.run(command + ["build", path, "-o", exe], capture_output=True,
                                   cwd=bench.ROOT, env=bench.meem_env())
             if proc.returncode != 0:

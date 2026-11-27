@@ -265,7 +265,7 @@ def license_checks(bundle):
         unlicensed_tools = [name for name, marker in parts.items()
                             if os.path.exists(os.path.join(toolchain, marker))
                             and not re.search(rf"- {name}.*\n\s+الرخصة: [^\n]*النص: licenses/\S+", notice)]
-        report(not unlicensed_tools, "for adaa rbt mdmna (mold, musl, libatomic) rkhstha in NOTICE",
+        report(not unlicensed_tools, "لكل أداة ربط مضمَّنة (mold، musl، libatomic) رخصتها في NOTICE",
                "، ".join(unlicensed_tools))
 
     components = {"Python": r"1\. Python.*?النص: licenses/\S+", "llvmlite": r"2\. llvmlite.*?النص: licenses/\S+",

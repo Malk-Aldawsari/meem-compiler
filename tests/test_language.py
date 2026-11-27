@@ -193,7 +193,7 @@ class LanguageTableTests(unittest.TestCase):
 
     def test_check_reads_source_from_stdin_without_running_it(self):
         env = dict(os.environ, PYTHONPATH=PROJECT_ROOT)
-        source = 'print("لا يجب أن يُطبع")\natba(not_defined)\n'
+        source = 'print("لا يجب أن يُطبع")\nprint(not_defined)\n'
         proc = subprocess.run(
             [sys.executable, "-m", "my_compiler.main", "--check", "--json", "--stdin", "file.meem"],
             input=source.encode("utf-8"), capture_output=True, cwd=PROJECT_ROOT, env=env, timeout=60,
@@ -202,8 +202,8 @@ class LanguageTableTests(unittest.TestCase):
         result = json.loads(proc.stdout.decode("utf-8"))
         self.assertFalse(result["ok"])
         self.assertEqual(result["file"], "file.meem")
-        self.assertEqual((result["diagnostics"][0]["line"], result["diagnostics"][0]["column"]), (2, 6))
-        self.assertNotIn("must not be printed", proc.stdout.decode("utf-8").replace(source, ""))
+        self.assertEqual((result["diagnostics"][0]["line"], result["diagnostics"][0]["column"]), (2, 7))
+        self.assertNotIn("لا يجب أن يُطبع", proc.stdout.decode("utf-8").replace(source, ""))
 
 
 if __name__ == "__main__":
