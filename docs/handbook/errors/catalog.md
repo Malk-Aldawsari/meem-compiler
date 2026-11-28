@@ -962,6 +962,7 @@ x = print("ا")
 | `E0434` | the bracket '…' was opened on line … and never closed | 2 | `lexer.py (tokenize)` | `tests/programs/errors/bracket_not_closes.me` |
 | `E0475` | the … literal '…' is incomplete or holds something that is not one of its digits | 2 | `lexer.py (tokenize)` | `tests/programs/errors/literal_hex_missing.me` |
 | `E0538` | the character '…' is not supported in a name | 2 | `lexer.py (tokenize)` | — |
+| `E0539` | an unclosed '/*' comment | 2 | `lexer.py (tokenize)` | `tests/programs/errors/comment_not_closed.me` |
 
 ## syntax
 
@@ -1502,4 +1503,4 @@ x = print("ا")
 | `E0494` | fs: the file was used after it was closed | 3 | `stdlib/fs.me` | `tests/programs/errors/file_after_closing_it.me` |
 | `E0534` | a key of type '…' is not in the map | 3 | `codegen.py (emit_missing_key_error)` | — |
 
-الرسائل: 527، ولها مثال من البرامج المرجعية: 281.
+الرسائل: 528، ولها مثال من البرامج المرجعية: 282.
