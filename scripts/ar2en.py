@@ -339,6 +339,7 @@ COMMENT = re.compile(r"#.*$")
 # 0.18.1: التعليق «//» لسطر و«/* */» لعدة أسطر، و«#» حُذف. فكل «#» في أول تعليق السطر يصير «//»،
 # إلا «#!» في أول سطر الملف (سطر تنفيذ للنظام، يبقى كما هو)
 NEW_LINE_COMMENT = "//"
+DOC_COMMENT = "///"                 # تعليق التوثيق فوق تعريف (كان «##»)
 COMPOUND = [(k, v) for k, v in KEYWORDS.items() if " " in k]
 
 
@@ -419,9 +420,14 @@ def translate_code(text, unknown, mapping):
 
 
 def comment_marker(part, first_line):
-    """علامة التعليق في 0.18.1: «#» تصير «//»، و«#!» في أول سطر الملف تبقى كما هي."""
+    """
+    علامة التعليق في 0.18.1: «#» تصير «//»، و«##» (تعليق التوثيق فوق تعريف) تصير «///» كما في
+    Rust وC#، و«#!» في أول سطر الملف تبقى كما هي.
+    """
     if not part.startswith("#") or (first_line and part.startswith("#!")):
         return part
+    if part.startswith("##"):
+        return DOC_COMMENT + part[2:]
     return NEW_LINE_COMMENT + part[1:]
 
 

@@ -80,13 +80,13 @@
 | `copy(q)`، `keys(d)`، `values(d)` | 2–3 / 56–67 | نصف ظاهر | `keys`: يبقى 1 / 19 | المبرمج |
 | `append(q, z)` على قائمة تنمو | ≈0.001 / 8 (النمو المتضاعف) | لا | — | القائمة |
 | `point(z, "ن" + str(z))` (هيكل بحقل نص مبني) | 1 / 22 | لا | `free(r.name)` نعم | **الهيكل لا يملك؛ المبرمج** |
-| حقل بقيمة افتراضية `m list[i64] = [1, 2]` | 2 لكل **إنشاء** للهيكل (`safety/order_evaluation`: 830004 كتلة من سطر واحد) | **لا، في مكان آخر** | `free(h.meem)` | المبرمج |
+| حقل بقيمة افتراضية `m list[i64] = [1, 2]` | 2 لكل **إنشاء** للهيكل (`safety/order_evaluation`: 830004 كتلة من سطر واحد) | **لا، في مكان آخر** | `free(h.me)` | المبرمج |
 | `new(z)`، `alloc(...)` | خانة/كتلة (في قسم «خانات» من التقرير) | **نعم** | نعم | المبرمج |
 | `os.args()` | 2 / 120 **لكل نداء** (قائمة جديدة على نصوص هي عروض) | نصف ظاهر | — | المبرمج |
 | `read_line()` | نص لكل سطر (لا حجز عند النهاية) | نصف ظاهر | نعم | المبرمج |
 | دالة مستخدم ترجع نصاً | ما تحجزه الدالة، **منسوب إلى سطر الحجز داخلها لا إلى سطر النداء** | لا | نعم | المستدعي «بالعرف» — وقد ترجع وسيطها (القسم 5.3) |
 | `print(a + b)`، `len(...)`، `contains`، `find`، `starts_with`، `ends_with`، المقارنات | **يُحرَّر تلقائياً منذ 0.8.0** (ناتج `+` وحده) | — | — | — |
-| `parse(a + b, i64)` | **1 / 21 يبقى** (مقيس: `hll_mwqt.meem`) | لا | — | لا أحد: **تراجع من 0.12.0** |
+| `parse(a + b, i64)` | **1 / 21 يبقى** (مقيس: `hll_mwqt.me`) | لا | — | لا أحد: **تراجع من 0.12.0** |
 | `a == str(z)` | 1 يبقى: `str(...)` ليس `+` فلا يُحرَّر | لا | — | لا أحد |
 | `upper(a + "b")` | 2: المؤقت والناتج | لا | المؤقت لا | لا أحد |
 | `comparison`، `contains`، `find`، `parse` على نص، فهرسة نص، `for hh in n` | لا حجز | — | — | — |
@@ -202,7 +202,7 @@
        جمع = جمع + نص(ح) + "/"
    ```
    النموذج الأولي قال «لا يهرب» (صحيح بالقواعد البسيطة). كتبتُ التحرير الذي ستولّده (ج) يدوياً
-   ([aliased_str.meem](experiments/memory-visibility/programs/aliased_str.meem)): **في وضع الكاشف** طُبعت نفايات (`a/�/�/...`) برمز 0،
+   ([aliased_str.me](experiments/memory-visibility/programs/aliased_str.me)): **في وضع الكاشف** طُبعت نفايات (`a/�/�/...`) برمز 0،
    **وفي `--release`** طُبع `a/d/i/l/2/fallback2` بدل `a/b/c/d/1/fallback2`، برمز 0. ناتج خاطئ بصمت في الوضعين. فالقاعدة 4 في
    تعريف الهروب (`for` يمدّ عمر ما يكرَّر عليه إلى نهاية الحلقة) **شرط** لا تحسين.
 2. **الدالة قد ترجع وسيطها.** `func pass(x str) str: return x` في `memory/texts` و`memory/boxes`: `b = pass(a)` ثم تحرير `b`
@@ -273,7 +273,7 @@
 
 بالتشغيل المباشر `--release` (لا يُبنى شيء: الزمن يضم الترجمة الآنية نحو 0.22 ث، و«مرحبا» 0.225 ث و95.5 م.ب)، 5 جولات،
 الوسيط؛ و(ب) و(ج) **محاكاة يدوية** بـ`free` حيث سيولّده المجمّع
-([strings_b.meem](experiments/memory-visibility/programs/strings_b.meem)، [strings_j.meem](experiments/memory-visibility/programs/strings_j.meem)):
+([strings_b.me](experiments/memory-visibility/programs/strings_b.me)، [strings_j.me](experiments/memory-visibility/programs/strings_j.me)):
 
 | البرنامج | الصيغة | الزمن | ذروة الذاكرة | كتل باقية عند الخروج | الناتج |
 |---|---|---|---|---|---|
@@ -353,7 +353,7 @@
 **الفكرة:** كل حجز ضمني في دالة لا يهرب (القسم 4) يُحجز من ساحة تُنشأ عند دخول الدالة وتُعاد عند خروجها (كل مسار)؛ وما
 يهرب من الافتراضي (أو من مخصص المستدعي).
 
-**القياس** ([arena_*.meem](experiments/memory-visibility/programs/)، دالة تبني نصاً لا يهرب، مليون نداء، `--release`):
+**القياس** ([arena_*.me](experiments/memory-visibility/programs/)، دالة تبني نصاً لا يهرب، مليون نداء، `--release`):
 
 | | الزمن | الذروة | كتل باقية |
 |---|---|---|---|
@@ -498,11 +498,11 @@
 
 1. **`for` على قائمة حُرّرت أثناء الحلقة: سقوط في وضع الكاشف.** `q = [1, 2, 3]` ثم `for x in q: free(q) ...` (بالاسم نفسه أو
    باسم آخر): **رمز 139 (SIGSEGV)** في التشغيل المباشر، وفي `--release` يطبع `1 0 3`. memory-safety.md يعد بـ`E0428` للاسم
-   نفسه (كل الأوضاع) و`E0429` لاسم آخر (الكاشف). ([aliased_list.meem](experiments/memory-visibility/programs/aliased_list.meem)،
-   [aliased_list2.meem](experiments/memory-visibility/programs/aliased_list2.meem).) **إصلاح لـ0.12.1.**
-2. **`for` على نص حُرّر مخزنه أثناء الحلقة لا يُفحص:** نفايات `0xDF` برمز 0 في الكاشف (لا `E0430`). ([aliased_str.meem](experiments/memory-visibility/programs/aliased_str.meem).)
+   نفسه (كل الأوضاع) و`E0429` لاسم آخر (الكاشف). ([aliased_list.me](experiments/memory-visibility/programs/aliased_list.me)،
+   [aliased_list2.me](experiments/memory-visibility/programs/aliased_list2.me).) **إصلاح لـ0.12.1.**
+2. **`for` على نص حُرّر مخزنه أثناء الحلقة لا يُفحص:** نفايات `0xDF` برمز 0 في الكاشف (لا `E0430`). ([aliased_str.me](experiments/memory-visibility/programs/aliased_str.me).)
 3. **قائمة مستهلكي المؤقت متقادمة:** `TEMP_CONSUMERS` و`LOOP_TEXT_READERS` فيهما `count` و`float` (أُزيلتا) ولا `parse`:
-   `parse(a + b, i64)` يسرّب 1000 كتلة في 1000 دورة، و`len(a + b)` بجانبه لا يسرّب (مقيس: [parse_monotonic.meem](experiments/memory-visibility/programs/parse_monotonic.meem)).
+   `parse(a + b, i64)` يسرّب 1000 كتلة في 1000 دورة، و`len(a + b)` بجانبه لا يسرّب (مقيس: [parse_monotonic.me](experiments/memory-visibility/programs/parse_monotonic.me)).
 4. **التقرير ينسب حجز الدالة إلى سطرها لا إلى سطر النداء**، ويقطع عند عشرة مواضع: يصعب على المبتدئ أن يجد السبب.
 
 ## 14. الوعد النهائي

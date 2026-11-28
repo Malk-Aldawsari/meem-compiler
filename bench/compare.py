@@ -25,7 +25,7 @@ PY = sys.executable
 def resolve(folder, source):
     """
     مسار البرنامج في مجلد مصادر. بالاسم نفسه إن وُجد، وإلا بالرقم الذي يبدأ به الاسم: أسماء
-    bench تغيّرت مع اللغة (0.18.0: «1_حلقة.م» ← «1_loop.meem»)، والرقم هو ما يثبت. حين يبدأ
+    bench تغيّرت مع اللغة (0.18.1: «1_حلقة.م» ← «1_loop.me»)، والرقم هو ما يثبت. حين يبدأ
     بالرقم أكثر من ملف (3_اجسام.م و3_اجسام_سي.م) يُختار أقلّها مقاطع: الأصل لا المتغيّر.
     """
     path = os.path.join(folder, source)
@@ -33,7 +33,7 @@ def resolve(folder, source):
         return path
     prefix = source.split("_", 1)[0] + "_"
     found = sorted((len(name.split("_")), name) for name in os.listdir(folder)
-                   if name.startswith(prefix) and os.path.splitext(name)[1] in (".م", ".meem"))
+                   if name.startswith(prefix) and os.path.splitext(name)[1] in (".م", ".meem", ".me"))
     return os.path.join(folder, found[0][1]) if found else path
 
 

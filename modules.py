@@ -806,12 +806,15 @@ def list_modules(base_dir, main_dir=None):
     return found
 
 
+DOC_COMMENT = "///"             # 0.18.1: تعليق التوثيق فوق تعريف (كان «##»)
+
+
 def doc_comment(code_lines, line):
-    """تعليق التوثيق فوق تعريف: الأسطر المتتالية البادئة بـ ## قبله مباشرة."""
+    """تعليق التوثيق فوق تعريف: الأسطر المتتالية البادئة بـ /// قبله مباشرة."""
     doc = []
     index = line - 2
-    while index >= 0 and code_lines[index].strip().startswith("##"):
-        doc.insert(0, code_lines[index].strip()[2:].strip())
+    while index >= 0 and code_lines[index].strip().startswith(DOC_COMMENT):
+        doc.insert(0, code_lines[index].strip()[len(DOC_COMMENT):].strip())
         index -= 1
     return doc
 

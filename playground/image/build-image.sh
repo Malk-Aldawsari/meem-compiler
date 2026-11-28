@@ -46,7 +46,7 @@ COPY rootfs/ /
 ENV LC_ALL=C.UTF-8 HOME=/tmp
 USER 65534:65534
 WORKDIR /tmp
-LABEL org.meemlang.playground.bundle="$VERSION"
+LABEL org.melang.playground.bundle="$VERSION"
 ENTRYPOINT ["/meem/meem"]
 CF
 "$ENGINE" build -q -t "localhost/meem-playground:$TAG" -t localhost/meem-playground:latest -f "$WORK/Containerfile" "$WORK" >/dev/null

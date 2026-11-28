@@ -51,7 +51,7 @@ CASES = [
  ("for by str", 'for hh in base:\n        r = hh', None),
  ("indexing str", "r = base[0]", None),
  ("path.join", 'r = path.join("ا", "ب")', "free(r)"),
- ("path.extension", 'r = path.extension("a.meem") iferr ""', None),
+ ("path.extension", 'r = path.extension("a.me") iferr ""', None),
  ("math.format_float", "r = math.format_float(2.5, 2)", "free(r)"),
  ("os.env", 'r = os.env("HOME") iferr ""', None),
  ("os.args", "r = os.args()", None),
@@ -79,7 +79,7 @@ def run(case):
         if extra is None:
             continue
         src = body + extra
-        path = os.path.join(HERE, "inv.meem")
+        path = os.path.join(HERE, "inv.me")
         open(path, "w", encoding="utf-8").write(src)
         p = subprocess.run([LANG + "/.env/bin/python", "-m", "my_compiler", path, "--debug-mem"], cwd=LANG,
                            capture_output=True, input=b"", timeout=120)

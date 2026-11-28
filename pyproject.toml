@@ -20,7 +20,7 @@ packages = ["my_compiler"]
 package-dir = { "my_compiler" = "." }
 
 [tool.setuptools.package-data]
-my_compiler = ["stdlib/*.meem", "docs/*.md"]
+my_compiler = ["stdlib/*.me", "docs/*.md"]
 
 [tool.setuptools.dynamic]
 version = { attr = "my_compiler.__version__" }

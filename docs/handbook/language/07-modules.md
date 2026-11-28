@@ -1,6 +1,6 @@
 # الوحدات
 
-**القاعدة.** `import name` في أول الملف يجلب وحدة قياسية أو `name.meem` بجوار الملف، و`import "مسار/ملف"` ملفاً بمسار
+**القاعدة.** `import name` في أول الملف يجلب وحدة قياسية أو `name.me` بجوار الملف، و`import "مسار/ملف"` ملفاً بمسار
 نسبي، و`as` يعطيها اسماً آخر. ما في الوحدة يُستعمل مؤهَّلاً `module.fn(...)` أو باسمه وحده إن لم يتعارض.
 `private` قبل دالة أو هيكل أو ثابت يخفيه عن المستورد. الوحدات القياسية: [../stdlib/README.md](../stdlib/README.md)؛
 وقواعد البحث والتهيئة في [../../stdlib-design.md](../../stdlib-design.md).
@@ -34,7 +34,7 @@ import no_such_module
 [semantic error E0167] line 1:1 - the module 'no_such_module' does not exist
    1 | import no_such_module
      | ^~~~~~
-  note: it was looked for in: the standard library, no_such_module.meem, libraries/no_such_module.meem
+  note: it was looked for in: the standard library, no_such_module.me, libraries/no_such_module.me
   hint: check the file's name and that it sits beside this file.
 ```
 

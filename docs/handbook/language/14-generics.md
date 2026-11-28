@@ -135,7 +135,7 @@ func show(r result[i64]) void:
             print("فشل في السطر ", x)
 
 show(result[i64].done(5))
-r = result.done(2.5)          # ن = كسر64 من الحمولة
+r = result.done(2.5)          // ن = كسر64 من الحمولة
 ```
 
 ```الناتج

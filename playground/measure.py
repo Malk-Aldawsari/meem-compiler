@@ -84,7 +84,7 @@ def throughput(port, code, clients, total):
 def peak_rss_mb(code, meem):
     """ذروة RSS لعملية المجمّع (الحزمة نفسها التي في الصورة) وهي تشغّل البرنامج، بالميغابايت."""
     with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "program.meem")
+        path = os.path.join(tmp, "program.me")
         with open(path, "w", encoding="utf-8") as f:
             f.write(code)
         before = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss

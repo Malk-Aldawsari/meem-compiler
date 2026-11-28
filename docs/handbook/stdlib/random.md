@@ -1,6 +1,6 @@
 # الوحدة `random`
 
-**مولَّدة** من تعليقات الشرح في `stdlib/random.meem` (`meem --list-module random --json`). تُستورد بـ`import random`
+**مولَّدة** من تعليقات الشرح في `stdlib/random.me` (`meem --list-module random --json`). تُستورد بـ`import random`
 وتُستدعى دوالها `random.fn(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
 
 ## `seed`

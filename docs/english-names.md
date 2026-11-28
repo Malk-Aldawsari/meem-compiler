@@ -200,11 +200,14 @@ transliterated name where the table did not know the word.
 |---|---|---|
 | the LLVM module | `meem_module` | it was `arabic_language_module`; the language is no longer Arabic-named. |
 | `E0538` | `the character '…' is not supported in a name` | a new lexical message: rule 4 makes identifiers ASCII, so an Arabic letter in a name is an error with a hint, not an obscure syntax error. |
-| the `--fix` output file | `name_fixed.meem` | it was `الاسم_مصحح.م`. |
+| the `--fix` output file | `name_fixed.me` | it was `الاسم_مصحح.م`. |
 | `tzamn` | kept | the one Arabic word, reserved for concurrency after 1.0 and not implemented yet, exactly as `تزامن` was in 0.17. |
 | the identifier table in `scripts/ar2en.py` | 755 words | the names a program gives its own variables are not in the specification. The tool gives the common ones a real English word (`اسم` → `name`, `س` → `x`) and transliterates the rest, so a converted program reads like English instead of like `asm`.
-| Arabic-Indic digits in a number | still read | `٤٢` and `۷` are numerals, not names: rule 4 is about identifiers, so the lexer keeps reading both blocks (U+0660 and U+06F0) and `all_language.meem` still covers it. `scripts/ar2en.py` writes them in ASCII in a converted program. |
+| Arabic-Indic digits in a number | still read | `٤٢` and `۷` are numerals, not names: rule 4 is about identifiers, so the lexer keeps reading both blocks (U+0660 and U+06F0) and `all_language.me` still covers it. `scripts/ar2en.py` writes them in ASCII in a converted program. |
 | a struct or enum a *program* defines | keeps the case of its Arabic original (`point`, `rect`, `stage`) | rule 6 fixes the names of the language and its standard library (`DateTime`, `Reader`, `Stack`, `NotFound` — all PascalCase). A program's own type is the program's own name, like its variables, and renaming 409 test programs' structs would say nothing about the language. |
+| the file extension | `.me` (0.18.1) | the owner's item 3: `.m` is taken by Objective-C and MATLAB, and `.meem` (0.18.0) was long for an extension typed on every command line. `.meem` and `.م` are refused by `E0435`, whose hint names the new one. |
+| a comment | `//`, and `/* ... */` nested (0.18.1) | the owner's item 3b. `#` is gone, and `#!` is read on the first line only. The two markers are text inside quotes, and an unclosed `/*` is `E0539` at its opening. |
+| `block_comment` in the editor's JSON | a new field | `comment` stays a single string (`"//"`) so a reader that expects a string still works, and the block form goes in a field of its own: adding a name is not a break, so `contract` stays 2. |
 | a name that collided only after the Arabic article was dropped | renamed by hand | Arabic told `افتراضي` (a variable) from `الافتراضي` (the allocator constant), and `حلّل` from `حلل`; English does not. Where the two met in one file the local name changed (`from_default`, `parse_number`, `show`, `secrets`, `generic`, `linked_list`), never the language's name. |
 
 ## What stayed Arabic, and why

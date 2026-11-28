@@ -1,7 +1,7 @@
 import subprocess, re, os, glob, json
 LANG="/home/geef/Desktop/lang"; P=LANG+"/my_compiler/tests/programs"
 rows=[]
-for src in sorted(glob.glob(P+"/**/*.meem", recursive=True)):
+for src in sorted(glob.glob(P+"/**/*.me", recursive=True)):
     rel=os.path.relpath(src,P); st=src[:-2]
     if rel.split("/")[0] in ("متعدد","وحدات","مكتبة","errors") or os.path.exists(st+".args") or os.path.exists(st+".in"): continue
     try:

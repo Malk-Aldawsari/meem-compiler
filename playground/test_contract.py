@@ -7,7 +7,7 @@
     من ran وrejected وtimeout وoutput_limit وerror، وreason (اختياري) نص.
   * رد ليس 2xx تعرضه الصفحة «الملعب غير متاح»؛ ومهلة الصفحة 15 ثانية.
 
-    MEEM_PG_URL=https://play.meemlang.org python3 -m unittest my_compiler.playground.test_contract   (خدمة قائمة)
+    MEEM_PG_URL=https://play.melang.org python3 -m unittest my_compiler.playground.test_contract   (خدمة قائمة)
     python3 -m unittest my_compiler.playground.test_contract                                          (تُشغَّل محلياً)
 """
 

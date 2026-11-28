@@ -580,7 +580,10 @@ def lexicon_page():
     lines = ["# المفردات", "",
              "**مولَّدة** من `language.describe_language()` (ما يطبعه `meem --list-keywords --json`)؛ والاختبار",
              "`tests/test_language.py` يتحقق أنها تطابق ما يعرفه المحلل اللفظي والنحوي.", "",
-             f"- امتداد الملفات: `{d['file_extension']}`. التعليق: `{d['comment']}` إلى آخر السطر.",
+             f"- امتداد الملفات: `{d['file_extension']}`. التعليق: `{d['comment']}` إلى آخر السطر، و"
+             f"`{d['block_comment']['open']} ... {d['block_comment']['close']}` لعدة أسطر "
+             f"({'متداخلة مسموحة' if d['block_comment']['nested'] else 'بلا تداخل'})، "
+             f"و`{d['block_comment']['shebang']}` في أول سطر الملف وحده.",
              f"- الكتل بالمسافة البادئة بعد `:`، لا بأقواس: المستوى {d['indent']['unit']} مسافات، والجدولة تُعدّ "
              f"{d['indent']['tab_width']}.",
              f"- النص بين `\"` و`\"`، والرمز (حرف واحد) بين `'` و`'`. الصيغ داخل النص والرمز: `\\n` `\\r` `\\t` `\\\\` `\\'` `\\\"`"

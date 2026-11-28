@@ -46,7 +46,7 @@ find meem-0.8.0-linux-x86_64 -type f -print0 | LC_ALL=C sort -z | xargs -0 sha25
 - لينكس x86_64، وglibc **2.35 أو أحدث**: Ubuntu 22.04، وDebian 12، وما بعدهما. والحد مقيس على رموز ملفات الحزمة.
 - لا بايثون ولا llvmlite ولا مجمّع C ولا رابط: `meem build` يحمل سلسلته (mold وmusl)، والملف المبني ساكن لا يطلب شيئاً.
 - مساحة: 45 م.ب للأرشيف و195 م.ب مفكوكاً.
-- الاستعمال: `tar -xJf meem-0.8.0-linux-x86_64.tar.xz`، ثم `meem-0.8.0-linux-x86_64/meem program.meem`. يُنقل المجلد كما هو، ولا
+- الاستعمال: `tar -xJf meem-0.8.0-linux-x86_64.tar.xz`، ثم `meem-0.8.0-linux-x86_64/meem program.me`. يُنقل المجلد كما هو، ولا
   يُكتب فيه شيء عند التشغيل.
 
 ## ما اختُبر

@@ -50,7 +50,7 @@ podman save localhost/meem-playground:latest | gzip > meem-playground.tar.gz
 ## 4. التثبيت
 
 ```
-sudo playground/deploy/install.sh play.meemlang.org
+sudo playground/deploy/install.sh play.melang.org
 ```
 
 ما يفعله، بالترتيب (اقرأه قبل تشغيله):
@@ -139,4 +139,4 @@ docker أو podman بالجذر مع runsc (`MEEM_PG_ENGINE=docker`)، ثم إع
       `MEEM_PG_ORIGINS` لأصل تجريبي) تجوز بدونه.
 - [ ] مراقب خارجي على `/health`، وتنبيه على 5xx والطابور.
 - [ ] السجلّ بلا شيفرة (عيّنة من `journalctl`)، والاحتفاظ 14 يوماً.
-- [ ] الصفحة: `PUBLIC_PLAYGROUND_API=https://play.meemlang.org/run`، والمحرر لا يُعلَم إلا بأمر المالك.
+- [ ] الصفحة: `PUBLIC_PLAYGROUND_API=https://play.melang.org/run`، والمحرر لا يُعلَم إلا بأمر المالك.

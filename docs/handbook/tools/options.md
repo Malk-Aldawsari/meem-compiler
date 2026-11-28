@@ -6,7 +6,7 @@
 | الخيار | القيمة | النطاق | منذ | الوصف |
 |---|---|---|---|---|
 | `--check` | — | tool | — | check the file without running it |
-| `--fix` | — | tool | — | write a copy in the new forms (file_fixed.meem) beside the original |
+| `--fix` | — | tool | — | write a copy in the new forms (file_fixed.me) beside the original |
 | `--json` | — | any | — | structured JSON output for the command it accompanies |
 | `--stdin` | — | check | — | read the code from standard input; the named file only sets the name and the import directory |
 | `--overlay` | path=file | check | — | the imported file 'path' is read from 'file' (a copy not yet saved) |

@@ -189,7 +189,7 @@
 
 | المنصة | ما يلزم |
 |---|---|
-| لينكس aarch64 | هدف LLVM وسلسلة أدوات mold/musl له، وسياق إشارة حارس المكدس (`target_os.build_stack_guard`)، والتحقق من `struct dirent` (`d_name` عند 19) و`struct tm` في `stdlib/fs.meem` و`os.meem`، وحاوية اختبار aarch64 |
+| لينكس aarch64 | هدف LLVM وسلسلة أدوات mold/musl له، وسياق إشارة حارس المكدس (`target_os.build_stack_guard`)، والتحقق من `struct dirent` (`d_name` عند 19) و`struct tm` في `stdlib/fs.me` و`os.me`، وحاوية اختبار aarch64 |
 | ماك | `DarwinTarget` مكتوب غير مختبَر: `sigaction` يختلف، و`d_name` في `dirent` عند 21 لا 19، والربط بلا musl، وتوقيع الحزمة وتوثيقها عند أبل |
 | ويندوز | `WindowsTarget` **غير منفَّذ**: دالة البدء والخيط والساعة وحارس المكدس والعشوائية (قائمتها في `target_os.py`)، ولا `opendir` ولا `localtime_r` ولا `mkdir` بصلاحيات (يلزم `FindFirstFileW` و`localtime_s` و`_wmkdir`)، والمسارات العربية تحتاج واجهات `W` |
 

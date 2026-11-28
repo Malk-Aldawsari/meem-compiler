@@ -1,6 +1,6 @@
 # الوحدة `path`
 
-**مولَّدة** من تعليقات الشرح في `stdlib/path.meem` (`meem --list-module path --json`). تُستورد بـ`import path`
+**مولَّدة** من تعليقات الشرح في `stdlib/path.me` (`meem --list-module path --json`). تُستورد بـ`import path`
 وتُستدعى دوالها `path.fn(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
 
 ## `join`

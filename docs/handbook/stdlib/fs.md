@@ -1,6 +1,6 @@
 # الوحدة `fs`
 
-**مولَّدة** من تعليقات الشرح في `stdlib/fs.meem` (`meem --list-module fs --json`). تُستورد بـ`import fs`
+**مولَّدة** من تعليقات الشرح في `stdlib/fs.me` (`meem --list-module fs --json`). تُستورد بـ`import fs`
 وتُستدعى دوالها `fs.fn(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
 
 ## `read_file`

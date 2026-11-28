@@ -307,7 +307,7 @@ for z in range(0, 1000):
     n = "line " + str(z)
 ```
 
-وما يطبعه `meem program.meem --debug-mem` في آخره:
+وما يطبعه `meem program.me --debug-mem` في آخره:
 
 ```
 [memory] note: blocks not freed from default: 1000 (26890 bytes), returned to the system at exit

@@ -1,6 +1,6 @@
 # الوحدة `collections`
 
-**مولَّدة** من تعليقات الشرح في `stdlib/collections.meem` (`meem --list-module collections --json`). تُستورد بـ`import collections`
+**مولَّدة** من تعليقات الشرح في `stdlib/collections.me` (`meem --list-module collections --json`). تُستورد بـ`import collections`
 وتُستدعى دوالها `collections.fn(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
 
 ## `stack_of`

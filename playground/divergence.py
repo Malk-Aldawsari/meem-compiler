@@ -29,18 +29,18 @@ def candidates():
         if os.path.relpath(root, PROGRAMS).split(os.sep)[0] in MULTI_FILE_DIRS:
             continue
         for name in sorted(files):
-            if name.endswith(".meem"):
+            if name.endswith(".me"):
                 yield os.path.join(root, name)
 
 
 def host(source, flags):
     with tempfile.TemporaryDirectory(prefix="meem-pg-host-") as tmp:
-        path = os.path.join(tmp, "program.meem")
+        path = os.path.join(tmp, "program.me")
         with open(path, "w", encoding="utf-8") as f:
             f.write(source)
         proc = subprocess.run([MEEM, path, *flags], stdin=subprocess.DEVNULL, capture_output=True, cwd=tmp,
                               env={"LC_ALL": "C.UTF-8", "HOME": tmp, "PATH": "/usr/bin:/bin"}, timeout=60)
-        fix = lambda b: b.decode("utf-8", "replace").replace(path, "/src/program.meem")
+        fix = lambda b: b.decode("utf-8", "replace").replace(path, "/src/program.me")
         return proc.returncode, fix(proc.stdout), fix(proc.stderr)
 
 

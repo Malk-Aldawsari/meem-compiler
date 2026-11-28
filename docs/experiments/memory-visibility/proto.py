@@ -1,6 +1,6 @@
 # نموذج أولي (تجربة لا مجمّع): يصنّف مواضع الحجز الضمني في برنامج ميم بطبقات design-memory-visibility.
 # يقرأ الشجرة بعد التحليل الدلالي (الأنواع في sem_type) ولا يغيّر شيئاً في المجمّع.
-#   python -I proto.py program.meem [--json]
+#   python -I proto.py program.me [--json]
 import sys, os, json
 sys.path.insert(0, "/home/geef/Desktop/lang")
 from my_compiler.modules import load_program

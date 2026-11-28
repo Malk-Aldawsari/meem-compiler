@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # my_compiler/playground/deploy/install.sh — تثبيت الملعب على خادم دبيان 12 أو أوبونتو 24.04 فارغ (docs/playground-deploy.md).
-# يُشغَّل بالجذر من نسخة المستودع: sudo playground/deploy/install.sh play.meemlang.org
+# يُشغَّل بالجذر من نسخة المستودع: sudo playground/deploy/install.sh play.melang.org
 # لم يُجرَّب على خادم حقيقي (لا نشر بأمر المالك): اقرأه قبل تشغيله.
 set -euo pipefail
-DOMAIN="${1:?اسم النطاق، مثل play.meemlang.org}"
+DOMAIN="${1:?اسم النطاق، مثل play.melang.org}"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"          # مجلد my_compiler
 APP=/opt/meem-playground
 
@@ -36,7 +36,7 @@ systemctl daemon-reload
 systemctl enable --now meem-playground
 
 # 6. الوسيط العكسي (TLS آلي) والجدار الناري
-sed "s/play.meemlang.org/$DOMAIN/" "$REPO/playground/deploy/Caddyfile" > /etc/caddy/Caddyfile
+sed "s/play.melang.org/$DOMAIN/" "$REPO/playground/deploy/Caddyfile" > /etc/caddy/Caddyfile
 mkdir -p /var/log/caddy && chown caddy:caddy /var/log/caddy
 systemctl reload caddy
 ufw default deny incoming

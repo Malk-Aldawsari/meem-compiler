@@ -143,7 +143,7 @@ find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum
 5. **valgrind memcheck** (`--track-origins=yes`، بلا فحص تسريب: الذاكرة يدوية، والباقي يقيسه الكاشف) على `d080626`: كل
    برامج المستوى الأعلى و`memory/` و`features/` التي لا وسائط لها ولا مدخلات، مبنيةً `--dynamic`: **62 برنامجاً، 62 نظيفة**،
    وناتجها (stdout وstderr ورمز الخروج) يطابق المرجع في الـ62؛ و`features/casts` خطأ ترجمة مقصود فلا يُبنى. (وعلى `d630630`:
-   النتيجة نفسها.) السكربت ليس في المستودع؛ نصه: لكل برنامج `meem build file.meem --dynamic -o file` ثم
+   النتيجة نفسها.) السكربت ليس في المستودع؛ نصه: لكل برنامج `meem build file.me --dynamic -o file` ثم
    `valgrind --tool=memcheck --error-exitcode=99 --track-origins=yes --leak-check=no -q ./ملف`.
 6. **الكتاب:** البيان بحزمة الإصدار: **290 مثالاً كلها تعمل بـ 0.13.0**.
 

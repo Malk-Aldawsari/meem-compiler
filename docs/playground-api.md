@@ -7,7 +7,7 @@
 
 ## العنوان
 
-متغير البناء في الموقع `PUBLIC_PLAYGROUND_API`: العنوان الكامل لنقطة التشغيل، مثل `https://play.meemlang.org/run`. (سلوك
+متغير البناء في الموقع `PUBLIC_PLAYGROUND_API`: العنوان الكامل لنقطة التشغيل، مثل `https://play.melang.org/run`. (سلوك
 الصفحة بلا ضبطه، و`PUBLIC_PLAYGROUND_INCLUDE_DEV`، كما في نسخة الموقع.) وصحة الخدمة: `GET /health` على الأصل نفسه.
 
 ## الطلب

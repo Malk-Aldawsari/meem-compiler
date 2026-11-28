@@ -11,24 +11,24 @@
 // (docs/allocators.md)
 no_default
 
-//# Fixes the generator's seed: what is drawn after it is one known sequence for that seed. Call it
-//# once at the start of the program for results that repeat.
-//# usage: seed(42)
+/// Fixes the generator's seed: what is drawn after it is one known sequence for that seed. Call it
+/// once at the start of the program for results that repeat.
+/// usage: seed(42)
 func seed(n i64) void:
     _random_seed(n)
 
-//# A random integer between `from_` and `to`, **both included**, each value equally likely.
-//# `from_` greater than `to` is a runtime error.
-//# (Unlike range(from_, to), which excludes its end: for a random index in a list write
-//# randint(0, len(items) - 1).)
-//# example: randint(5, 5)  ←  5
+/// A random integer between `from_` and `to`, **both included**, each value equally likely.
+/// `from_` greater than `to` is a runtime error.
+/// (Unlike range(from_, to), which excludes its end: for a random index in a list write
+/// randint(0, len(items) - 1).)
+/// example: randint(5, 5)  ←  5
 func randint(from_ i64, to i64) i64:
     if from_ > to:
         panic("random.randint: the lower bound is greater than the upper bound")
     return _random_between(from_, to)
 
-//# A random fraction greater than or equal to 0 and less than 1, with the full precision of the
-//# fraction (53 bits).
-//# example: float() < 1.0  ←  true
+/// A random fraction greater than or equal to 0 and less than 1, with the full precision of the
+/// fraction (53 bits).
+/// example: float() < 1.0  ←  true
 func float() f64:
     return _random_float()

@@ -63,9 +63,9 @@ stderr** (منذ 0.5.1) ورمز خروج 1. يأخذ نحو ثانية.
 ## الفحص: `meem --check --json`
 
 ```
-meem --check --json file.meem
-meem --check --json --stdin file.meem < المحتوى       # المحتوى من الإدخال؛ «file.meem» يحدد الاسم ومجلد الاستيراد
-meem --check --json file.meem --overlay path=content_file   # ملف مستورَد لم يُحفظ
+meem --check --json file.me
+meem --check --json --stdin file.me < المحتوى       # المحتوى من الإدخال؛ «file.me» يحدد الاسم ومجلد الاستيراد
+meem --check --json file.me --overlay path=content_file   # ملف مستورَد لم يُحفظ
 ```
 
 سطر JSON واحد على stdout. رمز الخروج 0 إن لم توجد أخطاء، و2 إن وُجدت.
@@ -74,8 +74,8 @@ meem --check --json file.meem --overlay path=content_file   # ملف مستور�
 {
   "version": 3,
   "ok": false,
-  "file": "main.meem",
-  "path": "/project/main.meem",
+  "file": "main.me",
+  "path": "/project/main.me",
   "summary": {"errors": 1, "warnings": 0},
   "diagnostics": [ { ... } ],
   "imports": [ { ... } ],
@@ -137,9 +137,9 @@ meem --check --json file.meem --overlay path=content_file   # ملف مستور�
 
 ### قيمة `file`
 
-- تشخيص في **الملف الرئيسي**: اسم الملف وحده (`main.meem`).
-- في **ملف مستورَد داخل مجلد الملف الرئيسي** (أو تحته): مساره نسبةً لذلك المجلد، بفاصل النظام (`tools/texts.meem`).
-- في **وحدة قياسية**: العلامة الثابتة `<stdlib>/` ثم اسم الملف (`<stdlib>/math.meem`)، أياً كان مكان تثبيت المجمّع.
+- تشخيص في **الملف الرئيسي**: اسم الملف وحده (`main.me`).
+- في **ملف مستورَد داخل مجلد الملف الرئيسي** (أو تحته): مساره نسبةً لذلك المجلد، بفاصل النظام (`tools/texts.me`).
+- في **وحدة قياسية**: العلامة الثابتة `<stdlib>/` ثم اسم الملف (`<stdlib>/math.me`)، أياً كان مكان تثبيت المجمّع.
 - في **ملف آخر من خارجه** (`MEEM_PATH`، أو مسار مقتبس يصعد بـ`..`): **المسار الكامل**.
 
 `file` هو ما يظهر في الرسائل النصية أيضاً. للمطابقة مع ملف مفتوح استعمل `path` دائماً.
@@ -147,7 +147,7 @@ meem --check --json file.meem --overlay path=content_file   # ملف مستور�
 ### المواضع المرتبطة `related`
 
 ```json
-"related": [{"kind": "origin", "file": "shared.meem", "path": "/project/shared.meem", "line": 3, "column": 15}]
+"related": [{"kind": "origin", "file": "shared.me", "path": "/project/shared.me", "line": 3, "column": 15}]
 ```
 
 | `kind` | متى |
@@ -193,9 +193,14 @@ meem --check --json file.meem --overlay path=content_file   # ملف مستور�
 
 ## وصف اللغة: `meem --list-keywords --json`
 
-مصدر التلوين والإكمال. الحقول: `version`، `contract`، `features`، `file_extension`، `comment`، `indent`، `string`،
-`identifier_stop_chars`، `keywords`، `compound_keywords`، `types`، `type_forms`، `extern_types`، `constants`،
-`builtins`، `operators`، `punctuation`.
+مصدر التلوين والإكمال. الحقول: `version`، `contract`، `features`، `file_extension`، `comment`،
+`block_comment`، `indent`، `string`، `identifier_stop_chars`، `keywords`، `compound_keywords`، `types`،
+`type_forms`، `extern_types`، `constants`، `builtins`، `operators`، `punctuation`.
+
+**التعليقات (منذ 0.18.1):** `comment` علامة تعليق السطر (`"//"`)، وهو نصّ واحد كما كان فلا يكسر
+قارئاً قديماً. و`block_comment` حقل مضاف لتعليق الأسطر المتعددة:
+`{"open": "/*", "close": "*/", "nested": true, "shebang": "#!"}` — و`nested` يعني أن كل `/*` داخل
+التعليق يلزمه `*/` خاصّ به. وإضافة اسم ليست كسراً، فرقم `contract` لم يتغيّر.
 
 ### `features`
 
@@ -211,7 +216,7 @@ meem --check --json file.meem --overlay path=content_file   # ملف مستور�
 | `modules` `ffi` | اللغة تدعم الوحدات (`import`) والدوال الخارجية (`extern`) |
 | `errors-on-stderr` | أخطاء الترجمة في الوضع النصي على stderr (منذ 0.5.0). غيابه: إصدار أقدم يكتبها على stdout |
 | `usage-on-stderr` | أخطاء الاستعمال (رمز 1) وسطر فشل `--self-test` على stderr (منذ 0.5.1) |
-| `program-args` | `meem file.meem -- args`: ما بعد `--` يصل البرنامج في `os.args()` (منذ 0.5.1) |
+| `program-args` | `meem file.me -- args`: ما بعد `--` يصل البرنامج في `os.args()` (منذ 0.5.1) |
 | `build-opt` | `meem build -O`، والحقل `build.optimized` في خرج البناء (منذ 0.5.2) |
 | `list-options` | `meem --list-options [--json]` (منذ 0.5.2) |
 | `build-o0` | `meem build` محسَّن افتراضياً (O2) و`-O0` يوقفه (منذ 0.6.0). بغيابه: البناء بلا O2 إلا مع `-O` |
@@ -287,23 +292,23 @@ extern ["library"] func name(param type, ...) return_type [as "c_name"]
 
 سطر واحد بلا `:` ولا جسم. الدالة المصرَّح بها تُستدعى كأي دالة، وتظهر في `--list-module`.
 
-## الوحدات المتاحة: `meem --list-modules [file.meem] --json`
+## الوحدات المتاحة: `meem --list-modules [file.me] --json`
 
-ما يجده `import name` من مجلد «file.meem» (ويُعدّ هو الملف الرئيسي للproject)، أو من المجلد الحالي إن لم يُذكر ملف.
+ما يجده `import name` من مجلد «file.me» (ويُعدّ هو الملف الرئيسي للproject)، أو من المجلد الحالي إن لم يُذكر ملف.
 
 ```json
 {"version": 1, "contract": 1, "directory": "/project",
- "modules": [{"name": "math", "origin": "standard", "path": "/.../stdlib/math.meem", "shadowed": false}]}
+ "modules": [{"name": "math", "origin": "standard", "path": "/.../stdlib/math.me", "shadowed": false}]}
 ```
 
 - `origin`: `standard` (القياسية) · `local` (مجلد الملف) · `project` (`libraries/`) · `path` (`MEEM_PATH`)، بهذا الترتيب.
 - `shadowed`: الاسم نفسه ظهر في مستوى أسبق، فهذا الملف لا يصل إليه `import name`.
-- القائمة تضم كل ملف `.meem` في تلك المجلدات، ومنها برامج ليست libraries؛ المجمّع لا يميّزها قبل استيرادها.
+- القائمة تضم كل ملف `.me` في تلك المجلدات، ومنها برامج ليست libraries؛ المجمّع لا يميّزها قبل استيرادها.
 
 ## وصف وحدة: `meem --list-module name|path --json`
 
 ```json
-{"version": 1, "module": "math", "file": "/.../math.meem", "standard": true,
+{"version": 1, "module": "math", "file": "/.../math.me", "standard": true,
  "functions": [{"name": "جذر", "usage": "جذر(س كسر)", "params": [{"name": "س", "type": "كسر"}],
                 "returns": "كسر", "summary": "...", "doc": ["...", "..."], "line": 12}],
  "structs":   [{"name": "...", "fields": [{"name": "...", "type": "...", "has_default": false}],
@@ -312,8 +317,8 @@ extern ["library"] func name(param type, ...) return_type [as "c_name"]
 ```
 
 - العلني فقط؛ ما سُبق بـ`private` لا يظهر. الدوال الخارجية (`extern`) تظهر مع الدوال.
-- `doc`: أسطر `##` المتتالية فوق التعريف، و`summary` أولها.
-- الاسم يُبحث عنه كما يبحث `import name` من المجلد الحالي؛ ما فيه `/` أو ينتهي بـ`.meem` مسار.
+- `doc`: أسطر `///` المتتالية فوق التعريف (كانت `##` حتى 0.18.0)، و`summary` أولها.
+- الاسم يُبحث عنه كما يبحث `import name` من المجلد الحالي؛ ما فيه `/` أو ينتهي بـ`.me` مسار.
 - **عند الخطأ** (وحدة غير موجودة، خطأ نحوي فيها): رمز الخروج 2، والخرج **بصيغة `--check --json` نفسها**
   (`ok: false` و`diagnostics`)، لا نص حر. ميّز الحالتين بوجود `diagnostics`.
 
@@ -332,7 +337,7 @@ extern ["library"] func name(param type, ...) return_type [as "c_name"]
 
 وبلا `--json` رسالة نصية على stderr، والرمز 2. ملف **مستورَد** ليس UTF-8 تشخيص `semantic` على سطر `import`، كما كان.
 
-## البناء: `meem build file.meem [-o result] --json`
+## البناء: `meem build file.me [-o result] --json`
 
 سطر JSON واحد على stdout، بصيغة `--check --json` نفسها (`ok`، `diagnostics`، `imports`، `files`...) ومعها:
 
@@ -416,13 +421,13 @@ $ meem --version --json
 كل تشخيص في `--check --json` فيه `id` أولَ حقوله: نص `E` ثم أربعة أرقام، أو `null`.
 
 ```json
-{"version": 3, "ok": false, "file": "example.meem", "path": "/project/example.meem",
+{"version": 3, "ok": false, "file": "example.me", "path": "/project/example.me",
  "summary": {"errors": 1, "warnings": 1},
  "diagnostics": [
   {"id": "E0274", "file": null, "severity": "warning", "phase": "semantic", "phase_label": "semantic",
    "message": "this expression does no work as a statement of its own", "line": 2, "column": 3, "length": 1,
    "hint": "use print(...) to show the value, or assign it to a variable.", "notes": [], "related": [],
-   "path": "/project/example.meem", "source_line": "x + 1", "advisory": false},
+   "path": "/project/example.me", "source_line": "x + 1", "advisory": false},
   {"id": "E0138", "file": null, "severity": "error", "phase": "semantic", "phase_label": "semantic",
    "message": "the variable 'not_defined' is not defined in this scope", "line": 3, "column": 7, "length": 11, ...}],
  "imports": [], "files": [...]}
@@ -446,7 +451,7 @@ $ meem --version --json
 [semantic warning E0274] line 2:3 - this expression does no work as a statement of its own
 [runtime error E0321] line 2:7 - the index 5 is out of bounds (the size is 1)
 [runtime error E0405] line 8:1 - a double free: the slot was made on line 4 and freed on line 6
-[error in the file E0384] line 1 - the file x.meem is not UTF-8 (an invalid byte 0xff at position 10)
+[error in the file E0384] line 1 - the file x.me is not UTF-8 (an invalid byte 0xff at position 10)
 [runtime error] line 1:1 - stopped                ← panic("stopped") من البرنامج: بلا معرّف
 ```
 
@@ -486,7 +491,7 @@ $ meem --version --json
   تلميح: حدّد النوع عند التعريف، مثل: الاسم قائمة[نص] = [] (أو شغّل --fix فيكتبها عنك)
 ```
 
-`meem --fix file.meem` يكتب `file_fixed.meem` (رمز 0) ما دام لا خطأ في الملف غير هذه الصيغ؛ وإلا رمز 2 وسطر يقول ذلك.
+`meem --fix file.me` يكتب `file_fixed.me` (رمز 0) ما دام لا خطأ في الملف غير هذه الصيغ؛ وإلا رمز 2 وسطر يقول ذلك.
 **المحرر**: زر «إصلاح» يناسب هذه التشخيصات بالتحديد (معرّفاتها أعلاه).
 
 ### 6. `--list-keywords --json`: ما أُضيف
@@ -564,7 +569,7 @@ $ meem --version --json
 لا كسر في العقد: `contract` 2، و`check_json` 3، و`language_info` 2. الجديد:
 
 - **الخيار `--release`** (في `--list-options`، `since` 0.10.0)، و`--debug` صار يشمل كاشف الذاكرة. والمحرر الذي يشغّل
-  `meem program.meem` يحصل على الكاشف افتراضياً: الاستعمال بعد التحرير خطأ تشغيل برمز 3 (`E0428` و`E0429` و`E0430` و`E0431`،
+  `meem program.me` يحصل على الكاشف افتراضياً: الاستعمال بعد التحرير خطأ تشغيل برمز 3 (`E0428` و`E0429` و`E0430` و`E0431`،
   في الفهرس كغيرها) بدل ناتج خاطئ أو سقوط. والتشغيل أبطأ وأثقل ذاكرة؛ ومن يقيس الأداء يمرّر `--release`.
 - تقرير `--debug-mem` بصيغته؛ ولا تقرير بلا `--debug-mem` (الكاشف الافتراضي لا يطبع شيئاً عند النهاية).
 
@@ -584,7 +589,7 @@ $ meem --version --json
 
 ```
 [memory] slots not freed: 2 of 3 (24 bytes)
-  main.meem, line 5: pointer[i64] × 1
+  main.me, line 5: pointer[i64] × 1
   line 9: pointer[struct node] × 1
 ```
 
@@ -597,7 +602,7 @@ $ meem --version --json
   [memory] note: blocks not freed from default: 3 (88 bytes), returned to the system at exit
     line 7: 2 blocks, 25 bytes
   [memory] alert: blocks not freed from the tracker made on line 2: 1 (8 bytes)
-    main.meem, line 3: 1 block, 8 bytes
+    main.me, line 3: 1 block, 8 bytes
   ```
 
   «معلومة» لما بقي من الافتراضي (القرار 5)، و«إنذار» لمخصص صريح (كاشف، أو النظام مع `--debug-mem`). تحت كلٍّ مواضع

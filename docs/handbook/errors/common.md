@@ -392,7 +392,7 @@ fs.write_file("ناتج.txt", "سطر\n")
 --- stdout ---
 --- stderr ---
 
-[semantic error E0397] example.meem:2:4 - the result of 'fs.write_file(...)' of type '!void' is dropped: it may be an unhandled error
+[semantic error E0397] example.me:2:4 - the result of 'fs.write_file(...)' of type '!void' is dropped: it may be an unhandled error
    2 | fs.write_file("ناتج.txt", "سطر\n")
      |    ^~~~~~~~~~~~~
   hint: handle the error where it is: try fs.write_file(...) (which passes the error to the function's caller), or fs.write_file(...) iferr e: then a block, or fs.write_file(...) iferr e: then a block that handles "e"

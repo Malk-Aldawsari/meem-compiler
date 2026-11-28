@@ -101,14 +101,14 @@ func make(x i64, m allocator) pointer[point]:
 
 func total_stage(count_points i64) i64:
     x = arena(system)
-    closure reset(x)                 # كل ما حُجز في المرحلة يعود دفعة واحدة
+    closure reset(x)                 // كل ما حُجز في المرحلة يعود دفعة واحدة
     total = 0
     for z in range(0, count_points):
         total += deref(make(z, x)).y
     return total
 
 print(total_stage(1000))
-d = make(7)                       # المخصص متروك: الافتراضي
+d = make(7)                       // المخصص متروك: الافتراضي
 closure free(d)
 print(deref(d).y)
 ```

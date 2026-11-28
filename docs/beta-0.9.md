@@ -51,7 +51,7 @@ print("...")
 
 ### الأمر
 ```sh
-meem myprogram.meem
+meem myprogram.me
 ```
 
 ### ما حدث
@@ -64,7 +64,7 @@ stderr كاملاً كما هو، ورمز الخروج (`echo $?`):
 سطر واحد.
 
 ### للأخطاء عند الترجمة (رمز 2)
-خرج `meem --check --json program.meem`:
+خرج `meem --check --json program.me`:
 
 ```json
 ```

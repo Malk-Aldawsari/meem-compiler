@@ -1,6 +1,6 @@
 # الوحدة `math`
 
-**مولَّدة** من تعليقات الشرح في `stdlib/math.meem` (`meem --list-module math --json`). تُستورد بـ`import math`
+**مولَّدة** من تعليقات الشرح في `stdlib/math.me` (`meem --list-module math --json`). تُستورد بـ`import math`
 وتُستدعى دوالها `math.fn(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
 
 ## `sqrt`

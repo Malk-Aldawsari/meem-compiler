@@ -49,30 +49,30 @@ class CliTests(unittest.TestCase):
     def test_runs_from_any_directory_with_relative_and_spaced_paths(self):
         """مسار الملف نسبي للمجلد الحالي؛ والاستيراد داخله نسبي لمجلد الملف لا للمجلد الحالي."""
         expected = (0, "42\n", "")
-        self.assertEqual(self.me(self.path("project/main.me"), cwd=self.path("elsewhere")), expected)    # مسار كامل
-        self.assertEqual(self.me("../project/main.me", cwd=self.path("elsewhere")), expected)             # نسبي للأعلى
-        self.assertEqual(self.me("main.me", cwd=self.path("project")), expected)                         # من مجلده
-        self.assertEqual(self.me("project/main.me", cwd=self.root), expected)                            # من الأب
-        self.assertEqual(self.me("../main.me", cwd=self.path("project/sub")), expected)                 # من مجلد المستورَد
+        self.assertEqual(self.meem(self.path("project/main.me"), cwd=self.path("elsewhere")), expected)    # مسار كامل
+        self.assertEqual(self.meem("../project/main.me", cwd=self.path("elsewhere")), expected)             # نسبي للأعلى
+        self.assertEqual(self.meem("main.me", cwd=self.path("project")), expected)                         # من مجلده
+        self.assertEqual(self.meem("project/main.me", cwd=self.root), expected)                            # من الأب
+        self.assertEqual(self.meem("../main.me", cwd=self.path("project/sub")), expected)                 # من مجلد المستورَد
 
     def test_generated_files_go_beside_the_source(self):
-        code, _, _ = self.me("../project/main.me", "--emit-ir", cwd=self.path("elsewhere"))
+        code, _, _ = self.meem("../project/main.me", "--emit-ir", cwd=self.path("elsewhere"))
         self.assertEqual(code, 0)
         self.assertTrue(os.path.exists(self.path("project/main.ll")))
         self.assertEqual(os.listdir(self.path("elsewhere")), [])
 
     def test_emit_ir_to_an_explicit_path_and_out_of_a_read_only_folder(self):
         target = self.path("elsewhere/out.ll")
-        code, out, err = self.me("project/main.me", f"--emit-ir={target}")
+        code, out, err = self.meem("project/main.me", f"--emit-ir={target}")
         self.assertEqual((code, out, err), (0, "42\n", ""))
         self.assertTrue(os.path.getsize(target) > 100)
         self.assertFalse(os.path.exists(self.path("project/main.ll")))
-        self.assertEqual(self.me("project/main.me", "--emit-ir=")[0], 1)
+        self.assertEqual(self.meem("project/main.me", "--emit-ir=")[0], 1)
         # مجلد المصدر للقراءة فقط: الملف في المجلد المؤقت للنظام، ومساره على stderr
         folder = self.path("project")
         os.chmod(folder, 0o555)
         try:
-            code, out, err = self.me("project/main.me", "--emit-ir")
+            code, out, err = self.meem("project/main.me", "--emit-ir")
         finally:
             os.chmod(folder, 0o755)
         moved = os.path.join(tempfile.gettempdir(), "main.ll")
@@ -83,7 +83,7 @@ class CliTests(unittest.TestCase):
         self.assertFalse(os.path.exists(self.path("project/main.ll")))
 
     def test_self_test_reports_one_line(self):
-        code, out, err = self.me("--self-test")
+        code, out, err = self.meem("--self-test")
         self.assertEqual((code, err), (0, ""))
         self.assertRegex(out, r"^meem \d+\.\d+\.\d+(\+[0-9a-f]{7}(\.dirty)?)?: the self-check passed \(4 checks in [\d.]+ s\)\n$")
 
@@ -106,7 +106,7 @@ class CliTests(unittest.TestCase):
         """--no-system: استيراد ملفات أو نظام من الملف الرئيسي أو من ملف يستورده خطأ ترجمة برمز 2، فحصاً وتشغيلاً."""
         self.write("project/sub/access.me", 'import fs\nfunc aqra_secret() str:\n    return fs.read_file("/etc/passwd") iferr ""\n')
         main = self.write("project/playground.me", 'import math\nimport "sub/access"\nimport os\nprint(math.sqrt(4.0))\n')
-        code, out, err = self.me("--check", "--json", main, "--no-system")
+        code, out, err = self.meem("--check", "--json", main, "--no-system")
         report = json.loads(out)
         self.assertEqual(code, 2)
         found = sorted((d["file"], d["line"], d["message"]) for d in report["diagnostics"])
@@ -114,11 +114,11 @@ class CliTests(unittest.TestCase):
             ("playground.me", 3, "the module 'os' is refused by the --no-system option"),
             (os.path.join("sub", "access.me"), 1, "the module 'fs' is refused by the --no-system option"),
         ])
-        code, out, err = self.me(main, "--no-system")
+        code, out, err = self.meem(main, "--no-system")
         self.assertEqual((code, out), (2, ""))
         safe = self.write("project/safe.me", 'import math\nimport random\nrandom.seed(1)\nprint(math.sqrt(9.0))\n')
-        self.assertEqual(self.me(safe, "--no-system"), (0, "3.0\n", ""))
-        self.assertEqual(self.me(main)[0], 0)          # بلا الخيار: كما كان
+        self.assertEqual(self.meem(safe, "--no-system"), (0, "3.0\n", ""))
+        self.assertEqual(self.meem(main)[0], 0)          # بلا الخيار: كما كان
 
     # --------------------------------------------------------- هيكل_سي يطابق مجمّع C للنظام
 
@@ -157,7 +157,7 @@ class CliTests(unittest.TestCase):
         exe = self.path("sizes")
         subprocess.run([cc, c_file, "-o", exe], check=True, capture_output=True, timeout=60)
         expected = subprocess.run([exe], check=True, capture_output=True, timeout=10).stdout.decode()
-        self.assertEqual(self.me(source), (0, expected, ""))
+        self.assertEqual(self.meem(source), (0, expected, ""))
 
     # --------------------------------------------------------- meem build
 
@@ -177,10 +177,10 @@ class CliTests(unittest.TestCase):
             'name = read_line("")\n'
             'print("اهلا ", name, " ", double(21))\n'
             'x = 0\nprint(1 / x)\n'))
-        direct = self.me(source, stdin="زيد\n")
+        direct = self.meem(source, stdin="زيد\n")
         self.assertEqual(direct[0], 3)
         output = self.path("elsewhere/program_built")
-        code, out, err = self.me("build", source, "-o", output, "--json")
+        code, out, err = self.meem("build", source, "-o", output, "--json")
         result = json.loads(out)
         self.assertEqual((code, result["ok"], result["version"]), (0, True, 1))
         self.assertEqual(result["build"]["output"], output)
@@ -191,7 +191,7 @@ class CliTests(unittest.TestCase):
                              cwd=self.tmp.name, env={}, timeout=60)
         self.assertEqual((ran.returncode, ran.stdout.decode("utf-8"), ran.stderr.decode("utf-8")), direct)
         # الاسم الافتراضي: اسم المصدر بلا امتداده بجواره
-        self.assertEqual(self.me("build", source)[0], 0)
+        self.assertEqual(self.meem("build", source)[0], 0)
         self.assertTrue(os.access(self.path("project/built"), os.X_OK))
 
     def test_build_accepts_a_user_declaration_of_a_c_function_the_compiler_also_uses(self):
@@ -202,10 +202,10 @@ class CliTests(unittest.TestCase):
         if self.linker_available() is None:
             self.skipTest("لا رابط على هذا الجهاز")
         source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs", "extern", "threads_pthread.me")
-        direct = self.me(source)
+        direct = self.meem(source)
         self.assertEqual(direct, (0, "بقفل: 200000 (0)\n", ""))
         output = self.path("خيوط")
-        self.assertEqual(self.me("build", source, "-o", output)[0], 0)
+        self.assertEqual(self.meem("build", source, "-o", output)[0], 0)
         ran = subprocess.run([output], capture_output=True, env={}, timeout=60)
         self.assertEqual((ran.returncode, ran.stdout.decode("utf-8"), ran.stderr.decode("utf-8")), direct)
 
@@ -215,26 +215,26 @@ class CliTests(unittest.TestCase):
         good = self.write("project/sound.me", 'print("تم")\n')
         bad = self.write("project/error.m", 'print(not_defined)\n')
         # --emit-obj: ملف كائني بلا ربط
-        code, out, _ = self.me("build", good, "--emit-obj", "-o", self.path("elsewhere/object"), "--json")
+        code, out, _ = self.meem("build", good, "--emit-obj", "-o", self.path("elsewhere/object"), "--json")
         built = json.loads(out)["build"]
         self.assertEqual((code, built["object"], built["output"]), (0, True, self.path("elsewhere/object.o")))
         self.assertGreater(os.path.getsize(built["output"]), 500)
         # خطأ ترجمة: رمز 2، لا ملف، والتشخيص بصيغة --check --json
         target = self.path("elsewhere/not_built")
-        code, out, _ = self.me("build", bad, "-o", target, "--json")
+        code, out, _ = self.meem("build", bad, "-o", target, "--json")
         result = json.loads(out)
         self.assertEqual((code, result["ok"], result["build"]), (2, False, None))
         self.assertEqual(result["diagnostics"][0]["line"], 1)
         self.assertFalse(os.path.exists(target))
-        self.assertEqual(self.me("build", bad, "-o", target)[0], 2)
+        self.assertEqual(self.meem("build", bad, "-o", target)[0], 2)
         # أخطاء الاستعمال: رمز 1
-        self.assertEqual(self.me("build")[0], 1)
-        self.assertEqual(self.me(good, "-o", target)[0], 1)                   # خيار بناء بلا build
-        self.assertEqual(self.me("build", good, "--static", "--dynamic")[0], 1)
-        code, out, err = self.me("build", good, "-o", good)
+        self.assertEqual(self.meem("build")[0], 1)
+        self.assertEqual(self.meem(good, "-o", target)[0], 1)                   # خيار بناء بلا build
+        self.assertEqual(self.meem("build", good, "--static", "--dynamic")[0], 1)
+        code, out, err = self.meem("build", good, "-o", good)
         self.assertEqual((code, out), (2, ""))
         self.assertIn("the source file itself", err)
-        code, _, err = self.me("build", good, "--target", "لا-هدف")
+        code, _, err = self.meem("build", good, "--target", "لا-هدف")
         self.assertEqual(code, 2)
         self.assertIn("an unknown target", err)
 
@@ -245,19 +245,19 @@ class CliTests(unittest.TestCase):
             'func fyb(n i64) i64:\n    if n < 2:\n        return n\n    return fyb(n - 1) + fyb(n - 2)\n'
             'q map[str, i64] = {}\nfor z in range(0, 50):\n    q["م" + str(z)] = fyb(z % 15)\n'
             'print(q["م49"], " ", len(q), " ", 7 / 2, " ", 1.0 / 3.0)\nx = [1, 2]\nprint(x[5])\n'))
-        direct = self.me(source)
+        direct = self.meem(source)
         self.assertEqual(direct[0], 3)                      # خطأ الحدود يبقى خطأ تشغيل برسالته
         results = []
         for options in (["-O0"], [], ["--cpu=native"]):
             target = self.path("project/calc_built")
-            code, out, _ = self.me("build", source, "-o", target, "--json", *options)
+            code, out, _ = self.meem("build", source, "-o", target, "--json", *options)
             self.assertEqual(code, 0, out)
             self.assertEqual(json.loads(out)["build"]["optimized"], options != ["-O0"])     # O2 افتراضياً منذ 0.6.0
             ran = subprocess.run([target], capture_output=True, timeout=60)
             results.append((ran.returncode, ran.stdout.decode("utf-8"), ran.stderr.decode("utf-8")))
         for result in results:
             self.assertEqual(result, direct)
-        code, _, err = self.me(source, "-O0")             # -O0 خيار بناء
+        code, _, err = self.meem(source, "-O0")             # -O0 خيار بناء
         self.assertEqual(code, 1)
         self.assertIn("come with build", err)
 
@@ -305,7 +305,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual((code, json.loads(out)["ok"]), (0, True))
 
     def test_list_options_is_the_parser_table(self):
-        code, out, err = self.me("--list-options", "--json")
+        code, out, err = self.meem("--list-options", "--json")
         self.assertEqual((code, err), (0, ""))
         info = json.loads(out)
         names = [o["name"] for o in info["options"]]
@@ -319,18 +319,18 @@ class CliTests(unittest.TestCase):
             self.assertTrue(option["description"])
             self.assertIn(option["scope"], ("run", "build", "check", "tool", "any"))
         # كل خيار في القائمة يقبله المحلل، وما ليس فيها خطأ استعمال
-        self.assertEqual(self.me("--khyar-not-in-list")[0], 1)
-        self.assertEqual(self.me("--list-options")[0], 0)
-        code, out, _ = self.me("--list-keywords", "--json")
+        self.assertEqual(self.meem("--khyar-not-in-list")[0], 1)
+        self.assertEqual(self.meem("--list-options")[0], 0)
+        code, out, _ = self.meem("--list-keywords", "--json")
         self.assertTrue({"build-opt", "list-options"} <= set(json.loads(out)["features"]))
 
     def test_build_with_debug_mem_reports_like_the_direct_run(self):
         if self.linker_available() is None:
             self.skipTest("لا رابط على هذا الجهاز")
         source = self.write("project/memory.me", 'm = new(5)\nn = m\nfree(m)\nfree(n)\n')
-        direct = self.me(source, "--debug-mem")
+        direct = self.meem(source, "--debug-mem")
         output = self.path("elsewhere/memory")
-        self.assertEqual(self.me("build", source, "-o", output, "--debug-mem")[0], 0)
+        self.assertEqual(self.meem("build", source, "-o", output, "--debug-mem")[0], 0)
         ran = subprocess.run([output], capture_output=True, env={}, timeout=60)
         self.assertEqual((ran.returncode, ran.stderr.decode("utf-8")), (direct[0], direct[2]))
         self.assertIn("a double free", direct[2])
@@ -351,7 +351,7 @@ class CliTests(unittest.TestCase):
 
     def test_removed_forms_are_errors_that_fix_rewrites(self):
         old = self.write("project/old.me", self.OLD_FORMS)
-        code, out, _ = self.me("--check", "--json", old)
+        code, out, _ = self.meem("--check", "--json", old)
         result = json.loads(out)
         self.assertEqual((code, result["ok"]), (2, False))
         self.assertEqual([(d["line"], d["severity"]) for d in result["diagnostics"]],
@@ -359,22 +359,22 @@ class CliTests(unittest.TestCase):
         self.assertTrue(all("--fix" in d["hint"] for d in result["diagnostics"]))
         self.assertTrue(all("deprecated" not in d for d in result["diagnostics"]))
         self.assertEqual(result["summary"], {"errors": 4, "warnings": 0})
-        self.assertEqual(self.me(old)[:2], (2, ""))               # لا يُنفَّذ شيء
+        self.assertEqual(self.meem(old)[:2], (2, ""))               # لا يُنفَّذ شيء
         # --fix يكتب البديل بالأنواع المستنتجة، فيعمل الملف المصحَّح بالمعنى القديم نفسه
-        code, out, err = self.me("--fix", old)
+        code, out, err = self.meem("--fix", old)
         self.assertEqual(code, 0, err)
         with open(self.path("project/old_fixed.me"), encoding="utf-8") as f:
             fixed = f.read()
         for line in ("    x i64", "    y f64 = 2.5", "m array[i64, 3] = [1, 2, 3]", "q list[i64] = []"):
             self.assertIn(line + "\n", fixed)
-        self.assertEqual(self.me(self.path("project/old_fixed.me"))[:2], (0, "[1, 2, 3] 2.5 [7]\n"))
+        self.assertEqual(self.meem(self.path("project/old_fixed.me"))[:2], (0, "[1, 2, 3] 2.5 [7]\n"))
 
     def test_removed_deprecation_options_are_usage_errors(self):
         clean = self.write("project/modern.me", 'print("أ" + "ب")\n')
         for option in ("--list-deprecated", "--deny-deprecated"):
             with self.subTest(option=option):
-                self.assertEqual(self.me(option, clean)[0], 1)
-        code, out, _ = self.me("--list-keywords", "--json")
+                self.assertEqual(self.meem(option, clean)[0], 1)
+        code, out, _ = self.meem("--list-keywords", "--json")
         features = set(json.loads(out)["features"])
         self.assertFalse({"list-deprecated", "deny-deprecated"} & features)
 
@@ -384,34 +384,34 @@ class CliTests(unittest.TestCase):
         ok = self.write("project/sound.me", 'print("تم")\n')
         compile_error = self.write("project/compile_error.me", 'print(not_defined)\n')
         runtime_error = self.write("project/runtime_error.me", 'print("قبل")\nx = 0\nprint(1 / x)\n')
-        self.assertEqual(self.me(ok)[0], 0)
-        self.assertEqual(self.me(compile_error)[0], 2)
-        code, out, err = self.me(runtime_error)
+        self.assertEqual(self.meem(ok)[0], 0)
+        self.assertEqual(self.meem(compile_error)[0], 2)
+        code, out, err = self.meem(runtime_error)
         self.assertEqual((code, out), (3, "قبل\n"))
         self.assertIn("division by zero", err)
-        self.assertEqual(self.me("--check", ok)[0], 0)
-        self.assertEqual(self.me("--check", compile_error)[0], 2)
-        self.assertEqual(self.me("--check", runtime_error)[0], 0)         # خطأ التشغيل لا يُكشف بالفحص
-        self.assertEqual(self.me(self.path("project/no_such.me"))[0], 1)     # ملف غير موجود
-        self.assertEqual(self.me()[0], 1)                                 # بلا ملف
-        code, out, err = self.me("--خيار_مجهول", ok)
+        self.assertEqual(self.meem("--check", ok)[0], 0)
+        self.assertEqual(self.meem("--check", compile_error)[0], 2)
+        self.assertEqual(self.meem("--check", runtime_error)[0], 0)         # خطأ التشغيل لا يُكشف بالفحص
+        self.assertEqual(self.meem(self.path("project/no_such.me"))[0], 1)     # ملف غير موجود
+        self.assertEqual(self.meem()[0], 1)                                 # بلا ملف
+        code, out, err = self.meem("--خيار_مجهول", ok)
         self.assertEqual((code, out), (1, ""))                              # أخطاء الاستعمال على stderr
         self.assertIn("an unknown option", err)
-        self.assertEqual(self.me()[1], "")
-        self.assertIn("please name the source file", self.me()[2])
-        self.assertEqual(self.me("--overlay")[0], 1)                      # خيار بلا قيمته
+        self.assertEqual(self.meem()[1], "")
+        self.assertIn("please name the source file", self.meem()[2])
+        self.assertEqual(self.meem("--overlay")[0], 1)                      # خيار بلا قيمته
 
     def test_version_and_help(self):
-        code, out, err = self.me("--version")
+        code, out, err = self.meem("--version")
         self.assertEqual((code, err), (0, ""))
         # صيغة ثابتة تُقرأ آلياً: الإصدار، ثم +تجزئة الإيداع إن عُرفت، ثم ‎.dirty لشجرة معدَّلة
         self.assertRegex(out, r"^meem \d+\.\d+\.\d+(\+[0-9a-f]{7}(\.dirty)?)?\n$")
-        code, out, _ = self.me("--version", "--json")
+        code, out, _ = self.meem("--version", "--json")
         info = json.loads(out)
         self.assertEqual(code, 0)
         self.assertEqual(info["name"], "meem")
         self.assertIs(info["bundled"], False)
-        self.assertEqual(f"meem {info['build']}\n", self.me("--version")[1])
+        self.assertEqual(f"meem {info['build']}\n", self.meem("--version")[1])
         self.assertRegex(info["version"], r"^\d+\.\d+\.\d+$")
         self.assertTrue(info["build"].startswith(info["version"]))
         self.assertIsInstance(info["dirty"], bool)
@@ -419,18 +419,18 @@ class CliTests(unittest.TestCase):
             self.assertEqual(info["build"].split("+")[1].split(".")[0], info["commit"][:7])
         for key in ("contract", "language_info", "check_json"):
             self.assertIsInstance(info[key], int)
-        code, out, _ = self.me("--help")
+        code, out, _ = self.meem("--help")
         self.assertEqual(code, 0)
         for text in ("--check", "--version", "Exit codes", "MEEM_PATH"):
             self.assertIn(text, out)
-        self.assertEqual(self.me("-h")[1], out)
+        self.assertEqual(self.meem("-h")[1], out)
 
     # --------------------------------------------------------- عقد الأدوات
 
     def test_check_json_lists_imports_files_and_related_positions(self):
         main = self.write("project/checker.me", 'import "sub/unit" as wh\nimport "sub/shared_unit"\nprint(first(["نص"]))\n')
         self.write("project/sub/shared_unit.me", 'func first(q list) i64:\n    return q[0] + 1\n')
-        code, out, _ = self.me("--check", "--json", "project/checker.me")
+        code, out, _ = self.meem("--check", "--json", "project/checker.me")
         result = json.loads(out)
         self.assertEqual((code, result["version"], result["ok"]), (2, 3, False))
         self.assertEqual(result["path"], main)
@@ -449,7 +449,7 @@ class CliTests(unittest.TestCase):
         """اسم مستورَد استُعمل قبل تعريف محلي يحجبه: الرسالة تشرح الحجب، وrelated يشير إلى التعريف المحلي."""
         main = self.write("project/shadowing.me", 'import "sub/shared_unit"\nprint(first([1]))\nfunc first(q list) i64:\n    return 0\n')
         self.write("project/sub/shared_unit.me", 'func first(q list) i64:\n    return q[0] + 1\n')
-        code, out, _ = self.me("--check", "--json", "project/shadowing.me")
+        code, out, _ = self.meem("--check", "--json", "project/shadowing.me")
         diagnostic = next(d for d in json.loads(out)["diagnostics"] if not d["advisory"])
         self.assertEqual((code, diagnostic["line"]), (2, 2))
         for text in ("shadows", "on line 3", "shared_unit"):
@@ -463,30 +463,30 @@ class CliTests(unittest.TestCase):
         """--overlay مسار=ملف: محتوى الملف المستورَد يُقرأ من ملف آخر (copy المحرر غير المحفوظة)."""
         main = self.path("project/main.me")
         unsaved = self.write("elsewhere/copy.txt", 'func double(x str) str:\n    return x + x\n')
-        code, out, _ = self.me("--check", "--json", main)
+        code, out, _ = self.meem("--check", "--json", main)
         self.assertEqual((code, json.loads(out)["ok"]), (0, True))
         overlay = f"{self.path('project/sub/unit.me')}={unsaved}"
-        code, out, _ = self.me("--check", "--json", main, "--overlay", overlay)
+        code, out, _ = self.meem("--check", "--json", main, "--overlay", overlay)
         result = json.loads(out)
         self.assertEqual((code, result["ok"]), (2, False))                  # ضاعف(21) لم تعد تقبل عدداً
         self.assertIn("double", result["diagnostics"][0]["message"])
         # الصيغة الأخرى للخيار، والملف الرئيسي نفسه من الإدخال القياسي
-        code, out, _ = self.me("--check", "--json", "--stdin", main, f"--overlay={overlay}",
+        code, out, _ = self.meem("--check", "--json", "--stdin", main, f"--overlay={overlay}",
                                  stdin='import "sub/unit"\nprint(double("ا"))\n')
         self.assertEqual((code, json.loads(out)["ok"]), (0, True))
         # ملف مستورَد لم يُنشأ على القرص بعد
         new_file = self.write("elsewhere/new.txt", 'func fresh() i64:\n    return 7\n')
-        code, out, _ = self.me("--check", "--json", "--stdin", main,
+        code, out, _ = self.meem("--check", "--json", "--stdin", main,
                                  "--overlay", f"{self.path('project/new.me')}={new_file}",
                                  stdin='import new\nprint(fresh())\n')
         self.assertEqual((code, json.loads(out)["ok"]), (0, True))
-        code, out, _ = self.me("--check", main, "--overlay", "بلا_علامة_يساوي")
+        code, out, _ = self.meem("--check", main, "--overlay", "بلا_علامة_يساوي")
         self.assertEqual(code, 1)
 
     def test_list_modules(self):
         os.makedirs(self.path("project/libraries"))
         self.write("project/libraries/shared_unit.me", 'const x = 1\n')
-        code, out, _ = self.me("--list-modules", "--json", "project/main.me")
+        code, out, _ = self.meem("--list-modules", "--json", "project/main.me")
         result = json.loads(out)
         self.assertEqual((code, result["directory"]), (0, self.path("project")))
         found = {(m["name"], m["origin"]) for m in result["modules"]}
@@ -497,7 +497,7 @@ class CliTests(unittest.TestCase):
             self.assertIn(module["origin"], ("standard", "local", "project", "path"))
 
     def test_list_module_error_is_json(self):
-        code, out, _ = self.me("--list-module", "no_such", "--json", cwd=self.path("project"))
+        code, out, _ = self.meem("--list-module", "no_such", "--json", cwd=self.path("project"))
         result = json.loads(out)
         self.assertEqual((code, result["ok"]), (2, False))
         self.assertIn("does not exist", result["diagnostics"][0]["message"])
@@ -506,16 +506,16 @@ class CliTests(unittest.TestCase):
         """الملف الرئيسي بغير الامتداد .م خطأ E0435 (منذ 0.11.0) في التشغيل والفحص والبناء؛ و--stdin لا يتأثر."""
         for name in ("program.txt", "بلا_امتداد", "program.MEEM"):
             path = self.write(name, 'print("س")\n')
-            code, out, err = self.me(path)
+            code, out, err = self.meem(path)
             self.assertEqual((code, out), (2, ""), name)
             self.assertIn("E0435", err)
-            code, out, _ = self.me("--check", "--json", path)
+            code, out, _ = self.meem("--check", "--json", path)
             self.assertEqual((code, json.loads(out)["diagnostics"][0]["id"]), (2, "E0435"), name)
-            self.assertEqual(self.me("build", path)[0], 2, name)
-        self.assertEqual(self.me("--check", "--stdin", stdin='print("س")\n')[0], 0)
+            self.assertEqual(self.meem("build", path)[0], 2, name)
+        self.assertEqual(self.meem("--check", "--stdin", stdin='print("س")\n')[0], 0)
 
     def test_language_description_for_tools(self):
-        code, out, _ = self.me("--list-keywords", "--json")
+        code, out, _ = self.meem("--list-keywords", "--json")
         info = json.loads(out)
         self.assertEqual(code, 0)
         roles = {kw["word"]: kw["role"] for kw in info["keywords"]}
@@ -528,11 +528,11 @@ class CliTests(unittest.TestCase):
         self.assertIn("extern", roles)                                       # كلمة محجوزة
         self.assertIn("raw_pointer", [t["word"] for t in info["types"]])
         self.assertIn("i32", [t["word"] for t in info["extern_types"]])
-        code, out, _ = self.me("--list-types", "--json")
+        code, out, _ = self.meem("--list-types", "--json")
         types = json.loads(out)
         self.assertEqual(types["types"], info["types"])
         self.assertEqual(types["extern_types"], info["extern_types"])
-        text = self.me("--list-types")[1] + self.me("--list-keywords")[1]
+        text = self.meem("--list-types")[1] + self.meem("--list-keywords")[1]
         for word in ("raw_pointer", "i32", "extern"):
             self.assertIn(word, text)
 
@@ -540,23 +540,23 @@ class CliTests(unittest.TestCase):
 
     def test_debug_mem_is_silent_without_cells(self):
         plain = self.write("project/no_slots.me", 'print("تم")\n')
-        self.assertEqual(self.me(plain, "--debug-mem"), (0, "تم\n", ""))
+        self.assertEqual(self.meem(plain, "--debug-mem"), (0, "تم\n", ""))
         unused = self.write("project/slot_not_made.me", 'if false:\n    m = new(1)\nprint(1)\n')
-        self.assertEqual(self.me(unused, "--debug-mem"), (0, "1\n", ""))
+        self.assertEqual(self.meem(unused, "--debug-mem"), (0, "1\n", ""))
         used = self.write("project/slot.me", 'm = new(1)\nfree(m)\n')
-        self.assertIn("[memory]", self.me(used, "--debug-mem")[2])
+        self.assertIn("[memory]", self.meem(used, "--debug-mem")[2])
 
     def test_run_checks_only_called_functions_of_imported_files(self):
         """التشغيل يفحص الملف الرئيسي كاملاً والمستدعى فقط من الوحدات؛ --check يفحص كل شيء."""
         self.write("project/sub/unit.me",
                    'func double(x i64) i64:\n    return x * 2\nfunc no_tstdaa(x i64) i64:\n    return x + "نص"\n')
         main = self.path("project/main.me")
-        self.assertEqual(self.me(main), (0, "42\n", ""))
-        code, out, err = self.me("--check", main)
+        self.assertEqual(self.meem(main), (0, "42\n", ""))
+        code, out, err = self.meem("--check", main)
         self.assertEqual(code, 0)
         self.assertIn("in a function that was never called", err)
         own = self.write("project/myfile.me", 'func no_tstdaa(x i64) i64:\n    return x + "نص"\nprint(1)\n')
-        self.assertIn("in a function that was never called", self.me(own)[2])              # الملف الرئيسي يُفحص كاملاً دائماً
+        self.assertIn("in a function that was never called", self.meem(own)[2])              # الملف الرئيسي يُفحص كاملاً دائماً
 
 
 if __name__ == "__main__":

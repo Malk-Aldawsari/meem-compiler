@@ -20,10 +20,10 @@ note "الحزمة: $($MEEM --version)"
 
 PASS=0; FAIL=0; SKIP=0; FAIL_NAMES=()
 
-check_one() {   # $1 = مسار المصدر .meem
+check_one() {   # $1 = مسار المصدر .me
     local src="$1"
     local name dir base ref args_file stdin_arg
-    name="$(basename "$src" .meem)"
+    name="$(basename "$src" .me)"
     dir="$(dirname "$src")"
     base="$dir/$name"
     ref="$base.out"
@@ -68,14 +68,14 @@ check_one() {   # $1 = مسار المصدر .meem
 PROG="$REPO/tests/programs"
 
 # الملفات المفردة
-for src in "$PROG"/*.meem; do
+for src in "$PROG"/*.me; do
     [ -f "$src" ] || continue
     check_one "$src"
 done
 
 # المجلدات المختارة: memory، pointers، features، safety
 for dir in memory pointers features safety; do
-    for src in "$PROG/$dir"/*.meem; do
+    for src in "$PROG/$dir"/*.me; do
         [ -f "$src" ] || continue
         check_one "$src"
     done

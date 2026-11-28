@@ -63,9 +63,9 @@ SHEBANG = "#!"
 
 
 class CommentError(ValueError):
-    """تعليق «/*» بلا إغلاق: line وcolumn موضع فتحه."""
-    def __init__(self, message, hint, line, column, length):
-        super().__init__(message)
+    """تعليق «/*» بلا إغلاق: line وcolumn موضع فتحه، ونصّ الرسالة عند رفع الخطأ في tokenize."""
+    def __init__(self, hint, line, column, length):
+        super().__init__(hint)
         self.hint, self.line, self.column, self.length = hint, line, column, length
 
 
@@ -141,7 +141,6 @@ def strip_comments(code):
         first_line, first_column = opens[0]
         deep = f" {len(opens)} comments are open here, so it needs {len(opens)} of them." if len(opens) > 1 else ""
         raise CommentError(
-            "an unclosed '/*' comment",
             "every /* needs a */ after it, and a /* inside a comment opens a nested comment that needs "
             "its own */ as well." + deep,
             first_line, first_column, 2,
@@ -198,8 +197,8 @@ def tokenize(code):
     try:
         code = strip_comments(code)
     except CommentError as e:
-        raise CompilerError(str(e), e.line, e.column, code, kind=PHASE_LEXICAL,
-                            hint=e.hint, length=e.length) from None
+        raise CompilerError("an unclosed '/*' comment", e.line, e.column, code,
+                            kind=PHASE_LEXICAL, hint=e.hint, length=e.length) from None
     tokens = []
     lines = code.splitlines()
     indent_stack = [0]

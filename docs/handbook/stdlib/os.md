@@ -1,6 +1,6 @@
 # الوحدة `os`
 
-**مولَّدة** من تعليقات الشرح في `stdlib/os.meem` (`meem --list-module os --json`). تُستورد بـ`import os`
+**مولَّدة** من تعليقات الشرح في `stdlib/os.me` (`meem --list-module os --json`). تُستورد بـ`import os`
 وتُستدعى دوالها `os.fn(...)`. الشرح الأطول وأمثلته في [../../stdlib.md](../../stdlib.md).
 
 ## `args`

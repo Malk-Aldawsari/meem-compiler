@@ -27,182 +27,182 @@ private extern "m" func log10_c(x f64) f64 as "log10"
 private extern "m" func log2_c(x f64) f64 as "log2"
 private extern "m" func exp_c(x f64) f64 as "exp"
 
-//# The ratio of a circle's circumference to its diameter.
-//# example: pi  ←  3.141592653589793
+/// The ratio of a circle's circumference to its diameter.
+/// example: pi  ←  3.141592653589793
 const pi = 3.141592653589793
 
-//# The base of the natural logarithm (Euler's number).
-//# example: e  ←  2.718281828459045
+/// The base of the natural logarithm (Euler's number).
+/// example: e  ←  2.718281828459045
 const e = 2.718281828459045
 
-//# The square root. A negative number: runtime error.
-//# example: sqrt(16.0)  ←  4.0
-//# example: sqrt(2)  ←  1.4142135623730951
+/// The square root. A negative number: runtime error.
+/// example: sqrt(16.0)  ←  4.0
+/// example: sqrt(2)  ←  1.4142135623730951
 func sqrt(x f64) f64:
     if x < 0:
         panic("math.sqrt: a negative number has no square root")
     return sqrt_c(x)
 
-//# The base raised to the power.
-//# example: pow(2, 10)  ←  1024.0
-//# example: pow(9, 0.5)  ←  3.0
+/// The base raised to the power.
+/// example: pow(2, 10)  ←  1024.0
+/// example: pow(9, 0.5)  ←  3.0
 func pow(base f64, exponent f64) f64:
     return pow_c(base, exponent)
 
-//# The absolute value of a fraction.
-//# example: abs(-2.5)  ←  2.5
+/// The absolute value of a fraction.
+/// example: abs(-2.5)  ←  2.5
 func abs(x f64) f64:
     return fabs_c(x)        // fabs: abs(-0.0) is 0.0 (the comparison < 0 does not see the zero's sign)
 
-//# The absolute value of an integer. The smallest integer: runtime error (it has no positive twin).
-//# example: abs_int(-7)  ←  7
+/// The absolute value of an integer. The smallest integer: runtime error (it has no positive twin).
+/// example: abs_int(-7)  ←  7
 func abs_int(n i64) i64:
     if n < 0:
         return -n
     return n
 
-//# The largest integer that does not exceed x. Outside the integer range: runtime error.
-//# example: floor(2.7)  ←  2
-//# example: floor(-2.1)  ←  -3
+/// The largest integer that does not exceed x. Outside the integer range: runtime error.
+/// example: floor(2.7)  ←  2
+/// example: floor(-2.1)  ←  -3
 func floor(x f64) i64:
     return _trunc_float(floor_c(x))
 
-//# The smallest integer not less than x. Outside the integer range: runtime error.
-//# example: ceil(2.1)  ←  3
-//# example: ceil(-2.7)  ←  -2
+/// The smallest integer not less than x. Outside the integer range: runtime error.
+/// example: ceil(2.1)  ←  3
+/// example: ceil(-2.7)  ←  -2
 func ceil(x f64) i64:
     return _trunc_float(ceil_c(x))
 
-//# The nearest integer; a half goes away from zero. Outside the integer range: runtime error.
-//# example: round(2.5)  ←  3
-//# example: round(-2.5)  ←  -3
-//# example: round(2.4)  ←  2
+/// The nearest integer; a half goes away from zero. Outside the integer range: runtime error.
+/// example: round(2.5)  ←  3
+/// example: round(-2.5)  ←  -3
+/// example: round(2.4)  ←  2
 func round(x f64) i64:
     return _trunc_float(round_c(x))
 
-//# The integer part of the fraction, dropping what is after the point (towards zero): it was
-//# `عدد(x)` before 0.12.0. Outside the i64 range, or not a number: runtime error.
-//# example: trunc(3.9)  ←  3
-//# example: trunc(-3.9)  ←  -3
+/// The integer part of the fraction, dropping what is after the point (towards zero): it was
+/// `عدد(x)` before 0.12.0. Outside the i64 range, or not a number: runtime error.
+/// example: trunc(3.9)  ←  3
+/// example: trunc(-3.9)  ←  -3
 func trunc(x f64) i64:
     return _trunc_float(x)
 
-//# Rounds to a number of decimal places (0 to 15). Anything else: runtime error.
-//# example: round_to(3.14159, 2)  ←  3.14
-//# example: round_to(2.5, 0)  ←  3.0
+/// Rounds to a number of decimal places (0 to 15). Anything else: runtime error.
+/// example: round_to(3.14159, 2)  ←  3.14
+/// example: round_to(2.5, 0)  ←  3.0
 func round_to(x f64, places i64) f64:
     if places < 0 or places > 15:
         panic("math.round_to: the number of places must be between 0 and 15")
     factor = pow_c(10, f64(places))
     return round_c(x * factor) / factor
 
-//# The smaller of two fractions.
-//# example: min(2.5, 1.5)  ←  1.5
+/// The smaller of two fractions.
+/// example: min(2.5, 1.5)  ←  1.5
 func min(a f64, b f64) f64:
     if a < b:
         return a
     return b
 
-//# The larger of two fractions.
-//# example: max(2.5, 1.5)  ←  2.5
+/// The larger of two fractions.
+/// example: max(2.5, 1.5)  ←  2.5
 func max(a f64, b f64) f64:
     if a > b:
         return a
     return b
 
-//# The smaller of two integers.
-//# example: min_int(3, -4)  ←  -4
+/// The smaller of two integers.
+/// example: min_int(3, -4)  ←  -4
 func min_int(a i64, b i64) i64:
     if a < b:
         return a
     return b
 
-//# The larger of two integers.
-//# example: max_int(3, -4)  ←  3
+/// The larger of two integers.
+/// example: max_int(3, -4)  ←  3
 func max_int(a i64, b i64) i64:
     if a > b:
         return a
     return b
 
-//# The sine of the angle (in radians).
-//# example: sin(0)  ←  0.0
+/// The sine of the angle (in radians).
+/// example: sin(0)  ←  0.0
 func sin(angle f64) f64:
     return sin_c(angle)
 
-//# The cosine of the angle (in radians).
-//# example: cos(0)  ←  1.0
+/// The cosine of the angle (in radians).
+/// example: cos(0)  ←  1.0
 func cos(angle f64) f64:
     return cos_c(angle)
 
-//# The tangent of the angle (in radians).
-//# example: tan(0)  ←  0.0
+/// The tangent of the angle (in radians).
+/// example: tan(0)  ←  0.0
 func tan(angle f64) f64:
     return tan_c(angle)
 
-//# The angle whose sine is x (in radians). x outside [-1, 1]: runtime error.
-//# example: asin(1)  ←  1.5707963267948966
+/// The angle whose sine is x (in radians). x outside [-1, 1]: runtime error.
+/// example: asin(1)  ←  1.5707963267948966
 func asin(x f64) f64:
     if x < -1.0 or x > 1.0:
         panic("math.asin: the value must be between -1 and 1")
     return asin_c(x)
 
-//# The angle whose cosine is x (in radians). x outside [-1, 1]: runtime error.
-//# example: acos(1)  ←  0.0
+/// The angle whose cosine is x (in radians). x outside [-1, 1]: runtime error.
+/// example: acos(1)  ←  0.0
 func acos(x f64) f64:
     if x < -1.0 or x > 1.0:
         panic("math.acos: the value must be between -1 and 1")
     return acos_c(x)
 
-//# The angle whose tangent is x (in radians).
-//# example: atan(0)  ←  0.0
+/// The angle whose tangent is x (in radians).
+/// example: atan(0)  ←  0.0
 func atan(x f64) f64:
     return atan_c(x)
 
-//# The angle of the point (x, y) from the horizontal axis (in radians, between -pi and pi). The
-//# order is y then x.
-//# example: atan2(1, 1)  ←  0.7853981633974483
+/// The angle of the point (x, y) from the horizontal axis (in radians, between -pi and pi). The
+/// order is y then x.
+/// example: atan2(1, 1)  ←  0.7853981633974483
 func atan2(y f64, x f64) f64:
     return atan2_c(y, x)
 
-//# Turns degrees into radians.
-//# example: to_radians(180)  ←  3.141592653589793
+/// Turns degrees into radians.
+/// example: to_radians(180)  ←  3.141592653589793
 func to_radians(degrees f64) f64:
     return degrees * pi / 180.0
 
-//# Turns radians into degrees.
-//# example: to_degrees(pi)  ←  180.0
+/// Turns radians into degrees.
+/// example: to_degrees(pi)  ←  180.0
 func to_degrees(radians f64) f64:
     return radians * 180.0 / pi
 
-//# The natural logarithm. A non-positive number: runtime error.
-//# example: log(1)  ←  0.0
+/// The natural logarithm. A non-positive number: runtime error.
+/// example: log(1)  ←  0.0
 func log(x f64) f64:
     if x <= 0:
         panic("math.log: the logarithm needs a positive number")
     return log_c(x)
 
-//# The logarithm to base 10. A non-positive number: runtime error.
-//# example: log10(100)  ←  2.0
+/// The logarithm to base 10. A non-positive number: runtime error.
+/// example: log10(100)  ←  2.0
 func log10(x f64) f64:
     if x <= 0:
         panic("math.log10: the logarithm needs a positive number")
     return log10_c(x)
 
-//# The logarithm to base 2. A non-positive number: runtime error.
-//# example: log2(8)  ←  3.0
+/// The logarithm to base 2. A non-positive number: runtime error.
+/// example: log2(8)  ←  3.0
 func log2(x f64) f64:
     if x <= 0:
         panic("math.log2: the logarithm needs a positive number")
     return log2_c(x)
 
-//# Euler's number raised to x.
-//# example: exp(0)  ←  1.0
+/// Euler's number raised to x.
+/// example: exp(0)  ←  1.0
 func exp(x f64) f64:
     return exp_c(x)
 
-//# The greatest common divisor of two integers (the sign is dropped; zero with n gives n).
-//# example: gcd(-12, 18)  ←  6
-//# example: gcd(0, 5)  ←  5
+/// The greatest common divisor of two integers (the sign is dropped; zero with n gives n).
+/// example: gcd(-12, 18)  ←  6
+/// example: gcd(0, 5)  ←  5
 func gcd(a i64, b i64) i64:
     x = abs_int(a)
     y = abs_int(b)
@@ -212,49 +212,49 @@ func gcd(a i64, b i64) i64:
         y = rest
     return x
 
-//# The least common multiple of two integers (zero if either is zero).
-//# example: lcm(4, 6)  ←  12
+/// The least common multiple of two integers (zero if either is zero).
+/// example: lcm(4, 6)  ←  12
 func lcm(a i64, b i64) i64:
     if a == 0 or b == 0:
         return 0
     return abs_int(a) / gcd(a, b) * abs_int(b)
 
-//# Is the value "not a number" (the result of an undefined operation such as 0.0 / 0.0)?
-//# example: is_nan(1.5)  ←  false
+/// Is the value "not a number" (the result of an undefined operation such as 0.0 / 0.0)?
+/// example: is_nan(1.5)  ←  false
 func is_nan(x f64) bool:
     return x != x
 
-//# Is the value infinite (positive or negative)?
-//# example: is_inf(1.5)  ←  false
-//# example: is_inf(1.0 / 0.0)  ←  true
+/// Is the value infinite (positive or negative)?
+/// example: is_inf(1.5)  ←  false
+/// example: is_inf(1.0 / 0.0)  ←  true
 func is_inf(x f64) bool:
     if x != x:
         return false
     return x - x != 0
 
-//# The fraction as text with a fixed number of places after the point (0 to 100), rounded to the
-//# nearest value; places outside that range: runtime error.
-//# The rounding is of the value actually stored (binary), and on an exact tie to the even digit:
-//# format_float(0.125, 2) gives 0.12, and format_float(2.675, 2) gives 2.67 because 2.675 is stored
-//# slightly below it. The result fills the places with zeros: format_float(2, 3) gives 2.000.
-//# example: format_float(3.14159, 2)  ←  3.14
-//# example: format_float(2, 3)  ←  2.000
-//# example: format_float(-1234.5678, 1)  ←  -1234.6
-//# example: format_float(0.125, 2)  ←  0.12
-//# example: format_float(2.5, 0)  ←  2
-//# The text comes from the allocator `a` if passed, otherwise from the default.
+/// The fraction as text with a fixed number of places after the point (0 to 100), rounded to the
+/// nearest value; places outside that range: runtime error.
+/// The rounding is of the value actually stored (binary), and on an exact tie to the even digit:
+/// format_float(0.125, 2) gives 0.12, and format_float(2.675, 2) gives 2.67 because 2.675 is stored
+/// slightly below it. The result fills the places with zeros: format_float(2, 3) gives 2.000.
+/// example: format_float(3.14159, 2)  ←  3.14
+/// example: format_float(2, 3)  ←  2.000
+/// example: format_float(-1234.5678, 1)  ←  -1234.6
+/// example: format_float(0.125, 2)  ←  0.12
+/// example: format_float(2.5, 0)  ←  2
+/// The text comes from the allocator `a` if passed, otherwise from the default.
 func format_float(x f64, places i64, a allocator) str:
     if places < 0 or places > 100:
         panic("math.format_float: the number of places must be between 0 and 100")
     return _str_format(x, places, a)
 
-//# The integer as text in a width of at least `width` characters (0 to 100): padded on the left with
-//# spaces, or with zeros after the sign when `zeros` is true. A number longer than the width is left
-//# as it is; a width outside the range is a runtime error (since 0.8.0).
-//# example: format_int(42, 5, true)  ←  00042
-//# example: format_int(-7, 4, true)  ←  -007
-//# example: format_int(123456, 3, true)  ←  123456
-//# The text comes from the allocator `a` if passed, otherwise from the default.
+/// The integer as text in a width of at least `width` characters (0 to 100): padded on the left with
+/// spaces, or with zeros after the sign when `zeros` is true. A number longer than the width is left
+/// as it is; a width outside the range is a runtime error (since 0.8.0).
+/// example: format_int(42, 5, true)  ←  00042
+/// example: format_int(-7, 4, true)  ←  -007
+/// example: format_int(123456, 3, true)  ←  123456
+/// The text comes from the allocator `a` if passed, otherwise from the default.
 func format_int(n i64, width i64, zeros bool, a allocator) str:
     if width < 0 or width > 100:
         panic("math.format_int: the width must be between 0 and 100")

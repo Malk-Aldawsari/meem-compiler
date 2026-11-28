@@ -140,12 +140,12 @@ class ModuleTests(unittest.TestCase):
 
     def test_list_module_describes_public_definitions(self):
         self.write("stdlike/geometry.me", (
-            "## نسبة محيط الدائرة إلى قطرها.\n"
+            "/// نسبة محيط الدائرة إلى قطرها.\n"
             'const pi = 3.14159\n'
             'private const sry = 1\n'
-            "## a point on the plane.\n"
+            "/// a point on the plane.\n"
             'struct point:\n    x f64\n    y f64 = 0\n'
-            "## مساحة الدائرة.\n## مثال: area(1.0)  ←  3.14159\n"
+            "/// مساحة الدائرة.\n/// مثال: area(1.0)  ←  3.14159\n"
             'func area(half_qtr f64) f64:\n    return pi * half_qtr * half_qtr\n'
             'private func msaadh() i64:\n    return sry\n'
         ))

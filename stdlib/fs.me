@@ -49,12 +49,12 @@ private func _write_with_mode(path str, content str, mode str) !void:
     if written != size or closed != 0:
         return error.SystemFailure with path
 
-//# The whole content of the file as text. It fails with: NotFound, PermissionDenied, NotAFile (a
-//# directory), TooLarge (bigger than 1 GB), NotText (bytes that are not UTF-8, or a zero byte),
-//# OutOfMemory, SystemFailure. Line endings stay as they are in the file.
-//# The text comes from the allocator `a` if passed, otherwise from the default; the caller owns it
-//# and frees it with free(text[, a]).
-//# usage: text = try read_file("data.txt")   or   read_file("data.txt") iferr ""
+/// The whole content of the file as text. It fails with: NotFound, PermissionDenied, NotAFile (a
+/// directory), TooLarge (bigger than 1 GB), NotText (bytes that are not UTF-8, or a zero byte),
+/// OutOfMemory, SystemFailure. Line endings stay as they are in the file.
+/// The text comes from the allocator `a` if passed, otherwise from the default; the caller owns it
+/// and frees it with free(text[, a]).
+/// usage: text = try read_file("data.txt")   or   read_file("data.txt") iferr ""
 func read_file(path str, a allocator) !str:
     file = fopen_c(path, "rb")
     if file == nil:
@@ -85,22 +85,22 @@ func read_file(path str, a allocator) !str:
     free_c(buffer)
     return content
 
-//# Writes the text into the file: it creates it when it does not exist, and replaces all of its
-//# content when it does. It fails with: NotFound (a missing directory in the path),
-//# PermissionDenied, NotAFile, SystemFailure. It adds no newline at the end.
-//# usage: try write_file("out.txt", "the first line\n")
+/// Writes the text into the file: it creates it when it does not exist, and replaces all of its
+/// content when it does. It fails with: NotFound (a missing directory in the path),
+/// PermissionDenied, NotAFile, SystemFailure. It adds no newline at the end.
+/// usage: try write_file("out.txt", "the first line\n")
 func write_file(path str, content str) !void:
     try _write_with_mode(path, content, "wb")
 
-//# Appends the text to the end of the file, and creates it when it does not exist. Its errors are
-//# those of write_file.
-//# usage: try append_file("log.txt", "a new event\n")
+/// Appends the text to the end of the file, and creates it when it does not exist. Its errors are
+/// those of write_file.
+/// usage: try append_file("log.txt", "a new event\n")
 func append_file(path str, content str) !void:
     try _write_with_mode(path, content, "ab")
 
-//# Is there a file at the path that opens for reading? false when there is nothing there, for a
-//# directory, and when there is no permission to read it. It does not fail.
-//# example: file_exists("/no/such/path/at/all")  ←  false
+/// Is there a file at the path that opens for reading? false when there is nothing there, for a
+/// directory, and when there is no permission to read it. It does not fail.
+/// example: file_exists("/no/such/path/at/all")  ←  false
 func file_exists(path str) bool:
     file = fopen_c(path, "rb")
     if file == nil:
@@ -110,12 +110,12 @@ func file_exists(path str) bool:
     closed = fclose_c(file)
     return failed == 0
 
-//# The lines of the file: its content split at every \n, without the ending itself. A last line with
-//# no line ending counts as a line; an empty file gives an empty list. A \r\n ending (Windows) is
-//# removed whole: no \r is left at the end of a line (since 0.8.0).
-//# Its errors are those of read_file. The list and its strings come from the allocator `a` if
-//# passed, otherwise from the default.
-//# usage: for line in try read_lines("data.txt"):
+/// The lines of the file: its content split at every \n, without the ending itself. A last line with
+/// no line ending counts as a line; an empty file gives an empty list. A \r\n ending (Windows) is
+/// removed whole: no \r is left at the end of a line (since 0.8.0).
+/// Its errors are those of read_file. The list and its strings come from the allocator `a` if
+/// passed, otherwise from the default.
+/// usage: for line in try read_lines("data.txt"):
 func read_lines(path str, a allocator) !list[str]:
     content = try read_file(path, a)
     lines = split(content, "\n", a)
@@ -129,10 +129,10 @@ func read_lines(path str, a allocator) !list[str]:
     free(content, a)
     return lines
 
-//# The names of what is in the directory (files and directories) sorted by code point, without "."
-//# and "..". It fails with: NotFound, PermissionDenied, NotADirectory, SystemFailure. The list and
-//# its strings come from the allocator `a` if passed, otherwise from the default.
-//# usage: for name in try list_dir("."):
+/// The names of what is in the directory (files and directories) sorted by code point, without "."
+/// and "..". It fails with: NotFound, PermissionDenied, NotADirectory, SystemFailure. The list and
+/// its strings come from the allocator `a` if passed, otherwise from the default.
+/// usage: for name in try list_dir("."):
 func list_dir(path str, a allocator) !list[str]:
     dir = opendir_c(path)
     if dir == nil:
@@ -149,16 +149,16 @@ func list_dir(path str, a allocator) !list[str]:
     sort(names)
     return names
 
-//# Creates a directory (it does not create the ones above it). It fails with: AlreadyExists,
-//# NotFound (the one above it), PermissionDenied, NotADirectory, SystemFailure.
-//# usage: try create_dir("out")
+/// Creates a directory (it does not create the ones above it). It fails with: AlreadyExists,
+/// NotFound (the one above it), PermissionDenied, NotADirectory, SystemFailure.
+/// usage: try create_dir("out")
 func create_dir(path str) !void:
     if mkdir_c(path, 511) != 0:
         return _os_last_error() with path
 
-//# Removes a file (not a directory). It fails with: NotFound, PermissionDenied, NotAFile (a
-//# directory), SystemFailure.
-//# usage: try remove_file("temp.txt")
+/// Removes a file (not a directory). It fails with: NotFound, PermissionDenied, NotAFile (a
+/// directory), SystemFailure.
+/// usage: try remove_file("temp.txt")
 func remove_file(path str) !void:
     if unlink_c(path) != 0:
         return _os_last_error() with path
@@ -177,15 +177,15 @@ private cstruct _file_box:
     capacity u64
     standard i32
 
-//# A file open for reading (from open_read or stdin()). It is closed with close(r), and better with
-//# closure fs.close(r) right after opening it.
-//# usage: r Reader = try fs.open_read("data.txt")
+/// A file open for reading (from open_read or stdin()). It is closed with close(r), and better with
+/// closure fs.close(r) right after opening it.
+/// usage: r Reader = try fs.open_read("data.txt")
 struct Reader:
     _box pointer[_file_box]
 
-//# A file open for writing (from open_write or open_append or stdout() or stderr()). close(w)
-//# flushes what is left and may fail.
-//# usage: w Writer = try fs.open_write("out.txt")
+/// A file open for writing (from open_write or open_append or stdout() or stderr()). close(w)
+/// flushes what is left and may fail.
+/// usage: w Writer = try fs.open_write("out.txt")
 struct Writer:
     _box pointer[_file_box]
 
@@ -198,53 +198,53 @@ private func _handle(box pointer[_file_box]) raw_pointer:
         panic("fs: the file was used after it was closed")
     return h
 
-//# Opens the file for reading line by line or as bytes. It fails with: NotFound, PermissionDenied,
-//# SystemFailure (and the path is in the error).
-//# usage: r = try fs.open_read("data.csv")  then  closure fs.close(r)
+/// Opens the file for reading line by line or as bytes. It fails with: NotFound, PermissionDenied,
+/// SystemFailure (and the path is in the error).
+/// usage: r = try fs.open_read("data.csv")  then  closure fs.close(r)
 func open_read(path str) !Reader:
     handle = fopen_c(path, "rb")
     if handle == nil:
         return _os_last_error() with path
     return Reader(_new_box(handle, 0))
 
-//# Opens the file for writing: it creates it, or empties it when it exists. It fails with: NotFound
-//# (a missing directory), PermissionDenied, NotAFile, SystemFailure.
-//# usage: w = try fs.open_write("out.txt")  then  closure try fs.close(w)
+/// Opens the file for writing: it creates it, or empties it when it exists. It fails with: NotFound
+/// (a missing directory), PermissionDenied, NotAFile, SystemFailure.
+/// usage: w = try fs.open_write("out.txt")  then  closure try fs.close(w)
 func open_write(path str) !Writer:
     handle = fopen_c(path, "wb")
     if handle == nil:
         return _os_last_error() with path
     return Writer(_new_box(handle, 0))
 
-//# Opens the file to append to its end, and creates it when it does not exist. Its errors are those
-//# of open_write.
-//# usage: log = try fs.open_append("server.log")  then  closure try fs.close(log)
+/// Opens the file to append to its end, and creates it when it does not exist. Its errors are those
+/// of open_write.
+/// usage: log = try fs.open_append("server.log")  then  closure try fs.close(log)
 func open_append(path str) !Writer:
     handle = fopen_c(path, "ab")
     if handle == nil:
         return _os_last_error() with path
     return Writer(_new_box(handle, 0))
 
-//# The standard input as a reader. close does not close it, and the output shares print's own
-//# buffer so their order never mixes.
-//# usage: line = try fs.read_line(fs.stdin())
+/// The standard input as a reader. close does not close it, and the output shares print's own
+/// buffer so their order never mixes.
+/// usage: line = try fs.read_line(fs.stdin())
 func stdin() Reader:
     return Reader(_new_box(_fs_stream(0), 1))
 
-//# The standard output as a writer (print's own buffer).
-//# usage: try fs.write_line(fs.stdout(), "done")
+/// The standard output as a writer (print's own buffer).
+/// usage: try fs.write_line(fs.stdout(), "done")
 func stdout() Writer:
     return Writer(_new_box(_fs_stream(1), 1))
 
-//# The standard error stream as a writer.
-//# usage: try fs.write_line(fs.stderr(), "warning: ", detail)
+/// The standard error stream as a writer.
+/// usage: try fs.write_line(fs.stderr(), "warning: ", detail)
 func stderr() Writer:
     return Writer(_new_box(_fs_stream(2), 1))
 
-//# The next line without its \n or \r\n, or nil at the end of the file; and a last line with no line
-//# ending is an ordinary line. It fails with: NotText (bytes that are not UTF-8, or a zero byte),
-//# TooLarge (longer than 1 GB), SystemFailure. The text comes from the allocator `a`, or the default.
-//# usage:  line = try fs.read_line(r)  then  if line == nil: stop
+/// The next line without its \n or \r\n, or nil at the end of the file; and a last line with no line
+/// ending is an ordinary line. It fails with: NotText (bytes that are not UTF-8, or a zero byte),
+/// TooLarge (longer than 1 GB), SystemFailure. The text comes from the allocator `a`, or the default.
+/// usage:  line = try fs.read_line(r)  then  if line == nil: stop
 func read_line(r Reader, a allocator) !str?:
     box = r._box
     file = _handle(box)
@@ -272,11 +272,11 @@ private func _mark_closed(box pointer[_file_box]) void:
         free_c(deref(box).line_buffer)
     deref(box) = _file_box(nil, nil, 0, deref(box).standard)
 
-//# Closes the file. For a reader it does not fail; for a writer it flushes what is left in its
-//# buffer first, so it may fail (!void): write  closure try fs.close(w).
-//# Closing twice, and using it after closing under any name, is a runtime error. The standard input,
-//# output and error are not closed (a writer is flushed).
-//# usage: closure fs.close(r)   or for a writer   closure try fs.close(w)
+/// Closes the file. For a reader it does not fail; for a writer it flushes what is left in its
+/// buffer first, so it may fail (!void): write  closure try fs.close(w).
+/// Closing twice, and using it after closing under any name, is a runtime error. The standard input,
+/// output and error are not closed (a writer is flushed).
+/// usage: closure fs.close(r)   or for a writer   closure try fs.close(w)
 func close(r Reader) void:
     box = r._box
     file = _handle(box)
@@ -296,32 +296,32 @@ private func _close_writer(w Writer) !void:
     if result != 0:
         return _os_last_error()
 
-//# Writes the values into the file joined as concat joins them (strings, numbers, characters,
-//# booleans and enum members), with no separator between them. write_line adds \n at the end. It
-//# fails with: PermissionDenied, SystemFailure (a full disk, say, which may show up at a flush or a
-//# close).
-//# usage: try fs.write(w, name, ",", count, "\n")   or   try fs.write_line(w, "total: ", total)
+/// Writes the values into the file joined as concat joins them (strings, numbers, characters,
+/// booleans and enum members), with no separator between them. write_line adds \n at the end. It
+/// fails with: PermissionDenied, SystemFailure (a full disk, say, which may show up at a flush or a
+/// close).
+/// usage: try fs.write(w, name, ",", count, "\n")   or   try fs.write_line(w, "total: ", total)
 func write(w Writer, text str) !void:
     written = fwrite_c(text, 1, u64(byte_len(text)), _handle(w._box))
     if written != u64(byte_len(text)):
         return _os_last_error()
 
-//# write and then \n at the end of the values.
-//# usage: try fs.write_line(w, "total: ", total)
+/// write and then \n at the end of the values.
+/// usage: try fs.write_line(w, "total: ", total)
 func write_line(w Writer, text str) !void:
     try write(w, text)
     try write(w, "\n")
 
-//# Flushes the writer's buffer to the file now (so what was written is not lost if the program is
-//# killed afterwards). It fails with: SystemFailure.
-//# usage: try fs.flush(log)
+/// Flushes the writer's buffer to the file now (so what was written is not lost if the program is
+/// killed afterwards). It fails with: SystemFailure.
+/// usage: try fs.flush(log)
 func flush(w Writer) !void:
     if fflush_c(_handle(w._box)) != 0:
         return _os_last_error()
 
-//# Fills the slice from the file up to its length, and returns how much was read; 0 at the end of
-//# the file. It fails with: SystemFailure.
-//# usage: block = alloc(byte, 65536)  then  n = try fs.read_bytes(r, block)
+/// Fills the slice from the file up to its length, and returns how much was read; 0 at the end of
+/// the file. It fails with: SystemFailure.
+/// usage: block = alloc(byte, 65536)  then  n = try fs.read_bytes(r, block)
 func read_bytes(r Reader, bytes slice[byte]) !i64:
     file = _handle(r._box)
     n = i64(fread_c(_slice_data(bytes), 1, u64(len(bytes)), file))
@@ -329,33 +329,33 @@ func read_bytes(r Reader, bytes slice[byte]) !i64:
         return _os_last_error()
     return n
 
-//# Writes the whole slice (and a part of it with chunk). It fails with: PermissionDenied,
-//# SystemFailure.
-//# usage: try fs.write_bytes(w, chunk(block, 0, n))
+/// Writes the whole slice (and a part of it with chunk). It fails with: PermissionDenied,
+/// SystemFailure.
+/// usage: try fs.write_bytes(w, chunk(block, 0, n))
 func write_bytes(w Writer, bytes slice[byte]) !void:
     written = fwrite_raw_c(_slice_data(bytes), 1, u64(len(bytes)), _handle(w._box))
     if written != u64(len(bytes)):
         return _os_last_error()
 
-//# Moves the reading position to the byte numbered `offset` from the start of the file, and
-//# position(r) is where it is now. Both fail with: SystemFailure.
-//# usage: try fs.seek(r, 8)
+/// Moves the reading position to the byte numbered `offset` from the start of the file, and
+/// position(r) is where it is now. Both fail with: SystemFailure.
+/// usage: try fs.seek(r, 8)
 func seek(r Reader, offset i64) !void:
     if fseek_c(_handle(r._box), offset, 0) != 0:
         return _os_last_error()
 
-//# The reading position now, in bytes from the start of the file.
-//# usage: at = try fs.position(r)
+/// The reading position now, in bytes from the start of the file.
+/// usage: at = try fs.position(r)
 func position(r Reader) !i64:
     at = ftell_c(_handle(r._box))
     if at < 0:
         return _os_last_error()
     return at
 
-//# The whole file as bytes, with no UTF-8 check (for images and binary files). It fails as read_file
-//# does, except NotText. The slice comes from the allocator `a`, or the default, and the caller
-//# frees it with free(bytes[, a]).
-//# usage: b = try fs.read_file_bytes("image.png")  then  closure free(b)
+/// The whole file as bytes, with no UTF-8 check (for images and binary files). It fails as read_file
+/// does, except NotText. The slice comes from the allocator `a`, or the default, and the caller
+/// frees it with free(bytes[, a]).
+/// usage: b = try fs.read_file_bytes("image.png")  then  closure free(b)
 func read_file_bytes(path str, a allocator) !slice[byte]:
     file = fopen_c(path, "rb")
     if file == nil:
@@ -378,9 +378,9 @@ func read_file_bytes(path str, a allocator) !slice[byte]:
         return error.SystemFailure with path
     return bytes
 
-//# Writes the slice into the file: it creates it or replaces its content. Its errors are those of
-//# write_file.
-//# usage: try fs.write_file_bytes("out.bin", bytes)
+/// Writes the slice into the file: it creates it or replaces its content. Its errors are those of
+/// write_file.
+/// usage: try fs.write_file_bytes("out.bin", bytes)
 func write_file_bytes(path str, bytes slice[byte]) !void:
     file = fopen_c(path, "wb")
     if file == nil:
