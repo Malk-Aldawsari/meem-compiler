@@ -64,6 +64,20 @@ class DestructureNode(ASTNode):
         self.value_expr = value_expr
 
 
+class ErrorPartNode(ASTNode):
+    """داخلي (0.19.0): خطأ قيمةٍ قد تفشل — الحقل 0 من {رقم الخطأ، القيمة}. نوعه error?."""
+    def __init__(self, value_expr, line=0, column=0):
+        super().__init__(line, column)
+        self.value_expr = value_expr
+
+
+class ValuePartNode(ASTNode):
+    """داخلي (0.19.0): قيمة قيمةٍ قد تفشل — الحقل 1. نوعه النوع الداخلي."""
+    def __init__(self, value_expr, line=0, column=0):
+        super().__init__(line, column)
+        self.value_expr = value_expr
+
+
 class TypeArgNode(ASTNode):
     """وسيط هو نوع مركّب مكتوب لمدمجة تأخذ نوعاً (حجم_النوع(مصفوفة[كسر64, 3])، 0.14.0): يُقرأ نوعاً لا تعبيراً."""
     def __init__(self, texpr, line=0, column=0):
@@ -342,9 +356,15 @@ class ExternFuncNode(ASTNode):
         self.c_name = c_name or name
 
 class ReturnNode(ASTNode):
-    def __init__(self, value_expr=None, line=0, column=0):
+    """
+    ارجع. value_expr القيمة (أو None). و0.19.0: في دالة قد تفشل يُكتب «ارجع قيمة, خطأ» فتصير
+    error_expr تعبير الخطأ وvalue_expr القيمة (أو صفّ القيم)، وmulti يقول إنها كُتبت بفواصل.
+    """
+    def __init__(self, value_expr=None, line=0, column=0, error_expr=None, multi=False):
         super().__init__(line, column)
         self.value_expr = value_expr
+        self.error_expr = error_expr
+        self.multi = multi
 
 class NoDefaultNode(ASTNode):
     """بلا_افتراضي: ترويسة في أول الوحدة؛ لا حجز من المخصص الافتراضي فيها (docs/manual-memory.md، القسم 2.11)."""

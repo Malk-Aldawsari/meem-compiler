@@ -290,6 +290,12 @@ class ErrorContextRuntime:
         errval, file_name, line, func, trace = f.args
         value = f.var(I32, errval)
         null = ir.Constant(SLOT.as_pointer(), None)
+        # 0.19.0: «لاشيء» (صفر) ليس خطأً، فلا خانة له ولا موضع: يرجع كما هو
+        zero_bb, work_bb = f.fn.append_basic_block("at_nil"), f.fn.append_basic_block("at_work")
+        b.cbranch(b.icmp_unsigned("==", errval, I32(0)), zero_bb, work_bb)
+        b.position_at_end(zero_bb)
+        b.ret(I32(0))
+        b.position_at_end(work_bb)
         slot = b.call(self.function("slot"), [errval])
 
         def fresh():

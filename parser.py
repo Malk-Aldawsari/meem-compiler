@@ -79,8 +79,9 @@ class Parser:
 
     # ---------------------------------------------------------------- أدوات
 
-    def peek(self):
-        return self.tokens[self.pos] if self.pos < len(self.tokens) else None
+    def peek(self, ahead=0):
+        at = self.pos + ahead
+        return self.tokens[at] if at < len(self.tokens) else None
 
     def describe(self, tok):
         if tok is None:
@@ -186,6 +187,82 @@ class Parser:
                                  hint="write T? once: its value is either of type T or nil.")
             texpr.mark_column = mark.column
         return texpr
+
+    def _is_bare_error_optional(self):
+        """هل الموضع «error?» بلا اسم؟ (قناة الخطأ في نوع الإرجاع، 0.19.0)"""
+        first, second = self.peek(), self.peek(1)
+        if not (first and first.type == TOKEN_IDENT and first.value == "error"):
+            return False
+        return bool(second) and second.type == TOKEN_PUNCT and second.value == OPTIONAL_MARK
+
+    def parse_return_type(self):
+        """
+        نوع الإرجاع (0.19.0، docs/design-errors-go.md): قيمة، أو قيم مسمّاة، وقد ينتهي بـ«error?»
+        بلا اسم فتكون الدالة قد تفشل:
+
+            i64                        قيمة لا تفشل
+            error?                     خطأ وحده
+            (i64, error?)              قيمة وخطأ (اسم القيمة اختياري حين تكون وحدها)
+            (min i64, max i64, error?) قيمتان مسمّاتان وخطأ
+            (quotient i64, rest i64)   صفّ لا يفشل، كما كان
+
+        و«error?» **باسم** حقلٌ عادي قيمته خطأ، لا قناة خطأ.
+        """
+        hint = ("write the return type (i64, str, list[i64], void), or values and a trailing error:  "
+                "(i64, error?)   (min i64, max i64, error?)   error?")
+        if self._is_bare_error_optional():
+            tok = self.peek()
+            self.consume(TOKEN_IDENT)
+            self.consume(TOKEN_PUNCT, OPTIONAL_MARK)
+            return TypeExpr("!", [TypeExpr("void", [], line=tok.line, column=tok.column)],
+                            line=tok.line, column=tok.column, fallible=True, error_set=None)
+        if not self.is_op("("):
+            return self.parse_type("the return type after ')'", hint=hint)
+
+        open_tok = self.consume(TOKEN_OP, "(")
+        names, types, fails = [], [], False
+        while True:
+            if self._is_bare_error_optional():
+                self.consume(TOKEN_IDENT)
+                self.consume(TOKEN_PUNCT, OPTIONAL_MARK)
+                fails = True
+                if self.is_punct(","):
+                    raise self.error("'error?' comes last in the return type", self.peek(), hint=hint)
+                break
+            named = bool(self.peek(1) and not (self.peek(1).type == TOKEN_PUNCT and self.peek(1).value in (",",))
+                         and not (self.peek(1).type == TOKEN_OP and self.peek(1).value == ")"))
+            name = None
+            if named and self.peek() and self.peek().type == TOKEN_IDENT:
+                name = self.name(what="a field name in the return type", hint=hint).value
+                if name in names:
+                    raise self.error(f"the field '{name}' is repeated in the return type", self.peek(), hint=hint)
+            names.append(name)
+            types.append(self.parse_type(f"the type of '{name}' in the return type" if name
+                                         else "a type in the return type", hint))
+            if not self.is_punct(","):
+                break
+            self.consume(TOKEN_PUNCT, ",")
+        self.consume(TOKEN_OP, ")", hint=hint)
+
+        if not fails:
+            if len(types) < 2:
+                raise self.error("a tuple has two fields or more", open_tok,
+                                 hint="for one value write its type alone; and a tuple:  (quotient i64, rest i64)")
+            if any(name is None for name in names):
+                raise self.error("every field of a tuple has a name", open_tok,
+                                 hint="a tuple is written with its field names and types:  (quotient i64, rest i64)")
+            return TypeExpr("()", types, line=open_tok.line, column=open_tok.column, fields=names)
+
+        if not types:                       # (error?) وحدها: كـerror? المجرّدة
+            inner = TypeExpr("void", [], line=open_tok.line, column=open_tok.column)
+        elif len(types) == 1:
+            inner = types[0]
+        else:
+            if any(name is None for name in names):
+                raise self.error("with two values or more every one of them has a name", open_tok,
+                                 hint="write:  (min i64, max i64, error?)")
+            inner = TypeExpr("()", types, line=open_tok.line, column=open_tok.column, fields=names)
+        return TypeExpr("!", [inner], line=open_tok.line, column=open_tok.column, fallible=True, error_set=None)
 
     def parse_tuple_type(self, what):
         """
@@ -414,10 +491,7 @@ class Parser:
                 else:
                     break
         self.consume(TOKEN_OP, ")", hint="did you forget to close the parameter bracket?")
-        ret_type = self.parse_type(
-            "the return type after ')'",
-            hint="write the return type (i64, str, list[i64], void, say) and then ':'.",
-        )
+        ret_type = self.parse_return_type()
         return func_name_tok, params, ret_type, type_params, type_constraints, type_sites
 
     def is_punct(self, value):
@@ -552,8 +626,9 @@ class Parser:
             return None
         nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
         if nxt is not None and nxt.type == TOKEN_PUNCT and (nxt.value == "=" or nxt.value in ASSIGN_OPERATORS):
-            # «خاتمه = 3»: كلمة محجوزة اسماً، قبل أن تُقرأ بداية جملتها
-            self.check_name(tok)
+            # «خاتمه = 3»: كلمة محجوزة اسماً، قبل أن تُقرأ بداية جملتها. و«_ = f()» إهمال صريح (0.19.0)
+            if not (tok.value == "_" and nxt.value == "="):
+                self.check_name(tok)
 
         # استورد مكتبه   /   استورد "ادوات/نصوص"   /   استورد مكتبه باسم م
         if tok.type == TOKEN_IDENT and tok.value == "import":
@@ -867,11 +942,19 @@ class Parser:
         # أمر الإرجاع
         if tok.type == TOKEN_IDENT and tok.value == "return":
             t_ret = self.consume(TOKEN_IDENT, "return")
+            exprs = []
             if self.peek() and self.peek().type not in (TOKEN_NEWLINE, TOKEN_DEDENT):
-                expr = self.parse_expression()
-            else:
-                expr = None
-            return ReturnNode(expr, line=t_ret.line, column=t_ret.column)
+                exprs.append(self.parse_expression())
+                while self.is_punct(","):       # 0.19.0: ارجع قيمة, خطأ (آخرها الخطأ)
+                    self.consume(TOKEN_PUNCT, ",")
+                    exprs.append(self.parse_expression())
+            if len(exprs) > 1:
+                *values, error = exprs
+                value = values[0] if len(values) == 1 else TupleNode(
+                    values, line=values[0].line, column=values[0].column)
+                return ReturnNode(value, line=t_ret.line, column=t_ret.column,
+                                  error_expr=error, multi=True)
+            return ReturnNode(exprs[0] if exprs else None, line=t_ret.line, column=t_ret.column)
 
         # تعريف هيكل
         # هيكل_سي [معبّأ] الاسم: هيكل بتخطيط C (docs/low-level.md)
@@ -1334,7 +1417,11 @@ class Parser:
                 and t[5].type == TOKEN_IDENT)
 
     def starts_destructure(self):
-        """اسم (أو _) ثم فاصلة ثم أسماء حتى «=»: تفكيك صف."""
+        """اسم (أو _) ثم فاصلة ثم أسماء حتى «=»: تفكيك صف. و«_ =» وحدها إهمال صريح (0.19.0)."""
+        first, second = self.peek(), self.peek(1)
+        if (first is not None and first.type == TOKEN_IDENT and first.value == "_"
+                and second is not None and second.type == TOKEN_PUNCT and second.value == "="):
+            return True
         i = self.pos
         count = 0
         while i < len(self.tokens):

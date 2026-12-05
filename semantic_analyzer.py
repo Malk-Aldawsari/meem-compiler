@@ -38,6 +38,7 @@ from . import lowlevel              # noqa: F401  (يسجّل مدمجات ال�
 from . import std_intrinsics       # noqa: F401  (يسجّل الدوال الداخلية للمكتبة القياسية)
 from .allocators import ALLOCATOR_CONSTANTS, is_default_allocator, require_allocator
 from .ast_nodes import (ASTNode, TypeExpr, TypeArgNode, TupleNode, DestructureNode, GenericArgsNode,
+                        ErrorPartNode, ValuePartNode,
                         TraitDefNode, ImplementsNode)
 from .ast_nodes import (
     NumberNode, FloatNode, StringNode, CharNode, BoolNode, NoneNode,
@@ -149,6 +150,11 @@ def mangle_generic(name, type_args):
     """اسم نسخة المعمَّم: «زوج[نص,عدد64]». ثابت مشتق من الأنواع لا من عدّاد (design-generics 4)."""
     return f"{name}[{', '.join(type_to_arabic(t) for t in type_args)}]"
 
+def node_at(line, column):
+    """عقدة موضع وحدها، لرسالة تشير إلى سطر وعمود معلومين (0.19.0)."""
+    return ASTNode(line, column)
+
+
 class SemanticAnalyzer:
     def __init__(self, source_code: str = ""):
         self.source_code = source_code
@@ -161,6 +167,8 @@ class SemanticAnalyzer:
 
         self.errors = []
         self.warnings = []
+        # الأخطاء المعلّقة (0.19.0): {اسم المتغير: (سطر، عمود) إسنادِه} حتى تُقرأ
+        self.error_pendings = {}
 
         self.in_loop = False
         self.loop_depth = 0
@@ -442,6 +450,7 @@ class SemanticAnalyzer:
         if program is None:
             nodes[:] = hoist_c_structs(nodes)
             self.analyze_block(nodes)
+            self.error_pendings_check(None, "program")   # 0.19.0: خطأ لم يُفحص في المستوى الأعلى
         else:
             for module in program.modules:
                 module.nodes[:] = hoist_c_structs(module.nodes)
@@ -457,6 +466,7 @@ class SemanticAnalyzer:
                 self.enter_module(module.key)
                 self.current_scope = self.main_scope
                 self.analyze_block(module.nodes)
+                self.error_pendings_check(None, "module")   # 0.19.0: خطأ لم يُفحص في المستوى الأعلى
         if not self.errors:
             # تحليلة الهروب الواحدة: ملخص لكل دالة، وتحذيرا الذاكرة E0471 وE0472 (0.13.0، memory_check.py)، قبل فحص
             # الدوال غير المستدعاة (ما لا يُستدعى لا يسرّب)
@@ -921,7 +931,7 @@ class SemanticAnalyzer:
     def analyze_value(self, node):
         """يحلل تعبيراً يجب أن ينتج قيمة (أي ليس استدعاء دالة من نوع فراغ)."""
         t = self.analyze(node)
-        if is_fallible(t):
+        if is_fallible(t) and not self.fallible_allowed():
             self.fallible_misuse(node, t)
         if t == "void":
             name = node.name if isinstance(node, FuncCallNode) else "the function"
@@ -938,18 +948,26 @@ class SemanticAnalyzer:
             )
         return t
 
+    def fallible_allowed(self):
+        """هل الموضع الجاري يقبل قيمة قد تفشل (الإسناد يفحصها بنفسه، 0.19.0)؟"""
+        return getattr(self, "allow_fallible_value", False)
+
     def fallible_misuse(self, node, t, discarded=False):
         """قيمة !ن في موضع لا يقبلها: خطأ ترجمة يقول ما يُكتب (docs/errors-design.md، القسم 4)."""
         what = f"'{node.name}(...)'" if isinstance(node, FuncCallNode) else "this expression"
-        inner = type_to_arabic(t[1])
         source = f"{node.name}(...)" if isinstance(node, FuncCallNode) else "the expression"
+        no_value = t[1] == "void"
+        # 0.19.0: الخطأ قيمة إرجاع أخيرة، فالنداء يُفكَّك (docs/design-errors-go.md)
         if discarded:
-            message = f"the result of {what} of type '!{inner}' is dropped: it may be an unhandled error"
+            message = f"the result of {what} may be an error and is dropped"
         else:
-            message = f"{what} is of type '!{inner}' (it may fail) and is not used as if it were '{inner}'"
+            message = f"{what} returns {'an error' if no_value else 'a value and an error'}: take them both"
+        take = f"err = {source}" if no_value else f"value, err = {source}"
+        drop = f"_ = {source}" if no_value else f"value, _ = {source}"
         self.raise_error(
             message, node,
-            hint=f"handle the error where it is: try {source} (which passes the error to the function's caller), or {source} iferr {'fallback' if t[1] != 'void' else 'e: then a block'}, or {source} iferr e: then a block that handles \"e\"",
+            hint=f"write  {take}  and then  if err != nil:  (or  match err), "
+                 f"or drop the error on purpose with  {drop}",
             length=len(node.name) if isinstance(node, FuncCallNode) else None,
         )
 
@@ -1114,9 +1132,113 @@ class SemanticAnalyzer:
             hint="write a tuple where its type is known: a return in a function whose return type is a tuple, or a variable with its type: n (quotient i64, rest i64) = (3, 1), or an item in a list whose type is known.",
             length=1)
 
+    def visit_ErrorPartNode(self, node):
+        """داخلي: خطأ قيمةٍ قد تفشل."""
+        self.analyze(node.value_expr)
+        return ("opt", "error")
+
+    def visit_ValuePartNode(self, node):
+        """داخلي: قيمة قيمةٍ قد تفشل."""
+        t = self.analyze(node.value_expr)
+        return t[1] if is_fallible(t) else UNKNOWN
+
+    def error_pending(self, name, line, column):
+        """
+        خطأ أُسند ولم يُقرأ بعد (0.19.0، docs/design-errors-go.md القرار 2د). يُغلق عند أول قراءة،
+        وما بقي معلَّقاً عند نهاية الكتلة أو عند الإرجاع خطأُ ترجمة.
+        """
+        pending = self.error_pendings
+        if name in pending:
+            first = pending[name]
+            self.raise_error(
+                f"the error in '{name}' is written over before it was checked", node_at(line, column),
+                hint=f"check the first error (if {name} != nil) before the next call, "
+                     f"or ignore it with _ — it was set on line {first[0]}", length=len(name))
+        pending[name] = (line, column)
+
+    def error_read(self, name):
+        """قراءة خطأ: تُغلق تعليقه."""
+        self.error_pendings.pop(name, None)
+
+    def error_pendings_check(self, node, where):
+        """ما بقي من أخطاء معلّقة: خطأ ترجمة واحد عن أولها."""
+        if not self.error_pendings:
+            return
+        if self.errors:                 # فوق خطأ آخر: لا رسالة ثانية مشتقّة منه
+            self.error_pendings.clear()
+            return
+        name, (line, column) = next(iter(self.error_pendings.items()))
+        self.error_pendings.clear()
+        self.raise_error(
+            f"the error in '{name}' is never checked", node_at(line, column),
+            hint=f"write  if {name} != nil:  (or match {name}), or pass it on with  return {name}, "
+                 f"or ignore it on purpose with  _  in place of the name", length=len(name))
+
+    def destructure_fallible(self, node, value_t):
+        """
+        n, err = f() حيث f ترجع (ن, error?) — 0.19.0: القيمة والخطأ في متغير مخفي واحد
+        {رقم الخطأ، القيمة}، ثم إسناد عادي لكل اسم: الأخير يأخذ الخطأ، والباقي القيمة أو حقولها.
+        """
+        inner = value_t[1]
+        hidden = f"·res{node.line}_{node.column}"
+        holder = AssignNode(hidden, node.value_expr, line=node.line, column=node.column)
+        holder.sem_var_type = value_t               # القيمة قد تفشل: تُخزَّن كما هي في المخفي
+        self.current_scope.define(hidden, value_t)
+        expanded = [holder]
+        *value_targets, (err_target, err_line, err_column) = node.targets
+        wanted = 0 if inner == "void" else (len(lang_types.TUPLES[inner[1]][0])
+                                            if lang_types.is_tuple(inner) else 1)
+        if len(value_targets) != wanted:
+            shape = ("err = f()" if wanted == 0 else
+                     "value, err = f()" if wanted == 1 else
+                     ", ".join(lang_types.TUPLES[inner[1]][0]) + ", err = f()")
+            self.raise_error(
+                f"the call gives {wanted} value(s) and an error, and {len(value_targets)} name(s) "
+                f"were written before the error", node,
+                hint=f"write:  {shape}   (and _ for what you do not want)", length=1)
+        if wanted:
+            value_holder = f"·val{node.line}_{node.column}"
+            part = ValuePartNode(VarNode(hidden, line=node.line, column=node.column),
+                                 line=node.line, column=node.column)
+            part.sem_type = inner
+            value_assign = AssignNode(value_holder, part, line=node.line, column=node.column)
+            value_assign.sem_var_type = inner
+            self.current_scope.define(value_holder, inner)
+            expanded.append(value_assign)
+            if wanted == 1:
+                target, line, column = value_targets[0]
+                if target != "_":
+                    one = AssignNode(target, VarNode(value_holder, line=line, column=column),
+                                     line=line, column=column)
+                    self.analyze_statement(one)
+                    expanded.append(one)
+            else:
+                names, _types = lang_types.TUPLES[inner[1]]
+                for (target, line, column), fname in zip(value_targets, names):
+                    if target == "_":
+                        continue
+                    one = AssignNode(target, GetFieldNode(VarNode(value_holder, line=line, column=column),
+                                                          fname, line=line, column=column),
+                                     line=line, column=column)
+                    self.analyze_statement(one)
+                    expanded.append(one)
+        if err_target != "_":
+            err_part = ErrorPartNode(VarNode(hidden, line=err_line, column=err_column),
+                                     line=err_line, column=err_column)
+            err_part.sem_type = ("opt", "error")
+            err_assign = AssignNode(err_target, err_part, line=err_line, column=err_column)
+            self.analyze_statement(err_assign)
+            expanded.append(err_assign)
+            self.error_pending(err_target, err_line, err_column)
+        node.sem_expanded = expanded
+        return None
+
     def visit_DestructureNode(self, node):
         """خ, ب = قسم(7, 2): الصف في متغير مخفي، ثم إسناد عادي لكل اسم من حقله (والمولّد يُنفّذ sem_expanded)."""
         hidden = f"·row{node.line}_{node.column}"
+        probe = self.analyze(node.value_expr)
+        if is_fallible(probe):                     # 0.19.0: قيمة وخطأ
+            return self.destructure_fallible(node, probe)
         holder = AssignNode(hidden, node.value_expr, line=node.line, column=node.column)
         self.analyze_statement(holder)
         symbol = self.current_scope.lookup(hidden)
@@ -1125,6 +1247,11 @@ class SemanticAnalyzer:
             node.sem_expanded = [holder]
             return None
         if not lang_types.is_tuple(value_t):
+            if len(node.targets) == 1 and node.targets[0][0] == "_":
+                self.raise_error(
+                    "'_ =' is for dropping the error of a call that may fail, and this value cannot fail",
+                    node.value_expr,
+                    hint="call it as a statement of its own, or put the value in a variable.")
             self.raise_error(
                 f"destructuring is for a tuple, and the value is of type '{type_to_arabic(value_t)}'", node.value_expr,
                 hint="q, r = f() where f returns a tuple:  func f() (quotient i64, rest i64):")
@@ -1606,6 +1733,8 @@ class SemanticAnalyzer:
                 and self.imported_constant(node.name, node) is None):
             return self.function_value(node)
         symbol = self.lookup_variable(node.name, node)
+        if symbol.type == ("opt", "error"):
+            self.error_read(node.name)          # 0.19.0: قراءة الخطأ تُغلق تعليقه
         if is_optional(symbol.type):
             narrowed = self.narrowed_type(node.name)
             if narrowed is not None:
@@ -2009,7 +2138,21 @@ class SemanticAnalyzer:
         expected = declared if declared is not None else (existing.type if existing else None)
         if type_error and self.is_empty_literal(node.value_expr):
             raise type_error            # لا تحذير «بلا نوع عناصر» فوق خطأ في النوع المكتوب نفسه
-        val_type = self.analyze_expected(node.value_expr, expected)
+        saved_allow = getattr(self, "allow_fallible_value", False)
+        self.allow_fallible_value = True
+        try:
+            val_type = self.analyze_expected(node.value_expr, expected)
+        finally:
+            self.allow_fallible_value = saved_allow
+        if is_fallible(val_type):
+            if val_type[1] != "void":
+                self.fallible_misuse(node.value_expr, val_type)
+            # 0.19.0: err = g() حيث g ترجع error? وحده — المتغير خطأٌ اختياري
+            part = ErrorPartNode(node.value_expr, line=node.value_expr.line, column=node.value_expr.column)
+            part.sem_type = ("opt", "error")
+            node.value_expr = part
+            val_type = ("opt", "error")
+            self.error_pending(node.var_name, node.line, node.column)
         symbol = self.assignment_symbol(node.var_name, node)
         name_len = len(node.var_name)
         if type_error:
@@ -2678,7 +2821,9 @@ class SemanticAnalyzer:
                 else:
                     try:
                         pt = self.analyze_value(pattern)
-                        if (target_type != UNKNOWN and pt != UNKNOWN
+                        # 0.19.0: match على error? — الحالات أخطاء، و«لاشيء» النجاح
+                        error_case = target_type == ("opt", "error") and pt in ("error", "none")
+                        if (target_type != UNKNOWN and pt != UNKNOWN and not error_case
                                 and not (is_numeric(target_type) and is_numeric(pt))
                                 and pt != target_type):
                             self.raise_error(
@@ -4401,22 +4546,72 @@ class SemanticAnalyzer:
         return None
 
     def fallible_return(self, func, ret, node):
-        """ارجع في دالة !ن: بخطأ (ارجع خطأ.اسم)، أو بقيمة من ن، أو وحدها في !فراغ."""
+        """
+        ارجع في دالة ترجع (ن, error?) — 0.19.0:
+            return value, nil       نجاح بقيمة
+            return value, err       فشل، والقيمة محفوظة كما كُتبت
+            return err              فشل بلا قيمة (القيمة بتات صفرية)
+            return                  في دالة ترجع error? وحده: نجاح
+        """
         inner = ret[1]
         node.sem_ret_type = ret
         node.sem_error_return = False
+        shape = (f"the shape is:  return value, nil   (success)   or   return value, err   (failure)"
+                 if inner not in ("void", UNKNOWN) else
+                 "the shape is:  return nil   (success)   or   return err   (failure), or 'return' alone for success")
+        if node.error_expr is not None:
+            # ارجع قيمة, خطأ: آخر العناصر هو الخطأ
+            et = self.analyze_expected(node.error_expr, ("opt", "error"))
+            if et not in ("error", "none", ("opt", "error"), UNKNOWN):
+                self.raise_error(
+                    f"the last value of 'return' in a function that may fail is the error, but the type "
+                    f"'{type_to_arabic(et)}' was found", node.error_expr, hint=shape)
+            node.sem_error_return = et in ("error", ("opt", "error"))
+            if node.sem_error_return:
+                source, restrict = self.returned_error_source(node.error_expr)
+                self.contribute_error(source, restrict, node.error_expr)
+            if inner in ("void", UNKNOWN):
+                if node.value_expr is not None:
+                    self.raise_error(
+                        f"the function '{func['name']}' returns 'error?' alone, so there is no value before the error",
+                        node.value_expr, hint="write:  return nil   or   return err")
+                return None
+            if node.value_expr is None:
+                self.raise_error(
+                    f"the function '{func['name']}' returns a value and an error: the value is missing", node,
+                    hint=shape, length=len("return"))
+            vt = self.analyze_expected(node.value_expr, inner)
+            if UNKNOWN not in (inner, vt):
+                if isinstance(inner, tuple) and not is_pointer(inner) and not is_optional(inner):
+                    if not spec_matches(inner, vt):
+                        self.raise_error(
+                            f"the returned value's type '{type_to_arabic(vt)}' does not match "
+                            f"'{type_to_arabic(inner)}' in the return type of the function '{func['name']}'",
+                            node.value_expr)
+                else:
+                    self.check_assignable(
+                        inner, vt, node.value_expr,
+                        f"the returned value's type '{type_to_arabic(vt)}' does not match "
+                        f"'{type_to_arabic(inner)}' in the return type of the function '{func['name']}'")
+            return None
         if node.value_expr is None:
             if inner not in ("void", UNKNOWN):
                 self.raise_error(
-                    f"the function '{func['name']}' returns '!{type_to_arabic(inner)}': return a value or an error", node,
-                    hint="write:  return value   or   return error.name", length=len("return"))
+                    f"the function '{func['name']}' returns a value and an error", node,
+                    hint=shape, length=len("return"))
             return None
         vt = self.analyze_expected(node.value_expr, inner if inner not in ("void", UNKNOWN) else None)
-        if vt == "error":
-            node.sem_error_return = True
-            source, restrict = self.returned_error_source(node.value_expr)
-            self.contribute_error(source, restrict, node.value_expr)
+        if vt in ("error", "none"):
+            node.sem_error_return = vt == "error"
+            if node.sem_error_return:
+                source, restrict = self.returned_error_source(node.value_expr)
+                self.contribute_error(source, restrict, node.value_expr)
+            node.error_expr, node.value_expr = node.value_expr, None
             return None
+        if inner not in ("void", UNKNOWN):
+            self.raise_error(
+                f"the function '{func['name']}' may fail, so 'return' names the error too", node.value_expr,
+                hint=shape)
         if inner == "void":
             self.raise_error(
                 f"the function '{func['name']}' returns '!void': either 'return' alone or 'return error.name'", node.value_expr,
@@ -5210,6 +5405,7 @@ class SemanticAnalyzer:
         saved_unsafe = self.unsafe_depth
         saved_narrowing, self.narrowing = self.narrowing, [{}]   # جسم الدالة لا يرى تضييق موضع الاستدعاء
         saved_bindings, self.error_bindings = self.error_bindings, [{}]
+        saved_pendings, self.error_pendings = self.error_pendings, {}   # 0.19.0: لكل دالة تتبّعها
         caller_module = self.module.key if self.module is not None else None
         # كل تغيير في الحالة داخل try: خطأ في أي موضع (ومنه RecursionError في نسخ جسم عميق) يعيدها كلها، فلا يرى
         # المستدعي defer_frames فارغة (كشفه ملف مصدر بخمسة آلاف دالة متسلسلة: IndexError يخفي RecursionError، 0.9)
@@ -5219,11 +5415,13 @@ class SemanticAnalyzer:
             # جسم الدالة يُحلَّل في سياق ملفها: نصه، ونطاقه الأعلى، وما استورده هو
             self.enter_module(info.get("module"))
             self._analyze_function_body(info, fnode, param_types)
+            self.error_pendings_check(fnode, "function")
         finally:
             self.enter_module(caller_module)
             self.current_scope, self.current_func, self.loop_depth, self.in_loop, self.defer_frames = saved
             self.narrowing = saved_narrowing
             self.error_bindings = saved_bindings
+            self.error_pendings = saved_pendings
             self.unsafe_depth = saved_unsafe
             self.current_func_ret_type = self.current_func["ret_type"] if self.current_func else None
 

@@ -29,6 +29,7 @@ from .ast_nodes import (
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, ImportNode, StructFieldNode, DeferNode,
     ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode, ErrorContextNode,
+    ErrorPartNode, ValuePartNode,
     DefaultAllocatorNode, UnsafeBlockNode, UncheckedNode, NoDefaultNode, TupleNode, DestructureNode,
     TaggedUnionPatternNode,
 )
@@ -1012,6 +1013,8 @@ class CodeGenerator:
     def opt_present(self, val, t):
         """i1: هل القيمة الاختيارية موجودة (ليست لاشيء)؟"""
         b, inner = self.builder, t[1]
+        if inner == "error":        # error? (0.19.0): الصفر لاشيء
+            return b.icmp_unsigned("!=", val, ir.Constant(val.type, 0))
         if inner == "str":
             return b.icmp_unsigned("!=", b.extract_value(val, 0), ir.Constant(I8P, None))
         if lang_types.is_pointer_like(inner):
@@ -1020,6 +1023,8 @@ class CodeGenerator:
 
     def opt_value(self, val, t):
         """القيمة الداخلية (بعد الفحص). الهيكل والصف (0.14.0) يُعادان في موضع مؤقت: القيمة المركّبة مؤشر إلى موضعها."""
+        if t[1] == "error":         # error? (0.19.0): القيمة هي الرقم نفسه
+            return val
         if lang_types.is_pointer_like(t[1]):
             return val
         inner = self.builder.extract_value(val, 1)
@@ -1033,6 +1038,8 @@ class CodeGenerator:
         return self.STR_NULL if t[1] == "str" else ir.Constant(get_llvm_type(t), None)
 
     def opt_wrap(self, val, t):
+        if t[1] == "error":         # error? (0.19.0): بلا غلاف
+            return val
         if lang_types.is_pointer_like(t[1]):
             return val
         b = self.builder
@@ -2121,6 +2128,10 @@ class CodeGenerator:
             cmp_res = b.call(self.runtime("str_cmp"), [left_text, left_len, right_text, right_len])
             return b.icmp_signed(op, cmp_res, I32(0), name="strcmp_tmp"), "bool"
 
+        # 0.19.0: error? تمثيله الرقم نفسه، فمقارنته بخطأ مقارنة رقمين
+        if op in ("==", "!=") and {left_type, right_type} <= {"error", ("opt", "error")} \
+                and "error" in (left_type, right_type):
+            left_type = right_type = "error"
         if left_type == right_type == "error" and op in ("==", "!="):
             # الرمز وحده يُقارن: المقبض في البتات العليا سياق لا هوية (منذ 0.11.0)
             mask = I32(0xFFFF)
@@ -3599,6 +3610,22 @@ class CodeGenerator:
         elif isinstance(node, ErrorContextNode):
             return self.eval_error_context(node), "error"
 
+        elif isinstance(node, ErrorPartNode):
+            # 0.19.0: خطأ قيمةٍ قد تفشل = الحقل 0 (رقم الخطأ، و0 هو nil)
+            val, _ = self.eval_expr(node.value_expr)
+            return b.extract_value(val, 0), ("opt", "error")
+
+        elif isinstance(node, ValuePartNode):
+            # 0.19.0: قيمة قيمةٍ قد تفشل = الحقل 1
+            val, vtype = self.eval_expr(node.value_expr)
+            inner = vtype[1] if is_fallible(vtype) else self.sem(node)
+            inner_val = b.extract_value(val, 1)
+            if self.is_aggregate(inner):
+                slot = self.alloca(get_llvm_type(inner), "val_part")
+                b.store(inner_val, slot)
+                return slot, inner
+            return inner_val, inner
+
         elif isinstance(node, VarNode):
             constant = getattr(node, "sem_allocator_const", None)
             if constant is not None:
@@ -4316,9 +4343,15 @@ class CodeGenerator:
             result = ir.Constant(result_ty, None)
             failing = getattr(node, "sem_error_return", False)
             if failing:
-                code, _ = self.eval_expr(node.value_expr)
+                code, _ = self.eval_expr(node.error_expr)
                 code = self.error_site(code, node)     # منشأ الخطأ، أو خطوة في مساره (0.11.0)
                 result = self.builder.insert_value(result, code, 0)
+                if node.value_expr is not None:        # 0.19.0: ارجع قيمة, خطأ — القيمة محفوظة
+                    val, vtype = self.eval_expr(node.value_expr)
+                    val = self.coerce(val, vtype, ret[1], node)
+                    if self.is_aggregate(ret[1]):
+                        val = self.builder.load(val)
+                    result = self.builder.insert_value(result, val, 1)
             elif node.value_expr is not None:
                 val, vtype = self.eval_expr(node.value_expr)
                 val = self.coerce(val, vtype, ret[1], node)

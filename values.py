@@ -148,6 +148,9 @@ def get_llvm_type(vtype):
             # ن؟ (0.11.0، docs/design-0.11.md القسم 14.2): ما تمثيله مؤشر بالتمثيل نفسه ولاشيء المؤشر الفارغ؛
             # والقيم { موجود i1، القيمة } ولاشيء موجود = 0
             from .lang_types import is_pointer_like
+            if vtype[1] == 'error':
+                # error? (0.19.0): رقم الخطأ وحده، و«لاشيء» هو الصفر — بلا غلاف ولا بتّ إضافي
+                return ir.IntType(32)
             if is_pointer_like(vtype[1]):
                 return get_llvm_type(vtype[1])
             return ir.LiteralStructType([ir.IntType(1), get_llvm_type(vtype[1])])

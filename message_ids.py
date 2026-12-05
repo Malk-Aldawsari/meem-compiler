@@ -400,9 +400,9 @@ MESSAGES = (
     ('E0394', 'semantic', "verification of the generated LLVM code failed: …"),
     ('E0395', 'semantic', "cannot compare '…' with '…'"),
     ('E0396', 'semantic', "cannot compare '…' with '…': two different kinds of pointer"),
-    ('E0397', 'semantic', "the result of … of type '!…' is dropped: it may be an unhandled error"),
+    ('E0397', 'semantic', "the result of '…' may be an error and is dropped"),
     ('E0398', 'semantic', "… with no item type"),
-    ('E0399', 'semantic', "… is of type '!…' (it may fail) and is not used as if it were '…'"),
+    ('E0399', 'semantic', "'…' returns a value and an error: take them both"),
     ('E0400', 'warning', "(in a function that was never called) …"),
     ('E0401', 'runtime', "using a slice after its block was freed: …"),
     ('E0402', 'runtime', "using a pointer after it was freed: …"),
@@ -551,6 +551,8 @@ MESSAGES = (
     ('E0537', 'semantic', "'…' between two optional values ('…') is not supported"),
     ('E0538', 'lexical', "the character '…' is not supported in a name"),
     ('E0539', 'lexical', "an unclosed '/*' comment"),
+    ('E0540', 'semantic', "the error in '…' is never checked"),
+    ('E0541', 'semantic', "the error in '…' is written over before it was checked"),
 )
 
 # رسائل حُذفت من المجمّع: معرّفاتها محجوزة لا تُعاد
