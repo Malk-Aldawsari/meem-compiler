@@ -365,8 +365,12 @@ print(parse("ثلاثة", i64) + 1)
 **يصلحه:**
 
 ```ميم
-print((parse("ثلاثة", i64) iferr 0) + 1)
-n = parse("٣", i64) iferr e:
+value, err = parse("ثلاثة", i64)
+if err != nil:
+    value = 0
+print((value) + 1)
+n, e = parse("٣", i64)
+if e != nil:
     print("ليس عدداً: ", e)
     0
 print(n)
@@ -403,10 +407,16 @@ fs.write_file("ناتج.txt", "سطر\n")
 
 ```ميم
 import fs
-fs.write_file("ناتج.txt", "سطر\n") iferr e:
+_, e = fs.write_file("ناتج.txt", "سطر\n")
+if e != nil:
     print("تعذّرت الكتابة: ", e)
-try fs.append_file("ناتج.txt", "سطر ثانٍ\n")
-print(try fs.read_file("ناتج.txt"))
+err = fs.append_file("ناتج.txt", "سطر ثانٍ\n")
+if err != nil:
+    return err
+value, err = fs.read_file("ناتج.txt")
+if err != nil:
+    panic("unhandled error: ", error_name(err))
+printvalue
 ```
 
 ```الناتج
@@ -422,7 +432,10 @@ print(try fs.read_file("ناتج.txt"))
 
 ```ميم
 func aqra_count(n str) i64:
-    return try parse(n, i64)
+    value, err = parse(n, i64)
+    if err != nil:
+        return err
+    return value, nil
 print(aqra_count("5"))
 ```
 
@@ -441,9 +454,18 @@ print(aqra_count("5"))
 **يصلحه:**
 
 ```ميم
-func aqra_count(n str) !i64:
-    return try parse(n, i64)
-print(aqra_count("5") iferr -1, " ", aqra_count("س") iferr -1)
+func aqra_count(n str) (i64, error?):
+    value, err = parse(n, i64)
+    if err != nil:
+        return err
+    return value, nil
+value, err = aqra_count("5")
+if err != nil:
+    value = -1
+value2, err = aqra_count("س")
+if err != nil:
+    value2 = -1
+print(value, " ", value2)
 ```
 
 ```الناتج

@@ -1,9 +1,13 @@
 // رسالة اقرأ تُبنى بالوسائط المفصولة بفاصلة كما في اطبع
 number = 1
-name = read_line("السؤال ", number, ": ما اسمك؟ ") iferr ""
+name, err = read_line("السؤال ", number, ": ما اسمك؟ ")
+if err != nil:
+    name = ""
 print("اهلا ", name)
 number += 1
-age = (try parse(read_line("السؤال ", number, ": عمرك يا ", name, "؟ ") iferr "", i64))
+age, err = (try parse(read_line("السؤال ", number, ": عمرك يا ", name, "؟ ")
+if err != nil:
+    age = "", i64))
 print(age + 1)
 last = read_line(3, ") ", true, 'ح', " > ")
 print("[", last, "]")

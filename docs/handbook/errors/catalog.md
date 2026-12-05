@@ -107,7 +107,9 @@ print(true * 2)
 ### خطأ لم يُعالَج في المستوى الأعلى
 
 ```ميم
-n = try parse("ليس عدداً", i64)
+n, err = parse("ليس عدداً", i64)
+if err != nil:
+    return err
 ```
 
 ```خطأ

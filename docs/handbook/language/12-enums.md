@@ -33,7 +33,13 @@ a = Signal.red
 for step in range(0, 4):
     print(step, ": ", a, " (", i64(a), ")")
     a = next(a)
-print(Signal(1) iferr Signal.red, " ", Signal(9) iferr Signal.red)
+value, err = Signal(1)
+if err != nil:
+    value = Signal.red
+value2, err = Signal(9)
+if err != nil:
+    value2 = Signal.red
+print(value, " ", value2)
 ```
 
 ```الناتج
@@ -76,7 +82,10 @@ enum dir: i8
     wst
     right
 hh = state.NotFound
-print(hh, " ", i64(hh), " ", size_of(state), " ", state(500) iferr state.done)
+value, err = state(500)
+if err != nil:
+    value = state.done
+print(hh, " ", i64(hh), " ", size_of(state), " ", value)
 for a in dir:
     print(a, " = ", i64(a))
 ```

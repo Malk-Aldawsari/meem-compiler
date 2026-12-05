@@ -14,6 +14,9 @@ collections.free_set(c)
 
 m = new(collections.queue_of([9]))
 collections.push_back(m, 10)
-print(collections.pop_front(m) iferr -1)
+value, err = collections.pop_front(m)
+if err != nil:
+    value = -1
+print(value)
 collections.free_queue(deref(m))
 free(m)

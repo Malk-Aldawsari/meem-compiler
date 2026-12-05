@@ -102,9 +102,19 @@ for f in range(len(name)):
     print(name[f])
 
 // ---- بقية الدوال المدمجة
-entry = read_line("ادخل عددا: ") iferr "0"
-second = read_line() iferr "0"
-print((parse(entry, i64) iferr 0) + 1, " ", (parse(second, f64) iferr 0.0) * 2, " ", str(true))
+entry, err = read_line("ادخل عددا: ")
+if err != nil:
+    entry = "0"
+second, err = read_line()
+if err != nil:
+    second = "0"
+value, err = parse(entry, i64)
+if err != nil:
+    value = 0
+value2, err = parse(second, f64)
+if err != nil:
+    value2 = 0.0
+print((value) + 1, " ", (value2) * 2, " ", str(true))
 words = split("تفاح,موز", ",")
 print(join(words, " + "), " ", substr(name, 0, 2), " ", replace(name, "ع", "و"))
 print(upper("abc"), lower("XYZ"))
@@ -167,7 +177,9 @@ closure free(block)
 block[3] = 7
 color_ = color(u8(i64(i8(100)) + i64(u32(1))))
 buffer = fixed_buffer(alloc(byte, 64))
-attempt = try_alloc(i64, 1, buffer) iferr alloc(i64, 1)
+attempt, err = try_alloc(i64, 1, buffer)
+if err != nil:
+    attempt = alloc(i64, 1)
 print("منخفض: ", len(chunk(block, 1, 4)), " ", size_of(i32), " ", attempt != nil, " ", color_)
 danger:
     raw_ = alloc_raw(i32, 4)
@@ -181,7 +193,10 @@ danger:
     print("منخفض: ", total_block(raw_, 4), " ", word[3], " ", len(baytat), " ", len(raw), " ", unchecked u8(-1))
     release_memory(mn_sy)
 print("تحويل: ", i8(1) + i16(2) + i32(3) + u8(4) + u16(5) + i64(u32(6)) + i64(u64(7)) + byte(8), " ", f32(0.5), " ", f64(f32(0.25)))
-print("التفاف: ", wrapping_add(i8(127), i8(1)), " ", wrapping_sub(u8(0), 1), " ", wrapping_mul(u8(16), 16), " ", wrapping(300, byte), " ", parse("7", i16) iferr 0)
+value, err = parse("7", i16)
+if err != nil:
+    value = 0
+print("التفاف: ", wrapping_add(i8(127), i8(1)), " ", wrapping_sub(u8(0), 1), " ", wrapping_mul(u8(16), 16), " ", wrapping(300, byte), " ", value)
 arena_text = arena(system)
 print("نصوص: ", concat("ا", 1, true, arena_text), " ", sub("مرحبا", 1, 3), " ", substr("مرحبا", 0, 2, arena_text))
 reset(arena_text)
@@ -216,20 +231,28 @@ print("رئيسية: ", ranked, " ", find("ميم", "يم"), " ", contains(ranke
 // معالجة الأخطاء (بعد 0.7.0): !ن، وأخطاء البرنامج، وجرّب، ووالا، وخاتمه_عند_خطأ
 errors:
     negative
-func int_root(x2 i64) !i64:
+func int_root(x2 i64) (i64, error?):
     err_closure print("فشل الجذر")
     if x2 < 0:
         return error.negative from error.OutOfRange with "س = ", x2
-    return math.trunc(root_trbyay(f64(x2)))
-func two_roots(a i64, b i64) !i64:
-    x2 = try int_root(a)
-    y = try int_root(b)
-    return x2 + y
-e_result = two_roots(16, -1) iferr e:
+    return math.trunc(root_trbyay(f64(x2))), nil
+func two_roots(a i64, b i64) (i64, error?):
+    x2, err = int_root(a)
+    if err != nil:
+        return err
+    y, err = int_root(b)
+    if err != nil:
+        return err
+    return x2 + y, nil
+e_result, e = two_roots(16, -1)
+if e != nil:
     print("خطأ: ", e, " ", e == error.negative)
     print(error_name(e), " [", message(e), "] ", cause(e), " ", errno(e))
     -1
-print("اخطاء: ", two_roots(16, 9) iferr 0, " ", e_result)
+value, err = two_roots(16, 9)
+if err != nil:
+    value = 0
+print("اخطاء: ", value, " ", e_result)
 // التعداد (بعد 0.7.0)
 enum season:
     summer
@@ -239,11 +262,17 @@ match f_:
     case season.summer:
         print("تعداد: حار")
     case season.winter:
-        print("تعداد: ", f_, " ", i64(f_), " ", season(0) iferr season.winter)
+        value, err = season(0)
+        if err != nil:
+            value = season.winter
+        print("تعداد: ", f_, " ", i64(f_), " ", value)
 // النص بالبايت (0.14.0)
 text_bayt = "ميم"
 baytat_mym = bytes(text_bayt)
-print(byte_len(text_bayt), " ", byte_at(text_bayt, 0), " ", byte_slice(text_bayt, 2, 4), " ", find_byte(text_bayt, "م", 1), " ", str_from_bytes(baytat_mym) iferr "؟")
+value, err = str_from_bytes(baytat_mym)
+if err != nil:
+    value = "؟"
+print(byte_len(text_bayt), " ", byte_at(text_bayt, 0), " ", byte_slice(text_bayt, 2, 4), " ", find_byte(text_bayt, "م", 1), " ", value)
 free(baytat_mym)
 // السمات (0.17.0): سمة بتواقيعها، ويحقق في تعريف النوع، والقيد على معامل النوع
 trait qabl_llwsf[n]:

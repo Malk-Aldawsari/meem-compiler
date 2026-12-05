@@ -13,8 +13,18 @@ print(q, " ", len(q), " ", d[200], " ", i8(100), " ", u8(255), " ", i64(q[0]) * 
 // الأُسّ في الحرفيات، والكسر إلى صحيح بتقريب مسمّى
 print(1.5e10, " ", 6.674e-11, " ", 2E3, " ", math.trunc(-3.9), " ", math.round(2.5))
 // حلل: النص عدداً من النوع المكتوب
-print(parse("42", i64) iferr -1, " ", parse("200", byte) iferr 0, " ", parse("2.5", f32) iferr 0.0)
-m = parse("300", byte) iferr e:
+value, err = parse("42", i64)
+if err != nil:
+    value = -1
+value2, err = parse("200", byte)
+if err != nil:
+    value2 = 0
+value3, err = parse("2.5", f32)
+if err != nil:
+    value3 = 0.0
+print(value, " ", value2, " ", value3)
+m, e = parse("300", byte)
+if e != nil:
     print(e)
     0
 // الالتفاف الصريح: تجزئة FNV-1a بـ 64 بتاً

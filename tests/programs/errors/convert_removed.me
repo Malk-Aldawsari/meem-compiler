@@ -1,11 +1,15 @@
 // عدد(...) وكسر(...) أُزيلتا في 0.12.0 (E0470): الرسالة تقول البديل بحسب نوع الوسيط، لا «الدالة غير معرّفة»
 enum color:
     red
-n = count("12") iferr 0
+n, err = count("12")
+if err != nil:
+    n = 0
 b = count(2.5)
 c = count(true)
 d = count(color.red)
 k = ksr(3)
-h = ksr("2.5") iferr 0.0
+h, err = ksr("2.5")
+if err != nil:
+    h = 0.0
 func f() i64:
     return count(1.5)

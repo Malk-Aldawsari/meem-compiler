@@ -5,9 +5,14 @@ print("[", byte_slice(n, 0, 2), "] [", byte_slice(n, 7), "]")
 print(find_byte(n, "abc"), " ", find_byte(n, "م", 1), " ", find_byte(n, "x"))
 sh = bytes(n)
 print(len(sh), " ", sh[0])
-m = str_from_bytes(sh) iferr "؟"
+m, err = str_from_bytes(sh)
+if err != nil:
+    m = "؟"
 print(m, " ", m == n)
 free(m)
 sh[1] = 255
-print(str_from_bytes(sh) iferr "فاسد")
+value, err = str_from_bytes(sh)
+if err != nil:
+    value = "فاسد"
+print(value)
 free(sh)

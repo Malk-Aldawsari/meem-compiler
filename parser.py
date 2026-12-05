@@ -229,10 +229,13 @@ class Parser:
                 if self.is_punct(","):
                     raise self.error("'error?' comes last in the return type", self.peek(), hint=hint)
                 break
-            named = bool(self.peek(1) and not (self.peek(1).type == TOKEN_PUNCT and self.peek(1).value in (",",))
-                         and not (self.peek(1).type == TOKEN_OP and self.peek(1).value == ")"))
+            # «اسم نوع»: اسمٌ يتبعه بداية نوع (اسم آخر، أو «(» لصفّ). و«list[str]» نوع بلا اسم
+            after = self.peek(1)
+            named = bool(self.peek() and self.peek().type == TOKEN_IDENT and after is not None
+                         and (after.type == TOKEN_IDENT
+                              or (after.type == TOKEN_OP and after.value == "(")))
             name = None
-            if named and self.peek() and self.peek().type == TOKEN_IDENT:
+            if named:
                 name = self.name(what="a field name in the return type", hint=hint).value
                 if name in names:
                     raise self.error(f"the field '{name}' is repeated in the return type", self.peek(), hint=hint)

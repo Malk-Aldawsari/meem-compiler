@@ -66,7 +66,9 @@ print(length * width, " ", length / width, " ", f64(length) / 2)
 **الهدف:** أن تقرأ سطراً من المستخدم وتحوّله عدداً.
 
 ```ميم
-name = read_line("ما اسمك؟ ") iferr ""
+name, err = read_line("ما اسمك؟ ")
+if err != nil:
+    name = ""
 print("أهلاً ", name)
 ```
 
@@ -256,8 +258,13 @@ print(math.sqrt(81.0), " ", math.format_float(math.pi, 2))
 
 ```ميم
 import fs
-try fs.write_file("قائمة.txt", "خبز\nحليب\n")
-for ghrd in try fs.read_lines("قائمة.txt"):
+err = fs.write_file("قائمة.txt", "خبز\nحليب\n")
+if err != nil:
+    return err
+value, err = fs.read_lines("قائمة.txt")
+if err != nil:
+    panic("unhandled error: ", error_name(err))
+for ghrd invalue:
     print("- ", ghrd)
 ```
 

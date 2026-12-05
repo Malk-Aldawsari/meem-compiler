@@ -3,40 +3,65 @@ import fs
 sh = alloc(byte, 6)
 for f in range(6):
     sh[f] = u8(f * 50)
-fs.write_file_bytes("تجربة_ثنائي.bin", sh) iferr e:
+_, e = fs.write_file_bytes("تجربة_ثنائي.bin", sh)
+if e != nil:
     print(e)
 free(sh)
-b = fs.read_file_bytes("تجربة_ثنائي.bin") iferr e:
+b, e = fs.read_file_bytes("تجربة_ثنائي.bin")
+if e != nil:
     panic("؟")
 print(b, " ", len(b))
 free(b)
-func copy_of(mn str, to str) !i64:
-    q = try fs.open_read(mn)
+func copy_of(mn str, to str) (i64, error?):
+    q, err = fs.open_read(mn)
+    if err != nil:
+        return err
     closure fs.close(q)
-    k = try fs.open_write(to)
-    closure try fs.close(k)
+    k, err = fs.open_write(to)
+    if err != nil:
+        return err
+    value, err = fs.close(k)
+    if err != nil:
+        panic("unhandled error: ", error_name(err))
+    closurevalue
     block = alloc(byte, 4)
     closure free(block)
     total = 0
     while true:
-        n = try fs.read_bytes(q, block)
+        n, err = fs.read_bytes(q, block)
+        if err != nil:
+            return err
         if n == 0:
             stop
-        try fs.write_bytes(k, chunk(block, 0, n))
+        err = fs.write_bytes(k, chunk(block, 0, n))
+        if err != nil:
+            return err
         total += n
-    return total
-print(copy_of("تجربة_ثنائي.bin", "تجربة_نسخة.bin") iferr -1)
-q = fs.open_read("تجربة_نسخة.bin") iferr e:
+    return total, nil
+value, err = copy_of("تجربة_ثنائي.bin", "تجربة_نسخة.bin")
+if err != nil:
+    value = -1
+print(value)
+q, e = fs.open_read("تجربة_نسخة.bin")
+if e != nil:
     panic("؟")
-fs.seek(q, 4) iferr e:
+_, e = fs.seek(q, 4)
+if e != nil:
     print(e)
-print(fs.position(q) iferr -1)
+value, err = fs.position(q)
+if err != nil:
+    value = -1
+print(value)
 k2 = alloc(byte, 8)
-print(fs.read_bytes(q, k2) iferr -1, " ", k2)
+value, err = fs.read_bytes(q, k2)
+if err != nil:
+    value = -1
+print(value, " ", k2)
 free(k2)
 fs.close(q)
-missing = fs.open_read("/لا/يوجد") iferr e:
+missing, e = fs.open_read("/لا/يوجد")
+if e != nil:
     print(e)
     q
-fs.remove_file("تجربة_ثنائي.bin") iferr _
-fs.remove_file("تجربة_نسخة.bin") iferr _
+_, _ = fs.remove_file("تجربة_ثنائي.bin")
+_, _ = fs.remove_file("تجربة_نسخة.bin")

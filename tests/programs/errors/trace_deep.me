@@ -1,8 +1,13 @@
 // مسار أعمق من 16 موضعاً: الستة عشر الأولى ثم «و ن غيرها» (منذ 0.11.0، وضع التطوير)
 errors:
     bottom
-func pop(n i64) !i64:
+func pop(n i64) (i64, error?):
     if n == 0:
         return error.bottom
-    return try pop(n - 1)
-try pop(20)
+    value, err = pop(n - 1)
+    if err != nil:
+        return err
+    return value, nil
+err = pop(20)
+if err != nil:
+    return err

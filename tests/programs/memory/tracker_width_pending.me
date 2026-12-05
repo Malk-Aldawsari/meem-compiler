@@ -1,7 +1,9 @@
 // عرض على نص حُرّر (الامتداد عرض على المسار): الكاشف يبلّغ بدل أن يطبع الامتداد صحيحاً أو فاسداً
 import path
 full = path.join("/ا/ب", "ملف.md")
-ext = path.extension(full) iferr ""
+ext, err = path.extension(full)
+if err != nil:
+    ext = ""
 print(ext)
 free(full)
 print(ext)

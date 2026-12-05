@@ -2,12 +2,13 @@
 import os
 extern func open(path str, mode str) raw_pointer as "fopen"
 extern func anshy_c(path str, y u32) i32 as "mkdir"
-func open_sy(path str) !raw_pointer:
+func open_sy(path str) (raw_pointer, error?):
     m = open(path, "r")
     if m == nil:
-        return os.last_error() with "fopen ", path
-    return m
-m = open_sy("/لا/يوجد") iferr e:
+        return os.last_error() with "fopen ", path, nil
+    return m, nil
+m, e = open_sy("/لا/يوجد")
+if e != nil:
     print(e)
     nil
 if anshy_c("/tmp", 511) != 0:

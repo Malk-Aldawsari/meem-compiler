@@ -22,23 +22,40 @@
 
 ```ميم
 import fs
-func aktb_thm_aqra(path str) !i64:
-    k = try fs.open_write(path)
-    try fs.write_line(k, "سطر ", 1)
-    try fs.write_line(k, "سطر ", 2)
-    try fs.close(k)
-    q = try fs.open_read(path)
+func aktb_thm_aqra(path str) (i64, error?):
+    k, err = fs.open_write(path)
+    if err != nil:
+        return err
+    err = fs.write_line(k, "سطر ", 1)
+    if err != nil:
+        return err
+    err = fs.write_line(k, "سطر ", 2)
+    if err != nil:
+        return err
+    err = fs.close(k)
+    if err != nil:
+        return err
+    q, err = fs.open_read(path)
+    if err != nil:
+        return err
     closure fs.close(q)
     count_ = 0
     while true:
-        line = try fs.read_line(q)
+        line, err = fs.read_line(q)
+        if err != nil:
+            return err
         if line == nil:
             stop
         closure free(line)
         count_ += 1
-    try fs.remove_file(path)
-    return count_
-print(aktb_thm_aqra("مثال_الكتاب.txt") iferr -1)
+    err = fs.remove_file(path)
+    if err != nil:
+        return err
+    return count_, nil
+value, err = aktb_thm_aqra("مثال_الكتاب.txt")
+if err != nil:
+    value = -1
+print(value)
 ```
 
 ```الناتج
@@ -54,7 +71,10 @@ print(aktb_thm_aqra("مثال_الكتاب.txt") iferr -1)
 ```ميم
 import collections
 k = collections.stack_of([1, 2, 3])
-print(collections.top(k) iferr -1, " ", collections.stack_len(k))
+value, err = collections.top(k)
+if err != nil:
+    value = -1
+print(value, " ", collections.stack_len(k))
 collections.free_stack(k)
 
 c = collections.set_of(["الف", "باء", "الف"])

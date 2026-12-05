@@ -49,7 +49,10 @@ when it ends in one (since 0.12.0; it used to be the empty string).
 
 ```ميم
 import path
-print(path.file_name("data/2026/log.txt") iferr "")
+value, err = path.file_name("data/2026/log.txt")
+if err != nil:
+    value = ""
+print(value)
 ```
 
 ```الناتج
@@ -58,7 +61,10 @@ log.txt
 
 ```ميم
 import path
-print(path.file_name("log.txt") iferr "")
+value, err = path.file_name("log.txt")
+if err != nil:
+    value = ""
+print(value)
 ```
 
 ```الناتج
@@ -83,7 +89,10 @@ The directory: what comes before the last "/", nil when the path holds no separa
 
 ```ميم
 import path
-print(path.dir_name("data/2026/log.txt") iferr "")
+value, err = path.dir_name("data/2026/log.txt")
+if err != nil:
+    value = ""
+print(value)
 ```
 
 ```الناتج
@@ -92,7 +101,10 @@ data/2026
 
 ```ميم
 import path
-print(path.dir_name("/log.txt") iferr "")
+value, err = path.dir_name("/log.txt")
+if err != nil:
+    value = ""
+print(value)
 ```
 
 ```الناتج
@@ -118,7 +130,10 @@ in a separator (since 0.12.0; it used to be the empty string).
 
 ```ميم
 import path
-print(path.extension("images/trip.png") iferr "")
+value, err = path.extension("images/trip.png")
+if err != nil:
+    value = ""
+print(value)
 ```
 
 ```الناتج
@@ -127,7 +142,10 @@ print(path.extension("images/trip.png") iferr "")
 
 ```ميم
 import path
-print(path.extension("backup.tar.gz") iferr "")
+value, err = path.extension("backup.tar.gz")
+if err != nil:
+    value = ""
+print(value)
 ```
 
 ```الناتج

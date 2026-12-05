@@ -23,18 +23,27 @@
 errors:
     balance_not_kaf
 
-func pop(balance i64, amount i64) !i64:
+func pop(balance i64, amount i64) (i64, error?):
     if amount > balance:
         return error.balance_not_kaf
-    return balance - amount
+    return balance - amount, nil
 
-func shban(balance i64, amount i64) !i64:
+func shban(balance i64, amount i64) (i64, error?):
     err_closure print("أُلغيت العملية")
-    after_first = try pop(balance, amount)
-    return try pop(after_first, amount)
+    after_first, err = pop(balance, amount)
+    if err != nil:
+        return err
+    value, err = pop(after_first, amount)
+    if err != nil:
+        return err
+    return value, nil
 
-print(shban(100, 30) iferr -1)
-rest = shban(50, 30) iferr e:
+value, err = shban(100, 30)
+if err != nil:
+    value = -1
+print(value)
+rest, e = shban(50, 30)
+if e != nil:
     match e:
         case error.balance_not_kaf:
             print("الرصيد لا يكفي")
@@ -43,8 +52,13 @@ rest = shban(50, 30) iferr e:
             print("خطأ آخر: ", e)
             -1
 print(rest)
-n = parse("٤٢", i64) iferr 0
-print(n + 1, " ", parse("س", i64) iferr -1)
+n, err = parse("٤٢", i64)
+if err != nil:
+    n = 0
+value, err = parse("س", i64)
+if err != nil:
+    value = -1
+print(n + 1, " ", value)
 ```
 
 ```الناتج
@@ -70,15 +84,23 @@ import fs
 errors:
     SettingsUnavailable
 
-func hml() !str:
-    return fs.read_file("/لا/يوجد/اعداد.txt") iferr e:
+func hml() (str, error?):
+    _, e = return fs.read_file("/لا/يوجد/اعداد.txt")
+    if e != nil:
         return error.SettingsUnavailable from e with "تعذّر التحميل"
 
-n = hml() iferr e:
+n, e = hml()
+if e != nil:
     print(e)
-    print(error_name(e), " | ", errno(cause(e) iferr e))
+    value, err = cause(e)
+    if err != nil:
+        value = e
+    print(error_name(e), " | ", errno(value))
     ""
-print(parse("ثلاثة", i64) iferr 0)
+value, err = parse("ثلاثة", i64)
+if err != nil:
+    value = 0
+print(value)
 ```
 
 ```الناتج
@@ -99,12 +121,16 @@ SettingsUnavailable | 2
 errors:
     BadNumbers
 
-func parse_number(n str) !{BadNumbers, InvalidFormat, OutOfRange} i64:
+func parse_number(n str) (i64, error?):
     if n == "":
         return error.BadNumbers
-    return try parse(n, i64)
+    value, err = parse(n, i64)
+    if err != nil:
+        return err
+    return value, nil
 
-k = parse_number("س") iferr e:
+k, e = parse_number("س")
+if e != nil:
     match e:
         case error.BadNumbers:
             0
@@ -135,8 +161,11 @@ print(k)
 **أخطاء محتملة.**
 
 ```ميم
-func half(n str) !i64:
-    return try parse(n, i64) / 2
+func half(n str) (i64, error?):
+    value, err = parse(n, i64) / 2
+    if err != nil:
+        return err
+    return value, nil
 x = half("8")
 ```
 
@@ -153,9 +182,10 @@ x = half("8")
 
 
 ```ميم
-func f() !i64:
-    return 1
-k = f() iferr e:
+func f() (i64, error?):
+    return 1, nil
+k, e = f()
+if e != nil:
     print("فشل")
 ```
 

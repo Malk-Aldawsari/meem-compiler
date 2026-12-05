@@ -18,10 +18,15 @@ usage: text = try read_file("data.txt")   or   read_file("data.txt") iferr ""
 
 ```ميم
 import fs
-try fs.write_file("ملاحظة.txt", "سطر اول\nسطر ثان\n")
-n = try fs.read_file("ملاحظة.txt")
+err = fs.write_file("ملاحظة.txt", "سطر اول\nسطر ثان\n")
+if err != nil:
+    return err
+n, err = fs.read_file("ملاحظة.txt")
+if err != nil:
+    return err
 print(len(n), " حرفاً")
-ghayb = fs.read_file("غائب.txt") iferr e:
+ghayb, e = fs.read_file("غائب.txt")
+if e != nil:
     print("تعذّرت القراءة: ", e)
     ""
 ```
@@ -42,10 +47,18 @@ usage: try write_file("out.txt", "the first line\n")
 
 ```ميم
 import fs
-try fs.write_file("ناتج.txt", "مرحبا\n")
-try fs.write_file("ناتج.txt", "بديل")
-print(try fs.read_file("ناتج.txt"))
-fs.write_file("لا_مجلد/ناتج.txt", "س") iferr e:
+err = fs.write_file("ناتج.txt", "مرحبا\n")
+if err != nil:
+    return err
+err = fs.write_file("ناتج.txt", "بديل")
+if err != nil:
+    return err
+value, err = fs.read_file("ناتج.txt")
+if err != nil:
+    panic("unhandled error: ", error_name(err))
+printvalue
+_, e = fs.write_file("لا_مجلد/ناتج.txt", "س")
+if e != nil:
     print("تعذّرت الكتابة: ", e)
 ```
 
@@ -64,9 +77,16 @@ usage: try append_file("log.txt", "a new event\n")
 
 ```ميم
 import fs
-try fs.append_file("سجل.txt", "حدث اول\n")
-try fs.append_file("سجل.txt", "حدث ثان\n")
-print(try fs.read_file("سجل.txt"))
+err = fs.append_file("سجل.txt", "حدث اول\n")
+if err != nil:
+    return err
+err = fs.append_file("سجل.txt", "حدث ثان\n")
+if err != nil:
+    return err
+value, err = fs.read_file("سجل.txt")
+if err != nil:
+    panic("unhandled error: ", error_name(err))
+printvalue
 ```
 
 ```الناتج
@@ -93,7 +113,9 @@ false
 
 ```ميم
 import fs
-try fs.write_file("هنا.txt", "")
+err = fs.write_file("هنا.txt", "")
+if err != nil:
+    return err
 print(fs.file_exists("هنا.txt"), " ", fs.file_exists("غائب.txt"), " ", fs.file_exists("."))
 ```
 
@@ -116,8 +138,13 @@ usage: for line in try read_lines("data.txt"):
 
 ```ميم
 import fs
-try fs.write_file("قائمة.txt", "خبز\nحليب\nتمر")
-for line in try fs.read_lines("قائمة.txt"):
+err = fs.write_file("قائمة.txt", "خبز\nحليب\nتمر")
+if err != nil:
+    return err
+value, err = fs.read_lines("قائمة.txt")
+if err != nil:
+    panic("unhandled error: ", error_name(err))
+for line invalue:
     print("- ", line)
 ```
 
@@ -140,11 +167,21 @@ usage: for name in try list_dir("."):
 
 ```ميم
 import fs
-try fs.create_dir("صور")
-try fs.write_file("صور/ب.png", "")
-try fs.write_file("صور/ا.png", "")
-print(try fs.list_dir("صور"))
-x = fs.list_dir("صور/ا.png") iferr e:
+err = fs.create_dir("صور")
+if err != nil:
+    return err
+err = fs.write_file("صور/ب.png", "")
+if err != nil:
+    return err
+err = fs.write_file("صور/ا.png", "")
+if err != nil:
+    return err
+value, err = fs.list_dir("صور")
+if err != nil:
+    panic("unhandled error: ", error_name(err))
+printvalue
+x, e = fs.list_dir("صور/ا.png")
+if e != nil:
     print("ليس مجلداً: ", e)
     [""]
 ```
@@ -164,10 +201,14 @@ usage: try create_dir("out")
 
 ```ميم
 import fs
-try fs.create_dir("ناتج")
-fs.create_dir("ناتج") iferr e:
+err = fs.create_dir("ناتج")
+if err != nil:
+    return err
+_, e = fs.create_dir("ناتج")
+if e != nil:
     print("مرة ثانية: ", e)
-fs.create_dir("لا/فرعي") iferr e:
+_, e = fs.create_dir("لا/فرعي")
+if e != nil:
     print("بلا الأب: ", e)
 ```
 
@@ -186,10 +227,15 @@ usage: try remove_file("temp.txt")
 
 ```ميم
 import fs
-try fs.write_file("مؤقت.txt", "س")
-try fs.remove_file("مؤقت.txt")
+err = fs.write_file("مؤقت.txt", "س")
+if err != nil:
+    return err
+err = fs.remove_file("مؤقت.txt")
+if err != nil:
+    return err
 print(fs.file_exists("مؤقت.txt"))
-fs.remove_file("مؤقت.txt") iferr e:
+_, e = fs.remove_file("مؤقت.txt")
+if e != nil:
     print("مرة ثانية: ", e)
 ```
 

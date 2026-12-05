@@ -65,15 +65,27 @@ func first_item[n](q list[n]) n?:
         return nil
     return q[0]
 
-print(first_item([3, 4]) iferr 0, " ", first_item([1.5]) iferr 0.0)
+value, err = first_item([3, 4])
+if err != nil:
+    value = 0
+value2, err = first_item([1.5])
+if err != nil:
+    value2 = 0.0
+print(value, " ", value2)
 
 errors:
     list_empty
 
-func first_aw_khta[n](q list[n]) !n:
+func first_aw_khta[n](q list[n]) (n, error?):
     if len(q) == 0:
         return error.list_empty
-    return q[0]
+    return q[0], nil
 
 fragha list[str] = []
-print(first_aw_khta(["ا", "ب"]) iferr "بلا", " ", first_aw_khta(fragha) iferr "بلا")
+value, err = first_aw_khta(["ا", "ب"])
+if err != nil:
+    value = "بلا"
+value2, err = first_aw_khta(fragha)
+if err != nil:
+    value2 = "بلا"
+print(value, " ", value2)

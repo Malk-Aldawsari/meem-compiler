@@ -3,20 +3,25 @@ errors:
 struct stage:
     name str
     run func(str) !str
-func grow(n str) !str:
-    return n + "!"
-func empty_yfshl(n str) !str:
+func grow(n str) (str, error?):
+    return n + "!", nil
+func empty_yfshl(n str) (str, error?):
     return error.fail_stage with n
-func start(stages list[stage], input str) !str:
+func start(stages list[stage], input str) (str, error?):
     n = input
     for m in stages:
-        n = m.run(n) iferr e:
+        n, e = m.run(n)
+        if e != nil:
             return error.fail_stage from e with m.name
-    return n
+    return n, nil
 q list[stage] = [stage("أ", grow), stage("ب", grow)]
-print(start(q, "س") iferr "؟")
+value, err = start(q, "س")
+if err != nil:
+    value = "؟"
+print(value)
 append(q, stage("ج", empty_yfshl))
-result = start(q, "ص") iferr e:
+result, e = start(q, "ص")
+if e != nil:
     print(e)
     ""
 print("[", result, "]")

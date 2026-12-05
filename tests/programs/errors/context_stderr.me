@@ -3,15 +3,18 @@
 errors:
     BadNumbers
     SettingsUnavailable
-func aqra_numbers(path str, lines list[str]) !i64:
+func aqra_numbers(path str, lines list[str]) (i64, error?):
     for f in range(0, len(lines)):
-        n = parse(lines[f], i64) iferr e:
+        n, e = parse(lines[f], i64)
+        if e != nil:
             return error.BadNumbers from e with path, ":", f + 1, " ", true, " ", 1.5
-    return len(lines)
-func hml() !i64:
-    return aqra_numbers("اعداد.txt", ["1", "ثلاثة"]) iferr e:
+    return len(lines), nil
+func hml() (i64, error?):
+    _, e = return aqra_numbers("اعداد.txt", ["1", "ثلاثة"])
+    if e != nil:
         return error.SettingsUnavailable from e
-k = hml() iferr e:
+k, e = hml()
+if e != nil:
     print(e)
     print(error_name(e), " [", message(e), "] ", errno(e), " ", e == error.SettingsUnavailable)
     x = cause(e)

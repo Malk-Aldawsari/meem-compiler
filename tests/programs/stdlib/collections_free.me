@@ -2,7 +2,10 @@
 import collections
 
 k = collections.stack_of([1, 2, 3])
-print(collections.top(k) iferr -1, " ", collections.stack_len(k))
+value, err = collections.top(k)
+if err != nil:
+    value = -1
+print(value, " ", collections.stack_len(k))
 collections.free_stack(k)
 
 t = collections.queue_of([5, 6])
@@ -16,7 +19,10 @@ collections.free_set(c)
 // المحجوزة بـ«جديد»: تحرير الحقل ثم الخانة
 m = new(collections.stack_of([7]))
 collections.push(m, 8)
-print(collections.pop(m) iferr -1, " ", collections.stack_len(deref(m)))
+value, err = collections.pop(m)
+if err != nil:
+    value = -1
+print(value, " ", collections.stack_len(deref(m)))
 collections.free_stack(deref(m))
 free(m)
 

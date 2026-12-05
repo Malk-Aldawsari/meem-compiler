@@ -2,7 +2,7 @@
 errors:
     disabled
 
-func start(n i64) !void:
+func start(n i64) error?:
     err_closure print("تنظيف في الدالة")
     if n > 1:
         return error.disabled
@@ -10,6 +10,10 @@ func start(n i64) !void:
 
 closure print("خاتمة المستوى الأعلى")
 err_closure print("تنظيف المستوى الأعلى")
-try start(1)
-try start(2)
+err = start(1)
+if err != nil:
+    return err
+err = start(2)
+if err != nil:
+    return err
 print("لا يُطبع")

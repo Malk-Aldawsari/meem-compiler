@@ -2,35 +2,48 @@
 errors:
     broken
 
-func verify(n i64) !void:
+func verify(n i64) error?:
     if n > 2:
         return error.broken
 
 // حجز ثم جرّب فاشل: خاتمه_عند_خطأ تعيد القائمة، فلا تسريب
-func child(n i64, m allocator) !list[i64]:
+func child(n i64, m allocator) (list[i64], error?):
     q = list_of([0], m)
     err_closure free(q, m)
     for z in range(0, n):
         append(q, z)
-        try verify(z)
-    return q
+        err = verify(z)
+        if err != nil:
+            return err
+    return q, nil
 
 // خاتمه وحدها تحرر مرة واحدة في مسار الخطأ (لا ازدواج)
-func monotonic(n i64, m allocator) !i64:
+func monotonic(n i64, m allocator) (i64, error?):
     e = new(n, m)
     closure free(e, m)
-    try verify(n)
-    return deref(e) * 2
+    err = verify(n)
+    if err != nil:
+        return err
+    return deref(e) * 2, nil
 
 k = tracker(default)
-passing = child(2, k) iferr list_of([-1], k)
+passing, err = child(2, k)
+if err != nil:
+    passing = list_of([-1], k)
 print(len(passing))
 free(passing, k)
-failing = child(5, k) iferr e:
+failing, e = child(5, k)
+if e != nil:
     print("فشل: ", e)
     list_of([-1], k)
 print(failing)
 free(failing, k)
-print(monotonic(1, k) iferr -1, " ", monotonic(7, k) iferr -1)
+value, err = monotonic(1, k)
+if err != nil:
+    value = -1
+value2, err = monotonic(7, k)
+if err != nil:
+    value2 = -1
+print(value, " ", value2)
 reset(k)
 print("انتهى")

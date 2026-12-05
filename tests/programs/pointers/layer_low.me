@@ -21,7 +21,8 @@ print(zz[1].a, " ", zz[1].b)
 
 m = fixed_buffer(alloc(byte, 64))
 a = alloc(i64, 4, m)
-b = try_alloc(i64, 100, m) iferr e:
+b, e = try_alloc(i64, 100, m)
+if e != nil:
     print("حاول_احجز: ", e)
     alloc(i64, 0)
 print("المخزن: ", len(a), " ", len(b))

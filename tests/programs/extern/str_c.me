@@ -17,7 +17,9 @@ m = entry(e2, 7)
 k = copy_c(m.name)
 danger:
     print(from_c_str(e), "|", from_c_str(k), "|", from_c_str(env_c("لا_يوجد_متغير_كهذا")))
-    z = (from_c_str(k) iferr "") + "!"
+    z, err = (from_c_str(k)
+    if err != nil:
+        z = "") + "!"
     print(z)
 ahrr_c(k)
 free(e)

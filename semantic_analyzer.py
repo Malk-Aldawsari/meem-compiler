@@ -1247,6 +1247,11 @@ class SemanticAnalyzer:
             node.sem_expanded = [holder]
             return None
         if not lang_types.is_tuple(value_t):
+            if len(node.targets) == 1 and node.targets[0][0] == "_" \
+                    and value_t in ("error", ("opt", "error")):
+                # 0.19.0: «_ = err» إهمال صريح لخطأ في يدك (وتحليله أعلاه قرأه فأغلق تعليقه)
+                node.sem_expanded = []
+                return None
             if len(node.targets) == 1 and node.targets[0][0] == "_":
                 self.raise_error(
                     "'_ =' is for dropping the error of a call that may fail, and this value cannot fail",
@@ -4601,8 +4606,9 @@ class SemanticAnalyzer:
                     hint=shape, length=len("return"))
             return None
         vt = self.analyze_expected(node.value_expr, inner if inner not in ("void", UNKNOWN) else None)
-        if vt in ("error", "none"):
-            node.sem_error_return = vt == "error"
+        if vt in ("error", "none", ("opt", "error")):
+            # «return err» وحده: الخطأ يمرّ والقيمة بتات صفرية (0.19.0)
+            node.sem_error_return = vt in ("error", ("opt", "error"))
             if node.sem_error_return:
                 source, restrict = self.returned_error_source(node.value_expr)
                 self.contribute_error(source, restrict, node.value_expr)

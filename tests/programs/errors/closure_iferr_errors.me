@@ -1,14 +1,19 @@
 // أخطاء خاتمه ... والا (منذ 0.11.0): القفز من كتلة والا في خاتمه، ووالا _ حيث يُنتظر بديل، وخاتمه جرّب في دالة لا تفشل
 import fs
-func f(path str) !void:
-    closure fs.remove_file(path) iferr e:
+func f(path str) error?:
+    _, e = closure fs.remove_file(path)
+    if e != nil:
         return e
     for i in range(2):
-        closure fs.remove_file(path) iferr e:
+        _, e = closure fs.remove_file(path)
+        if e != nil:
             stop
 func c() i64:
-    closure try fs.remove_file("س")
+    value, err = fs.remove_file("س")
+    if err != nil:
+        panic("unhandled error: ", error_name(err))
+    closurevalue
     return 1
-n = parse("1", i64) iferr _
-f("س") iferr _
+n, _ = parse("1", i64)
+_, _ = f("س")
 print(c())

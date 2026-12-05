@@ -12,7 +12,13 @@ q.sort()
 q.append(9)
 print(q, " ", q.len(), " [", "  اهلا  ".trim().upper(), "]")
 m = "بيانات/سجل.txt"
-print(m.file_name() iferr "", " ", m.extension() iferr "", " ", "سجل".extension() == nil)
+value, err = m.file_name()
+if err != nil:
+    value = ""
+value2, err = m.extension()
+if err != nil:
+    value2 = ""
+print(value, " ", value2, " ", "سجل".extension() == nil)
 func double(x i64) i64:
     return x * 2
 struct box:

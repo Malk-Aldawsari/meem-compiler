@@ -1,5 +1,5 @@
-func f(x i64) !i64:
-    return x
+func f(x i64) (i64, error?):
+    return x, nil
 func z(x i64) i64:
     return x
 g func(i64) i64 = f

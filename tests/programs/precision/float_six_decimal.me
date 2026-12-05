@@ -1,2 +1,5 @@
 // كسر(نص) لا تقبل الصيغة الست عشرية
-print((try parse("0x10", f64)))
+value, err = parse("0x10", f64)
+if err != nil:
+    panic("unhandled error: ", error_name(err))
+print(value)

@@ -2,12 +2,20 @@
 // (وضع التطوير: الكاشف)
 errors:
     BadNumbers
-func c(n str) !i64:
+func c(n str) (i64, error?):
     if n == "":
         return error.BadNumbers with "النص فارغ"
-    return 1
-func b(n str) !i64:
-    return try c(n) + 1
-func a(n str) !i64:
-    return try b(n) * 2
-try a("")
+    return 1, nil
+func b(n str) (i64, error?):
+    value, err = c(n) + 1
+    if err != nil:
+        return err
+    return value, nil
+func a(n str) (i64, error?):
+    value, err = b(n) * 2
+    if err != nil:
+        return err
+    return value, nil
+err = a("")
+if err != nil:
+    return err

@@ -4,11 +4,13 @@ errors:
     repeated
     repeated
 
-func f() !i64:
-    return 1
+func f() (i64, error?):
+    return 1, nil
 
 func plain() i64:
-    x = try f()
+    x, err = f()
+    if err != nil:
+        return err
     return x
 
 func b() i64:
@@ -19,11 +21,18 @@ x = f()
 print(f())
 f()
 n = parse("3", i64) + 1
-z = try 5
-y = 5 iferr 0
+z, err = 5
+if err != nil:
+    return err
+y, err = 5
+if err != nil:
+    y = 0
 m !i64 = 3
-k = f() iferr e:
+k, e = f()
+if e != nil:
     print(e)
 r = error.no_wjwd
-q = f() iferr "نص"
+q, err = f()
+if err != nil:
+    q = "نص"
 print(f())

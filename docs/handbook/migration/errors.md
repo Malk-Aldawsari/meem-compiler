@@ -32,13 +32,27 @@
 
 ```ميم
 import fs
-try fs.write_file("ارقام.txt", "4\n5\nس\n")
-func total(path str) !i64:
+err = fs.write_file("ارقام.txt", "4\n5\nس\n")
+if err != nil:
+    return err
+func total(path str) (i64, error?):
     mj = 0
-    for line in try fs.read_lines(path):
-        mj += parse(line, i64) iferr 0
-    return mj
-print(total("ارقام.txt") iferr -1, " ", total("غائب.txt") iferr -1)
+    value, err = fs.read_lines(path)
+    if err != nil:
+        return err
+    for line invalue:
+        value, err = parse(line, i64)
+        if err != nil:
+            value = 0
+        mj += value
+    return mj, nil
+value, err = total("ارقام.txt")
+if err != nil:
+    value = -1
+value2, err = total("غائب.txt")
+if err != nil:
+    value2 = -1
+print(value, " ", value2)
 ```
 
 ```الناتج

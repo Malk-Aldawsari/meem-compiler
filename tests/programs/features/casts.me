@@ -1,14 +1,26 @@
 import math
 // عدد() / نص() / كسر()
-print((try parse("42", i64)) + 1)
-print((try parse("  -7 ", i64)))
+value, err = parse("42", i64)
+if err != nil:
+    panic("unhandled error: ", error_name(err))
+print(value + 1)
+value, err = parse("  -7 ", i64)
+if err != nil:
+    panic("unhandled error: ", error_name(err))
+print(value)
 print(math.trunc(3.99))
 print(math.trunc(-3.99))
 print(i64(true) + i64(false))
 print(i64(5))
-print((try parse("2.5", f64)) * 2)
+value, err = parse("2.5", f64)
+if err != nil:
+    panic("unhandled error: ", error_name(err))
+print(value * 2)
 print(f64(3) / 2)
-print((try parse("10", f64)))
+value, err = parse("10", f64)
+if err != nil:
+    panic("unhandled error: ", error_name(err))
+print(value)
 print(f64(1.5))
 print(str(42), "!")
 print(str(2.5))

@@ -16,7 +16,19 @@ for l in color:
     print(l, "=", i64(l))
 for a in dir:
     print(a, "=", i64(a))
-print(state(500) iferr state.done, " ", state(201) iferr state.done, " ", color(5) iferr color.red, " ", dir(-1) iferr dir.right)
+value, err = state(500)
+if err != nil:
+    value = state.done
+value2, err = state(201)
+if err != nil:
+    value2 = state.done
+value3, err = color(5)
+if err != nil:
+    value3 = color.red
+value4, err = dir(-1)
+if err != nil:
+    value4 = dir.right
+print(value, " ", value2, " ", value3, " ", value4)
 match hh:
     case state.done:
         print("تم")

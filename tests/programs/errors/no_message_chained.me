@@ -1,7 +1,13 @@
 // تصريح خارجي مرفوض، ومؤشر دالة رُفضت قيمته: الخطأ الأول وحده، بلا «غير معرّف» ولا «متغير وليس دالة» بعده (منذ 0.11.0)
 extern func div(a i32, b i32) result as "div"
 print(div(7, 2))
-func parse(n str) !i64:
-    return try parse(n, i64)
+func parse(n str) (i64, error?):
+    value, err = parse(n, i64)
+    if err != nil:
+        return err
+    return value, nil
 f func(str) !i64 = parse
-print(f("5") iferr 0)
+value, err = f("5")
+if err != nil:
+    value = 0
+print(value)

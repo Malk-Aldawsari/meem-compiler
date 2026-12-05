@@ -22,8 +22,15 @@ q = pen("حبر", color.blue)
 print(q)
 colors list[color] = [color.red, color.blue]
 print(colors)
-print(color(2) iferr color.red, " ", color(7) iferr color.red)
-x = color(-1) iferr e:
+value, err = color(2)
+if err != nil:
+    value = color.red
+value2, err = color(7)
+if err != nil:
+    value2 = color.red
+print(value, " ", value2)
+x, e = color(-1)
+if e != nil:
     print("خطأ: ", e)
     color.green
 print(x)

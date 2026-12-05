@@ -710,7 +710,19 @@ reads the text as a number of the written type (i64, u8, f64...): !type, with er
 - 'parse' reads text, not '…'
 
 ```ميم
-print((parse("42", i64) iferr 0) + 1, " ", parse("س", i64) iferr -1, " ", parse("300", byte) iferr 0, " ", parse("2.5", f64) iferr 0.0)
+value, err = parse("42", i64)
+if err != nil:
+    value = 0
+value2, err = parse("س", i64)
+if err != nil:
+    value2 = -1
+value3, err = parse("300", byte)
+if err != nil:
+    value3 = 0
+value4, err = parse("2.5", f64)
+if err != nil:
+    value4 = 0.0
+print((value) + 1, " ", value2, " ", value3, " ", value4)
 ```
 
 ```الناتج
@@ -1036,7 +1048,10 @@ an independent str from the bytes of a slice[byte] after a UTF-8 check; NotText 
 
 ```ميم
 sh = bytes("ميم")
-print(str_from_bytes(sh) iferr "؟")
+value, err = str_from_bytes(sh)
+if err != nil:
+    value = "؟"
+print(value)
 free(sh)
 ```
 
@@ -1114,7 +1129,8 @@ print("[", trim("  نص  \n"), "]")
 like alloc, but it returns !slice: error.OutOfMemory when the allocation fails, instead of the runtime error
 
 ```ميم
-sh = try_alloc(i64, 4) iferr e:
+sh, e = try_alloc(i64, 4)
+if e != nil:
     panic("لا ذاكرة")
 print(len(sh))
 free(sh)

@@ -1,5 +1,6 @@
 import fs
-q = fs.open_read("/") iferr e:
+q, e = fs.open_read("/")
+if e != nil:
     panic("لا ملف")
 b = q
 fs.close(q)
