@@ -76,7 +76,7 @@ KEYWORD_ROLES = {
     "func": "function_definition", "struct": "struct_definition", "cstruct": "c_struct_definition", "packed": "packed_modifier", "const": "constant_declaration",
     "global": "global_declaration", "import": "import", "as": "alias", "private": "private_modifier",
     "extern": "extern_declaration", "and": "and", "or": "or",
-    "try": "try", "iferr": "catch", "err_closure": "errdefer", "error": "error_value", "errors": "error_set",
+    "error": "error_value", "errors": "error_set",
     "enum": "enum_definition",
     "from": "error_cause", "with": "error_message",
     "trait": "trait_definition", "impl": "implements",
@@ -114,15 +114,9 @@ KEYWORDS = [
     Keyword("closure", "jump",
             "defer a call or an assignment to the exit of the block (its end, or return or stop or "
             "skip):  closure free(p)"),
-    Keyword("try", "jump",
-            "pass the error of a !T expression to the function's caller, and otherwise its successful "
-            "value:  x = try f(...)"),
-    Keyword("iferr", "control",
-            "handle the error of a !T expression:  f(...) iferr fallback   or   f(...) iferr e:  then a "
-            "block that has the error \"e\""),
-    Keyword("err_closure", "jump",
-            "like closure, and only runs if the function left with an error:  err_closure free(p)"),
-    Keyword("error", "declaration", "an error value:  error.NotFound   (and the type of a variable holding an error)"),
+    Keyword("error", "declaration",
+            "an error value:  error.NotFound  (and 'error?' as the last return type of a function that may "
+            "fail:  func f() (i64, error?))"),
     Keyword("from", "control",
             "the error's cause (since 0.11.0):  return error.name from e   (the earlier error is kept "
             "and printed after it)"),

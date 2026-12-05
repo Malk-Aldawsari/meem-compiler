@@ -3616,10 +3616,13 @@ class CodeGenerator:
             return b.extract_value(val, 0), ("opt", "error")
 
         elif isinstance(node, ValuePartNode):
-            # 0.19.0: قيمة قيمةٍ قد تفشل = الحقل 1
+            # 0.19.0: قيمة قيمةٍ قد تفشل = الحقل 1، وعند الفشل بتات صفرية (design-errors-go القرار 1د):
+            # فما ترجعه دالة أو مدمجة مع خطأ لا يُقرأ قيمةً ذات معنى
             val, vtype = self.eval_expr(node.value_expr)
             inner = vtype[1] if is_fallible(vtype) else self.sem(node)
             inner_val = b.extract_value(val, 1)
+            no_error = b.icmp_unsigned("==", b.extract_value(val, 0), I32(0), name="ok")
+            inner_val = b.select(no_error, inner_val, ir.Constant(inner_val.type, None), name="val_or_zero")
             if self.is_aggregate(inner):
                 slot = self.alloca(get_llvm_type(inner), "val_part")
                 b.store(inner_val, slot)

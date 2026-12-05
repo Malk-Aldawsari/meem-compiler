@@ -293,7 +293,11 @@ class Parser:
             قائمة[عدد]   قاموس[نص, عدد]   مصفوفة[عدد, 3]   قائمة[قائمة[كسر]]
         """
         if self.is_op("!"):
-            # !ن: نوع إرجاع دالة قد تفشل (المحلل الدلالي يقصره على نوع الإرجاع)
+            # 0.19.0: «!ن» أُزيل — الخطأ قيمة إرجاع أخيرة
+            raise self.error("the '!T' return type was removed in 0.19.0", self.peek(),
+                             hint="write the values and a trailing error:  (i64, error?)   "
+                                  "or  error?  for a function with no value   "
+                                  "(scripts/err2go.py converts a 0.18 program)")
             bang = self.consume(TOKEN_OP, "!")
             error_set = None
             if self.is_punct("{"):
@@ -926,7 +930,12 @@ class Parser:
                 return NoDefaultNode(line=t_mode.line, column=t_mode.column)
 
         # خاتمه جملة: استدعاء أو إسناد يُؤجَّل إلى الخروج من الكتلة
-        if tok.type == TOKEN_IDENT and tok.value in ("closure", "err_closure"):
+        if tok.type == TOKEN_IDENT and tok.value == "err_closure" and self.peek(1) is not None \
+                and self.peek(1).type == TOKEN_IDENT:
+            raise self.error("'err_closure' was removed in 0.19.0", tok,
+                             hint="write what it did inside the error check:  if err != nil:  then free(...) "
+                                  "and  return value, err")
+        if tok.type == TOKEN_IDENT and tok.value == "closure":
             t_defer = self.consume(TOKEN_IDENT, tok.value)
             defer_hint = ("the form is:  closure free(p)   or   closure x = 0   or   closure f() iferr e:   or   closure f() iferr _   or   closure try f()")
             nxt = self.peek()
@@ -1282,7 +1291,12 @@ class Parser:
         return ErrorContextNode(expr, cause, values, line=start.line, column=start.column)
 
     def parse_catch(self, expr):
-        """تعبير والا قيمة   أو   تعبير والا اسم:  ثم كتلة (آخر الجملة)."""
+        """0.19.0: «iferr» أُزيلت — الخطأ يُفكَّك ويُفحص بـif أو match."""
+        t_else = self.peek()
+        raise self.error("'iferr' was removed in 0.19.0", t_else,
+                         hint="write:  value, err = f()   and then  if err != nil:  (or  match err), "
+                              "or drop the error with  value, _ = f()   "
+                              "(scripts/err2go.py converts a 0.18 program)")
         t_else = self.consume(TOKEN_IDENT, "iferr")
         catch_hint = "the form is:  expression iferr fallback   or   expression iferr e:  then a block that has the error \"e\""
         nxt = self.peek()
@@ -1375,13 +1389,12 @@ class Parser:
 
     def parse_unary(self):
         tok = self.peek()
-        if tok and tok.type == TOKEN_IDENT and tok.value in ("try", "try"):
-            t_try = self.consume(TOKEN_IDENT)
-            nxt = self.peek()
-            if nxt is None or nxt.type in (TOKEN_NEWLINE, TOKEN_DEDENT):
-                raise self.error(f"expected an expression after '{t_try.value}'", t_try,
-                                 hint="the form is:  try f(...)   (an expression whose type is !T)")
-            return TryNode(self.parse_unary(), line=t_try.line, column=t_try.column)
+        if tok and tok.type == TOKEN_IDENT and tok.value == "try" and self.peek(1) is not None \
+                and self.peek(1).type == TOKEN_IDENT:
+            # 0.19.0: «try f()» أُزيلت — الخطأ قيمة إرجاع تُفكَّك وتُفحص
+            raise self.error("'try' was removed in 0.19.0", tok,
+                             hint="write:  value, err = f()   and then  if err != nil:  return value, err "
+                                  "(scripts/err2go.py converts a 0.18 program)")
         if tok and tok.type == TOKEN_IDENT and tok.value == "unchecked":
             nxt = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
             if nxt is not None and nxt.type == TOKEN_IDENT:
