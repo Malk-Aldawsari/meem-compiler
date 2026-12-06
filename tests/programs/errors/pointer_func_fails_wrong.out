@@ -1,16 +1,16 @@
 --- stderr ---
 
-[semantic error E0252] line 5:19 - the type of the assigned value 'func(i64) !i64' does not match the declared type 'func(i64) i64'
+[semantic error E0252] line 5:19 - the type of the assigned value 'func(i64) (i64, error?)' does not match the declared type 'func(i64) i64'
    5 | g func(i64) i64 = f
      |                   ^
 
-[semantic error E0252] line 6:20 - the type of the assigned value 'func(i64) i64' does not match the declared type 'func(i64) !i64'
-   6 | h func(i64) !i64 = z
-     |                    ^
+[semantic error E0252] line 6:29 - the type of the assigned value 'func(i64) i64' does not match the declared type 'func(i64) (i64, error?)'
+   6 | h func(i64) (i64, error?) = z
+     |                             ^
 
-[semantic error E0126] line 8:20 - the extern function 'c' cannot be taken as a value
-   8 | k func(f64) !f64 = c
-     |                    ^
+[semantic error E0126] line 8:29 - the extern function 'c' cannot be taken as a value
+   8 | k func(f64) (f64, error?) = c
+     |                             ^
   hint: define a Meem function that calls it and take that one as a value:  func wrapper(...) ...:  return c(...)
 
 could not finish: 3 errors found.

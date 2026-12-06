@@ -9,11 +9,11 @@ func verify(n i64) error?:
 // حجز ثم جرّب فاشل: خاتمه_عند_خطأ تعيد القائمة، فلا تسريب
 func child(n i64, m allocator) (list[i64], error?):
     q = list_of([0], m)
-    err_closure free(q, m)
     for z in range(0, n):
         append(q, z)
         err = verify(z)
         if err != nil:
+            free(q, m)                  // ما كانت err_closure تفعله: التحرير في مسار الخطأ صريحاً
             return err
     return q, nil
 
@@ -35,7 +35,7 @@ free(passing, k)
 failing, e = child(5, k)
 if e != nil:
     print("فشل: ", e)
-    list_of([-1], k)
+    failing = list_of([-1], k)
 print(failing)
 free(failing, k)
 value, err = monotonic(1, k)

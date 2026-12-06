@@ -5,7 +5,7 @@ blue=6
 left=-1
 const_name_=0
 right=1
-khta_alkhadm done green left
+server_error done green left
 فشل
-{done: OK, khta_alkhadm: ERR} true left
+{done: OK, server_error: ERR} true left
 --- exit: 0 ---

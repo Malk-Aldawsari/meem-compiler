@@ -2,7 +2,7 @@ errors:
     fail_stage
 struct stage:
     name str
-    run func(str) !str
+    run func(str) (str, error?)
 func grow(n str) (str, error?):
     return n + "!", nil
 func empty_yfshl(n str) (str, error?):
@@ -23,6 +23,6 @@ append(q, stage("ج", empty_yfshl))
 result, e = start(q, "ص")
 if e != nil:
     print(e)
-    ""
+    result = ""
 print("[", result, "]")
 free(q)

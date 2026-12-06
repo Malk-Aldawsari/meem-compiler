@@ -62,10 +62,10 @@ print(swap("نص", 3.14))
 ```ميم
 struct pair[a, b]:
     first a
-    second b
+    Second b
 
 zz = pair("عمر", 31)
-print(zz.first, " ", zz.second)
+print(zz.first, " ", zz.Second)
 ```
 
 ```الناتج
@@ -147,7 +147,7 @@ r = result.done(2.5)          // ن = كسر64 من الحمولة
   هو نوع الحقل في تلك النسخة.
 - الاكتمال مفحوص لكل نسخة كالتعداد الموسوم العادي (انظر [12-enums.md](12-enums.md)).
 
-لا `khyar[n]` ولا `result[n, e]` في المكتبة: اللغة فيها `n?` و`!n` أصلاً.
+لا `choice[n]` ولا `result[n, e]` في المكتبة: اللغة فيها `n?` و`!n` أصلاً.
 
 ---
 

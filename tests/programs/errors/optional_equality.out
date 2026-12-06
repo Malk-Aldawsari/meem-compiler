@@ -3,5 +3,5 @@
 [semantic error E0537] line 4:9 - '==' between two optional values ('i64?') is not supported
    4 | print(x == y)
      |         ^~
-  hint: check for 'nil' first (if x != nil) so the type is narrowed inside the block, or compare after a fallback: (x iferr 0) == (y iferr 0).
+  hint: check for 'nil' first (if x != nil) so the type is narrowed inside the block.
 --- exit: 2 ---

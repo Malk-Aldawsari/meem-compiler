@@ -1,29 +1,32 @@
 // مؤشرات الدوال التي ترجع !ن (منذ 0.14.0، design-0.11 القسم 2.5): متغير ومعامل وقاموس
 errors:
     negative
-func root_aamn(x i64) (i64, error?):
+func safe_root(x i64) (i64, error?):
     if x < 0:
         return error.negative with x
     return x * 2, nil
 func twice(x i64) i64:
     return x * 2
-f func(i64) !i64 = root_aamn
-value, err = f(5)
+f func(i64) (i64, error?) = safe_root
+value, err = f(-3)
 if err != nil:
     value = -1
-value2, err = f(-3)
+value2, err = f(5)
 if err != nil:
     value2 = -1
-print(value, " ", value2)
-func apply(d func(i64) !i64, x i64) (i64, error?):
-    value, err = d(x) + 1
+print(value2, " ", value)
+func apply(d func(i64) (i64, error?), x i64) (i64, error?):
+    value3, err = d(x)
     if err != nil:
         return err
-    return value, nil
-value, err = apply(root_aamn, 10)
+    return value3 + 1, nil
+value4, err = apply(safe_root, 10)
 if err != nil:
-    value = -1
-print(value)
-table map[str, func(i64) !i64] = {"جذر": root_aamn}
-print(table["جذر"](7) iferr -1)
+    value4 = -1
+print(value4)
+table map[str, func(i64) (i64, error?)] = {"جذر": safe_root}
+value5, err = table["جذر"](7)
+if err != nil:
+    value5 = -1
+print(value5)
 free(table)

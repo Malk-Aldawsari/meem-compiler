@@ -1,5 +1,8 @@
 // ناتج '+' وسيطاً لـ حلل يُعاد بعدها (0.13.0؛ كان مع عدد() قبل 0.12.0): لا يبقى منه شيء (التقرير بلا كتل)
-mj = 0
+total = 0
 for z in range(1000):
-    mj += parse("1" + str(z), i64) iferr 0
-print(mj)
+    value, err = parse("1" + str(z), i64)
+    if err != nil:
+        value = 0
+    total += value
+print(total)

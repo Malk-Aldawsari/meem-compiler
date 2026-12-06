@@ -372,7 +372,7 @@ print((value) + 1)
 n, e = parse("٣", i64)
 if e != nil:
     print("ليس عدداً: ", e)
-    0
+    n = 0
 print(n)
 ```
 
@@ -415,7 +415,7 @@ if err != nil:
     return err
 value, err = fs.read_file("ناتج.txt")
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 printvalue
 ```
 

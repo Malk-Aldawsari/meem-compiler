@@ -41,7 +41,7 @@
   hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
 
 [semantic error E0224] line 17:18 - cannot convert pointer[i64] into a str
-  17 | tt = "م: " + str(mw)
+  17 | tt = "م: " + str(water)
      |                  ^
   hint: convert what it points at: str(deref(pointer)); and the pointer itself is printed with print(...) directly.
 

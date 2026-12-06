@@ -31,7 +31,7 @@ free(q)
 free(d)
 func made(z i64) list[i64]:
     return [z, z * 2]
-mj = 0
+total = 0
 for z in range(0, 1000):
-    mj += made(z)[1]
-print(mj)
+    total += made(z)[1]
+print(total)

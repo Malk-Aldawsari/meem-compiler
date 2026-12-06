@@ -188,7 +188,7 @@ TYPE_DESCRIPTIONS = {
     "slice": "a pointer and a length over a block it does not own (from alloc or chunk or raw_slice): "
             "indexing it is bounds-checked, and len(s) is how many items it holds:  s = alloc(byte, 16)",
     "error": "an error value by its name (error.NotFound, or a name from errors:): compared with == and "
-            "printed by name; and it is \"e\" in  f() iferr e:",
+            "printed by name; and it is the  err  of  value, err = f()",
     "str": "text between double quotes",
     "char": "a single character between single quotes",
     "i64": "a signed 64-bit integer (the type of an integer literal, and of lengths and indexes)",

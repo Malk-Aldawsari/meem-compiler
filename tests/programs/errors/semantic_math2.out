@@ -9,9 +9,9 @@
      |           ^
   hint: write an integer, or convert with a rounding: math.round(...)
 
-[semantic error E0125] semantic_math2.me:5:7 - the function or struct 'jdhrr' is not defined
-   5 | print(jdhrr(4))
-     |       ^~~~~
+[semantic error E0125] semantic_math2.me:5:7 - the function or struct 'root_of' is not defined
+   5 | print(root_of(4))
+     |       ^~~~~~~
   hint: define the function with 'func' before calling it (its definition must appear in the file before the first call).
 
 [semantic error E0125] semantic_math2.me:6:7 - the function or struct 'root_c' is not defined

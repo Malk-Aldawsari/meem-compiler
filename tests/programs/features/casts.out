@@ -1,7 +1,6 @@
 --- stderr ---
 
-[semantic error E0399] casts.me:21:9 - 'parse(...)' is of type '!i64' (it may fail) and is not used as if it were 'i64'
-  21 | n i64 = parse(x, i64) * 6
-     |         ^~~~~
-  hint: handle the error where it is: try parse(...) (which passes the error to the function's caller), or parse(...) iferr fallback, or parse(...) iferr e: then a block that handles "e"
+[semantic error E0130] casts.me:33:23 - the operation '*' is not supported for the types '(i64, error?)' and 'i64'
+  33 | n i64 = parse(x, i64) * 6
+     |                       ^
 --- exit: 2 ---

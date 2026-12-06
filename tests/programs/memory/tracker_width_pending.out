@@ -1,5 +1,5 @@
 .md
 --- stderr ---
-[runtime error E0430] tracker_width_pending.me:7:1 - using the str after it was freed (it was made at tracker_width_pending.me:3 and freed at tracker_width_pending.me:6)
+[runtime error E0430] tracker_width_pending.me:9:1 - using the str after it was freed (it was made at tracker_width_pending.me:3 and freed at tracker_width_pending.me:8)
   print(ext)
 --- exit: 3 ---

@@ -1,14 +1,9 @@
 --- stderr ---
 
-[semantic error E0168] 18b_errors_name_qualified.me:8:15 - the module 'library' does not hold 'mrbaa'
-   8 | print(library.mrbaa(2))
-     |               ^~~~~
-  hint: did you mean 'space_mrbaa'?
-
 [semantic error E0168] 18b_errors_name_qualified.me:10:14 - the module 'library' does not hold 'pi'
   10 | print(library.pi)
      |              ^~
-  hint: what it holds: record_astdaaa, astdaaaat, square, square_total, space_mrbaa, welcome, point, bay_tqryby
+  hint: what it holds: record_astdaaa, astdaaaat, square, square_total, square_area, welcome, point, bay_tqryby
 
 [semantic error E0095] 18b_errors_name_qualified.me:11:14 - 'square' is a function or a struct, not a constant
   11 | print(library.square)
@@ -25,5 +20,5 @@
      |        ^~~~~~~
   hint: if you need to change state in the module, have it expose a function that does so.
 
-could not finish: 5 errors found.
+could not finish: 4 errors found.
 --- exit: 2 ---

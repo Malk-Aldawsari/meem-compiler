@@ -28,7 +28,7 @@ from .ast_nodes import (
     GlobalDeclNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, ImportNode, StructFieldNode, DeferNode,
-    ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode, ErrorContextNode,
+    ErrorSetNode, ErrorValueNode, EnumDefNode, CallExprNode, ErrorContextNode,
     ErrorPartNode, ValuePartNode,
     DefaultAllocatorNode, UnsafeBlockNode, UncheckedNode, NoDefaultNode, TupleNode, DestructureNode,
     TaggedUnionPatternNode,
@@ -2546,18 +2546,6 @@ class CodeGenerator:
         self.emit_runtime_error_if(I1(1), node, "unhandled error: %s", lambda: [context.format_with_trace(code)[0]])
         self.builder.unreachable()
 
-    def eval_try(self, node):
-        val, vtype = self.eval_expr(node.expr)
-        b = self.builder
-        code = b.extract_value(val, 0)
-        fail_bb = self.current_func.append_basic_block("try_fail")
-        ok_bb = self.current_func.append_basic_block("try_ok")
-        b.cbranch(b.icmp_unsigned("!=", code, I32(0)), fail_bb, ok_bb)
-        self.builder.position_at_end(fail_bb)
-        self.fail_current(code, node)
-        self.builder.position_at_end(ok_bb)
-        return self.success_value(val, vtype[1])
-
     def success_value(self, val, inner):
         """الناتج الناجح من قيمة !ن (المركّب في موضع مؤقت، كما تُمثَّل المركّبات)."""
         if inner == "void":
@@ -2588,59 +2576,6 @@ class CodeGenerator:
         buf = self.alloc_call(b, self.runtime("str_alloc"), [length])
         b.call(self.extern("memcpy", ir.FunctionType(I8P, [I8P, I8P, I64])), [buf, data, length])
         return make_str(b, buf, length, b.gep(buf, [I64(-STR_BUF_HEAD)]))
-
-    def eval_catch(self, node):
-        val, vtype = self.eval_expr(node.expr)
-        inner = vtype[1]
-        statement = getattr(node, "sem_statement", False)
-        needs_value = inner != "void" and not statement
-        b = self.builder
-        optional = getattr(node, "sem_optional", False)
-        # ن؟ والا بديل: «الفشل» أن تكون لاشيء، ولا خطأ يُسمّى (القسم 14.1)
-        code = None if optional else b.extract_value(val, 0)
-        failed = b.not_(self.opt_present(val, vtype)) if optional else b.icmp_unsigned("!=", code, I32(0))
-        slot = self.alloca(get_llvm_type(inner), name="catch_value") if needs_value else None
-        ok_bb = self.current_func.append_basic_block("catch_ok")
-        fail_bb = self.current_func.append_basic_block("catch_fail")
-        merge_bb = self.current_func.append_basic_block("catch_end")
-        b.cbranch(failed, fail_bb, ok_bb)
-        b.position_at_end(ok_bb)
-        if slot is not None:
-            b.store(self.opt_value(val, vtype) if optional else b.extract_value(val, 1), slot)
-        b.branch(merge_bb)
-        self.builder.position_at_end(fail_bb)
-        if node.ignore:
-            self.builder.branch(merge_bb)               # «والا _»: الفشل يُهمَل
-        elif node.body is None:
-            fallback, ftype = self.eval_expr(node.fallback)
-            if slot is not None:
-                self.store_typed(self.coerce(fallback, ftype, inner, node), inner, slot)
-            self.builder.branch(merge_bb)
-        else:
-            if node.name is None:
-                pass                            # «والا:» بلا اسم: لا متغير للخطأ
-            elif self.symbol_table.contains_locally(node.name) if hasattr(self.symbol_table, "contains_locally") else False:
-                self.builder.store(code, self.symbol_table.get(node.name)["ptr"])
-            else:
-                self.declare_var(node.name, code, "error")
-            if needs_value:
-                self.yield_targets.append((slot, inner, len(self.defer_frames), merge_bb))
-            try:
-                self.execute_block(node.body)
-            finally:
-                if needs_value:
-                    self.yield_targets.pop()
-            if not self.builder.block.is_terminated:
-                if needs_value:
-                    self.builder.unreachable()      # المحلل أثبت أن كل مسار يعطي قيمة أو يقفز
-                else:
-                    self.builder.branch(merge_bb)
-        self.builder.position_at_end(merge_bb)
-        if slot is None:
-            return None, "void"
-        if self.is_aggregate(inner):
-            return slot, inner
-        return self.builder.load(slot), inner
 
     def call_value(self, callee, arg_vals, ret_type):
         """نداء دالة ميم (باسمها أو بمؤشرها): الهيكل والمصفوفة المرجَعان بالقيمة يُوضعان في موضع مؤقت."""
@@ -3601,12 +3536,6 @@ class CodeGenerator:
             member = b.trunc(b.select(outside, I64(values[0]), val), get_llvm_type(("enum", name)))
             return b.insert_value(result, member, 1), result_t
 
-        elif isinstance(node, TryNode):
-            return self.eval_try(node)
-
-        elif isinstance(node, CatchNode):
-            return self.eval_catch(node)
-
         elif isinstance(node, ErrorContextNode):
             return self.eval_error_context(node), "error"
 
@@ -4253,41 +4182,7 @@ class CodeGenerator:
                 deferred = pending[index]
                 if deferred.on_error and not on_error:
                     continue
-                if isinstance(deferred.stmt, TryNode):
-                    self.emit_deferred_try(deferred.stmt, frame_index, index, on_error)
-                else:
-                    self.execute_statement(deferred.stmt)
-
-    def emit_deferred_try(self, stmt, frame_index, index, on_error):
-        """
-        خاتمه جرّب ف() (0.11.0، القسم 2.4): في خروج بخطأ يبقى الخطأ الأول ويُهمَل فشل التنظيف. وفي غيره فشل التنظيف خطأ
-        الدالة: يُخزَّن ناتجاً، وتُولَّد الخاتمات المعلنة قبله (في كتلتها وما حولها حتى الدالة) كمسار فشل، ثم الخروج.
-        """
-        val, _ = self.eval_expr(stmt.expr)
-        if on_error:
-            return
-        b = self.builder
-        code = b.extract_value(val, 0)
-        fail_bb = self.current_func.append_basic_block("defer_try_fail")
-        ok_bb = self.current_func.append_basic_block("defer_try_ok")
-        b.cbranch(b.icmp_unsigned("!=", code, I32(0)), fail_bb, ok_bb)
-        b.position_at_end(fail_bb)
-        code = self.error_site(code, stmt)
-        # ما لم يُولَّد بعد في هذا الخروج: ما قبله في كتلته، ثم الكتل حولها حتى الدالة
-        saved = self.defer_frames
-        self.defer_frames = saved[:frame_index] + [saved[frame_index][:index]]
-        try:
-            ret = self.current_ret_type
-            if is_fallible(ret):
-                result = self.builder.load(self.frame.ret_slot)
-                self.builder.store(self.builder.insert_value(result, code, 0), self.frame.ret_slot)
-                self.emit_defers(0, on_error=True)
-                self.builder.branch(self.frame.exit_bb)
-            else:
-                self.fail_current(code, stmt)
-        finally:
-            self.defer_frames = saved
-        self.builder.position_at_end(ok_bb)
+                self.execute_statement(deferred.stmt)
 
     def eval_condition(self, expr, what):
         cond_val, cond_type = self.eval_expr(expr)
@@ -4339,6 +4234,33 @@ class CodeGenerator:
                 "module": self.module_key,
                 "compiled_versions": {}
             })
+
+        elif isinstance(node, ReturnNode) and getattr(node, "sem_top_level_error", False):
+            carried = node.error_expr if node.error_expr is not None else node.value_expr
+            code, _ = self.eval_expr(carried)
+            code = self.error_site(code, node)         # خطوة في مسار الخطأ كما في تمريره
+            failing = self.builder.icmp_unsigned("!=", code, I32(0), name="has_error")
+            bad = self.builder.append_basic_block("top_error")
+            done = self.builder.append_basic_block("top_end")
+            self.builder.cbranch(failing, bad, done)
+            self.builder.position_at_end(bad)
+            self.emit_defers(0, on_error=True)
+            from . import error_context
+            context = error_context.runtime(self)
+            self.emit_runtime_error_if(I1(1), node, "unhandled error: %s",
+                                       lambda: [context.format_with_trace(code)[0]])
+            self.builder.unreachable()
+            self.builder.position_at_end(done)
+            self.emit_defers(0, on_error=False)
+            if self.frame.exit_bb is not None:
+                self.builder.branch(self.frame.exit_bb)
+            else:                                  # المستوى الأعلى: لا كتلة خروج، فالخروج بـexit(0)
+                exit_fn = self.module.globals.get("exit")
+                if exit_fn is None:
+                    exit_fn = ir.Function(self.module, ir.FunctionType(ir.VoidType(), [I32]), name="exit")
+                self.builder.call(exit_fn, [I32(0)])
+                self.builder.unreachable()
+            return "RETURN"
 
         elif isinstance(node, ReturnNode) and is_fallible(self.current_ret_type):
             ret = self.current_ret_type
@@ -4395,9 +4317,6 @@ class CodeGenerator:
 
         elif isinstance(node, (ErrorSetNode, EnumDefNode)):
             pass                        # الأسماء رقّمها المحلل الدلالي (lang_types.ERROR_NAMES و ENUMS)
-
-        elif isinstance(node, (TryNode, CatchNode)):
-            self.eval_expr(node)
 
         elif isinstance(node, NoDefaultNode):
             pass                        # ترويسة يفحصها المحلل الدلالي وحده

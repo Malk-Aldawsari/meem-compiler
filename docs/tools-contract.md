@@ -229,7 +229,7 @@ meem --check --json file.me --overlay path=content_file   # ملف مستورَ�
 | `bit-operators` | المعاملات `& \| ^ ~ << >>` (منذ 0.7.0؛ في `operators` بالصنف `bitwise`) |
 | `no-default-allocator` | الترويسة `no_default` والعلَم `--no-default-allocator` (منذ 0.7.0) |
 | `no-system` | الخيار `--no-system`: استيراد `fs` و`os` في برنامج المستخدم خطأ ترجمة (منذ 0.7.0، للملعب) |
-| `error-handling` | `!n` و`try` و`iferr` و`err_closure` و`errors:` (منذ 0.7.0، [errors-design.md](errors-design.md)) |
+| `error-handling` | `(T, error?)` و`error?` و`errors:` و`error.name` (0.19.0، [design-errors-go.md](design-errors-go.md)؛ و`!T` و`try` و`iferr` و`err_closure` أُزيلت) |
 | `enums` | `enum` (منذ 0.7.0، [enums.md](enums.md)) |
 | `c-struct` | `cstruct` و`cstruct packed`، و`pointer[kind C]` في `extern` (منذ 0.7.0) |
 | `function-pointer` | النوع `func(...) kind`، واسم الدالة قيمة، والاستدعاء العكسي من C (منذ 0.7.0) |
@@ -267,7 +267,7 @@ meem --check --json file.me --overlay path=content_file   # ملف مستورَ�
 | `and`، `or` | `and`، `or` | |
 | `enum_definition`، `error_set` | `enum`، `errors` | لا: محجوزتان منذ 0.11.0 (كانتا سياقيتين) |
 
-الكلمة المحجوزة اسماً (متغيراً أو دالة أو معاملاً أو حقلاً) خطأ نحوي `E0433` منذ 0.11.0، وكانت بعضها تُقبل (`iferr = 3`).
+الكلمة المحجوزة اسماً (متغيراً أو دالة أو معاملاً أو حقلاً) خطأ نحوي `E0433` منذ 0.11.0. و`try` و`iferr` و`err_closure` خرجت من المحجوزات في 0.19.0 فصارت أسماءً عادية.
 والسياقية الباقية: `as` و`unchecked` و`no_default` و`cstruct` و`packed`. و`error` اسم عادي إلا قبل `.`.
 
 أدوار جديدة قد تُضاف مع كلمات جديدة.

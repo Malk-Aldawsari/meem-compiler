@@ -97,11 +97,11 @@ func total_array(m array[i64, 3]) i64:
 
 // عودية بنوع إرجاع مصرّح به كاملاً: لا يلزم أن تسبق حالة التوقف الاستدعاء
 func count_tnazly(n i64) list[i64]:
-    q = count_tnazly_mn(n)
+    q = countdown_from(n)
     return q
-func count_tnazly_mn(n i64) list[i64]:
+func countdown_from(n i64) list[i64]:
     if n > 0:
-        rest = count_tnazly_mn(n - 1)
+        rest = countdown_from(n - 1)
         append(rest, n)
         return rest
     return []

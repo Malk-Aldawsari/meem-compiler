@@ -36,16 +36,16 @@ err = fs.write_file("ارقام.txt", "4\n5\nس\n")
 if err != nil:
     return err
 func total(path str) (i64, error?):
-    mj = 0
-    value, err = fs.read_lines(path)
+    total = 0
+    value, err = fs.next_lines(path)
     if err != nil:
         return err
     for line invalue:
         value, err = parse(line, i64)
         if err != nil:
             value = 0
-        mj += value
-    return mj, nil
+        total += value
+    return total, nil
 value, err = total("ارقام.txt")
 if err != nil:
     value = -1

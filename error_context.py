@@ -532,7 +532,7 @@ def runtime(cg):
 def _require_error(an, node, t, what):
     if t not in ("error", UNKNOWN):
         an.raise_error(f"'{node.name}' takes an error value but '{type_to_arabic(t)}' was found", node.args[0],
-                       hint=f"{what}: \"e\" in  f() iferr e:  or a variable of type error.")
+                       hint=f"{what}: the  err  of  value, err = f()  (a value of type error?)")
 
 
 @register

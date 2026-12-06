@@ -1,5 +1,4 @@
 --- stderr ---
-[runtime error E0353] line 1:8 - unhandled error: OutOfRange: «-99999999999999999999999999' is outside the range
-  raised in: line 1
-  print((try parse("-99999999999999999999999999", i64)))
+[runtime error] line 3:5 - unhandled error: OutOfRange
+      panic("unhandled error: " + error_name(err))
 --- exit: 3 ---

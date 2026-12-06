@@ -25,10 +25,10 @@ func square(x i64) i64:
 func square_total(a i64, b i64) i64:
     return square(a) + square(b)
 
-func space_mrbaa(a point, b point) i64:
-    frq_x = a.x - b.x
-    frq_y = a.y - b.y
-    return frq_x * frq_x + frq_y * frq_y
+func square_area(a point, b point) i64:
+    diff_x = a.x - b.x
+    diff_y = a.y - b.y
+    return diff_x * diff_x + diff_y * diff_y
 
 func welcome(name str) str:
     return "أهلاً " + name

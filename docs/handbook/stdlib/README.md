@@ -22,7 +22,7 @@
 
 ```ميم
 import fs
-func aktb_thm_aqra(path str) (i64, error?):
+func write_then_read(path str) (i64, error?):
     k, err = fs.open_write(path)
     if err != nil:
         return err
@@ -41,7 +41,7 @@ func aktb_thm_aqra(path str) (i64, error?):
     closure fs.close(q)
     count_ = 0
     while true:
-        line, err = fs.read_line(q)
+        line, err = fs.next_line(q)
         if err != nil:
             return err
         if line == nil:
@@ -52,7 +52,7 @@ func aktb_thm_aqra(path str) (i64, error?):
     if err != nil:
         return err
     return count_, nil
-value, err = aktb_thm_aqra("مثال_الكتاب.txt")
+value, err = write_then_read("مثال_الكتاب.txt")
 if err != nil:
     value = -1
 print(value)

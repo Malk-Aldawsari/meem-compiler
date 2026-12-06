@@ -55,9 +55,15 @@ struct bag[n]:
     tag str
 
 hh = bag[i64](5, "خمسة")
-print(hh.value iferr -1, " ", hh.tag)
+value = hh.value
+if value == nil:
+    value = -1
+print(value, " ", hh.tag)
 e = bag[str](nil, "فارغ")
-print(e.value iferr "بلا", " ", e.tag)
+value2 = e.value
+if value2 == nil:
+    value2 = "بلا"
+print(value2, " ", e.tag)
 
 // ن؟ و!ن نوعَي إرجاع لدالة معمَّمة: يُحسبان لكل نسخة
 func first_item[n](q list[n]) n?:
@@ -65,13 +71,13 @@ func first_item[n](q list[n]) n?:
         return nil
     return q[0]
 
-value, err = first_item([3, 4])
-if err != nil:
-    value = 0
-value2, err = first_item([1.5])
-if err != nil:
-    value2 = 0.0
-print(value, " ", value2)
+value3 = first_item([1.5])
+if value3 == nil:
+    value3 = 0.0
+value4 = first_item([3, 4])
+if value4 == nil:
+    value4 = 0
+print(value4, " ", value3)
 
 errors:
     list_empty
@@ -82,10 +88,10 @@ func first_aw_khta[n](q list[n]) (n, error?):
     return q[0], nil
 
 fragha list[str] = []
-value, err = first_aw_khta(["ا", "ب"])
+value5, err = first_aw_khta(fragha)
 if err != nil:
-    value = "بلا"
-value2, err = first_aw_khta(fragha)
+    value5 = "بلا"
+value6, err = first_aw_khta(["ا", "ب"])
 if err != nil:
-    value2 = "بلا"
-print(value, " ", value2)
+    value6 = "بلا"
+print(value6, " ", value5)

@@ -1,11 +1,11 @@
 errors:
     zero
-func section_aamn(a i64, b i64) (outside i64, rest i64, error?):
+func safe_divide(a i64, b i64) (outside i64, rest i64, error?):
     if b == 0:
         return error.zero
     return (a / b, a % b), nil
 func use() (i64, error?):
-    e, b, err = section_aamn(9, 2)
+    e, b, err = safe_divide(9, 2)
     if err != nil:
         return err
     return e * 10 + b, nil
@@ -13,13 +13,14 @@ value, err = use()
 if err != nil:
     value = -1
 print(value)
-n, err = section_aamn(1, 0)
+outside, rest, err = safe_divide(1, 0)
 if err != nil:
-    n = (0, 0)
-print(n)
-func name_wtwl(x str) (name str, length_ i64):
+    outside = 0
+    rest = 0
+print(outside, " ", rest)
+func name_and_length(x str) (name str, length_ i64):
     return (x + "!", len(x))
-a, l = name_wtwl("ميم")
+a, l = name_and_length("ميم")
 print(a, " ", l)
 free(a)
 func total(zz (x i64, y i64)) i64:

@@ -3,7 +3,7 @@ import fs
 sh = alloc(byte, 6)
 for f in range(6):
     sh[f] = u8(f * 50)
-_, e = fs.write_file_bytes("تجربة_ثنائي.bin", sh)
+e = fs.write_file_bytes("تجربة_ثنائي.bin", sh)
 if e != nil:
     print(e)
 free(sh)
@@ -12,7 +12,7 @@ if e != nil:
     panic("؟")
 print(b, " ", len(b))
 free(b)
-func copy_of(mn str, to str) (i64, error?):
+func copy_file(mn str, to str) (i64, error?):
     q, err = fs.open_read(mn)
     if err != nil:
         return err
@@ -20,10 +20,7 @@ func copy_of(mn str, to str) (i64, error?):
     k, err = fs.open_write(to)
     if err != nil:
         return err
-    value, err = fs.close(k)
-    if err != nil:
-        panic("unhandled error: ", error_name(err))
-    closurevalue
+    closure _ = fs.close(k)
     block = alloc(byte, 4)
     closure free(block)
     total = 0
@@ -38,30 +35,30 @@ func copy_of(mn str, to str) (i64, error?):
             return err
         total += n
     return total, nil
-value, err = copy_of("تجربة_ثنائي.bin", "تجربة_نسخة.bin")
+value, err = copy_file("تجربة_ثنائي.bin", "تجربة_نسخة.bin")
 if err != nil:
     value = -1
 print(value)
 q, e = fs.open_read("تجربة_نسخة.bin")
 if e != nil:
     panic("؟")
-_, e = fs.seek(q, 4)
+e = fs.seek(q, 4)
 if e != nil:
     print(e)
-value, err = fs.position(q)
+value2, err = fs.position(q)
 if err != nil:
-    value = -1
-print(value)
+    value2 = -1
+print(value2)
 k2 = alloc(byte, 8)
-value, err = fs.read_bytes(q, k2)
+value3, err = fs.read_bytes(q, k2)
 if err != nil:
-    value = -1
-print(value, " ", k2)
+    value3 = -1
+print(value3, " ", k2)
 free(k2)
 fs.close(q)
 missing, e = fs.open_read("/لا/يوجد")
 if e != nil:
     print(e)
-    q
-_, _ = fs.remove_file("تجربة_ثنائي.bin")
-_, _ = fs.remove_file("تجربة_نسخة.bin")
+    missing = q
+_ = fs.remove_file("تجربة_ثنائي.bin")
+_ = fs.remove_file("تجربة_نسخة.bin")

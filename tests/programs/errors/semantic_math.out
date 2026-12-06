@@ -1,8 +1,8 @@
 --- stderr ---
 
-[semantic error E0168] semantic_math.me:3:12 - the module 'math' does not hold 'jzr'
-   3 | print(math.jzr(4))
-     |            ^~~
+[semantic error E0168] semantic_math.me:3:12 - the module 'math' does not hold 'root_of'
+   3 | print(math.root_of(4))
+     |            ^~~~~~~
   hint: what it holds: sqrt, pow, abs, abs_int, floor, ceil, round, trunc, round_to, min, max, min_int, max_int, sin, cos, tan, asin, acos, atan, atan2, to_radians, to_degrees, log, log10, log2, exp, gcd, lcm, is_nan, is_inf, format_float, format_int, pi, e
 
 [semantic error E0168] semantic_math.me:4:12 - the module 'math' does not hold 'root_c'

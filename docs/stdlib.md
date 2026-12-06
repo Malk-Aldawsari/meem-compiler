@@ -41,7 +41,7 @@
 | `exit(char)` | ينهي البرنامج فوراً برمز الخروج (0 إلى 255) |
 | `time()` | الثواني منذ بداية 1970 (UTC)، كسراً |
 | `monotonic()` | ساعة رتيبة بالثواني، لقياس المدد |
-| `now()` | التاريخ والوقت المحليان، هيكل `DateTime` بالحقول `year` `month` (1–12) `day` (1–31) `hour` (0–23) `minute` `second` (0–60) (بعد 0.7.0) |
+| `now()` | التاريخ والوقت المحليان، هيكل `DateTime` بالحقول `year` `month` (1–12) `day` (1–31) `hour` (0–23) `minute` `Second` (0–60) (بعد 0.7.0) |
 
 **الوسائط.** في التشغيل المباشر هي ما بعد `--`، وفي الملف المبني ما بعد اسمه:
 
@@ -50,7 +50,7 @@ meem myprogram.me -- اول "ثانٍ بفراغ" --خيار
 ./برنامج اول "ثانٍ بفراغ" --خيار
 ```
 
-كلاهما يعطي `args()` القائمة `[first, than bfragh, --khyar]`. ما قبل `--` خيارات للمجمّع.
+كلاهما يعطي `args()` القائمة `[first, than bfragh, --choice]`. ما قبل `--` خيارات للمجمّع.
 
 ```ميم
 import os
@@ -79,11 +79,11 @@ true
 ```ميم
 import os
 start = os.monotonic()
-mj = 0
+total = 0
 for z in range(0, 100000):
-    mj += z
+    total += z
 mda = os.monotonic() - start
-print(mj, " ", mda >= 0.0, " ", os.time() > 1700000000.0)
+print(total, " ", mda >= 0.0, " ", os.time() > 1700000000.0)
 ```
 
 ```الناتج
@@ -158,7 +158,7 @@ try fs.create_dir("دفتر")
 try fs.write_file("دفتر/ب.txt", "واحد\nاثنان\n")
 try fs.write_file("دفتر/ا.txt", "")
 print(try fs.list_dir("دفتر"))
-for line in try fs.read_lines("دفتر/ب.txt"):
+for line in try fs.next_lines("دفتر/ب.txt"):
     print("- ", line)
 try fs.remove_file("دفتر/ا.txt")
 try fs.remove_file("دفتر/ب.txt")

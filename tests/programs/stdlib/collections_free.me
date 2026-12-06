@@ -2,8 +2,8 @@
 import collections
 
 k = collections.stack_of([1, 2, 3])
-value, err = collections.top(k)
-if err != nil:
+value = collections.top(k)
+if value == nil:
     value = -1
 print(value, " ", collections.stack_len(k))
 collections.free_stack(k)
@@ -19,10 +19,10 @@ collections.free_set(c)
 // المحجوزة بـ«جديد»: تحرير الحقل ثم الخانة
 m = new(collections.stack_of([7]))
 collections.push(m, 8)
-value, err = collections.pop(m)
-if err != nil:
-    value = -1
-print(value, " ", collections.stack_len(deref(m)))
+value2 = collections.pop(m)
+if value2 == nil:
+    value2 = -1
+print(value2, " ", collections.stack_len(deref(m)))
 collections.free_stack(deref(m))
 free(m)
 

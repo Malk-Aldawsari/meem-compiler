@@ -6,15 +6,15 @@ func c(n str) (i64, error?):
         return error.BadNumbers with "النص فارغ"
     return 1, nil
 func b(n str) (i64, error?):
-    value, err = c(n) + 1
+    value, err = c(n)
     if err != nil:
         return err
-    return value, nil
+    return value + 1, nil
 func a(n str) (i64, error?):
-    value, err = b(n) * 2
+    value2, err = b(n)
     if err != nil:
         return err
-    return value, nil
-err = a("")
+    return value2 * 2, nil
+_, err = a("")
 if err != nil:
     return err

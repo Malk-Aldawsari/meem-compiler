@@ -68,14 +68,14 @@
      | ^~~
   hint: assign the pointer to a variable: p = new(...)
 
-[semantic error E0221] line 28:6 - the constant 'th' cannot be freed: 'free' makes the pointer nil, which changes the constant
-  28 | free(th)
-     |      ^~
+[semantic error E0221] line 28:6 - the constant 'duration' cannot be freed: 'free' makes the pointer nil, which changes the constant
+  28 | free(duration)
+     |      ^~~~~~~~
   hint: define the pointer as an ordinary variable, or free the slot under another name holding the address.
 
-[semantic error E0225] line 29:1 - the value of the constant 'th' cannot be changed
-  29 | th = nil
-     | ^~
+[semantic error E0225] line 29:1 - the value of the constant 'duration' cannot be changed
+  29 | duration = nil
+     | ^~~~~~~~
   hint: constants do not change after they are defined; use an ordinary variable if you want to change the value.
 
 [semantic error E0084] line 31:10 - 'y' is a global variable and cannot be changed inside the function 'mn_shared_name' without declaring that

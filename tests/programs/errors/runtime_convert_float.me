@@ -1,8 +1,8 @@
 value, err = parse("1.5", f64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 print(value)
 value, err = parse("", f64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 print(value)

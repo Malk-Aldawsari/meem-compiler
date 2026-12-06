@@ -1,8 +1,8 @@
-cstruct mlf_c
+cstruct c_file
 cstruct nafdha_c
-x mlf_c = mlf_c()
-print(size_of(mlf_c))
-q list[mlf_c] = []
+x c_file = c_file()
+print(size_of(c_file))
+q list[c_file] = []
 n pointer[nafdha_c] = nil
-f pointer[mlf_c] = n
+f pointer[c_file] = n
 print(deref(f))

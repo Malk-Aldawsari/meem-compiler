@@ -67,8 +67,8 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "[runtime error E0353] line 1:5 - unhandled error: InvalidFormat: «ليس عدداً' is not a number\n  raised in: line 1\n  n = try parse(\"ليس عدداً\", i64)\n",
-   "exit": 3,
+   "stderr": "\n[syntax error] line 1:5 - 'try' was removed in 0.19.0\n   1 | n = try parse(\"ليس عدداً\", i64)\n     |     ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -271,7 +271,7 @@
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[semantic error E0173] line 3:19 - argument number 2 to 'print' cannot be printed: the function 'sjl' is of type 'void' and returns no value\n   3 | print(\"الناتج: \", sjl())\n     |                   ^~~\n  hint: call it on a line of its own before this line, or change its return type if you want to print its result.\n",
+   "stderr": "\n[semantic error E0173] line 3:19 - argument number 2 to 'print' cannot be printed: the function 'log_line' is of type 'void' and returns no value\n   3 | print(\"الناتج: \", log_line())\n     |                   ^~~\n  hint: call it on a line of its own before this line, or change its return type if you want to print its result.\n",
    "exit": 2,
    "version": "0.18.1"
   },
@@ -319,7 +319,7 @@
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[syntax error E0022] line 1:1 - after 'closure' comes one simple statement: a function call or an assignment\n   1 | closure if true:\n     | ^~~~~~~\n  hint: the form is:  closure free(p)   or   closure x = 0   or   closure f() iferr e:   or   closure f() iferr _   or   closure try f()\n",
+   "stderr": "\n[syntax error E0022] line 1:1 - after 'closure' comes one simple statement: a function call or an assignment\n   1 | closure if true:\n     | ^~~~~~~\n  hint: the form is:  closure free(p)   or   closure x = 0   or, for a cleanup that may fail, closure _ = f()  (its error is dropped on purpose) or  closure cleanup(...)  where 'cleanup' checks the error itself\n",
    "exit": 2,
    "version": "0.18.1"
   },
@@ -439,7 +439,7 @@
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[semantic error E0168] example.me:2:12 - the module 'math' does not hold 'jdhrr'\n   2 | print(math.jdhrr(4.0))\n     |            ^~~~~\n  hint: what it holds: sqrt, pow, abs, abs_int, floor, ceil, round, trunc, round_to, min, max, min_int, max_int, sin, cos, tan, asin, acos, atan, atan2, to_radians, to_degrees, log, log10, log2, exp, gcd, lcm, is_nan, is_inf, format_float, format_int, pi, e\n",
+   "stderr": "\n[semantic error E0168] example.me:2:12 - the module 'math' does not hold 'root_of'\n   2 | print(math.root_of(4.0))\n     |            ^~~~~\n  hint: what it holds: sqrt, pow, abs, abs_int, floor, ceil, round, trunc, round_to, min, max, min_int, max_int, sin, cos, tan, asin, acos, atan, atan2, to_radians, to_degrees, log, log10, log2, exp, gcd, lcm, is_nan, is_inf, format_float, format_int, pi, e\n",
    "exit": 2,
    "version": "0.18.1"
   },
@@ -862,7 +862,7 @@
    "tags": [],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[semantic error E0399] line 1:7 - 'parse(...)' is of type '!i64' (it may fail) and is not used as if it were 'i64'\n   1 | print(parse(\"ثلاثة\", i64) + 1)\n     |       ^~~~~\n  hint: handle the error where it is: try parse(...) (which passes the error to the function's caller), or parse(...) iferr fallback, or parse(...) iferr e: then a block that handles \"e\"\n",
+   "stderr": "\n[semantic error E0399] line 1:7 - 'parse(...)' returns a value and an error: take them both\n   1 | print(parse(\"ثلاثة\", i64) + 1)\n     |       ^~~~~\n  hint: write  value, err = parse(...)  and then  if err != nil:  (or  match err), or drop the error on purpose with  value, _ = parse(...)\n",
    "exit": 2,
    "version": "0.18.1"
   },
@@ -886,7 +886,7 @@
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[semantic error E0397] example.me:2:4 - the result of 'fs.write_file(...)' of type '!void' is dropped: it may be an unhandled error\n   2 | fs.write_file(\"ناتج.txt\", \"سطر\\n\")\n     |    ^~~~~~~~~~~~~\n  hint: handle the error where it is: try fs.write_file(...) (which passes the error to the function's caller), or fs.write_file(...) iferr e: then a block, or fs.write_file(...) iferr e: then a block that handles \"e\"\n",
+   "stderr": "\n[semantic error E0397] example.me:2:4 - the result of 'fs.write_file(...)' may be an error and is dropped\n   2 | fs.write_file(\"ناتج.txt\", \"سطر\\n\")\n     |    ^~~~~~~~~~~~~\n  hint: write  err = fs.write_file(...)  and then  if err != nil:  (or  match err), or drop the error on purpose with  _ = fs.write_file(...)\n",
    "exit": 2,
    "version": "0.18.1"
   },
@@ -898,9 +898,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "سطر\nسطر ثانٍ\n\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[semantic error E0542] example.me:2:1 - the call gives 0 value(s) and an error, and 1 name(s) were written before the error\n   2 | _, e = fs.write_file(\"ناتج.txt\", \"سطر\\n\")\n     | ^\n  hint: write:  err = f()   (and _ for what you do not want)\n\n[semantic error E0138] example.me:3:4 - the variable 'e' is not defined in this scope\n   3 | if e != nil:\n     |    ^\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\n[semantic error E0138] example.me:4:31 - the variable 'e' is not defined in this scope\n   4 |     print(\"تعذّرت الكتابة: \", e)\n     |                               ^\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\n[semantic error E0040] example.me:7:5 - 'return' cannot be used outside a function\n   7 |     return err\n     |     ^~~~~~\n  hint: to end the program it is enough for the statements to end; 'return' belongs to functions.\n\n[semantic error E0274] example.me:11:1 - this expression does no work as a statement of its own\n  11 | printvalue\n     | ^\n  hint: use print(...) to show the value, or assign it to a variable.\n\n[semantic error E0138] example.me:11:1 - the variable 'printvalue' is not defined in this scope\n  11 | printvalue\n     | ^~~~~~~~~~\n  hint: did you mean 'value'?\n\ncould not finish: 6 errors found.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -912,7 +912,7 @@
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[semantic error E0052] line 2:12 - 'try' in the function 'aqra_count', which does not return an error (its type is 'i64')\n   2 |     return try parse(n, i64)\n     |            ^~~\n  hint: make its return type '!i64' so the error passes to its caller, or handle it here with iferr: expression iferr fallback\n",
+   "stderr": "\n[semantic error E0246] line 4:16 - the returned value's type 'error' does not match the declared return type 'i64' of the function 'aqra_count'\n   4 |         return err\n     |                ^\n",
    "exit": 2,
    "version": "0.18.1"
   },
@@ -1049,9 +1049,9 @@
     "for"
    ],
    "flags": [],
-   "stdout": "60\nnil -1 1\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[semantic error E0489] line 9:14 - destructuring is for a tuple, and the value is of type 'i64?'\n   9 | value, err = first_even([1])\n     |              ^\n  hint: q, r = f() where f returns a tuple:  func f() (quotient i64, rest i64):\n\n[semantic error E0138] line 10:4 - the variable 'err' is not defined in this scope\n  10 | if err != nil:\n     |    ^~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\ncould not finish: 2 errors found.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -1109,7 +1109,7 @@
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[semantic error E0179] line 7:12 - the argument for the parameter 'm' in the function 'sraa' must be of type 'struct mtr' but 'struct second' was passed\n   7 | print(sraa(second(8.0), mtr(100.0)))\n     |            ^\n  hint: 'mtr' and 'second' are two different structs even when their fields match: a struct's type is its name, not the shape of its fields. Build the value with mtr(...).\n",
+   "stderr": "\n[semantic error E0179] line 7:13 - the argument for the parameter 'm' in the function 'speed' must be of type 'struct Metre' but 'struct Second' was passed\n   7 | print(speed(Second(8.0), Metre(100.0)))\n     |             ^\n  hint: 'Metre' and 'Second' are two different structs even when their fields match: a struct's type is its name, not the shape of its fields. Build the value with Metre(...).\n",
    "exit": 2,
    "version": "0.18.1"
   },
@@ -1246,9 +1246,9 @@
     "map"
    ],
    "flags": [],
-   "stdout": "10 -1\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error] line 7:28 - the '!T' return type was removed in 0.19.0\n   7 | maaljat map[str, func(i64) !i64] = {\"ضاعف\": double_positive}\n     |                            ^\n  hint: write the values and a trailing error:  (i64, error?)   or  error?  for a function with no value   (scripts/err2go.py converts a 0.18 program)\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -1480,7 +1480,7 @@
     "map"
    ],
    "flags": [],
-   "stdout": "{sbt: 8, one: 7, two: 6} 7\n",
+   "stdout": "{seven: 8, one: 7, two: 6} 7\n",
    "stderr": "",
    "exit": 0,
    "version": "0.18.1"
@@ -1493,7 +1493,7 @@
     "for"
    ],
    "flags": [],
-   "stdout": "NotFound 404 2 khta_alkhadm\nleft = -1\nwst = 0\nright = 1\n",
+   "stdout": "NotFound 404 2 server_error\nleft = -1\nmiddle = 0\nright = 1\n",
    "stderr": "",
    "exit": 0,
    "version": "0.18.1"
@@ -1550,12 +1550,9 @@
    "path": "docs/handbook/language/13-errors.md#1",
    "title": "معالجة الأخطاء",
    "topic": "language",
-   "tags": [
-    "closure",
-    "func"
-   ],
+   "tags": [],
    "flags": [],
-   "stdout": "40\nأُلغيت العملية\nالرصيد لا يكفي\n0\n43 -1\n",
+   "stdout": "42\n",
    "stderr": "",
    "exit": 0,
    "version": "0.18.1"
@@ -1565,11 +1562,10 @@
    "title": "معالجة الأخطاء",
    "topic": "language",
    "tags": [
-    "func",
-    "import"
+    "func"
    ],
    "flags": [],
-   "stdout": "SettingsUnavailable: تعذّر التحميل ← NotFound: /لا/يوجد/اعداد.txt (system number 2: no file or directory by this name)\nSettingsUnavailable | 2\n0\n",
+   "stdout": "70\n",
    "stderr": "",
    "exit": 0,
    "version": "0.18.1"
@@ -1578,9 +1574,7 @@
    "path": "docs/handbook/language/13-errors.md#3",
    "title": "معالجة الأخطاء",
    "topic": "language",
-   "tags": [
-    "func"
-   ],
+   "tags": [],
    "flags": [],
    "stdout": "-1\n",
    "stderr": "",
@@ -1595,13 +1589,24 @@
     "func"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[semantic error E0399] line 3:5 - 'half(...)' is of type '!i64' (it may fail) and is not used as if it were 'i64'\n   3 | x = half(\"8\")\n     |     ^~~~\n  hint: handle the error where it is: try half(...) (which passes the error to the function's caller), or half(...) iferr fallback, or half(...) iferr e: then a block that handles \"e\"\n",
-   "exit": 2,
+   "stdout": "42\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.18.1"
   },
   {
    "path": "docs/handbook/language/13-errors.md#5",
+   "title": "معالجة الأخطاء",
+   "topic": "language",
+   "tags": [],
+   "flags": [],
+   "stdout": "0\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.18.1"
+  },
+  {
+   "path": "docs/handbook/language/13-errors.md#6",
    "title": "معالجة الأخطاء",
    "topic": "language",
    "tags": [
@@ -1609,8 +1614,50 @@
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[semantic error E0204] line 3:9 - an 'iferr' block is expected to give a value of type 'i64'\n   3 | k = f() iferr e:\n     |         ^~~~~\n  hint: make the last line of every path in the block the fallback value (or return or stop or skip). For example:  n = parse(some_text, i64) iferr e: print(\"not a number\") 0\n",
+   "stderr": "\n[semantic error E0540] line 6:1 - the error in 'err' is never checked\n   6 | err = store(5)\n     | ^~~\n  hint: write  if err != nil:  (or match err), or pass it on with  return err, or ignore it on purpose with  _  in place of the name\n",
    "exit": 2,
+   "version": "0.18.1"
+  },
+  {
+   "path": "docs/handbook/language/13-errors.md#7",
+   "title": "معالجة الأخطاء",
+   "topic": "language",
+   "tags": [
+    "func",
+    "for"
+   ],
+   "flags": [],
+   "stdout": "12 ← 12\nس ← ليس عدداً\n99999999999999999999 ← أكبر من أن يُخزَّن\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.18.1"
+  },
+  {
+   "path": "docs/handbook/language/13-errors.md#8",
+   "title": "معالجة الأخطاء",
+   "topic": "language",
+   "tags": [
+    "func",
+    "import"
+   ],
+   "flags": [],
+   "stdout": "SettingsUnavailable: تعذّر التحميل ← NotFound: /no/such/settings.txt (system number 2: no file or directory by this name)\nNotFound | رقم النظام: 2\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.18.1"
+  },
+  {
+   "path": "docs/handbook/language/13-errors.md#9",
+   "title": "معالجة الأخطاء",
+   "topic": "language",
+   "tags": [
+    "closure",
+    "func"
+   ],
+   "flags": [],
+   "stdout": "نظّفت\nفشلت: NotFound\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.18.1"
   },
   {
@@ -1747,9 +1794,9 @@
    "topic": "learn",
    "tags": [],
    "flags": [],
-   "stdout": "ما اسمك؟ أهلاً \n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[semantic error E0489] line 1:13 - destructuring is for a tuple, and the value is of type 'str?'\n   1 | name, err = read_line(\"ما اسمك؟ \")\n     |             ^\n  hint: q, r = f() where f returns a tuple:  func f() (quotient i64, rest i64):\n\n[semantic error E0138] line 2:4 - the variable 'err' is not defined in this scope\n   2 | if err != nil:\n     |    ^~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\ncould not finish: 2 errors found.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -1861,9 +1908,9 @@
     "for"
    ],
    "flags": [],
-   "stdout": "- خبز\n- حليب\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error E0035] line 8:13 - expected 'in' but found 'invalue'\n   8 | for purpose invalue:\n     |             ^~~~~~~\n  hint: the form is:  for item in items:\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -1930,9 +1977,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "4 9\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[semantic error E0489] example.me:6:26 - destructuring is for a tuple, and the value is of type 'i64?'\n   6 | value, err = collections.pop(m)\n     |                          ^\n  hint: q, r = f() where f returns a tuple:  func f() (quotient i64, rest i64):\n\n[semantic error E0138] example.me:7:4 - the variable 'err' is not defined in this scope\n   7 | if err != nil:\n     |    ^~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\ncould not finish: 2 errors found.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -1986,9 +2033,9 @@
     "for"
    ],
    "flags": [],
-   "stdout": "9 -1\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error E0035] line 10:14 - expected 'in' but found 'invalue'\n  10 |     for line invalue:\n     |              ^~~~~~~\n  hint: the form is:  for item in items:\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -2003,9 +2050,9 @@
     "while"
    ],
    "flags": [],
-   "stdout": "2\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[semantic error E0168] example.me:21:24 - the module 'fs' does not hold 'next_line'\n  21 |         line, err = fs.next_line(q)\n     |                        ^~~~~~~~~\n  hint: did you mean 'read_line'?\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -2017,9 +2064,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "3 3\n2 true\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[semantic error E0489] example.me:3:26 - destructuring is for a tuple, and the value is of type 'i64?'\n   3 | value, err = collections.top(k)\n     |                          ^\n  hint: q, r = f() where f returns a tuple:  func f() (quotient i64, rest i64):\n\n[semantic error E0138] example.me:4:4 - the variable 'err' is not defined in this scope\n   4 | if err != nil:\n     |    ^~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\ncould not finish: 2 errors found.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -2304,7 +2351,7 @@
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[semantic error E0440] line 3:15 - argument number 1 to 'len' is of type 'str?' and may be nil\n   3 |     print(len(from_c_str(e)))\n     |               ^\n  hint: the value may be nil: check it first with  if x != nil:  (inside the block it has its own type), or give a fallback  x iferr value\n",
+   "stderr": "\n[semantic error E0440] line 3:15 - argument number 1 to 'len' is of type 'str?' and may be nil\n   3 |     print(len(from_c_str(e)))\n     |               ^\n  hint: the value may be nil: check it first with  if x != nil:  (inside the block it has its own type), or give it a value before using it\n",
    "exit": 2,
    "version": "0.18.1"
   },
@@ -2450,9 +2497,9 @@
    "topic": "stdlib",
    "tags": [],
    "flags": [],
-   "stdout": "43 -1 0 2.5\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error] line 1:25 - 'iferr' was removed in 0.19.0\n   1 | print((parse(\"42\", i64) iferr 0) + 1, \" \", parse(\"س\", i64) iferr -1, \" \", parse(\"300\", byte) iferr 0…\n     |                         ^~~~~\n  hint: write:  value, err = f()   and then  if err != nil:  (or  match err), or drop the error with  value, _ = f()   (scripts/err2go.py converts a 0.18 program)\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -2647,9 +2694,9 @@
     "free"
    ],
    "flags": [],
-   "stdout": "ميم\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error] line 2:26 - 'iferr' was removed in 0.19.0\n   2 | print(str_from_bytes(sh) iferr \"؟\")\n     |                          ^~~~~\n  hint: write:  value, err = f()   and then  if err != nil:  (or  match err), or drop the error with  value, _ = f()   (scripts/err2go.py converts a 0.18 program)\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -2706,9 +2753,9 @@
     "free"
    ],
    "flags": [],
-   "stdout": "4\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error] line 1:24 - 'iferr' was removed in 0.19.0\n   1 | sh = try_alloc(i64, 4) iferr e:\n     |                        ^~~~~\n  hint: write:  value, err = f()   and then  if err != nil:  (or  match err), or drop the error with  value, _ = f()   (scripts/err2go.py converts a 0.18 program)\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -2870,9 +2917,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "3\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[semantic error E0138] example.me:2:7 - the variable 'value' is not defined in this scope\n   2 | print(value, err = top(stack_of([1, 2, 3])))\n     |       ^~~~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -2935,9 +2982,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "16 حرفاً\nتعذّرت القراءة: NotFound: غائب.txt (system number 2: no file or directory by this name)\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error] line 2:1 - 'try' was removed in 0.19.0\n   2 | try fs.write_file(\"ملاحظة.txt\", \"سطر اول\\nسطر ثان\\n\")\n     | ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 3:5 - 'try' was removed in 0.19.0\n   3 | n = try fs.read_file(\"ملاحظة.txt\")\n     |     ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 5:34 - 'iferr' was removed in 0.19.0\n   5 | ghayb = fs.read_file(\"غائب.txt\") iferr e:\n     |                                  ^~~~~\n  hint: write:  value, err = f()   and then  if err != nil:  (or  match err), or drop the error with  value, _ = f()   (scripts/err2go.py converts a 0.18 program)\n\ncould not finish: 3 errors found.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -2948,9 +2995,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "بديل\nتعذّرت الكتابة: NotFound: لا_مجلد/ناتج.txt (system number 2: no file or directory by this name)\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error] line 2:1 - 'try' was removed in 0.19.0\n   2 | try fs.write_file(\"ناتج.txt\", \"مرحبا\\n\")\n     | ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 3:1 - 'try' was removed in 0.19.0\n   3 | try fs.write_file(\"ناتج.txt\", \"بديل\")\n     | ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 4:7 - 'try' was removed in 0.19.0\n   4 | print(try fs.read_file(\"ناتج.txt\"))\n     |       ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 5:40 - 'iferr' was removed in 0.19.0\n   5 | fs.write_file(\"لا_مجلد/ناتج.txt\", \"س\") iferr e:\n     |                                        ^~~~~\n  hint: write:  value, err = f()   and then  if err != nil:  (or  match err), or drop the error with  value, _ = f()   (scripts/err2go.py converts a 0.18 program)\n\ncould not finish: 4 errors found.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -2961,9 +3008,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "حدث اول\nحدث ثان\n\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error] line 2:1 - 'try' was removed in 0.19.0\n   2 | try fs.append_file(\"سجل.txt\", \"حدث اول\\n\")\n     | ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 3:1 - 'try' was removed in 0.19.0\n   3 | try fs.append_file(\"سجل.txt\", \"حدث ثان\\n\")\n     | ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 4:7 - 'try' was removed in 0.19.0\n   4 | print(try fs.read_file(\"سجل.txt\"))\n     |       ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\ncould not finish: 3 errors found.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -2987,9 +3034,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "true false false\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error] line 2:1 - 'try' was removed in 0.19.0\n   2 | try fs.write_file(\"هنا.txt\", \"\")\n     | ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -3001,9 +3048,9 @@
     "for"
    ],
    "flags": [],
-   "stdout": "- خبز\n- حليب\n- تمر\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error] line 2:1 - 'try' was removed in 0.19.0\n   2 | try fs.write_file(\"قائمة.txt\", \"خبز\\nحليب\\nتمر\")\n     | ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 3:13 - 'try' was removed in 0.19.0\n   3 | for line in try fs.read_lines(\"قائمة.txt\"):\n     |             ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\ncould not finish: 2 errors found.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -3014,9 +3061,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "[ا.png, ب.png]\nليس مجلداً: NotADirectory: صور/ا.png (system number 20: not a directory)\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error] line 2:1 - 'try' was removed in 0.19.0\n   2 | try fs.create_dir(\"صور\")\n     | ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 3:1 - 'try' was removed in 0.19.0\n   3 | try fs.write_file(\"صور/ب.png\", \"\")\n     | ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 4:1 - 'try' was removed in 0.19.0\n   4 | try fs.write_file(\"صور/ا.png\", \"\")\n     | ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 5:7 - 'try' was removed in 0.19.0\n   5 | print(try fs.list_dir(\"صور\"))\n     |       ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 6:30 - 'iferr' was removed in 0.19.0\n   6 | x = fs.list_dir(\"صور/ا.png\") iferr e:\n     |                              ^~~~~\n  hint: write:  value, err = f()   and then  if err != nil:  (or  match err), or drop the error with  value, _ = f()   (scripts/err2go.py converts a 0.18 program)\n\ncould not finish: 5 errors found.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -3027,9 +3074,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "مرة ثانية: AlreadyExists: ناتج (system number 17: it already exists)\nبلا الأب: NotFound: لا/فرعي (system number 2: no file or directory by this name)\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error] line 2:1 - 'try' was removed in 0.19.0\n   2 | try fs.create_dir(\"ناتج\")\n     | ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 3:23 - 'iferr' was removed in 0.19.0\n   3 | fs.create_dir(\"ناتج\") iferr e:\n     |                       ^~~~~\n  hint: write:  value, err = f()   and then  if err != nil:  (or  match err), or drop the error with  value, _ = f()   (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 5:26 - 'iferr' was removed in 0.19.0\n   5 | fs.create_dir(\"لا/فرعي\") iferr e:\n     |                          ^~~~~\n  hint: write:  value, err = f()   and then  if err != nil:  (or  match err), or drop the error with  value, _ = f()   (scripts/err2go.py converts a 0.18 program)\n\ncould not finish: 3 errors found.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -3040,9 +3087,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "false\nمرة ثانية: NotFound: مؤقت.txt (system number 2: no file or directory by this name)\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error] line 2:1 - 'try' was removed in 0.19.0\n   2 | try fs.write_file(\"مؤقت.txt\", \"س\")\n     | ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 3:1 - 'try' was removed in 0.19.0\n   3 | try fs.remove_file(\"مؤقت.txt\")\n     | ^~~\n  hint: write:  value, err = f()   and then  if err != nil:  return value, err (scripts/err2go.py converts a 0.18 program)\n\n[syntax error] line 5:28 - 'iferr' was removed in 0.19.0\n   5 | fs.remove_file(\"مؤقت.txt\") iferr e:\n     |                            ^~~~~\n  hint: write:  value, err = f()   and then  if err != nil:  (or  match err), or drop the error with  value, _ = f()   (scripts/err2go.py converts a 0.18 program)\n\ncould not finish: 3 errors found.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -3884,9 +3931,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "log.txt\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error E0433] line 2:46 - 'and' is a reserved word and cannot be a name\n   2 | print(path.file_name(\"data/2026/log.txt\")   (and  if err != nil:  then use \"\"))\n     |                                              ^~~\n  hint: name it and_ or a name that says what is in it.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -3897,9 +3944,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "log.txt\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error E0433] line 2:36 - 'and' is a reserved word and cannot be a name\n   2 | print(path.file_name(\"log.txt\")   (and  if err != nil:  then use \"\"))\n     |                                    ^~~\n  hint: name it and_ or a name that says what is in it.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -3923,9 +3970,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "data/2026\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error E0433] line 2:45 - 'and' is a reserved word and cannot be a name\n   2 | print(path.dir_name(\"data/2026/log.txt\")   (and  if err != nil:  then use \"\"))\n     |                                             ^~~\n  hint: name it and_ or a name that says what is in it.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -3936,9 +3983,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "/\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error E0433] line 2:36 - 'and' is a reserved word and cannot be a name\n   2 | print(path.dir_name(\"/log.txt\")   (and  if err != nil:  then use \"\"))\n     |                                    ^~~\n  hint: name it and_ or a name that says what is in it.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -3962,9 +4009,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": ".png\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error E0433] line 2:44 - 'and' is a reserved word and cannot be a name\n   2 | print(path.extension(\"images/trip.png\")   (and  if err != nil:  then use \"\"))\n     |                                            ^~~\n  hint: name it and_ or a name that says what is in it.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -3975,9 +4022,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": ".gz\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[syntax error E0433] line 2:42 - 'and' is a reserved word and cannot be a name\n   2 | print(path.extension(\"backup.tar.gz\")   (and  if err != nil:  then use \"\"))\n     |                                          ^~~\n  hint: name it and_ or a name that says what is in it.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {
@@ -3988,9 +4035,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "true\n",
-   "stderr": "",
-   "exit": 0,
+   "stdout": "",
+   "stderr": "\n[semantic error E0489] example.me:2:12 - destructuring is for a tuple, and the value is of type 'str?'\n   2 | print(path.extension(\".bashrc\") == nil)\n     |            ^~~~~~~~~\n  note: in <stdlib>/path.me, line 66: name, err = file_name(p)\n  hint: q, r = f() where f returns a tuple:  func f() (quotient i64, rest i64):\n\n[semantic error E0138] example.me:2:12 - the variable 'err' is not defined in this scope\n   2 | print(path.extension(\".bashrc\") == nil)\n     |            ^~~~~~~~~\n  note: in <stdlib>/path.me, line 67: if err != nil:\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\ncould not finish: 2 errors found.\n",
+   "exit": 2,
    "version": "0.18.1"
   },
   {

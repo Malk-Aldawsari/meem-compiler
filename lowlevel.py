@@ -471,7 +471,7 @@ class NumericConversion(Builtin):
             return          # رقم الرمز، وصواب 1 وخطاء 0، ورقم عضو التعداد (كانت عدد(...) قبل 0.12.0)
         if not lang_types.is_numeric(source):
             an.raise_error(f"'{node.name}' converts a number, not '{type_to_arabic(source)}'", node.args[0],
-                           hint="to read a str as a number: parse(s, type) iferr fallback." if source == "str" else None)
+                           hint="to read a str as a number:  value, err = parse(s, type)" if source == "str" else None)
         if lang_types.is_float_type(source) and lang_types.is_integer(self.target):
             line, col = getattr(node, "line", 0), getattr(node, "column", 0)
             an.report(f"'{node.name}' on a fraction needs a rounding: math.trunc, floor, ceil or round", node,

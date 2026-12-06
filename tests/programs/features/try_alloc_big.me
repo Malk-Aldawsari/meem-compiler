@@ -2,7 +2,7 @@
 sh, e = try_alloc(byte, 100000000000000)
 if e != nil:
     print("لا ذاكرة: ", e)
-    alloc(byte, 1)
+    sh = alloc(byte, 1)
 print(len(sh))
 free(sh)
 k = arena(default)
@@ -10,5 +10,5 @@ closure reset(k)
 y, e = try_alloc(i64, 100000000000000000, k)
 if e != nil:
     print("ساحة: ", e)
-    alloc(i64, 2, k)
+    y = alloc(i64, 2, k)
 print(len(y))

@@ -125,13 +125,13 @@ free(places)
 **النوع الجديد القوي نمطاً** (بلا ميزة جديدة): هيكل بحقل واحد يجعل المتر والثانية نوعين لا يختلطان، والشيفرة المولَّدة له هي شيفرة `f64` نفسها ([../../design-types-survey.md](../../design-types-survey.md)، التجربة 7).
 
 ```ميم
-struct mtr:
+struct Metre:
     q f64
-struct second:
+struct Second:
     q f64
-func sraa(m mtr, th second) f64:
-    return m.q / th.q
-print(sraa(mtr(100.0), second(8.0)))
+func speed(m Metre, duration Second) f64:
+    return m.q / duration.q
+print(speed(Metre(100.0), Second(8.0)))
 ```
 
 ```الناتج
@@ -140,13 +140,13 @@ print(sraa(mtr(100.0), second(8.0)))
 
 
 ```ميم
-struct mtr:
+struct Metre:
     q f64
-struct second:
+struct Second:
     q f64
-func sraa(m mtr, th second) f64:
-    return m.q / th.q
-print(sraa(second(8.0), mtr(100.0)))
+func speed(m Metre, duration Second) f64:
+    return m.q / duration.q
+print(speed(Second(8.0), Metre(100.0)))
 ```
 
 ```خطأ
@@ -154,10 +154,10 @@ print(sraa(second(8.0), mtr(100.0)))
 --- stdout ---
 --- stderr ---
 
-[semantic error E0179] line 7:12 - the argument for the parameter 'm' in the function 'sraa' must be of type 'struct mtr' but 'struct second' was passed
-   7 | print(sraa(second(8.0), mtr(100.0)))
+[semantic error E0179] line 7:12 - the argument for the parameter 'm' in the function 'speed' must be of type 'struct Metre' but 'struct Second' was passed
+   7 | print(speed(Second(8.0), Metre(100.0)))
      |            ^
-  hint: 'mtr' and 'second' are two different structs even when their fields match: a struct's type is its name, not the shape of its fields. Build the value with mtr(...).
+  hint: 'Metre' and 'Second' are two different structs even when their fields match: a struct's type is its name, not the shape of its fields. Build the value with Metre(...).
 ```
 
 

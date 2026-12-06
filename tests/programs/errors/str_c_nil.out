@@ -3,5 +3,5 @@
 [semantic error E0440] line 3:11 - argument number 1 to 'c_str' is of type 'str?' and may be nil
    3 | e = c_str(n)
      |           ^
-  hint: the value may be nil: check it first with  if x != nil:  (inside the block it has its own type), or give a fallback  x iferr value
+  hint: the value may be nil: check it first with  if x != nil:  (inside the block it has its own type), or give it a value before using it
 --- exit: 2 ---

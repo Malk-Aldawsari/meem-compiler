@@ -19,7 +19,7 @@ func adf_lldhyl(q pointer[linked_list], value i64) void:
     while current.next != nil:
         current = current.next
     current.next = fresh
-func kns(q pointer[linked_list]) str:
+func sweep(q pointer[linked_list]) str:
     result = "["
     current = q.head
     while current != nil:
@@ -74,21 +74,21 @@ func release_all(q pointer[linked_list]) i64:
     return freed
 
 q = new(linked_list())
-print(kns(q), " ", q.count_items)
+print(sweep(q), " ", q.count_items)
 for z in range(1, 4):
     adf_lldhyl(q, z * 10)
 adf_llras(q, 5)
 adf_llras(q, 1)
-print(kns(q), " ", q.count_items)
+print(sweep(q), " ", q.count_items)
 found = find(q, 20)
 print(found != nil, " ", found.value, " ", found.next.value, " ", find(q, 99) == nil)
 found.value = 21
-print(kns(q))
+print(sweep(q))
 print(ahdhf_value(q, 21), " ", ahdhf_value(q, 1), " ", ahdhf_value(q, 30), " ", ahdhf_value(q, 77))
-print(kns(q), " ", q.count_items)
+print(sweep(q), " ", q.count_items)
 adf_lldhyl(q, 8)
 reverse(q)
-print(kns(q))
-print(release_all(q), " ", kns(q), " ", q.head)
+print(sweep(q))
+print(release_all(q), " ", sweep(q), " ", q.head)
 free(q)
 print(q)

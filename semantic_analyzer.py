@@ -48,7 +48,7 @@ from .ast_nodes import (
     CaseNode, SwitchNode, StructDefNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, DefaultAllocatorNode, UnsafeBlockNode,
     NoDefaultNode,
-    UncheckedNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, ErrorContextNode, EnumDefNode, CallExprNode,
+    UncheckedNode, ErrorSetNode, ErrorValueNode, ErrorContextNode, EnumDefNode, CallExprNode,
     TaggedUnionPatternNode,
 )
 
@@ -714,8 +714,6 @@ class SemanticAnalyzer:
     def analyze_statement(self, node):
         """يفحص جملة واحدة ويلتقط أخطاءها كي يستمر الفحص بعدها."""
         try:
-            if isinstance(node, CatchNode):
-                node.sem_statement = True       # جملة وحدها: لا ناتج يُنتظر من كتلتها
             if (isinstance(node, PURE_EXPRESSION_NODES) or self.is_pure_builtin_call(node)) \
                     and not getattr(node, "sem_yield_candidate", False):
                 self.warn(
@@ -1184,6 +1182,7 @@ class SemanticAnalyzer:
         holder = AssignNode(hidden, node.value_expr, line=node.line, column=node.column)
         holder.sem_var_type = value_t               # القيمة قد تفشل: تُخزَّن كما هي في المخفي
         self.current_scope.define(hidden, value_t)
+        self.assigned.add(hidden)                   # مُسند بالتعريف: لا فحص «استُعمل قبل إسناده»
         expanded = [holder]
         *value_targets, (err_target, err_line, err_column) = node.targets
         wanted = 0 if inner == "void" else (len(lang_types.TUPLES[inner[1]][0])
@@ -1198,12 +1197,14 @@ class SemanticAnalyzer:
                 hint=f"write:  {shape}   (and _ for what you do not want)", length=1)
         if wanted:
             value_holder = f"·val{node.line}_{node.column}"
-            part = ValuePartNode(VarNode(hidden, line=node.line, column=node.column),
-                                 line=node.line, column=node.column)
+            holder_ref = VarNode(hidden, line=node.line, column=node.column)
+            holder_ref.sem_type = value_t
+            part = ValuePartNode(holder_ref, line=node.line, column=node.column)
             part.sem_type = inner
             value_assign = AssignNode(value_holder, part, line=node.line, column=node.column)
             value_assign.sem_var_type = inner
             self.current_scope.define(value_holder, inner)
+            self.assigned.add(value_holder)
             expanded.append(value_assign)
             if wanted == 1:
                 target, line, column = value_targets[0]
@@ -1223,8 +1224,9 @@ class SemanticAnalyzer:
                     self.analyze_statement(one)
                     expanded.append(one)
         if err_target != "_":
-            err_part = ErrorPartNode(VarNode(hidden, line=err_line, column=err_column),
-                                     line=err_line, column=err_column)
+            err_ref = VarNode(hidden, line=err_line, column=err_column)
+            err_ref.sem_type = value_t
+            err_part = ErrorPartNode(err_ref, line=err_line, column=err_column)
             err_part.sem_type = ("opt", "error")
             err_assign = AssignNode(err_target, err_part, line=err_line, column=err_column)
             self.analyze_statement(err_assign)
@@ -1671,8 +1673,8 @@ class SemanticAnalyzer:
             return (f"nil is never of the type '{type_to_arabic(target)}': write the optional type '{source}?'"
                     if source else "nil is for an optional type only (T?).")
         if is_optional(val_type):
-            return ("the value may be nil: check it first with  if x != nil:  (inside the block it has its own type), "
-                    "or give a fallback  x iferr value")
+            return ("the value may be nil: check it first with  if x != nil:  (inside the block it has its own "
+                    "type), or give it a value before using it")
         return None
 
     def check_assignable(self, target, val_type, node, message, hint=None, holder=None):
@@ -1930,7 +1932,7 @@ class SemanticAnalyzer:
                     # لا يولّد المولّد مقارنة لاثنتين اختياريتين: كان E0289 يصل المستخدم من مرحلة التوليد
                     self.raise_error(
                         f"'{op}' between two optional values ('{type_to_arabic(left_type)}') is not supported", node,
-                        hint="check for 'nil' first (if x != nil) so the type is narrowed inside the block, or compare after a fallback: (x iferr 0) == (y iferr 0).",
+                        hint="check for 'nil' first (if x != nil) so the type is narrowed inside the block.",
                         length=oplen,
                     )
                 if is_aggregate_like(left_type) or is_aggregate_like(right_type):
@@ -4451,11 +4453,6 @@ class SemanticAnalyzer:
                 f"the variable '{stmt.var_name}' is not defined: an assignment in 'closure' does not define a new variable", stmt,
                 hint=f"define it before: {stmt.var_name} = ... and then closure {stmt.var_name} = ...", length=len(stmt.var_name),
             )
-        if isinstance(stmt, CatchNode) and stmt.body is not None:
-            # التنظيف يفشل فتُنفَّذ الكتلة؛ ولا يُخرج منها: الدالة تخرج أصلاً (0.11.0، القسم 2.4)
-            for jump, word in self.jumps_in(stmt.body):
-                self.report(f"an 'iferr' block in a 'closure' is not left with '{word}': the function is leaving already", jump,
-                            hint="the block handles a failure of the cleanup (a print, or logging); the exit happens after it, on its own.", length=len(word))
         before = set(self.assigned)
         try:
             self.analyze_statement(stmt)
@@ -4480,8 +4477,6 @@ class SemanticAnalyzer:
                 found.append((node, "stop"))
             elif isinstance(node, ContinueNode):
                 found.append((node, "skip"))
-            elif isinstance(node, TryNode):
-                found.append((node, "try"))
             for value in getattr(node, "__dict__", {}).values():
                 if isinstance(value, (list, ASTNode)):
                     walk(value)
@@ -4500,6 +4495,21 @@ class SemanticAnalyzer:
     def visit_ReturnNode(self, node):
         func = self.current_func
         if func is None:
+            # 0.19.0: «return err» في المستوى الأعلى تُنهي البرنامج بخطأ لم يُعالَج (E0353 بمساره)
+            carried = node.error_expr if node.error_expr is not None else node.value_expr
+            both = node.error_expr is not None and node.value_expr is not None
+            if carried is not None and not both:
+                carried_type = self.analyze_value(carried)
+                if carried_type in ("error", ("opt", "error"), UNKNOWN):
+                    if isinstance(carried, VarNode):
+                        self.error_read(carried.name)
+                    node.sem_top_level_error = True
+                    return
+                self.raise_error(
+                    f"'return' in the top level takes an error, and '{type_to_arabic(carried_type)}' was found",
+                    node, length=len("return"),
+                    hint="in the top level  return err  ends the program with an unhandled error; "
+                         "to end it with a number use  os.exit(n)")
             if node.value_expr is not None:
                 self.analyze_value(node.value_expr)
             self.raise_error(
@@ -4658,23 +4668,6 @@ class SemanticAnalyzer:
         node.sem_error_code = lang_types.ERROR_NAMES.index(node.name) + 1
         return "error"
 
-    def visit_TryNode(self, node):
-        t = self.analyze(node.expr)
-        func = self.current_func
-        if func is not None and not is_fallible(func["ret_type"]) and func["ret_type"] != UNKNOWN:
-            self.raise_error(
-                f"'try' in the function '{func['name']}', which does not return an error (its type is '{type_to_arabic(func['ret_type'])}')",
-                node, length=len("try"),
-                hint=f"make its return type '!{type_to_arabic(func['ret_type'])}' so the error passes to its caller, or handle it here with iferr: expression iferr fallback",
-            )
-        if t == UNKNOWN:
-            return UNKNOWN
-        if not is_fallible(t):
-            self.raise_error(f"'try' on an expression that cannot fail (its type is '{type_to_arabic(t)}')", node, length=len("try"),
-                             hint="drop the 'try': it is only for expressions of type !T.")
-        self.contribute_error(self.error_source(node.expr), None, node)
-        return t[1]
-
     def visit_ErrorContextNode(self, node):
         """خطأ.اسم بسبب خ مع قيم (0.11.0، docs/design-0.11.md القسم 2.1): قيمة خطأ بسياق."""
         t = self.analyze_value(node.expr)
@@ -4685,7 +4678,7 @@ class SemanticAnalyzer:
             ct = self.analyze_value(node.cause)
             if ct not in ("error", UNKNOWN):
                 self.raise_error(f"'from' takes a value of type 'error' but '{type_to_arabic(ct)}' was found", node.cause,
-                                 hint="the cause is an earlier error: \"e\" in  f() iferr e:")
+                                 hint="the cause is an earlier error: the  err  of  value, err = f()")
         for value in node.values:
             vt = self.analyze_value(value)
             if vt not in (UNKNOWN, "str", "int", "float", "bool", "char", "error") and not is_enum(vt):
@@ -4694,59 +4687,6 @@ class SemanticAnalyzer:
                     value, hint=self.optional_hint(vt) or "attach an item or a field of it, or its length.")
         return "error"
 
-    def visit_CatchNode(self, node):
-        t = self.analyze(node.expr)
-        if t != UNKNOWN and not is_fallible(t) and not is_optional(t):
-            self.raise_error(f"'iferr' after an expression that cannot fail and is never nil (its type is '{type_to_arabic(t)}')", node,
-                             length=len("iferr"),
-                             hint="drop the 'iferr' and what follows it: it is only for expressions of type !T and T?.")
-        node.sem_optional = is_optional(t)      # ن؟ والا بديل: القيمة أو البديل إن كانت لاشيء (القسم 14.1)
-        if node.sem_optional and node.body is not None and node.name is not None:
-            self.raise_error(f"an optional value holds no error to name '{node.name}'", node, length=len("iferr"),
-                             hint="write the block with no name:  x iferr:  then the fallback or a jump")
-        inner = t[1] if (is_fallible(t) or is_optional(t)) else UNKNOWN
-        node.sem_inner = inner
-        if node.ignore:
-            if not getattr(node, "sem_statement", False):
-                self.raise_error("'iferr _' in a statement of its own: no fallback value is given", node, length=len("iferr"),
-                                 hint="for an expression whose result is expected write a fallback: expression iferr value")
-            return inner
-        if node.body is None:
-            if inner == "void":
-                self.raise_error("'iferr value' on a '!void' expression, which has no result", node, length=len("iferr"),
-                                 hint="handle it with a block: expression iferr e: then what to do on the error")
-            ft = self.analyze_expected(node.fallback, inner if inner != UNKNOWN else None)
-            if UNKNOWN not in (inner, ft):
-                self.check_assignable(inner, ft, node.fallback,
-                                      f"the fallback value is of type '{type_to_arabic(ft)}' and the expression returns '{type_to_arabic(inner)}' on success")
-            return inner
-        if node.name is not None:
-            existing = self.current_scope.lookup(node.name)
-            if existing is not None and existing.type not in ("error", UNKNOWN):
-                self.raise_error(f"'{node.name}' is a variable of type '{type_to_arabic(existing.type)}': it does not hold the error",
-                                 node, hint="pick another name for the error after 'iferr'.")
-            if existing is None:
-                self.current_scope.define(node.name, Symbol(node.name, "error"))
-            self.assigned.add(node.name)
-        needs_value = not getattr(node, "sem_statement", False) and inner not in ("void", UNKNOWN)
-        if needs_value:
-            self.mark_yield_candidates(node.body)
-        bindings = dict(self.error_bindings[-1])
-        if node.name is not None and not node.sem_optional:
-            bindings[node.name] = (self.error_source(node.expr), None, self.describe_call(node.expr))
-        self.error_bindings.append(bindings)
-        try:
-            self.analyze_block(node.body)
-        finally:
-            self.error_bindings.pop()
-        if needs_value and not self.yields_on_every_path(node.body, inner):
-            self.raise_error(
-                f"an 'iferr' block is expected to give a value of type '{type_to_arabic(inner)}'", node, length=len("iferr"),
-                hint="make the last line of every path in the block the fallback value (or return or stop or skip). For example:  n = parse(some_text, i64) iferr e: print(\"not a number\") 0",
-            )
-        return inner
-
-    @staticmethod
     def _branches(stmt):
         if isinstance(stmt, IfNode):
             return [stmt.body, stmt.else_body]
@@ -4777,7 +4717,7 @@ class SemanticAnalyzer:
             complete = any(c.is_default for c in last.cases) or getattr(last, "sem_error_switch", False)
             return complete and all(self.yields_on_every_path(b, inner) for b in self._branches(last))
         vt = getattr(last, "sem_type", None)
-        if vt is None or vt == "void" or isinstance(last, (AssignNode, AugAssignNode, CatchNode)):
+        if vt is None or vt == "void" or isinstance(last, (AssignNode, AugAssignNode)):
             return False
         if vt != inner and self.literal_value(last) is not None and self.adapt_literal(last, inner):
             vt = inner                              # الحرفية تتكيف مع نوع التعبير (حلل(ن, بايت) والا خ: ... 0)

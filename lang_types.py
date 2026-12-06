@@ -322,8 +322,9 @@ def type_to_arabic(t):
             return f"slice[{type_to_arabic(t[1])}]"
         if t[0] == "func":
             return f"func({', '.join(type_to_arabic(p) for p in t[1])}) {type_to_arabic(t[2])}"
-        if t[0] == "fallible":
-            return f"!{type_to_arabic(t[1])}"
+        if t[0] == "fallible":                  # 0.19.0: الصيغة في المصدر زوج (قيمة، خطأ؟)
+            inner = type_to_arabic(t[1])
+            return "error?" if inner == "void" else f"({inner}, error?)"
         if t[0] == "opt":
             inner = type_to_arabic(t[1])
             return f"({inner})?" if " " in inner else f"{inner}?"
@@ -418,7 +419,9 @@ def type_to_source(t):
             return t[1]
         if t[0] == "fallible":
             inner = type_to_source(t[1])
-            return f"!{inner}" if inner else None
+            if not inner:
+                return None
+            return "error?" if inner == "void" else f"({inner}, error?)"
         if t[0] == "opt":
             inner = type_to_source(t[1])
             return f"{inner}?" if inner else None

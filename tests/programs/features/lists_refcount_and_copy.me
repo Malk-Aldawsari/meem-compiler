@@ -65,10 +65,10 @@ print(hh1.things, " ", hh3.things)
 
 // قائمة عامة تُعدَّل من دالة، ودالة تُرجع القائمة نفسها
 record = ["بداية"]
-func sjl(message str) list:
+func log_line(message str) list:
     append(record, message)
     return record
-itself = sjl("اول")
+itself = log_line("اول")
 append(itself, "ثاني")
 print(record)
 

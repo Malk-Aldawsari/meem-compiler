@@ -553,6 +553,7 @@ MESSAGES = (
     ('E0539', 'lexical', "an unclosed '/*' comment"),
     ('E0540', 'semantic', "the error in '…' is never checked"),
     ('E0541', 'semantic', "the error in '…' is written over before it was checked"),
+    ('E0542', 'semantic', "the call gives … value(s) and an error, and … name(s) were written before the error"),
 )
 
 # رسائل حُذفت من المجمّع: معرّفاتها محجوزة لا تُعاد

@@ -1,0 +1,65 @@
+// خاتمة تنظيفها قد يفشل (0.19.0): الخطأ قيمة، فإمّا يُهمل صراحةً «closure _ = f()»، وإمّا يُنقل
+// التنظيف إلى دالة تفحصه. و«خاتمه والا» و«خاتمه_عند_خطأ» أُزيلتا: الفشل يُفحص صريحاً قبل الإرجاع
+import fs
+errors:
+    fail_close
+    fail_work
+
+func remove_quietly(path str) void:
+    err = fs.remove_file(path)
+    if err != nil:
+        print("تعذّر الحذف: ", error_name(err))
+
+func work(path str) error?:
+    err = fs.write_file(path, "س")
+    if err != nil:
+        return err
+    closure remove_quietly(path)
+    print("كُتب")
+    return nil
+
+e = work("closure_cleanup_temp.txt")
+if e != nil:
+    print("فشل: ", e)
+
+func close_resource(succeeds bool) error?:
+    if !succeeds:
+        return error.fail_close
+    return nil
+
+func export(close_succeeds bool, work_succeeds bool) (i64, error?):
+    closure print("  خاتمه أولى")
+    closure _ = close_resource(close_succeeds)
+    if !work_succeeds:
+        print("  مسار الفشل")
+        return error.fail_work
+    return 7, nil
+
+value, err = export(true, true)
+if err != nil:
+    value = -1
+print(value)
+b, err = export(false, true)
+if err != nil:
+    print("  الخطأ: ", error_name(err))
+    b = -1
+print(b)
+c, err = export(false, false)
+if err != nil:
+    print("  الخطأ: ", error_name(err))
+    c = -2
+print(c)
+
+// بديل «closure try f()» في 0.18: فشل الإغلاق خطأ الدالة — يُكتب صريحاً قبل الإرجاع
+func export_strict(close_succeeds bool) (i64, error?):
+    value = 7
+    err = close_resource(close_succeeds)
+    if err != nil:
+        return err
+    return value, nil
+
+d, err = export_strict(false)
+if err != nil:
+    print("  الإغلاق فشل: ", error_name(err))
+    d = -3
+print(d)

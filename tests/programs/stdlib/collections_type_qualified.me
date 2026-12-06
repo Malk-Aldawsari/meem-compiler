@@ -18,25 +18,25 @@ func length_ay[n](k collections.Stack[n]) i64:
     return collections.stack_len(k)
 
 k collections.Stack[i64] = make()
-value, err = collections.top(k)
-if err != nil:
+value = collections.top(k)
+if value == nil:
     value = -1
 print(length_mwhl(k), " ", value)
 collections.free_stack(k)
 
 hh = holder(collections.stack_of(["ألف"]))
-value, err = collections.top(hh.k)
-if err != nil:
-    value = ""
-print(length_ay(hh.k), " ", value)
+value2 = collections.top(hh.k)
+if value2 == nil:
+    value2 = ""
+print(length_ay(hh.k), " ", value2)
 collections.free_stack(hh.k)
 
 empty list[i64] = []
 m = new(collections.stack_of(empty))
 push_two(m)
-value, err = collections.pop(m)
-if err != nil:
-    value = -1
-print(value, " ", length_ay(deref(m)))
+value3 = collections.pop(m)
+if value3 == nil:
+    value3 = -1
+print(value3, " ", length_ay(deref(m)))
 collections.free_stack(deref(m))
 free(m)

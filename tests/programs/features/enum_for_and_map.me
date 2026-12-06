@@ -1,6 +1,6 @@
 // لكل على التعداد (أعضاؤه بترتيبها)، ومفتاح القاموس من التعداد، ورسالة المفتاح الغائب باسم العضو
 enum day:
-    sbt
+    seven
     one
     two
 
@@ -16,12 +16,12 @@ func count_days() i64:
     return n
 print(count_days())
 
-hours = {day.sbt: 8, day.two: 6}
+hours = {day.seven: 8, day.two: 6}
 hours[day.one] = 4
 print(hours, " ", hours[day.one], " ", has(hours, day.two))
-remove(hours, day.sbt)
+remove(hours, day.seven)
 print(keys(hours), " ", values(hours))
 for i in hours:
     print(i, ": ", hours[i])
 m map[day, str] = {}
-print(m[day.sbt])
+print(m[day.seven])

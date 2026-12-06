@@ -3,22 +3,22 @@
 [syntax error E0030] line 1:1 - expected a call or an assignment after 'closure'
    1 | closure
      | ^~~~~~~
-  hint: the form is:  closure free(p)   or   closure x = 0   or   closure f() iferr e:   or   closure f() iferr _   or   closure try f()
+  hint: the form is:  closure free(p)   or   closure x = 0   or, for a cleanup that may fail, closure _ = f()  (its error is dropped on purpose) or  closure cleanup(...)  where 'cleanup' checks the error itself
 
 [syntax error E0022] line 2:1 - after 'closure' comes one simple statement: a function call or an assignment
    2 | closure return
      | ^~~~~~~
-  hint: the form is:  closure free(p)   or   closure x = 0   or   closure f() iferr e:   or   closure f() iferr _   or   closure try f()
+  hint: the form is:  closure free(p)   or   closure x = 0   or, for a cleanup that may fail, closure _ = f()  (its error is dropped on purpose) or  closure cleanup(...)  where 'cleanup' checks the error itself
 
 [syntax error E0022] line 3:1 - after 'closure' comes one simple statement: a function call or an assignment
    3 | closure closure print(1)
      | ^~~~~~~
-  hint: the form is:  closure free(p)   or   closure x = 0   or   closure f() iferr e:   or   closure f() iferr _   or   closure try f()
+  hint: the form is:  closure free(p)   or   closure x = 0   or, for a cleanup that may fail, closure _ = f()  (its error is dropped on purpose) or  closure cleanup(...)  where 'cleanup' checks the error itself
 
 [syntax error E0022] line 4:1 - after 'closure' comes one simple statement: a function call or an assignment
    4 | closure if true:
      | ^~~~~~~
-  hint: the form is:  closure free(p)   or   closure x = 0   or   closure f() iferr e:   or   closure f() iferr _   or   closure try f()
+  hint: the form is:  closure free(p)   or   closure x = 0   or, for a cleanup that may fail, closure _ = f()  (its error is dropped on purpose) or  closure cleanup(...)  where 'cleanup' checks the error itself
 
 could not finish: 4 errors found.
 --- exit: 2 ---

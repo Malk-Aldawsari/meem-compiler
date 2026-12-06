@@ -21,13 +21,13 @@ func swap_shared_name() i64:
     global shared_name_list
     shared_name_list = [7, 8]
     return 0
-func total(q list[i64]) i64:
-    mj = 0
+func sum_of(q list[i64]) i64:
+    total = 0
     for z in q:
-        mj += z
-    return mj
-func total_thm(q list[i64], ignore i64) i64:
-    return total(q)
+        total += z
+    return total
+func total_then(q list[i64], ignore i64) i64:
+    return sum_of(q)
 func table(n i64) map[str, list[i64]]:
     c map[str, list[i64]] = {}
     for z in range(0, n):
@@ -40,9 +40,9 @@ func shelf_jdyd(name str) shelf:
     return r
 func first_even(q list[i64]) list[i64]:
     for z in q:
-        mwqth = [z, z + 1]
+        temporary = [z, z + 1]
         if z % 2 == 0:
-            return mwqth
+            return temporary
     return []
 
 // 1) مؤقتات وإعادة إسناد
@@ -50,14 +50,14 @@ q = [1, 2]
 for round in range(0, 4):
     q = [round, round + 1]
 q = q
-print(q, " ", len([9, 8, 7]), " ", total(make(5)))
+print(q, " ", len([9, 8, 7]), " ", sum_of(make(5)))
 // 2) دوال: إرجاع، تمرير، تعديل عبر المرجع
 b = pass(q)
 adf_wahda(b)
 adf_wahda(pass(make(2)))
 print(q, " ", b, " ", first_even([3, 5, 8, 9]), " ", first_even([1]))
 // 3) عام يُعاد إسناده أثناء تمريره وأثناء المرور عليه
-print(total_thm(shared_name_list, swap_shared_name()), " ", shared_name_list)
+print(total_then(shared_name_list, swap_shared_name()), " ", shared_name_list)
 for z in shared_name_list:
     shared_name_list = [z * 10]
     print(z)
@@ -72,7 +72,7 @@ c = table(3)
 c["م0"] = c["م2"]
 c["جديد"] = []
 remove(c, "م1")
-print(c, " ", total(table(4)["م3"]))
+print(c, " ", sum_of(table(4)["م3"]))
 // 5) هياكل فيها حاويات
 r = shelf_jdyd("ادب")
 r2 = r

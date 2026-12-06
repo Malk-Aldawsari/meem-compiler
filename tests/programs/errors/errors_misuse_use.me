@@ -14,7 +14,7 @@ func plain() i64:
     return x
 
 func b() i64:
-    err_closure print(1)
+    closure print(1)
     return 0
 
 x = f()
@@ -31,7 +31,7 @@ m !i64 = 3
 k, e = f()
 if e != nil:
     print(e)
-r = error.no_wjwd
+r = error.missing
 q, err = f()
 if err != nil:
     q = "نص"

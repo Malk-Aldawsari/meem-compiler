@@ -3,6 +3,6 @@ func f(x i64) (i64, error?):
 func z(x i64) i64:
     return x
 g func(i64) i64 = f
-h func(i64) !i64 = z
+h func(i64) (i64, error?) = z
 extern func c(x f64) f64 as "sqrt"
-k func(f64) !f64 = c
+k func(f64) (f64, error?) = c

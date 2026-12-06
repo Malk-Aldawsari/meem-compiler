@@ -10,10 +10,10 @@ func save(x str) void:
     global buffer
     append(buffer, x)
 buffer list[str] = []
-mj = 0
+total = 0
 for z in range(1000):
-    mj += len(greeting(z))
-    mj += draw("-" + str(z), 3)
-    mj += len(math.format_float(2.5, 2))
+    total += len(greeting(z))
+    total += draw("-" + str(z), 3)
+    total += len(math.format_float(2.5, 2))
     save("محفوظ" + str(z))
-print(mj, " ", len(buffer), " ", buffer[999])
+print(total, " ", len(buffer), " ", buffer[999])

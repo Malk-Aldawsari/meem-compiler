@@ -1,6 +1,5 @@
 9223372036854775807 -9223372036854775808 42 0 7
 --- stderr ---
-[runtime error E0353] line 2:8 - unhandled error: OutOfRange: «9223372036854775808' is outside the range
-  raised in: line 2
-  print((try parse("9223372036854775808", i64)))
+[runtime error] line 19:5 - unhandled error: OutOfRange
+      panic("unhandled error: " + error_name(err))
 --- exit: 3 ---

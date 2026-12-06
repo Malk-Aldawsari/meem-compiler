@@ -1,7 +1,7 @@
 --- stderr ---
 
 [semantic error E0125] line 4:5 - the function or struct 'count' is not defined
-   4 | n = count("12") iferr 0
+   4 | n = count("12")
      |     ^~~~~
   hint: did you mean 'concat'?
 
@@ -25,15 +25,20 @@
      |     ^~~
   hint: did you mean 'str'?
 
-[semantic error E0125] line 9:5 - the function or struct 'ksr' is not defined
-   9 | h = ksr("2.5") iferr 0.0
-     |     ^~~
+[semantic error E0125] line 9:10 - the function or struct 'ksr' is not defined
+   9 | h, err = ksr("2.5")
+     |          ^~~
   hint: did you mean 'str'?
 
-[semantic warning E0400] line 11:12 - (in a function that was never called) the function or struct 'count' is not defined
-  11 |     return count(1.5)
+[semantic error E0138] line 10:4 - the variable 'err' is not defined in this scope
+  10 | if err != nil:
+     |    ^~~
+  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.
+
+[semantic warning E0400] line 13:12 - (in a function that was never called) the function or struct 'count' is not defined
+  13 |     return count(1.5)
      |            ^~~~~
   hint: did you mean 'concat'?
 
-could not finish: 6 errors found, and 1 warning.
+could not finish: 7 errors found, and 1 warning.
 --- exit: 2 ---

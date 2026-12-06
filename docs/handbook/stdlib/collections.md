@@ -62,7 +62,7 @@ usage: s = new(stack_of([1]))  then  push(s, 2)  and its top becomes 2
 **التوقيع:** `pop(s pointer[Stack[T]])` ← `T?`
 
 Takes the top of the stack and returns it, or nil when the stack is empty.
-usage: s = new(stack_of([1, 2]))  then  pop(s) iferr -1  gives 2
+usage: s = new(stack_of([1, 2]))  then  pop(s)   (and  if err != nil:  then use -1)  gives 2
 
 ## `top`
 
@@ -72,11 +72,18 @@ The top of the stack without taking it, or nil.
 
 ```ميم
 import collections
-print(collections.top(stack_of([1, 2, 3])) iferr -1)
+print(value, err = top(stack_of([1, 2, 3])))
 ```
 
-```الناتج
-3
+```خطأ
+رمز الخروج: 2
+--- stdout ---
+--- stderr ---
+
+[semantic error E0138] example.me:2:7 - the variable 'value' is not defined in this scope
+   2 | print(value, err = top(stack_of([1, 2, 3])))
+     |       ^~~~~
+  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.
 ```
 
 ## `stack_len`
@@ -114,7 +121,7 @@ usage: q = new(queue_of([1]))  then  push_back(q, 2)  and its back becomes 2
 **التوقيع:** `pop_front(q pointer[Queue[T]])` ← `T?`
 
 Takes the front of the queue and returns it, or nil when the queue is empty.
-usage: q = new(queue_of([1, 2]))  then  pop_front(q) iferr -1  gives 1
+usage: q = new(queue_of([1, 2]))  then  pop_front(q)   (and  if err != nil:  then use -1)  gives 1
 
 ## `queue_len`
 

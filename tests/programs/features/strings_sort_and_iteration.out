@@ -12,7 +12,6 @@ a
 46 7.0 -12 123 7
 برتقال
 --- stderr ---
-[runtime error E0353] line 25:8 - unhandled error: InvalidFormat: «٤ه' is not a number
-  raised in: line 25
-  print((try parse("٤ه", i64)))
+[runtime error] line 42:5 - unhandled error: InvalidFormat
+      panic("unhandled error: " + error_name(err))
 --- exit: 3 ---

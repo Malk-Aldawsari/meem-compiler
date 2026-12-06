@@ -13,7 +13,7 @@ func inc() void:
     global counter
     counter = counter + 1
 
-func inc_mrkb(amount i64) void:
+func compound_add(amount i64) void:
     global counter, float
     counter += amount
     float *= 2
@@ -39,7 +39,7 @@ print(aqra_alaam())
 inc()
 inc()
 print(counter)
-inc_mrkb(10)
+compound_add(10)
 print(counter)
 print(float)
 print(local_yhjb())

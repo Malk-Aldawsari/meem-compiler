@@ -1,6 +1,5 @@
 1000.0 inf -inf nan 0.0
 --- stderr ---
-[runtime error E0353] line 3:8 - unhandled error: OutOfRange: «1e400' is outside the range
-  raised in: line 3
-  print((try parse("1e400", f64)))
+[runtime error] line 20:5 - unhandled error: OutOfRange
+      panic("unhandled error: " + error_name(err))
 --- exit: 3 ---

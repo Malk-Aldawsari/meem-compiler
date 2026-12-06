@@ -109,10 +109,10 @@ else:
 **الهدف:** أن تكرر بـ`for` و`range` و`while`، وتوقف التكرار بـ`stop`.
 
 ```ميم
-mj = 0
+total = 0
 for z in range(1, 11):
-    mj += z
-print(mj)
+    total += z
+print(total)
 n = 1
 while n < 100:
     n *= 2
@@ -261,11 +261,11 @@ import fs
 err = fs.write_file("قائمة.txt", "خبز\nحليب\n")
 if err != nil:
     return err
-value, err = fs.read_lines("قائمة.txt")
+value, err = fs.next_lines("قائمة.txt")
 if err != nil:
-    panic("unhandled error: ", error_name(err))
-for ghrd invalue:
-    print("- ", ghrd)
+    panic("unhandled error: " + error_name(err))
+for purpose invalue:
+    print("- ", purpose)
 ```
 
 ```الناتج

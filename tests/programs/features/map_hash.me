@@ -2,10 +2,10 @@
 
 // ---- عند عتبة القاموس الصغير (8) وما حولها، وعند كل توسعة (16، 32، 64)
 func total(q map[i64, i64]) i64:
-    mj = 0
+    total = 0
     for m in q:
-        mj += m * 1000 + q[m]
-    return mj
+        total += m * 1000 + q[m]
+    return total
 
 for limit in [7, 8, 9, 15, 16, 17, 31, 32, 33, 64, 65]:
     q map[i64, i64] = {}
@@ -106,9 +106,9 @@ print(len(image), " ", image["م1"], " ", image["م3"], " ", orbit["م1"], " ", 
 big map[str, i64] = {}
 for z in range(0, 50000):
     big["ك" + str(z)] = z
-mj = 0
+total = 0
 for z in range(0, 50000):
-    mj += big["ك" + str(z)]
+    total += big["ك" + str(z)]
 for z in range(0, 50000, 2):
     remove(big, "ك" + str(z))
-print(len(big), " ", mj, " ", has(big, "ك49999"), " ", has(big, "ك49998"))
+print(len(big), " ", total, " ", has(big, "ك49999"), " ", has(big, "ك49998"))

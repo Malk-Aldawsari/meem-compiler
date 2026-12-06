@@ -1,7 +1,7 @@
 true nil 3 3 100003
 nil 200003 3001
 nil true
-pair { first: nil, second: <pointer> } 8 nil true
+pair { first: nil, Second: <pointer> } 8 nil true
 tree { value: 1, children: [tree { value: 2, children: [tree { value: 3, children: [], neighbors: [] }], neighbors: [<pointer>] }], neighbors: [<pointer>] }
 1 2 2 20
 1 2 51 true true

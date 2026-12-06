@@ -16,16 +16,16 @@
 | متغير عام في دالة | `global x` قبل الإسناد إليه |
 
 ```ميم
-mj = 0
+total = 0
 for z in range(1, 6):
     if z == 3:
         skip
-    mj += z
-match mj:
+    total += z
+match total:
     case 0:
         print("صفر")
     case 12 or 13:
-        print("مج = ", mj)
+        print("مج = ", total)
     case _:
         print("غير ذلك")
 for key in {"ب": 2, "ا": 1}:

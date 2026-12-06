@@ -3,13 +3,13 @@ errors:
     disabled
 
 func start(n i64) error?:
-    err_closure print("تنظيف في الدالة")
     if n > 1:
+        print("تنظيف في الدالة")      // ما كانت err_closure تفعله: صريحاً في مسار الخطأ
         return error.disabled
     print("شُغّل ", n)
+    return nil
 
 closure print("خاتمة المستوى الأعلى")
-err_closure print("تنظيف المستوى الأعلى")
 err = start(1)
 if err != nil:
     return err

@@ -452,26 +452,6 @@ class ErrorValueNode(ASTNode):
         self.name = name
 
 
-class TryNode(ASTNode):
-    """جرّب تعبير: ناتج !ن الناجح، أو خروج الدالة الحالية بالخطأ نفسه."""
-    def __init__(self, expr, line=0, column=0):
-        super().__init__(line, column)
-        self.expr = expr
-
-
-class CatchNode(ASTNode):
-    """
-    تعبير والا قيمة   أو   تعبير والا اسم:  ثم كتلة. fallback للصيغة الأولى؛ name و body للثانية (الخطأ في المتغير name،
-    وآخر سطر في كل مسار تعبير هو قيمة البديل أو قفز).
-    """
-    def __init__(self, expr, fallback=None, name=None, body=None, line=0, column=0, ignore=False):
-        super().__init__(line, column)
-        self.expr = expr
-        self.fallback = fallback
-        self.name = name
-        self.body = body
-        self.ignore = ignore            # «والا _»: يُهمَل الفشل صراحةً (جملة وحدها، منذ 0.11.0)
-
 class ErrorContextNode(ASTNode):
     """قيمة خطأ بسياق (0.11.0): التعبير [بسبب سبب] [مع قيمة, قيمة ...] — docs/design-0.11.md القسم 2.1."""
     def __init__(self, expr, cause=None, values=(), line=0, column=0):

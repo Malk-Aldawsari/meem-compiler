@@ -1,25 +1,14 @@
-7 7 21042 true false
-8 8 28056 true false
-9 9 36072 true false
-15 15 105210 true false
-16 16 120240 true false
-17 17 136272 true false
-31 31 465930 true false
-32 32 496992 true false
-33 33 529056 true false
-64 64 2020032 true false
-65 65 2084160 true false
-82 39 -39 1 2 3 false
-35 0 129 29 2 false
-false 34
-{س: 1, ل: 4, ا: 2, م: 3,  : 3, ع: 1, ي: 1, ك: 1, و: 1, ر: 1, ح: 1, ة: 1, ه: 1}
-{true: بلى, false: لا} 2
-{د1995: 1995, د1996: 1996, د1997: 1997, د1998: 1998, د1999: 1999}
-0 {}
-20 0 19
-{1: 1, 2: 2, 4: 4, 5: 500, 7: 7, 8: 8, 10: 10, 11: 11, 0: 0, 3: -3, 6: -6, 9: -9}
-{1: 1, 2: 2, 4: 4, 5: 500, 7: 7, 8: 8, 10: 10, 11: 11, 0: 0, 3: -3, 6: -6, 9: -9}
-true true
-10 [ا1, ب] [ا3, ب] [ا1, ب, ج] false
-25000 1249975000 true false
---- exit: 0 ---
+--- stderr ---
+
+[semantic error E0476] line 5:5 - the variable 'total' named after the function 'total'
+   5 |     total = 0
+     |     ^~~~~
+  hint: the variable shadows the function 'total'; give it a name that says what is in it (like total_value).
+
+[semantic error E0476] line 109:1 - the variable 'total' named after the function 'total'
+ 109 | total = 0
+     | ^~~~~
+  hint: the variable shadows the function 'total'; give it a name that says what is in it (like total_value).
+
+could not finish: 2 errors found.
+--- exit: 2 ---

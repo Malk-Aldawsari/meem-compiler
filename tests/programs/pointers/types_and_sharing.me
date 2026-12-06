@@ -17,10 +17,10 @@ h = new(point(1, 2))
 y pointer[array[i64, 3]] = new([1, 2, 3])
 q pointer[list[i64]] = new([])
 d = new({"ا": 1})
-mm = new(z)
+minutes = new(z)
 f pointer[str?] = new(nil)
 print(deref(z), " ", deref(k), " ", deref(m), " ", deref(r), " ", deref(n), " ", deref(h))
-print(deref(y), " ", deref(q), " ", deref(d), " ", deref(deref(mm)), " ", deref(f))
+print(deref(y), " ", deref(q), " ", deref(d), " ", deref(deref(minutes)), " ", deref(f))
 
 // ---- الكتابة عبر محتوى، وما يُبنى عليها
 deref(z) = 6
@@ -36,7 +36,7 @@ append(deref(q), 4)
 deref(q)[0] -= 1
 deref(d)["ب"] = 2
 deref(d)["ا"] += 10
-deref(deref(mm)) += 1
+deref(deref(minutes)) += 1
 deref(f) = "صار نصاً"
 print(deref(z), " ", deref(k), " ", deref(m), " ", deref(n), " ", deref(h), " ", deref(y))
 print(deref(q), " ", deref(d), " ", len(deref(q)), " ", deref(f))
@@ -98,9 +98,9 @@ record["ه"].x = 5
 print(record, " ", h.x, " ", record["جديد"].y, " ", record["فارغ"] == nil)
 ptrs = [a, b, nil]
 total = 0
-for mw in ptrs:
-    if mw != nil:
-        total += deref(mw)
+for water in ptrs:
+    if water != nil:
+        total += deref(water)
 print(total, " ", ptrs)
 // نسخ(): يقف عند المؤشر (العنوان يُنسخ والخانة مشتركة)
 copy = copy(hh)
@@ -116,8 +116,8 @@ print(deref(const_name_m))
 // ---- حرر: يجعل وسيطه لاشيء إن كان متغيراً أو حقلاً أو عنصراً أو محتوى(...)
 free(k)
 free(hh.counters[1])
-free(deref(mm))
-print(k, " ", hh.counters[1], " ", deref(mm), " ", mm != nil)
+free(deref(minutes))
+print(k, " ", hh.counters[1], " ", deref(minutes), " ", minutes != nil)
 free(hh.target)
 print(hh.target, " ", hh)
 free(make(9))

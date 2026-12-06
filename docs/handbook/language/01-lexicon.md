@@ -27,10 +27,7 @@
 | `skip` | — | jump | — | go on to the loop's next turn |
 | `return` | — | jump | — | return a value from the function:  return value |
 | `closure` | — | jump | — | defer a call or an assignment to the exit of the block (its end, or return or stop or skip):  closure free(p) |
-| `try` | — | jump | — | pass the error of a !T expression to the function's caller, and otherwise its successful value:  x = try f(...) |
-| `iferr` | — | control | — | handle the error of a !T expression:  f(...) iferr fallback   or   f(...) iferr e:  then a block that has the error "e" |
-| `err_closure` | — | jump | — | like closure, and only runs if the function left with an error:  err_closure free(p) |
-| `error` | — | declaration | — | an error value:  error.NotFound   (and the type of a variable holding an error) |
+| `error` | — | declaration | — | an error value:  error.NotFound  (and 'error?' as the last return type of a function that may fail:  func f() (i64, error?)) |
 | `from` | — | control | — | the error's cause (since 0.11.0):  return error.name from e   (the earlier error is kept and printed after it) |
 | `with` | — | control | — | the error's message (since 0.11.0):  return error.name with "detail", value   (the values are print's arguments) |
 | `enum` | — | definition | — | define an enum:  enum Color:  then one member per line; the value is Color.red |
@@ -89,7 +86,7 @@
 | `raw_pointer` | a pointer from the C library (void *): it is stored, passed and compared with nil, and never dereferenced or freed with free |
 | `allocator` | a memory allocator passed explicitly to whatever allocates (since 0.7.0): system, default, arena(parent), tracker(parent); an allocator parameter in last place may be left out and the default is passed |
 | `slice` | a pointer and a length over a block it does not own (from alloc or chunk or raw_slice): indexing it is bounds-checked, and len(s) is how many items it holds:  s = alloc(byte, 16) |
-| `error` | an error value by its name (error.NotFound, or a name from errors:): compared with == and printed by name; and it is "e" in  f() iferr e: |
+| `error` | an error value by its name (error.NotFound, or a name from errors:): compared with == and printed by name; and it is the  err  of  value, err = f() |
 
 صيغ الأنواع المركّبة:
 

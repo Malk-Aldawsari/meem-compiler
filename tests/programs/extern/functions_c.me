@@ -5,14 +5,14 @@ extern func length_baytat(n str) u64 as "strlen"
 extern func abs32(x i32) i32 as "abs"
 extern func big(r u32) u32 as "towupper"
 extern func env(name str) str? as "getenv"
-extern func copy_of(n str) owned_str as "strdup"
+extern func copy_file(n str) owned_str as "strdup"
 extern "m" func root32(x f32) f32 as "sqrtf"
-extern func grab_mn_c(size_memory u64) raw_pointer as "malloc"
+extern func grab_from_c(size_memory u64) raw_pointer as "malloc"
 extern func release(m raw_pointer) void as "free"
 extern func to_count(n str) i32 as "atoi"
 print(sqrt(16), " ", pow(2, 10), " ", length_baytat("مرحبا"), " ", abs32(-7), " ", big(97))
-print(env("لا_وجود_لهذا_المتغير"), " ", env("PATH") != nil, " ", copy_of("نص منسوخ"), " ", root32(2))
-m = grab_mn_c(64)
+print(env("لا_وجود_لهذا_المتغير"), " ", env("PATH") != nil, " ", copy_file("نص منسوخ"), " ", root32(2))
+m = grab_from_c(64)
 print(m, " ", m != nil, " ", to_count("123") + 1)
 release(m)
 empty raw_pointer = nil

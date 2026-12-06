@@ -8,7 +8,7 @@ import math
 name str = "علي"
 letter char = 'م'
 age i64 = 25
-length_mtr f64 = 1.75
+metre_length f64 = 1.75
 active bool = true
 stopped = false
 empty str? = nil
@@ -102,19 +102,19 @@ for f in range(len(name)):
     print(name[f])
 
 // ---- بقية الدوال المدمجة
-entry, err = read_line("ادخل عددا: ")
-if err != nil:
+entry = read_line("ادخل عددا: ")
+if entry == nil:
     entry = "0"
-second, err = read_line()
-if err != nil:
+second = read_line()
+if second == nil:
     second = "0"
-value, err = parse(entry, i64)
+value, err = parse(second, f64)
 if err != nil:
-    value = 0
-value2, err = parse(second, f64)
+    value = 0.0
+value2, err = parse(entry, i64)
 if err != nil:
-    value2 = 0.0
-print((value) + 1, " ", (value2) * 2, " ", str(true))
+    value2 = 0
+print((value2) + 1, " ", (value) * 2, " ", str(true))
 words = split("تفاح,موز", ",")
 print(join(words, " + "), " ", substr(name, 0, 2), " ", replace(name, "ع", "و"))
 print(upper("abc"), lower("XYZ"))
@@ -124,7 +124,7 @@ inc()
 greeting(name)
 print(add(n.x2, n.y), " ", pairs(7), " ", counter, " ", year, " ", as, " ", first(table))
 print(calc, " ", comparison, " ", flag, " ", sentence, " ", indic, " ", small, " ", t + f64(limit))
-print(escape, chars, table, copy, ages, empty, length_mtr)
+print(escape, chars, table, copy, ages, empty, metre_length)
 // المؤشرات: خانة على الكومة تُنشأ بـ جديد، تُقرأ وتُكتب بـ محتوى، وتُحرَّر بـ حرر (هنا بـ خاتمه عند الخروج)
 func mthal_ptr() i64:
     m pointer[i64] = new(41)
@@ -134,13 +134,13 @@ func mthal_ptr() i64:
     return value
 print("مؤشر: ", mthal_ptr())
 // المخصصات (0.7.0): النظام والافتراضي، ساحة تُعاد كلها بـ اعد، وكاشف يبلّغ عمّا لم يُحرَّر؛ والمخصص الأخير يجوز تركه
-func slot_mn(value i64, m allocator) pointer[i64]:
+func slot_from(value i64, m allocator) pointer[i64]:
     return new(value, m)
 x_arena = arena(system)
 k_kashf = tracker(default)
-e_arena = slot_mn(1, x_arena)
-e_kashf = slot_mn(2, k_kashf)
-e_default = slot_mn(3)
+e_arena = slot_from(1, x_arena)
+e_kashf = slot_from(2, k_kashf)
+e_default = slot_from(3)
 print("مخصصات: ", deref(e_arena) + deref(e_kashf) + deref(e_default))
 free(e_kashf, k_kashf)
 free(e_default)
@@ -188,15 +188,15 @@ danger:
     raw_[3] = 7
     baytat slice[byte] = convert(slice(raw_, 4), slice[byte])
     word = convert(raw_, pointer[u32])
-    mn_sy = grab_memory(16)
-    raw = raw_slice(mn_sy, byte, 16)
+    from_c = grab_memory(16)
+    raw = raw_slice(from_c, byte, 16)
     print("منخفض: ", total_block(raw_, 4), " ", word[3], " ", len(baytat), " ", len(raw), " ", unchecked u8(-1))
-    release_memory(mn_sy)
+    release_memory(from_c)
 print("تحويل: ", i8(1) + i16(2) + i32(3) + u8(4) + u16(5) + i64(u32(6)) + i64(u64(7)) + byte(8), " ", f32(0.5), " ", f64(f32(0.25)))
-value, err = parse("7", i16)
+value3, err = parse("7", i16)
 if err != nil:
-    value = 0
-print("التفاف: ", wrapping_add(i8(127), i8(1)), " ", wrapping_sub(u8(0), 1), " ", wrapping_mul(u8(16), 16), " ", wrapping(300, byte), " ", value)
+    value3 = 0
+print("التفاف: ", wrapping_add(i8(127), i8(1)), " ", wrapping_sub(u8(0), 1), " ", wrapping_mul(u8(16), 16), " ", wrapping(300, byte), " ", value3)
 arena_text = arena(system)
 print("نصوص: ", concat("ا", 1, true, arena_text), " ", sub("مرحبا", 1, 3), " ", substr("مرحبا", 0, 2, arena_text))
 reset(arena_text)
@@ -207,13 +207,13 @@ free(box)
 btat = 12
 print("بتات: ", btat & 10, " ", btat | 3, " ", btat ^ 5, " ", ~btat, " ", 1 << 4, " ", -16 >> 2)
 // هيكل_سي (بعد 0.7.0): تخطيط C، والمعبّأ بلا حشو
-cstruct head_mlf:
+cstruct file_head:
     kind u8
     len i32
 cstruct packed head_maba:
     kind u8
     len i32
-print("هيكل_سي: ", size_of(head_mlf), " ", size_of(head_maba))
+print("هيكل_سي: ", size_of(file_head), " ", size_of(head_maba))
 // نص_سي (بعد 0.7.0): نسخة منتهية بصفر لـ C، ومن_نص_سي يعرضها بلا نسخ داخل خطر
 text_c = c_str("سي")
 danger:
@@ -228,12 +228,12 @@ reverse(ranked)
 sort_by(ranked, akbr_awla)
 map_main = {"ا": 1}
 print("رئيسية: ", ranked, " ", find("ميم", "يم"), " ", contains(ranked, 2), " ", trim(" م "), " ", starts_with("ميم", "م"), " ", ends_with("ميم", "م"), " ", keys(map_main), " ", values(map_main))
-// معالجة الأخطاء (بعد 0.7.0): !ن، وأخطاء البرنامج، وجرّب، ووالا، وخاتمه_عند_خطأ
+// معالجة الأخطاء (0.19.0): (ت، error?)، وأخطاء البرنامج، والتفكيك، والفحص، والتمرير
 errors:
     negative
 func int_root(x2 i64) (i64, error?):
-    err_closure print("فشل الجذر")
     if x2 < 0:
+        print("فشل الجذر")
         return error.negative from error.OutOfRange with "س = ", x2
     return math.trunc(root_trbyay(f64(x2))), nil
 func two_roots(a i64, b i64) (i64, error?):
@@ -248,11 +248,11 @@ e_result, e = two_roots(16, -1)
 if e != nil:
     print("خطأ: ", e, " ", e == error.negative)
     print(error_name(e), " [", message(e), "] ", cause(e), " ", errno(e))
-    -1
-value, err = two_roots(16, 9)
+    e_result = -1
+value4, err = two_roots(16, 9)
 if err != nil:
-    value = 0
-print("اخطاء: ", value, " ", e_result)
+    value4 = 0
+print("اخطاء: ", value4, " ", e_result)
 // التعداد (بعد 0.7.0)
 enum season:
     summer
@@ -262,23 +262,23 @@ match f_:
     case season.summer:
         print("تعداد: حار")
     case season.winter:
-        value, err = season(0)
+        value5, err = season(0)
         if err != nil:
-            value = season.winter
-        print("تعداد: ", f_, " ", i64(f_), " ", value)
+            value5 = season.winter
+        print("تعداد: ", f_, " ", i64(f_), " ", value5)
 // النص بالبايت (0.14.0)
 text_bayt = "ميم"
 baytat_mym = bytes(text_bayt)
-value, err = str_from_bytes(baytat_mym)
+value6, err = str_from_bytes(baytat_mym)
 if err != nil:
-    value = "؟"
-print(byte_len(text_bayt), " ", byte_at(text_bayt, 0), " ", byte_slice(text_bayt, 2, 4), " ", find_byte(text_bayt, "م", 1), " ", value)
+    value6 = "؟"
+print(byte_len(text_bayt), " ", byte_at(text_bayt, 0), " ", byte_slice(text_bayt, 2, 4), " ", find_byte(text_bayt, "م", 1), " ", value6)
 free(baytat_mym)
 // السمات (0.17.0): سمة بتواقيعها، ويحقق في تعريف النوع، والقيد على معامل النوع
-trait qabl_llwsf[n]:
+trait Describable[n]:
     func describe_(x2 n) str
 
-struct grade impl Comparable and qabl_llwsf:
+struct grade impl Comparable and Describable:
     value2 i64
 
 func <(a grade, b grade) bool:

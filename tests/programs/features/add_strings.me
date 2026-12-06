@@ -22,13 +22,13 @@ func maybe(n i64) str?:
     if n > 0:
         return "موجب"
     return nil
-value, err = maybe(1)
-if err != nil:
+value = maybe(0)
+if value == nil:
     value = "-"
-value2, err = maybe(0)
-if err != nil:
+value2 = maybe(1)
+if value2 == nil:
     value2 = "-"
-print((value) + "/" + (value2), " ", maybe(0))
+print((value2) + "/" + (value), " ", maybe(0))
 struct card:
     name str
 b = card("ا" + "ب")

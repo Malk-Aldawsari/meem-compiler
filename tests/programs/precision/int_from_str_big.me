@@ -1,20 +1,20 @@
 value, err = parse("9223372036854775807", i64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 value2, err = parse("-9223372036854775808", i64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 value3, err = parse(" +42 ", i64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 value4, err = parse("-0", i64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 value5, err = parse("007", i64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 print(value, " ", value2, " ", value3, " ", value4, " ", value5)
 value, err = parse("9223372036854775808", i64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 print(value)

@@ -17,19 +17,19 @@ for hh in text1:
 print(text1)
 value, err = parse("٤٥", i64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 value2, err = parse("٣.٥", f64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 value3, err = parse("-١٢", i64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 value4, err = parse("1٢3", i64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 value5, err = parse(" ٧ ", i64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 print(value + 1, " ", value2 * 2, " ", value3, " ", value4, " ", value5)
 names = ["موز", "تفاح", "عنب", "برتقال"]
 min = names[0]
@@ -39,5 +39,5 @@ for x in names:
 print(min)
 value, err = parse("٤ه", i64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
+    panic("unhandled error: " + error_name(err))
 print(value)

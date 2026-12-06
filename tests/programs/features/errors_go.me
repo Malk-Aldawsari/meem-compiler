@@ -1,0 +1,106 @@
+// معالجة الأخطاء بنمط Go (0.19.0): (T, error?) وerror? وحده، والتفكيك، وتمرير الخطأ بـreturn،
+// وmatch عليه، وerrors: وerror.Name وfrom وwith، والخاتمات مع الفشل، وقيمة الفشل الصفرية
+errors:
+    empty
+
+struct point:
+    x i64
+    y i64
+
+func first(q list[i64]) (i64, error?):
+    if len(q) == 0:
+        return error.empty
+    return q[0], nil
+
+func point_from(q list[i64]) (point, error?):
+    a, err = first(q)
+    if err != nil:
+        return err
+    return point(a, a * 2), nil
+
+func closure_order(fail_now bool) error?:
+    closure print("خاتمه ا")
+    closure print("خاتمه ب")
+    if fail_now:
+        return error.empty
+    print("نجاح")
+    return nil
+
+func numbers(n i64) (list[i64], error?):
+    q list[i64] = []
+    for z in range(0, n):
+        append(q, z)
+    if n > 3:
+        free(q)
+        return error.OutOfRange
+    return q, nil
+
+e = closure_order(false)
+if e != nil:
+    print("لا يصل")
+e = closure_order(true)
+if e != nil:
+    print("التقط: ", e, " ", e == error.empty, " ", str(e) + "!")
+
+value, err = point_from([4])
+if err != nil:
+    value = point(0, 0)
+value2, err = point_from([])
+if err != nil:
+    value2 = point(-1, -1)
+print(value, " ", value2)
+
+q1, err = numbers(2)
+if err != nil:
+    q1 = [9]
+q2, err = numbers(5)
+if err != nil:
+    q2 = [9]
+print(q1, " ", q2)
+free(q1)
+
+for z in range(0, 5):
+    x, e2 = first([])
+    if e2 != nil:
+        if z == 2:
+            stop
+        skip
+    print("لا يصل", x)
+print("بعد الحلقة")
+
+func to_number(n str) (i64, error?):
+    value, err = parse(n, i64)
+    if err != nil:
+        return err
+    return value, nil
+for text in ["12", "س", "99999999999999999999"]:
+    number, err3 = to_number(text)
+    kind = 0
+    match err3:
+        case nil:
+            kind = 1
+        case error.InvalidFormat:
+            kind = -1
+        case error.OutOfRange:
+            kind = -2
+        case _:
+            kind = -3
+    print(text, " ← ", number, " ", kind)
+
+func deep() error?:
+    return error.NotFound with "the file", 7
+func wrapper() error?:
+    err = deep()
+    if err != nil:
+        return error.SystemFailure from err with "while reading"
+    return nil
+err4 = wrapper()
+if err4 != nil:
+    print(error_name(err4), " | ", message(err4))
+    reason = cause(err4)
+    if reason != nil:
+        print("سببه: ", error_name(reason), " | ", message(reason))
+
+zero, _ = first([])
+print("صفرية: ", zero)
+_ = closure_order(false)

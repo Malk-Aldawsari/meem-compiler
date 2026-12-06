@@ -30,12 +30,12 @@ struct wrapper:
 
 print(size_of(point), " ", size_of(mixed), " ", size_of(packed), " ", size_of(ends))
 
-extern func copy_of(to pointer[point], mn pointer[point], n u64) raw_pointer as "memcpy"
+extern func copy_file(to pointer[point], mn pointer[point], n u64) raw_pointer as "memcpy"
 extern func fill(m pointer[mixed], value i32, n u64) raw_pointer as "memset"
 
 m = new(point(3, 4))
 n = new(point(0, 0))
-copy_of(n, m, size_of(point))
+copy_file(n, m, size_of(point))
 q = deref(n)
 print(q.x, " ", q.y)
 free(m)

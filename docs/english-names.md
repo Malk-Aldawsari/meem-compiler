@@ -20,7 +20,7 @@ functions and fields in **snake_case**; words a Python, Rust or Zig programmer a
 | `عشوائي.نسبة` | `random.float` | `random.random()` would repeat the module's own name; Zig calls it `float`. |
 | `نظام.خطأ_النظام` | `os.last_error` | It reports the last system error, so the name says that; `errno` is already a builtin. |
 | `نظام.التاريخ` / `نظام.الوقت` / `نظام.مؤقت` | `os.now` / `os.time` / `os.monotonic` | `now` returns the broken-down local time, `time` the seconds since 1970, `monotonic` the steady clock. |
-| `ملفات.اقرأ_سطر` | `fs.read_line` | Same word as the `read_line` builtin, but qualified by its module, so no name is shadowed. |
+| `ملفات.اقرأ_سطر` | `fs.next_line` | It reads the reader's next line (nil at the end). It was `fs.read_line` until 0.19.0, which shadowed the `read_line` builtin. |
 | `نص_مملوك` (extern type) | `owned_str` | It is the C-side owned string; `owned` says who frees it. |
 | `رياضيات.نسق` / `نسق_عدد` | `math.format_float` / `math.format_int` | `format` alone would not say which it formats. |
 | `مطلق` / `مطلق_صحيح` | `abs` / `abs_int` | Two functions, one per type, as in the Arabic. |

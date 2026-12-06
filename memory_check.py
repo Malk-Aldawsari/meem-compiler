@@ -17,8 +17,8 @@
 from .ast_nodes import (
     ASTNode, TypeExpr, VarNode, StringNode, BinaryOpNode, ListNode, DictNode, FuncCallNode, AssignNode, ReturnNode,
     IndexAssignNode, AugAssignNode, SetFieldNode, StructInitNode, GetFieldNode, IndexNode, ForInNode, WhileNode, IfNode,
-    SwitchNode, CaseNode, DeferNode, FuncDefNode, BreakNode, ContinueNode, TryNode, GlobalDeclNode, BoolNode, NoneNode,
-    UnaryOpNode, CallExprNode, CatchNode, UnsafeBlockNode,
+    SwitchNode, CaseNode, DeferNode, FuncDefNode, BreakNode, ContinueNode, GlobalDeclNode, BoolNode, NoneNode,
+    UnaryOpNode, CallExprNode, UnsafeBlockNode,
 )
 from .builtin_funcs import BUILTINS
 from . import memory_policy, message_ids
@@ -420,8 +420,6 @@ class MemoryCheck:
                 return
             if isinstance(node, ReturnNode):
                 found.append("return")
-            elif isinstance(node, TryNode):
-                found.append("try")
             for child in kids(node):
                 walk(child)
         for statement in block[start + 1:end]:

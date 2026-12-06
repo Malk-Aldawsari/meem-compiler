@@ -11,21 +11,21 @@ func check(x str) void:
         last = x[len(x) - 1]
         print("الأخير بديل؟ ", last == '�', "  الأول بديل؟ ", x[0] == '�', "  قص(1)=", len(substr(x, 1)))
 for line in range(7):
-    value, err = read_line()
-    if err != nil:
+    value = read_line()
+    if value == nil:
         value = ""
     check(value)
-value, err = parse("٣٫٥", f64)
+value2, err = parse("٠٫٥", f64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
-value2, err = parse("3٫25", f64)
+    panic("unhandled error: " + error_name(err))
+value3, err = parse("3٫25", f64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
-value3, err = parse("٠٫٥", f64)
+    panic("unhandled error: " + error_name(err))
+value4, err = parse("٣٫٥", f64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
-print(value + 1, " ", value2, " ", value3)
-value, err = parse("٣٫٥", i64)
+    panic("unhandled error: " + error_name(err))
+print(value4 + 1, " ", value3, " ", value2)
+value5, err = parse("٣٫٥", i64)
 if err != nil:
-    panic("unhandled error: ", error_name(err))
-print(value)
+    panic("unhandled error: " + error_name(err))
+print(value5)

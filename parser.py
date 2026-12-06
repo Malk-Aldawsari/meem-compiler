@@ -13,7 +13,7 @@ from .ast_nodes import (
     GlobalDeclNode, ImportNode, BreakNode, ContinueNode, ForInNode, WhileNode, IfNode,
     CaseNode, SwitchNode, StructDefNode, StructFieldNode, StructInitNode, GetFieldNode, SetFieldNode,
     FuncDefNode, ReturnNode, FuncCallNode, ExternFuncNode, DeferNode, UnsafeBlockNode, UncheckedNode,
-    NoDefaultNode, ErrorSetNode, ErrorValueNode, TryNode, CatchNode, EnumDefNode, CallExprNode, ErrorContextNode,
+    NoDefaultNode, ErrorSetNode, ErrorValueNode, EnumDefNode, CallExprNode, ErrorContextNode,
     TypeArgNode, TupleNode, DestructureNode, TaggedUnionPatternNode, GenericArgsNode,
     TraitDefNode, ImplementsNode,
 )
@@ -37,7 +37,8 @@ TOKEN_TYPE_DESC = {
 COMPOUND_STATEMENTS = (FuncDefNode, StructDefNode, IfNode, SwitchNode, WhileNode, ForInNode, UnsafeBlockNode,
                        ErrorSetNode, EnumDefNode, TraitDefNode)
 # ما يُكتب بعد «خاتمه»: استدعاء أو إسناد (لا جملة تحكم ولا تعريف ولا خاتمه أخرى)
-DEFERRABLE_STATEMENTS = (FuncCallNode, AssignNode, AugAssignNode, IndexAssignNode, SetFieldNode, DerefAssignNode)
+DEFERRABLE_STATEMENTS = (FuncCallNode, AssignNode, AugAssignNode, IndexAssignNode, SetFieldNode, DerefAssignNode,
+                         DestructureNode)   # 0.19.0: closure _ = f()  تنظيف خطؤه يُهمل صراحةً
 
 MAX_SYNTAX_ERRORS = 20
 
@@ -333,7 +334,8 @@ class Parser:
                     else:
                         break
             self.consume(TOKEN_OP, ")", hint=fn_hint)
-            ret = self.parse_type("the function's return type after ')'", fn_hint)
+            # 0.19.0: مؤشر دالة قد تفشل: func(i64) (i64, error?)  و func(str) error?
+            ret = self.parse_return_type()
             return TypeExpr("func", params + [ret], line=name_tok.line, column=name_tok.column, function=True)
         qualifier, start_tok = None, name_tok
         after_dot = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
@@ -940,13 +942,14 @@ class Parser:
                                   "and  return value, err")
         if tok.type == TOKEN_IDENT and tok.value == "closure":
             t_defer = self.consume(TOKEN_IDENT, tok.value)
-            defer_hint = ("the form is:  closure free(p)   or   closure x = 0   or   closure f() iferr e:   or   closure f() iferr _   or   closure try f()")
+            defer_hint = ("the form is:  closure free(p)   or   closure x = 0   or, for a cleanup that may fail, "
+                          "closure _ = f()  (its error is dropped on purpose) or  closure cleanup(...)  where "
+                          "'cleanup' checks the error itself")
             nxt = self.peek()
             if nxt is None or nxt.type in (TOKEN_NEWLINE, TOKEN_DEDENT):
                 raise self.error("expected a call or an assignment after 'closure'", t_defer, hint=defer_hint)
             stmt = self._parse_statement()
-            deferrable = isinstance(stmt, DEFERRABLE_STATEMENTS) or isinstance(stmt, CatchNode) or (
-                isinstance(stmt, TryNode) and isinstance(stmt.expr, (FuncCallNode, CallExprNode)))
+            deferrable = isinstance(stmt, DEFERRABLE_STATEMENTS)
             if not deferrable:
                 raise self.error("after 'closure' comes one simple statement: a function call or an assignment", t_defer, hint=defer_hint)
             return DeferNode(stmt, line=t_defer.line, column=t_defer.column, on_error=t_defer.value == "err_closure")
@@ -1294,40 +1297,11 @@ class Parser:
         return ErrorContextNode(expr, cause, values, line=start.line, column=start.column)
 
     def parse_catch(self, expr):
-        """0.19.0: «iferr» أُزيلت — الخطأ يُفكَّك ويُفحص بـif أو match."""
-        t_else = self.peek()
-        raise self.error("'iferr' was removed in 0.19.0", t_else,
+        """0.19.0: «iferr» أُزيلت — الخطأ قيمة تُفكَّك وتُفحص بـif أو match."""
+        raise self.error("'iferr' was removed in 0.19.0", self.peek(),
                          hint="write:  value, err = f()   and then  if err != nil:  (or  match err), "
                               "or drop the error with  value, _ = f()   "
                               "(scripts/err2go.py converts a 0.18 program)")
-        t_else = self.consume(TOKEN_IDENT, "iferr")
-        catch_hint = "the form is:  expression iferr fallback   or   expression iferr e:  then a block that has the error \"e\""
-        nxt = self.peek()
-        after = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
-        if (nxt is not None and nxt.type == TOKEN_IDENT and after is not None and after.type == TOKEN_PUNCT
-                and after.value == ":"):
-            name_tok = self.binding(self.name())
-            self.consume(TOKEN_PUNCT, ":")
-            body = self.parse_block("an 'iferr' block")
-            self.ended_with_block = True
-            return CatchNode(expr, name=name_tok.value, body=body, line=t_else.line, column=t_else.column)
-        if nxt is not None and nxt.type == TOKEN_PUNCT and nxt.value == ":":
-            # «والا:» بلا اسم (منذ 0.11.0): للقيمة الاختيارية (لا خطأ فيها)، أو لخطأ لا يُحتاج إليه
-            self.consume(TOKEN_PUNCT, ":")
-            body = self.parse_block("an 'iferr' block")
-            self.ended_with_block = True
-            return CatchNode(expr, name=None, body=body, line=t_else.line, column=t_else.column)
-        if nxt is not None and nxt.type == TOKEN_IDENT and nxt.value == "_" and (
-                after is None or after.type in (TOKEN_NEWLINE, TOKEN_DEDENT)):
-            # «والا _»: الفشل يُهمَل صراحةً (منذ 0.11.0؛ للتنظيف في خاتمه، وجملة !فراغ وحدها)
-            self.consume(TOKEN_IDENT, "_")
-            return CatchNode(expr, line=t_else.line, column=t_else.column, ignore=True)
-        if nxt is None or nxt.type in (TOKEN_NEWLINE, TOKEN_DEDENT):
-            raise self.error("expected a fallback value or \"name:\" after 'iferr'", t_else, hint=catch_hint)
-        fallback = self.parse_logical_or()
-        if self.peek() and self.peek().type == TOKEN_IDENT and self.peek().value == "iferr":
-            raise self.error("'iferr' does not chain: handle the error once", self.peek(), hint=catch_hint)
-        return CatchNode(expr, fallback=fallback, line=t_else.line, column=t_else.column)
 
     def parse_logical_or(self):
         left = self.parse_logical_and()

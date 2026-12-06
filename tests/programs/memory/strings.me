@@ -7,7 +7,7 @@ struct record:
     age i64 = 0
 struct pair:
     first record
-    second record
+    Second record
 
 shared_name_text = "بداية" + str(1)
 
@@ -36,7 +36,7 @@ func early(n i64) str:
 func abn(name str) record:
     x = record(name + "-" + str(7), "لقب" + name)
     return x
-func nickname_mn(x record) str:
+func nickname_from(x record) str:
     return x.nickname
 func swap(x record) record:
     x.name = x.name + "*"
@@ -67,14 +67,14 @@ x1 = abn("زيد")
 x2 = x1
 x2.name = "عمرو" + str(1)
 x1 = x1
-print(x1, " ", x2, " ", nickname_mn(x1), " ", nickname_mn(abn("مؤقت")))
+print(x1, " ", x2, " ", nickname_from(x1), " ", nickname_from(abn("مؤقت")))
 x3 = swap(x1)
 print(x3.name, " ", x1.name, " ", swap(abn("ك")).name)
 zz = pair(x1, abn("داخل"))
-zz.second = x2
+zz.Second = x2
 zz.first.nickname = "معدَّل" + str(4)
 n = copy(zz)
-print(n.first.nickname, " ", zz.second.name)
+print(n.first.nickname, " ", zz.Second.name)
 // 6) مصفوفة نصوص وهياكل
 m array[str, 3] = ["ا" + str(1), "ثابت", pass("ب" + str(2))]
 m[1] = m[0] + m[2]
@@ -105,10 +105,10 @@ e.name = e.name + "~"
 deref(e) = abn("بديل")
 print(e.name, " ", deref(e).nickname)
 free(e)
-khn = new("نص" + str(5))
-deref(khn) = deref(khn) + "!"
-print(deref(khn))
-free(khn)
+store = new("نص" + str(5))
+deref(store) = deref(store) + "!"
+print(deref(store))
+free(store)
 // 10) لاشيء يصير نصاً، و FFI
 f str? = nil
 f = "صار" + str(1)

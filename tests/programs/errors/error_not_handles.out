@@ -1,10 +1,9 @@
 شُغّل 1
 تنظيف في الدالة
-تنظيف المستوى الأعلى
 خاتمة المستوى الأعلى
 --- stderr ---
-[runtime error E0353] line 14:1 - unhandled error: disabled
+[runtime error E0353] line 18:5 - unhandled error: disabled
   raised in: line 8 (start)
-  then:      line 14
-  try start(2)
+  then:      line 18
+      return err
 --- exit: 3 ---

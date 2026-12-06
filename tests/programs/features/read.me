@@ -1,14 +1,20 @@
 // اقرأ: إدخال المستخدم. ناتجها نص؟ (منذ 0.11.0): لاشيء عند نهاية الإدخال، والسطر الفارغ نص فارغ
 name = read_line("ما اسمك؟ ")
 print("اهلا ", name)
-age, err = (try parse(read_line("كم عمرك؟ ")
+answer = read_line("كم عمرك؟ ")
+if answer == nil:
+    answer = ""
+age, err = parse(answer, i64)
 if err != nil:
-    age = "", i64))
+    age = 0
 print("بعد عام: ", age + 1)
-length_ksr, err = (try parse(read_line()
+text = read_line()
+if text == nil:
+    text = ""
+fraction_length, err = parse(text, f64)
 if err != nil:
-    length_ksr = "", f64))
-print(length_ksr / 2)
+    fraction_length = 0.0
+print(fraction_length / 2)
 empty = read_line()
 print("[", empty, "]")
 end = read_line()

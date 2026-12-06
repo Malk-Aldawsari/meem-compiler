@@ -1,5 +1,5 @@
 --- stderr ---
-[runtime error E0353] line 12:1 - unhandled error: BadNumbers: النص فارغ
+[runtime error E0353] line 20:5 - unhandled error: BadNumbers: النص فارغ
   raised in: line 6 (c)
-  try a("")
+      return err
 --- exit: 3 ---

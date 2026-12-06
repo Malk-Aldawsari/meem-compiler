@@ -119,7 +119,7 @@ true
 **التوقيع:** `format_date(d DateTime, a allocator)` ← `str`
 
 The date as text in local ISO 8601 with no time zone: year-month-day then T and
-hour:minute:second, two digits for every part after the year (since 0.8.0). The text comes from
+hour:minute:Second, two digits for every part after the year (since 0.8.0). The text comes from
 the allocator `a` if passed, otherwise from the default.
 
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
@@ -166,10 +166,10 @@ usage: f = fopen(path, "r")  then  if f == nil: return os.last_error() with "fop
 
 ## `DateTime` (struct)
 
-`year i64`، `month i64`، `day i64`، `hour i64`، `minute i64`، `second i64`
+`year i64`، `month i64`، `day i64`، `hour i64`، `minute i64`، `Second i64`
 
 The local date and time in parts: the year (2026), the month (1 to 12), the day (1 to 31), the
-hour (0 to 23), the minute (0 to 59), and the second (0 to 60, sixty for a leap second).
+hour (0 to 23), the minute (0 to 59), and the Second (0 to 60, sixty for a leap Second).
 
 ```ميم
 import os

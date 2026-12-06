@@ -1,17 +1,17 @@
 // ميزة 0.15.0: الاتحاد الموسوم (تعداد بحمولة)
 
 enum shape:
-    circle(nq f64)
+    circle(radius f64)
     rect(z f64, t f64)
-    point_fqt
+    point_only
 
 func area(sh shape) f64:
     match sh:
-        case shape.circle(nq):
-            return 3.14159 * nq * nq
+        case shape.circle(radius):
+            return 3.14159 * radius * radius
         case shape.rect(z, t):
             return z * t
-        case shape.point_fqt:
+        case shape.point_only:
             return 0.0
     return 0.0
 
@@ -20,16 +20,16 @@ x shape = shape.circle(1.0)
 print(x)
 m shape = shape.rect(3.0, 4.0)
 print(m)
-n shape = shape.point_fqt
+n shape = shape.point_only
 print(n)
 
 // حساب المساحة
 print(area(shape.circle(1.0)))
 print(area(shape.rect(3.0, 4.0)))
-print(area(shape.point_fqt))
+print(area(shape.point_only))
 
 // في القوائم
-shapes list[shape] = [shape.circle(2.0), shape.rect(5.0, 6.0), shape.point_fqt]
+shapes list[shape] = [shape.circle(2.0), shape.rect(5.0, 6.0), shape.point_only]
 for sh in shapes:
     print(area(sh))
 
