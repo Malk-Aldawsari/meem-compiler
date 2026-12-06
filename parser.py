@@ -459,7 +459,8 @@ class Parser:
                 else:
                     break
         self.consume(TOKEN_OP, ")", hint="did you forget to close the parameter bracket?")
-        ret = self.parse_type(f"the return type of '{name}' after ')'", hint=hint)
+        # 0.19.0: توقيع السمة يقبل الخطأ كغيره: (T, error?) و error?
+        ret = self.parse_return_type()
         return params, ret
 
     def parse_trait_constraint(self, owner):

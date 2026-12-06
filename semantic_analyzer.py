@@ -169,6 +169,9 @@ class SemanticAnalyzer:
         self.warnings = []
         # الأخطاء المعلّقة (0.19.0): {اسم المتغير: (سطر، عمود) إسنادِه} حتى تُقرأ
         self.error_pendings = {}
+        # حاويات جاءت من نداء قد يفشل (0.19.0): قيمتها عند الفشل بتات صفرية، فقراءتها قبل فحص
+        # الخطأ تُحرَس وقت التشغيل برسالة بدل الانهيار
+        self.failure_zero_vars = set()
 
         self.in_loop = False
         self.loop_depth = 0
@@ -1146,6 +1149,11 @@ class SemanticAnalyzer:
         خطأ أُسند ولم يُقرأ بعد (0.19.0، docs/design-errors-go.md القرار 2د). يُغلق عند أول قراءة،
         وما بقي معلَّقاً عند نهاية الكتلة أو عند الإرجاع خطأُ ترجمة.
         """
+        # المتغير العام يخرج من يد الدالة (كالحقل والعنصر، القرار 2و): لا تتبُّع له
+        main_entry = self.main_scope.symbols.get(name)
+        if self.current_func is not None and main_entry is not None \
+                and self.current_scope.get(name) is main_entry:
+            return
         pending = self.error_pendings
         if name in pending:
             first = pending[name]
@@ -1206,6 +1214,9 @@ class SemanticAnalyzer:
             value_assign.sem_var_type = inner
             self.current_scope.define(value_holder, inner)
             self.assigned.add(value_holder)
+            for name, *_rest in value_targets:  # حاوية من نداء قد يفشل: قراءتها محروسة
+                if name != "_" and isinstance(inner, tuple) and inner and inner[0] in ("list", "dict"):
+                    self.failure_zero_vars.add(name)
             expanded.append(value_assign)
             if wanted == 1:
                 target, line, column = value_targets[0]
@@ -1726,6 +1737,8 @@ class SemanticAnalyzer:
         return "none"
 
     def visit_VarNode(self, node):
+        if node.name in self.failure_zero_vars:
+            node.sem_failure_zero = True        # مولّد الكود يحرس القراءة (حاوية من نداء فاشل)
         key = getattr(node, "module_key", None)
         if key is not None:             # وحدة.ثابت (حلّه محمِّل الوحدات إلى ثابت علني في تلك الوحدة)
             symbol = self.module_constant(key, node.name, node)
@@ -2158,7 +2171,9 @@ class SemanticAnalyzer:
         if is_fallible(val_type):
             if val_type[1] != "void":
                 self.fallible_misuse(node.value_expr, val_type)
-            # 0.19.0: err = g() حيث g ترجع error? وحده — المتغير خطأٌ اختياري
+            # 0.19.0: err = g() حيث g ترجع error? وحده — المتغير خطأٌ اختياري، ومجموعة أخطائه
+            # مجموعة النداء نفسه (فـ«match err» تُفحص بها)
+            self.error_bindings[-1][node.var_name] = (self.error_source(node.value_expr), None, node.var_name)
             part = ErrorPartNode(node.value_expr, line=node.value_expr.line, column=node.value_expr.column)
             part.sem_type = ("opt", "error")
             node.value_expr = part

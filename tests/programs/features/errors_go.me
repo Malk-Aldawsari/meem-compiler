@@ -104,3 +104,42 @@ if err4 != nil:
 zero, _ = first([])
 print("صفرية: ", zero)
 _ = closure_order(false)
+
+// الحاوية من نداء قد يفشل: قراءتها قبل فحص الخطأ خطأ تشغيل لا انهيار (E0559) — هنا تُفحص فتسلم
+list_value, err5 = numbers(2)
+if err5 != nil:
+    list_value = [0]
+print(len(list_value))
+free(list_value)
+// والنص الفارغ لا nil عند الفشل
+func text_of(n i64) (str, error?):
+    if n < 0:
+        return error.OutOfRange
+    return "قيمة", nil
+t, _ = text_of(-1)
+print("[", t, "] ", len(t), " ", t == "")
+
+// سمة توقيعها يرجع خطأ (القرار 3ج): التحقيق يطابقها
+trait Loadable[n]:
+    func load(x n) (str, error?)
+struct source impl Loadable:
+    label str
+func load(x source) (str, error?):
+    if x.label == "":
+        return error.NotFound
+    return x.label, nil
+func read_label[n impl Loadable](r n) str:
+    value, err = load(r)
+    if err != nil:
+        return "؟"
+    return value
+print(read_label(source("سين")), " ", read_label(source("")))
+
+// الخطأ في متغير عام يخرج من يد الدالة (القرار 2و): يُخزَّن ليُقرأ لاحقاً
+last error? = nil
+func remember(n i64) void:
+    global last
+    _, last = first([])
+remember(1)
+if last != nil:
+    print("مُخزَّن: ", error_name(last))

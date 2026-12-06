@@ -1475,6 +1475,17 @@ class CodeGenerator:
         f_ptr = self.string_pool.get_global_string_ptr(self.builder, "false")
         return self.builder.select(bool_val, t_ptr, f_ptr)
 
+    def failure_zero(self, inner, llvm_type):
+        """
+        قيمة T عند الفشل (design-errors-go القرار 1د): بتات صفرية — إلا النص فالنص الفارغ، لأن
+        «النص لا يكون nil» منذ 0.11.0 (بتاتٌ صفرية تعطي مؤشراً nil فتفشل الطباعة والطول).
+        """
+        if inner == "str":
+            return self.str_literal("")
+        if isinstance(inner, tuple) and inner and inner[0] == "kind" and inner[1] == "struct":
+            pass                                # الهيكل: بتات صفرية (حقوله النصية حالة معروفة ونادرة)
+        return ir.Constant(llvm_type, None)
+
     def str_literal(self, text):
         """
         قيمة نص حرفيّة: في الصورة برأس نص خالد { الطول، عدّاد لا يبلغ الصفر } قبل البايتات.
@@ -3551,7 +3562,8 @@ class CodeGenerator:
             inner = vtype[1] if is_fallible(vtype) else self.sem(node)
             inner_val = b.extract_value(val, 1)
             no_error = b.icmp_unsigned("==", b.extract_value(val, 0), I32(0), name="ok")
-            inner_val = b.select(no_error, inner_val, ir.Constant(inner_val.type, None), name="val_or_zero")
+            inner_val = b.select(no_error, inner_val, self.failure_zero(inner, inner_val.type),
+                                 name="val_or_zero")
             if self.is_aggregate(inner):
                 slot = self.alloca(get_llvm_type(inner), "val_part")
                 b.store(inner_val, slot)
@@ -3583,6 +3595,15 @@ class CodeGenerator:
                 is_null = b.icmp_unsigned("==", val, ir.Constant(val.type, None))
                 self.emit_runtime_error_if(
                     is_null, node, f"the variable '{node.name}' was used before a value was assigned to it",
+                )
+            # 0.19.0: حاوية من نداء قد يفشل — قيمتها عند الفشل بتات صفرية، فقراءتها قبل فحص الخطأ
+            # رسالة واضحة لا انهيار (design-errors-go القرار 1د)
+            elif getattr(node, "sem_failure_zero", False) and isinstance(vtype, tuple) \
+                    and vtype[0] in ("list", "dict"):
+                is_null = b.icmp_unsigned("==", val, ir.Constant(val.type, None))
+                self.emit_runtime_error_if(
+                    is_null, node,
+                    f"the container '{node.name}' came from a call that failed: check its error first",
                 )
             elif getattr(node, "sem_module", None) is None:
                 val = self.check_freed_container(val, vtype, ("var", node.name), node, node.name)
