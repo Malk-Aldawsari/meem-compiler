@@ -1623,6 +1623,20 @@
    "title": "معالجة الأخطاء",
    "topic": "language",
    "tags": [
+    "free",
+    "func"
+   ],
+   "flags": [],
+   "stdout": "[0] 1\n",
+   "stderr": "",
+   "exit": 0,
+   "version": "0.19.0"
+  },
+  {
+   "path": "docs/handbook/language/13-errors.md#8",
+   "title": "معالجة الأخطاء",
+   "topic": "language",
+   "tags": [
     "func",
     "for"
    ],
@@ -1633,7 +1647,7 @@
    "version": "0.19.0"
   },
   {
-   "path": "docs/handbook/language/13-errors.md#8",
+   "path": "docs/handbook/language/13-errors.md#9",
    "title": "معالجة الأخطاء",
    "topic": "language",
    "tags": [
@@ -1647,7 +1661,7 @@
    "version": "0.19.0"
   },
   {
-   "path": "docs/handbook/language/13-errors.md#9",
+   "path": "docs/handbook/language/13-errors.md#10",
    "title": "معالجة الأخطاء",
    "topic": "language",
    "tags": [
@@ -2033,9 +2047,9 @@
     "for"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[semantic error E0476] example.me:6:5 - the variable 'total' named after the function 'total'\n   6 |     total = 0\n     |     ^~~~~\n  hint: the variable shadows the function 'total'; give it a name that says what is in it (like total_value).\n\n[semantic error E0408] example.me:11:9 - cannot assign a value of type 'i64' to the variable 'value' of type 'list[str]'\n  11 |         value, err = parse(line, i64)\n     |         ^\n\n[semantic error E0408] example.me:13:13 - cannot assign a value of type 'i64' to the variable 'value' of type 'list[str]'\n  13 |             value = 0\n     |             ^\n\n[semantic error E0130] example.me:14:15 - the operation '+=' is not supported for the types 'i64' and 'list[str]'\n  14 |         total += value\n     |               ^~\n\ncould not finish: 4 errors found.\n",
-   "exit": 2,
+   "stdout": "9 -1\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -2917,9 +2931,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[semantic error E0138] example.me:2:7 - the variable 'value' is not defined in this scope\n   2 | print(value, err = top(stack_of([1, 2, 3])))\n     |       ^~~~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n",
-   "exit": 2,
+   "stdout": "3\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -3931,9 +3945,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[syntax error E0433] line 2:46 - 'and' is a reserved word and cannot be a name\n   2 | print(path.file_name(\"data/2026/log.txt\")   (and  if err != nil:  then use \"\"))\n     |                                              ^~~\n  hint: name it and_ or a name that says what is in it.\n",
-   "exit": 2,
+   "stdout": "log.txt\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -3944,9 +3958,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[syntax error E0433] line 2:36 - 'and' is a reserved word and cannot be a name\n   2 | print(path.file_name(\"log.txt\")   (and  if err != nil:  then use \"\"))\n     |                                    ^~~\n  hint: name it and_ or a name that says what is in it.\n",
-   "exit": 2,
+   "stdout": "log.txt\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -3970,9 +3984,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[syntax error E0433] line 2:45 - 'and' is a reserved word and cannot be a name\n   2 | print(path.dir_name(\"data/2026/log.txt\")   (and  if err != nil:  then use \"\"))\n     |                                             ^~~\n  hint: name it and_ or a name that says what is in it.\n",
-   "exit": 2,
+   "stdout": "data/2026\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -3983,9 +3997,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[syntax error E0433] line 2:36 - 'and' is a reserved word and cannot be a name\n   2 | print(path.dir_name(\"/log.txt\")   (and  if err != nil:  then use \"\"))\n     |                                    ^~~\n  hint: name it and_ or a name that says what is in it.\n",
-   "exit": 2,
+   "stdout": "/\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -4009,9 +4023,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[syntax error E0433] line 2:44 - 'and' is a reserved word and cannot be a name\n   2 | print(path.extension(\"images/trip.png\")   (and  if err != nil:  then use \"\"))\n     |                                            ^~~\n  hint: name it and_ or a name that says what is in it.\n",
-   "exit": 2,
+   "stdout": ".png\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -4022,9 +4036,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[syntax error E0433] line 2:42 - 'and' is a reserved word and cannot be a name\n   2 | print(path.extension(\"backup.tar.gz\")   (and  if err != nil:  then use \"\"))\n     |                                          ^~~\n  hint: name it and_ or a name that says what is in it.\n",
-   "exit": 2,
+   "stdout": ".gz\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {

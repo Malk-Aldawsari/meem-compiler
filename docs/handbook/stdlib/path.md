@@ -49,34 +49,20 @@ when it ends in one (since 0.12.0; it used to be the empty string).
 
 ```ميم
 import path
-print(path.file_name("data/2026/log.txt")   (and  if err != nil:  then use ""))
+print(path.file_name("data/2026/log.txt"))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[syntax error E0433] line 2:46 - 'and' is a reserved word and cannot be a name
-   2 | print(path.file_name("data/2026/log.txt")   (and  if err != nil:  then use ""))
-     |                                              ^~~
-  hint: name it and_ or a name that says what is in it.
+```الناتج
+log.txt
 ```
 
 ```ميم
 import path
-print(path.file_name("log.txt")   (and  if err != nil:  then use ""))
+print(path.file_name("log.txt"))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[syntax error E0433] line 2:36 - 'and' is a reserved word and cannot be a name
-   2 | print(path.file_name("log.txt")   (and  if err != nil:  then use ""))
-     |                                    ^~~
-  hint: name it and_ or a name that says what is in it.
+```الناتج
+log.txt
 ```
 
 ```ميم
@@ -97,34 +83,20 @@ The directory: what comes before the last "/", nil when the path holds no separa
 
 ```ميم
 import path
-print(path.dir_name("data/2026/log.txt")   (and  if err != nil:  then use ""))
+print(path.dir_name("data/2026/log.txt"))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[syntax error E0433] line 2:45 - 'and' is a reserved word and cannot be a name
-   2 | print(path.dir_name("data/2026/log.txt")   (and  if err != nil:  then use ""))
-     |                                             ^~~
-  hint: name it and_ or a name that says what is in it.
+```الناتج
+data/2026
 ```
 
 ```ميم
 import path
-print(path.dir_name("/log.txt")   (and  if err != nil:  then use ""))
+print(path.dir_name("/log.txt"))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[syntax error E0433] line 2:36 - 'and' is a reserved word and cannot be a name
-   2 | print(path.dir_name("/log.txt")   (and  if err != nil:  then use ""))
-     |                                    ^~~
-  hint: name it and_ or a name that says what is in it.
+```الناتج
+/
 ```
 
 ```ميم
@@ -146,34 +118,20 @@ in a separator (since 0.12.0; it used to be the empty string).
 
 ```ميم
 import path
-print(path.extension("images/trip.png")   (and  if err != nil:  then use ""))
+print(path.extension("images/trip.png"))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[syntax error E0433] line 2:44 - 'and' is a reserved word and cannot be a name
-   2 | print(path.extension("images/trip.png")   (and  if err != nil:  then use ""))
-     |                                            ^~~
-  hint: name it and_ or a name that says what is in it.
+```الناتج
+.png
 ```
 
 ```ميم
 import path
-print(path.extension("backup.tar.gz")   (and  if err != nil:  then use ""))
+print(path.extension("backup.tar.gz"))
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[syntax error E0433] line 2:42 - 'and' is a reserved word and cannot be a name
-   2 | print(path.extension("backup.tar.gz")   (and  if err != nil:  then use ""))
-     |                                          ^~~
-  hint: name it and_ or a name that says what is in it.
+```الناتج
+.gz
 ```
 
 ```ميم

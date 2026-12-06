@@ -12,7 +12,7 @@ directory), TooLarge (bigger than 1 GB), NotText (bytes that are not UTF-8, or a
 OutOfMemory, SystemFailure. Line endings stay as they are in the file.
 The text comes from the allocator `a` if passed, otherwise from the default; the caller owns it
 and frees it with free(text[, a]).
-usage: text, err = read_file("data.txt")   or   read_file("data.txt")   (and  if err != nil:  then use "")
+usage: text, err = read_file("data.txt")   then   if err != nil:  (or  text, _ = read_file(...))
 
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 

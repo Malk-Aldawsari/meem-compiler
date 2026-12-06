@@ -54,7 +54,7 @@ private func _write_with_mode(path str, content str, mode str) error?:
 /// OutOfMemory, SystemFailure. Line endings stay as they are in the file.
 /// The text comes from the allocator `a` if passed, otherwise from the default; the caller owns it
 /// and frees it with free(text[, a]).
-/// usage: text, err = read_file("data.txt")   or   read_file("data.txt")   (and  if err != nil:  then use "")
+/// usage: text, err = read_file("data.txt")   then   if err != nil:  (or  text, _ = read_file(...))
 func read_file(path str, a allocator) (str, error?):
     file = fopen_c(path, "rb")
     if file == nil:

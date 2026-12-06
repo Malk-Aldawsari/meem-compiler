@@ -56,7 +56,7 @@ func push[T](s pointer[Stack[T]], item T) void:
     append(deref(s).items, item)
 
 /// Takes the top of the stack and returns it, or nil when the stack is empty.
-/// usage: s = new(stack_of([1, 2]))  then  pop(s)   (and  if err != nil:  then use -1)  gives 2
+/// usage: s = new(stack_of([1, 2]))  then  pop(s)  gives 2  (nil when it is empty)
 func pop[T](s pointer[Stack[T]]) T?:
     last = len(deref(s).items) - 1
     if last < 0:
@@ -89,7 +89,7 @@ func push_back[T](q pointer[Queue[T]], item T) void:
     append(deref(q).items, item)
 
 /// Takes the front of the queue and returns it, or nil when the queue is empty.
-/// usage: q = new(queue_of([1, 2]))  then  pop_front(q)   (and  if err != nil:  then use -1)  gives 1
+/// usage: q = new(queue_of([1, 2]))  then  pop_front(q)  gives 1  (nil when it is empty)
 func pop_front[T](q pointer[Queue[T]]) T?:
     if len(deref(q).items) == 0:
         return nil

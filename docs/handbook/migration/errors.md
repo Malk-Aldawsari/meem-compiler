@@ -1,5 +1,9 @@
 # الترحيل إلى معالجة الأخطاء (0.7.0)
 
+> **صفحة تاريخية.** صيغة الأخطاء تغيّرت كلياً في 0.19.0 (`(T, error?)` بدل `!T`، وبلا `try` ولا
+> `iferr` ولا `err_closure`): الترحيل اليوم في [0.18-to-0.19.md](0.18-to-0.19.md)، والصيغة في
+> [../language/13-errors.md](../language/13-errors.md). ما دون هنا يصف خطوة 0.6 ← 0.7.
+
 منذ 0.7.0 (الخيار أ في [../../errors-design.md](../../errors-design.md)). **كسر بلا طبقة توافق**: برنامج كان
 يستدعي دالة صارت `!kind` لا يُترجم حتى يعالج فشلها. ورسالة الترجمة تقول ما يُكتب.
 
@@ -32,30 +36,32 @@
 
 ```ميم
 import fs
+func sum_of(path str) (i64, error?):
+    sum = 0
+    lines, err = fs.read_lines(path)
+    if err != nil:
+        return err
+    for line in lines:
+        number, err = parse(line, i64)
+        if err != nil:
+            number = 0
+        sum += number
+    return sum, nil
+
 err = fs.write_file("ارقام.txt", "4\n5\nس\n")
 if err != nil:
     return err
-func total(path str) (i64, error?):
-    total = 0
-    value, err = fs.read_lines(path)
-    if err != nil:
-        return err
-    for line in value:
-        value, err = parse(line, i64)
-        if err != nil:
-            value = 0
-        total += value
-    return total, nil
-value, err = total("ارقام.txt")
+here, err = sum_of("ارقام.txt")
 if err != nil:
-    value = -1
-value2, err = total("غائب.txt")
+    here = -1
+missing, err = sum_of("غائب.txt")
 if err != nil:
-    value2 = -1
-print(value, " ", value2)
+    missing = -1
+print(here, " ", missing)
 ```
 
 ```الناتج
+9 -1
 ```
 
 
