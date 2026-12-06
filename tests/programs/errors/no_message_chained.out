@@ -1,6 +1,6 @@
 --- stderr ---
 
-[syntax error] line 9:13 - the '!T' return type was removed in 0.19.0
+[syntax error E0546] line 9:13 - the '!T' return type was removed in 0.19.0
    9 | f func(str) !i64 = parse
      |             ^
   hint: write the values and a trailing error:  (i64, error?)   or  error?  for a function with no value   (scripts/err2go.py converts a 0.18 program)

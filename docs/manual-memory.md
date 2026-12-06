@@ -297,13 +297,18 @@ print(ages, " ", has(ages, "هند"))
 
 ```ميم
 import fs
-try fs.write_file("ملاحظة.txt", "سطر اول\nسطر ثان\n")
-text_file = try fs.read_file("ملاحظة.txt")
+err = fs.write_file("ملاحظة.txt", "سطر اول\nسطر ثان\n")
+if err != nil:
+    return err
+text_file, err = fs.read_file("ملاحظة.txt")
+if err != nil:
+    return err
 lines = split(text_file, "\n")
 print(len(lines) - 1, " ", lines[1])
 ```
 
 ```الناتج
+2 سطر ثان
 ```
 
 ```ميم-مقترح
@@ -504,14 +509,17 @@ for season in seasons:
 **أول درس عن النصوص** (يقرأ اسماً ويحيّي):
 
 ```ميم
-name = read_line("اسمك: ") iferr "صديقي"
+name = read_line("اسمك: ")
+if name == nil:
+    name = "صديقي"
 print("مرحبا ", name)
 ```
 
 ```الناتج
+اسمك: مرحبا صديقي
 ```
 
-(`read_line` ناتجها `str?` منذ 0.11.0: بلا إدخال تعطي لاشيء، فالبديل بعد `iferr`؛ المثال يُشغَّل في الاختبارات بلا إدخال.)
+(`read_line` ناتجها `str?` منذ 0.11.0: بلا إدخال تعطي لاشيء، فتُفحص بـ`if name == nil:`؛ المثال يُشغَّل في الاختبارات بلا إدخال.)
 
 ```ميم-مقترح
 اسم = اقرأ("اسمك: ")          // من الافتراضي (الوسيط متروك)؛ يعود للنظام عند الخروج

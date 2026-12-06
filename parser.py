@@ -952,7 +952,7 @@ class Parser:
             deferrable = isinstance(stmt, DEFERRABLE_STATEMENTS)
             if not deferrable:
                 raise self.error("after 'closure' comes one simple statement: a function call or an assignment", t_defer, hint=defer_hint)
-            return DeferNode(stmt, line=t_defer.line, column=t_defer.column, on_error=t_defer.value == "err_closure")
+            return DeferNode(stmt, line=t_defer.line, column=t_defer.column)
 
         # أمر الإرجاع
         if tok.type == TOKEN_IDENT and tok.value == "return":
@@ -1398,7 +1398,7 @@ class Parser:
             return False
         if is_keyword_builtin(t[0].value):
             return False
-        if t[2].type != TOKEN_IDENT or t[2].value in reserved_words() or t[2].value in ("unchecked", "try", "try"):
+        if t[2].type != TOKEN_IDENT or t[2].value in reserved_words() or t[2].value == "unchecked":
             return False
         if t[3].type == TOKEN_IDENT:
             return True

@@ -229,7 +229,8 @@ meem --check --json file.me --overlay path=content_file   # ملف مستورَ�
 | `bit-operators` | المعاملات `& \| ^ ~ << >>` (منذ 0.7.0؛ في `operators` بالصنف `bitwise`) |
 | `no-default-allocator` | الترويسة `no_default` والعلَم `--no-default-allocator` (منذ 0.7.0) |
 | `no-system` | الخيار `--no-system`: استيراد `fs` و`os` في برنامج المستخدم خطأ ترجمة (منذ 0.7.0، للملعب) |
-| `error-handling` | `(T, error?)` و`error?` و`errors:` و`error.name` (0.19.0، [design-errors-go.md](design-errors-go.md)؛ و`!T` و`try` و`iferr` و`err_closure` أُزيلت) |
+| `error-handling` | وجود معالجة أخطاء قابلة للاسترداد: `errors:` و`error.name` والمدمجات (منذ 0.7.0) |
+| `errors-as-values` | **صيغة 0.19.0**: الخطأ قيمة إرجاع أخيرة `error?`، والتوقيع `(T, error?)`، وخطأ لا يُفحص خطأ ترجمة؛ و`!T` و`try` و`iferr` و`err_closure` أُزيلت وخرجت من المحجوزات ([design-errors-go.md](design-errors-go.md)). بلا هذا العلَم المجمّع 0.18 أو أقدم |
 | `enums` | `enum` (منذ 0.7.0، [enums.md](enums.md)) |
 | `c-struct` | `cstruct` و`cstruct packed`، و`pointer[kind C]` في `extern` (منذ 0.7.0) |
 | `function-pointer` | النوع `func(...) kind`، واسم الدالة قيمة، والاستدعاء العكسي من C (منذ 0.7.0) |

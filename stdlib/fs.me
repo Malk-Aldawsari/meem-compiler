@@ -215,7 +215,7 @@ func open_read(path str) (Reader, error?):
 
 /// Opens the file for writing: it creates it, or empties it when it exists. It fails with: NotFound
 /// (a missing directory), PermissionDenied, NotAFile, SystemFailure.
-/// usage: w, err = fs.open_write("out.txt")  then  closure err = fs.close(w)
+/// usage: w, err = fs.open_write("out.txt")  then  closure _ = fs.close(w)
 func open_write(path str) (Writer, error?):
     handle = fopen_c(path, "wb")
     if handle == nil:
@@ -224,7 +224,7 @@ func open_write(path str) (Writer, error?):
 
 /// Opens the file to append to its end, and creates it when it does not exist. Its errors are those
 /// of open_write.
-/// usage: log, err = fs.open_append("server.log")  then  closure err = fs.close(log)
+/// usage: log, err = fs.open_append("server.log")  then  closure _ = fs.close(log)
 func open_append(path str) (Writer, error?):
     handle = fopen_c(path, "ab")
     if handle == nil:
@@ -282,7 +282,7 @@ private func _mark_closed(box pointer[_file_box]) void:
 /// buffer first, so it may fail (error?): write  closure _ = fs.close(w)  or check it before the end.
 /// Closing twice, and using it after closing under any name, is a runtime error. The standard input,
 /// output and error are not closed (a writer is flushed).
-/// usage: closure fs.close(r)   or for a writer   closure err = fs.close(w)
+/// usage: closure fs.close(r)   or for a writer   closure _ = fs.close(w)
 func close(r Reader) void:
     box = r._box
     file = _handle(box)

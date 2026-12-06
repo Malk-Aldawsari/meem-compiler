@@ -37,10 +37,10 @@ if err != nil:
     return err
 func total(path str) (i64, error?):
     total = 0
-    value, err = fs.next_lines(path)
+    value, err = fs.read_lines(path)
     if err != nil:
         return err
-    for line invalue:
+    for line in value:
         value, err = parse(line, i64)
         if err != nil:
             value = 0

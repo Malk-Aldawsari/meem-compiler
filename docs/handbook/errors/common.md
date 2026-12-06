@@ -342,7 +342,7 @@ print(x, " ", k)
 
 ## تحويل نص إلى عدد بلا معالجة الفشل
 
-`parse(str, i64)` من النوع `!i64`: النص قد لا يكون عدداً، فيُعالَج في موضعه.
+`parse(str, i64)` ترجع قيمة وخطأً: النص قد لا يكون عدداً، فيُفحص الخطأ في موضعه.
 
 **يسببه:**
 
@@ -368,7 +368,7 @@ print(parse("ثلاثة", i64) + 1)
 value, err = parse("ثلاثة", i64)
 if err != nil:
     value = 0
-print((value) + 1)
+print(value + 1)
 n, e = parse("٣", i64)
 if e != nil:
     print("ليس عدداً: ", e)
@@ -407,7 +407,7 @@ fs.write_file("ناتج.txt", "سطر\n")
 
 ```ميم
 import fs
-_, e = fs.write_file("ناتج.txt", "سطر\n")
+e = fs.write_file("ناتج.txt", "سطر\n")
 if e != nil:
     print("تعذّرت الكتابة: ", e)
 err = fs.append_file("ناتج.txt", "سطر ثانٍ\n")
@@ -416,10 +416,13 @@ if err != nil:
 value, err = fs.read_file("ناتج.txt")
 if err != nil:
     panic("unhandled error: " + error_name(err))
-printvalue
+print(value)
 ```
 
 ```الناتج
+سطر
+سطر ثانٍ
+
 ```
 
 

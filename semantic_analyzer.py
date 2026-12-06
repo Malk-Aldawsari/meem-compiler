@@ -4457,12 +4457,6 @@ class SemanticAnalyzer:
         إسنادها لا يُعدّ إسناداً في هذا الموضع (لا يحدث إلا عند الخروج).
         """
         stmt = node.stmt
-        if node.on_error and self.current_func is not None and not is_fallible(self.current_func["ret_type"]) \
-                and self.current_func["ret_type"] != UNKNOWN:
-            self.raise_error(
-                f"'err_closure' in the function '{self.current_func['name']}', which does not return an error", node,
-                length=len("err_closure"),
-                hint="this function never leaves with an error; use closure, or make its return type !type.")
         if isinstance(stmt, AssignNode) and self.current_scope.lookup(stmt.var_name) is None:
             self.raise_error(
                 f"the variable '{stmt.var_name}' is not defined: an assignment in 'closure' does not define a new variable", stmt,
@@ -4645,8 +4639,9 @@ class SemanticAnalyzer:
                 hint=shape)
         if inner == "void":
             self.raise_error(
-                f"the function '{func['name']}' returns '!void': either 'return' alone or 'return error.name'", node.value_expr,
-                hint="drop the value after 'return', or change the return type (!i64, say).")
+                f"the function '{func['name']}' returns 'error?' alone: 'return nil' on success, "
+                f"or 'return error.name'", node.value_expr,
+                hint="drop the value after 'return', or change the return type ((i64, error?), say).")
         if UNKNOWN not in (inner, vt):
             if isinstance(inner, tuple) and not is_pointer(inner) and not is_optional(inner):
                 if not spec_matches(inner, vt):

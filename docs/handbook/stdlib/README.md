@@ -59,6 +59,7 @@ print(value)
 ```
 
 ```الناتج
+2
 ```
 
 **كومة وطابور ومجموعة، وتحريرها** (منذ 0.17.0، في `collections`). الثلاثة هياكل معمَّمة تحمل قائمة أو قاموساً،
@@ -70,8 +71,8 @@ print(value)
 ```ميم
 import collections
 k = collections.stack_of([1, 2, 3])
-value, err = collections.top(k)
-if err != nil:
+value = collections.top(k)
+if value == nil:
     value = -1
 print(value, " ", collections.stack_len(k))
 collections.free_stack(k)
@@ -82,4 +83,6 @@ collections.free_set(c)
 ```
 
 ```الناتج
+3 3
+2 true
 ```

@@ -3,7 +3,7 @@
 **مولَّد** من مصادر المجمّع والمكتبة القياسية بـ`scripts/gen_handbook.py` (كل نداء يبلّغ رسالة ثابتة النص؛ `…`
 موضع جزء متغير). لا يُحرَّر باليد.
 
-- **defined** const (mndh 0.8.0): ytbah almjma in tag alrsala (`[error semantic E0123]`) wfy `--check --json`
+- **المعرّف** ثابت (منذ 0.8.0): يطبعه المجمّع في وسم الرسالة (`[semantic error E0123]`) وفي `--check --json`
   (الحقل `id`)، وسجلّه الواحد `message_ids.py`. لا يتغير بتحسين نص الرسالة، ولا يُعاد استعمال معرّف رسالة حُذفت.
   رسالة يكتبها البرنامج نفسه (`panic` في شيفرتك) بلا معرّف.
 - **رمز الخروج:** 2 لأخطاء الترجمة (لا يُنفَّذ شيء)، 3 لأخطاء التشغيل، 1 لسطر الأوامر، 0 للتحذير (يصير 2 مع
@@ -396,9 +396,9 @@ print(half(4))
 ### قيمة لا تُطبع
 
 ```ميم
-func sjl() void:
+func log_line() void:
     x = 1
-print("الناتج: ", sjl())
+print("الناتج: ", log_line())
 ```
 
 ```خطأ
@@ -406,9 +406,9 @@ print("الناتج: ", sjl())
 --- stdout ---
 --- stderr ---
 
-[semantic error E0173] line 3:19 - argument number 2 to 'print' cannot be printed: the function 'sjl' is of type 'void' and returns no value
-   3 | print("الناتج: ", sjl())
-     |                   ^~~
+[semantic error E0173] line 3:19 - argument number 2 to 'print' cannot be printed: the function 'log_line' is of type 'void' and returns no value
+   3 | print("الناتج: ", log_line())
+     |                   ^~~~~~~~
   hint: call it on a line of its own before this line, or change its return type if you want to print its result.
 ```
 
@@ -648,7 +648,7 @@ print(copy(5))
 
 ```ميم
 import math
-print(math.jdhrr(4.0))
+print(math.square_root(4.0))
 ```
 
 ```خطأ
@@ -656,9 +656,9 @@ print(math.jdhrr(4.0))
 --- stdout ---
 --- stderr ---
 
-[semantic error E0168] example.me:2:12 - the module 'math' does not hold 'jdhrr'
-   2 | print(math.jdhrr(4.0))
-     |            ^~~~~
+[semantic error E0168] example.me:2:12 - the module 'math' does not hold 'square_root'
+   2 | print(math.square_root(4.0))
+     |            ^~~~~~~~~~~
   hint: what it holds: sqrt, pow, abs, abs_int, floor, ceil, round, trunc, round_to, min, max, min_int, max_int, sin, cos, tan, asin, acos, atan, atan2, to_radians, to_degrees, log, log10, log2, exp, gcd, lcm, is_nan, is_inf, format_float, format_int, pi, e
 ```
 
@@ -1015,14 +1015,14 @@ x = print("ا")
 | `E0528` | one signature per line, with no ':' and no body | 2 | `parser.py (_parse_statement)` | — |
 | `E0529` | the trait '…' has no signatures | 2 | `parser.py (_parse_statement)` | — |
 | `E0530` | the cstruct '…' does not implement traits | 2 | `parser.py (_parse_statement)` | — |
-| `—` | 'iferr' was removed in 0.19.0 | 2 | `parser.py (parse_catch)` | — |
-| `—` | the '!T' return type was removed in 0.19.0 | 2 | `parser.py (_parse_type_base)` | — |
-| `—` | 'err_closure' was removed in 0.19.0 | 2 | `parser.py (_parse_statement)` | — |
-| `—` | 'try' was removed in 0.19.0 | 2 | `parser.py (parse_unary)` | — |
-| `—` | every field of a tuple has a name | 2 | `parser.py (parse_return_type)` | — |
-| `—` | 'error?' comes last in the return type | 2 | `parser.py (parse_return_type)` | — |
-| `—` | the field '…' is repeated in the return type | 2 | `parser.py (parse_return_type)` | — |
-| `—` | with two values or more every one of them has a name | 2 | `parser.py (parse_return_type)` | — |
+| `E0543` | 'try' was removed in 0.19.0 | 2 | `parser.py (parse_unary)` | — |
+| `E0544` | 'iferr' was removed in 0.19.0 | 2 | `parser.py (parse_catch)` | — |
+| `E0545` | 'err_closure' was removed in 0.19.0 | 2 | `parser.py (_parse_statement)` | — |
+| `E0546` | the '!T' return type was removed in 0.19.0 | 2 | `parser.py (_parse_type_base)` | `tests/programs/errors/errors_misuse_use.me` |
+| `E0547` | 'error?' comes last in the return type | 2 | `parser.py (parse_return_type)` | — |
+| `E0548` | the field '…' is repeated in the return type | 2 | `parser.py (parse_return_type)` | — |
+| `E0549` | every field of a tuple has a name | 2 | `parser.py (parse_return_type)` | — |
+| `E0550` | with two values or more every one of them has a name | 2 | `parser.py (parse_return_type)` | — |
 
 ## semantic
 
@@ -1042,7 +1042,6 @@ x = print("ا")
 | `E0048` | 'enum' is only at the top level of the file | 2 | `semantic_analyzer.py (visit_EnumDefNode)` | — |
 | `E0049` | 'stop' cannot be used outside a loop | 2 | `semantic_analyzer.py (visit_BreakNode)` | `tests/programs/errors/semantic_multi.me` |
 | `E0050` | 'new' with no allocator allocates from the default one | 2 | `semantic_analyzer.py (analyze_new)` | — |
-| `E0053` | 'err_closure' in the function '…', which does not return an error | 2 | `semantic_analyzer.py (visit_DeferNode)` | — |
 | `E0054` | 'sort' on a list whose items are '…' is not supported | 2 | `collection_builtins.py (check)` | `tests/programs/errors/functions_main_errors.me` |
 | `E0055` | 'slice' takes a pointer to a block but '…' was found | 2 | `lowlevel.py (check)` | `tests/programs/errors/layer_low_errors.me` |
 | `E0056` | 'raw_slice' takes a raw_pointer but '…' was found | 2 | `lowlevel.py (check)` | — |
@@ -1100,7 +1099,7 @@ x = print("ا")
 | `E0111` | the error '…' is not defined | 2 | `semantic_analyzer.py (visit_ErrorValueNode)` | — |
 | `E0112` | the error '…' is repeated in 'errors:' | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | — |
 | `E0113` | the error '…' is from the standard set: it is not defined again | 2 | `semantic_analyzer.py (visit_ErrorSetNode)` | — |
-| `E0114` | the function '…' returns '!void': either 'return' alone or 'return error.name' | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `E0114` | the function '…' returns 'error?' alone: 'return nil' on success, or 'return error.name' | 2 | `semantic_analyzer.py (fallible_return)` | — |
 | `E0117` | the function '…' returns '…' in one place and '…' in another | 2 | `semantic_analyzer.py (check_container_return)` | `tests/programs/errors/semantic_batch_a.me` |
 | `E0118` | the function '…' is not defined | 2 | `semantic_analyzer.py (visit_FuncCallNode)` | — |
 | `E0119` | the function '…' cannot be taken as a value: its parameter or return types are not fully specified | 2 | `semantic_analyzer.py (function_value)` | `tests/programs/errors/function_global_value.me` |
@@ -1248,7 +1247,9 @@ x = print("ا")
 | `E0394` | verification of the generated LLVM code failed: … | 2 | `codegen.py (finish_module)` | — |
 | `E0395` | cannot compare '…' with '…' | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_pointers.me` |
 | `E0396` | cannot compare '…' with '…': two different kinds of pointer | 2 | `semantic_analyzer.py (visit_BinaryOpNode)` | `tests/programs/errors/semantic_pointers.me` |
+| `E0397` | the result of … may be an error and is dropped | 2 | `semantic_analyzer.py (fallible_misuse)` | — |
 | `E0398` | … with no item type | 2 | `semantic_analyzer.py (empty_literal_type)` | `tests/programs/errors/forms_removed.me` |
+| `E0399` | … returns …: take them both | 2 | `semantic_analyzer.py (fallible_misuse)` | — |
 | `E0406` | the default value of the field '…' is of type '…' but the field is of type '…' | 2 | `semantic_analyzer.py (struct_field_type)` | `tests/programs/errors/semantic_structs_nominal.me` |
 | `E0408` | cannot assign a value of type '…' to the variable '…' of type '…' | 2 | `semantic_analyzer.py (visit_AssignNode)` | `tests/programs/errors/semantic_structs_nominal.me` |
 | `E0409` | the value's type '…' does not match the type of the field '…', which is '…' | 2 | `semantic_analyzer.py (visit_SetFieldNode)` | `tests/programs/errors/semantic_did_you_mean.me` |
@@ -1336,16 +1337,14 @@ x = print("ا")
 | `E0540` | the error in '…' is never checked | 2 | `semantic_analyzer.py (error_pendings_check)` | — |
 | `E0541` | the error in '…' is written over before it was checked | 2 | `semantic_analyzer.py (error_pending)` | — |
 | `E0542` | the call gives … value(s) and an error, and … name(s) were written before the error | 2 | `semantic_analyzer.py (destructure_fallible)` | — |
-| `—` | the result of … may be an error and is dropped | 2 | `semantic_analyzer.py (fallible_misuse)` | — |
-| `—` | … returns …: take them both | 2 | `semantic_analyzer.py (fallible_misuse)` | — |
-| `—` | the function '…' may fail, so 'return' names the error too | 2 | `semantic_analyzer.py (fallible_return)` | — |
-| `—` | '_ =' is for dropping the error of a call that may fail, and this value cannot fail | 2 | `semantic_analyzer.py (visit_DestructureNode)` | — |
-| `—` | 'return' in the top level takes an error, and '…' was found | 2 | `semantic_analyzer.py (visit_ReturnNode)` | — |
-| `—` | the last value of 'return' in a function that may fail is the error, but the type '…' was found | 2 | `semantic_analyzer.py (fallible_return)` | — |
-| `—` | the function '…' returns a value and an error: the value is missing | 2 | `semantic_analyzer.py (fallible_return)` | — |
-| `—` | the function '…' returns a value and an error | 2 | `semantic_analyzer.py (fallible_return)` | — |
-| `—` | the function '…' returns 'error?' alone, so there is no value before the error | 2 | `semantic_analyzer.py (fallible_return)` | — |
-| `—` | the returned value's type '…' does not match '…' in the return type of the function '…' | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `E0551` | the last value of 'return' in a function that may fail is the error, but the type '…' was found | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `E0552` | the function '…' returns a value and an error: the value is missing | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `E0553` | the returned value's type '…' does not match '…' in the return type of the function '…' | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `E0554` | '_ =' is for dropping the error of a call that may fail, and this value cannot fail | 2 | `semantic_analyzer.py (visit_DestructureNode)` | — |
+| `E0555` | 'return' in the top level takes an error, and '…' was found | 2 | `semantic_analyzer.py (visit_ReturnNode)` | `tests/programs/errors/semantic_functions_and_structs.me` |
+| `E0556` | the function '…' returns 'error?' alone, so there is no value before the error | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `E0557` | the function '…' returns a value and an error | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `E0558` | the function '…' may fail, so 'return' names the error too | 2 | `semantic_analyzer.py (fallible_return)` | — |
 
 ## warning
 
@@ -1510,4 +1509,4 @@ x = print("ا")
 | `E0494` | fs: the file was used after it was closed | 3 | `stdlib/fs.me` | `tests/programs/errors/file_after_closing_it.me` |
 | `E0534` | a key of type '…' is not in the map | 3 | `codegen.py (emit_missing_key_error)` | — |
 
-الرسائل: 533، ولها مثال من البرامج المرجعية: 268.
+الرسائل: 532، ولها مثال من البرامج المرجعية: 270.

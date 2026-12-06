@@ -24,7 +24,7 @@
      |     ^~~~~
   hint: the fields: x, y
 
-[semantic error] line 14:1 - 'return' in the top level takes an error, and 'i64' was found
+[semantic error E0555] line 14:1 - 'return' in the top level takes an error, and 'i64' was found
   14 | return 5
      | ^~~~~~
   hint: in the top level  return err  ends the program with an unhandled error; to end it with a number use  os.exit(n)

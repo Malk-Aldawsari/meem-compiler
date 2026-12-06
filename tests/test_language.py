@@ -53,9 +53,14 @@ def words_compared_in(module_file):
     return found
 
 
+# كلمات أُزيلت من اللغة ويعرفها المحلل اللغوي ليقول «أُزيلت في كذا» ويرشد إلى البديل (0.19.0):
+# ليست محجوزة، وتصلح أسماءً عادية، فلا تُنتظر في جداول language.py
+REMOVED_WORDS = {"try", "iferr", "err_closure"}
+
+
 class LanguageTableTests(unittest.TestCase):
     def test_keyword_tables_match_lexer_and_parser(self):
-        recognised = words_compared_in("parser.py") | words_compared_in("lexer.py")
+        recognised = (words_compared_in("parser.py") | words_compared_in("lexer.py")) - REMOVED_WORDS
 
         table = set()
         for kw in language.KEYWORDS:

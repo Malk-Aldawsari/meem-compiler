@@ -65,13 +65,15 @@ func first_even(q list[i64]) i64?:
 x = first_even([1, 6, 3])
 if x != nil:
     print(x * 10)
-value, err = first_even([1])
-if err != nil:
-    value = -1
-print(first_even([1]), " ", value, " ", find("ميم", "ي"))
+none_here = first_even([1])
+if none_here == nil:
+    none_here = -1
+print(first_even([1]), " ", none_here, " ", find("ميم", "ي"))
 ```
 
 ```الناتج
+60
+nil -1 1
 ```
 
 **الهيكل الاختياري** (منذ 0.14.0): دالة ترجع هيكلاً أو لاشيء، والفحص كبقية `n?`.

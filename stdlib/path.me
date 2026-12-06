@@ -34,8 +34,8 @@ func join(first str, second str, a allocator) str:
 
 /// The last part of the path, after the last "/": the whole path when it holds no separator, and nil
 /// when it ends in one (since 0.12.0; it used to be the empty string).
-/// example: file_name("data/2026/log.txt")   (and  if err != nil:  then use "")  ←  log.txt
-/// example: file_name("log.txt")   (and  if err != nil:  then use "")  ←  log.txt
+/// example: file_name("data/2026/log.txt")  ←  log.txt
+/// example: file_name("log.txt")  ←  log.txt
 /// example: file_name("data/") == nil  ←  true
 func file_name(p str) str?:
     after = _last_separator(p) + 1
@@ -45,8 +45,8 @@ func file_name(p str) str?:
 
 /// The directory: what comes before the last "/", nil when the path holds no separator (since
 /// 0.12.0; it used to be the empty string), and "/" for a path at the root.
-/// example: dir_name("data/2026/log.txt")   (and  if err != nil:  then use "")  ←  data/2026
-/// example: dir_name("/log.txt")   (and  if err != nil:  then use "")  ←  /
+/// example: dir_name("data/2026/log.txt")  ←  data/2026
+/// example: dir_name("/log.txt")  ←  /
 /// example: dir_name("log.txt") == nil  ←  true
 func dir_name(p str) str?:
     at = _last_separator(p)
@@ -59,8 +59,8 @@ func dir_name(p str) str?:
 /// The file name's extension with its dot: from the last "." in the last part; nil when that part
 /// holds no dot, or the dot is its first character (a hidden file such as .bashrc), or the path ends
 /// in a separator (since 0.12.0; it used to be the empty string).
-/// example: extension("images/trip.png")   (and  if err != nil:  then use "")  ←  .png
-/// example: extension("backup.tar.gz")   (and  if err != nil:  then use "")  ←  .gz
+/// example: extension("images/trip.png")  ←  .png
+/// example: extension("backup.tar.gz")  ←  .gz
 /// example: extension(".bashrc") == nil  ←  true
 func extension(p str) str?:
     name = file_name(p)

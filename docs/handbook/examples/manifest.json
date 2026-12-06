@@ -271,7 +271,7 @@
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[semantic error E0173] line 3:19 - argument number 2 to 'print' cannot be printed: the function 'sjl' is of type 'void' and returns no value\n   3 | print(\"الناتج: \", sjl())\n     |                   ^~~\n  hint: call it on a line of its own before this line, or change its return type if you want to print its result.\n",
+   "stderr": "\n[semantic error E0173] line 3:19 - argument number 2 to 'print' cannot be printed: the function 'log_line' is of type 'void' and returns no value\n   3 | print(\"الناتج: \", log_line())\n     |                   ^~~~~~~~\n  hint: call it on a line of its own before this line, or change its return type if you want to print its result.\n",
    "exit": 2,
    "version": "0.19.0"
   },
@@ -439,7 +439,7 @@
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[semantic error E0168] example.me:2:12 - the module 'math' does not hold 'jdhrr'\n   2 | print(math.jdhrr(4.0))\n     |            ^~~~~\n  hint: what it holds: sqrt, pow, abs, abs_int, floor, ceil, round, trunc, round_to, min, max, min_int, max_int, sin, cos, tan, asin, acos, atan, atan2, to_radians, to_degrees, log, log10, log2, exp, gcd, lcm, is_nan, is_inf, format_float, format_int, pi, e\n",
+   "stderr": "\n[semantic error E0168] example.me:2:12 - the module 'math' does not hold 'square_root'\n   2 | print(math.square_root(4.0))\n     |            ^~~~~~~~~~~\n  hint: what it holds: sqrt, pow, abs, abs_int, floor, ceil, round, trunc, round_to, min, max, min_int, max_int, sin, cos, tan, asin, acos, atan, atan2, to_radians, to_degrees, log, log10, log2, exp, gcd, lcm, is_nan, is_inf, format_float, format_int, pi, e\n",
    "exit": 2,
    "version": "0.19.0"
   },
@@ -898,9 +898,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[semantic error E0542] example.me:2:1 - the call gives 0 value(s) and an error, and 1 name(s) were written before the error\n   2 | _, e = fs.write_file(\"ناتج.txt\", \"سطر\\n\")\n     | ^\n  hint: write:  err = f()   (and _ for what you do not want)\n\n[semantic error E0138] example.me:3:4 - the variable 'e' is not defined in this scope\n   3 | if e != nil:\n     |    ^\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\n[semantic error E0138] example.me:4:31 - the variable 'e' is not defined in this scope\n   4 |     print(\"تعذّرت الكتابة: \", e)\n     |                               ^\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\n[semantic error E0274] example.me:11:1 - this expression does no work as a statement of its own\n  11 | printvalue\n     | ^\n  hint: use print(...) to show the value, or assign it to a variable.\n\n[semantic error E0138] example.me:11:1 - the variable 'printvalue' is not defined in this scope\n  11 | printvalue\n     | ^~~~~~~~~~\n  hint: did you mean 'value'?\n\ncould not finish: 5 errors found.\n",
-   "exit": 2,
+   "stdout": "سطر\nسطر ثانٍ\n\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -1049,9 +1049,9 @@
     "for"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[semantic error E0489] line 9:14 - destructuring is for a tuple, and the value is of type 'i64?'\n   9 | value, err = first_even([1])\n     |              ^\n  hint: q, r = f() where f returns a tuple:  func f() (quotient i64, rest i64):\n\n[semantic error E0138] line 10:4 - the variable 'err' is not defined in this scope\n  10 | if err != nil:\n     |    ^~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\ncould not finish: 2 errors found.\n",
-   "exit": 2,
+   "stdout": "60\nnil -1 1\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -1246,9 +1246,9 @@
     "map"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[semantic error E0138] line 8:5 - the variable 'maaljat' is not defined in this scope\n   8 | f = maaljat[\"ضاعف\"]\n     |     ^~~~~~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\n[semantic error E0138] line 10:4 - the variable 'err' is not defined in this scope\n  10 | if err != nil:\n     |    ^~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\n[semantic error E0138] line 13:4 - the variable 'err' is not defined in this scope\n  13 | if err != nil:\n     |    ^~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\n[semantic error E0138] line 16:6 - the variable 'maaljat' is not defined in this scope\n  16 | free(maaljat)\n     |      ^~~~~~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\ncould not finish: 4 errors found.\n",
-   "exit": 2,
+   "stdout": "10 -1\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -1794,9 +1794,9 @@
    "topic": "learn",
    "tags": [],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[semantic error E0489] line 1:13 - destructuring is for a tuple, and the value is of type 'str?'\n   1 | name, err = read_line(\"ما اسمك؟ \")\n     |             ^\n  hint: q, r = f() where f returns a tuple:  func f() (quotient i64, rest i64):\n\n[semantic error E0138] line 2:4 - the variable 'err' is not defined in this scope\n   2 | if err != nil:\n     |    ^~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\ncould not finish: 2 errors found.\n",
-   "exit": 2,
+   "stdout": "ما اسمك؟ أهلاً \n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -1908,9 +1908,9 @@
     "for"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[syntax error E0035] line 8:13 - expected 'in' but found 'invalue'\n   8 | for purpose invalue:\n     |             ^~~~~~~\n  hint: the form is:  for item in items:\n",
-   "exit": 2,
+   "stdout": "- خبز\n- حليب\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -1977,9 +1977,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[semantic error E0489] example.me:6:26 - destructuring is for a tuple, and the value is of type 'i64?'\n   6 | value, err = collections.pop(m)\n     |                          ^\n  hint: q, r = f() where f returns a tuple:  func f() (quotient i64, rest i64):\n\n[semantic error E0138] example.me:7:4 - the variable 'err' is not defined in this scope\n   7 | if err != nil:\n     |    ^~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\ncould not finish: 2 errors found.\n",
-   "exit": 2,
+   "stdout": "3 9\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -2034,7 +2034,7 @@
    ],
    "flags": [],
    "stdout": "",
-   "stderr": "\n[syntax error E0035] line 10:14 - expected 'in' but found 'invalue'\n  10 |     for line invalue:\n     |              ^~~~~~~\n  hint: the form is:  for item in items:\n",
+   "stderr": "\n[semantic error E0476] example.me:6:5 - the variable 'total' named after the function 'total'\n   6 |     total = 0\n     |     ^~~~~\n  hint: the variable shadows the function 'total'; give it a name that says what is in it (like total_value).\n\n[semantic error E0408] example.me:11:9 - cannot assign a value of type 'i64' to the variable 'value' of type 'list[str]'\n  11 |         value, err = parse(line, i64)\n     |         ^\n\n[semantic error E0408] example.me:13:13 - cannot assign a value of type 'i64' to the variable 'value' of type 'list[str]'\n  13 |             value = 0\n     |             ^\n\n[semantic error E0130] example.me:14:15 - the operation '+=' is not supported for the types 'i64' and 'list[str]'\n  14 |         total += value\n     |               ^~\n\ncould not finish: 4 errors found.\n",
    "exit": 2,
    "version": "0.19.0"
   },
@@ -2050,9 +2050,9 @@
     "while"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[semantic error E0168] example.me:21:24 - the module 'fs' does not hold 'next_line'\n  21 |         line, err = fs.next_line(q)\n     |                        ^~~~~~~~~\n  hint: did you mean 'read_line'?\n",
-   "exit": 2,
+   "stdout": "2\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {
@@ -2064,9 +2064,9 @@
     "import"
    ],
    "flags": [],
-   "stdout": "",
-   "stderr": "\n[semantic error E0489] example.me:3:26 - destructuring is for a tuple, and the value is of type 'i64?'\n   3 | value, err = collections.top(k)\n     |                          ^\n  hint: q, r = f() where f returns a tuple:  func f() (quotient i64, rest i64):\n\n[semantic error E0138] example.me:4:4 - the variable 'err' is not defined in this scope\n   4 | if err != nil:\n     |    ^~~\n  hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.\n\ncould not finish: 2 errors found.\n",
-   "exit": 2,
+   "stdout": "3 3\n2 true\n",
+   "stderr": "",
+   "exit": 0,
    "version": "0.19.0"
   },
   {

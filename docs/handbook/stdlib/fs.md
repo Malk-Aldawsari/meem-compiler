@@ -258,7 +258,7 @@ usage: r, err = fs.open_read("data.csv")  then  closure fs.close(r)
 
 Opens the file for writing: it creates it, or empties it when it exists. It fails with: NotFound
 (a missing directory), PermissionDenied, NotAFile, SystemFailure.
-usage: w, err = fs.open_write("out.txt")  then  closure err = fs.close(w)
+usage: w, err = fs.open_write("out.txt")  then  closure _ = fs.close(w)
 
 ## `open_append`
 
@@ -266,7 +266,7 @@ usage: w, err = fs.open_write("out.txt")  then  closure err = fs.close(w)
 
 Opens the file to append to its end, and creates it when it does not exist. Its errors are those
 of open_write.
-usage: log, err = fs.open_append("server.log")  then  closure err = fs.close(log)
+usage: log, err = fs.open_append("server.log")  then  closure _ = fs.close(log)
 
 ## `stdin`
 
@@ -274,7 +274,7 @@ usage: log, err = fs.open_append("server.log")  then  closure err = fs.close(log
 
 The standard input as a reader. close does not close it, and the output shares print's own
 buffer so their order never mixes.
-usage: line, err = fs.read_line(fs.stdin())
+usage: line, err = fs.next_line(fs.stdin())
 
 ## `stdout`
 
@@ -290,14 +290,14 @@ usage: err = fs.write_line(fs.stdout(), "done")
 The standard error stream as a writer.
 usage: err = fs.write_line(fs.stderr(), "warning: ", detail)
 
-## `read_line`
+## `next_line`
 
-**التوقيع:** `read_line(r Reader, a allocator)` ← `(str?, error?)`
+**التوقيع:** `next_line(r Reader, a allocator)` ← `(str?, error?)`
 
 The next line without its \n or \r\n, or nil at the end of the file; and a last line with no line
 ending is an ordinary line. It fails with: NotText (bytes that are not UTF-8, or a zero byte),
 TooLarge (longer than 1 GB), SystemFailure. The text comes from the allocator `a`, or the default.
-usage:  line, err = fs.read_line(r)  then  if line == nil: stop
+usage:  line, err = fs.next_line(r)  then  if line == nil: stop
 
 المخصص الأخير اختياري: إن تُرك فالافتراضي.
 
@@ -309,7 +309,7 @@ Closes the file. For a reader it does not fail; for a writer it flushes what is 
 buffer first, so it may fail (error?): write  closure _ = fs.close(w)  or check it before the end.
 Closing twice, and using it after closing under any name, is a runtime error. The standard input,
 output and error are not closed (a writer is flushed).
-usage: closure fs.close(r)   or for a writer   closure err = fs.close(w)
+usage: closure fs.close(r)   or for a writer   closure _ = fs.close(w)
 
 ## `write`
 

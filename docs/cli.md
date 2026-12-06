@@ -51,6 +51,11 @@ meem --help                المساعدة كاملة
 
 خيارات التشغيل: `--strict`، `--debug-mem`، `--release`، `--fast`، `--no-ffi`، `--emit-ir`، `--full-buffered`، `--debug`.
 
+**الترحيل من 0.18 (معالجة الأخطاء):** `scripts/err2go.py` تحوّل برنامجاً أو مجلداً كاملاً إلى صيغة 0.19
+(`(T, error?)` والتفكيك والفحص)، وتعمل على `.me` وعلى مقاطع `ميم` في صفحات `.md`، و`--check` للتقرير
+وحده، و`--in-place` للتحويل في مكانه. التفاصيل في
+[handbook/migration/0.18-to-0.19.md](handbook/migration/0.18-to-0.19.md).
+
 **الترحيل من 0.17 (الصيغة العربية):** `scripts/ar2en.py` تحوّل برنامجاً أو مجلداً كاملاً إلى الصيغة الإنجليزية
 (`--check` للتقرير وحده، و`--in-place` للتحويل في مكانه). التفاصيل في
 [handbook/migration/0.17-to-0.18.md](handbook/migration/0.17-to-0.18.md).

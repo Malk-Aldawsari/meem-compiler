@@ -66,7 +66,7 @@ func pop[T](s pointer[Stack[T]]) T?:
     return value
 
 /// The top of the stack without taking it, or nil.
-/// example: value, err = top(stack_of([1, 2, 3]))  ←  3, nil
+/// example: top(stack_of([1, 2, 3]))  ←  3
 func top[T](s Stack[T]) T?:
     if len(s.items) == 0:
         return nil

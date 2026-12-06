@@ -42,6 +42,9 @@ FEATURES = ("check", "json", "stdin", "list-keywords", "strict", "fix", "debug-m
             "c-struct", "c-string", "function-pointer",
             # 0.7.0 (المرحلة الأخيرة): معالجة الأخطاء (docs/errors-design.md)
             "error-handling", "enums", "no-system",
+            # 0.19.0: الخطأ قيمة إرجاع تُفحص (docs/design-errors-go.md): علَمٌ تميّز به الأداة
+            # صيغة 0.19 من صيغة 0.18 (!T وtry وiferr) وإن بقي «error-handling» في القائمة
+            "errors-as-values",
             # 0.8.0: استدعاء تعبير من نوع داله(...)، والتعداد في لكل وفي مفاتيح القاموس وفي الوحدات
             "call-expression", "enum-iteration",
             # 0.8.0: معرّفات الرسائل الثابتة (id)، وصيغ \r و\xHH و\uHHHH

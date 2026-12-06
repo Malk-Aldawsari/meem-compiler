@@ -173,7 +173,7 @@ value, err = fs.list_dir("دفتر")
 if err != nil:
     panic("unhandled error: " + error_name(err))
 print(value)
-value2, err = fs.next_lines("دفتر/ب.txt")
+value2, err = fs.read_lines("دفتر/ب.txt")
 if err != nil:
     panic("unhandled error: " + error_name(err))
 for line in value2:
@@ -191,6 +191,10 @@ print(value3)
 ```
 
 ```الناتج
+[ا.txt, ب.txt]
+- واحد
+- اثنان
+[]
 ```
 
 معالجة الفشل في موضعه:

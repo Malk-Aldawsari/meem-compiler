@@ -78,7 +78,7 @@ func double_positive(x i64) (i64, error?):
         return error.negative with x
     return x * 2, nil
 handlers map[str, func(i64) (i64, error?)] = {"ضاعف": double_positive}
-f = maaljat["ضاعف"]
+f = handlers["ضاعف"]
 value, err = f(5)
 if err != nil:
     value = -1
@@ -86,10 +86,11 @@ value2, err = f(-3)
 if err != nil:
     value2 = -1
 print(value, " ", value2)
-free(maaljat)
+free(handlers)
 ```
 
 ```الناتج
+10 -1
 ```
 
 

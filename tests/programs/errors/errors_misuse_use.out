@@ -1,6 +1,6 @@
 --- stderr ---
 
-[syntax error] line 30:3 - the '!T' return type was removed in 0.19.0
+[syntax error E0546] line 30:3 - the '!T' return type was removed in 0.19.0
   30 | m !i64 = 3
      |   ^
   hint: write the values and a trailing error:  (i64, error?)   or  error?  for a function with no value   (scripts/err2go.py converts a 0.18 program)
