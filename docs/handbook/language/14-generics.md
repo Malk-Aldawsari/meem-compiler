@@ -62,10 +62,10 @@ print(swap("نص", 3.14))
 ```ميم
 struct pair[a, b]:
     first a
-    Second b
+    second b
 
 zz = pair("عمر", 31)
-print(zz.first, " ", zz.Second)
+print(zz.first, " ", zz.second)
 ```
 
 ```الناتج

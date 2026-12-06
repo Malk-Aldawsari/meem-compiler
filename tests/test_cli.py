@@ -104,7 +104,8 @@ class CliTests(unittest.TestCase):
 
     def test_no_system_rejects_files_and_system_modules_even_from_imports(self):
         """--no-system: استيراد ملفات أو نظام من الملف الرئيسي أو من ملف يستورده خطأ ترجمة برمز 2، فحصاً وتشغيلاً."""
-        self.write("project/sub/access.me", 'import fs\nfunc aqra_secret() str:\n    return fs.read_file("/etc/passwd") iferr ""\n')
+        self.write("project/sub/access.me", 'import fs\nfunc read_secret() str:\n'
+                   '    text, _ = fs.read_file("/etc/passwd")\n    return text\n')
         main = self.write("project/playground.me", 'import math\nimport "sub/access"\nimport os\nprint(math.sqrt(4.0))\n')
         code, out, err = self.meem("--check", "--json", main, "--no-system")
         report = json.loads(out)

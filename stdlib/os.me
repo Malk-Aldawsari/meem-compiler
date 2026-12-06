@@ -13,7 +13,7 @@ private extern "c" func exit_c(code i32) void as "exit"
 
 // struct tm in C (Linux x86-64, glibc and musl)
 private cstruct tm_c:
-    Second i32
+    second i32
     minute i32
     hour i32
     day i32
@@ -35,14 +35,14 @@ private extern "c" func time_c(out pointer[i64]) i64 as "time"
 private extern "c" func localtime_c(seconds pointer[i64], out pointer[tm_c]) pointer[tm_c] as "localtime_r"
 
 /// The local date and time in parts: the year (2026), the month (1 to 12), the day (1 to 31), the
-/// hour (0 to 23), the minute (0 to 59), and the Second (0 to 60, sixty for a leap Second).
+/// hour (0 to 23), the minute (0 to 59), and the second (0 to 60, sixty for a leap second).
 struct DateTime:
     year i64
     month i64
     day i64
     hour i64
     minute i64
-    Second i64
+    second i64
 
 /// The command-line arguments given to the program, without the program's name. An empty list when
 /// nothing was given.
@@ -96,20 +96,20 @@ func now() DateTime:
         if ok == nil:
             panic("os.now: could not turn the time into the local date")
         p = parts[0]
-        result = DateTime(p.year + 1900, p.month + 1, p.day, p.hour, p.minute, p.Second)
+        result = DateTime(p.year + 1900, p.month + 1, p.day, p.hour, p.minute, p.second)
         free(seconds, system)
         free(parts, system)
     return result
 
 /// The date as text in local ISO 8601 with no time zone: year-month-day then T and
-/// hour:minute:Second, two digits for every part after the year (since 0.8.0). The text comes from
+/// hour:minute:second, two digits for every part after the year (since 0.8.0). The text comes from
 /// the allocator `a` if passed, otherwise from the default.
 /// example: format_date(DateTime(2026, 3, 7, 9, 5, 0))  ←  2026-03-07T09:05:00
 func format_date(d DateTime, a allocator) str:
     year = str(d.year, system)
     day = concat(year, "-", _two_digits(d.month), "-", _two_digits(d.day), system)
     result = concat(day, "T", _two_digits(d.hour), ":", _two_digits(d.minute), ":",
-                    _two_digits(d.Second), a)
+                    _two_digits(d.second), a)
     free(day, system)
     free(year, system)
     return result

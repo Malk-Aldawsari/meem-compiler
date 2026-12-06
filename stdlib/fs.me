@@ -233,7 +233,7 @@ func open_append(path str) (Writer, error?):
 
 /// The standard input as a reader. close does not close it, and the output shares print's own
 /// buffer so their order never mixes.
-/// usage: line, err = fs.read_line(fs.stdin())
+/// usage: line, err = fs.next_line(fs.stdin())
 func stdin() Reader:
     return Reader(_new_box(_fs_stream(0), 1))
 
@@ -250,8 +250,8 @@ func stderr() Writer:
 /// The next line without its \n or \r\n, or nil at the end of the file; and a last line with no line
 /// ending is an ordinary line. It fails with: NotText (bytes that are not UTF-8, or a zero byte),
 /// TooLarge (longer than 1 GB), SystemFailure. The text comes from the allocator `a`, or the default.
-/// usage:  line, err = fs.read_line(r)  then  if line == nil: stop
-func read_line(r Reader, a allocator) (str?, error?):
+/// usage:  line, err = fs.next_line(r)  then  if line == nil: stop
+func next_line(r Reader, a allocator) (str?, error?):
     box = r._box
     file = _handle(box)
     slot raw_pointer = nil

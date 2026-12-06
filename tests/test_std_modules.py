@@ -196,14 +196,30 @@ class StdModuleTests(unittest.TestCase):
     def test_files_round_trip(self):
         program = ('import fs\n'
                    'print(fs.file_exists("جديد.txt"))\n'
-                   'try fs.write_file("جديد.txt", "سطر أول\\n")\n'
-                   'try fs.append_file("جديد.txt", "سطر ثانٍ")\n'
-                   'try fs.append_file("ملحق.txt", "")\n'
-                   'n = try fs.read_file("جديد.txt")\n'
-                   'print(len(n), " ", fs.file_exists("جديد.txt"), " ", fs.file_exists("."), " ", len(try fs.read_file("ملحق.txt")))\n'
+                   'err = fs.write_file("جديد.txt", "سطر أول\\n")\n'
+                   'if err != nil:\n'
+                   '    return err\n'
+                   'err = fs.append_file("جديد.txt", "سطر ثانٍ")\n'
+                   'if err != nil:\n'
+                   '    return err\n'
+                   'err = fs.append_file("ملحق.txt", "")\n'
+                   'if err != nil:\n'
+                   '    return err\n'
+                   'n, err = fs.read_file("جديد.txt")\n'
+                   'if err != nil:\n'
+                   '    return err\n'
+                   'value, err = fs.read_file("ملحق.txt")\n'
+                   'if err != nil:\n'
+                   '    panic("unhandled error: " + error_name(err))\n'
+                   'print(len(n), " ", fs.file_exists("جديد.txt"), " ", fs.file_exists("."), " ", len(value))\n'
                    'print(n)\n'
-                   'try fs.write_file("جديد.txt", "بديل")\n'
-                   'print(try fs.read_file("جديد.txt"))\n')
+                   'err = fs.write_file("جديد.txt", "بديل")\n'
+                   'if err != nil:\n'
+                   '    return err\n'
+                   'value2, err = fs.read_file("جديد.txt")\n'
+                   'if err != nil:\n'
+                   '    panic("unhandled error: " + error_name(err))\n'
+                   'print(value2)\n')
 
         def clean():
             for name in ("جديد.txt", "ملحق.txt"):
@@ -223,19 +239,23 @@ class StdModuleTests(unittest.TestCase):
     def test_file_failures_are_errors_the_program_handles(self):
         """فشل القراءة والكتابة قيمة خطأ (docs/errors-design.md): تُعالَج بـ والا ويتابع البرنامج؛ وبـ جرّب في المستوى الأعلى
         «خطأ لم يُعالَج» برمز 3."""
+        # (النداء، اسم الخطأ، هل يرجع قيمة مع الخطأ؟)
         cases = (
-            ('fs.read_file("لا_وجود.txt")', "NotFound"),
-            ('fs.read_file(".")', "NotAFile"),
-            ('fs.write_file("مجلد_لا_وجود_له/س.txt", "ا")', "NotFound"),
-            ('fs.append_file("مجلد_لا_وجود_له/س.txt", "ا")', "NotFound"),
-            ('fs.write_file(".", "ا")', "NotAFile"),
+            ('fs.read_file("لا_وجود.txt")', "NotFound", True),
+            ('fs.read_file(".")', "NotAFile", True),
+            ('fs.write_file("مجلد_لا_وجود_له/س.txt", "ا")', "NotFound", False),
+            ('fs.append_file("مجلد_لا_وجود_له/س.txt", "ا")', "NotFound", False),
+            ('fs.write_file(".", "ا")', "NotAFile", False),
         )
-        for call, error in cases:
+        for call, error, gives_value in cases:
+            names = "_, e" if gives_value else "e"
             with self.subTest(call=call):
-                code, out, err = self.both(f'import fs\nprint("قبل")\n{call} iferr e:\n    print("خطأ ", error_name(e))\nprint("بعد")\n')
+                code, out, err = self.both(f'import fs\nprint("قبل")\n{names} = {call}\nif e != nil:\n'
+                                           f'    print("خطأ ", error_name(e))\nprint("بعد")\n')
                 self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
                 # بـ --release: الملف المبني بلا كاشف، ومسار الخطأ («ثم») في وضع التطوير وحده (0.11.0)
-                code, out, err = self.both(f'import fs\nprint("قبل")\ntry {call}\nprint("بعد")\n', "--release")
+                code, out, err = self.both(f'import fs\nprint("قبل")\n{names} = {call}\nif e != nil:\n'
+                                           f'    return e\nprint("بعد")\n', "--release")
                 self.assertEqual((code, out), (3, "قبل\n"))
                 self.assertIn(f"unhandled error: {error}", err)
 
@@ -258,8 +278,8 @@ class StdModuleTests(unittest.TestCase):
             with self.subTest(file=name):
                 with open(os.path.join(self.tmp.name, name), "wb") as f:
                     f.write(content)
-                code, out, err = self.both(f'import fs\nn = fs.read_file("{name}") iferr e:\n'
-                                           f'    print("خطأ ", error_name(e))\n    ""\nprint(len(n))\n')
+                code, out, err = self.both(f'import fs\nn, e = fs.read_file("{name}")\nif e != nil:\n'
+                                           f'    print("خطأ ", error_name(e))\n    n = ""\nprint(len(n))\n')
                 if message is None:
                     self.assertEqual((code, out, err), (0, f"{len(content.decode('utf-8'))}\n", ""))
                 else:
@@ -326,10 +346,15 @@ class StdModuleTests(unittest.TestCase):
         with open(os.path.join(self.tmp.name, "ويندوز.txt"), "wb") as f:
             f.write("خبز\r\nحليب\r\n\r\nتمر\rزيت\r\nاخير".encode("utf-8"))
         program = ('import fs\n'
-                   'for line in try fs.read_lines("ويندوز.txt"):\n'
+                   'value, err = fs.read_lines("ويندوز.txt")\n'
+                   'if err != nil:\n'
+                   '    panic("unhandled error: " + error_name(err))\n'
+                   'for line in value:\n'
                    '    print(len(line), " ", contains(line, "\\r"))\n'
                    'x = arena(system)\n'
-                   'q = try fs.read_lines("ويندوز.txt", x)\n'
+                   'q, err = fs.read_lines("ويندوز.txt", x)\n'
+                   'if err != nil:\n'
+                   '    return err\n'
                    'print(q[0], " ", len(q))\n'
                    'reset(x)\n')
         code, out, err = self.both(program)
@@ -338,16 +363,42 @@ class StdModuleTests(unittest.TestCase):
     def test_lines_directories_and_deleting_files(self):
         """اقرأ_سطور، سرد_مجلد (مرتّباً بلا . و..)، انشئ_مجلد، احذف_ملف (بعد 0.7.0)."""
         program = ('import fs\n'
-                   'try fs.write_file("س.txt", "اول\\nثان\\n\\nاخير")\n'
-                   'try fs.write_file("فارغ.txt", "")\n'
-                   'print(try fs.read_lines("س.txt"), " ", try fs.read_lines("فارغ.txt"))\n'
-                   'try fs.create_dir("د")\n'
-                   'try fs.write_file("د/ب.txt", "ب")\n'
-                   'try fs.write_file("د/ا.txt", "ا")\n'
-                   'try fs.create_dir("د/ج")\n'
-                   'print(try fs.list_dir("د"))\n'
-                   'try fs.remove_file("د/ب.txt")\n'
-                   'print(try fs.list_dir("د"), " ", fs.file_exists("د/ب.txt"))\n')
+                   'err = fs.write_file("س.txt", "اول\\nثان\\n\\nاخير")\n'
+                   'if err != nil:\n'
+                   '    return err\n'
+                   'err = fs.write_file("فارغ.txt", "")\n'
+                   'if err != nil:\n'
+                   '    return err\n'
+                   'value, err = fs.read_lines("فارغ.txt")\n'
+                   'if err != nil:\n'
+                   '    panic("unhandled error: " + error_name(err))\n'
+                   'value2, err = fs.read_lines("س.txt")\n'
+                   'if err != nil:\n'
+                   '    panic("unhandled error: " + error_name(err))\n'
+                   'print(value2, " ", value)\n'
+                   'err = fs.create_dir("د")\n'
+                   'if err != nil:\n'
+                   '    return err\n'
+                   'err = fs.write_file("د/ب.txt", "ب")\n'
+                   'if err != nil:\n'
+                   '    return err\n'
+                   'err = fs.write_file("د/ا.txt", "ا")\n'
+                   'if err != nil:\n'
+                   '    return err\n'
+                   'err = fs.create_dir("د/ج")\n'
+                   'if err != nil:\n'
+                   '    return err\n'
+                   'value3, err = fs.list_dir("د")\n'
+                   'if err != nil:\n'
+                   '    panic("unhandled error: " + error_name(err))\n'
+                   'print(value3)\n'
+                   'err = fs.remove_file("د/ب.txt")\n'
+                   'if err != nil:\n'
+                   '    return err\n'
+                   'value4, err = fs.list_dir("د")\n'
+                   'if err != nil:\n'
+                   '    panic("unhandled error: " + error_name(err))\n'
+                   'print(value4, " ", fs.file_exists("د/ب.txt"))\n')
         expected = (0, "[اول, ثان, , اخير] []\n[ا.txt, ب.txt, ج]\n[ا.txt, ج] false\n", "")
 
         def clean():
@@ -368,16 +419,18 @@ class StdModuleTests(unittest.TestCase):
 
     def test_directory_and_delete_failures_are_errors(self):
         cases = (
-            ('fs.list_dir("لا_وجود")', "NotFound"),
-            ('fs.create_dir("لا_وجود/فرعي")', "NotFound"),
-            ('fs.create_dir(".")', "AlreadyExists"),
-            ('fs.remove_file("لا_وجود.txt")', "NotFound"),
-            ('fs.remove_file(".")', "NotAFile"),
-            ('fs.read_lines("لا_وجود.txt")', "NotFound"),
+            ('fs.list_dir("لا_وجود")', "NotFound", True),
+            ('fs.create_dir("لا_وجود/فرعي")', "NotFound", False),
+            ('fs.create_dir(".")', "AlreadyExists", False),
+            ('fs.remove_file("لا_وجود.txt")', "NotFound", False),
+            ('fs.remove_file(".")', "NotAFile", False),
+            ('fs.read_lines("لا_وجود.txt")', "NotFound", True),
         )
-        for call, error in cases:
+        for call, error, gives_value in cases:
+            names = "_, e" if gives_value else "e"
             with self.subTest(call=call):
-                code, out, err = self.both(f'import fs\nprint("قبل")\n{call} iferr e:\n    print("خطأ ", error_name(e))\nprint("بعد")\n')
+                code, out, err = self.both(f'import fs\nprint("قبل")\n{names} = {call}\nif e != nil:\n'
+                                           f'    print("خطأ ", error_name(e))\nprint("بعد")\n')
                 self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
 
     def test_date_is_the_local_calendar_time(self):
@@ -399,8 +452,13 @@ class StdModuleTests(unittest.TestCase):
     def test_modules_work_without_ffi_and_leave_nothing_alive(self):
         program = ('import os\nimport fs\nimport random\nimport math\n'
                    'random.seed(1)\n'
-                   'try fs.write_file("س.txt", math.format_float(random.float(), 3) + str(len(os.args())))\n'
-                   'print(len(try fs.read_file("س.txt")), " ", os.env("متغير_ميم"))\n')
+                   'err = fs.write_file("س.txt", math.format_float(random.float(), 3) + str(len(os.args())))\n'
+                   'if err != nil:\n'
+                   '    return err\n'
+                   'value, err = fs.read_file("س.txt")\n'
+                   'if err != nil:\n'
+                   '    panic("unhandled error: " + error_name(err))\n'
+                   'print(len(value), " ", os.env("متغير_ميم"))\n')
         self.env["MEEM_RC_REPORT"] = "1"
         self.env["متغير_ميم"] = "قيمة"
         code, out, err = self.direct(program, "--no-ffi", "--debug-mem")
@@ -455,7 +513,8 @@ class StdModuleTests(unittest.TestCase):
                     "[ب] [nil] [nil]\n[/] [س.tar.gz] [.gz]\n[nil] [.bashrc] [nil]\n[ا.ب] [ج] [nil]\n")
         self.assertEqual(self.both(program)[:2], (0, expected))
         # نصوص فقط: مسموحة مع --no-system (للملعب)
-        self.assertEqual(self.direct('import path\nprint(path.file_name("ا/ب") iferr "")\n', "--no-system")[:2], (0, "ب\n"))
+        self.assertEqual(self.direct('import path\nname = path.file_name("ا/ب")\nif name == nil:\n'
+                                     '    name = ""\nprint(name)\n', "--no-system")[:2], (0, "ب\n"))
 
     # ------------------------------------------------------------ بلا_افتراضي
     VALUES = {"i64": "1", "f64": "1.5", "u64": "1", "i32": "1", "str": '"ا"', "bool": "true", "char": "'ا'", "allocator": "system",
@@ -480,9 +539,14 @@ class StdModuleTests(unittest.TestCase):
                     args.append(self.VALUES.get(t) or (f"[{self.VALUES[t[6:-1]]}]" if t.startswith("list[") else None))
                     self.assertIsNotNone(args[-1], f"{module}.{fn['name']}: a type with no value in the test: {t}")
                 call = f"{module}.{fn['name']}({', '.join(args)})"
-                if fn["returns"].startswith("!"):
-                    call = "try " + call
-                lines.append(call if fn["returns"] in ("void", "!void") else f"q{calls} = {call}")
+                fails = fn["returns"].startswith("(") and fn["returns"].endswith("error?)") \
+                    or fn["returns"] == "error?"
+                void = fn["returns"] in ("void", "error?")
+                if fails:
+                    names = "_" if void else f"q{calls}, _"
+                    lines.append(f"{names} = {call}")
+                else:
+                    lines.append(call if void else f"q{calls} = {call}")
                 calls += 1
         self.assertGreater(calls, 40)
         path = self.write("\n".join(lines) + "\n")

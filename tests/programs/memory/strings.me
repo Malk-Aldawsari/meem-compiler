@@ -7,7 +7,7 @@ struct record:
     age i64 = 0
 struct pair:
     first record
-    Second record
+    second record
 
 shared_name_text = "بداية" + str(1)
 
@@ -71,10 +71,10 @@ print(x1, " ", x2, " ", nickname_from(x1), " ", nickname_from(abn("مؤقت")))
 x3 = swap(x1)
 print(x3.name, " ", x1.name, " ", swap(abn("ك")).name)
 zz = pair(x1, abn("داخل"))
-zz.Second = x2
+zz.second = x2
 zz.first.nickname = "معدَّل" + str(4)
 n = copy(zz)
-print(n.first.nickname, " ", zz.Second.name)
+print(n.first.nickname, " ", zz.second.name)
 // 6) مصفوفة نصوص وهياكل
 m array[str, 3] = ["ا" + str(1), "ثابت", pass("ب" + str(2))]
 m[1] = m[0] + m[2]

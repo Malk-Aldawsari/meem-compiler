@@ -1005,7 +1005,8 @@ class SemanticAnalyzer:
             if not getattr(self, "allow_fallible_type", False):
                 self.raise_error(
                     f"the type '{type_name}' is only a function's return type", node,
-                    hint="a !T value is not stored: handle it where the function is called, with try or iferr. And write the variable's type without the '!'.",
+                    hint="a failing function's result is taken as two names:  value, err = f()  . Write the "
+                         "variable's type without the error.",
                     length=len(str(type_name)), column=column,
                 )
             for error_name in getattr(type_name, "error_set", None) or ():
@@ -1224,6 +1225,9 @@ class SemanticAnalyzer:
                     self.analyze_statement(one)
                     expanded.append(one)
         if err_target != "_":
+            # مجموعة أخطاء الخطأ المفكَّك هي مجموعة النداء نفسه: فـ«match err» تُفحص بها (0.19.0)
+            source = self.error_source(node.value_expr)
+            self.error_bindings[-1][err_target] = (source, None, err_target)
             err_ref = VarNode(hidden, line=err_line, column=err_column)
             err_ref.sem_type = value_t
             err_part = ErrorPartNode(err_ref, line=err_line, column=err_column)
@@ -2869,7 +2873,7 @@ class SemanticAnalyzer:
                     hint="name every member in a 'case', or add  case _:  for the rest.", length=len("match"))
 
         restrictions = None
-        if target_type == "error":
+        if target_type == "error" or target_type == ("opt", "error"):   # 0.19.0: match على error? كذلك
             restrictions = self.error_switch(node)
 
         # تحليل أجسام الحالات مع حقن روابط الحمولة في نطاق كل حالة
@@ -3040,7 +3044,7 @@ class SemanticAnalyzer:
                     self.enter_module(module)
                     self.report(
                         f"'{NAME_DISPLAY.get(name, name)}' may return the error '{outside[0]}', which is not in its declared set {{{', '.join(sorted(declared))}}}", node,
-                        hint="add it to the set in braces in the function's signature, or handle it here with iferr.")
+                        hint="handle it here:  value, err = f()  then  if err != nil:  (or  match err).")
         for node, source, restrict, desc, module, unused in self.error_switches:
             is_open, names = self.apply_restrict(restrict, *resolve(source))
             self.enter_module(module)
@@ -4403,10 +4407,21 @@ class SemanticAnalyzer:
                     return True
             # حالات فيها الفرع الافتراضي (أو تذكر كل أعضاء تعداد) وكل فروعها تُرجع
             if isinstance(s, SwitchNode) and (any(c.is_default for c in s.cases) or self.covers_enum(s)
-                                              or getattr(s, "sem_error_switch", False)):
+                                              or getattr(s, "sem_error_switch", False)
+                                              or self.covers_error(s)):
                 if all(self.always_returns(c.body) for c in s.cases):
                     return True
         return False
+
+    def covers_error(self, switch):
+        """
+        حالات على خطأ: كل أنماطها «error.name» أو «nil»، وفيها حالة «nil» (0.19.0). واكتمال المجموعة
+        يفحصه E0449/E0450 بعد التحليل، فلا تمرّ ناقصةً بلا رسالة.
+        """
+        patterns = [p for case in switch.cases for p in case.patterns]
+        if not patterns or not any(isinstance(p, NoneNode) for p in patterns):
+            return False
+        return all(isinstance(p, (ErrorValueNode, NoneNode)) for p in patterns)
 
     def covers_enum(self, switch):
         """

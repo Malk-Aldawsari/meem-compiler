@@ -109,7 +109,7 @@ class AbuseTests(unittest.TestCase):
 
     def test_files_system_and_network_are_rejected_at_compile_time(self):
         cases = {
-            "fs": 'import fs\nprint(fs.read_file("/etc/passwd") iferr "")\n',
+            "fs": 'import fs\ntext, _ = fs.read_file("/etc/passwd")\nprint(text)\n',
             "os": 'import os\nprint(os.env("HOME"))\n',
             "extern": 'extern func mqbs(n i32, n2 i32, n3 i32) i32 as "socket"\nprint(mqbs(2, 1, 0))\n',
             "danger": 'danger:\n    m = alloc_raw(count, 1)\n',

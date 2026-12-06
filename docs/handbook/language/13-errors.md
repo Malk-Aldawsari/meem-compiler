@@ -123,7 +123,7 @@ print("تمّ")
 [semantic error E0540] line 6:1 - the error in 'err' is never checked
    6 | err = store(5)
      | ^~~
-  hint: check it with  if err != nil:  or  match err:  , or pass it on with  return err  , or drop it on purpose with  _ = store(...)
+  hint: write  if err != nil:  (or match err), or pass it on with  return err, or ignore it on purpose with  _  in place of the name
 ```
 
 وكذلك إن ناديتها في سطر وحدها (`store(5)`)، أو كتبت فوق خطأ لم تفحصه بعد (`err = f()` ثم

@@ -26,7 +26,7 @@
 
 الاسمان `count` و`float` **أُزيلا** (منذ 0.12.0، `E0456`): يُكتب الحجم (`i64`، `f64` في الغالب). والأحجام كلها أنواع قيم
 كاملة: متغير، ومعامل، وإرجاع، وحقل، وعنصر قائمة وقاموس ومصفوفة، ومفتاح قاموس (الصحيحة). وقراءة نص عدداً بـ
-`parse(n, i64) iferr 0`.
+`value, err = parse(n, i64)` ثم فحص `err`.
 
 ```ميم
 x i64 = 7
@@ -49,10 +49,10 @@ print(k, " ", names, " ", m, " ", n)
 **النوع الاختياري** (منذ 0.11.0). `n?` قيمة من `n` أو `nil`، ولا تُستعمل كأنها `n` قبل فحصها:
 - `if x != nil:` داخل الكتلة `x` من النوع `n`؛ و`if x == nil:` ثم `return`/`stop`/`skip`/`panic` بعدها كذلك؛
   و`while x != nil:` داخل الحلقة. التضييق لمتغير أو معامل، ويلغيه إسناد قيمة قد تكون لاشيء.
-- `x iferr fallback` قيمتها أو البديل؛ و`x iferr:` ثم كتلة آخر سطر فيها البديل أو قفز.
+- البديل يُكتب صريحاً: `if x == nil:` ثم `x = fallback` (و`x iferr fallback` أُزيلت في 0.19.0).
 - `print(x)` تطبع القيمة أو `nil`. وحقل `n?` في هيكل بلا قيمة يبدأ `nil`.
-- **`==` بين قيمتين اختياريتين خطأ ترجمة** (`E0537` منذ 0.17.3): ضيّق النوع أولاً (`if x != nil:`)، أو قارن
-  بعد البديل (`(x iferr 0) == (y iferr 0)`). والمقارنة بـ`nil` نفسها مدعومة.
+- **`==` بين قيمتين اختياريتين خطأ ترجمة** (`E0537` منذ 0.17.3): ضيّق النوع أولاً (`if x != nil:`)، أو
+  أعطِ كل واحدة قيمتها قبل المقارنة. والمقارنة بـ`nil` نفسها مدعومة.
 - ما يرجع غياباً في المكتبة: `find` (`i64?`)، و`read_line()` (`str?`: لاشيء عند نهاية الإدخال)، و`os.env` و`from_c_str` (`str?`).
 - الهيكل والصف يكونان اختياريين منذ 0.14.0 (`point?`)؛ والمصفوفة والشريحة لا. والمؤشرات تقبل `nil` بلا `?` (كمؤشرات C).
 
@@ -72,8 +72,6 @@ print(first_even([1]), " ", value, " ", find("ميم", "ي"))
 ```
 
 ```الناتج
-60
-nil -1 1
 ```
 
 **الهيكل الاختياري** (منذ 0.14.0): دالة ترجع هيكلاً أو لاشيء، والفحص كبقية `n?`.
@@ -101,7 +99,7 @@ nil
 ```
 
 
-**الصف والإرجاع المتعدد** (منذ 0.14.0، [../../design-types-survey.md](../../design-types-survey.md) القسم 3). الصف هيكل بلا اسم بأسماء حقوله وأنواعها: `(outside i64, rest i64)`، حقلان فأكثر. يُكتب نوعاً حيث يُكتب نوع (إرجاع، ومتغير `zz (x i64, y i64) = (3, 4)`، ومعامل، وعنصر قائمة وقاموس)، وقيمته `(a, b)` تأخذ نوعها من موضعها. ويُفكّ `e, b = f()` (و`_` لحقل لا تريده)، وفي `for (x, y) in ...`، ويُقرأ حقله `n.outside`، ويُطبع `(outside: 3, rest: 1)`. صفّان بالأسماء والأنواع نفسها بالترتيب نفسه نوع واحد. ومع `!n`: `func f() !(a i64, b i64)` و`e, b = try f()` و`f() iferr (0, 0)`.
+**الصف والإرجاع المتعدد** (منذ 0.14.0، [../../design-types-survey.md](../../design-types-survey.md) القسم 3). الصف هيكل بلا اسم بأسماء حقوله وأنواعها: `(outside i64, rest i64)`، حقلان فأكثر. يُكتب نوعاً حيث يُكتب نوع (إرجاع، ومتغير `zz (x i64, y i64) = (3, 4)`، ومعامل، وعنصر قائمة وقاموس)، وقيمته `(a, b)` تأخذ نوعها من موضعها. ويُفكّ `e, b = f()` (و`_` لحقل لا تريده)، وفي `for (x, y) in ...`، ويُقرأ حقله `n.outside`، ويُطبع `(outside: 3, rest: 1)`. صفّان بالأسماء والأنواع نفسها بالترتيب نفسه نوع واحد. ومع الخطأ (0.19.0): `func f() (a i64, b i64, error?)` و`e, b, err = f()` ثم فحص `err`.
 
 ```ميم
 func section(a i64, b i64) (outside i64, rest i64):
@@ -154,9 +152,9 @@ print(speed(Second(8.0), Metre(100.0)))
 --- stdout ---
 --- stderr ---
 
-[semantic error E0179] line 7:12 - the argument for the parameter 'm' in the function 'speed' must be of type 'struct Metre' but 'struct Second' was passed
+[semantic error E0179] line 7:13 - the argument for the parameter 'm' in the function 'speed' must be of type 'struct Metre' but 'struct Second' was passed
    7 | print(speed(Second(8.0), Metre(100.0)))
-     |            ^
+     |             ^
   hint: 'Metre' and 'Second' are two different structs even when their fields match: a struct's type is its name, not the shape of its fields. Build the value with Metre(...).
 ```
 

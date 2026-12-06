@@ -19,10 +19,10 @@ class TypeExpr(str):
         if fields is not None:
             # الصف (0.14.0): (خارج عدد64, باقي عدد64) بأسماء حقوله وأنواعها
             text = "(" + ", ".join(f"{n} {a}" for n, a in zip(fields, args)) + ")"
-        elif fallible and error_set is not None:
-            text = f"!{{{', '.join(error_set)}}} {args[0]}"     # !{ا, ب} ن: مجموعة أخطاء معلنة (0.11.0)
         elif fallible:
-            text = f"!{args[0]}"                # !ن: نوع إرجاع دالة قد تفشل (docs/errors-design.md)
+            # 0.19.0: الصيغة المكتوبة زوج (قيمة، خطأ؟)، و«error?» وحدها لدالة بلا قيمة
+            inner = str(args[0])
+            text = "error?" if inner == "void" else f"({inner}, error?)"
         elif optional:
             text = f"{args[0]}?"                # ن؟: ن أو لاشيء (0.11.0، docs/design-0.11.md القسم 14)
         elif function:

@@ -710,18 +710,17 @@ reads the text as a number of the written type (i64, u8, f64...): !type, with er
 - 'parse' reads text, not '…'
 
 ```ميم
-print((parse("42", i64) iferr 0) + 1, " ", parse("س", i64) iferr -1, " ", parse("300", byte) iferr 0, " ", parse("2.5", f64) iferr 0.0)
+n, err = parse("42", i64)
+if err != nil:
+    n = 0
+bad, err = parse("س", i64)
+if err != nil:
+    bad = -1
+print(n + 1, " ", bad)
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[syntax error] line 1:25 - 'iferr' was removed in 0.19.0
-   1 | print((parse("42", i64) iferr 0) + 1, " ", parse("س", i64) iferr -1, " ", parse("300", byte) iferr 0…
-     |                         ^~~~~
-  hint: write:  value, err = f()   and then  if err != nil:  (or  match err), or drop the error with  value, _ = f()   (scripts/err2go.py converts a 0.18 program)
+```الناتج
+43 -1
 ```
 
 ## `print`
@@ -774,12 +773,12 @@ a slice over memory that came from a C library (inside danger; the length is the
 
 ```ميم
 extern func copy(n str) raw_pointer as "strdup"
-extern func free_c(m raw_pointer) void as "free"
+extern func ahrr_c(m raw_pointer) void as "free"
 raw = copy("abc")
 danger:
     sh = raw_slice(raw, byte, 3)
     print(sh)
-free_c(raw)
+ahrr_c(raw)
 ```
 
 ```الناتج
@@ -1043,19 +1042,15 @@ an independent str from the bytes of a slice[byte] after a UTF-8 check; NotText 
 
 ```ميم
 sh = bytes("ميم")
-print(str_from_bytes(sh) iferr "؟")
+value, err = str_from_bytes(sh)
+if err != nil:
+    value = "؟"
+print(value)
 free(sh)
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[syntax error] line 2:26 - 'iferr' was removed in 0.19.0
-   2 | print(str_from_bytes(sh) iferr "؟")
-     |                          ^~~~~
-  hint: write:  value, err = f()   and then  if err != nil:  (or  match err), or drop the error with  value, _ = f()   (scripts/err2go.py converts a 0.18 program)
+```الناتج
+ميم
 ```
 
 ## `sub`
@@ -1128,21 +1123,15 @@ print("[", trim("  نص  \n"), "]")
 like alloc, but it returns !slice: error.OutOfMemory when the allocation fails, instead of the runtime error
 
 ```ميم
-sh = try_alloc(i64, 4) iferr e:
+sh, e = try_alloc(i64, 4)
+if e != nil:
     panic("لا ذاكرة")
 print(len(sh))
 free(sh)
 ```
 
-```خطأ
-رمز الخروج: 2
---- stdout ---
---- stderr ---
-
-[syntax error] line 1:24 - 'iferr' was removed in 0.19.0
-   1 | sh = try_alloc(i64, 4) iferr e:
-     |                        ^~~~~
-  hint: write:  value, err = f()   and then  if err != nil:  (or  match err), or drop the error with  value, _ = f()   (scripts/err2go.py converts a 0.18 program)
+```الناتج
+4
 ```
 
 ## `u16`

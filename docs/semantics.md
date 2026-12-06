@@ -272,7 +272,7 @@ akhtbr(9)
 (`i64(...)`، `f64(...)`، `u8(...)`...)، وقراءة النص عدداً بـ`parse(text, type)`.
 
 **قراءة النص تفشل بقيمة خطأ** (بعد 0.7.0، [errors-design.md](errors-design.md)): `parse(str, i64)` من النوع
-`!i64`، فتُعالَج بـ`try` أو `iferr`. ومن غير النص لا يفشل التحويل إلا خارج المدى، وذلك خطأ تشغيل (خطأ برمجة).
+`(i64, error?)`، فيُفحص خطؤها. ومن غير النص لا يفشل التحويل إلا خارج المدى، وذلك خطأ تشغيل (خطأ برمجة).
 
 | التحويل | السلوك |
 |---|---|
@@ -287,9 +287,42 @@ akhtbr(9)
 ```ميم
 import math
 print(math.trunc(-3.9), " ", math.trunc(3.9), " ", math.trunc(-0.5), " ", i64(true), " ", i64(false))
-print((try parse("  12 ", i64)), " ", (try parse("+5", i64)), " ", (try parse("007", i64)), " ", (try parse("٤٢", i64)))
-print((try parse("1e3", f64)), " ", (try parse("2.5", f64)), " ", (try parse(".5", f64)), " ", f64(3), " ", (try parse("٣.٥", f64)))
-print((try parse("inf", f64)), " ", (try parse("-inf", f64)), " ", (try parse("nan", f64)))
+value, err = parse("٤٢", i64)
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+value2, err = parse("007", i64)
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+value3, err = parse("+5", i64)
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+value4, err = parse("  12 ", i64)
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+print((value4), " ", (value3), " ", (value2), " ", (value))
+value5, err = parse("٣.٥", f64)
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+value6, err = parse(".5", f64)
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+value7, err = parse("2.5", f64)
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+value8, err = parse("1e3", f64)
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+print((value8), " ", (value7), " ", (value6), " ", f64(3), " ", (value5))
+value9, err = parse("nan", f64)
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+value10, err = parse("-inf", f64)
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+value11, err = parse("inf", f64)
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+print((value11), " ", (value10), " ", (value9))
 ```
 
 ```الناتج

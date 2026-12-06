@@ -470,8 +470,7 @@ class Converter:
                 text = text[:m.start()] + name + tail
                 continue
             m = None                            # الأعمق أولاً: آخر «try» ينطبق عليه نداء بلا أقواس متداخلة
-            for candidate in re.finditer(
-                    rf"(?:\(\s*)?\btry\s+(?P<call>{self.INNER_CALL})(?:\s*\))?", text):
+            for candidate in re.finditer(rf"\btry\s+(?P<call>{self.INNER_CALL})", text):
                 m = candidate
             if m is not None:
                 self.temps += 1

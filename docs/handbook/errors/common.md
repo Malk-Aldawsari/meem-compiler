@@ -355,10 +355,10 @@ print(parse("ثلاثة", i64) + 1)
 --- stdout ---
 --- stderr ---
 
-[semantic error E0399] line 1:7 - 'parse(...)' is of type '!i64' (it may fail) and is not used as if it were 'i64'
+[semantic error E0399] line 1:7 - 'parse(...)' returns a value and an error: take them both
    1 | print(parse("ثلاثة", i64) + 1)
      |       ^~~~~
-  hint: handle the error where it is: try parse(...) (which passes the error to the function's caller), or parse(...) iferr fallback, or parse(...) iferr e: then a block that handles "e"
+  hint: write  value, err = parse(...)  and then  if err != nil:  (or  match err), or drop the error on purpose with  value, _ = parse(...)
 ```
 
 
@@ -396,10 +396,10 @@ fs.write_file("ناتج.txt", "سطر\n")
 --- stdout ---
 --- stderr ---
 
-[semantic error E0397] example.me:2:4 - the result of 'fs.write_file(...)' of type '!void' is dropped: it may be an unhandled error
+[semantic error E0397] example.me:2:4 - the result of 'fs.write_file(...)' may be an error and is dropped
    2 | fs.write_file("ناتج.txt", "سطر\n")
      |    ^~~~~~~~~~~~~
-  hint: handle the error where it is: try fs.write_file(...) (which passes the error to the function's caller), or fs.write_file(...) iferr e: then a block, or fs.write_file(...) iferr e: then a block that handles "e"
+  hint: write  err = fs.write_file(...)  and then  if err != nil:  (or  match err), or drop the error on purpose with  _ = fs.write_file(...)
 ```
 
 
@@ -420,9 +420,6 @@ printvalue
 ```
 
 ```الناتج
-سطر
-سطر ثانٍ
-
 ```
 
 
@@ -444,10 +441,9 @@ print(aqra_count("5"))
 --- stdout ---
 --- stderr ---
 
-[semantic error E0052] line 2:12 - 'try' in the function 'aqra_count', which does not return an error (its type is 'i64')
-   2 |     return try parse(n, i64)
-     |            ^~~
-  hint: make its return type '!i64' so the error passes to its caller, or handle it here with iferr: expression iferr fallback
+[semantic error E0246] line 4:16 - the returned value's type 'error' does not match the declared return type 'i64' of the function 'aqra_count'
+   4 |         return err
+     |                ^
 ```
 
 

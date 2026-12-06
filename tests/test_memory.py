@@ -25,7 +25,7 @@ INTERNAL = "[internal memory-management error]"
 REPORT_ENV = "MEEM_RC_REPORT"      # مع --debug-mem: يطبع سطر «حُرّرت كلها» أيضاً، لا الباقي وحده
 
 # برنامج يمرّ بكل مصدر لقيمة نص: حرفيّ، دمج، تحويل، قص، تقسيم، دمج قائمة، استبدال، إدخال، قاموس، FFI، نسخ
-ALL_STRING_SOURCES = 'extern func env(name str) str? as "getenv"\nextern func copy_of_c(n str) owned_str as "strdup"\nstruct record:\n    name str\n    tags list[str] = []\na = "حرفيّ"\nb = a + " و" + str(12) + str(1.5) + str(true) + str(\'ح\')\nc = substr(b, 1, 4)\najzaa = split("ا،ب،ج", "،")\nd = join(ajzaa, "-")\nh = upper(lower(replace(d, "-", "+")))\nline = read_line() iferr ""\nq = {"مفتاح": a}\nq[c] = h\nx = record(line, ajzaa)\nn = copy(x)\nprint(a, "|", b, "|", c, "|", d, "|", h, "|", line, "|", q["مفتاح"], "|", q[c], "|", n.name, "|", n.tags[2])\nprint(env("لا_وجود_لهذا_المتغير"), "|", copy_of_c("من سي"), "|", len(b))\nfor sub in ajzaa:\n    print(sub + "!")\n'
+ALL_STRING_SOURCES = 'extern func env(name str) str? as "getenv"\nextern func copy_of_c(n str) owned_str as "strdup"\nstruct record:\n    name str\n    tags list[str] = []\na = "حرفيّ"\nb = a + " و" + str(12) + str(1.5) + str(true) + str(\'ح\')\nc = substr(b, 1, 4)\najzaa = split("ا،ب،ج", "،")\nd = join(ajzaa, "-")\nh = upper(lower(replace(d, "-", "+")))\nline = read_line()\nif line == nil:\n    line = ""\nq = {"مفتاح": a}\nq[c] = h\nx = record(line, ajzaa)\nn = copy(x)\nprint(a, "|", b, "|", c, "|", d, "|", h, "|", line, "|", q["مفتاح"], "|", q[c], "|", n.name, "|", n.tags[2])\nprint(env("لا_وجود_لهذا_المتغير"), "|", copy_of_c("من سي"), "|", len(b))\nfor sub in ajzaa:\n    print(sub + "!")\n'
 
 
 def run_source(source, *options, stdin=b"", mutate=None, report=False):

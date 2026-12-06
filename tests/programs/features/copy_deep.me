@@ -74,14 +74,14 @@ print("هيكل بلا حاويات: ", n)
 // في النسخة يصير كل حقل قائمة مستقلة (كل مرجع يُنسخ على حدة)
 struct pair:
     first list[i64]
-    Second list[i64]
+    second list[i64]
 shared = [1]
 zz = pair(shared, shared)
 append(zz.first, 2)
-print("الأصل مشترك: ", zz.first, " ", zz.Second)
+print("الأصل مشترك: ", zz.first, " ", zz.second)
 zz2 = copy(zz)
 append(zz2.first, 3)
-print("النسخة مستقلة الحقلين: ", zz2.first, " ", zz2.Second, " | الأصل: ", zz.first)
+print("النسخة مستقلة الحقلين: ", zz2.first, " ", zz2.second, " | الأصل: ", zz.first)
 pairs = [shared, shared]
 pairs2 = copy(pairs)
 append(pairs2[0], 9)

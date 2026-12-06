@@ -20,8 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CASES = int(os.environ.get("FUZZ_PARSER_CASES", "1500"))
 PIECES = ["(", ")", "[", "]", "{", "}", ":", ",", ".", "=", "==", "+", "-", "*", "/", "%", "!", "<", ">", "&", "|",
           "^", "~", "<<", "\"", "'", "\\", "\\x", "\\u12", "#", "\n", "\t", "    ", "0", "9223372036854775808", "1.5e",
-          "if", "غير ذلك", "while", "for", "in", "func", "struct", "enum", "errors", "try", "iferr", "closure",
-          "err_closure", "danger", "return", "import", "const", "extern", "match", "case", "!عدد", "pointer[", "list[",
+          "if", "غير ذلك", "while", "for", "in", "func", "struct", "enum", "errors", "closure",
+          "danger", "return", "import", "const", "extern", "match", "case", "error?", "pointer[", "list[",
           "func(count) count", "print(", "nil", "true", "‏", "﻿", "ـ", "\x00"]
 
 

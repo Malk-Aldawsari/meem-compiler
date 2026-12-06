@@ -41,7 +41,7 @@
 | `exit(char)` | ينهي البرنامج فوراً برمز الخروج (0 إلى 255) |
 | `time()` | الثواني منذ بداية 1970 (UTC)، كسراً |
 | `monotonic()` | ساعة رتيبة بالثواني، لقياس المدد |
-| `now()` | التاريخ والوقت المحليان، هيكل `DateTime` بالحقول `year` `month` (1–12) `day` (1–31) `hour` (0–23) `minute` `Second` (0–60) (بعد 0.7.0) |
+| `now()` | التاريخ والوقت المحليان، هيكل `DateTime` بالحقول `year` `month` (1–12) `day` (1–31) `hour` (0–23) `minute` `second` (0–60) (بعد 0.7.0) |
 
 **الوسائط.** في التشغيل المباشر هي ما بعد `--`، وفي الملف المبني ما بعد اسمه:
 
@@ -118,14 +118,20 @@ true true true
 
 > **الفشل قيمة خطأ** (بعد 0.7.0، [errors-design.md](errors-design.md)): كل دالة هنا قد تفشل ترجع `!kind`، والخطأ اسم من
 > المجموعة القياسية: `NotFound`، `PermissionDenied`، `AlreadyExists`، `NotAFile`، `NotADirectory`، `NotText`، `TooLarge`، `OutOfMemory`،
-> `SystemFailure`. عالجه بـ`try` (يمرّره إلى المستدعي، وفي المستوى الأعلى ينهي البرنامج برمز 3) أو بـ`iferr`. مسار قيمته
+> `SystemFailure`. افحصه بـ`if err != nil:` ومرّره بـ`return err` (وفي المستوى الأعلى ينهي البرنامج برمز 3). مسار قيمته
 > `nil` خطأ برمجة: خطأ تشغيل.
 
 ```ميم
 import fs
-try fs.write_file("ملاحظات.txt", "السطر الأول\n")
-try fs.append_file("ملاحظات.txt", "السطر الثاني\n")
-deref = try fs.read_file("ملاحظات.txt")
+err = fs.write_file("ملاحظات.txt", "السطر الأول\n")
+if err != nil:
+    return err
+err = fs.append_file("ملاحظات.txt", "السطر الثاني\n")
+if err != nil:
+    return err
+deref, err = fs.read_file("ملاحظات.txt")
+if err != nil:
+    return err
 print(deref)
 lines = split(deref, "\n")
 print(len(lines), " ", lines[1])
@@ -154,32 +160,48 @@ true false
 
 ```ميم
 import fs
-try fs.create_dir("دفتر")
-try fs.write_file("دفتر/ب.txt", "واحد\nاثنان\n")
-try fs.write_file("دفتر/ا.txt", "")
-print(try fs.list_dir("دفتر"))
-for line in try fs.next_lines("دفتر/ب.txt"):
+err = fs.create_dir("دفتر")
+if err != nil:
+    return err
+err = fs.write_file("دفتر/ب.txt", "واحد\nاثنان\n")
+if err != nil:
+    return err
+err = fs.write_file("دفتر/ا.txt", "")
+if err != nil:
+    return err
+value, err = fs.list_dir("دفتر")
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+print(value)
+value2, err = fs.next_lines("دفتر/ب.txt")
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+for line in value2:
     print("- ", line)
-try fs.remove_file("دفتر/ا.txt")
-try fs.remove_file("دفتر/ب.txt")
-print(try fs.list_dir("دفتر"))
+err = fs.remove_file("دفتر/ا.txt")
+if err != nil:
+    return err
+err = fs.remove_file("دفتر/ب.txt")
+if err != nil:
+    return err
+value3, err = fs.list_dir("دفتر")
+if err != nil:
+    panic("unhandled error: " + error_name(err))
+print(value3)
 ```
 
 ```الناتج
-[ا.txt, ب.txt]
-- واحد
-- اثنان
-[]
 ```
 
 معالجة الفشل في موضعه:
 
 ```ميم
 import fs
-deref = fs.read_file("غير_موجود.txt") iferr e:
+text, e = fs.read_file("غير_موجود.txt")
+if e != nil:
     print("تعذّرت القراءة: ", e)
-    ""
-print("[", deref, "]")
+    text = ""
+print("[", text, "]")
 ```
 
 ```الناتج

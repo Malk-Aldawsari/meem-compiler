@@ -157,9 +157,9 @@ class Gen:
         "str", "bool", "char", "void", "list", "map", "array", "pointer", "slice",
         "if", "elif", "else", "while", "for", "in", "stop", "skip", "return", "func",
         "struct", "cstruct", "enum", "trait", "impl", "const", "global", "private",
-        "import", "as", "extern", "packed", "danger", "closure", "try", "iferr",
+        "import", "as", "extern", "packed", "danger", "closure",
         "errors", "error", "from", "with", "and", "or", "match", "case", "unchecked",
-        "no_default", "err_closure", "true", "false", "nil", "system", "default", "tzamn",
+        "no_default", "true", "false", "nil", "system", "default", "tzamn",
     })
 
     def name(self, prefix):
@@ -343,8 +343,10 @@ class Gen:
 
     # -------- الجمل
     def emit(self, ind, lang, py):
+        """سطر ميم وما يقابله في المرجع. وpy=None: سطر ميم وحده (تفكيك خطأ لا مقابل له)."""
         self.lang.append("    " * ind + lang)
-        self.py.append("    " * ind + py)
+        if py is not None:
+            self.py.append("    " * ind + py)
 
     def print_stmt(self, ind):
         kinds = [k for k in ("int", "float", "bool", "str") for _ in range(2)]
@@ -820,10 +822,16 @@ class Gen:
                     if r.random() < 0.6:
                         sign = r.choice(["", "-"])
                         # النص رقم صحيح دائماً: والا لا تُستعمل، والبذرة تفحص المسار الناجح لـ !عدد
-                        self.emit(0, f'print((parse("{sign}{digits}", i64) iferr 0) + {e})', f'out(add(int("{sign}{digits}"), {pe}))')
+                        self.emit(0, f'value_p, err = parse("{sign}{digits}", i64)', None)
+                        self.emit(0, 'if err != nil:', None)
+                        self.emit(0, '    value_p = 0', None)
+                        self.emit(0, f'print(value_p + {e})', f'out(add(int("{sign}{digits}"), {pe}))')
                     else:
                         frac = hindi[r.randrange(10)] + hindi[5]
-                        self.emit(0, f'print(parse("{digits}.{frac}", f64) iferr 0.0)', f'out(float("{digits}.{frac}"))')
+                        self.emit(0, f'value_f, err = parse("{digits}.{frac}", f64)', None)
+                        self.emit(0, 'if err != nil:', None)
+                        self.emit(0, '    value_f = 0.0', None)
+                        self.emit(0, 'print(value_f)', f'out(float("{digits}.{frac}"))')
         finally:
             self.r = main_r
 
@@ -1087,13 +1095,17 @@ class Gen:
         low, high = "negative_value", "big_value"
         self.check_name = check
         lang += ["errors:", f"    {low}", f"    {high}",
-                 f"func {check}(x i64) !i64:", "    if x < 0:", f"        return error.{low}",
-                 f"    if x > {limit}:", f"        return error.{high}", "    return x * 2"]
+                 f"func {check}(x i64) (i64, error?):", "    if x < 0:", f"        return error.{low}",
+                 f"    if x > {limit}:", f"        return error.{high}", "    return x * 2, nil"]
         py += [f"def {check}(x):", "    if x < 0:", f"        raise MeemErr({low!r})", f"    if x > {limit}:",
                f"        raise MeemErr({high!r})", "    return mul(x, 2)"]
         step = r.randint(1, 9)
-        lang += [f"func {combo}(x i64) !i64:", '    err_closure print("rollback ", x)', f"    a = try {check}(x)",
-                 f"    b = try {check}(x - {step})", "    return a + b"]
+        lang += [f"func {combo}(x i64) (i64, error?):",
+                 f"    a, err = {check}(x)", "    if err != nil:", '        print("rollback ", x)',
+                 "        return err",
+                 f"    b, err = {check}(x - {step})", "    if err != nil:",
+                 '        print("rollback ", x)', "        return err",
+                 "    return a + b, nil"]
         py += [f"def {combo}(x):", "    try:", f"        a = {check}(x)", f"        b = {check}(sub(x, {step}))",
                "        return add(a, b)", "    except MeemErr:", '        out("rollback ", x)', "        raise"]
         for _ in range(r.randint(2, 4)):
@@ -1102,14 +1114,15 @@ class Gen:
             kind = r.random()
             if kind < 0.4:
                 d = r.randint(-9, 9)
-                lang.append(f"{v} = {check}({arg}) iferr {d}")
+                lang += [f"{v}, err = {check}({arg})", "if err != nil:", f"    {v} = {d}"]
                 py.append(f"{v} = orelse(lambda: {check}({arg}), {d})")
             elif kind < 0.7:
-                lang += [f"{v} = {check}({arg}) iferr e:", '    print("error: ", e)', "    0"]
+                lang += [f"{v}, e = {check}({arg})", "if e != nil:", '    print("error: ", e)',
+                         f"    {v} = 0"]
                 py += ["try:", f"    {v} = {check}({arg})", "except MeemErr as e_:", '    out("error: ", e_.name)',
                        f"    {v} = 0"]
             else:
-                lang.append(f"{v} = {combo}({arg}) iferr -1")
+                lang += [f"{v}, err = {combo}({arg})", "if err != nil:", f"    {v} = -1"]
                 py.append(f"{v} = orelse(lambda: {combo}({arg}), -1)")
             lang.append(f"print({v})")
             py.append(f"out({v})")
@@ -1123,7 +1136,7 @@ class Gen:
                  '            return "other"']
         py += [f"def {label}(l):", f"    return 'first' if l == {members[0]!r} else 'other'"]
         index, fallback, factor = r.randint(-2, len(members) + 1), r.choice(members), r.randint(2, 9)
-        lang.append(f"{pick} = {enum}({index}) iferr {enum}.{fallback}")
+        lang += [f"{pick}, err = {enum}({index})", "if err != nil:", f"    {pick} = {enum}.{fallback}"]
         py.append(f"{pick} = {members!r}[{index}] if 0 <= {index} < {len(members)} else {fallback!r}")
         lang.append(f'print({pick}, " ", {label}({pick}), " ", i64({pick}))')
         py.append(f'out({pick}, " ", {label}({pick}), " ", {members!r}.index({pick}))')
@@ -1178,14 +1191,16 @@ class Gen:
                 py += [f"if {v} is not None:", f"    out(mul({v}, 3), \" \", {v} is None)", "else:", f"    out(\"no thing\", {v})"]
             elif form < 0.7:
                 d = r.randint(-9, 9)
-                lang.append(f"print({v} iferr {d}, \" \", {v})")
+                lang += [f"{v}_or = {v}", f"if {v}_or == nil:", f"    {v}_or = {d}",
+                         f"print({v}_or, \" \", {v})"]
                 py.append(f"out({d} if {v} is None else {v}, \" \", {v})")
             else:
                 lang += [f"if {v} == nil:", f"    {v} = {limit}", f"print({v} + 1)"]
                 py += [f"if {v} is None:", f"    {v} = {limit}", f"out(add({v}, 1))"]
         text = self.name("text_or")
         word = r.choice(WORDS)
-        lang += [f"{text} str? = nil", f"print({text}, \" \", len({text} iferr \"\"))"]
+        lang += [f"{text} str? = nil", f"{text}_or = {text}", f"if {text}_or == nil:",
+                 f"    {text}_or = \"\"", f"print({text}, \" \", len({text}_or))"]
         py += [f"{text} = None", f"out({text}, \" \", len({text} if {text} is not None else \"\"))"]
         if r.random() < 0.5:
             lang += [f"{text} = \"{word}\"", f"if {text} != nil:", f"    print(len({text}), \" \", {text})"]
@@ -1194,20 +1209,22 @@ class Gen:
         # سياق الخطأ ومجموعاته: الغلاف يحوّل كل خطأ إلى قيمة_كبيرة سببها الأصل
         check = self.check_name
         wrap = self.name("wrap")
-        lang += [f"func {wrap}(x i64) !i64:", f"    return {check}(x) iferr e:",
-                 '        return error.big_value from e with "at ", x']
+        lang += [f"func {wrap}(x i64) (i64, error?):", f"    value, e = {check}(x)", "    if e != nil:",
+                 '        return error.big_value from e with "at ", x', "    return value, nil"]
         py += [f"def {wrap}(x):", "    try:", f"        return {check}(x)", "    except MeemErr as e_:",
                "        raise MeemErr(\"big_value\", cat(\"at \", x), e_)"]
         for _ in range(r.randint(1, 3)):
             arg = r.randint(-6, 90)
             v = self.name("en")
             if r.random() < 0.5:
-                lang += [f"{v} = {wrap}({arg}) iferr e:", '    print("ctx: ", e, " | ", error_name(e))', "    0"]
+                lang += [f"{v}, e = {wrap}({arg})", "if e != nil:",
+                         '    print("ctx: ", e, " | ", error_name(e))', f"    {v} = 0"]
                 py += ["try:", f"    {v} = {wrap}({arg})", "except MeemErr as e_:",
                        '    out("ctx: ", e_, " | ", e_.name)', f"    {v} = 0"]
             else:
-                lang += [f"{v} = {check}({arg}) iferr e:", "    match e:", "        case error.negative_value:", "            -1",
-                         "        case error.big_value:", "            -2"]
+                lang += [f"{v}, e = {check}({arg})", "if e != nil:", "    match e:",
+                         "        case error.negative_value:", f"            {v} = -1",
+                         "        case error.big_value:", f"            {v} = -2"]
                 py += ["try:", f"    {v} = {check}({arg})", "except MeemErr as e_:",
                        f"    {v} = -1 if e_.name == \"negative_value\" else -2"]
             lang.append(f"print({v})")
@@ -1358,7 +1375,9 @@ class Gen:
                 self.emit(0, f"print({v})", f"out({v})")
         if self.er.random() < 0.25:
             # خطأ لم يُعالَج في المستوى الأعلى (0.8.0): آخر جملة، فالبرنامج ينتهي برمز 3 و«خطأ لم يُعالَج: قيمة_سالبة»
-            self.emit(0, f"last = try {self.check_name}(-1)", "try:")
+            self.emit(0, f"last, err = {self.check_name}(-1)", "try:")
+            self.emit(0, "if err != nil:", None)
+            self.emit(0, "    return err", None)
             self.py += [f"    {self.check_name}(-1)", "except MeemErr:", '    raise RuntimeErrorExit("unhandled")']
         # رياضيات.بتر (الكسر إلى صحيح منذ 0.12.0): الاستيراد أول البرنامج
         return 'import math\n' + "\n".join(self.lang) + "\n", PRELUDE + "\n".join(self.py) + "\n"

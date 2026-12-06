@@ -54,12 +54,12 @@ BUILTIN_EXAMPLES = {
     "byte_slice": 'print(byte_slice("ميم: 3", 0, 6))',
     "find_byte": 'print(find_byte("ميم: 3", ":"), " ", find_byte("ميم", "x"))',
     "bytes": 'sh = bytes("ab")\nprint(sh)\nfree(sh)',
-    "str_from_bytes": 'sh = bytes("ميم")\nprint(str_from_bytes(sh) iferr "؟")\nfree(sh)',
+    "str_from_bytes": 'sh = bytes("ميم")\nvalue, err = str_from_bytes(sh)\nif err != nil:\n    value = "؟"\nprint(value)\nfree(sh)',
     "print": 'print("س = ", 3, " ", [1, 2], " ", true)',
     "len": 'print(len("مرحبا"), " ", len([1, 2, 3]), " ", len({"ا": 1}))',
     "append": 'q = [1]\nappend(q, 2)\nprint(q)',
     "read_line": 'x = read_line()\nprint("[", x, "]")',
-    "parse": 'print((parse("42", i64) iferr 0) + 1, " ", parse("س", i64) iferr -1, " ", parse("300", byte) iferr 0, " ", parse("2.5", f64) iferr 0.0)',
+    "parse": 'n, err = parse("42", i64)\nif err != nil:\n    n = 0\nbad, err = parse("س", i64)\nif err != nil:\n    bad = -1\nprint(n + 1, " ", bad)',
     "wrapping": 'print(wrapping(300, byte), " ", wrapping(-1, u16))',
     "wrapping_add": 'print(wrapping_add(i8(127), i8(1)), " ", wrapping_add(u8(250), 10))',
     "wrapping_sub": 'print(wrapping_sub(u8(0), 1))',
@@ -87,7 +87,7 @@ BUILTIN_EXAMPLES = {
     "fixed_buffer": 'danger:\n    raw = alloc(byte, 256)\n    m = fixed_buffer(raw)\n    e = new(7, m)\n    print(deref(e))\n    reset(m)\n    free(raw)',
     "reset": 'arena = arena(default)\nq = list_of([1, 2], arena)\nprint(len(q))\nreset(arena)',
     "alloc": 'sh = alloc(i32, 3)\nsh[0] = 7\nprint(sh, " ", len(sh))\nfree(sh)',
-    "try_alloc": 'sh = try_alloc(i64, 4) iferr e:\n    panic("لا ذاكرة")\nprint(len(sh))\nfree(sh)',
+    "try_alloc": 'sh, e = try_alloc(i64, 4)\nif e != nil:\n    panic("لا ذاكرة")\nprint(len(sh))\nfree(sh)',
     "alloc_raw": 'danger:\n    m = alloc_raw(i64, 2)\n    m[1] = 5\n    print(m[0] + m[1])\n    free(m)',
     "size_of": 'print(size_of(i64), " ", size_of(i32), " ", size_of(byte))',
     "c_str": 'e = c_str("ميم")\ndanger:\n    print(from_c_str(e), " ", e[0])\nfree(e)',
@@ -121,27 +121,27 @@ BUILTIN_EXAMPLES = {
 }
 # مثال مشغَّل لكل دالة وثابت في الوحدات لا يكفيه «مثال: ← » في توثيقه (يُضاف بعد التوثيق في صفحة الوحدة)
 MODULE_EXAMPLES = {
-    ("fs", "read_file"): ('import fs\ntry fs.write_file("ملاحظة.txt", "سطر اول\\nسطر ثان\\n")\n'
-                          'n = try fs.read_file("ملاحظة.txt")\nprint(len(n), " حرفاً")\n'
-                          'ghayb = fs.read_file("غائب.txt") iferr e:\n    print("تعذّرت القراءة: ", e)\n    ""'),
-    ("fs", "write_file"): ('import fs\ntry fs.write_file("ناتج.txt", "مرحبا\\n")\ntry fs.write_file("ناتج.txt", "بديل")\n'
-                          'print(try fs.read_file("ناتج.txt"))\n'
-                          'fs.write_file("لا_مجلد/ناتج.txt", "س") iferr e:\n    print("تعذّرت الكتابة: ", e)'),
-    ("fs", "append_file"): ('import fs\ntry fs.append_file("سجل.txt", "حدث اول\\n")\n'
-                           'try fs.append_file("سجل.txt", "حدث ثان\\n")\nprint(try fs.read_file("سجل.txt"))'),
-    ("fs", "file_exists"): ('import fs\ntry fs.write_file("هنا.txt", "")\n'
+    ("fs", "read_file"): ('import fs\nerr = fs.write_file("ملاحظة.txt", "سطر اول\\nسطر ثان\\n")\nif err != nil:\n    return err\n'
+                          'n, err = fs.read_file("ملاحظة.txt")\nif err != nil:\n    return err\nprint(len(n), " حرفاً")\n'
+                          'ghayb, e = fs.read_file("غائب.txt")\nif e != nil:\n    print("تعذّرت القراءة: ", e)\n    ghayb = ""'),
+    ("fs", "write_file"): ('import fs\nerr = fs.write_file("ناتج.txt", "مرحبا\\n")\nif err != nil:\n    return err\nerr = fs.write_file("ناتج.txt", "بديل")\nif err != nil:\n    return err\n'
+                          'value, err = fs.read_file("ناتج.txt")\nif err != nil:\n    return err\nprint(value)\n'
+                          'e = fs.write_file("لا_مجلد/ناتج.txt", "س")\nif e != nil:\n    print("تعذّرت الكتابة: ", e)'),
+    ("fs", "append_file"): ('import fs\nerr = fs.append_file("سجل.txt", "حدث اول\\n")\nif err != nil:\n    return err\n'
+                           'err = fs.append_file("سجل.txt", "حدث ثان\\n")\nif err != nil:\n    return err\nvalue, err = fs.read_file("سجل.txt")\nif err != nil:\n    return err\nprint(value)'),
+    ("fs", "file_exists"): ('import fs\nerr = fs.write_file("هنا.txt", "")\nif err != nil:\n    return err\n'
                           'print(fs.file_exists("هنا.txt"), " ", fs.file_exists("غائب.txt"), " ", fs.file_exists("."))'),
-    ("fs", "read_lines"): ('import fs\ntry fs.write_file("قائمة.txt", "خبز\\nحليب\\nتمر")\n'
-                           'for line in try fs.read_lines("قائمة.txt"):\n    print("- ", line)'),
-    ("fs", "list_dir"): ('import fs\ntry fs.create_dir("صور")\ntry fs.write_file("صور/ب.png", "")\n'
-                          'try fs.write_file("صور/ا.png", "")\nprint(try fs.list_dir("صور"))\n'
-                          'x = fs.list_dir("صور/ا.png") iferr e:\n    print("ليس مجلداً: ", e)\n    [""]'),
-    ("fs", "create_dir"): ('import fs\ntry fs.create_dir("ناتج")\n'
-                           'fs.create_dir("ناتج") iferr e:\n    print("مرة ثانية: ", e)\n'
-                           'fs.create_dir("لا/فرعي") iferr e:\n    print("بلا الأب: ", e)'),
-    ("fs", "remove_file"): ('import fs\ntry fs.write_file("مؤقت.txt", "س")\ntry fs.remove_file("مؤقت.txt")\n'
+    ("fs", "read_lines"): ('import fs\nerr = fs.write_file("قائمة.txt", "خبز\\nحليب\\nتمر")\nif err != nil:\n    return err\n'
+                           'value, err = fs.read_lines("قائمة.txt")\nif err != nil:\n    return err\nfor line in value:\n    print("- ", line)'),
+    ("fs", "list_dir"): ('import fs\nerr = fs.create_dir("صور")\nif err != nil:\n    return err\nerr = fs.write_file("صور/ب.png", "")\nif err != nil:\n    return err\n'
+                          'err = fs.write_file("صور/ا.png", "")\nif err != nil:\n    return err\nvalue, err = fs.list_dir("صور")\nif err != nil:\n    return err\nprint(value)\n'
+                          'x, e = fs.list_dir("صور/ا.png")\nif e != nil:\n    print("ليس مجلداً: ", e)\n    x = [""]'),
+    ("fs", "create_dir"): ('import fs\nerr = fs.create_dir("ناتج")\nif err != nil:\n    return err\n'
+                           'e = fs.create_dir("ناتج")\nif e != nil:\n    print("مرة ثانية: ", e)\n'
+                           'e = fs.create_dir("لا/فرعي")\nif e != nil:\n    print("بلا الأب: ", e)'),
+    ("fs", "remove_file"): ('import fs\nerr = fs.write_file("مؤقت.txt", "س")\nif err != nil:\n    return err\nerr = fs.remove_file("مؤقت.txt")\nif err != nil:\n    return err\n'
                           'print(fs.file_exists("مؤقت.txt"))\n'
-                          'fs.remove_file("مؤقت.txt") iferr e:\n    print("مرة ثانية: ", e)'),
+                          'e = fs.remove_file("مؤقت.txt")\nif e != nil:\n    print("مرة ثانية: ", e)'),
     ("os", "DateTime"): ('import os\ntt = os.now()\nprint(tt.month >= 1 and tt.month <= 12, " ", tt.day >= 1 and tt.day <= 31, " ",\n'
                        '     tt.hour < 24, " ", tt.minute < 60)'),
     ("os", "exit"): 'import os\nprint("قبل الإنهاء")\nos.exit(4)\nprint("لا يُطبع")',
@@ -163,7 +163,7 @@ CATALOG_EXAMPLES = [
     ("هيكل غير معرَّف", 'n = point(1, 2)'),
     ("متوقع شيء ووُجد غيره (نحوي)", 'print(1 2)'),
     ("عملية لا تدعمها الأنواع", 'print(true * 2)'),
-    ("خطأ لم يُعالَج في المستوى الأعلى", 'n = try parse("ليس عدداً", i64)'),
+    ("خطأ لم يُعالَج في المستوى الأعلى", 'n, err = parse("ليس عدداً", i64)\nif err != nil:\n    return err'),
     ("وضع بلا_افتراضي", 'no_default\nq = [1, 2]'),
     ("مفتاح غائب (تشغيل)", 'q = {"ا": 1}\nprint(q["ب"])'),
     # منذ 0.8.0: مثال لكل رسالة ظهرت مرتين على الأقل في مخرجات البرامج المرجعية ولا مثال لها في الكتاب؛ والعنصر الثالث
@@ -181,7 +181,7 @@ CATALOG_EXAMPLES = [
     ('قيمة حقل من نوع آخر', 'struct person:\n    name str\n    age i64\nsh = person("سارة", "ثلاثون")', "the value of the field 'age' is of type 'str' but the field in the struct 'person' is of type 'i64'"),
     ('حقل غير موجود', 'struct point:\n    x i64\nn = point(1)\nprint(n.z)', "the struct 'point' has no field named 'z'"),
     ('نوع القيمة المرجعة', 'func half(x i64) i64:\n    return "نصف"\nprint(half(4))', "the returned value's type 'str' does not match the declared return type 'i64' of the function 'half'"),
-    ('قيمة لا تُطبع', 'func sjl() void:\n    x = 1\nprint("الناتج: ", sjl())', "argument number 2 to 'print' cannot be printed: the function 'sjl' is of type 'void' and returns no value"),
+    ('قيمة لا تُطبع', 'func log_line() void:\n    x = 1\nprint("الناتج: ", log_line())', "argument number 2 to 'print' cannot be printed: the function 'log_line' is of type 'void' and returns no value"),
     ('تعديل ثابت', 'const limit = 10\nlimit = 20', "the value of the constant 'limit' cannot be changed"),
     ('مخصص من نوع آخر', 'm = new(1, 5)', 'allocator'),
     ('فك مؤشر قيمته لاشيء (تشغيل)', 'm pointer[i64] = nil\nprint(deref(m))', "dereferencing a pointer whose value is nil (check it first: pointer != nil)"),
@@ -195,7 +195,7 @@ CATALOG_EXAMPLES = [
     ('عملية بتات على غير عدد64', 'print(1.5 & 1)', "the bitwise operation '&' is only for integers but the type 'f64' was found"),
     ('مدمجة تحجز بلا مخصص في بلا_افتراضي', 'no_default\nn = str(5)', "'str' with no allocator allocates from the default one (or frees to it): the unit is in no_default mode (nothing allocates from the default allocator)"),
     ('نسخ على غير حاوية', 'print(copy(5))', "'copy' works with lists, maps, structs, arrays and strings but the type 'i64' was found"),
-    ('الوحدة لا تحوي الاسم', 'import math\nprint(math.jdhrr(4.0))', "the module 'math' does not hold 'jdhrr'"),
+    ('الوحدة لا تحوي الاسم', 'import math\nprint(math.square_root(4.0))', "the module 'math' does not hold 'square_root'"),
     ('العامل .. ملغى', 'print("ا" .. "ب")', 'the \'..\' operator was removed from the language: use "+" between two strings, or a comma inside print'),
     ('نص غير مغلق', 'print("mrhba)', "an unclosed double quote"),
     ('تعبير غير مكتمل', 'x = 1 +\nprint(x)', "an incomplete expression: expected a value but found the end of the line"),
@@ -541,7 +541,7 @@ def catalog_page(entries):
     lines = ["# فهرس رسائل الأخطاء والتحذيرات", "",
              "**مولَّد** من مصادر المجمّع والمكتبة القياسية بـ`scripts/gen_handbook.py` (كل نداء يبلّغ رسالة ثابتة النص؛ `…`",
              "موضع جزء متغير). لا يُحرَّر باليد.", "",
-             "- **defined** const (mndh 0.8.0): ytbah almjma in tag alrsala (`[error semantic E0123]`) wfy `--check --json`",
+             "- **المعرّف** ثابت (منذ 0.8.0): يطبعه المجمّع في وسم الرسالة (`[semantic error E0123]`) وفي `--check --json`",
              "  (الحقل `id`)، وسجلّه الواحد `message_ids.py`. لا يتغير بتحسين نص الرسالة، ولا يُعاد استعمال معرّف رسالة حُذفت.",
              "  رسالة يكتبها البرنامج نفسه (`panic` في شيفرتك) بلا معرّف.",
              "- **رمز الخروج:** 2 لأخطاء الترجمة (لا يُنفَّذ شيء)، 3 لأخطاء التشغيل، 1 لسطر الأوامر، 0 للتحذير (يصير 2 مع",

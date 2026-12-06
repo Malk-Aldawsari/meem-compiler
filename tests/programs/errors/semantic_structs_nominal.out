@@ -158,15 +158,15 @@
      |           ^~~~
   hint: the struct 'malq' is defined with fields that have no types, so its type is not settled yet; write its fields' types (or run --fix).
 
-[semantic error E0163] line 71:10 - the struct 'Second' is defined after 'first' and is not held by value before it is defined
-  71 |     last Second
+[semantic error E0163] line 71:10 - the struct 'second' is defined after 'first' and is not held by value before it is defined
+  71 |     last second
      |          ^~~~~~
-  hint: define 'Second' before 'first', or make the field pointer[Second] or list[Second].
+  hint: define 'second' before 'first', or make the field pointer[second] or list[second].
 
-[semantic error E0163] line 74:17 - the struct 'third' is defined after 'Second' and is not held by value before it is defined
+[semantic error E0163] line 74:17 - the struct 'third' is defined after 'second' and is not held by value before it is defined
   74 |     pairs array[third, 2]
      |                 ^~~~~
-  hint: define 'third' before 'Second', or make the field pointer[third] or list[third].
+  hint: define 'third' before 'second', or make the field pointer[third] or list[third].
 
 [semantic error E0125] line 77:5 - the function or struct 'not_defined_bad' is not defined
   77 | g = not_defined_bad(1)
