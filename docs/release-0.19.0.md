@@ -76,3 +76,45 @@ scripts/err2go.py src --check                # تقرير بلا تغيير
 المدى، نفاد الذاكرة إلا في `try_alloc`): رمز الخروج 3، ولا تُعالَج، ولا تُنفَّذ معها `closure`.
 وسياق الخطأ (`with` و`from` و`message` و`cause` و`errno`) ومخزنه الثابت من 64 خطأً كما كان.
 و`errors:` و`error.name` و`error_name` كما كانت.
+
+---
+
+## 8. نتائج القبول
+
+### gate.sh الكاملة (الإيداع e2fbf7f، 2026-12-06)
+
+| الخطوة | النتيجة |
+|---|---|
+| المجموعة الكاملة | Ran 972 tests in 733.440s OK |
+| الاختبارات الثقيلة | Ran 11 tests in 61.255s OK |
+| بناء الحزمة | خروج: 0 — meem 0.19.0+e2fbf7f |
+| Valgrind | نجح 109، فشل 0، تخطى 29 — كل الفحوص نجحت |
+| فحص القبول | خروج: 0 |
+| مقارنة الأداء بـ 0.18.1 | **لا تراجع: أسوأ نسبة 1.006× في «فيبوناتشي العودية (ن=40)»** (الحدّ 1.10×) |
+| البذور 0-499×4 على الجهاز | Ran 4 tests in 2638.986s OK |
+| البذور 0-499×4 — Debian 12 (glibc 2.36) | Ran 4 tests in 2921.728s OK |
+| البذور 0-499×4 — Ubuntu 22.04 (glibc 2.35) | Ran 4 tests in 2951.733s OK |
+
+بدأت: 2026-12-06T20:47:12+03:00 — انتهت: 2026-12-06T23:34:05+03:00.
+
+**972 اختباراً** بدل 970 في 0.18.1: برامج مرجعية جديدة للأخطاء (`features/errors_go` و
+`features/errors_match_set` و`features/closure_cleanup_fails` و`features/no_returns_in_error_branch`
+و`errors/errors_zero_container`) وأنداد لها، مقابل حذف اختبارَي قاعدتين زالتا
+(`features/closure_iferr` و`errors/closure_iferr_errors`) و`features/errors_try_iferr` الذي حلّ
+محلّه `features/errors_go`. ومولّد البرامج العشوائية (`tests/fuzz_gen.py`) يولّد صيغة 0.19 كلها.
+
+### AddressSanitizer (clang-14 في حاوية Ubuntu 22.04)
+
+164 برنامجاً وُلِّد منها IR (كانت 163)، **163 مطابقاً، 0 تقرير AddressSanitizer، 0 تعذّرت
+ترجمته**، والاختلاف الوحيد `extern_functions_c` هو نفسه الموجود في 0.17.3 و0.18.0 و0.18.1.
+
+### الأرشيف
+
+```
+meem-0.19.0-linux-x86_64.tar.xz
+sha256: c4589617a9274b17ee65215f07c65e8934c32d2a072efdd50b04f28ddb0e013a
+الحجم: 47.4 م.ب
+```
+
+بُني من الوسم `v0.19.0` (الإيداع `e2fbf7f`) بـ`scripts/package-release.sh` في حاوية أوبونتو 22.04،
+وتجزئته ثابتة لكل إعادة بناء من الوسم نفسه. ومعه `LICENSE` و`LICENSE.en` في جذره.
