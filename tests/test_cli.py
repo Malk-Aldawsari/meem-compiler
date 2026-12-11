@@ -263,7 +263,8 @@ class CliTests(unittest.TestCase):
         self.assertIn("come with build", err)
 
     # ------------------------------------------------------------ الترميز
-    BAD_SOURCE = 'x = "'.encode("utf-8") + "hello".encode("cp1256") + '"\nprint(x)\n'.encode("utf-8")
+    # بايتات ليست UTF-8: نصّ عربي بترميز cp1256 (غرض الفحص نفسه، فيبقى عربياً — 0.19.1)
+    BAD_SOURCE = 'x = "'.encode("utf-8") + "مرحبا".encode("cp1256") + '"\nprint(x)\n'.encode("utf-8")
 
     def run_bytes(self, args, stdin=b""):
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=PROJECT_ROOT)

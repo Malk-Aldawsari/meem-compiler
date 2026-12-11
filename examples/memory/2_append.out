@@ -1,8 +1,8 @@
 20001
 20001 20002
 --- stderr ---
-[memory] note: blocks not freed from default: 12 (69781 bytes), returned to the system at exit
-  line 5: 11 blocks, 69763 bytes
+[memory] note: blocks not freed from default: 11 (34950 bytes), returned to the system at exit
+  line 5: 10 blocks, 34932 bytes
   line 3: 1 block, 18 bytes
   hint: a repeated allocation on one line (a loop, most likely) is returned with  closure free(...)  right after it is made, or with an arena for the stage
 --- exit: 0 ---

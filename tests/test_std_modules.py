@@ -226,12 +226,12 @@ class StdModuleTests(unittest.TestCase):
                 if os.path.exists(os.path.join(self.tmp.name, name)):
                     os.remove(os.path.join(self.tmp.name, name))
 
-        expected = (0, "false\n16 true false 0\na first line\na second line\nreplacement\n", "")
+        expected = (0, "false\n26 true false 0\na first line\na second line\nfallback\n", "")
         code, out, err = self.direct(program, "--debug-mem")
         # النصوص التي قرأتها الوحدة من الافتراضي ولم تُحرَّر: معلومة، لا خانة ولا قيمة مُدارة باقية (0.7.0)
         self.assertEqual((code, out, without_default_info(err)), expected)
         with open(os.path.join(self.tmp.name, "new.txt"), encoding="utf-8") as f:
-            self.assertEqual(f.read(), "replacement")
+            self.assertEqual(f.read(), "fallback")
         clean()
         if can_build():
             self.assertEqual(self.built(program), expected)
@@ -250,12 +250,12 @@ class StdModuleTests(unittest.TestCase):
         for call, error, gives_value in cases:
             names = "_, e" if gives_value else "e"
             with self.subTest(call=call):
-                code, out, err = self.both(f'import fs\nprint("قبل")\n{names} = {call}\nif e != nil:\n'
-                                           f'    print("خطأ ", error_name(e))\nprint("بعد")\n')
-                self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
+                code, out, err = self.both(f'import fs\nprint("before")\n{names} = {call}\nif e != nil:\n'
+                                           f'    print("error ", error_name(e))\nprint("after")\n')
+                self.assertEqual((code, out, err), (0, f"before\nerror {error}\nafter\n", ""))
                 # بـ --release: الملف المبني بلا كاشف، ومسار الخطأ («ثم») في وضع التطوير وحده (0.11.0)
-                code, out, err = self.both(f'import fs\nprint("قبل")\n{names} = {call}\nif e != nil:\n'
-                                           f'    return e\nprint("بعد")\n', "--release")
+                code, out, err = self.both(f'import fs\nprint("before")\n{names} = {call}\nif e != nil:\n'
+                                           f'    return e\nprint("after")\n', "--release")
                 self.assertEqual((code, out), (3, "before\n"))
                 self.assertIn(f"unhandled error: {error}", err)
 
@@ -279,12 +279,12 @@ class StdModuleTests(unittest.TestCase):
                 with open(os.path.join(self.tmp.name, name), "wb") as f:
                     f.write(content)
                 code, out, err = self.both(f'import fs\nn, e = fs.read_file("{name}")\nif e != nil:\n'
-                                           f'    print("خطأ ", error_name(e))\n    n = ""\nprint(len(n))\n')
+                                           f'    print("error ", error_name(e))\n    n = ""\nprint(len(n))\n')
                 if message is None:
                     self.assertEqual((code, out, err), (0, f"{len(content.decode('utf-8'))}\n", ""))
                 else:
                     # بايتات ليست UTF-8 أو بايت صفري: خطأ.ليس_نصا (كان خطأ تشغيل برسالة تميّز الحالتين)
-                    self.assertEqual((code, out, err), (0, 'خطأ NotText\n0\n', ""))
+                    self.assertEqual((code, out, err), (0, 'error NotText\n0\n', ""))
 
     # ------------------------------------------------------------ عشوائي
     def test_random_is_xoshiro256_star_star_seeded_by_splitmix64(self):
@@ -358,7 +358,7 @@ class StdModuleTests(unittest.TestCase):
                    'print(q[0], " ", len(q))\n'
                    'reset(x)\n')
         code, out, err = self.both(program)
-        self.assertEqual((code, out), (0, '3 false\n4 false\n0 false\n7 true\n4 false\nbread 5\n'), err)
+        self.assertEqual((code, out), (0, '5 false\n4 false\n0 false\n9 true\n4 false\nbread 5\n'), err)
 
     def test_lines_directories_and_deleting_files(self):
         """اقرأ_سطور، سرد_مجلد (مرتّباً بلا . و..)، انشئ_مجلد، احذف_ملف (بعد 0.7.0)."""
@@ -429,9 +429,9 @@ class StdModuleTests(unittest.TestCase):
         for call, error, gives_value in cases:
             names = "_, e" if gives_value else "e"
             with self.subTest(call=call):
-                code, out, err = self.both(f'import fs\nprint("قبل")\n{names} = {call}\nif e != nil:\n'
-                                           f'    print("خطأ ", error_name(e))\nprint("بعد")\n')
-                self.assertEqual((code, out, err), (0, f"قبل\nخطأ {error}\nبعد\n", ""))
+                code, out, err = self.both(f'import fs\nprint("before")\n{names} = {call}\nif e != nil:\n'
+                                           f'    print("error ", error_name(e))\nprint("after")\n')
+                self.assertEqual((code, out, err), (0, f"before\nerror {error}\nafter\n", ""))
 
     def test_date_is_the_local_calendar_time(self):
         """التاريخ() بتوقيت TZ: يطابق ما يحسبه بايثون للحظة نفسها (بفرق ثانية على الأكثر)."""

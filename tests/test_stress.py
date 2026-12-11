@@ -105,7 +105,7 @@ class StressTests(unittest.TestCase):
                            ("replace", '    n = replace(n, "a", "aa")\n')):
             for options in ((), ("--debug-mem",)):
                 with self.subTest(how=name, options=options):
-                    code, out, err, _ = self.run_source(f'n = "ابجد"\nfor z in range(0, 40):\n{body}print(len(n))\n',
+                    code, out, err, _ = self.run_source(f'n = "abcd"\nfor z in range(0, 40):\n{body}print(len(n))\n',
                                                         *options, memory_cap=cap)
                     self.assertEqual((code, out), (3, ""), err)
                     self.assertIn("out of memory: could not allocate a str's memory", err)
