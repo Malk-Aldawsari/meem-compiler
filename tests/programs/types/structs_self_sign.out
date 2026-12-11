@@ -1,11 +1,11 @@
 tree { value: 1, children: [tree { value: 2, children: [] }, tree { value: 3, children: [tree { value: 4, children: [tree { value: 6, children: [] }] }, tree { value: 5, children: [] }] }] }
-عدد: 6  عمق: 4  مجموع: 21
+number: 6  depth: 4  sum: 21
 3 3 3
 7 8 4 40
-folder { name: بيت, contents: {صور: folder { name: صور, contents: {رحلة: folder { name: رحلة, contents: {} }} }} }
+folder { name: home, contents: {images: folder { name: images, contents: {trip: folder { name: trip, contents: {} }} }} }
 true 1
-section { name: هندسة, employees: [employee { name: علي, sections: [section { name: بحث, employees: [] }] }] }
-country { name: مصر, cities: [city { name: القاهرة, districts: {م: district { name: المعادي, twins: [country { name: توأم, cities: [] }] }} }] }
+section { name: geometry, employees: [employee { name: Alice, sections: [section { name: search, employees: [] }] }] }
+country { name: Egypt, cities: [city { name: Cairo, districts: {m: district { name: Maadi, twins: [country { name: twin, cities: [] }] }} }] }
 1 2
 40
 tree { value: 39, children: [tree { value: 38, children: [tree { value: 37, children: [tree { value: 36, children: [tree { value: 35, children: [tree { value: 34, children: [tree { value: 33, children: [tree { value: 32, children: [tree { value: 31, children: [tree { value: 30, children: [tree { value: 29, children: [tree { value: 28, children: [tree { value: 27, children: [tree { value: 26, children: [tree { value: 25, children: [tree { value: 24, children: [tree { value: 23, children: [tree { value: 22, children: [tree { value: 21, children: [tree { value: 20, children: [tree { value: 19, children: [tree { value: 18, children: [tree { value: 17, children: [tree { value: 16, children: [tree { value: 15, children: [tree { value: 14, children: [tree { value: 13, children: [tree { value: 12, children: [tree { value: 11, children: [tree { value: 10, children: [tree { value: 9, children: [tree { value: 8, children: [tree { value: 7, children: [tree { value: 6, children: [tree { value: 5, children: [tree { value: 4, children: [tree { value: 3, children: [tree { value: 2, children: [tree { value: 1, children: [tree { value: 0, children: [] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }] }
@@ -14,7 +14,7 @@ tree { value: 1, children: [tree { value: 9, children: [tree { value: 8, childre
 tree { value: 1, children: [tree { value: 1, children: [...] }] }
 [tree { value: 1, children: [...] }]
 tree { value: 1, children: [tree { value: 1, children: [...] }, tree { value: 2, children: [tree { value: 2, children: [...] }, tree { value: 1, children: [...] }, tree { value: 2, children: [...] }, tree { value: 1, children: [...] }] }, tree { value: 1, children: [...] }, tree { value: 2, children: [tree { value: 2, children: [...] }, tree { value: 1, children: [...] }, tree { value: 2, children: [...] }, tree { value: 1, children: [...] }] }] }
-folder { name: حلقة, contents: {نفسي: folder { name: حلقة, contents: {...} }} }
+folder { name: loop, contents: {myself: folder { name: loop, contents: {...} }} }
 --- stderr ---
 [runtime error E0340] line 116:8 - a cyclic structure is not copied (a container holding itself, or nesting deeper than 100000 levels)
   copy = copy(circle)

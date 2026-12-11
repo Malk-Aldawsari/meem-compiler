@@ -1,7 +1,7 @@
 --- stderr ---
 
 [semantic error E0445] line 2:7 - 'with' and 'from' follow an error value, but 'i64' was found
-   2 | x = 5 with "نص"
+   2 | x = 5 with "text"
      |       ^~~
   hint: the form is:  return error.name from e with "detail", value
 

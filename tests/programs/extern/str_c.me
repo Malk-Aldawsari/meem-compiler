@@ -8,15 +8,15 @@ cstruct entry:
     name c_str
     value i32
 
-n = "مرحبا " + str(42)
+n = "hello " + str(42)
 e = c_str(n)
 print(length_c(e), " ", len(n))
 x = arena(default)
-e2 = c_str("ميم", x)
+e2 = c_str("meem", x)
 m = entry(e2, 7)
 k = copy_to_c(m.name)
 danger:
-    print(from_c_str(e), "|", from_c_str(k), "|", from_c_str(env_as_c("لا_يوجد_متغير_كهذا")))
+    print(from_c_str(e), "|", from_c_str(k), "|", from_c_str(env_as_c("NO_VARIABLE_LIKE_THIS")))
     value = from_c_str(k)
     if value == nil:
         value = ""
@@ -31,8 +31,8 @@ reset(x)
 extern func copy_raw(e str) raw_pointer as "strdup"
 extern func copy_sy(e str) c_str as "strdup"
 extern func ahrr_raw(e raw_pointer) void as "free"
-raw = copy_raw("من C")
-k = copy_sy("ميم")
+raw = copy_raw("from C")
+k = copy_sy("meem")
 danger:
     e = convert(raw, c_str)
     print(from_c_str(e), " ", e[0], " ", k[1])

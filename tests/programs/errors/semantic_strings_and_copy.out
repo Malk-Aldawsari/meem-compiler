@@ -1,11 +1,11 @@
 --- stderr ---
 
 [semantic error E0200] line 4:9 - a string's index must be an integer but 'str' was found
-   4 | print(x["ا"])
+   4 | print(x["a"])
      |         ^
 
 [semantic error E0157] line 5:2 - the type 'str' does not support indexing
-   5 | x[0] = 'ب'
+   5 | x[0] = 'b'
      |  ^
   hint: strings are not changed in place; build a new one with replace() or with cut() and '+'.
 
@@ -45,15 +45,15 @@
      |            ^
 
 [semantic error E0177] line 14:19 - argument number 2 to 'join' must be a str but the type 'i64' was found
-  14 | print(join(["ا"], 1))
+  14 | print(join(["a"], 1))
      |                   ^
 
 [semantic error E0177] line 15:23 - argument number 3 to 'replace' must be a str but the type 'i64' was found
-  15 | print(replace(x, "ن", 5))
+  15 | print(replace(x, "n", 5))
      |                       ^
 
 [semantic error E0091] line 16:7 - 'replace' needs 3 arguments, got 2 arguments
-  16 | print(replace(x, "ن"))
+  16 | print(replace(x, "n"))
      |       ^~~~~~~
   hint: the form is: replace(text, old, new[, allocator])
 

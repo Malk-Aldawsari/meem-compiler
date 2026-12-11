@@ -30,7 +30,7 @@
      |            ^
 
 [semantic error E0117] line 29:12 - the function 'anwaa_mkhtlfa' returns 'list[i64]' in one place and 'list[str]' in another
-  29 |     return ["نص"]
+  29 |     return ["text"]
      |            ^
   hint: the function must return the same type on every path; declaring the item type settles it, like: list[str].
 
@@ -60,7 +60,7 @@
   hint: the divisor here is always zero.
 
 [semantic error E0130] line 49:9 - the operation '*=' is not supported for the types 'i64' and 'str'
-  49 | counter *= "نص"
+  49 | counter *= "text"
      |         ^~
 
 [semantic error E0192] line 50:22 - the step of 'range' cannot be zero

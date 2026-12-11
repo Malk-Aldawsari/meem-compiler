@@ -6,7 +6,7 @@ struct node:
     next pointer[node] = nil
 z = 5
 print(deref(z))
-m pointer[i64] = new("نص")
+m pointer[i64] = new("text")
 q = [1]
 free(q)
 y pointer[i64] = new(1)
@@ -19,7 +19,7 @@ b pointer = new(1)
 print(y.x)
 print(y[0])
 f pointer[void] = nil
-text1 = "ا" + y
+text1 = "a" + y
 r = nil
 r = new(1)
 d = {y: 1}
@@ -36,7 +36,7 @@ takhdh(y)
 takhdh(point(1, 2))
 print(len(q)) = 3
 len(q) += 1
-deref(y) = "نص"
+deref(y) = "text"
 print(n.NotFound)
 k pointer[list] = new([1])
 c = new(nil)
@@ -48,7 +48,7 @@ print(point(1, 2) == nil, n == nil, n != n)
 free(point(1, 2))
 m2 pointer[node] = new(node(1))
 m2.next.next = 5
-m2.value = "نص"
+m2.value = "text"
 // متغير أو حقل يبدأ بـ لاشيء بلا نوع ثم يُسند إليه مؤشر
 struct old:
     target = nil
@@ -62,8 +62,8 @@ func tbda_empty() i64:
 print(tbda_empty())
 list_farghat = [nil, nil]
 append(list_farghat, new(1))
-map_empty = {"ا": nil}
-map_empty["ب"] = new(1)
+map_empty = {"a": nil}
+map_empty["b"] = new(1)
 const const_name_empty = nil
 ptrs_shyha = [nil, new(1), nil]
-append(ptrs_shyha, new("نص"))
+append(ptrs_shyha, new("text"))

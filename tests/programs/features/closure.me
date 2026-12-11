@@ -1,18 +1,18 @@
 // خاتمه: نهاية الكتلة، ارجع، توقف وتجاوز، الحلقات، الفروع، الترتيب العكسي، المستوى الأعلى، والقيم المُدارة
 func f(n i64) i64:
-    closure print("خاتمة ف الأولى ", n)
-    closure print("خاتمة ف الثانية")
+    closure print("first closure of f ", n)
+    closure print("second closure of f")
     if n > 1:
-        closure print("خاتمة فرع اذا")
+        closure print("closure of the if branch")
         return n * 10
     else:
-        closure print("خاتمة فرع غير ذلك")
-    print("نهاية ف")
+        closure print("closure of the else branch")
+    print("end of f")
     return n
 
 func find(q list[i64], target i64) i64:
     for z in q:
-        closure print("  فُحص ", z)
+        closure print("  checked ", z)
         if z == target:
             return z
     return -1
@@ -28,33 +28,33 @@ print(find([4, 5, 6], 5))
 print(cell(21))
 
 for z in range(0, 4):
-    closure print("  نهاية الدورة ", z)
+    closure print("  end of the round ", z)
     if z == 1:
         skip
     if z == 3:
         stop
-    print("جسم ", z)
+    print("body ", z)
 
 n = 0
 while n < 2:
     closure n += 1
-    print("طالما ", n)
+    print("while ", n)
 
 match n:
     case 2:
-        closure print("خاتمة حاله")
-        print("حاله 2")
+        closure print("closure of match")
+        print("match 2")
     case _:
-        print("غيرها")
+        print("others")
 
 // التعبير يُقيَّم عند الخروج، والقيم المُدارة تبقى صحيحة
 texts list[str] = []
 for z in range(0, 3):
-    tt = "دورة " + str(z)
+    tt = "round " + str(z)
     closure free(tt)                     // تُنفَّذ بعد التي تليها (بعكس الترتيب): ت حيٌّ حين يُبنى منه ما يُضاف
     closure append(texts, tt + "!")
 print(texts)
 
-closure print("آخر البرنامج")
-closure print("قبل الأخير")
-print("نهاية الجمل")
+closure print("end of the program")
+closure print("before the last")
+print("end of the statements")

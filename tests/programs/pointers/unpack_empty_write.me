@@ -2,7 +2,7 @@
 struct point:
     x i64
 func write(n pointer[point]) void:
-    print("داخل الدالة")
+    print("inside the function")
     n.x = 5
 write(new(point(1)))
 write(nil)

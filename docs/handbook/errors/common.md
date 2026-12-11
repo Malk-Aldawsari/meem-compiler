@@ -9,7 +9,7 @@
 **يسببه:**
 
 ```ميم
-print("العمر " + 30)
+print("age " + 30)
 ```
 
 ```خطأ
@@ -17,9 +17,9 @@ print("العمر " + 30)
 --- stdout ---
 --- stderr ---
 
-[semantic error E0226] line 1:16 - cannot add 'str' and 'i64' with '+': the two types differ and there is no automatic conversion
-   1 | print("العمر " + 30)
-     |                ^
+[semantic error E0226] line 1:14 - cannot add 'str' and 'i64' with '+': the two types differ and there is no automatic conversion
+   1 | print("age " + 30)
+     |              ^
   hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
 ```
 
@@ -27,13 +27,13 @@ print("العمر " + 30)
 **يصلحه:**
 
 ```ميم
-print("العمر " + str(30))
-print("العمر ", 30)
+print("age " + str(30))
+print("age ", 30)
 ```
 
 ```الناتج
-العمر 30
-العمر 30
+age 30
+age 30
 ```
 
 
@@ -147,7 +147,7 @@ print(counter)
 
 ```ميم
 x = 1
-x = "واحد"
+x = "one"
 ```
 
 ```خطأ
@@ -156,7 +156,7 @@ x = "واحد"
 --- stderr ---
 
 [semantic error E0408] line 2:1 - cannot assign a value of type 'str' to the variable 'x' of type 'i64'
-   2 | x = "واحد"
+   2 | x = "one"
      | ^
   hint: strings are not turned into numbers on their own.
 ```
@@ -166,12 +166,12 @@ x = "واحد"
 
 ```ميم
 x = 1
-describe = "واحد"
+describe = "one"
 print(x, " ", describe)
 ```
 
 ```الناتج
-1 واحد
+1 one
 ```
 
 
@@ -245,31 +245,31 @@ print(q[len(q) - 1])
 **يسببه:**
 
 ```ميم
-z = {"سارة": 30}
-print(z["علي"])
+z = {"Sarah": 30}
+print(z["Alice"])
 ```
 
 ```خطأ
 رمز الخروج: 3
 --- stdout ---
 --- stderr ---
-[runtime error E0337] line 2:8 - the key 'علي' is not in the map
-  print(z["علي"])
+[runtime error E0337] line 2:8 - the key 'Alice' is not in the map
+  print(z["Alice"])
 ```
 
 
 **يصلحه:**
 
 ```ميم
-z = {"سارة": 30}
-if contains(z, "علي"):
-    print(z["علي"])
+z = {"Sarah": 30}
+if contains(z, "Alice"):
+    print(z["Alice"])
 else:
-    print("لا عمر لعلي")
+    print("no age for Alice")
 ```
 
 ```الناتج
-لا عمر لعلي
+no age for Alice
 ```
 
 
@@ -298,11 +298,11 @@ b = 0
 if b != 0:
     print(10 / b)
 else:
-    print("لا قسمة على صفر")
+    print("no division by zero")
 ```
 
 ```الناتج
-لا قسمة على صفر
+no division by zero
 ```
 
 
@@ -347,7 +347,7 @@ print(x, " ", k)
 **يسببه:**
 
 ```ميم
-print(parse("ثلاثة", i64) + 1)
+print(parse("three", i64) + 1)
 ```
 
 ```خطأ
@@ -356,7 +356,7 @@ print(parse("ثلاثة", i64) + 1)
 --- stderr ---
 
 [semantic error E0399] line 1:7 - 'parse(...)' returns a value and an error: take them both
-   1 | print(parse("ثلاثة", i64) + 1)
+   1 | print(parse("three", i64) + 1)
      |       ^~~~~
   hint: write  value, err = parse(...)  and then  if err != nil:  (or  match err), or drop the error on purpose with  value, _ = parse(...)
 ```
@@ -365,13 +365,13 @@ print(parse("ثلاثة", i64) + 1)
 **يصلحه:**
 
 ```ميم
-value, err = parse("ثلاثة", i64)
+value, err = parse("three", i64)
 if err != nil:
     value = 0
 print(value + 1)
-n, e = parse("٣", i64)
+n, e = parse("3", i64)
 if e != nil:
-    print("ليس عدداً: ", e)
+    print("not a number: ", e)
     n = 0
 print(n)
 ```
@@ -388,7 +388,7 @@ print(n)
 
 ```ميم
 import fs
-fs.write_file("ناتج.txt", "سطر\n")
+fs.write_file("out.txt", "line\n")
 ```
 
 ```خطأ
@@ -397,7 +397,7 @@ fs.write_file("ناتج.txt", "سطر\n")
 --- stderr ---
 
 [semantic error E0397] example.me:2:4 - the result of 'fs.write_file(...)' may be an error and is dropped
-   2 | fs.write_file("ناتج.txt", "سطر\n")
+   2 | fs.write_file("out.txt", "line\n")
      |    ^~~~~~~~~~~~~
   hint: write  err = fs.write_file(...)  and then  if err != nil:  (or  match err), or drop the error on purpose with  _ = fs.write_file(...)
 ```
@@ -407,21 +407,21 @@ fs.write_file("ناتج.txt", "سطر\n")
 
 ```ميم
 import fs
-e = fs.write_file("ناتج.txt", "سطر\n")
+e = fs.write_file("out.txt", "line\n")
 if e != nil:
-    print("تعذّرت الكتابة: ", e)
-err = fs.append_file("ناتج.txt", "سطر ثانٍ\n")
+    print("could not write: ", e)
+err = fs.append_file("out.txt", "a second line\n")
 if err != nil:
     return err
-value, err = fs.read_file("ناتج.txt")
+value, err = fs.read_file("out.txt")
 if err != nil:
     panic("unhandled error: " + error_name(err))
 print(value)
 ```
 
 ```الناتج
-سطر
-سطر ثانٍ
+line
+a second line
 
 ```
 
@@ -461,7 +461,7 @@ func aqra_count(n str) (i64, error?):
 value, err = aqra_count("5")
 if err != nil:
     value = -1
-value2, err = aqra_count("س")
+value2, err = aqra_count("s")
 if err != nil:
     value2 = -1
 print(value, " ", value2)
@@ -479,7 +479,7 @@ print(value, " ", value2)
 ```ميم
 func sign_text(x i64) str:
     if x > 0:
-        return "موجب"
+        return "positive"
 print(sign_text(-1))
 ```
 
@@ -500,13 +500,13 @@ print(sign_text(-1))
 ```ميم
 func sign_text(x i64) str:
     if x > 0:
-        return "موجب"
-    return "غير موجب"
+        return "positive"
+    return "not positive"
 print(sign_text(-1))
 ```
 
 ```الناتج
-غير موجب
+not positive
 ```
 
 

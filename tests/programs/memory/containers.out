@@ -5,12 +5,12 @@
 8
 [80]
 [[0, 1], [0, 1], [4], [0, 1]] 4
-{م0: [0, 1, 4], م2: [0, 1, 4], جديد: []} 14
-shelf { name: ادب, wrote: [مستبدله], index: {ادب: 1} } [ادب-1, مشترك] [ادب-1, مشترك, في النسخة] {مؤقت: 1}
-3 [ثالث-1] بديل
-[1] [خانة-1, اضافي]
-ا+ب+ج 2 [0, 1] []
+{m0: [0, 1, 4], m2: [0, 1, 4], new: []} 14
+shelf { name: arts, wrote: [replaced], index: {arts: 1} } [arts-1, shared] [arts-1, shared, in the copy] {temporary: 1}
+3 [third-1] fallback
+[1] [slot-1, extra]
+a+b+c 2 [0, 1] []
 1
 3
-م0
+m0
 --- exit: 0 ---

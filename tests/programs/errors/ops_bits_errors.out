@@ -16,7 +16,7 @@
   hint: the bitwise operations are on integers (in two's complement).
 
 [semantic error E0198] line 4:11 - the bitwise operation '<<' is only for integers but the type 'str' was found
-   4 | print("ا" << 1)
+   4 | print("a" << 1)
      |           ^~
   hint: the bitwise operations are on integers (in two's complement).
 

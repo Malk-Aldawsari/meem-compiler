@@ -1,4 +1,4 @@
-قبل الخطأ
+before the error
 --- stderr ---
 [runtime error E0357] <stdlib>/math.me:146:9 - math.asin: the value must be between -1 and 1
           panic("math.asin: the value must be between -1 and 1")

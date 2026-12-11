@@ -14,13 +14,13 @@ func start(stages list[stage], input str) (str, error?):
         if e != nil:
             return error.fail_stage from e with m.name
     return n, nil
-q list[stage] = [stage("أ", grow), stage("ب", grow)]
-value, err = start(q, "س")
+q list[stage] = [stage("A", grow), stage("b", grow)]
+value, err = start(q, "s")
 if err != nil:
-    value = "؟"
+    value = "?"
 print(value)
-append(q, stage("ج", empty_yfshl))
-result, e = start(q, "ص")
+append(q, stage("c", empty_yfshl))
+result, e = start(q, "f")
 if e != nil:
     print(e)
     result = ""

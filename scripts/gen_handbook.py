@@ -49,49 +49,49 @@ RELEASE_VERSION = release_version()
 # مثال لكل مدمجة: مصدر يُشغَّل ويُسجَّل ناتجه
 BUILTIN_EXAMPLES = {
     # النص بالبايت (0.14.0)
-    "byte_len": 'print(len("ميم"), " ", byte_len("ميم"))',
+    "byte_len": 'print(len("meem"), " ", byte_len("meem"))',
     "byte_at": 'print(byte_at("abc", 1))',
-    "byte_slice": 'print(byte_slice("ميم: 3", 0, 6))',
-    "find_byte": 'print(find_byte("ميم: 3", ":"), " ", find_byte("ميم", "x"))',
+    "byte_slice": 'print(byte_slice("meem: 3", 0, 6))',
+    "find_byte": 'print(find_byte("meem: 3", ":"), " ", find_byte("meem", "x"))',
     "bytes": 'sh = bytes("ab")\nprint(sh)\nfree(sh)',
-    "str_from_bytes": 'sh = bytes("ميم")\nvalue, err = str_from_bytes(sh)\nif err != nil:\n    value = "؟"\nprint(value)\nfree(sh)',
-    "print": 'print("س = ", 3, " ", [1, 2], " ", true)',
-    "len": 'print(len("مرحبا"), " ", len([1, 2, 3]), " ", len({"ا": 1}))',
+    "str_from_bytes": 'sh = bytes("meem")\nvalue, err = str_from_bytes(sh)\nif err != nil:\n    value = "?"\nprint(value)\nfree(sh)',
+    "print": 'print("x = ", 3, " ", [1, 2], " ", true)',
+    "len": 'print(len("hello"), " ", len([1, 2, 3]), " ", len({"a": 1}))',
     "append": 'q = [1]\nappend(q, 2)\nprint(q)',
     "read_line": 'x = read_line()\nprint("[", x, "]")',
-    "parse": 'n, err = parse("42", i64)\nif err != nil:\n    n = 0\nbad, err = parse("س", i64)\nif err != nil:\n    bad = -1\nprint(n + 1, " ", bad)',
+    "parse": 'n, err = parse("42", i64)\nif err != nil:\n    n = 0\nbad, err = parse("s", i64)\nif err != nil:\n    bad = -1\nprint(n + 1, " ", bad)',
     "wrapping": 'print(wrapping(300, byte), " ", wrapping(-1, u16))',
     "wrapping_add": 'print(wrapping_add(i8(127), i8(1)), " ", wrapping_add(u8(250), 10))',
     "wrapping_sub": 'print(wrapping_sub(u8(0), 1))',
     "wrapping_mul": 'print(wrapping_mul(u8(16), 16), " ", wrapping_mul(i64(4611686018427387904), 2))',
     "str": 'print(str(12) + str(0.5) + str(true))',
-    "has": 'q = {"ا": 1}\nprint(has(q, "ا"), " ", has(q, "ب"))',
-    "remove": 'q = {"ا": 1, "ب": 2}\nremove(q, "ا")\nl = [10, 20, 30]\nremove(l, 1)\nprint(q, " ", l)',
+    "has": 'q = {"a": 1}\nprint(has(q, "a"), " ", has(q, "b"))',
+    "remove": 'q = {"a": 1, "b": 2}\nremove(q, "a")\nl = [10, 20, 30]\nremove(l, 1)\nprint(q, " ", l)',
     "copy": 'a = [[1], [2]]\nb = copy(a)\nappend(b[0], 9)\nprint(a, " ", b)',
     "list_of": 'arena = arena(default)\nq = list_of([1, 2, 3], arena)\nprint(q)\nreset(arena)',
-    "panic": 'print("قبل")\npanic("توقف هنا")',
+    "panic": 'print("before")\npanic("stopped here")',
     "new": 'm = new(41)\nprint(deref(m) + 1)\nfree(m)',
-    "deref": 'm = new("نص")\nprint(deref(m))\nfree(m)',
+    "deref": 'm = new("text")\nprint(deref(m))\nfree(m)',
     "free": 'm = new(1)\nfree(m)\nprint(m == nil)',
-    "substr": 'print(substr("مرحبا بالعالم", 0, 5), "|", substr("مرحبا", 2))',
-    "split": 'print(split("ا,ب,,ج", ","))',
-    "join": 'print(join(["ا", "ب", "ج"], " - "))',
-    "replace": 'print(replace("قطة وقطة", "قطة", "كلب"))',
-    "upper": 'print(upper("Meem ميم"))',
-    "lower": 'print(lower("MEEM ميم"))',
-    "concat": 'n = concat("س = ", 3, "، ص = ", 4.5)\nprint(n)',
-    "sub": 'n = "مرحبا بالعالم"\nprint(sub(n, 6), "|", sub(n, 0, 5))',
+    "substr": 'print(substr("hello world", 0, 5), "|", substr("hello", 2))',
+    "split": 'print(split("a,b,,c", ","))',
+    "join": 'print(join(["a", "b", "c"], " - "))',
+    "replace": 'print(replace("a cat and a cat", "cat", "dog"))',
+    "upper": 'print(upper("Meem meem"))',
+    "lower": 'print(lower("MEEM meem"))',
+    "concat": 'n = concat("x = ", 3, ", y = ", 4.5)\nprint(n)',
+    "sub": 'n = "hello world"\nprint(sub(n, 6), "|", sub(n, 0, 5))',
     "range": 'for z in range(0, 3):\n    print(z)',
-    "arena": 'arena = arena(default)\nclosure reset(arena)\nq = split("ا ب ج", " ", arena)\nprint(q)',
-    "tracker": 'k = tracker(default)\nm = new(1, k)\nfree(m, k)\nreset(k)\nprint("لا تسريب")',
+    "arena": 'arena = arena(default)\nclosure reset(arena)\nq = split("a b c", " ", arena)\nprint(q)',
+    "tracker": 'k = tracker(default)\nm = new(1, k)\nfree(m, k)\nreset(k)\nprint("no leak")',
     "fixed_buffer": 'danger:\n    raw = alloc(byte, 256)\n    m = fixed_buffer(raw)\n    e = new(7, m)\n    print(deref(e))\n    reset(m)\n    free(raw)',
     "reset": 'arena = arena(default)\nq = list_of([1, 2], arena)\nprint(len(q))\nreset(arena)',
     "alloc": 'sh = alloc(i32, 3)\nsh[0] = 7\nprint(sh, " ", len(sh))\nfree(sh)',
-    "try_alloc": 'sh, e = try_alloc(i64, 4)\nif e != nil:\n    panic("لا ذاكرة")\nprint(len(sh))\nfree(sh)',
+    "try_alloc": 'sh, e = try_alloc(i64, 4)\nif e != nil:\n    panic("out of memory")\nprint(len(sh))\nfree(sh)',
     "alloc_raw": 'danger:\n    m = alloc_raw(i64, 2)\n    m[1] = 5\n    print(m[0] + m[1])\n    free(m)',
     "size_of": 'print(size_of(i64), " ", size_of(i32), " ", size_of(byte))',
-    "c_str": 'e = c_str("ميم")\ndanger:\n    print(from_c_str(e), " ", e[0])\nfree(e)',
-    "from_c_str": 'e = c_str("سي")\ndanger:\n    print(len(from_c_str(e)))\nfree(e)',
+    "c_str": 'e = c_str("meem")\ndanger:\n    print(from_c_str(e), " ", e[0])\nfree(e)',
+    "from_c_str": 'e = c_str("C")\ndanger:\n    print(len(from_c_str(e)))\nfree(e)',
     "slice": 'danger:\n    m = alloc_raw(i64, 3)\n    sh = slice(m, 3)\n    sh[2] = 9\n    print(sh)\n    free(m)',
     "raw_slice": 'extern func copy(n str) raw_pointer as "strdup"\nextern func ahrr_c(m raw_pointer) void as "free"\nraw = copy("abc")\ndanger:\n    sh = raw_slice(raw, byte, 3)\n    print(sh)\nahrr_c(raw)',
     "chunk": 'sh = alloc(i64, 5)\nsh[3] = 3\nprint(chunk(sh, 2, 4))\nfree(sh)',
@@ -104,47 +104,47 @@ BUILTIN_EXAMPLES = {
     "u32": 'print(u32(4000000000))',
     "u64": 'print(u64(9223372036854775807))',
     "f32": 'print(f32(0.1))',
-    "eof": 'lines = 0\nwhile true:\n    if eof():\n        stop\n    x = read_line()\n    lines += 1\nprint("اسطر: ", lines)',
-    "find": 'print(find("مرحبا بالعالم", "بال"), " ", find([5, 7, 9], 9), " ", find([1], 4))',
-    "contains": 'print(contains("ميم", "ي"), " ", contains([1, 2], 3), " ", contains({"ا": 1}, "ا"))',
-    "trim": 'print("[", trim("  نص  \\n"), "]")',
-    "starts_with": 'print(starts_with("مرحبا", "مر"), " ", starts_with("مرحبا", "حبا"))',
-    "ends_with": 'print(ends_with("ملف.txt", ".txt"), " ", ends_with("ملف.txt", ".م"))',
+    "eof": 'lines = 0\nwhile true:\n    if eof():\n        stop\n    x = read_line()\n    lines += 1\nprint("lines: ", lines)',
+    "find": 'print(find("hello world", "wel"), " ", find([5, 7, 9], 9), " ", find([1], 4))',
+    "contains": 'print(contains("meem", "y"), " ", contains([1, 2], 3), " ", contains({"a": 1}, "a"))',
+    "trim": 'print("[", trim("  text  \\n"), "]")',
+    "starts_with": 'print(starts_with("hello", "hel"), " ", starts_with("hello", "lo"))',
+    "ends_with": 'print(ends_with("file.txt", ".txt"), " ", ends_with("file.txt", ".me"))',
     "insert": 'q = [1, 3]\ninsert(q, 1, 2)\ninsert(q, 3, 4)\nprint(q)',
-    "sort": 'q = [3, 1, 2]\nsort(q)\nn = ["ب", "ا"]\nsort(n)\nprint(q, " ", n)',
+    "sort": 'q = [3, 1, 2]\nsort(q)\nn = ["b", "a"]\nsort(n)\nprint(q, " ", n)',
     "reverse": 'q = [1, 2, 3]\nreverse(q)\nprint(q)',
     "sort_by": ('struct person:\n    name str\n    age i64\nfunc min(a person, b person) bool:\n    return a.age < b.age\n'
-              'n = [person("علي", 30), person("منى", 25), person("سارة", 30)]\nsort_by(n, min)\n'
+              'n = [person("Alice", 30), person("Mona", 25), person("Sarah", 30)]\nsort_by(n, min)\n'
               'for sh in n:\n    print(sh.name, " ", sh.age)'),
-    "keys": 'q = {"ا": 1, "ب": 2}\nprint(keys(q))',
-    "values": 'q = {"ا": 1, "ب": 2}\nprint(values(q))',
+    "keys": 'q = {"a": 1, "b": 2}\nprint(keys(q))',
+    "values": 'q = {"a": 1, "b": 2}\nprint(values(q))',
 }
 # مثال مشغَّل لكل دالة وثابت في الوحدات لا يكفيه «مثال: ← » في توثيقه (يُضاف بعد التوثيق في صفحة الوحدة)
 MODULE_EXAMPLES = {
-    ("fs", "read_file"): ('import fs\nerr = fs.write_file("ملاحظة.txt", "سطر اول\\nسطر ثان\\n")\nif err != nil:\n    return err\n'
-                          'n, err = fs.read_file("ملاحظة.txt")\nif err != nil:\n    return err\nprint(len(n), " حرفاً")\n'
-                          'ghayb, e = fs.read_file("غائب.txt")\nif e != nil:\n    print("تعذّرت القراءة: ", e)\n    ghayb = ""'),
-    ("fs", "write_file"): ('import fs\nerr = fs.write_file("ناتج.txt", "مرحبا\\n")\nif err != nil:\n    return err\nerr = fs.write_file("ناتج.txt", "بديل")\nif err != nil:\n    return err\n'
-                          'value, err = fs.read_file("ناتج.txt")\nif err != nil:\n    return err\nprint(value)\n'
-                          'e = fs.write_file("لا_مجلد/ناتج.txt", "س")\nif e != nil:\n    print("تعذّرت الكتابة: ", e)'),
-    ("fs", "append_file"): ('import fs\nerr = fs.append_file("سجل.txt", "حدث اول\\n")\nif err != nil:\n    return err\n'
-                           'err = fs.append_file("سجل.txt", "حدث ثان\\n")\nif err != nil:\n    return err\nvalue, err = fs.read_file("سجل.txt")\nif err != nil:\n    return err\nprint(value)'),
-    ("fs", "file_exists"): ('import fs\nerr = fs.write_file("هنا.txt", "")\nif err != nil:\n    return err\n'
-                          'print(fs.file_exists("هنا.txt"), " ", fs.file_exists("غائب.txt"), " ", fs.file_exists("."))'),
-    ("fs", "read_lines"): ('import fs\nerr = fs.write_file("قائمة.txt", "خبز\\nحليب\\nتمر")\nif err != nil:\n    return err\n'
-                           'value, err = fs.read_lines("قائمة.txt")\nif err != nil:\n    return err\nfor line in value:\n    print("- ", line)'),
-    ("fs", "list_dir"): ('import fs\nerr = fs.create_dir("صور")\nif err != nil:\n    return err\nerr = fs.write_file("صور/ب.png", "")\nif err != nil:\n    return err\n'
-                          'err = fs.write_file("صور/ا.png", "")\nif err != nil:\n    return err\nvalue, err = fs.list_dir("صور")\nif err != nil:\n    return err\nprint(value)\n'
-                          'x, e = fs.list_dir("صور/ا.png")\nif e != nil:\n    print("ليس مجلداً: ", e)\n    x = [""]'),
-    ("fs", "create_dir"): ('import fs\nerr = fs.create_dir("ناتج")\nif err != nil:\n    return err\n'
-                           'e = fs.create_dir("ناتج")\nif e != nil:\n    print("مرة ثانية: ", e)\n'
-                           'e = fs.create_dir("لا/فرعي")\nif e != nil:\n    print("بلا الأب: ", e)'),
-    ("fs", "remove_file"): ('import fs\nerr = fs.write_file("مؤقت.txt", "س")\nif err != nil:\n    return err\nerr = fs.remove_file("مؤقت.txt")\nif err != nil:\n    return err\n'
-                          'print(fs.file_exists("مؤقت.txt"))\n'
-                          'e = fs.remove_file("مؤقت.txt")\nif e != nil:\n    print("مرة ثانية: ", e)'),
+    ("fs", "read_file"): ('import fs\nerr = fs.write_file("note.txt", "first line\\nsecond line\\n")\nif err != nil:\n    return err\n'
+                          'n, err = fs.read_file("note.txt")\nif err != nil:\n    return err\nprint(len(n), " characters")\n'
+                          'ghayb, e = fs.read_file("missing.txt")\nif e != nil:\n    print("could not read: ", e)\n    ghayb = ""'),
+    ("fs", "write_file"): ('import fs\nerr = fs.write_file("out.txt", "hello\\n")\nif err != nil:\n    return err\nerr = fs.write_file("out.txt", "fallback")\nif err != nil:\n    return err\n'
+                          'value, err = fs.read_file("out.txt")\nif err != nil:\n    return err\nprint(value)\n'
+                          'e = fs.write_file("no_dir/out.txt", "s")\nif e != nil:\n    print("could not write: ", e)'),
+    ("fs", "append_file"): ('import fs\nerr = fs.append_file("log.txt", "first event\\n")\nif err != nil:\n    return err\n'
+                           'err = fs.append_file("log.txt", "second event\\n")\nif err != nil:\n    return err\nvalue, err = fs.read_file("log.txt")\nif err != nil:\n    return err\nprint(value)'),
+    ("fs", "file_exists"): ('import fs\nerr = fs.write_file("here.txt", "")\nif err != nil:\n    return err\n'
+                          'print(fs.file_exists("here.txt"), " ", fs.file_exists("missing.txt"), " ", fs.file_exists("."))'),
+    ("fs", "read_lines"): ('import fs\nerr = fs.write_file("list.txt", "bread\\nmilk\\ndates")\nif err != nil:\n    return err\n'
+                           'value, err = fs.read_lines("list.txt")\nif err != nil:\n    return err\nfor line in value:\n    print("- ", line)'),
+    ("fs", "list_dir"): ('import fs\nerr = fs.create_dir("images")\nif err != nil:\n    return err\nerr = fs.write_file("images/b.png", "")\nif err != nil:\n    return err\n'
+                          'err = fs.write_file("images/a.png", "")\nif err != nil:\n    return err\nvalue, err = fs.list_dir("images")\nif err != nil:\n    return err\nprint(value)\n'
+                          'x, e = fs.list_dir("images/a.png")\nif e != nil:\n    print("not a directory: ", e)\n    x = [""]'),
+    ("fs", "create_dir"): ('import fs\nerr = fs.create_dir("out")\nif err != nil:\n    return err\n'
+                           'e = fs.create_dir("out")\nif e != nil:\n    print("a second time: ", e)\n'
+                           'e = fs.create_dir("no/sub")\nif e != nil:\n    print("without the parent: ", e)'),
+    ("fs", "remove_file"): ('import fs\nerr = fs.write_file("temp.txt", "s")\nif err != nil:\n    return err\nerr = fs.remove_file("temp.txt")\nif err != nil:\n    return err\n'
+                          'print(fs.file_exists("temp.txt"))\n'
+                          'e = fs.remove_file("temp.txt")\nif e != nil:\n    print("a second time: ", e)'),
     ("os", "DateTime"): ('import os\ntt = os.now()\nprint(tt.month >= 1 and tt.month <= 12, " ", tt.day >= 1 and tt.day <= 31, " ",\n'
                        '     tt.hour < 24, " ", tt.minute < 60)'),
-    ("os", "exit"): 'import os\nprint("قبل الإنهاء")\nos.exit(4)\nprint("لا يُطبع")',
+    ("os", "exit"): 'import os\nprint("before exiting")\nos.exit(4)\nprint("not printed")',
     ("os", "sleep"): ('import os\nstart = os.monotonic()\nos.sleep(50)\nprint(os.monotonic() - start >= 0.05)'),
     ("math", "format_int"): ('import math\nfor z in [7, 42, 1234]:\n    print("[", math.format_int(z, 4, false), "] ",'
                             ' math.format_int(z, 4, true))'),
@@ -159,13 +159,13 @@ MODULE_EXAMPLES = {
 #  تُشغَّل بلا خيارات؛ وجدول مصائر التحذيرات في docs/release-0.17.0.md)
 CATALOG_EXAMPLES = [
     ("وسيط مدمجة من نوع آخر", 'print(len(5))'),
-    ("وسيط دالة من نوع آخر", 'func twice(x i64) i64:\n    return x * 2\nprint(twice("اثنان"))'),
+    ("وسيط دالة من نوع آخر", 'func twice(x i64) i64:\n    return x * 2\nprint(twice("two"))'),
     ("هيكل غير معرَّف", 'n = point(1, 2)'),
     ("متوقع شيء ووُجد غيره (نحوي)", 'print(1 2)'),
     ("عملية لا تدعمها الأنواع", 'print(true * 2)'),
     ("خطأ لم يُعالَج في المستوى الأعلى", 'n, err = parse("ليس عدداً", i64)\nif err != nil:\n    return err'),
     ("وضع بلا_افتراضي", 'no_default\nq = [1, 2]'),
-    ("مفتاح غائب (تشغيل)", 'q = {"ا": 1}\nprint(q["ب"])'),
+    ("مفتاح غائب (تشغيل)", 'q = {"a": 1}\nprint(q["b"])'),
     # منذ 0.8.0: مثال لكل رسالة ظهرت مرتين على الأقل في مخرجات البرامج المرجعية ولا مثال لها في الكتاب؛ والعنصر الثالث
     # جزء من نص الرسالة: التوليد يفشل إن لم يطبعه المثال
     ('وسيط مدمجة يجب أن يكون نصاً', 'print(upper(5))', "argument number 1 to 'upper' must be a str but the type 'i64' was found"),
@@ -176,12 +176,12 @@ CATALOG_EXAMPLES = [
     ('تعريف يحجب اسماً مستورداً (خطأ)', 'import math\nfunc sqrt(x f64) f64:\n    return x\nprint(sqrt(4.0))', "defining the function 'sqrt' here shadows 'sqrt' imported from 'math'"),
     ('حقل هيكل_سي بلا تخطيط C', 'cstruct window:\n    address str', "it has no layout in C"),
     ('كسر خارج مدى العدد (تشغيل)', 'import math\nx = 1.0\nfor z in range(0, 30):\n    x = x * 10000000000.0\nprint(math.trunc(x))', "cannot convert the fraction 9.999999999999998e+299 to an integer: outside the integer range, or not a number"),
-    ('نص قيمته لاشيء (تشغيل)', 'n = "ا" + str(1)\nfree(n)\nprint(len(n))', "a str whose value is nil cannot be used here (was it freed with free?)"),
+    ('نص قيمته لاشيء (تشغيل)', 'n = "a" + str(1)\nfree(n)\nprint(len(n))', "a str whose value is nil cannot be used here (was it freed with free?)"),
     ('تجاوز حدود 64 بت (تشغيل)', 'x = 9223372036854775807\nprint(x + 1)', "the type 'i64' overflowed in the operation '+'"),
-    ('قيمة حقل من نوع آخر', 'struct person:\n    name str\n    age i64\nsh = person("سارة", "ثلاثون")', "the value of the field 'age' is of type 'str' but the field in the struct 'person' is of type 'i64'"),
+    ('قيمة حقل من نوع آخر', 'struct person:\n    name str\n    age i64\nsh = person("Sarah", "thirty")', "the value of the field 'age' is of type 'str' but the field in the struct 'person' is of type 'i64'"),
     ('حقل غير موجود', 'struct point:\n    x i64\nn = point(1)\nprint(n.z)', "the struct 'point' has no field named 'z'"),
-    ('نوع القيمة المرجعة', 'func half(x i64) i64:\n    return "نصف"\nprint(half(4))', "the returned value's type 'str' does not match the declared return type 'i64' of the function 'half'"),
-    ('قيمة لا تُطبع', 'func log_line() void:\n    x = 1\nprint("الناتج: ", log_line())', "argument number 2 to 'print' cannot be printed: the function 'log_line' is of type 'void' and returns no value"),
+    ('نوع القيمة المرجعة', 'func half(x i64) i64:\n    return "half"\nprint(half(4))', "the returned value's type 'str' does not match the declared return type 'i64' of the function 'half'"),
+    ('قيمة لا تُطبع', 'func log_line() void:\n    x = 1\nprint("the result: ", log_line())', "argument number 2 to 'print' cannot be printed: the function 'log_line' is of type 'void' and returns no value"),
     ('تعديل ثابت', 'const limit = 10\nlimit = 20', "the value of the constant 'limit' cannot be changed"),
     ('مخصص من نوع آخر', 'm = new(1, 5)', 'allocator'),
     ('فك مؤشر قيمته لاشيء (تشغيل)', 'm pointer[i64] = nil\nprint(deref(m))', "dereferencing a pointer whose value is nil (check it first: pointer != nil)"),
@@ -191,12 +191,12 @@ CATALOG_EXAMPLES = [
     ('صيغة نوع غير صحيحة', 'q list[i64, str] = []', "the form of the type 'list[i64, str]' is not correct"),
     ('حقل إلزامي متروك', 'struct point:\n    x i64\n    y i64\nn = point(x = 1)', "the field 'y' of the struct 'point' has no default value and its value must be passed"),
     ('قيم مسمّاة لغير هيكل', 'func add(a i64, b i64) i64:\n    return a + b\nprint(add(a = 1, b = 2))', "named values (name = value) are only for building structs, and 'add' is not a struct"),
-    ('نتيجة جديد مهملة (خطأ)', 'new(5)\nprint("تم")', "the result of 'new' is dropped: the slot cannot be reached or freed after this line"),
+    ('نتيجة جديد مهملة (خطأ)', 'new(5)\nprint("done")', "the result of 'new' is dropped: the slot cannot be reached or freed after this line"),
     ('عملية بتات على غير عدد64', 'print(1.5 & 1)', "the bitwise operation '&' is only for integers but the type 'f64' was found"),
     ('مدمجة تحجز بلا مخصص في بلا_افتراضي', 'no_default\nn = str(5)', "'str' with no allocator allocates from the default one (or frees to it): the unit is in no_default mode (nothing allocates from the default allocator)"),
     ('نسخ على غير حاوية', 'print(copy(5))', "'copy' works with lists, maps, structs, arrays and strings but the type 'i64' was found"),
     ('الوحدة لا تحوي الاسم', 'import math\nprint(math.square_root(4.0))', "the module 'math' does not hold 'square_root'"),
-    ('العامل .. ملغى', 'print("ا" .. "ب")', 'the \'..\' operator was removed from the language: use "+" between two strings, or a comma inside print'),
+    ('العامل .. ملغى', 'print("a" .. "b")', 'the \'..\' operator was removed from the language: use "+" between two strings, or a comma inside print'),
     ('نص غير مغلق', 'print("mrhba)', "an unclosed double quote"),
     ('تعبير غير مكتمل', 'x = 1 +\nprint(x)', "an incomplete expression: expected a value but found the end of the line"),
     ('وحدة في موضع قيمة', 'import math\nx = math\nprint(x)', "'math' is an imported module, not a value"),
@@ -204,14 +204,14 @@ CATALOG_EXAMPLES = [
     ('مقارنة غير مدعومة', 'enum color:\n    red\n    green\nprint(color.red < color.green)', "the comparison '<' is not supported for the type 'color'"),
     ('هيكل معرّف مرتين', 'struct point:\n    x i64\nstruct point:\n    y i64', "is already defined"),
     ('مقارنة نوعين مختلفين', 'print(1 == "1")', "cannot compare the different types 'i64' and 'str'"),
-    ('عناصر من أنواع مختلفة', 'q = [1, "اثنان", 3]', "every item of the list must be of the same type (expected 'i64' and found 'str')"),
+    ('عناصر من أنواع مختلفة', 'q = [1, "two", 3]', "every item of the list must be of the same type (expected 'i64' and found 'str')"),
     ('مصفوفة بحجم مخالف', 'm array[i64, 3] = [1, 2]', "the array is declared with size 3 but the value holds 2 items"),
-    ('متغير الحلقة بنوع آخر', 'z = "نص"\nfor z in range(0, 3):\n    print(z)', "the loop variable 'z' was defined earlier with the type 'str' and cannot take items of type 'i64'"),
+    ('متغير الحلقة بنوع آخر', 'z = "text"\nfor z in range(0, 3):\n    print(z)', "the loop variable 'z' was defined earlier with the type 'str' and cannot take items of type 'i64'"),
     ('هيكل يحوي نفسه', 'struct node:\n    value i64\n    next node', "holds itself by value in the field"),
     ('دمج على غير قائمة نصوص', 'print(join([1, 2], ","))', "argument number 1 to 'join' must be a list of strings but the type 'list[i64]' was found"),
-    ('اضف على غير قائمة', 'n = "نص"\nappend(n, "س")', "'append' only works with lists but 'n' is of type 'str'"),
+    ('اضف على غير قائمة', 'n = "text"\nappend(n, "s")', "'append' only works with lists but 'n' is of type 'str'"),
     ('خطوة مدى صفر', 'for z in range(0, 10, 0):\n    print(z)', "the step of 'range' cannot be zero"),
-    ('أمر في موضع قيمة', 'x = print("ا")', "'print' is a command, not a function that returns a value"),
+    ('أمر في موضع قيمة', 'x = print("a")', "'print' is a command, not a function that returns a value"),
 ]
 
 # الأمثلة تُشغَّل بإدخال فارغ (كما في tests/test_docs.py): اقرأ ترجع نصاً فارغاً، وانتهى_الدخل صواب

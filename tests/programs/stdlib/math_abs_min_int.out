@@ -1,4 +1,4 @@
-قبل الخطأ
+before the error
 --- stderr ---
 [runtime error E0341] <stdlib>/math.me:61:16 - the type 'i64' overflowed in the operation '-'
           return -n

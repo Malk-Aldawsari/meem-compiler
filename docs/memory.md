@@ -17,15 +17,15 @@
 القسم 0). فالبرنامج القصير لا يكتب سطراً زائداً:
 
 ```ميم
-name = "ميم"
-greeting = "مرحبا " + name
+name = "meem"
+greeting = "hello " + name
 numbers = [1, 2, 3]
 append(numbers, 4)
 print(greeting, " ", numbers)
 ```
 
 ```الناتج
-مرحبا ميم [1, 2, 3, 4]
+hello meem [1, 2, 3, 4]
 ```
 
 ### الإسناد لا ينسخ
@@ -36,14 +36,14 @@ print(greeting, " ", numbers)
 q = [1]
 b = q
 append(b, 2)
-n = "ا" + str(1)
+n = "a" + str(1)
 m = n
 n += "!"
 print(q, " ", m, " ", n)
 ```
 
 ```الناتج
-[1, 2] ا1 ا1!
+[1, 2] a1 a1!
 ```
 
 ### حين يطول البرنامج: حرر، وخاتمه، والساحة
@@ -59,7 +59,7 @@ total = 0
 for round in range(0, 3):
     arena = arena(default)
     closure reset(arena)                      // كل ما بنته الدورة يعود في نهايتها
-    words = split(concat("ا ب ج ", round, arena), " ", arena)
+    words = split(concat("a b c ", round, arena), " ", arena)
     total += len(words)
 print(total)
 ```

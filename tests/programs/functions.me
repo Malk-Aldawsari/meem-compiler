@@ -3,7 +3,7 @@ func add(a i64, b i64) i64:
     return a + b
 
 func thyh(name str) void:
-    print("اهلا ", name)
+    print("hi ", name)
 
 func factorial(n i64) i64:
     if n <= 1:
@@ -23,8 +23,8 @@ func half(x f64) f64:
 
 func describe(n i64) str:
     if n > 0:
-        return "موجب"
-    return "غير موجب"
+        return "positive"
+    return "not positive"
 
 func total_list(q list) i64:
     m = 0
@@ -36,7 +36,7 @@ func bla_maamlat() i64:
     return 42
 
 print(add(2, 3))
-thyh("سارة")
+thyh("Sarah")
 print(factorial(5))
 print(fib(10))
 print(even(4))

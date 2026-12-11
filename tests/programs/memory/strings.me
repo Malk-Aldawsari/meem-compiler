@@ -3,13 +3,13 @@
 extern func env(name str) str? as "getenv"
 struct record:
     name str
-    nickname str = "بلا"
+    nickname str = "none"
     age i64 = 0
 struct pair:
     first record
     second record
 
-shared_name_text = "بداية" + str(1)
+shared_name_text = "start" + str(1)
 
 func pass(x str) str:
     return x
@@ -22,19 +22,19 @@ func dropped(x str) i64:
     return len(n)
 func change() str:
     global shared_name_text
-    shared_name_text = "جديد" + str(2)
-    return "تم" + str(3)
+    shared_name_text = "new" + str(2)
+    return "done" + str(3)
 func two(a str, b str) str:
     return a + "+" + b
 func early(n i64) str:
     for z in range(0, 10):
-        monotonic = "دورة" + str(z)
+        monotonic = "round" + str(z)
         closure free(monotonic)
         if z == n:
-            return monotonic + "؟"
-    return "لا"
+            return monotonic + "?"
+    return "no"
 func abn(name str) record:
-    x = record(name + "-" + str(7), "لقب" + name)
+    x = record(name + "-" + str(7), "nickname" + name)
     return x
 func nickname_from(x record) str:
     return x.nickname
@@ -47,36 +47,36 @@ func awdy(n i64) str:
     return str(n) + awdy(n - 1)
 
 // 1) مؤقتات وإعادة إسناد
-a = "ا" + str(1)
+a = "a" + str(1)
 for z in range(0, 5):
     a = a + str(z)
 a = a
-print(a, " ", len("س" + str(9)))
+print(a, " ", len("s" + str(9)))
 // 2) دوال
 b = pass(a)
-c = local(pass(b + "ز"))
+c = local(pass(b + "z"))
 dropped(c)
-local("مهملة")
-print(b, " ", c, " ", dropped("حرفي"))
+local("ignored")
+print(b, " ", c, " ", dropped("literal"))
 // 3) عام يغيّره المستدعى أثناء تمريره
 print(two(shared_name_text, change()), " ", shared_name_text)
 // 4) إرجاع مبكر
 print(early(3), " ", early(99))
 // 5) هياكل
-x1 = abn("زيد")
+x1 = abn("Zack")
 x2 = x1
-x2.name = "عمرو" + str(1)
+x2.name = "Aaron" + str(1)
 x1 = x1
-print(x1, " ", x2, " ", nickname_from(x1), " ", nickname_from(abn("مؤقت")))
+print(x1, " ", x2, " ", nickname_from(x1), " ", nickname_from(abn("temporary")))
 x3 = swap(x1)
-print(x3.name, " ", x1.name, " ", swap(abn("ك")).name)
-zz = pair(x1, abn("داخل"))
+print(x3.name, " ", x1.name, " ", swap(abn("k")).name)
+zz = pair(x1, abn("inside"))
 zz.second = x2
-zz.first.nickname = "معدَّل" + str(4)
+zz.first.nickname = "modified" + str(4)
 n = copy(zz)
 print(n.first.nickname, " ", zz.second.name)
 // 6) مصفوفة نصوص وهياكل
-m array[str, 3] = ["ا" + str(1), "ثابت", pass("ب" + str(2))]
+m array[str, 3] = ["a" + str(1), "const", pass("b" + str(2))]
 m[1] = m[0] + m[2]
 m[0] = m[0]
 for item in m:
@@ -85,55 +85,55 @@ for item in m:
 z = 0
 while str(z) != "3":
     z += 1
-if "ا" + str(z) == "ا3" and pass("ص" + str(1)) != "":
-    print("صح")
-for hh in "نص" + str(12):
+if "a" + str(z) == "a3" and pass("f" + str(1)) != "":
+    print("true-ish")
+for hh in "text" + str(12):
     if hh == '1':
         stop
 // 8) اختر على نص، وتوقف/تجاوز داخلها
 for k in range(0, 4):
-    match "ف" + str(k):
-        case "ف0":
+    match "p" + str(k):
+        case "p0":
             skip
-        case "ف" + str(2) or "لا":
+        case "p" + str(2) or "no":
             stop
         case _:
-            print("ك", k)
+            print("k", k)
 // 9) مؤشرات
-e = new(abn("خانة"))
+e = new(abn("slot"))
 e.name = e.name + "~"
-deref(e) = abn("بديل")
+deref(e) = abn("fallback")
 print(e.name, " ", deref(e).nickname)
 free(e)
-store = new("نص" + str(5))
+store = new("text" + str(5))
 deref(store) = deref(store) + "!"
 print(deref(store))
 free(store)
 // 10) لاشيء يصير نصاً، و FFI
 f str? = nil
-f = "صار" + str(1)
-print(f, " ", env("لا_وجود_له"), " ", env("PATH") != nil)
+f = "became" + str(1)
+print(f, " ", env("no_such_thing"), " ", env("PATH") != nil)
 print(awdy(5))
 // 11) جسم الحلقة يسند إلى المتغير الذي تمرّ الحلقة على نصه
 func ytghyr_athnaa_almrwr() str:
-    parent = "ابجد" + str(1)
+    parent = "abcd" + str(1)
     closure free(parent)
     n = parent
     add = ""
     for hh in n:
-        n = "بديل" + str(2)
+        n = "fallback" + str(2)
         add = add + str(hh) + "/"
     closure free(n)
     return add + n
 print(ytghyr_athnaa_almrwr())
-shared_name_loop = "سين" + str(3)
+shared_name_loop = "seen" + str(3)
 for hh in shared_name_loop:
-    shared_name_loop = "تغيّر"
+    shared_name_loop = "changed"
     print(hh)
 // 12) '+' على النصوص: الملكية نفسها (مؤقتات، نقل، إلحاق في المكان، إرجاع)
 func add(a str, b str) str:
     return a + "+" + b
-sentence = "ا" + str(1)
-sentence = sentence + add(sentence, "ب" + str(2)) + "!"
+sentence = "a" + str(1)
+sentence = sentence + add(sentence, "b" + str(2)) + "!"
 sentence = sentence + sentence
-print(sentence, " ", len("س" + str(9)), " ", add("ح", "ر") + add(sentence, ""))
+print(sentence, " ", len("s" + str(9)), " ", add("x", "r") + add(sentence, ""))

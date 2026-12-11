@@ -1,22 +1,22 @@
-تقييم ا
+evaluating a
 false
-تقييم ج
-تقييم د
+evaluating c
+evaluating d
 true
-تقييم ه
+evaluating h
 true
-تقييم ز
-تقييم ح
+evaluating z
+evaluating x
 true
-تقييم 1
-تقييم 2
-تقييم 3
+evaluating 1
+evaluating 2
+evaluating 3
 true
-تقييم 5
-تقييم 6
+evaluating 5
+evaluating 6
 false
-خارج الحدود بأمان
-لا قسمة على صفر
-غير موجودة
+out of range, safely
+no division by zero
+not present
 3
 --- exit: 0 ---

@@ -6,7 +6,7 @@
   hint: the form is: for i in range(end):   or   range(start, end)   or   range(start, end, step)
 
 [semantic error E0190] line 7:16 - the bounds of 'range' must be integers but the type 'str' was found
-   7 | for a in range("ا", 3):
+   7 | for a in range("a", 3):
      |                ^
 
 [semantic error E0091] line 9:10 - 'range' needs 1 to 3 arguments, got 4 arguments
@@ -58,7 +58,7 @@
   hint: the divisor here is always zero.
 
 [semantic error E0130] line 24:11 - the operation '%' is not supported for the types 'str' and 'i64'
-  24 | print("ا" % 2)
+  24 | print("a" % 2)
      |           ^
 
 [semantic error E0215] line 25:1 - 'append' cannot be used with the map 'ages'

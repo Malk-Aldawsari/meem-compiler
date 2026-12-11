@@ -20,26 +20,26 @@ m array[i64, 2] = [5, 6]
 m[1] += 4
 print(m)
 
-points = {"علي": 10}
-points["علي"] += 5
-print(points["علي"])
+points = {"Alice": 10}
+points["Alice"] += 5
+print(points["Alice"])
 
 struct player:
     name str
     health i64 = 100
-l = player("علي")
+l = player("Alice")
 l.health -= 30
 l.health += 5
 print(l.health)
 
-team = [player("ا"), player("ب")]
+team = [player("a"), player("b")]
 team[1].health -= 60
 print(team[1].health)
 print(team[0].health)
 
 // الفهرس يُقيَّم مرة واحدة فقط
 func index() i64:
-    print("حساب الفهرس")
+    print("computing the index")
     return 1
 q[index()] += 100
 print(q)

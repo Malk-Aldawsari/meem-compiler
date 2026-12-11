@@ -7,12 +7,12 @@ func open_c(path str) (raw_pointer, error?):
     if m == nil:
         return os.last_error() with "fopen ", path
     return m, nil
-m, e = open_c("/لا/يوجد")
+m, e = open_c("/no/such")
 if e != nil:
     print(e)
     m = nil
 if anshy_c("/tmp", 511) != 0:
     e = os.last_error()
     print(e, " ", errno(e))
-if anshy_c("/proc/لا_يكتب_هنا", 511) != 0:
+if anshy_c("/proc/not_writable_here", 511) != 0:
     print(os.last_error())

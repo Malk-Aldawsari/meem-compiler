@@ -2,17 +2,17 @@
 func describe(x i64) str:
     match x:
         case 1:
-            return "واحد"
+            return "one"
         case 2 or 3:
             if x == 2:
-                return "اثنان"
+                return "two"
             else:
-                return "ثلاثة"
+                return "three"
         case _:
-            return "غير ذلك"
+            return "else"
 // بلا حاله _ : التحذير يبقى
 func missing(x i64) str:
     match x:
         case 1:
-            return "واحد"
+            return "one"
 print(describe(1), " ", describe(3), " ", describe(9), " ", missing(1))

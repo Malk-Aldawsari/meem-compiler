@@ -6,17 +6,17 @@
   hint: c_str(s) copies the str's bytes and adds a zero at the end.
 
 [semantic error E0414] line 3:5 - 'from_c_str' is only written inside a 'danger' region
-   3 | n = from_c_str(c_str("ا"))
+   3 | n = from_c_str(c_str("a"))
      |     ^~~~~~~~~~
   hint: put it in a  danger:  block, or in a function defined with  danger func ...
 
 [semantic error E0062] line 5:20 - 'from_c_str' takes a c_str (pointer[u8]) but 'str' was found
-   5 |     z = from_c_str("ا")
+   5 |     z = from_c_str("a")
      |                    ^
   hint: for a raw_pointer from C: from_c_str(cast(p, c_str)).
 
 [semantic error E0395] line 6:18 - cannot compare 'pointer[u8]' with 'str'
-   6 | print(c_str("ا") == "ا")
+   6 | print(c_str("a") == "a")
      |                  ^~
   hint: a pointer is compared with a pointer of its type, or with nil. To compare what it points at write deref(pointer).
 

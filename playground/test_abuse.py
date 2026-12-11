@@ -89,17 +89,17 @@ class AbuseTests(unittest.TestCase):
         self.assertLess(time.monotonic() - start, sandbox.LIMITS["wall_seconds"] + 3)
 
     def test_huge_output_is_cut_at_64k_and_the_program_killed(self):
-        body = self.run_code('for z in range(0, 10000000):\n    print("سطر طويل للتجربة ", z)\n')
+        body = self.run_code('for z in range(0, 10000000):\n    print("a long line for the test ", z)\n')
         self.assertEqual((body["status"], body["truncated"]), ("output_limit", True))
         self.assertLessEqual(len(body["stdout"].encode("utf-8")), 64 * 1024)
 
     def test_one_very_long_line_is_cut_too(self):
-        body = self.run_code('n = "ميم"\nfor z in range(0, 22):\n    n = n + n\nprint(n)\n')
+        body = self.run_code('n = "meem"\nfor z in range(0, 22):\n    n = n + n\nprint(n)\n')
         self.assertEqual((body["status"], body["truncated"]), ("output_limit", True))
         self.assertNotIn("\n", body["stdout"][:-1])
 
     def test_unbounded_memory_is_killed(self):
-        body = self.run_code('q list[str] = []\nwhile true:\n    append(q, "مممممممممممممممممممممممم" + str(len(q)))\n')
+        body = self.run_code('q list[str] = []\nwhile true:\n    append(q, "mmmmmmmmmmmmmmmmmmmmmmmm" + str(len(q)))\n')
         self.assertEqual(body["status"], "timeout")
 
     def test_deep_recursion_is_a_runtime_error_not_a_kill(self):
@@ -113,9 +113,9 @@ class AbuseTests(unittest.TestCase):
             "os": 'import os\nprint(os.env("HOME"))\n',
             "extern": 'extern func mqbs(n i32, n2 i32, n3 i32) i32 as "socket"\nprint(mqbs(2, 1, 0))\n',
             "danger": 'danger:\n    m = alloc_raw(count, 1)\n',
-            "مسار": 'import "../../etc/passwd"\n',
-            "مسار_مطلق": 'import "/proc/self/environ"\n',
-            "رابط_ذاتي": 'import "/src/برنامج"\n',
+            "path": 'import "../../etc/passwd"\n',
+            "absolute_path": 'import "/proc/self/environ"\n',
+            "self_import": 'import "/src/program"\n',
         }
         for name, code in cases.items():
             with self.subTest(case=name):
@@ -145,7 +145,7 @@ class AbuseTests(unittest.TestCase):
 
         def one():
             try:
-                status, body, resp = self.post({"code": 'print("مرحبا")\n'})
+                status, body, resp = self.post({"code": 'print("hello")\n'})
                 with lock:
                     results.append((status, body.get("status") or body.get("error"), resp.getheader("Retry-After")))
             except OSError as e:
@@ -202,7 +202,7 @@ class AbuseTests(unittest.TestCase):
             return len(os.listdir("/proc/self/fd"))
 
         for _ in range(20):
-            self.run_code('print("تسخين")\n')
+            self.run_code('print("warm-up")\n')
         rss0, fd0, threads0 = rss_kb(), fds(), threading.active_count()
         dirs0 = set(leftover_workdirs())
         for i in range(500):

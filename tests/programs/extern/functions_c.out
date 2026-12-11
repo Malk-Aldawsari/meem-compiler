@@ -1,8 +1,8 @@
-4.0 1024.0 10 7 65
-nil true نص منسوخ 1.4142135
+4.0 1024.0 5 7 65
+nil true a copied str 1.4142135
 <raw pointer> true 124
 nil true
 true false 7.0 0 true
-=قيمة nil
+=value nil
 5.0
 --- exit: 0 ---

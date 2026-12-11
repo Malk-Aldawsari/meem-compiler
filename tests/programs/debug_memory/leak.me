@@ -9,10 +9,10 @@ for z in range(5):
     head = new(node(z, head))
 a = make(1)
 b = make(2)
-c = new("نص")
+c = new("text")
 d = new([1, 2, 3])
 free(b)
 old = head
 head = head.next
 free(old)
-print("انتهى: ", head.value, " ", deref(a))
+print("ended: ", head.value, " ", deref(a))

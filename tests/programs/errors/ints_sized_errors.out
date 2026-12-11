@@ -45,7 +45,7 @@
      |                ^
 
 [semantic error E0252] line 16:20 - the type of the assigned value 'map[str, i64]' does not match the declared type 'map[str, f64]'
-  16 | dk map[str, f64] = {"ا": big}
+  16 | dk map[str, f64] = {"a": big}
      |                    ^
 
 could not finish: 10 errors found.

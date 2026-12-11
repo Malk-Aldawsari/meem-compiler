@@ -1,6 +1,6 @@
-قبل اعد
-بعد اعد
-النهاية
+before reset
+after reset
+the end
 --- stderr ---
 [memory] alert: blocks not freed from the tracker made on line 2: 1 (8 bytes)
   line 3: 1 block, 8 bytes

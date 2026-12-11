@@ -13,8 +13,8 @@ func total_slab(sh slice[i64]) i64:
     for z in sh:
         m += z
     return m
-print(first([1, 2, 3]), " ", first(["ا", "ب"]), " ", copy_makwsa([1, 2]), " ", copy_makwsa(["س", "ص"]))
-print(its_keys({"ا": 1}), " ", its_keys({1: true, 2: false}))
+print(first([1, 2, 3]), " ", first(["a", "b"]), " ", copy_makwsa([1, 2]), " ", copy_makwsa(["s", "f"]))
+print(its_keys({"a": 1}), " ", its_keys({1: true, 2: false}))
 sh = alloc(i64, 3)
 sh[1] = 5
 print(total_slab(sh))

@@ -20,7 +20,7 @@
      |       ^
 
 [semantic error E0176] line 22:9 - argument number 1 to 'f' must be of type 'i64' but 'str' was passed
-  22 | print(f("ا"))
+  22 | print(f("a"))
      |         ^
 
 [semantic error E0252] line 24:19 - the type of the assigned value 'func(i64) i64' does not match the declared type 'func(f64) i64'

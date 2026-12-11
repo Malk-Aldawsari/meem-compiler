@@ -1,7 +1,7 @@
 --- stderr ---
 
 [semantic error E0258] line 3:21 - '+' on two non-constant strings allocates from the default allocator: the unit is in no_default mode (nothing allocates from the default allocator)
-   3 |     return "مرحبا " + name
+   3 |     return "hello " + name
      |                     ^
   hint: join them with an explicit allocator: concat(a, b, alloc); two constants are folded.
 

@@ -11,7 +11,7 @@
   hint: write a value for every field in order: (a, b)
 
 [semantic error E0488] line 5:16 - the field 'b' in the tuple is of type 'i64' but the value is of type 'str'
-   5 |     return (1, "س")
+   5 |     return (1, "s")
      |                ^
   hint: strings are not turned into numbers on their own.
 

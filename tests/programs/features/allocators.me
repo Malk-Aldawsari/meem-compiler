@@ -16,14 +16,14 @@ func total_stage(count_points i64) i64:
         total += deref(n).y
     return total
 
-print("مجموع ", total_stage(1000))
+print("sum ", total_stage(1000))
 
 // ساحة فوق ساحة، وفوق الافتراضي
 kharjya = arena(default)
 inner = arena(kharjya)
 q = new(5, inner)
 deref(q) += 1
-print("ساحة في ساحة ", deref(q))
+print("arena in arena ", deref(q))
 reset(inner)
 reset(kharjya)
 
@@ -33,12 +33,12 @@ a = new(1, k)
 b = new(2, k)
 free(a, k)
 free(b, k)
-print("ا بعد حرر ", a == nil)
+print("a after free ", a == nil)
 reset(k)
 
 // المعامل الأخير من النوع مخصص يجوز تركه: الافتراضي
 d = make(7)
-print("من الافتراضي ", deref(d).x, " ", deref(d).y)
+print("from the default ", deref(d).x, " ", deref(d).y)
 free(d)
 h = new(9, default)
 free(h, default)

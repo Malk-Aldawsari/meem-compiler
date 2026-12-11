@@ -1,4 +1,4 @@
-3 نص1
+3 text1
 --- stderr ---
 [memory] note: blocks not freed from default: 1 (22 bytes), returned to the system at exit
   line 3: 1 block, 22 bytes

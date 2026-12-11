@@ -1,5 +1,5 @@
 25
 --- stderr ---
-[runtime error E0337] line 3:11 - the key 'سارة' is not in the map
-  print(ages["سارة"])
+[runtime error E0337] line 3:11 - the key 'Sarah' is not in the map
+  print(ages["Sarah"])
 --- exit: 3 ---

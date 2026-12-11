@@ -1,4 +1,4 @@
-// دالة معمَّمة آخر معاملها 'مخصص': تُحلَّل وتعمل، والمخصص متروكاً يعني الافتراضي، ومكتوباً يُحرَّر إليه
+// دالة معمَّمة آخر معاملها 'allocator': تُحلَّل وتعمل، والمخصص متروكاً يعني الافتراضي، ومكتوباً يُحرَّر إليه
 struct vessel[n]:
     items list[n]
 
@@ -19,7 +19,7 @@ print(length_vessel(z))
 release_vessel(z)
 
 x = arena(system)
-names list[str] = list_of(["ألف"], x)
+names list[str] = list_of(["Alef"], x)
 k = vessel_from(names)
 print(length_vessel(k), " ", k.items[0])
 release_vessel(k, x)

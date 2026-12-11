@@ -1,5 +1,5 @@
 // نسخ(ن[, م]) للنص (قرار المالك 7) واحذف من القاموس ترجع القيمة (قرار المالك 8)، منذ 0.13.0
-words = split("ا ب ج", " ")
+words = split("a b c", " ")
 first = copy(words[0])
 for i in range(len(words)):
     c = words[i]
@@ -8,14 +8,14 @@ free(words)
 print(first)
 free(first)
 x = arena(default)
-fy_arena = copy("ثابت", x)
+fy_arena = copy("const", x)
 print(fy_arena)
 reset(x)
-d = {"ا": "قيمة" + str(1), "ب": "ثانية" + str(2)}
-q = remove(d, "ا")
+d = {"a": "value" + str(1), "b": "second" + str(2)}
+q = remove(d, "a")
 print(q, " ", d)
 free(q)
-remove(d, "ب")
+remove(d, "b")
 z = {1: [1, 2]}
 l = remove(z, 1)
 print(l, " ", len(z))
@@ -25,8 +25,8 @@ remove(list_, 0)
 print(list_)
 struct point:
     x i64
-dn = {"ن": point(5)}
-n = remove(dn, "ن")
+dn = {"n": point(5)}
+n = remove(dn, "n")
 print(n.x)
 free(d)
 free(z)

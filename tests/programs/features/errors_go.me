@@ -19,11 +19,11 @@ func point_from(q list[i64]) (point, error?):
     return point(a, a * 2), nil
 
 func closure_order(fail_now bool) error?:
-    closure print("خاتمه ا")
-    closure print("خاتمه ب")
+    closure print("closure a")
+    closure print("closure b")
     if fail_now:
         return error.empty
-    print("نجاح")
+    print("success")
     return nil
 
 func numbers(n i64) (list[i64], error?):
@@ -37,10 +37,10 @@ func numbers(n i64) (list[i64], error?):
 
 e = closure_order(false)
 if e != nil:
-    print("لا يصل")
+    print("never reached")
 e = closure_order(true)
 if e != nil:
-    print("التقط: ", e, " ", e == error.empty, " ", str(e) + "!")
+    print("caught: ", e, " ", e == error.empty, " ", str(e) + "!")
 
 value, err = point_from([4])
 if err != nil:
@@ -65,15 +65,15 @@ for z in range(0, 5):
         if z == 2:
             stop
         skip
-    print("لا يصل", x)
-print("بعد الحلقة")
+    print("never reached", x)
+print("after the loop")
 
 func to_number(n str) (i64, error?):
     value, err = parse(n, i64)
     if err != nil:
         return err
     return value, nil
-for text in ["12", "س", "99999999999999999999"]:
+for text in ["12", "s", "99999999999999999999"]:
     number, err3 = to_number(text)
     kind = 0
     match err3:
@@ -99,10 +99,10 @@ if err4 != nil:
     print(error_name(err4), " | ", message(err4))
     reason = cause(err4)
     if reason != nil:
-        print("سببه: ", error_name(reason), " | ", message(reason))
+        print("its cause: ", error_name(reason), " | ", message(reason))
 
 zero, _ = first([])
-print("صفرية: ", zero)
+print("zeroed: ", zero)
 _ = closure_order(false)
 
 // الحاوية من نداء قد يفشل: قراءتها قبل فحص الخطأ خطأ تشغيل لا انهيار (E0559) — هنا تُفحص فتسلم
@@ -115,7 +115,7 @@ free(list_value)
 func text_of(n i64) (str, error?):
     if n < 0:
         return error.OutOfRange
-    return "قيمة", nil
+    return "value", nil
 t, _ = text_of(-1)
 print("[", t, "] ", len(t), " ", t == "")
 
@@ -131,9 +131,9 @@ func load(x source) (str, error?):
 func read_label[n impl Loadable](r n) str:
     value, err = load(r)
     if err != nil:
-        return "؟"
+        return "?"
     return value
-print(read_label(source("سين")), " ", read_label(source("")))
+print(read_label(source("seen")), " ", read_label(source("")))
 
 // الخطأ في متغير عام يخرج من يد الدالة (القرار 2و): يُخزَّن ليُقرأ لاحقاً
 last error? = nil
@@ -142,4 +142,4 @@ func remember(n i64) void:
     _, last = first([])
 remember(1)
 if last != nil:
-    print("مُخزَّن: ", error_name(last))
+    print("stored: ", error_name(last))

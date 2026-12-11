@@ -1,8 +1,8 @@
 green green 1 true true
-دافئ بارد
-pen { name: حبر, its_color: blue }
+warm cold
+pen { name: ink, its_color: blue }
 [red, blue]
 blue red
-خطأ: OutOfRange
+error: OutOfRange
 green
 --- exit: 0 ---

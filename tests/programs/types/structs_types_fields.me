@@ -12,10 +12,10 @@ struct player:
     nicknames map[str, i64] = {}
 
 // الإنشاء بالترتيب، وبالأسماء، وبهما معاً
-a = player("علي")
-b = player("سعد", 80, 2.5)
-c = player(name = "منى", speed = 3)
-d = player("هدى", site = point(4, 5), health = 60)
+a = player("Alice")
+b = player("Sam", 80, 2.5)
+c = player(name = "Mona", speed = 3)
+d = player("Hope", site = point(4, 5), health = 60)
 h = point(y = 2, x = 1)
 print(a)
 print(b)
@@ -25,13 +25,13 @@ print(h)
 
 // عدد في حقل كسر يتسع تلقائياً
 a.speed = 4
-print("سرعة: ", a.speed)
+print("speed: ", a.speed)
 
 // القيمة الافتراضية تُنشأ من جديد لكل كائن: القوائم لا تتشارك
-append(a.goods, "سيف")
-append(b.goods, "درع")
-append(b.goods, "قوس")
-a.nicknames["بطل"] = 1
+append(a.goods, "Sven")
+append(b.goods, "shield")
+append(b.goods, "bow")
+a.nicknames["hero"] = 1
 print(a.goods, " ", b.goods, " ", c.goods)
 print(a.nicknames, " ", b.nicknames)
 a.grades[1] = 9
@@ -39,7 +39,7 @@ print(a.grades, " ", b.grades)
 
 // تداخل الهياكل: الهيكل الداخلي جزء من الخارجي (نسخة بالقيمة)
 m = point(7, 8)
-w_ = player("زيد", site = m)
+w_ = player("Zack", site = m)
 m.x = 100
 w_.site.y += 1
 print(w_.site, " ", m)
@@ -51,13 +51,13 @@ for z in range(3):
 points[1].y = 50
 print(points, " ", len(points))
 team map[str, player] = {}
-team["قائد"] = a
-team["قائد"].health -= 30
-print(team["قائد"].health, " ", a.health)
+team["leader"] = a
+team["leader"].health -= 30
+print(team["leader"].health, " ", a.health)
 total = 0
 for n in points:
     total += n.x + n.y
-print("مجموع: ", total)
+print("sum: ", total)
 
 // التمرير للدوال: نسخة بالقيمة، والإرجاع قيمة جديدة
 func move(n point, by i64) point:
@@ -72,7 +72,7 @@ func beginner(name str) player:
 parent = point(1, 1)
 moved = move(parent, 5)
 print(parent, " ", moved)
-print(strongest(b, d).name, " ", beginner("نور").health)
+print(strongest(b, d).name, " ", beginner("Nora").health)
 
 // تصريح متغير بنوع هيكل، وقائمة هياكل معادة من دالة
 zz point = point(3, 4)
@@ -89,7 +89,7 @@ struct box:
     capacity i64 = limit
     deref list[f64] = [1, 2]
 func fill(z box) box:
-    limit = "اسم محلي يحجب العام"
+    limit = "a local name shadows the global"
     fresh = box()
     append(fresh.deref, z.capacity)
     return fresh
@@ -107,4 +107,4 @@ func count(q list) str:
     struct counter:
         limit i64 = 1
     return "" + str(counter().limit + len(q))
-print(count([1]), " ", count(["ن", "م"]))
+print(count([1]), " ", count(["n", "m"]))

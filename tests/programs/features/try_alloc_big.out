@@ -1,5 +1,5 @@
-لا ذاكرة: OutOfMemory: could not allocate 100000000000000 items
+out of memory: OutOfMemory: could not allocate 100000000000000 items
 1
-ساحة: OutOfMemory: could not allocate 100000000000000000 items
+arena: OutOfMemory: could not allocate 100000000000000000 items
 2
 --- exit: 0 ---

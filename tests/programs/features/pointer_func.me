@@ -28,17 +28,17 @@ func sub(a i64, b i64) i64:
     return a - b
 
 func greet(n str) void:
-    print("اهلا ", n)
+    print("hi ", n)
 
 print(apply(double, [1, 2, 3]))
 print(apply(pick(true), [1, 2, 3]))
-ops = [op("جمع", sum), op("طرح", sub)]
+ops = [op("add", sum), op("subtract", sub)]
 for z in ops:
     f = z.run
     print(z.name, " ", f(7, 3))
 print(ops[0])
 tt func(str) void = greet
-tt("ميم")
+tt("meem")
 
 // المساواة: الدالة نفسها
 f1 = double

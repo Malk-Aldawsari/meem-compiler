@@ -115,7 +115,7 @@ class StdModuleTests(unittest.TestCase):
         return EXTERNAL_COMMAND or [sys.executable, "-m", "my_compiler.main"]
 
     def variables(self):
-        extra = {"متغير_ميم": self.env["متغير_ميم"]} if "متغير_ميم" in self.env else {}
+        extra = {"MEEM_VARIABLE": self.env["MEEM_VARIABLE"]} if "MEEM_VARIABLE" in self.env else {}
         if self.env.get("MEEM_RC_REPORT"):
             extra["MEEM_RC_REPORT"] = self.env["MEEM_RC_REPORT"]
         if self.env.get("TZ"):
@@ -134,11 +134,11 @@ class StdModuleTests(unittest.TestCase):
         exe = os.path.join(self.tmp.name, "مبني")
         code, out, err = self.launch(self.compiler() + ["build", path, "-o", exe, "--strict", *options], b"", {})
         self.assertEqual(code, 0, err)
-        return self.launch([exe, *args], stdin, {"متغير_ميم": "قيمة"})
+        return self.launch([exe, *args], stdin, {"MEEM_VARIABLE": "value"})
 
     def both(self, source, *options, args=(), stdin=b""):
         """يشغّل مباشرةً ومبنياً، يتحقق أن الناتجين واحد، ويرجعه."""
-        self.env["متغير_ميم"] = "قيمة"
+        self.env["MEEM_VARIABLE"] = "value"
         result = self.direct(source, *options, args=args, stdin=stdin)
         if can_build():
             self.assertEqual(self.built(source, *options, args=args, stdin=stdin), result, "الملف المبني يخالف التشغيل المباشر")
@@ -149,13 +149,13 @@ class StdModuleTests(unittest.TestCase):
         program = ('import os\n'
                    'ws = os.args()\n'
                    'print(len(ws), " ", ws)\n'
-                   'print(os.env("متغير_ميم"), " ", os.env("متغير_لا_وجود_له") == nil)\n'
-                   'print("قبل الإنهاء")\n'
+                   'print(os.env("MEEM_VARIABLE"), " ", os.env("NO_SUCH_VARIABLE_AT_ALL") == nil)\n'
+                   'print("before exiting")\n'
                    'os.exit(len(ws))\n'
-                   'print("لا يُطبع")\n')
-        self.assertEqual(self.both(program), (0, "0 []\nقيمة true\nقبل الإنهاء\n", ""))
-        self.assertEqual(self.both(program, args=["اول", "ثانٍ بفراغ", "--خيار", ""]),
-                         (4, "4 [اول, ثانٍ بفراغ, --خيار, ]\nقيمة true\nقبل الإنهاء\n", ""))
+                   'print("not printed")\n')
+        self.assertEqual(self.both(program), (0, "0 []\nvalue true\nbefore exiting\n", ""))
+        self.assertEqual(self.both(program, args=["first", "second with space", "--option", ""]),
+                         (4, "4 [first, second with space, --option, ]\nvalue true\nbefore exiting\n", ""))
 
     def test_exit_code_out_of_range_is_a_runtime_error(self):
         code, out, err = self.both('import os\nos.exit(256)\n')
@@ -188,50 +188,50 @@ class StdModuleTests(unittest.TestCase):
                    '    print("[", line, "]")\n'
                    'print(count_lines, " ", eof(), " [", read_line(), "]")\n')
         # اقرأ بعد نهاية الدخل: لاشيء (نص؟ منذ 0.11.0)، والسطر الفارغ نص فارغ
-        self.assertEqual(self.both(program, stdin="ا\n\nب".encode()), (0, "[ا]\n[]\n[ب]\n3 true [nil]\n", ""))
+        self.assertEqual(self.both(program, stdin="a\n\nb".encode()), (0, "[a]\n[]\n[b]\n3 true [nil]\n", ""))
         self.assertEqual(self.both(program, stdin=b""), (0, '0 true [nil]\n', ""))
         self.assertEqual(self.both(program, stdin=b"\n"), (0, '[]\n1 true [nil]\n', ""))
 
     # ------------------------------------------------------------ ملفات
     def test_files_round_trip(self):
         program = ('import fs\n'
-                   'print(fs.file_exists("جديد.txt"))\n'
-                   'err = fs.write_file("جديد.txt", "سطر أول\\n")\n'
+                   'print(fs.file_exists("new.txt"))\n'
+                   'err = fs.write_file("new.txt", "a first line\\n")\n'
                    'if err != nil:\n'
                    '    return err\n'
-                   'err = fs.append_file("جديد.txt", "سطر ثانٍ")\n'
+                   'err = fs.append_file("new.txt", "a second line")\n'
                    'if err != nil:\n'
                    '    return err\n'
-                   'err = fs.append_file("ملحق.txt", "")\n'
+                   'err = fs.append_file("appended.txt", "")\n'
                    'if err != nil:\n'
                    '    return err\n'
-                   'n, err = fs.read_file("جديد.txt")\n'
+                   'n, err = fs.read_file("new.txt")\n'
                    'if err != nil:\n'
                    '    return err\n'
-                   'value, err = fs.read_file("ملحق.txt")\n'
+                   'value, err = fs.read_file("appended.txt")\n'
                    'if err != nil:\n'
                    '    panic("unhandled error: " + error_name(err))\n'
-                   'print(len(n), " ", fs.file_exists("جديد.txt"), " ", fs.file_exists("."), " ", len(value))\n'
+                   'print(len(n), " ", fs.file_exists("new.txt"), " ", fs.file_exists("."), " ", len(value))\n'
                    'print(n)\n'
-                   'err = fs.write_file("جديد.txt", "بديل")\n'
+                   'err = fs.write_file("new.txt", "fallback")\n'
                    'if err != nil:\n'
                    '    return err\n'
-                   'value2, err = fs.read_file("جديد.txt")\n'
+                   'value2, err = fs.read_file("new.txt")\n'
                    'if err != nil:\n'
                    '    panic("unhandled error: " + error_name(err))\n'
                    'print(value2)\n')
 
         def clean():
-            for name in ("جديد.txt", "ملحق.txt"):
+            for name in ("new.txt", "appended.txt"):
                 if os.path.exists(os.path.join(self.tmp.name, name)):
                     os.remove(os.path.join(self.tmp.name, name))
 
-        expected = (0, "false\n16 true false 0\nسطر أول\nسطر ثانٍ\nبديل\n", "")
+        expected = (0, "false\n16 true false 0\na first line\na second line\nreplacement\n", "")
         code, out, err = self.direct(program, "--debug-mem")
         # النصوص التي قرأتها الوحدة من الافتراضي ولم تُحرَّر: معلومة، لا خانة ولا قيمة مُدارة باقية (0.7.0)
         self.assertEqual((code, out, without_default_info(err)), expected)
-        with open(os.path.join(self.tmp.name, "جديد.txt"), encoding="utf-8") as f:
-            self.assertEqual(f.read(), "بديل")
+        with open(os.path.join(self.tmp.name, "new.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "replacement")
         clean()
         if can_build():
             self.assertEqual(self.built(program), expected)
@@ -241,11 +241,11 @@ class StdModuleTests(unittest.TestCase):
         «خطأ لم يُعالَج» برمز 3."""
         # (النداء، اسم الخطأ، هل يرجع قيمة مع الخطأ؟)
         cases = (
-            ('fs.read_file("لا_وجود.txt")', "NotFound", True),
+            ('fs.read_file("no_such.txt")', "NotFound", True),
             ('fs.read_file(".")', "NotAFile", True),
-            ('fs.write_file("مجلد_لا_وجود_له/س.txt", "ا")', "NotFound", False),
-            ('fs.append_file("مجلد_لا_وجود_له/س.txt", "ا")', "NotFound", False),
-            ('fs.write_file(".", "ا")', "NotAFile", False),
+            ('fs.write_file("no_such_dir/x.txt", "a")', "NotFound", False),
+            ('fs.append_file("no_such_dir/x.txt", "a")', "NotFound", False),
+            ('fs.write_file(".", "a")', "NotAFile", False),
         )
         for call, error, gives_value in cases:
             names = "_, e" if gives_value else "e"
@@ -256,14 +256,14 @@ class StdModuleTests(unittest.TestCase):
                 # بـ --release: الملف المبني بلا كاشف، ومسار الخطأ («ثم») في وضع التطوير وحده (0.11.0)
                 code, out, err = self.both(f'import fs\nprint("قبل")\n{names} = {call}\nif e != nil:\n'
                                            f'    return e\nprint("بعد")\n', "--release")
-                self.assertEqual((code, out), (3, "قبل\n"))
+                self.assertEqual((code, out), (3, "before\n"))
                 self.assertIn(f"unhandled error: {error}", err)
 
     def test_reading_rejects_bytes_that_are_not_text(self):
         """بايتات ليست UTF-8 أو بايت صفري: خطأ.ليس_نصا، لا نص مقطوع ولا معطوب. والصالح يُقرأ كاملاً."""
         cases = {
             "صالح.txt": ("عربي ✓ 😀 a\n".encode("utf-8"), None),
-            "فارغ.txt": (b"", None),
+            "empty.txt": (b"", None),
             "صفري.bin": ("قبل".encode("utf-8") + b"\x00" + "بعد".encode("utf-8"), "a zero byte in the file"),
             "لاتيني.txt": ("مرحبا".encode("cp1256"), "the file is not UTF-8"),
             "تتمة_ناقصة.txt": (b"ab\xd8", "the file is not UTF-8"),
@@ -307,13 +307,13 @@ class StdModuleTests(unittest.TestCase):
         program = ('import random\n'
                    'for z in range(0, 2000):\n'
                    '    y = random.randint(3, 9)\n    k = random.float()\n'
-                   '    if y < 3 or y > 9 or k < 0.0 or k >= 1.0:\n        print("خارج المدى")\n'
+                   '    if y < 3 or y > 9 or k < 0.0 or k >= 1.0:\n        print("out of range")\n'
                    'print(random.randint(0, 1000000000000))\n')
         runs = {self.direct(program) for _ in range(3)}
-        self.assertTrue(all(code == 0 and err == "" and "خارج" not in out for code, out, err in runs), runs)
+        self.assertTrue(all(code == 0 and err == "" and "out of range" not in out for code, out, err in runs), runs)
         self.assertGreater(len(runs), 1, "ثلاثة تشغيلات بلا بذرة أعطت التسلسل نفسه")
         if can_build():
-            self.assertNotIn("خارج", self.built(program)[1])
+            self.assertNotIn("out of range", self.built(program)[1])
 
     def test_random_bounds_in_the_wrong_order_are_a_runtime_error(self):
         code, out, err = self.both('import random\nprint(random.randint(6, 1))\n')
@@ -343,67 +343,67 @@ class StdModuleTests(unittest.TestCase):
     # ------------------------------------------------------------ الحدود
     def test_read_lines_drops_the_windows_carriage_return(self):
         """اقرأ_سطور تزيل \\r من آخر السطر (\\r\\n) وتبقيه داخله؛ بالمخصص الافتراضي وبساحة (منذ 0.8.0)."""
-        with open(os.path.join(self.tmp.name, "ويندوز.txt"), "wb") as f:
-            f.write("خبز\r\nحليب\r\n\r\nتمر\rزيت\r\nاخير".encode("utf-8"))
+        with open(os.path.join(self.tmp.name, "windows.txt"), "wb") as f:
+            f.write("bread\r\nmilk\r\n\r\ndates\roil\r\nlast".encode("utf-8"))
         program = ('import fs\n'
-                   'value, err = fs.read_lines("ويندوز.txt")\n'
+                   'value, err = fs.read_lines("windows.txt")\n'
                    'if err != nil:\n'
                    '    panic("unhandled error: " + error_name(err))\n'
                    'for line in value:\n'
                    '    print(len(line), " ", contains(line, "\\r"))\n'
                    'x = arena(system)\n'
-                   'q, err = fs.read_lines("ويندوز.txt", x)\n'
+                   'q, err = fs.read_lines("windows.txt", x)\n'
                    'if err != nil:\n'
                    '    return err\n'
                    'print(q[0], " ", len(q))\n'
                    'reset(x)\n')
         code, out, err = self.both(program)
-        self.assertEqual((code, out), (0, '3 false\n4 false\n0 false\n7 true\n4 false\nخبز 5\n'), err)
+        self.assertEqual((code, out), (0, '3 false\n4 false\n0 false\n7 true\n4 false\nbread 5\n'), err)
 
     def test_lines_directories_and_deleting_files(self):
         """اقرأ_سطور، سرد_مجلد (مرتّباً بلا . و..)، انشئ_مجلد، احذف_ملف (بعد 0.7.0)."""
         program = ('import fs\n'
-                   'err = fs.write_file("س.txt", "اول\\nثان\\n\\nاخير")\n'
+                   'err = fs.write_file("x.txt", "first\\nsecond\\n\\nlast")\n'
                    'if err != nil:\n'
                    '    return err\n'
-                   'err = fs.write_file("فارغ.txt", "")\n'
+                   'err = fs.write_file("empty.txt", "")\n'
                    'if err != nil:\n'
                    '    return err\n'
-                   'value, err = fs.read_lines("فارغ.txt")\n'
+                   'value, err = fs.read_lines("empty.txt")\n'
                    'if err != nil:\n'
                    '    panic("unhandled error: " + error_name(err))\n'
-                   'value2, err = fs.read_lines("س.txt")\n'
+                   'value2, err = fs.read_lines("x.txt")\n'
                    'if err != nil:\n'
                    '    panic("unhandled error: " + error_name(err))\n'
                    'print(value2, " ", value)\n'
-                   'err = fs.create_dir("د")\n'
+                   'err = fs.create_dir("d")\n'
                    'if err != nil:\n'
                    '    return err\n'
-                   'err = fs.write_file("د/ب.txt", "ب")\n'
+                   'err = fs.write_file("d/b.txt", "b")\n'
                    'if err != nil:\n'
                    '    return err\n'
-                   'err = fs.write_file("د/ا.txt", "ا")\n'
+                   'err = fs.write_file("d/a.txt", "a")\n'
                    'if err != nil:\n'
                    '    return err\n'
-                   'err = fs.create_dir("د/ج")\n'
+                   'err = fs.create_dir("d/c")\n'
                    'if err != nil:\n'
                    '    return err\n'
-                   'value3, err = fs.list_dir("د")\n'
+                   'value3, err = fs.list_dir("d")\n'
                    'if err != nil:\n'
                    '    panic("unhandled error: " + error_name(err))\n'
                    'print(value3)\n'
-                   'err = fs.remove_file("د/ب.txt")\n'
+                   'err = fs.remove_file("d/b.txt")\n'
                    'if err != nil:\n'
                    '    return err\n'
-                   'value4, err = fs.list_dir("د")\n'
+                   'value4, err = fs.list_dir("d")\n'
                    'if err != nil:\n'
                    '    panic("unhandled error: " + error_name(err))\n'
-                   'print(value4, " ", fs.file_exists("د/ب.txt"))\n')
-        expected = (0, "[اول, ثان, , اخير] []\n[ا.txt, ب.txt, ج]\n[ا.txt, ج] false\n", "")
+                   'print(value4, " ", fs.file_exists("d/b.txt"))\n')
+        expected = (0, "[first, second, , last] []\n[a.txt, b.txt, c]\n[a.txt, c] false\n", "")
 
         def clean():
             import shutil
-            for name in ("س.txt", "فارغ.txt", "د"):
+            for name in ("x.txt", "empty.txt", "d"):
                 path = os.path.join(self.tmp.name, name)
                 if os.path.isdir(path):
                     shutil.rmtree(path)
@@ -412,19 +412,19 @@ class StdModuleTests(unittest.TestCase):
 
         code, out, err = self.direct(program, "--debug-mem")
         self.assertEqual((code, out, without_default_info(err)), expected)
-        self.assertEqual(sorted(os.listdir(os.path.join(self.tmp.name, "د"))), ["ا.txt", "ج"])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.tmp.name, "d"))), ["a.txt", "c"])
         clean()
         if can_build():
             self.assertEqual(self.built(program), expected)
 
     def test_directory_and_delete_failures_are_errors(self):
         cases = (
-            ('fs.list_dir("لا_وجود")', "NotFound", True),
-            ('fs.create_dir("لا_وجود/فرعي")', "NotFound", False),
+            ('fs.list_dir("no_such")', "NotFound", True),
+            ('fs.create_dir("no_such/sub")', "NotFound", False),
             ('fs.create_dir(".")', "AlreadyExists", False),
-            ('fs.remove_file("لا_وجود.txt")', "NotFound", False),
+            ('fs.remove_file("no_such.txt")', "NotFound", False),
             ('fs.remove_file(".")', "NotAFile", False),
-            ('fs.read_lines("لا_وجود.txt")', "NotFound", True),
+            ('fs.read_lines("no_such.txt")', "NotFound", True),
         )
         for call, error, gives_value in cases:
             names = "_, e" if gives_value else "e"
@@ -452,17 +452,17 @@ class StdModuleTests(unittest.TestCase):
     def test_modules_work_without_ffi_and_leave_nothing_alive(self):
         program = ('import os\nimport fs\nimport random\nimport math\n'
                    'random.seed(1)\n'
-                   'err = fs.write_file("س.txt", math.format_float(random.float(), 3) + str(len(os.args())))\n'
+                   'err = fs.write_file("x.txt", math.format_float(random.float(), 3) + str(len(os.args())))\n'
                    'if err != nil:\n'
                    '    return err\n'
-                   'value, err = fs.read_file("س.txt")\n'
+                   'value, err = fs.read_file("x.txt")\n'
                    'if err != nil:\n'
                    '    panic("unhandled error: " + error_name(err))\n'
-                   'print(len(value), " ", os.env("متغير_ميم"))\n')
+                   'print(len(value), " ", os.env("MEEM_VARIABLE"))\n')
         self.env["MEEM_RC_REPORT"] = "1"
-        self.env["متغير_ميم"] = "قيمة"
+        self.env["MEEM_VARIABLE"] = "value"
         code, out, err = self.direct(program, "--no-ffi", "--debug-mem")
-        self.assertEqual((code, out), (0, "6 قيمة\n"))
+        self.assertEqual((code, out), (0, "6 value\n"))
         self.assertEqual(without_default_info(err), "")   # لا خانة ولا إنذار؛ ما بقي من الافتراضي معلومة
 
     def test_internal_intrinsics_are_not_visible_to_user_programs(self):
@@ -504,20 +504,20 @@ class StdModuleTests(unittest.TestCase):
 
     def test_paths_join_and_split_without_touching_the_disk(self):
         program = ('import path\n'
-                   'print(path.join("بيانات", "سجل.txt"), " ", path.join("بيانات/", "ا"), " ", path.join("", "ا"),'
-                   ' " ", path.join("ب", "/tmp"))\n'
-                   'for m in ["بيانات/2026/سجل.txt", "سجل", "ب/", "/س.tar.gz", ".bashrc", "ا.ب/ج"]:\n'
+                   'print(path.join("data", "log.txt"), " ", path.join("data/", "a"), " ", path.join("", "a"),'
+                   ' " ", path.join("b", "/tmp"))\n'
+                   'for m in ["data/2026/log.txt", "log", "b/", "/x.tar.gz", ".bashrc", "a.b/c"]:\n'
                    '    print("[", path.dir_name(m), "] [", path.file_name(m), "] [", path.extension(m), "]")\n')
         # الغياب لاشيء منذ 0.12.0 (كان نصاً فارغاً)
-        expected = ("بيانات/سجل.txt بيانات/ا ا /tmp\n[بيانات/2026] [سجل.txt] [.txt]\n[nil] [سجل] [nil]\n"
-                    "[ب] [nil] [nil]\n[/] [س.tar.gz] [.gz]\n[nil] [.bashrc] [nil]\n[ا.ب] [ج] [nil]\n")
+        expected = ("data/log.txt data/a a /tmp\n[data/2026] [log.txt] [.txt]\n[nil] [log] [nil]\n"
+                    "[b] [nil] [nil]\n[/] [x.tar.gz] [.gz]\n[nil] [.bashrc] [nil]\n[a.b] [c] [nil]\n")
         self.assertEqual(self.both(program)[:2], (0, expected))
         # نصوص فقط: مسموحة مع --no-system (للملعب)
-        self.assertEqual(self.direct('import path\nname = path.file_name("ا/ب")\nif name == nil:\n'
-                                     '    name = ""\nprint(name)\n', "--no-system")[:2], (0, "ب\n"))
+        self.assertEqual(self.direct('import path\nname = path.file_name("a/b")\nif name == nil:\n'
+                                     '    name = ""\nprint(name)\n', "--no-system")[:2], (0, "b\n"))
 
     # ------------------------------------------------------------ بلا_افتراضي
-    VALUES = {"i64": "1", "f64": "1.5", "u64": "1", "i32": "1", "str": '"ا"', "bool": "true", "char": "'ا'", "allocator": "system",
+    VALUES = {"i64": "1", "f64": "1.5", "u64": "1", "i32": "1", "str": '"a"', "bool": "true", "char": "'a'", "allocator": "system",
               "DateTime": "os.DateTime(2026, 1, 1, 0, 0, 0)",
               # القارئ والكاتب (0.14.0): مقابض الدخل والخرج القياسيين، والشريحة من احجز
               "Reader": "fs.stdin()", "Writer": "fs.stdout()", "slice[byte]": "alloc(byte, 4)"}

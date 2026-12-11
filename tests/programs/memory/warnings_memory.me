@@ -1,6 +1,6 @@
 // تحذيرات الذاكرة (0.13.0): E0472 التسريب المؤكد، وE0471 ما لا يُثبت تحريره، وE0473 أجزاء تقسيم؛ والسليم بلا تحذير
 func describe(z i64) i64:
-    n = "قيمة " + str(z)
+    n = "value " + str(z)
     return len(n)
 for limit in [7, 8, 9]:
     q map[i64, i64] = {}
@@ -10,16 +10,16 @@ func first_word(n str) str:
     closure free(words)
     return copy(words[0])
 func sound(z i64) i64:
-    n = "س" + str(z)
+    n = "s" + str(z)
     closure free(n)
     return len(n)
 func branch(z i64) i64:
-    n = "س" + str(z)
+    n = "s" + str(z)
     if z > 1:
         free(n)
     return z
 func returns(z i64) str:
-    n = "س" + str(z)
+    n = "s" + str(z)
     return n
 func pass(x str) str:
     return x
@@ -27,4 +27,4 @@ func uses(z i64) i64:
     m = returns(z)
     b = pass(m)
     return len(m) + len(b)
-print(describe(3), first_word("ا ب"), sound(1), branch(2), returns(1), uses(2))
+print(describe(3), first_word("a b"), sound(1), branch(2), returns(1), uses(2))

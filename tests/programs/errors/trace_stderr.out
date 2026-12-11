@@ -1,5 +1,5 @@
 --- stderr ---
-[runtime error E0353] line 21:5 - unhandled error: BadNumbers: النص فارغ
+[runtime error E0353] line 21:5 - unhandled error: BadNumbers: the str is empty
   raised in: line 7 (c)
   then:      line 12 (b)
   then:      line 17 (a)

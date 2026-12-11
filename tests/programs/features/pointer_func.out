@@ -1,9 +1,9 @@
 [2, 4, 6]
 [1, 4, 9]
-جمع 10
-طرح 4
-op { name: جمع, run: <func> }
-اهلا ميم
+add 10
+subtract 4
+op { name: add, run: <func> }
+hi meem
 true false true
 point { x: 11, y: 22 } 5
 --- exit: 0 ---

@@ -1,4 +1,4 @@
-قبل
+before
 --- stderr ---
 [runtime error E0334] line 4:16 - the variable 'd' was used before a value was assigned to it
       return len(d)

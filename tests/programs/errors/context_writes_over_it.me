@@ -2,13 +2,13 @@
 // ومن أراده دائماً نسخ رسالته في وقتها
 errors:
     old
-first = error.old with "السطر 3"
+first = error.old with "line 3"
 copied = message(first)
 for f in range(0, 64):
-    n, err = parse("س", i64)
+    n, err = parse("s", i64)
     if err != nil:
         n = 0
 print(first, " | ", copied, " | ", first == error.old, " | [", message(first), "] ", cause(first))
-ten = "ميم ميم ميم ميم ميم ميم ميم ميم ميم ميم "
-second = error.old with "رسالة فوق 256 بايتاً تُقطع على حدّ حرف: ", ten, ten, ten, ten, ten
+ten = "meem meem meem meem meem meem meem meem meem meem "
+second = error.old with "a message over 256 bytes is cut at a character boundary: ", ten, ten, ten, ten, ten
 print(second)

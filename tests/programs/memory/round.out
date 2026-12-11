@@ -1,2 +1,2 @@
-1 1 node { name: سليمة1, children: [node { name: ابن1, children: [] }] }
+1 1 node { name: sound1, children: [node { name: son1, children: [] }] }
 --- exit: 0 ---

@@ -68,7 +68,7 @@ func apply(f func(i64) i64, x i64) i64:
 struct op:
     name str
     run func(i64) i64
-z = op("ضعف", double)
+z = op("double", double)
 f = z.run
 print(apply(double, 4), " ", f(10), " ", f == double)
 ```

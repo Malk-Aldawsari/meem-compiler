@@ -10,7 +10,7 @@
      |           ^
 
 [semantic error E0091] line 3:7 - 'substr' needs 2 to 3 arguments, got 4 arguments
-   3 | print(substr("ا", 0, 1, 5))
+   3 | print(substr("a", 0, 1, 5))
      |       ^~~~~~
   hint: the form is: substr(text, start, end[, allocator])   or   substr(text, start)
 

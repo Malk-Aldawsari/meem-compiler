@@ -1,5 +1,5 @@
-[ا, ج]
+[a, c]
 --- stderr ---
 [runtime error E0422] line 3:20 - the separator of 'split' cannot be an empty string
-  print(split("ابج", sep))
+  print(split("abc", sep))
 --- exit: 3 ---

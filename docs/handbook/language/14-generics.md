@@ -40,12 +40,12 @@ print(max(1.5, 0.5))
 func swap[n, m](a n, b m) m:
     return b
 
-print(swap(100, "نص"))
-print(swap("نص", 3.14))
+print(swap(100, "text"))
+print(swap("text", 3.14))
 ```
 
 ```الناتج
-نص
+text
 3.14
 ```
 
@@ -64,12 +64,12 @@ struct pair[a, b]:
     first a
     second b
 
-zz = pair("عمر", 31)
+zz = pair("Oscar", 31)
 print(zz.first, " ", zz.second)
 ```
 
 ```الناتج
-عمر 31
+Oscar 31
 ```
 
 **البناء يستنتج معاملات النوع من قيم الحقول**، كما تستنتج الدالة أنواعها من وسائطها. و`pair[str, i64]`
@@ -130,16 +130,16 @@ enum result[n]:
 func show(r result[i64]) void:
     match r:
         case result.done(q):
-            print("تم: ", q)
+            print("done: ", q)
         case result.fail(x):
-            print("فشل في السطر ", x)
+            print("failed on line ", x)
 
 show(result[i64].done(5))
 r = result.done(2.5)          // ن = كسر64 من الحمولة
 ```
 
 ```الناتج
-تم: 5
+done: 5
 ```
 
 - البناء الصريح `result[i64].done(5)`، والمستنتج `result.done(5)` من نوع الحمولة.
@@ -220,11 +220,11 @@ func min[n impl Comparable](a n, b n) n:
         return a
     return b
 
-print(min(7, 3), " ", min("ب", "ا"))
+print(min(7, 3), " ", min("b", "a"))
 ```
 
 ```الناتج
-3 ا
+3 a
 ```
 
 استدعاؤها بنوع لا يحقق السمة خطأ **عند الاستدعاء**: `'خام' no impl 'قابل_للمقارنة' alty ttlbha 'اصغر'`
@@ -240,8 +240,8 @@ struct key impl Hashable:
     name str
 
 d map[key, i64] = {}
-d[key(1, "أ")] = 10
-print(len(d), " ", d[key(1, "أ")])
+d[key(1, "A")] = 10
+print(len(d), " ", d[key(1, "A")])
 ```
 
 ```الناتج

@@ -31,9 +31,9 @@ if err != nil:
 print(value, " ", value2, " ", value3, " ", value4)
 match hh:
     case state.done:
-        print("تم")
+        print("done")
     case state.NotFound or state.server_error:
-        print("فشل")
+        print("failed")
 d map[state, str] = {state.done: "OK"}
 d[state.server_error] = "ERR"
 print(d, " ", hh == state.NotFound, " ", str(dir.left))

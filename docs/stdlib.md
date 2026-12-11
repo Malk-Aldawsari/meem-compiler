@@ -56,15 +56,15 @@ meem myprogram.me -- اول "ثانٍ بفراغ" --خيار
 import os
 ws = os.args()
 print(len(ws), " ", ws)
-print(os.env("متغير_لا_وجود_له_قطعا") == nil)
+print(os.env("DEFINITELY_NO_SUCH_VARIABLE") == nil)
 if len(ws) == 0:
-    print("لا وسائط")
+    print("no arguments")
 ```
 
 ```الناتج
 0 []
 true
-لا وسائط
+no arguments
 ```
 
 **`env` ترجع `str` قد يكون `nil`**: افحصه قبل استعماله (`if q == nil:`). متغير معرَّف بقيمة فارغة يعطي نصاً
@@ -123,26 +123,26 @@ true true true
 
 ```ميم
 import fs
-err = fs.write_file("ملاحظات.txt", "السطر الأول\n")
+err = fs.write_file("notes.txt", "the first line\n")
 if err != nil:
     return err
-err = fs.append_file("ملاحظات.txt", "السطر الثاني\n")
+err = fs.append_file("notes.txt", "the second line\n")
 if err != nil:
     return err
-deref, err = fs.read_file("ملاحظات.txt")
+deref, err = fs.read_file("notes.txt")
 if err != nil:
     return err
 print(deref)
 lines = split(deref, "\n")
 print(len(lines), " ", lines[1])
-print(fs.file_exists("ملاحظات.txt"), " ", fs.file_exists("غير_موجود.txt"))
+print(fs.file_exists("notes.txt"), " ", fs.file_exists("no_such_file.txt"))
 ```
 
 ```الناتج
-السطر الأول
-السطر الثاني
+the first line
+the second line
 
-3 السطر الثاني
+3 the second line
 true false
 ```
 
@@ -160,40 +160,40 @@ true false
 
 ```ميم
 import fs
-err = fs.create_dir("دفتر")
+err = fs.create_dir("notebook")
 if err != nil:
     return err
-err = fs.write_file("دفتر/ب.txt", "واحد\nاثنان\n")
+err = fs.write_file("notebook/b.txt", "one\ntwo\n")
 if err != nil:
     return err
-err = fs.write_file("دفتر/ا.txt", "")
+err = fs.write_file("notebook/a.txt", "")
 if err != nil:
     return err
-value, err = fs.list_dir("دفتر")
+value, err = fs.list_dir("notebook")
 if err != nil:
     panic("unhandled error: " + error_name(err))
 print(value)
-value2, err = fs.read_lines("دفتر/ب.txt")
+value2, err = fs.read_lines("notebook/b.txt")
 if err != nil:
     panic("unhandled error: " + error_name(err))
 for line in value2:
     print("- ", line)
-err = fs.remove_file("دفتر/ا.txt")
+err = fs.remove_file("notebook/a.txt")
 if err != nil:
     return err
-err = fs.remove_file("دفتر/ب.txt")
+err = fs.remove_file("notebook/b.txt")
 if err != nil:
     return err
-value3, err = fs.list_dir("دفتر")
+value3, err = fs.list_dir("notebook")
 if err != nil:
     panic("unhandled error: " + error_name(err))
 print(value3)
 ```
 
 ```الناتج
-[ا.txt, ب.txt]
-- واحد
-- اثنان
+[a.txt, b.txt]
+- one
+- two
 []
 ```
 
@@ -201,15 +201,15 @@ print(value3)
 
 ```ميم
 import fs
-text, e = fs.read_file("غير_موجود.txt")
+text, e = fs.read_file("no_such_file.txt")
 if e != nil:
-    print("تعذّرت القراءة: ", e)
+    print("could not read: ", e)
     text = ""
 print("[", text, "]")
 ```
 
 ```الناتج
-تعذّرت القراءة: NotFound: غير_موجود.txt (system number 2: no file or directory by this name)
+could not read: NotFound: no_such_file.txt (system number 2: no file or directory by this name)
 []
 ```
 

@@ -1,7 +1,7 @@
 --- stderr ---
 
 [semantic error E0252] line 1:9 - the type of the assigned value 'str' does not match the declared type 'i64'
-   1 | x i64 = "نص"
+   1 | x i64 = "text"
      |         ^
 
 [semantic error E0138] line 2:7 - the variable 'not_defined' is not defined in this scope
@@ -25,7 +25,7 @@
   hint: did you mean 'i64'?
 
 [semantic error E0187] line 8:5 - every item of the list must be of the same type (expected 'i64' and found 'str')
-   8 | q = [1, "اثنان"]
+   8 | q = [1, "two"]
      |     ^
 
 [semantic error E0049] line 9:1 - 'stop' cannot be used outside a loop
@@ -34,7 +34,7 @@
   hint: it is only used inside a 'while' or a 'for' loop.
 
 [semantic error E0226] line 10:9 - cannot add 'i64' and 'str' with '+': the two types differ and there is no automatic conversion
-  10 | print(5 + "خمسة")
+  10 | print(5 + "five")
      |         ^
   hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
 

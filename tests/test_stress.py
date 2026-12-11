@@ -102,7 +102,7 @@ class StressTests(unittest.TestCase):
         """كشفه فحص البذور المتخطاة (0.8.0): نص لا يتسع له الحد كان يُسقط البرنامج (SIGSEGV)؛ الحاوية كانت تُبلغ."""
         cap = 1200 * 1024 * 1024
         for name, body in (("join", '    n = n + n\n'), ("concat", '    n = concat(n, n)\n'),
-                           ("replace", '    n = replace(n, "ا", "اا")\n')):
+                           ("replace", '    n = replace(n, "a", "aa")\n')):
             for options in ((), ("--debug-mem",)):
                 with self.subTest(how=name, options=options):
                     code, out, err, _ = self.run_source(f'n = "ابجد"\nfor z in range(0, 40):\n{body}print(len(n))\n',

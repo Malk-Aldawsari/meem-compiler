@@ -1,4 +1,4 @@
-// 'متغير += دالة()' حين تعدّل الدالة المتغير نفسه عبر 'عام':
+// 'variable += f()' حين تعدّل الدالة المتغير نفسه عبر 'global':
 // تُقرأ قيمة المتغير قبل تقييم الطرف الأيمن (كما في بايثون)، فتعديل الدالة يُستبدل بالنتيجة.
 counter = 10
 func clear() i64:
@@ -11,22 +11,22 @@ func double() i64:
     return counter
 
 counter += clear()
-print("جمع: ", counter)
+print("add: ", counter)
 counter -= double()
-print("طرح: ", counter)
+print("subtract: ", counter)
 counter = 3
 counter *= double()
-print("ضرب: ", counter)
+print("multiply: ", counter)
 counter = 100
 counter /= clear()
-print("قسمة: ", counter)
+print("divide: ", counter)
 counter = 17
 counter %= clear()
-print("باقي: ", counter)
+print("remainder: ", counter)
 // الطرف الأيمن تعبير فيه الدالة والمتغير معاً: المتغير داخل التعبير يُقرأ بعد الاستدعاء
 counter = 10
 counter += clear() + counter
-print("تعبير: ", counter)
+print("expression: ", counter)
 // كسر
 float = 1.5
 func change() f64:
@@ -34,17 +34,17 @@ func change() f64:
     float = 100.0
     return 0.25
 float += change()
-print("كسر: ", float)
+print("fraction: ", float)
 // داخل دالة على متغير عام
 func run() void:
     global counter
     counter = 7
     counter += clear()
-    print("داخل دالة: ", counter)
+    print("inside a function: ", counter)
 run()
 // متغير محلي لا تمسّه الدالة: لا يتغير شيء
 func local() i64:
     counter = 4
     counter += clear()
     return counter
-print("محلي: ", local())
+print("local: ", local())

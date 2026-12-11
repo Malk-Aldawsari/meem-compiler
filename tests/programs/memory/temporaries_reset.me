@@ -1,16 +1,16 @@
 // تحرير المؤقتات تعميماً (0.13.0، design-memory-visibility 5.2): ما لا اسم له ويستهلكه ما لا يحتفظ به يُعاد. الباقي في
 // التقرير: ر3 المسمّى (سطر 7)، وأجزاء تقسيم المخزَّنة في ق (سطر 12)، ونمو ق، ونسخ مفاتيح القاموس
-base = "ا" + str(1)
+base = "a" + str(1)
 d map[str, i64] = {}
 q list[str] = []
 for z in range(1000):
     r1 = base == str(z)
     r3 = upper(base + "b")
-    d["م" + str(z % 7)] = z
-    x = d["م" + str(z % 7)]
-    for k in split("ا ب ج", " "):
+    d["m" + str(z % 7)] = z
+    x = d["m" + str(z % 7)]
+    for k in split("a b c", " "):
         atba_ = len(k)
-    for k in split("س ص", " "):
+    for k in split("x y", " "):
         append(q, k)
     n = 0
     n += len(keys(d))

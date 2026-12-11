@@ -1,12 +1,12 @@
-قيمة1 | حُذف ا
-ثانية2 حُذف ب 0
-اول1 | استُبدل
-بديل9 ثان2استُبدل
-في الخانة3 | حُرّرت
-عام4 | تغيّر
-box { its_content: غيره5 } | تغيّر
+value1 | removed a
+second2 removed b 0
+first1 | replaced
+fallback9 second2replaced
+in the slot3 | freed
+global4 | changed
+box { its_content: other5 } | changed
 true true
-م1 | 2
+m1 | 2
 --- stderr ---
 [runtime error E0430] line 42:5 - using the str after it was freed (it was made on line 38 and freed on line 41)
       print(m)

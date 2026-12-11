@@ -5,7 +5,7 @@ struct shelf:
     index map[str, i64] = {}
 
 shared_name_list = [1, 2, 3]
-shared_name_shelf = shelf("عام" + str(1), ["ك" + str(1)])
+shared_name_shelf = shelf("global" + str(1), ["k" + str(1)])
 
 func make(n i64) list[i64]:
     q list[i64] = []
@@ -31,7 +31,7 @@ func total_then(q list[i64], ignore i64) i64:
 func table(n i64) map[str, list[i64]]:
     c map[str, list[i64]] = {}
     for z in range(0, n):
-        c["م" + str(z)] = make(z + 1)
+        c["m" + str(z)] = make(z + 1)
     return c
 func shelf_jdyd(name str) shelf:
     r = shelf(name)
@@ -69,34 +69,34 @@ grid[1] = grid[3]
 append(grid[2], 4)
 print(grid, " ", len(grid))
 c = table(3)
-c["م0"] = c["م2"]
-c["جديد"] = []
-remove(c, "م1")
-print(c, " ", sum_of(table(4)["م3"]))
+c["m0"] = c["m2"]
+c["new"] = []
+remove(c, "m1")
+print(c, " ", sum_of(table(4)["m3"]))
 // 5) هياكل فيها حاويات
-r = shelf_jdyd("ادب")
+r = shelf_jdyd("arts")
 r2 = r
-append(r2.wrote, "مشترك")
+append(r2.wrote, "shared")
 r3 = copy(r)
-append(r3.wrote, "في النسخة")
-r.wrote = ["مستبدله"]
-print(r, " ", r2.wrote, " ", r3.wrote, " ", shelf_jdyd("مؤقت").index)
-shared_name_shelf = shelf_jdyd("بديل")
-shelves = [r, r2, shelf_jdyd("ثالث")]
+append(r3.wrote, "in the copy")
+r.wrote = ["replaced"]
+print(r, " ", r2.wrote, " ", r3.wrote, " ", shelf_jdyd("temporary").index)
+shared_name_shelf = shelf_jdyd("fallback")
+shelves = [r, r2, shelf_jdyd("third")]
 shelves[0] = shelves[2]
 print(len(shelves), " ", shelves[0].wrote, " ", shared_name_shelf.name)
 // 6) خانات فيها حاويات
 e = new(make(3))
 append(deref(e), 99)
 deref(e) = [1]
-out = new(shelf_jdyd("خانة"))
-append(out.wrote, "اضافي")
+out = new(shelf_jdyd("slot"))
+append(out.wrote, "extra")
 print(deref(e), " ", out.wrote)
 free(e)
 free(out)
 // 7) مدمجات تنشئ حاويات
-ajzaa = split("ا ب ج", " ")
-print(join(ajzaa, "+"), " ", len(split("س،ص", "،")), " ", copy(grid)[0], " ", copy(c)["جديد"])
+ajzaa = split("a b c", " ")
+print(join(ajzaa, "+"), " ", len(split("x,y", ",")), " ", copy(grid)[0], " ", copy(c)["new"])
 for sub in split("1-2-3", "-"):
     if sub == "2":
         skip

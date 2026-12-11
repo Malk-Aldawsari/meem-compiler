@@ -121,22 +121,22 @@ print(z, " ", last)
 
 ```ميم
 func trace(name str, value i64) i64:
-    print("تقييم ", name)
+    print("evaluating ", name)
     return value
 func three_of(a i64, b i64, c i64) i64:
     return a + b + c
-print(three_of(trace("ا", 1), trace("ب", 2), trace("ج", 3)))
-print(trace("يسار", 1) + trace("يمين", 2) * trace("ضرب", 3))
+print(three_of(trace("a", 1), trace("b", 2), trace("c", 3)))
+print(trace("left", 1) + trace("right", 2) * trace("multiply", 3))
 ```
 
 ```الناتج
-تقييم ا
-تقييم ب
-تقييم ج
+evaluating a
+evaluating b
+evaluating c
 6
-تقييم يسار
-تقييم يمين
-تقييم ضرب
+evaluating left
+evaluating right
+evaluating multiply
 7
 ```
 
@@ -151,17 +151,17 @@ print(trace("يسار", 1) + trace("يمين", 2) * trace("ضرب", 3))
 
 ```ميم
 func box() list[i64]:
-    print("الحاوية")
+    print("the container")
     return [10, 20, 30]
 func index() i64:
-    print("الفهرس")
+    print("the index")
     return 1
 print(box()[index()])
 ```
 
 ```الناتج
-الحاوية
-الفهرس
+the container
+the index
 20
 ```
 
@@ -187,42 +187,42 @@ print(box()[index()])
 func describe(x i64) str:
     match x:
         case 1:
-            return "واحد"
+            return "one"
         case 2:
-            return "اثنان"
+            return "two"
         case _:
-            return "غيره"
+            return "other"
 print(describe(1), " ", describe(2), " ", describe(9))
-n = "ب"
+n = "b"
 match n:
-    case "ا":
-        print("الف")
-    case "ب":
-        print("باء")
+    case "a":
+        print("alef")
+    case "b":
+        print("bah")
 r = 'x'
 match r:
     case _:
-        print("افتراضي")
+        print("default")
     case 'x':
-        print("اكس")
+        print("ex")
 m = true
 match m:
     case true:
-        print("نعم")
+        print("yes")
     case false:
-        print("لا")
+        print("no")
 match 7:
     case 1:
-        print("لا يُطبع")
-print("انتهى")
+        print("not printed")
+print("ended")
 ```
 
 ```الناتج
-واحد اثنان غيره
-باء
-اكس
-نعم
-انتهى
+one two other
+bah
+ex
+yes
+ended
 ```
 
 ### قيمة `case` تعبير: ترتيب التقييم
@@ -237,33 +237,33 @@ print("انتهى")
 
 ```ميم
 func value(name str, n i64) i64:
-    print("تقييم ", name)
+    print("evaluating ", name)
     return n
 func akhtbr(x i64) void:
-    match value("التعبير", x):
-        case value("ا", 1):
-            print("الفرع ا")
+    match value("the expression", x):
+        case value("a", 1):
+            print("branch a")
         case _:
-            print("الافتراضي")
-        case value("ب", 2) or value("ج", 3):
-            print("الفرع ب او ج")
-        case value("د", 3):
-            print("الفرع د")
+            print("the default")
+        case value("b", 2) or value("c", 3):
+            print("branch b or c")
+        case value("d", 3):
+            print("branch d")
 akhtbr(2)
 akhtbr(9)
 ```
 
 ```الناتج
-تقييم التعبير
-تقييم ا
-تقييم ب
-الفرع ب او ج
-تقييم التعبير
-تقييم ا
-تقييم ب
-تقييم ج
-تقييم د
-الافتراضي
+evaluating the expression
+evaluating a
+evaluating b
+branch b or c
+evaluating the expression
+evaluating a
+evaluating b
+evaluating c
+evaluating d
+the default
 ```
 
 ## التحويل: `parse(...)` و`i64(...)` و`f64(...)`
@@ -287,7 +287,7 @@ akhtbr(9)
 ```ميم
 import math
 print(math.trunc(-3.9), " ", math.trunc(3.9), " ", math.trunc(-0.5), " ", i64(true), " ", i64(false))
-value, err = parse("٤٢", i64)
+value, err = parse("42", i64)
 if err != nil:
     panic("unhandled error: " + error_name(err))
 value2, err = parse("007", i64)
@@ -300,7 +300,7 @@ value4, err = parse("  12 ", i64)
 if err != nil:
     panic("unhandled error: " + error_name(err))
 print((value4), " ", (value3), " ", (value2), " ", (value))
-value5, err = parse("٣.٥", f64)
+value5, err = parse("3.5", f64)
 if err != nil:
     panic("unhandled error: " + error_name(err))
 value6, err = parse(".5", f64)
@@ -346,18 +346,18 @@ inf -inf nan
 struct point:
     x i64
     y i64 = 5
-    name str = "بلا"
+    name str = "none"
 print(point(1))
 print(point(1, 2))
-print(point(1, 2, "ثلاثة"))
-print(point(x=9, name="م"))
+print(point(1, 2, "three"))
+print(point(x=9, name="m"))
 ```
 
 ```الناتج
-point { x: 1, y: 5, name: بلا }
-point { x: 1, y: 2, name: بلا }
-point { x: 1, y: 2, name: ثلاثة }
-point { x: 9, y: 5, name: م }
+point { x: 1, y: 5, name: none }
+point { x: 1, y: 2, name: none }
+point { x: 1, y: 2, name: three }
+point { x: 9, y: 5, name: m }
 ```
 
 - القيمة الافتراضية تُحسب عند كل إنشاء (قائمة افتراضية `[]` قائمة جديدة لكل كائن).
@@ -376,11 +376,11 @@ func add(a i64, b i64) i64:
     return a + b
 func say(message str) void:
     print(message)
-say("المجموع " + str(add(2, 3)))
+say("the sum " + str(add(2, 3)))
 ```
 
 ```الناتج
-المجموع 5
+the sum 5
 ```
 
 ## `closure`: التأجيل إلى الخروج من الكتلة
@@ -407,7 +407,7 @@ say("المجموع " + str(add(2, 3)))
 func twice(n i64) i64:
     m = new(n * 2)
     closure free(m)
-    closure print("  تحرير الخانة")
+    closure print("  freeing the slot")
     if n > 5:
         return deref(m)
     return deref(m) + 1
@@ -415,22 +415,22 @@ func twice(n i64) i64:
 print(twice(3))
 print(twice(7))
 for z in range(0, 3):
-    closure print("  نهاية الدورة ", z)
+    closure print("  end of the round ", z)
     if z == 1:
         skip
-    print("جسم ", z)
+    print("body ", z)
 ```
 
 ```الناتج
-  تحرير الخانة
+  freeing the slot
 7
-  تحرير الخانة
+  freeing the slot
 14
-جسم 0
-  نهاية الدورة 0
-  نهاية الدورة 1
-جسم 2
-  نهاية الدورة 2
+body 0
+  end of the round 0
+  end of the round 1
+body 2
+  end of the round 2
 ```
 
 ## القاموس: ترتيب المفاتيح مضمون
@@ -444,11 +444,11 @@ for z in range(0, 3):
 - `copy(q)` يحفظ الترتيب. والقاموس الحرفي `{a: 1, b: 2}` بترتيب كتابته.
 
 ```ميم
-q = {"ج": 1, "ا": 2, "ب": 3}
-q["د"] = 4
-q["ا"] = 20
-remove(q, "ج")
-q["ج"] = 10
+q = {"c": 1, "a": 2, "b": 3}
+q["d"] = 4
+q["a"] = 20
+remove(q, "c")
+q["c"] = 10
 print(q)
 for m in q:
     print(m, "=", q[m])
@@ -456,12 +456,12 @@ print(copy(q))
 ```
 
 ```الناتج
-{ا: 20, ب: 3, د: 4, ج: 10}
-ا=20
-ب=3
-د=4
-ج=10
-{ا: 20, ب: 3, د: 4, ج: 10}
+{a: 20, b: 3, d: 4, c: 10}
+a=20
+b=3
+d=4
+c=10
+{a: 20, b: 3, d: 4, c: 10}
 ```
 
 الحذف من القاموس (أو الإدراج فيه) أثناء المرور عليه لا يوقف البرنامج ولا يُفسد الذاكرة، لكن **أي المفاتيح تُزار

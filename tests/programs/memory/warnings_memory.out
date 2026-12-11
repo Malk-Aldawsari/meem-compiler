@@ -1,7 +1,7 @@
 --- stderr ---
 
 [semantic error E0472] line 3:5 - the str 'n' is allocated on every a call to 'describe' and never freed: it stays until the program exits
-   3 |     n = "قيمة " + str(z)
+   3 |     n = "value " + str(z)
      |     ^
   hint: write after it  closure free(n), so it is returned when the function is left, or return n  if you want the caller to own it.
 --- exit: 2 ---

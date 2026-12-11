@@ -1,7 +1,7 @@
-[عدد 1 وكسر 2.5 ومنطقي true] 26
-[سطر ويندوز] 10
-[آخر بلا نهاية] 13
-3 سطور
-إلى الخرج القياسي
-NotFound: لا_يوجد_هذا_الملف.txt (system number 2: no file or directory by this name)
+[number 1 and fraction 2.5 and bool true] 39
+[windows line] 12
+[last with no newline] 20
+3 lines
+to standard output
+NotFound: no_such_file.txt (system number 2: no file or directory by this name)
 --- exit: 0 ---

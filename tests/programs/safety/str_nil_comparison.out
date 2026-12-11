@@ -1,7 +1,7 @@
 --- stderr ---
 
 [semantic error E0229] line 4:9 - cannot compare the different types 'str?' and 'str'
-   4 | print(x == "ا")
+   4 | print(x == "a")
      |         ^~
   hint: the value may be nil: check it first with  if x != nil:  (inside the block it has its own type), or give it a value before using it
 --- exit: 2 ---

@@ -1,28 +1,28 @@
 --- stderr ---
 
 [syntax error E0386] line 1:10 - an extra comma in the arguments of 'print': there is no value after it
-   1 | print("أ", )
+   1 | print("A", )
      |          ^
   hint: remove the extra comma, or add the missing value. For example: print(value, value)
 
 [syntax error E0386] line 2:10 - an extra comma in the arguments of 'print': there is no value after it
-   2 | print("أ",, "ب")
+   2 | print("A",, "b")
      |          ^
   hint: remove the extra comma, or add the missing value. For example: print(value, value)
 
 [syntax error E0387] line 3:7 - an extra comma in the arguments of 'print': there is no value before it
-   3 | print(, "أ")
+   3 | print(, "A")
      |       ^
   hint: remove the extra comma, or add the missing value. For example: print(value, value)
 
-[syntax error E0035] line 4:11 - expected ')' but found the text "ب"
-   4 | print("أ" "ب")
+[syntax error E0035] line 4:11 - expected ')' but found the text "b"
+   4 | print("A" "b")
      |           ^~~
   hint: did you forget to close the call bracket of 'print', or a comma ',' between the arguments?
 
-[syntax error E0386] line 5:22 - an extra comma in the arguments of 'read_line': there is no value after it
-   5 | x = read_line("رسالة", )
-     |                      ^
+[syntax error E0386] line 5:24 - an extra comma in the arguments of 'read_line': there is no value after it
+   5 | x = read_line("message", )
+     |                        ^
   hint: remove the extra comma, or add the missing value. For example: read_line(value, value)
 
 [syntax error E0386] line 8:13 - an extra comma in the arguments of 'add': there is no value after it

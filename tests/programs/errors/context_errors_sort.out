@@ -1,7 +1,7 @@
 --- stderr ---
 
 [syntax error E0448] line 2:37 - 'from' comes before 'with': error.name from e with values
-   2 | f = error.PermissionDenied with "س" from error.AlreadyExists
+   2 | f = error.PermissionDenied with "s" from error.AlreadyExists
      |                                     ^~~~
   hint: the form is:  return error.name from e with "detail", value
 --- exit: 2 ---

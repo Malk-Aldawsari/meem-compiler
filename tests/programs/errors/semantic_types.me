@@ -1,6 +1,6 @@
-a list[i64] = ["نص"]
+a list[i64] = ["text"]
 b list[str] = [1, 2]
-c map[str, i64] = {"ا": "ب"}
+c map[str, i64] = {"a": "b"}
 d map[f64, i64] = {}
 h list[i64, str] = []
 q2 map[str] = {}
@@ -11,14 +11,14 @@ i list[number] = []
 k list[void] = []
 l array[i64, 0] = []
 m list[i64] = {}
-n list[list[i64]] = [[1], ["ا"]]
+n list[list[i64]] = [[1], ["a"]]
 x list[i64] = []
-x = ["نص"]
+x = ["text"]
 append(x, [])
 func f(q list[str]) list[i64]:
     return q
 print(f([1, 2]))
-print(f(["ا"]))
+print(f(["a"]))
 func c(m array[i64, 2]) i64:
     return m[0]
 print(c([1, 2, 3]))

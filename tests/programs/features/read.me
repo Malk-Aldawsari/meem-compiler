@@ -1,13 +1,13 @@
 // اقرأ: إدخال المستخدم. ناتجها نص؟ (منذ 0.11.0): لاشيء عند نهاية الإدخال، والسطر الفارغ نص فارغ
-name = read_line("ما اسمك؟ ")
-print("اهلا ", name)
-answer = read_line("كم عمرك؟ ")
+name = read_line("what is your name? ")
+print("hi ", name)
+answer = read_line("how old are you? ")
 if answer == nil:
     answer = ""
 age, err = parse(answer, i64)
 if err != nil:
     age = 0
-print("بعد عام: ", age + 1)
+print("after a year: ", age + 1)
 text = read_line()
 if text == nil:
     text = ""

@@ -1,4 +1,4 @@
-قبل الخطأ
+before the error
 --- stderr ---
 [runtime error E0359] <stdlib>/math.me:188:9 - math.log10: the logarithm needs a positive number
           panic("math.log10: the logarithm needs a positive number")

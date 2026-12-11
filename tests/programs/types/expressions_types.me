@@ -1,11 +1,11 @@
 // المرحلة 1: أنواع الحاويات بعناصرها في المتغيرات والمعاملات ونوع الإرجاع، و [] و {} من السياق
 names list[str] = []
-append(names, "علي")
-append(names, "سارة")
+append(names, "Alice")
+append(names, "Sarah")
 print(names, " ", len(names))
 
 ages map[str, i64] = {}
-ages["علي"] = 30
+ages["Alice"] = 30
 print(ages)
 
 grades map[i64, f64] = {}
@@ -16,7 +16,7 @@ print(grades)
 // الأعداد الصحيحة حيث يُنتظر كسر
 fracs list[f64] = [1, 2.5, 3]
 print(fracs)
-ratios map[str, f64] = {"ا": 1, "ب": 2}
+ratios map[str, f64] = {"a": 1, "b": 2}
 print(ratios)
 
 // مصفوفة بالصيغة الجديدة، وإسنادها كاملة لاحقاً
@@ -35,9 +35,9 @@ append(grid, [1, 2])
 append(grid[0], 5)
 print(grid)
 index map[str, list[str]] = {}
-index["فواكه"] = []
-append(index["فواكه"], "تفاح")
-index["خضار"] = ["خس"]
+index["fruit"] = []
+append(index["fruit"], "apple")
+index["vegetables"] = ["lettuce"]
 print(index)
 arrays list[array[i64, 2]] = []
 append(arrays, [1, 2])
@@ -46,13 +46,13 @@ print(arrays)
 // إسناد [] و {} إلى متغير معرّف: يأخذ نوعه
 names = []
 print(len(names))
-append(names, "خالد")
+append(names, "Karl")
 ages = {}
-ages["جديد"] = 1
+ages["new"] = 1
 print(names, ages)
 
 // ثابت بنوع حاوية
-const days list[str] = ["سبت", "احد"]
+const days list[str] = ["sat", "sun"]
 print(days)
 
 // المعاملات ونوع الإرجاع
@@ -107,9 +107,9 @@ func countdown_from(n i64) list[i64]:
     return []
 
 print(total([1, 2, 3]), " ", total([]), " ", average([1, 2, 4]), " ", average([]))
-print(filter([5, 1, 9, 3], 2), " ", filter([], 0), " ", count(["ا", "ب", "ا"]), " ", count([]))
+print(filter([5, 1, 9, 3], 2), " ", filter([], 0), " ", count(["a", "b", "a"]), " ", count([]))
 f = empty()
-append(f, "نص")
+append(f, "text")
 print(f, " ", first_thlatha([4, 5, 6, 7]), " ", total_array([1, 2, 3]), " ", total_array(table))
 print(count_tnazly(4))
 

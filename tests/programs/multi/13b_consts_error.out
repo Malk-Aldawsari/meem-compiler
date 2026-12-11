@@ -6,7 +6,7 @@
   hint: if you need to change state in the module, have it expose a function that does so.
 
 [semantic warning E0271] 13b_consts_error.me:5:1 - defining the name 'name_alwhda' here shadows 'name_alwhda' imported from 'consts1'
-   5 | name_alwhda = "تغيير"
+   5 | name_alwhda = "change"
      | ^
   hint: inside this file 'name_alwhda' is your definition; the imported one stays available under the qualified name consts1.name_alwhda
 

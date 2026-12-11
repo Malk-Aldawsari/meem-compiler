@@ -1,9 +1,9 @@
 // المتغيرات العامة داخل الدوال
 counter = 0
 const limit = 3
-name = "علي"
+name = "Alice"
 record = [1]
-ages = {"علي": 30}
+ages = {"Alice": 30}
 float = 1.5
 
 func aqra_alaam() i64:
@@ -25,7 +25,7 @@ func local_yhjb() i64:
 func update_boxes() void:
     append(record, 2)
     record[0] = 10
-    ages["سارة"] = 22
+    ages["Sarah"] = 22
 
 func swap_name(new str) void:
     global name
@@ -47,7 +47,7 @@ print(counter)
 update_boxes()
 print(record)
 print(ages)
-swap_name("سارة")
+swap_name("Sarah")
 print(name)
 print(kharjya())
 
@@ -74,7 +74,7 @@ func factorial(n i64) i64:
 print(factorial(5))
 print(ndaaat)
 
-// 'عام' محجوزة منذ 0.11.0 (tests/programs/اخطاء/كلمة_محجوزة_اسما.م)؛ والمتغير المسمّى بقربها اسم عادي
+// 'global' محجوزة منذ 0.11.0 (tests/programs/اخطاء/كلمة_محجوزة_اسما.م)؛ والمتغير المسمّى بقربها اسم عادي
 shared_name_ = 2024
 shared_name_ += 1
 print(shared_name_)

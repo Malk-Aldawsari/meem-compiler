@@ -1,7 +1,7 @@
 --- stderr ---
 
 [lexical error E0004] line 2:14 - the form '\u' needs 4 hex digits after it
-   2 | print("بداية \u62 نهاية")
+   2 | print("start \u62 end")
      |              ^~~~
   hint: like \u00e9; and for a backslash in the text write \\.
 --- exit: 2 ---

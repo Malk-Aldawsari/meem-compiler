@@ -198,7 +198,7 @@ class LanguageTableTests(unittest.TestCase):
 
     def test_check_reads_source_from_stdin_without_running_it(self):
         env = dict(os.environ, PYTHONPATH=PROJECT_ROOT)
-        source = 'print("لا يجب أن يُطبع")\nprint(not_defined)\n'
+        source = 'print("this must not be printed")\nprint(not_defined)\n'
         proc = subprocess.run(
             [sys.executable, "-m", "my_compiler.main", "--check", "--json", "--stdin", "file.me"],
             input=source.encode("utf-8"), capture_output=True, cwd=PROJECT_ROOT, env=env, timeout=60,
@@ -208,7 +208,7 @@ class LanguageTableTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["file"], "file.me")
         self.assertEqual((result["diagnostics"][0]["line"], result["diagnostics"][0]["column"]), (2, 7))
-        self.assertNotIn("لا يجب أن يُطبع", proc.stdout.decode("utf-8").replace(source, ""))
+        self.assertNotIn("this must not be printed", proc.stdout.decode("utf-8").replace(source, ""))
 
 
 class CommentTests(unittest.TestCase):

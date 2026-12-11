@@ -1,4 +1,4 @@
-قبل الخطأ
+before the error
 --- stderr ---
 [runtime error E0358] <stdlib>/math.me:95:9 - math.round_to: the number of places must be between 0 and 15
           panic("math.round_to: the number of places must be between 0 and 15")

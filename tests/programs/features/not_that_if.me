@@ -1,35 +1,35 @@
 // غير ذلك اذا
 func estimate(grade i64) str:
     if grade >= 90:
-        return "ممتاز"
+        return "excellent"
     elif grade >= 80:
-        return "جيد جدا"
+        return "very good"
     elif grade >= 70:
-        return "جيد"
+        return "good"
     else:
-        return "راسب"
+        return "failing"
 
 for d in [95, 85, 75, 50]:
     print(estimate(d))
 
 x = 5
 if x == 1:
-    print("واحد")
+    print("one")
 elif x == 5:
-    print("خمسة")
-print("بعد السلسلة بلا غير ذلك")
+    print("five")
+print("after the chain with no else")
 
-if x > 100: print("كبير")
-elif x > 3: print("متوسط")
-else: print("صغير")
+if x > 100: print("big")
+elif x > 3: print("medium")
+else: print("small")
 
 for z in [1, 2, 3]:
     if z == 1:
-        print("اول")
+        print("first")
     elif z == 2:
         if true:
-            print("ثاني")
+            print("second")
         else:
-            print("لا")
+            print("no")
     else:
-        print("اخير")
+        print("last")

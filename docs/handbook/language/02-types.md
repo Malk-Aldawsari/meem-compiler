@@ -32,9 +32,9 @@
 x i64 = 7
 k = f64(x) / 2       // صحيح وكسر لا يُخلطان بلا تحويل (منذ 0.12.0)
 names list[str] = []
-append(names, "ميم")
+append(names, "meem")
 b = names
-append(b, "نون")
+append(b, "noon")
 m array[i64, 2] = [1, 2]
 n = m
 n[0] = 9
@@ -42,7 +42,7 @@ print(k, " ", names, " ", m, " ", n)
 ```
 
 ```الناتج
-3.5 [ميم, نون] [1, 2] [9, 2]
+3.5 [meem, noon] [1, 2] [9, 2]
 ```
 
 
@@ -68,12 +68,12 @@ if x != nil:
 none_here = first_even([1])
 if none_here == nil:
     none_here = -1
-print(first_even([1]), " ", none_here, " ", find("ميم", "ي"))
+print(first_even([1]), " ", none_here, " ", find("meem", "y"))
 ```
 
 ```الناتج
 60
-nil -1 1
+nil -1 nil
 ```
 
 **الهيكل الاختياري** (منذ 0.14.0): دالة ترجع هيكلاً أو لاشيء، والفحص كبقية `n?`.
@@ -161,23 +161,44 @@ print(speed(Second(8.0), Metre(100.0)))
 ```
 
 
+**النص أيّ لغة** (0.19.1). ميم لغة عامة الأغراض: كلماتها المفتاحية ومكتبتها إنجليزية، وما بين
+علامتي التنصيص **UTF-8 كامل** — عربية أو صينية أو رموز تعبيرية — و`len` تعدّ الأحرف لا البايتات:
+
+```ميم
+greeting = "Hello"
+arabic = "مرحبا بالعالم"
+chinese = "你好世界"
+emoji = "🌍🚀"
+print(greeting, " | ", arabic, " | ", chinese, " | ", emoji)
+print(len(arabic), " ", byte_len(arabic), " ", len(chinese), " ", byte_len(chinese))
+mixed = greeting + " / " + arabic
+print(mixed, " ", len(mixed))
+free(mixed)
+```
+
+```الناتج
+Hello | مرحبا بالعالم | 你好世界 | 🌍🚀
+13 25 4 12
+Hello / مرحبا بالعالم 21
+```
+
 **النص بالبايت** (منذ 0.14.0): `len` و`sub` و`find` و`n[f]` بالحرف للنص قيمةً؛ و`byte_len` و`byte_at` و`byte_slice` (عرض، والحدّ على حدّ حرف UTF-8) و`find_byte` بالبايت للنص بيانات، و`bytes` و`str_from_bytes` بين النص و`slice[byte]`. والأعداد تُكتب سداسيةً `0xFF` وثنائيةً `0b1010` أيضاً.
 
 ```ميم
-n = "ميم: 3"
+n = "meem: 3"
 print(len(n), " ", byte_len(n), " ", byte_at(n, 0), " ", find_byte(n, ":"), " [", byte_slice(n, 0, 6), "]")
 sh = bytes(n)
 value, err = str_from_bytes(sh)
 if err != nil:
-    value = "؟"
+    value = "?"
 print(len(sh), " ", value)
 free(sh)
 print(0xFF, " ", 0b1010, " ", 0x10 | 0b1)
 ```
 
 ```الناتج
-6 9 217 6 [ميم]
-9 ميم: 3
+7 7 109 4 [meem: ]
+7 meem: 3
 255 10 17
 ```
 
@@ -195,7 +216,7 @@ print(0xFF, " ", 0b1010, " ", 0x10 | 0b1)
 
 ```ميم
 x = 1
-x = "نص"
+x = "text"
 ```
 
 ```خطأ
@@ -204,7 +225,7 @@ x = "نص"
 --- stderr ---
 
 [semantic error E0408] line 2:1 - cannot assign a value of type 'str' to the variable 'x' of type 'i64'
-   2 | x = "نص"
+   2 | x = "text"
      | ^
   hint: strings are not turned into numbers on their own.
 ```

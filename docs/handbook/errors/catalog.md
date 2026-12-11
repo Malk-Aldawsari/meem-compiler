@@ -40,7 +40,7 @@ print(len(5))
 ```ميم
 func twice(x i64) i64:
     return x * 2
-print(twice("اثنان"))
+print(twice("two"))
 ```
 
 ```خطأ
@@ -49,7 +49,7 @@ print(twice("اثنان"))
 --- stderr ---
 
 [semantic error E0179] line 3:13 - the argument for the parameter 'x' in the function 'twice' must be of type 'i64' but 'str' was passed
-   3 | print(twice("اثنان"))
+   3 | print(twice("two"))
      |             ^
 ```
 
@@ -142,16 +142,16 @@ q = [1, 2]
 ### مفتاح غائب (تشغيل)
 
 ```ميم
-q = {"ا": 1}
-print(q["ب"])
+q = {"a": 1}
+print(q["b"])
 ```
 
 ```خطأ
 رمز الخروج: 3
 --- stdout ---
 --- stderr ---
-[runtime error E0337] line 2:8 - the key 'ب' is not in the map
-  print(q["ب"])
+[runtime error E0337] line 2:8 - the key 'b' is not in the map
+  print(q["b"])
 ```
 
 ### وسيط مدمجة يجب أن يكون نصاً
@@ -307,7 +307,7 @@ print(math.trunc(x))
 ### نص قيمته لاشيء (تشغيل)
 
 ```ميم
-n = "ا" + str(1)
+n = "a" + str(1)
 free(n)
 print(len(n))
 ```
@@ -341,7 +341,7 @@ print(x + 1)
 struct person:
     name str
     age i64
-sh = person("سارة", "ثلاثون")
+sh = person("Sarah", "thirty")
 ```
 
 ```خطأ
@@ -349,9 +349,9 @@ sh = person("سارة", "ثلاثون")
 --- stdout ---
 --- stderr ---
 
-[semantic error E0202] line 4:21 - the value of the field 'age' is of type 'str' but the field in the struct 'person' is of type 'i64'
-   4 | sh = person("سارة", "ثلاثون")
-     |                     ^
+[semantic error E0202] line 4:22 - the value of the field 'age' is of type 'str' but the field in the struct 'person' is of type 'i64'
+   4 | sh = person("Sarah", "thirty")
+     |                      ^
 ```
 
 ### حقل غير موجود
@@ -378,7 +378,7 @@ print(n.z)
 
 ```ميم
 func half(x i64) i64:
-    return "نصف"
+    return "half"
 print(half(4))
 ```
 
@@ -388,7 +388,7 @@ print(half(4))
 --- stderr ---
 
 [semantic error E0246] line 2:12 - the returned value's type 'str' does not match the declared return type 'i64' of the function 'half'
-   2 |     return "نصف"
+   2 |     return "half"
      |            ^
   hint: strings are not turned into numbers on their own.
 ```
@@ -398,7 +398,7 @@ print(half(4))
 ```ميم
 func log_line() void:
     x = 1
-print("الناتج: ", log_line())
+print("the result: ", log_line())
 ```
 
 ```خطأ
@@ -406,9 +406,9 @@ print("الناتج: ", log_line())
 --- stdout ---
 --- stderr ---
 
-[semantic error E0173] line 3:19 - argument number 2 to 'print' cannot be printed: the function 'log_line' is of type 'void' and returns no value
-   3 | print("الناتج: ", log_line())
-     |                   ^~~~~~~~
+[semantic error E0173] line 3:23 - argument number 2 to 'print' cannot be printed: the function 'log_line' is of type 'void' and returns no value
+   3 | print("the result: ", log_line())
+     |                       ^~~~~~~~
   hint: call it on a line of its own before this line, or change its return type if you want to print its result.
 ```
 
@@ -578,7 +578,7 @@ print(add(a = 1, b = 2))
 
 ```ميم
 new(5)
-print("تم")
+print("done")
 ```
 
 ```خطأ
@@ -665,7 +665,7 @@ print(math.square_root(4.0))
 ### العامل .. ملغى
 
 ```ميم
-print("ا" .. "ب")
+print("a" .. "b")
 ```
 
 ```خطأ
@@ -674,7 +674,7 @@ print("ا" .. "ب")
 --- stderr ---
 
 [lexical error E0005] line 1:11 - the '..' operator was removed from the language: use "+" between two strings, or a comma inside print
-   1 | print("ا" .. "ب")
+   1 | print("a" .. "b")
      |           ^~
   hint: "the number " + str(5) or print("the number ", 5)
 ```
@@ -809,7 +809,7 @@ print(1 == "1")
 ### عناصر من أنواع مختلفة
 
 ```ميم
-q = [1, "اثنان", 3]
+q = [1, "two", 3]
 ```
 
 ```خطأ
@@ -818,7 +818,7 @@ q = [1, "اثنان", 3]
 --- stderr ---
 
 [semantic error E0187] line 1:5 - every item of the list must be of the same type (expected 'i64' and found 'str')
-   1 | q = [1, "اثنان", 3]
+   1 | q = [1, "two", 3]
      |     ^
 ```
 
@@ -842,7 +842,7 @@ m array[i64, 3] = [1, 2]
 ### متغير الحلقة بنوع آخر
 
 ```ميم
-z = "نص"
+z = "text"
 for z in range(0, 3):
     print(z)
 ```
@@ -897,8 +897,8 @@ print(join([1, 2], ","))
 ### اضف على غير قائمة
 
 ```ميم
-n = "نص"
-append(n, "س")
+n = "text"
+append(n, "s")
 ```
 
 ```خطأ
@@ -907,7 +907,7 @@ append(n, "س")
 --- stderr ---
 
 [semantic error E0042] line 2:1 - 'append' only works with lists but 'n' is of type 'str'
-   2 | append(n, "س")
+   2 | append(n, "s")
      | ^
 ```
 
@@ -932,7 +932,7 @@ for z in range(0, 10, 0):
 ### أمر في موضع قيمة
 
 ```ميم
-x = print("ا")
+x = print("a")
 ```
 
 ```خطأ
@@ -941,7 +941,7 @@ x = print("ا")
 --- stderr ---
 
 [semantic error E0068] line 1:5 - 'print' is a command, not a function that returns a value
-   1 | x = print("ا")
+   1 | x = print("a")
      |     ^~~~~
   hint: use it as a statement of its own only.
 ```
@@ -1345,6 +1345,7 @@ x = print("ا")
 | `E0556` | the function '…' returns 'error?' alone, so there is no value before the error | 2 | `semantic_analyzer.py (fallible_return)` | — |
 | `E0557` | the function '…' returns a value and an error | 2 | `semantic_analyzer.py (fallible_return)` | — |
 | `E0558` | the function '…' may fail, so 'return' names the error too | 2 | `semantic_analyzer.py (fallible_return)` | — |
+| `E0560` | the container '…' is read before the error in '…' is checked | 2 | `semantic_analyzer.py (visit_VarNode)` | `tests/programs/errors/errors_container_before_check.me` |
 
 ## warning
 
@@ -1510,4 +1511,4 @@ x = print("ا")
 | `E0534` | a key of type '…' is not in the map | 3 | `codegen.py (emit_missing_key_error)` | — |
 | `E0559` | the container '…' came from a call that failed: check its error first | 3 | `codegen.py (_eval_expr)` | `tests/programs/errors/errors_zero_container.me` |
 
-الرسائل: 533، ولها مثال من البرامج المرجعية: 271.
+الرسائل: 534، ولها مثال من البرامج المرجعية: 272.

@@ -1,5 +1,5 @@
 5
 --- stderr ---
-[runtime error] line 4:9 - اقسم: المقسوم عليه صفر (ا = 7)
-          panic("اقسم: المقسوم عليه صفر (ا = " + str(a) + ")")
+[runtime error] line 4:9 - divide: the divisor is zero (a = 7)
+          panic("divide: the divisor is zero (a = " + str(a) + ")")
 --- exit: 3 ---

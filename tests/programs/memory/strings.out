@@ -1,23 +1,24 @@
-ا101234 2
-ا101234 ا101234ز! 8
-بداية1+تم3 جديد2
-دورة3؟ لا
-record { name: زيد-7, nickname: لقبزيد, age: 0 } record { name: عمرو1, nickname: لقبزيد, age: 0 } لقبزيد لقبمؤقت
-زيد-7* زيد-7 ك-7*
-معدَّل4 عمرو1
-ا1
-ا1ب2
-ب2
-صح
-ك1
-بديل-7 لقببديل
-نص5!
-صار1 nil true
+a101234 2
+a101234 a101234z! 14
+start1+done3 new2
+round3? no
+record { name: Zack-7, nickname: nicknameZack, age: 0 } record { name: Aaron1, nickname: nicknameZack, age: 0 } nicknameZack nicknametemporary
+Zack-7* Zack-7 k-7*
+modified4 Aaron1
+a1
+a1b2
+b2
+true-ish
+k1
+fallback-7 nicknamefallback
+text5!
+became1 nil true
 54321.
-ا/ب/ج/د/1/بديل2
-س
-ي
-ن
+a/b/c/d/1/fallback2
+s
+e
+e
+n
 3
-ا1ا1+ب2!ا1ا1+ب2! 2 ح+را1ا1+ب2!ا1ا1+ب2!+
+a1a1+b2!a1a1+b2! 2 x+ra1a1+b2!a1a1+b2!+
 --- exit: 0 ---

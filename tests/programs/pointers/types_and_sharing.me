@@ -11,12 +11,12 @@ struct holder:
 z = new(5)
 k pointer[f64] = new(2)
 m = new(true)
-r = new('ب')
-n = new("نص")
+r = new('b')
+n = new("text")
 h = new(point(1, 2))
 y pointer[array[i64, 3]] = new([1, 2, 3])
 q pointer[list[i64]] = new([])
-d = new({"ا": 1})
+d = new({"a": 1})
 minutes = new(z)
 f pointer[str?] = new(nil)
 print(deref(z), " ", deref(k), " ", deref(m), " ", deref(r), " ", deref(n), " ", deref(h))
@@ -34,10 +34,10 @@ deref(y)[1] = 20
 deref(y)[2] += 1
 append(deref(q), 4)
 deref(q)[0] -= 1
-deref(d)["ب"] = 2
-deref(d)["ا"] += 10
+deref(d)["b"] = 2
+deref(d)["a"] += 10
 deref(deref(minutes)) += 1
-deref(f) = "صار نصاً"
+deref(f) = "became a str"
 print(deref(z), " ", deref(k), " ", deref(m), " ", deref(n), " ", deref(h), " ", deref(y))
 print(deref(q), " ", deref(d), " ", len(deref(q)), " ", deref(f))
 
@@ -83,7 +83,7 @@ swap(a, b)
 print(deref(a), " ", deref(b), " ", make(4).y, " ", aw_lashya(true).x, " ", aw_lashya(false) == nil)
 
 // ---- في الحقول والقوائم والقواميس
-hh = holder("اول")
+hh = holder("first")
 print(hh, " ", hh.target == nil)
 hh.target = h
 hh.target.y = 0
@@ -92,10 +92,10 @@ append(hh.counters, new(30))
 append(hh.counters, nil)
 deref(hh.counters[0]) += 100
 print(hh, " ", h.y, " ", deref(a), " ", deref(hh.counters[1]), " ", hh.counters[2] == nil)
-record map[str, pointer[point]] = {"ه": h, "فارغ": nil}
-record["جديد"] = make(3)
-record["ه"].x = 5
-print(record, " ", h.x, " ", record["جديد"].y, " ", record["فارغ"] == nil)
+record map[str, pointer[point]] = {"h": h, "empty": nil}
+record["new"] = make(3)
+record["h"].x = 5
+print(record, " ", h.x, " ", record["new"].y, " ", record["empty"] == nil)
 ptrs = [a, b, nil]
 total = 0
 for water in ptrs:

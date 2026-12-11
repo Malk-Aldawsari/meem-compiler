@@ -1,4 +1,4 @@
-قبل 2 -2 9007199254740992
+before 2 -2 9007199254740992
 --- stderr ---
 [runtime error E0370] <stdlib>/math.me:88:25 - cannot convert the fraction inf to an integer: outside the integer range, or not a number
       return _trunc_float(x)

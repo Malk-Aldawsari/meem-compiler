@@ -4,54 +4,54 @@ struct point:
     y i64
 
 // وسيطان: نفس ناتج الدمج تماماً
-print("يا", " هلا")
-print("يا", " هلا")
+print("oh", " hey")
+print("oh", " hey")
 
 // ثلاثة وسائط وأكثر بأنواع مختلفة
-name = "علي"
+name = "Alice"
 age = 25
-print("الاسم: ", name, "، العمر: ", age)
-print("الاسم: ", name, "، العمر: ", age)
-print(1, 2.5, "نص", 'ح', true, nil)
-print(1, 2.5, "نص", 'ح', true, nil)
+print("name: ", name, ", age: ", age)
+print("name: ", name, ", age: ", age)
+print(1, 2.5, "text", 'x', true, nil)
+print(1, 2.5, "text", 'x', true, nil)
 print(1, 2)
 print(age + 1, " ", age * 2)
 
 // القوائم والقواميس والهياكل والمصفوفات (لا يقبلها '+' مع نص لكن تقبلها اطبع)
 q = [1, 2, 3]
-d = {"ا": 1}
+d = {"a": 1}
 n = point(3, 4)
 m array[i64, 2] = [7, 8]
-print("القائمة: ", q, " | القاموس: ", d)
-print(n, " ثم ", m, " ثم ", [[1], [2]])
+print("the list: ", q, " | the map: ", d)
+print(n, " then ", m, " then ", [[1], [2]])
 print(q, q)
 
 // قيم من أنواع مختلفة بين الوسائط
-print("أ", "ب", "ج")
-print("س = ", 5, "، ", "ص = ", 6, "!")
-print("طول: ", len(q), " | ", str(age), " سنة")
+print("A", "b", "c")
+print("x = ", 5, ", ", "y = ", 6, "!")
+print("length: ", len(q), " | ", str(age), " years")
 
 // اطبع() الفارغة تطبع سطراً فارغاً
-print("قبل الفارغ")
+print("before the empty")
 print()
-print("بعد الفارغ")
+print("after the empty")
 print("")
 print("", "")
 
 // الوسائط تُقيَّم كلها قبل الطباعة (كما في الدمج)
 func ma_athr(n i64) i64:
-    print("  [تقييم ", n, "]")
+    print("  [evaluating ", n, "]")
     return n
-print("النتيجة: ", ma_athr(1), " و ", ma_athr(2))
+print("result: ", ma_athr(1), " and ", ma_athr(2))
 
 // داخل الدوال والحلقات
 func hy(mn str, times i64) void:
     for z in range(times):
-        print(z + 1, ") اهلا يا ", mn)
-hy("سارة", 2)
+        print(z + 1, ") hi, ", mn)
+hy("Sarah", 2)
 
 // دوال المستخدم لا تتغير: الفاصلة فيها تفصل المعاملات
 func sum(a str, b str) str:
     return a + "+" + b
-print(sum("١", "٢"))
-print(sum("١" + "٠", "٢"), "!")
+print(sum("1", "2"))
+print(sum("1" + "0", "2"), "!")

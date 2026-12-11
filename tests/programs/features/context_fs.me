@@ -1,6 +1,6 @@
 // أخطاء ملفات تحمل المسار ورقم النظام ووصفه (منذ 0.11.0)
 import fs
-q, e = fs.read_file("/لا/يوجد/اعدادات.txt")
+q, e = fs.read_file("/no/such/settings.txt")
 if e != nil:
     print(e)
     print(errno(e), " [", message(e), "]")

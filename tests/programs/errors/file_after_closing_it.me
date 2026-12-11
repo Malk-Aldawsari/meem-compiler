@@ -1,8 +1,8 @@
 import fs
 q, e = fs.open_read("/")
 if e != nil:
-    panic("لا ملف")
+    panic("no file")
 b = q
 fs.close(q)
-print("أُغلق")
+print("closed")
 fs.close(b)

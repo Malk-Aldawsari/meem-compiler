@@ -1,7 +1,7 @@
-قبل
+before
 10
 2
-قبل
+before
 --- stderr ---
 [runtime error E0403] generic.me:5:14 - division by zero
       return x / ala

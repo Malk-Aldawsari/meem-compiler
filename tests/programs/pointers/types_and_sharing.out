@@ -1,18 +1,18 @@
-5 2.0 true ب نص point { x: 1, y: 2 }
-[1, 2, 3] [] {ا: 1} 5 nil
-43 2.5 false نص! point { x: 10, y: 7 } [1, 20, 4]
-[3] {ا: 11, ب: 2} 1 صار نصاً
+5 2.0 true b text point { x: 1, y: 2 }
+[1, 2, 3] [] {a: 1} 5 nil
+43 2.5 false text! point { x: 10, y: 7 } [1, 20, 4]
+[3] {a: 11, b: 2} 1 became a str
 99 99 -1 true false
 [1, 2, 3] [7, 8] [7, 8]
 1 2
 2 1 8 1 true
-holder { name: اول, target: nil, counters: [] } true
-holder { name: اول, target: <pointer>, counters: [<pointer>, <pointer>, nil] } 0 102 30 true
-{ه: <pointer>, فارغ: nil, جديد: <pointer>} 5 6 true
+holder { name: first, target: nil, counters: [] } true
+holder { name: first, target: <pointer>, counters: [<pointer>, <pointer>, nil] } 0 102 30 true
+{h: <pointer>, empty: nil, new: <pointer>} 5 6 true
 103 [<pointer>, <pointer>, nil]
 3 4 77 true
 2
 nil nil nil true
-nil holder { name: اول, target: nil, counters: [<pointer>, nil, nil] }
+nil holder { name: first, target: nil, counters: [<pointer>, nil, nil] }
 3 nil
 --- exit: 0 ---

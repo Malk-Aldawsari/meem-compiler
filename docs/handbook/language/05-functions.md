@@ -58,7 +58,7 @@ func pick(i i64) func(i64) i64:
     return square
 
 q list[func(i64) i64] = [twice, square]
-z = op("مربع", square)
+z = op("square", square)
 print(q[0](5), " ", z.f(7), " ", pick(1)(9))
 ```
 
@@ -77,8 +77,8 @@ func double_positive(x i64) (i64, error?):
     if x < 0:
         return error.negative with x
     return x * 2, nil
-handlers map[str, func(i64) (i64, error?)] = {"ضاعف": double_positive}
-f = handlers["ضاعف"]
+handlers map[str, func(i64) (i64, error?)] = {"double": double_positive}
+f = handlers["double"]
 value, err = f(5)
 if err != nil:
     value = -1

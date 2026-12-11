@@ -10,7 +10,7 @@ func numbers(n i64) list:
     return q
 
 func names() list:
-    return ["علي", "سارة"]
+    return ["Alice", "Sarah"]
 
 func count(words list) map:
     result = {"": 0}
@@ -59,8 +59,8 @@ print(q)
 print(numbers(3)[2])
 for a in names():
     print(a)
-print(count(["ا", "ب", "ا"]))
-count_a = count(["ا", "ب", "ا"])["ا"]
+print(count(["a", "b", "a"]))
+count_a = count(["a", "b", "a"])["a"]
 print(count_a)
 n = shift(parent(), 3, 4)
 print(n)
@@ -70,7 +70,7 @@ print(triple()[1] + len(triple()))
 print(grid(3))
 print(tnazly(4))
 print(repeated([1, 2]))
-print(repeated(["س", "ص"]))
+print(repeated(["s", "f"]))
 points = [parent(), shift(parent(), 1, 2)]
 print(points[1].y)
 print(len(numbers(1000)))

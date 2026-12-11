@@ -1,4 +1,4 @@
-شكل الأدوات | شكل المواد
+tools shape | materials shape
 tools/shape.point { x: 1 } items/shape.point { x: 2.5 }
 2
 --- exit: 0 ---

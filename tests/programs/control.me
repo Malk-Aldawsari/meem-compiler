@@ -1,19 +1,19 @@
 // التحكم: اذا / غير ذلك / طالما / لكل / حالات / توقف / تجاوز
 x = 7
 if x > 5:
-    print("كبير")
+    print("big")
 else:
-    print("صغير")
+    print("small")
 
 if x == 0:
-    print("صفر")
+    print("zero")
 else:
     if x < 10:
-        print("خانة واحدة")
+        print("one slot")
     else:
-        print("اكثر")
+        print("more")
 
-if x > 0: print("موجب")
+if x > 0: print("positive")
 
 z = 0
 while z < 5:
@@ -23,7 +23,7 @@ while z < 5:
     if z == 4:
         stop
     print(z)
-print("بعد الحلقة: ", z)
+print("after the loop: ", z)
 
 for y in [1, 2, 3]:
     for k in [10, 20]:
@@ -32,23 +32,23 @@ for y in [1, 2, 3]:
 day = 3
 match day:
     case 1:
-        print("الاحد")
+        print("Sunday")
     case 2 or 3:
-        print("الاثنين او الثلاثاء")
+        print("Monday or Tuesday")
     case _:
-        print("يوم اخر")
+        print("another day")
 
-color = "اخضر"
+color = "green"
 match color:
-    case "احمر":
-        print("قف")
-    case "اخضر":
-        print("انطلق")
+    case "red":
+        print("stop")
+    case "green":
+        print("go")
     case _:
-        print("انتظر")
+        print("wait")
 
 match 99:
     case 1:
-        print("واحد")
+        print("one")
     case _:
-        print("افتراضي")
+        print("default")

@@ -1,7 +1,7 @@
 1 5
-نص فيه // ليس تعليقاً، و/* ولا */ هذان
+a str with // not a comment, and /* nor */ these
 /
 5
 42
-نعم
+yes
 --- exit: 0 ---

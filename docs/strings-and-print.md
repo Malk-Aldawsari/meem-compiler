@@ -20,15 +20,15 @@
 
 ```ميم
 age = 30
-print("العمر: ", age, " والطول: ", 1.75, " ", true)
-print("مج: ", 1 + 2)
-print([1, 2], " ", {"ا": 1})
+print("age: ", age, " and the length: ", 1.75, " ", true)
+print("sum: ", 1 + 2)
+print([1, 2], " ", {"a": 1})
 ```
 
 ```الناتج
-العمر: 30 والطول: 1.75 true
-مج: 3
-[1, 2] {ا: 1}
+age: 30 and the length: 1.75 true
+sum: 3
+[1, 2] {a: 1}
 ```
 
 الفاصلة تصلح لكل ما يُطبع، ومنه القوائم والقواميس والهياكل التي لا تدخل في نص. المسافة بين القيم تكتبها أنت.
@@ -40,16 +40,16 @@ print([1, 2], " ", {"ا": 1})
 مرجَعة، مفتاح قاموس:
 
 ```ميم
-greeting = "يا " + "هلا"
-name = "زيد"
+greeting = "oh " + "hey"
+name = "Zack"
 sentence = greeting + " " + name + "!"
 print(sentence)
-print(len(sentence), " ", "ا" + "ب" == "اب")
+print(len(sentence), " ", "a" + "b" == "ab")
 ```
 
 ```الناتج
-يا هلا زيد!
-11 true
+oh hey Zack!
+12 true
 ```
 
 ### التحويل الصريح: `str(...)`
@@ -58,12 +58,12 @@ print(len(sentence), " ", "ا" + "ب" == "اب")
 
 ```ميم
 count_altlab = 12
-message = "في الصف " + str(count_altlab) + " طالباً، والمعدل " + str(87.5)
+message = "in class " + str(count_altlab) + " students, and the average " + str(87.5)
 print(message)
 ```
 
 ```الناتج
-في الصف 12 طالباً، والمعدل 87.5
+in class 12 students, and the average 87.5
 ```
 
 ما تقبله `str(...)` وشكل ناتجه:
@@ -81,11 +81,11 @@ print(message)
 اطبعها بالفاصلة.
 
 ```ميم
-print("[" + str(42) + "] [" + str(2.0) + "] [" + str(true) + "] [" + str('ح') + "] [" + str(nil) + "]")
+print("[" + str(42) + "] [" + str(2.0) + "] [" + str(true) + "] [" + str('x') + "] [" + str(nil) + "]")
 ```
 
 ```الناتج
-[42] [2.0] [true] [ح] [nil]
+[42] [2.0] [true] [x] [nil]
 ```
 
 ### خلط الأنواع خطأ ترجمة
@@ -136,15 +136,15 @@ print(line, "|")
 ```ميم
 x = arena(system)
 closure reset(x)
-greeting = concat("مرحبا ", 3, " مرات", x)
-name = sub("أهلاً بالجميع", 6)
-monotonic = "مؤقت " + str(1)
+greeting = concat("hello ", 3, " times", x)
+name = sub("welcome everyone", 6)
+monotonic = "temporary " + str(1)
 print(greeting, " | ", name, " | ", monotonic)
 free(monotonic)
 ```
 
 ```الناتج
-مرحبا 3 مرات | بالجميع | مؤقت 1
+hello 3 times | e everyone | temporary 1
 ```
 
 ### فهرسة النص بالحرف: كلفتها خطية في طوله
@@ -174,13 +174,13 @@ O(ن) في الكتاب حتى ذلك.
 
 ```ميم
 z = 3
-print("القيمة ", z)
-print("القيمة " + str(z))
+print("the value ", z)
+print("the value " + str(z))
 ```
 
 ```الناتج
-القيمة 3
-القيمة 3
+the value 3
+the value 3
 ```
 
 ## الأولوية

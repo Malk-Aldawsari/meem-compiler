@@ -81,7 +81,7 @@ func round(x f64) i64:
     return _trunc_float(round_c(x))
 
 /// The integer part of the fraction, dropping what is after the point (towards zero): it was
-/// `عدد(x)` before 0.12.0. Outside the i64 range, or not a number: runtime error.
+/// `count(x)` before 0.12.0. Outside the i64 range, or not a number: runtime error.
 /// example: trunc(3.9)  ←  3
 /// example: trunc(-3.9)  ←  -3
 func trunc(x f64) i64:

@@ -10,8 +10,8 @@ extern "m" func root32(x f32) f32 as "sqrtf"
 extern func grab_from_c(size_memory u64) raw_pointer as "malloc"
 extern func release(m raw_pointer) void as "free"
 extern func to_count(n str) i32 as "atoi"
-print(sqrt(16), " ", pow(2, 10), " ", length_baytat("مرحبا"), " ", abs32(-7), " ", big(97))
-print(env("لا_وجود_لهذا_المتغير"), " ", env("PATH") != nil, " ", copy_file("نص منسوخ"), " ", root32(2))
+print(sqrt(16), " ", pow(2, 10), " ", length_baytat("hello"), " ", abs32(-7), " ", big(97))
+print(env("NO_SUCH_VARIABLE"), " ", env("PATH") != nil, " ", copy_file("a copied str"), " ", root32(2))
 m = grab_from_c(64)
 print(m, " ", m != nil, " ", to_count("123") + 1)
 release(m)
@@ -24,8 +24,8 @@ extern "m" func floor(x f64) f64 as "floor"
 extern func compare(a str, b str) i32 as "strcmp"
 extern func find_letter(n str, letter i32) str? as "strchr"
 extern func length_aw_zero(n str?) raw_pointer as "strdup"
-print(letter_abjdy(1575) != 0, " ", letter_abjdy(49) != 0, " ", floor(7), " ", compare("ا", "ا"), " ", compare("ا", "ب") < 0)
-print(find_letter("مفتاح=قيمة", 61), " ", find_letter("بلا", 61))
+print(letter_abjdy(1575) != 0, " ", letter_abjdy(49) != 0, " ", floor(7), " ", compare("a", "a"), " ", compare("a", "b") < 0)
+print(find_letter("key=value", 61), " ", find_letter("none", 61))
 // الدالة الخارجية قيمة عادية في التعابير والدوال
 func hypot(a f64, b f64) f64:
     return sqrt(pow(a, 2) + pow(b, 2))

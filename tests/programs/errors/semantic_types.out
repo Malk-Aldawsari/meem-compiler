@@ -1,7 +1,7 @@
 --- stderr ---
 
 [semantic error E0252] line 1:15 - the type of the assigned value 'list[str]' does not match the declared type 'list[i64]'
-   1 | a list[i64] = ["نص"]
+   1 | a list[i64] = ["text"]
      |               ^
 
 [semantic error E0252] line 2:15 - the type of the assigned value 'list[i64]' does not match the declared type 'list[str]'
@@ -9,7 +9,7 @@
      |               ^
 
 [semantic error E0252] line 3:19 - the type of the assigned value 'map[str, str]' does not match the declared type 'map[str, i64]'
-   3 | c map[str, i64] = {"ا": "ب"}
+   3 | c map[str, i64] = {"a": "b"}
      |                   ^
 
 [semantic error E0248] line 4:7 - the key type 'f64' is not supported in maps
@@ -65,11 +65,11 @@
      |               ^
 
 [semantic error E0187] line 14:21 - every item of the list must be of the same type (expected 'list[i64]' and found 'list[str]')
-  14 | n list[list[i64]] = [[1], ["ا"]]
+  14 | n list[list[i64]] = [[1], ["a"]]
      |                     ^
 
 [semantic error E0408] line 16:1 - cannot assign a value of type 'list[str]' to the variable 'x' of type 'list[i64]'
-  16 | x = ["نص"]
+  16 | x = ["text"]
      | ^
 
 [semantic error E0398] line 17:11 - an empty list with no item type

@@ -1,8 +1,8 @@
 // الدوال الرئيسية للنصوص والقوائم والقواميس (بعد 0.7.0): بحث ويحوي وقص_الفراغات ويبدأ_بـ وينتهي_بـ، وادرج واحذف ورتب واعكس، ومفاتيح وقيم
-n = "  مرحبا بالعالم، مرحبا  "
-print(find(n, "مرحبا"), " ", find(n, "غائب"), " ", find(n, ""), " ", contains(n, "عالم"))
+n = "  hello world, hello  "
+print(find(n, "hello"), " ", find(n, "missing"), " ", find(n, ""), " ", contains(n, "world"))
 print("[", trim(n), "] [", trim("   "), "]")
-print(starts_with("ميم", "مي"), " ", ends_with("ميم", "يم"), " ", starts_with("م", "ميم"), " ", ends_with("ا", ""))
+print(starts_with("meem", "May"), " ", ends_with("meem", "ym"), " ", starts_with("m", "meem"), " ", ends_with("a", ""))
 q = [5, 3, 8]
 insert(q, 0, 1)
 insert(q, 4, 9)
@@ -17,16 +17,16 @@ print(q)
 k = [2.5, -1.0, 0.0 / 0.0, 1.0]
 sort(k)
 print(k)
-x = ["ب", "ا", "أ", "بب", ""]
+x = ["b", "a", "A", "bb", ""]
 sort(x)
-print(x, " ", find(x, "بب"))
-d = {"ا": 1, "ب": 2, "ج": 3}
-remove(d, "ب")
-print(keys(d), " ", values(d), " ", contains(d, "ج"), " ", contains(d, "ب"))
+print(x, " ", find(x, "bb"))
+d = {"a": 1, "b": 2, "c": 3}
+remove(d, "b")
+print(keys(d), " ", values(d), " ", contains(d, "c"), " ", contains(d, "b"))
 sah = arena(default)
 m = keys(d, sah)
 reset(sah)
 f list[i64] = []
 reverse(f)
 sort(f)
-print(f, " ", keys({1: "ا"}))
+print(f, " ", keys({1: "a"}))

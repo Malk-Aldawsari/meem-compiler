@@ -13,12 +13,12 @@ func count_tree(sh tree) i64:
     for child in sh.children:
         z += count_tree(child)
     return z
-sqrt = tree("جذر")
-born = tree("ولد")
+sqrt = tree("root")
+born = tree("child")
 append(sqrt.children, born)
-born.name = "تغيّر بعد الإضافة"
-append(sqrt.children[0].children, tree("حفيد"))
-append(sqrt.children, tree("بنت", [tree("حفيدة"), tree("حفيد2")]))
+born.name = "changed after the append"
+append(sqrt.children[0].children, tree("grandson"))
+append(sqrt.children, tree("daughter", [tree("granddaughter"), tree("grandson2")]))
 print(sqrt)
 print(count_tree(sqrt), " ", sqrt.children[0].name, " ", born.name)
 
@@ -54,13 +54,13 @@ func release_branch(f pointer[branch]) i64:
     free(f)
     return z
 
-parent2 = new(branch("اصل"))
-a = gen(parent2, "ا")
-b = gen(parent2, "ب")
-a1 = gen(a, "ا1")
-a2 = gen(a, "ا2")
-deep = gen(gen(a2, "س"), "ص")
-a.name = "ألف"
+parent2 = new(branch("original"))
+a = gen(parent2, "a")
+b = gen(parent2, "b")
+a1 = gen(a, "a1")
+a2 = gen(a, "a2")
+deep = gen(gen(a2, "s"), "f")
+a.name = "Alef"
 print(count(parent2), " ", depth(parent2), " ", path(deep), " ", path(b))
 draw(parent2, "")
 print(parent2.children[0] == a, " ", a1.parent == a, " ", a1.parent == b, " ", deep.parent.parent == a2)

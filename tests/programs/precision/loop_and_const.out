@@ -11,7 +11,7 @@
   hint: pick another name for the loop variable.
 
 [semantic error E0232] line 9:5 - the loop variable 'name' was defined earlier with the type 'i64' and cannot take items of type 'str'
-   9 | for name in ["ا", "ب"]:
+   9 | for name in ["a", "b"]:
      |     ^~~~
   hint: pick another name for the loop variable.
 

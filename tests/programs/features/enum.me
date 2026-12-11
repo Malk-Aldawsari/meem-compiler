@@ -11,14 +11,14 @@ struct pen:
 func describe(l color) str:
     match l:
         case color.red:
-            return "دافئ"
+            return "warm"
         case color.green or color.blue:
-            return "بارد"
+            return "cold"
 
 l color = color.green
 print(l, " ", str(l), " ", i64(l), " ", l == color.green, " ", l != color.red)
 print(describe(color.red), " ", describe(l))
-q = pen("حبر", color.blue)
+q = pen("ink", color.blue)
 print(q)
 colors list[color] = [color.red, color.blue]
 print(colors)
@@ -31,6 +31,6 @@ if err != nil:
 print(value, " ", value2)
 x, e = color(-1)
 if e != nil:
-    print("خطأ: ", e)
+    print("error: ", e)
     x = color.green
 print(x)

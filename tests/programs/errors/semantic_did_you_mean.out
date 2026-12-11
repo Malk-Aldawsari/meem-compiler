@@ -31,7 +31,7 @@
   hint: did you mean 'print'?
 
 [semantic error E0125] line 13:1 - the function or struct 'LEN' is not defined
-  13 | LEN("نص")
+  13 | LEN("text")
      | ^~~
   hint: did you mean 'len'?
 
@@ -75,7 +75,7 @@
   hint: declare the list's item type when it is defined, like: name list[pointer[f64]] = [nil]
 
 [semantic error E0412] line 30:16 - the value's type 'pointer[str]' does not match the map's value type 'nil'
-  30 | map_empty[2] = new("نص")
+  30 | map_empty[2] = new("text")
      |                ^
   hint: declare the map's value type when it is defined, like: name map[i64, pointer[str]] = {...}
 
@@ -90,7 +90,7 @@
   hint: write its optional type: Numeric str? = nil (or i64?, list[str]?...)
 
 [semantic error E0229] line 35:11 - cannot compare the different types 'str' and 'i64'
-  35 | print("ا" < 1, 'ا' < "ا")
+  35 | print("a" < 1, 'a' < "a")
      |           ^
 
 [semantic error E0220] line 36:10 - cannot iterate over the type 'i64'

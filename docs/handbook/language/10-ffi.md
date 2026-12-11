@@ -19,11 +19,11 @@ extern func length_c(n str) u64 as "strlen"
 cstruct head:
     kind u8
     len i32
-print(sqrt(2.0), " ", length_c("ميم"), " ", size_of(head))
+print(sqrt(2.0), " ", length_c("meem"), " ", size_of(head))
 ```
 
 ```الناتج
-1.4142135623730951 6 8
+1.4142135623730951 4 8
 ```
 
 

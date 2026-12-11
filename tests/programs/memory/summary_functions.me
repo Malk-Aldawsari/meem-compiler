@@ -1,7 +1,7 @@
 // ملخص لكل دالة (0.13.0): ناتج دالة ترجع حجزاً جديداً، ووسيط دالة لا تحتفظ به، مؤقتان يُعادان؛ وما تحفظه احفظ يبقى
 import math
 func greeting(n i64) str:
-    return "اهلا " + str(n)
+    return "hi " + str(n)
 func draw(shift str, z i64) i64:
     if z == 0:
         return len(shift)
@@ -15,5 +15,5 @@ for z in range(1000):
     total += len(greeting(z))
     total += draw("-" + str(z), 3)
     total += len(math.format_float(2.5, 2))
-    save("محفوظ" + str(z))
+    save("kept" + str(z))
 print(total, " ", len(buffer), " ", buffer[999])

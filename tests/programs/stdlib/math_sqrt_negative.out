@@ -1,4 +1,4 @@
-قبل الخطأ
+before the error
 --- stderr ---
 [runtime error E0355] <stdlib>/math.me:43:9 - math.sqrt: a negative number has no square root
           panic("math.sqrt: a negative number has no square root")

@@ -10,7 +10,7 @@ func read_numbers(path str, lines list[str]) (i64, error?):
             return error.BadNumbers from e with path, ":", f + 1, " ", true, " ", 1.5
     return len(lines), nil
 func load_numbers() (i64, error?):
-    value, e = read_numbers("اعداد.txt", ["1", "ثلاثة"])
+    value, e = read_numbers("numbers.txt", ["1", "three"])
     if e != nil:
         return error.SettingsUnavailable from e
     return value, nil
@@ -20,11 +20,11 @@ if e != nil:
     print(error_name(e), " [", message(e), "] ", errno(e), " ", e == error.SettingsUnavailable)
     x = cause(e)
     if x != nil:
-        print("السبب: ", x, " | رسالته: ", message(x), " | سببه: ", cause(x))
+        print("cause: ", x, " | its message: ", message(x), " | its cause: ", cause(x))
     match e:
         case error.SettingsUnavailable:
-            print("حاله بالاسم")
+            print("match by name")
         case _:
-            print("لا")
+            print("no")
     k = -1
-print(k, " ", str(error.BadNumbers with "نص"), " ", error.PermissionDenied)
+print(k, " ", str(error.BadNumbers with "text"), " ", error.PermissionDenied)

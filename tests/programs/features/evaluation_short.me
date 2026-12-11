@@ -1,12 +1,12 @@
 // و / او بتقييم مختصر: الطرف الأيمن لا يُقيَّم إن حسم الأيسر النتيجة
 func check(name str, result bool) bool:
-    print("تقييم ", name)
+    print("evaluating ", name)
     return result
 
-print(check("ا", false) and check("ب", true))
-print(check("ج", true) and check("د", true))
-print(check("ه", true) or check("و", false))
-print(check("ز", false) or check("ح", true))
+print(check("a", false) and check("b", true))
+print(check("c", true) and check("d", true))
+print(check("h", true) or check("w", false))
+print(check("z", false) or check("x", true))
 print(check("1", false) or check("2", false) or check("3", true) or check("4", true))
 print(check("5", true) and check("6", false) and check("7", true))
 
@@ -14,21 +14,21 @@ print(check("5", true) and check("6", false) and check("7", true))
 q = [1, 2, 3]
 f = 5
 if f < len(q) and q[f] == 3:
-    print("موجود")
+    print("present")
 else:
-    print("خارج الحدود بأمان")
+    print("out of range, safely")
 
 m = 0
 if m != 0 and 10 / m > 1:
-    print("لا")
+    print("no")
 else:
-    print("لا قسمة على صفر")
+    print("no division by zero")
 
-ages = {"علي": 30}
-if has(ages, "سارة") and ages["سارة"] > 18:
-    print("بالغة")
+ages = {"Alice": 30}
+if has(ages, "Sarah") and ages["Sarah"] > 18:
+    print("adult")
 else:
-    print("غير موجودة")
+    print("not present")
 
 z = 0
 while z < 10 and !(z == 3):

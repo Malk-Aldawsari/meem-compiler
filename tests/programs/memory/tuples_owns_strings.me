@@ -4,15 +4,15 @@ func child(x str) (name str, length_ i64):
 func fy_list(q list[(name str, count_ i64)], x str) void:
     n = x + "?"
     append(q, (n, 1))
-a, l = child("ميم")
+a, l = child("meem")
 print(a, " ", l)
 free(a)
 q list[(name str, count_ i64)] = []
-fy_list(q, "س")
+fy_list(q, "s")
 print(q)
 for (name, _) in q:
     free(name)
 free(q)
-d map[str, (x i64, y i64)] = {"ا": (1, 2)}
-print(d["ا"].y, " ", d)
+d map[str, (x i64, y i64)] = {"a": (1, 2)}
+print(d["a"].y, " ", d)
 free(d)

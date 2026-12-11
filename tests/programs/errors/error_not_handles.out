@@ -1,6 +1,6 @@
-شُغّل 1
-تنظيف في الدالة
-خاتمة المستوى الأعلى
+ran 1
+cleanup inside the function
+top-level closure
 --- stderr ---
 [runtime error E0353] line 18:5 - unhandled error: disabled
   raised in: line 8 (start)

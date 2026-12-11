@@ -1,5 +1,5 @@
 // التعدادات المعمَّمة (0.16.0، design-generics القسم 3): التعداد الموسوم بمعاملات نوع. البناء يستنتجها
-// من الحمولة أو تُكتب صريحة، و'حالات' تُفك بالقالب باسمه بلا معاملات.
+// من الحمولة أو تُكتب صريحة، و'match' تُفك بالقالب باسمه بلا معاملات.
 
 enum result[n]:
     done(value n)
@@ -12,52 +12,52 @@ enum either[a, b]:
 func show_count(r result[i64]) void:
     match r:
         case result.done(q):
-            print("عدد: ", q)
+            print("number: ", q)
         case result.fail(x):
-            print("فشل في السطر ", x)
+            print("failed on line ", x)
 
 func show_text(r result[str]) void:
     match r:
         case result.done(q):
-            print("نص: ", q)
+            print("text: ", q)
         case result.fail(x):
-            print("فشل في السطر ", x)
+            print("failed on line ", x)
 
 // بناء صريح: نتيجة[عدد64].تم(5)
 show_count(result[i64].done(5))
 show_count(result[i64].fail(12))
 
 // نسخة أخرى بنوع آخر
-show_text(result[str].done("مرحبا"))
+show_text(result[str].done("hello"))
 show_text(result[str].fail(3))
 
 // بناء بالاستنتاج من الحمولة: ن = كسر64
 r = result.done(2.5)
 match r:
     case result.done(q):
-        print("مستنتج: ", q)
+        print("inferred: ", q)
     case result.fail(x):
-        print("فشل ", x)
+        print("failed ", x)
 
 // معاملان: كل عضو يحدد واحداً، فالبناء الصريح يحددهما معاً
-a2 = either[str, i64].left("يسار")
+a2 = either[str, i64].left("left")
 match a2:
     case either.left(q):
-        print("يسار: ", q)
+        print("left: ", q)
     case either.right(q):
-        print("يمين: ", q)
+        print("right: ", q)
 
 b = either[str, i64].right(9)
 match b:
     case either.left(q):
-        print("يسار: ", q)
+        print("left: ", q)
     case either.right(q):
-        print("يمين: ", q)
+        print("right: ", q)
 
 // حمولة حاوية: ن = قائمة[عدد64]
 c = result.done([1, 2, 3])
 match c:
     case result.done(q):
-        print("طول: ", len(q))
+        print("length: ", len(q))
     case result.fail(x):
-        print("فشل ", x)
+        print("failed ", x)

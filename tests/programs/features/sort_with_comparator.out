@@ -1,5 +1,5 @@
-[person { name: زيد, age: 18 }, person { name: منى, age: 25 }, person { name: علي, age: 30 }, person { name: سارة, age: 30 }]
+[person { name: Zack, age: 18 }, person { name: Mona, age: 25 }, person { name: Alice, age: 30 }, person { name: Sarah, age: 30 }]
 [9, 7, 5, 3, 1]
-[ا, ه, دد, ببب, ججج]
+[a, h, dd, bbb, ccc]
 999 0 1000
 --- exit: 0 ---

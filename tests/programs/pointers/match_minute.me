@@ -1,11 +1,11 @@
 // حالات دقيقة: حرر على عنصر حاوية يكبّرها فهرسه، مؤشر إلى هيكل ذاتي الإشارة مع نسخ()، ومؤشرات في حقول
 q list[pointer[i64]] = [new(1), new(2), new(3)]
-d map[str, pointer[i64]] = {"ا": new(10)}
+d map[str, pointer[i64]] = {"a": new(10)}
 func grow(returns i64) i64:
     for z in range(100000):
         append(q, nil)
     for z in range(3000):
-        d["م" + str(z)] = nil
+        d["m" + str(z)] = nil
     return returns
 // الفهرس يكبّر القائمة فيتحرك مخزنها: التحرير والتفريغ في الموضع الجديد
 rest = q[2]
@@ -13,8 +13,8 @@ free(q[grow(1)])
 print(q[0] != nil, " ", q[1], " ", deref(q[2]), " ", deref(rest), " ", len(q))
 free(q[grow(0)])
 print(q[0], " ", len(q), " ", len(d))
-free(d["ا"])
-print(d["ا"], " ", has(d, "ا"))
+free(d["a"])
+print(d["a"], " ", has(d, "a"))
 // حرر على محتوى(...) وعلى حقل عبر مؤشر
 struct pair:
     first pointer[i64] = nil

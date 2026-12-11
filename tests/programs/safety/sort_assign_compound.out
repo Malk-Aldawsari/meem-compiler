@@ -1,10 +1,10 @@
-جمع: 15
-طرح: -15
-ضرب: 18
-قسمة: 20
-باقي: 2
-تعبير: 15
-كسر: 1.75
-داخل دالة: 12
-محلي: 9
+add: 15
+subtract: -15
+multiply: 18
+divide: 20
+remainder: 2
+expression: 15
+fraction: 1.75
+inside a function: 12
+local: 9
 --- exit: 0 ---

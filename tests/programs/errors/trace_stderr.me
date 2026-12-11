@@ -4,7 +4,7 @@ errors:
     BadNumbers
 func c(n str) (i64, error?):
     if n == "":
-        return error.BadNumbers with "النص فارغ"
+        return error.BadNumbers with "the str is empty"
     return 1, nil
 func b(n str) (i64, error?):
     value, err = c(n)

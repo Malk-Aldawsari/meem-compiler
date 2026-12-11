@@ -154,17 +154,17 @@ enum result:
 func show(n result) void:
     match n:
         case result.passed(q):
-            print("نجح:", q)
+            print("passed:", q)
         case result.fail(_, code):
-            print("فشل:", code)
+            print("failed:", code)
 
 show(result.passed(42))
-show(result.fail("خطأ", 404))
+show(result.fail("error", 404))
 ```
 
 ```الناتج
-نجح:42
-فشل:404
+passed:42
+failed:404
 ```
 
 **القيود المعروفة.** لا ترتيب (`<`) بين الأعضاء بلا `impl Comparable`. و`==` بين قيمتين موسومتين تلزمها
@@ -181,7 +181,7 @@ enum Signal:
 a = Signal.red
 match a:
     case Signal.red:
-        print("قف")
+        print("stop")
 ```
 
 ```خطأ

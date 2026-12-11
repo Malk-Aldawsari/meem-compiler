@@ -48,13 +48,13 @@ func sum_of(path str) (i64, error?):
         sum += number
     return sum, nil
 
-err = fs.write_file("ارقام.txt", "4\n5\nس\n")
+err = fs.write_file("numbers.txt", "4\n5\nx\n")
 if err != nil:
     return err
-here, err = sum_of("ارقام.txt")
+here, err = sum_of("numbers.txt")
 if err != nil:
     here = -1
-missing, err = sum_of("غائب.txt")
+missing, err = sum_of("missing.txt")
 if err != nil:
     missing = -1
 print(here, " ", missing)

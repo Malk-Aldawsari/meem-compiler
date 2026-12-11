@@ -1,6 +1,6 @@
-SettingsUnavailable ← BadNumbers: اعداد.txt:2 true 1.5 ← InvalidFormat: «ثلاثة' is not a number
+SettingsUnavailable ← BadNumbers: numbers.txt:2 true 1.5 ← InvalidFormat: «three' is not a number
 SettingsUnavailable [nil] 0 true
-السبب: BadNumbers: اعداد.txt:2 true 1.5 ← InvalidFormat: «ثلاثة' is not a number | رسالته: اعداد.txt:2 true 1.5 | سببه: InvalidFormat: «ثلاثة' is not a number
-حاله بالاسم
--1 BadNumbers: نص PermissionDenied
+cause: BadNumbers: numbers.txt:2 true 1.5 ← InvalidFormat: «three' is not a number | its message: numbers.txt:2 true 1.5 | its cause: InvalidFormat: «three' is not a number
+match by name
+-1 BadNumbers: text PermissionDenied
 --- exit: 0 ---

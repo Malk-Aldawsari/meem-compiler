@@ -41,9 +41,9 @@ enum result:
 func tbaaa_result(n result) void:
     match n:
         case result.passed(q):
-            print("نجح:", q)
+            print("passed:", q)
         case result.fail(_, code):
-            print("فشل:", code)
+            print("failed:", code)
 
 tbaaa_result(result.passed(42))
-tbaaa_result(result.fail("خطأ", 404))
+tbaaa_result(result.fail("error", 404))

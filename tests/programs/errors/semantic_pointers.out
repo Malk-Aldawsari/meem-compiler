@@ -6,7 +6,7 @@
   hint: a pointer is made with new(value), and its type is pointer[the value's type].
 
 [semantic error E0252] line 9:18 - the type of the assigned value 'pointer[str]' does not match the declared type 'pointer[i64]'
-   9 | m pointer[i64] = new("نص")
+   9 | m pointer[i64] = new("text")
      |                  ^
   hint: no conversion between pointer types: every pointer[T] points at a slot of that very type T.
 
@@ -49,7 +49,7 @@
      |           ^~~~
 
 [semantic error E0226] line 22:13 - cannot add 'str' and 'pointer[i64]' with '+': the two types differ and there is no automatic conversion
-  22 | text1 = "ا" + y
+  22 | text1 = "a" + y
      |             ^
   hint: '+' joins a str with a str only. Inside print separate the values with a comma: print("the value ", x)   or join an item or a field of it after converting it: "..." + str(a[0])
 
@@ -104,7 +104,7 @@
   hint: you can assign to a variable, to an item by index a[i], to a struct's field value.field, or to deref(pointer).
 
 [semantic error E0413] line 39:12 - the value's type 'str' does not match the pointee's type 'i64'
-  39 | deref(y) = "نص"
+  39 | deref(y) = "text"
      |            ^
   hint: strings are not turned into numbers on their own.
 
@@ -158,7 +158,7 @@
      |                ^
 
 [semantic error E0409] line 51:12 - the value's type 'str' does not match the type of the field 'value', which is 'i64'
-  51 | m2.value = "نص"
+  51 | m2.value = "text"
      |            ^
   hint: strings are not turned into numbers on their own.
 
@@ -188,12 +188,12 @@
   hint: declare the list's item type when it is defined, like: name list[pointer[i64]] = [nil]
 
 [semantic error E0412] line 66:18 - the value's type 'pointer[i64]' does not match the map's value type 'nil'
-  66 | map_empty["ب"] = new(1)
+  66 | map_empty["b"] = new(1)
      |                  ^
   hint: declare the map's value type when it is defined, like: name map[str, pointer[i64]] = {...}
 
 [semantic error E0411] line 69:20 - the value's type 'pointer[str]' does not match the list's item type 'pointer[i64]'
-  69 | append(ptrs_shyha, new("نص"))
+  69 | append(ptrs_shyha, new("text"))
      |                    ^
   hint: no conversion between pointer types: every pointer[T] points at a slot of that very type T.
 

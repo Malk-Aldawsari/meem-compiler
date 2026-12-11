@@ -1,11 +1,11 @@
-اصل1|جديد2
-ا1,ب2|بديل3
-سجل1/و1|آخر4
-في القائمة1/ع1|حلّ محله5
-جديد2|جديد2! جديد2
-محلي6+محلي6+ محلي6 [بديل3]
-آخر4* آخر4 [مضاف]
-محلي6 حرفي محلي6؟
-2 3 [بديل3, محلي6, مؤقت7]
-ع4321 14 9
+original1|new2
+a1,b2|fallback3
+log1/w1|last4
+in the list1/e1|took its place5
+new2|new2! new2
+local6+local6+ local6 [fallback3]
+last4* last4 [added]
+local6 literal local6?
+2 3 [fallback3, local6, temporary7]
+e4321 18 15
 --- exit: 0 ---

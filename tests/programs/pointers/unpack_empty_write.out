@@ -1,5 +1,5 @@
-داخل الدالة
-داخل الدالة
+inside the function
+inside the function
 --- stderr ---
 [runtime error E0368] line 6:6 - dereferencing a pointer whose value is nil (check it first: pointer != nil)
       n.x = 5

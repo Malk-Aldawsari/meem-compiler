@@ -1,5 +1,5 @@
-اسج
+asc
 --- stderr ---
 [runtime error E0418] line 3:22 - the text to replace in 'replace' cannot be empty
-  print(replace("ابج", old, "س"))
+  print(replace("abc", old, "s"))
 --- exit: 3 ---

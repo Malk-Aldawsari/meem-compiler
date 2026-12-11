@@ -44,7 +44,7 @@
   hint: the declaration: extern func abs(x i32) i32
 
 [semantic error E0180] line 15:11 - the argument for the parameter 'x' in the extern function 'abs' must be of type 'i32' (i32) but 'str' was passed
-  15 | print(abs("نص"))
+  15 | print(abs("text"))
      |           ^
 
 [semantic error E0463] line 16:11 - the fraction literal 1.5 where an integer 'i32' is expected

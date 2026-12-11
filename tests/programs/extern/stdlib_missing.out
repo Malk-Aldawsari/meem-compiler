@@ -1,7 +1,7 @@
 --- stderr ---
 
-[codegen error E0417] line 2:1 - the library 'لا_وجود_لهذه_المكتبة' named in the extern declaration of 'fn' is missing or could not be loaded (libلا_وجود_لهذه_المكتبة.so: cannot open shared object file: No such file or directory)
-   2 | extern "لا_وجود_لهذه_المكتبة" func fn(x i64) i64 as "abs"
+[codegen error E0417] line 2:1 - the library 'no_such_library' named in the extern declaration of 'fn' is missing or could not be loaded (libno_such_library.so: cannot open shared object file: No such file or directory)
+   2 | extern "no_such_library" func fn(x i64) i64 as "abs"
      | ^~~~~~
   hint: write the library's name without the lib prefix and without the extension (like "m"), or the full path to its file.
 --- exit: 2 ---

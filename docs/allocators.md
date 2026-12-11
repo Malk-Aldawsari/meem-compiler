@@ -53,15 +53,15 @@ closure reset(x)
 numbers = list_of([1, 2], x)
 for z in range(3, 6):
     append(numbers, z)
-tree map[str, list[i64]] = copy({"ا": [1]}, x)
-append(tree["ا"], 2)
+tree map[str, list[i64]] = copy({"a": [1]}, x)
+append(tree["a"], 2)
 monotonic = [9, 9]
 print(numbers, " ", tree, " ", len(monotonic))
 free(monotonic)
 ```
 
 ```الناتج
-[1, 2, 3, 4, 5] {ا: [1, 2]} 2
+[1, 2, 3, 4, 5] {a: [1, 2]} 2
 ```
 
 ## وضع بلا_افتراضي (للمكتبات)
@@ -75,15 +75,15 @@ free(monotonic)
 ```ميم
 no_default
 func greeting(name str, m allocator) str:
-    return concat("مرحبا ", name, m)
+    return concat("hello ", name, m)
 x = arena(system)
 closure reset(x)
 q = list_of([1, 2], x)
-print(greeting("ميم", x), " ", q)
+print(greeting("meem", x), " ", q)
 ```
 
 ```الناتج
-مرحبا ميم [1, 2]
+hello meem [1, 2]
 ```
 
 ## المعامل الأخير من النوع `allocator` يجوز تركه

@@ -18,22 +18,22 @@ usage: text, err = read_file("data.txt")   then   if err != nil:  (or  text, _ =
 
 ```ميم
 import fs
-err = fs.write_file("ملاحظة.txt", "سطر اول\nسطر ثان\n")
+err = fs.write_file("note.txt", "first line\nsecond line\n")
 if err != nil:
     return err
-n, err = fs.read_file("ملاحظة.txt")
+n, err = fs.read_file("note.txt")
 if err != nil:
     return err
-print(len(n), " حرفاً")
-ghayb, e = fs.read_file("غائب.txt")
+print(len(n), " characters")
+ghayb, e = fs.read_file("missing.txt")
 if e != nil:
-    print("تعذّرت القراءة: ", e)
+    print("could not read: ", e)
     ghayb = ""
 ```
 
 ```الناتج
-16 حرفاً
-تعذّرت القراءة: NotFound: غائب.txt (system number 2: no file or directory by this name)
+23 characters
+could not read: NotFound: missing.txt (system number 2: no file or directory by this name)
 ```
 
 ## `write_file`
@@ -47,24 +47,24 @@ usage: err = write_file("out.txt", "the first line\n")
 
 ```ميم
 import fs
-err = fs.write_file("ناتج.txt", "مرحبا\n")
+err = fs.write_file("out.txt", "hello\n")
 if err != nil:
     return err
-err = fs.write_file("ناتج.txt", "بديل")
+err = fs.write_file("out.txt", "fallback")
 if err != nil:
     return err
-value, err = fs.read_file("ناتج.txt")
+value, err = fs.read_file("out.txt")
 if err != nil:
     return err
 print(value)
-e = fs.write_file("لا_مجلد/ناتج.txt", "س")
+e = fs.write_file("no_dir/out.txt", "s")
 if e != nil:
-    print("تعذّرت الكتابة: ", e)
+    print("could not write: ", e)
 ```
 
 ```الناتج
-بديل
-تعذّرت الكتابة: NotFound: لا_مجلد/ناتج.txt (system number 2: no file or directory by this name)
+fallback
+could not write: NotFound: no_dir/out.txt (system number 2: no file or directory by this name)
 ```
 
 ## `append_file`
@@ -77,21 +77,21 @@ usage: err = append_file("log.txt", "a new event\n")
 
 ```ميم
 import fs
-err = fs.append_file("سجل.txt", "حدث اول\n")
+err = fs.append_file("log.txt", "first event\n")
 if err != nil:
     return err
-err = fs.append_file("سجل.txt", "حدث ثان\n")
+err = fs.append_file("log.txt", "second event\n")
 if err != nil:
     return err
-value, err = fs.read_file("سجل.txt")
+value, err = fs.read_file("log.txt")
 if err != nil:
     return err
 print(value)
 ```
 
 ```الناتج
-حدث اول
-حدث ثان
+first event
+second event
 
 ```
 
@@ -113,10 +113,10 @@ false
 
 ```ميم
 import fs
-err = fs.write_file("هنا.txt", "")
+err = fs.write_file("here.txt", "")
 if err != nil:
     return err
-print(fs.file_exists("هنا.txt"), " ", fs.file_exists("غائب.txt"), " ", fs.file_exists("."))
+print(fs.file_exists("here.txt"), " ", fs.file_exists("missing.txt"), " ", fs.file_exists("."))
 ```
 
 ```الناتج
@@ -138,10 +138,10 @@ usage: items, err = read_lines("data.txt")   then   for line in items:
 
 ```ميم
 import fs
-err = fs.write_file("قائمة.txt", "خبز\nحليب\nتمر")
+err = fs.write_file("list.txt", "bread\nmilk\ndates")
 if err != nil:
     return err
-value, err = fs.read_lines("قائمة.txt")
+value, err = fs.read_lines("list.txt")
 if err != nil:
     return err
 for line in value:
@@ -149,9 +149,9 @@ for line in value:
 ```
 
 ```الناتج
-- خبز
-- حليب
-- تمر
+- bread
+- milk
+- dates
 ```
 
 ## `list_dir`
@@ -167,28 +167,28 @@ usage: items, err = list_dir(".")   then   for name in items:
 
 ```ميم
 import fs
-err = fs.create_dir("صور")
+err = fs.create_dir("images")
 if err != nil:
     return err
-err = fs.write_file("صور/ب.png", "")
+err = fs.write_file("images/b.png", "")
 if err != nil:
     return err
-err = fs.write_file("صور/ا.png", "")
+err = fs.write_file("images/a.png", "")
 if err != nil:
     return err
-value, err = fs.list_dir("صور")
+value, err = fs.list_dir("images")
 if err != nil:
     return err
 print(value)
-x, e = fs.list_dir("صور/ا.png")
+x, e = fs.list_dir("images/a.png")
 if e != nil:
-    print("ليس مجلداً: ", e)
+    print("not a directory: ", e)
     x = [""]
 ```
 
 ```الناتج
-[ا.png, ب.png]
-ليس مجلداً: NotADirectory: صور/ا.png (system number 20: not a directory)
+[a.png, b.png]
+not a directory: NotADirectory: images/a.png (system number 20: not a directory)
 ```
 
 ## `create_dir`
@@ -201,20 +201,20 @@ usage: err = create_dir("out")
 
 ```ميم
 import fs
-err = fs.create_dir("ناتج")
+err = fs.create_dir("out")
 if err != nil:
     return err
-e = fs.create_dir("ناتج")
+e = fs.create_dir("out")
 if e != nil:
-    print("مرة ثانية: ", e)
-e = fs.create_dir("لا/فرعي")
+    print("a second time: ", e)
+e = fs.create_dir("no/sub")
 if e != nil:
-    print("بلا الأب: ", e)
+    print("without the parent: ", e)
 ```
 
 ```الناتج
-مرة ثانية: AlreadyExists: ناتج (system number 17: it already exists)
-بلا الأب: NotFound: لا/فرعي (system number 2: no file or directory by this name)
+a second time: AlreadyExists: out (system number 17: it already exists)
+without the parent: NotFound: no/sub (system number 2: no file or directory by this name)
 ```
 
 ## `remove_file`
@@ -227,21 +227,21 @@ usage: err = remove_file("temp.txt")
 
 ```ميم
 import fs
-err = fs.write_file("مؤقت.txt", "س")
+err = fs.write_file("temp.txt", "s")
 if err != nil:
     return err
-err = fs.remove_file("مؤقت.txt")
+err = fs.remove_file("temp.txt")
 if err != nil:
     return err
-print(fs.file_exists("مؤقت.txt"))
-e = fs.remove_file("مؤقت.txt")
+print(fs.file_exists("temp.txt"))
+e = fs.remove_file("temp.txt")
 if e != nil:
-    print("مرة ثانية: ", e)
+    print("a second time: ", e)
 ```
 
 ```الناتج
 false
-مرة ثانية: NotFound: مؤقت.txt (system number 2: no file or directory by this name)
+a second time: NotFound: temp.txt (system number 2: no file or directory by this name)
 ```
 
 ## `open_read`

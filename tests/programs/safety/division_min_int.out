@@ -1,4 +1,4 @@
-قبل -4611686018427387904
+before -4611686018427387904
 --- stderr ---
 [runtime error E0375] line 4:9 - the result of '/' is outside the integer range: the smallest integer with -1 as the divisor
   print(x / y)

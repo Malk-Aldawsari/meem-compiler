@@ -1,12 +1,12 @@
 // ضمان اللغة: المرور على القاموس وطباعته بترتيب الإدراج. تعديل قيمة مفتاح لا يغيّر موضعه؛
 // حذف مفتاح ثم إدراجه ثانيةً ينقله إلى الآخر. (docs/semantics.md)
-q = {"ج": 1, "ا": 2, "ب": 3}
-q["د"] = 4
-q["ا"] = 20
+q = {"c": 1, "a": 2, "b": 3}
+q["d"] = 4
+q["a"] = 20
 print(q)
-remove(q, "ج")
+remove(q, "c")
 print(q)
-q["ج"] = 10
+q["c"] = 10
 print(q)
 for m in q:
     print(m, "=", q[m])
@@ -34,15 +34,15 @@ print(len(keys), " ", keys[0], " ", keys[1], " ", keys[98], " ", keys[99], " ", 
 print(numbers[48], " ", numbers[85], " ", numbers[11])
 
 // قاموس حُذف كل ما فيه ثم مُلئ: ترتيب الملء الجديد
-remove(q, "ا")
-remove(q, "ب")
-remove(q, "د")
-remove(q, "ج")
-q["ي"] = 1
-q["ا"] = 2
+remove(q, "a")
+remove(q, "b")
+remove(q, "d")
+remove(q, "c")
+q["y"] = 1
+q["a"] = 2
 print(q, " ", len(q))
 // مفاتيح رموز ومنطقية
-chars = {'ب': 1, 'ا': 2}
-chars['ج'] = 3
-chars['ب'] = 9
+chars = {'b': 1, 'a': 2}
+chars['c'] = 3
+chars['b'] = 9
 print(chars)

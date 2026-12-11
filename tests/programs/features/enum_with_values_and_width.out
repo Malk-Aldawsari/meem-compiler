@@ -6,6 +6,6 @@ left=-1
 const_name_=0
 right=1
 server_error done green left
-فشل
+failed
 {done: OK, server_error: ERR} true left
 --- exit: 0 ---

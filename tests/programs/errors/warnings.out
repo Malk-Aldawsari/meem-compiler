@@ -1,7 +1,7 @@
 --- stderr ---
 
 [semantic warning E0400] line 2:14 - (in a function that was never called) cannot add 'i64' and 'str' with '+': the two types differ and there is no automatic conversion
-   2 |     return a + "نص"
+   2 |     return a + "text"
      |              ^
   hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
 

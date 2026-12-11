@@ -16,7 +16,7 @@
   hint: brackets () after an expression are only for a value of a func(...) type.
 
 [semantic error E0176] line 12:12 - argument number 1 to 'l[…]' must be of type 'i64' but 'str' was passed
-  12 | print(l[0]("نص"))
+  12 | print(l[0]("text"))
      |            ^
 
 [semantic error E0089] line 13:11 - 'l[…]' of type 'func(i64) i64' needs 1 argument, got 2 arguments

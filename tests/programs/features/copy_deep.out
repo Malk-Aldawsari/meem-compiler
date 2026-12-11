@@ -1,17 +1,17 @@
-الأصل: [player { name: علي, hqybth: bag { name: جلد, goods: [سيف], prices: {سيف: 10}, pockets: [[1], [2]] }, points: [[1, 2], [3]] }, player { name: منى, hqybth: bag { name: قماش, goods: [], prices: {}, pockets: [[1], [2]] }, points: [[1, 2], [3]] }]
-النسخة: [player { name: علي, hqybth: bag { name: جلد, goods: [سيف, درع], prices: {سيف: 10, درع: 20}, pockets: [[1], [2, 99]] }, points: [[1, 2], [3]] }, player { name: هدى, hqybth: bag { name: قماش, goods: [], prices: {}, pockets: [[1], [2]] }, points: [[1, 2, 7], [3]] }, player { name: زيد, hqybth: bag { name: حرير, goods: [], prices: {}, pockets: [[1], [2]] }, points: [[1, 2], [3]] }]
-إسناد: سعد [مشترك] | نور [مشترك]
-نسخ هيكل: [مشترك] {} [[1, 2], [3]] | [مشترك, خاص] {خاص: 1} [[1, 2], [3, 4]]
-قاموس هياكل: [] 1 | [جديد] 2
-قاموس قوائم: {س: [1, 2]} | {س: [1, 2, 3]}
-مصفوفة قوائم: [[1], [2]] | [[1, 5], [2]]
-مصفوفة هياكل: [] | [غرض]
-نصوص: [ا, ب] | [ج, ب]
-هيكل بلا حاويات: point { x: 9, y: 2 }
-الأصل مشترك: [1, 2] [1, 2]
-النسخة مستقلة الحقلين: [1, 2, 3] [1, 2] | الأصل: [1, 2]
-قائمة مرجعين: [[1, 2], [1, 2]] | [[1, 2, 9], [1, 2]]
-قاموس مصفوفات قوائم: {ا: [[1], [2]]} | {ا: [[1], [2, 5]], ب: [[7], [8]]}
-مصفوفة مصفوفات: [[[1], [2]], [[3], [4]]] | [[[1], [2]], [[3, 6], [4]]]
-مصفوفة قواميس: [{ا: [س]}, {}] | [{ا: [س, ص]}, {ب: [ع]}]
+original: [player { name: Alice, hqybth: bag { name: leather, goods: [Sven], prices: {Sven: 10}, pockets: [[1], [2]] }, points: [[1, 2], [3]] }, player { name: Mona, hqybth: bag { name: cloth, goods: [], prices: {}, pockets: [[1], [2]] }, points: [[1, 2], [3]] }]
+copy: [player { name: Alice, hqybth: bag { name: leather, goods: [Sven, shield], prices: {Sven: 10, shield: 20}, pockets: [[1], [2, 99]] }, points: [[1, 2], [3]] }, player { name: Hope, hqybth: bag { name: cloth, goods: [], prices: {}, pockets: [[1], [2]] }, points: [[1, 2, 7], [3]] }, player { name: Zack, hqybth: bag { name: silk, goods: [], prices: {}, pockets: [[1], [2]] }, points: [[1, 2], [3]] }]
+assign: Sam [shared] | Nora [shared]
+struct copy: [shared] {} [[1, 2], [3]] | [shared, private] {private: 1} [[1, 2], [3, 4]]
+map of structs: [] 1 | [new] 2
+map of lists: {s: [1, 2]} | {s: [1, 2, 3]}
+array of lists: [[1], [2]] | [[1, 5], [2]]
+array of structs: [] | [purpose]
+strings: [a, b] | [c, b]
+struct with no containers: point { x: 9, y: 2 }
+the original is shared: [1, 2] [1, 2]
+the copy is independent in both fields: [1, 2, 3] [1, 2] | original: [1, 2]
+list of two references: [[1, 2], [1, 2]] | [[1, 2, 9], [1, 2]]
+map of arrays of lists: {a: [[1], [2]]} | {a: [[1], [2, 5]], b: [[7], [8]]}
+array of arrays: [[[1], [2]], [[3], [4]]] | [[[1], [2]], [[3, 6], [4]]]
+array of maps: [{a: [s]}, {}] | [{a: [s, f]}, {b: [e]}]
 --- exit: 0 ---

@@ -5,10 +5,10 @@ func slot() pointer[i64]:
     return m
 
 func count_only(n i64) i64:
-    closure print("لا تحذير لعدد ", n)
+    closure print("no warning for number ", n)
     return n
 
 x = 1
-closure print("س عند الخروج ", x)
+closure print("x at exit ", x)
 x = 3
 print(count_only(4))

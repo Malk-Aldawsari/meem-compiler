@@ -71,12 +71,12 @@ an allocator that takes blocks from its parent and allocates from them in sequen
 ```ميم
 arena = arena(default)
 closure reset(arena)
-q = split("ا ب ج", " ", arena)
+q = split("a b c", " ", arena)
 print(q)
 ```
 
 ```الناتج
-[ا, ب, ج]
+[a, b, c]
 ```
 
 ## `byte_at`
@@ -104,11 +104,11 @@ print(byte_at("abc", 1))
 how many bytes the text holds in UTF-8 (not how many characters, as len gives), at no cost
 
 ```ميم
-print(len("ميم"), " ", byte_len("ميم"))
+print(len("meem"), " ", byte_len("meem"))
 ```
 
 ```الناتج
-3 6
+4 4
 ```
 
 ## `byte_slice`
@@ -118,11 +118,11 @@ print(len("ميم"), " ", byte_len("ميم"))
 a part of the text by byte positions, a view with no allocation like sub; both ends must fall on a UTF-8 character boundary or it is a runtime error, so the text stays valid. What falls outside the text is clipped to its ends
 
 ```ميم
-print(byte_slice("ميم: 3", 0, 6))
+print(byte_slice("meem: 3", 0, 6))
 ```
 
 ```الناتج
-ميم
+meem: 
 ```
 
 ## `bytes`
@@ -157,14 +157,14 @@ a copy of the text ending in a zero for C functions (char *, the type c_str), al
 - 'c_str' takes a str but '…' was found
 
 ```ميم
-e = c_str("ميم")
+e = c_str("meem")
 danger:
     print(from_c_str(e), " ", e[0])
 free(e)
 ```
 
 ```الناتج
-ميم 217
+meem 109
 ```
 
 ## `cause`
@@ -211,12 +211,12 @@ builds a new string from single values (strings, integers, fractions, booleans a
 - argument number … to 'concat' is of type '…' and is not joined into a str
 
 ```ميم
-n = concat("س = ", 3, "، ص = ", 4.5)
+n = concat("x = ", 3, ", y = ", 4.5)
 print(n)
 ```
 
 ```الناتج
-س = 3، ص = 4.5
+x = 3, y = 4.5
 ```
 
 ## `contains`
@@ -226,11 +226,11 @@ print(n)
 does the part appear in the text, or the value in the list, or the key in the map (as has)?
 
 ```ميم
-print(contains("ميم", "ي"), " ", contains([1, 2], 3), " ", contains({"ا": 1}, "ا"))
+print(contains("meem", "y"), " ", contains([1, 2], 3), " ", contains({"a": 1}, "a"))
 ```
 
 ```الناتج
-true false true
+false false true
 ```
 
 ## `convert`
@@ -290,13 +290,13 @@ print(a, " ", b)
 the slot the pointer points at: it is read and assigned to (deref(p) = value)
 
 ```ميم
-m = new("نص")
+m = new("text")
 print(deref(m))
 free(m)
 ```
 
 ```الناتج
-نص
+text
 ```
 
 ## `ends_with`
@@ -306,7 +306,7 @@ free(m)
 does the text end with the suffix? (an empty suffix: true)
 
 ```ميم
-print(ends_with("ملف.txt", ".txt"), " ", ends_with("ملف.txt", ".م"))
+print(ends_with("file.txt", ".txt"), " ", ends_with("file.txt", ".me"))
 ```
 
 ```الناتج
@@ -326,11 +326,11 @@ while true:
         stop
     x = read_line()
     lines += 1
-print("اسطر: ", lines)
+print("lines: ", lines)
 ```
 
 ```الناتج
-اسطر: 0
+lines: 0
 ```
 
 ## `errno`
@@ -378,11 +378,11 @@ the value in the type 'f64': widening never fails, narrowing outside the range i
 the index of the part's first occurrence in the text (counted in characters, from 0), or the index of the first item equal to the value in the list; nil when it is not there (i64? since 0.11.0, it used to be -1)
 
 ```ميم
-print(find("مرحبا بالعالم", "بال"), " ", find([5, 7, 9], 9), " ", find([1], 4))
+print(find("hello world", "wel"), " ", find([5, 7, 9], 9), " ", find([1], 4))
 ```
 
 ```الناتج
-6 2 nil
+nil 2 nil
 ```
 
 ## `find_byte`
@@ -392,11 +392,11 @@ print(find("مرحبا بالعالم", "بال"), " ", find([5, 7, 9], 9), " ",
 the index of the part's first occurrence in the text in bytes (from the index `from` if passed), or nil when it is not there
 
 ```ميم
-print(find_byte("ميم: 3", ":"), " ", find_byte("ميم", "x"))
+print(find_byte("meem: 3", ":"), " ", find_byte("meem", "x"))
 ```
 
 ```الناتج
-6 nil
+4 nil
 ```
 
 ## `fixed_buffer`
@@ -454,7 +454,7 @@ a str viewing the bytes of a c_str with no copy, its length up to the first zero
 - 'from_c_str' takes a c_str (pointer[u8]) but '…' was found
 
 ```ميم
-e = c_str("سي")
+e = c_str("C")
 danger:
     print(len(from_c_str(e)))
 free(e)
@@ -478,8 +478,8 @@ free(e)
 is the key in the map?
 
 ```ميم
-q = {"ا": 1}
-print(has(q, "ا"), " ", has(q, "ب"))
+q = {"a": 1}
+print(has(q, "a"), " ", has(q, "b"))
 ```
 
 ```الناتج
@@ -570,11 +570,11 @@ joins a list of strings into one string with the separator between them
 - argument number 1 to 'join' must be a list of strings but the type '…' was found
 
 ```ميم
-print(join(["ا", "ب", "ج"], " - "))
+print(join(["a", "b", "c"], " - "))
 ```
 
 ```الناتج
-ا - ب - ج
+a - b - c
 ```
 
 ## `keys`
@@ -586,12 +586,12 @@ a new list of the map's keys in insertion order, from the allocator (if left out
 المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
 
 ```ميم
-q = {"ا": 1, "ب": 2}
+q = {"a": 1, "b": 2}
 print(keys(q))
 ```
 
 ```الناتج
-[ا, ب]
+[a, b]
 ```
 
 ## `len`
@@ -606,7 +606,7 @@ how many items a list, an array or a map holds, or how many characters a str hol
 - 'len' only works with lists, arrays, maps and strings but the type '…' was found
 
 ```ميم
-print(len("مرحبا"), " ", len([1, 2, 3]), " ", len({"ا": 1}))
+print(len("hello"), " ", len([1, 2, 3]), " ", len({"a": 1}))
 ```
 
 ```الناتج
@@ -645,11 +645,11 @@ turns Latin letters into lower case
 المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
 
 ```ميم
-print(lower("MEEM ميم"))
+print(lower("MEEM meem"))
 ```
 
 ```الناتج
-meem ميم
+meem meem
 ```
 
 ## `message`
@@ -685,17 +685,17 @@ free(m)
 ends the program with a runtime error (exit code 3) and its message: for a programmer's mistake that cannot be carried on from
 
 ```ميم
-print("قبل")
-panic("توقف هنا")
+print("before")
+panic("stopped here")
 ```
 
 ```خطأ
 رمز الخروج: 3
 --- stdout ---
-قبل
+before
 --- stderr ---
-[runtime error] line 2:1 - توقف هنا
-  panic("توقف هنا")
+[runtime error] line 2:1 - stopped here
+  panic("stopped here")
 ```
 
 ## `parse`
@@ -713,7 +713,7 @@ reads the text as a number of the written type (i64, u8, f64...): !type, with er
 n, err = parse("42", i64)
 if err != nil:
     n = 0
-bad, err = parse("س", i64)
+bad, err = parse("s", i64)
 if err != nil:
     bad = -1
 print(n + 1, " ", bad)
@@ -730,11 +730,11 @@ print(n + 1, " ", bad)
 prints the values one after another with no separator, then a newline
 
 ```ميم
-print("س = ", 3, " ", [1, 2], " ", true)
+print("x = ", 3, " ", [1, 2], " ", true)
 ```
 
 ```الناتج
-س = 3 [1, 2] true
+x = 3 [1, 2] true
 ```
 
 ## `range`
@@ -815,15 +815,15 @@ print("[", x, "]")
 removes a key from the map and returns its value (since 0.13.0; a runtime error when it is not there, and the value is yours: free it if it is a string or a container you do not need), or the item at that index from the list (outside it is a runtime error)
 
 ```ميم
-q = {"ا": 1, "ب": 2}
-remove(q, "ا")
+q = {"a": 1, "b": 2}
+remove(q, "a")
 l = [10, 20, 30]
 remove(l, 1)
 print(q, " ", l)
 ```
 
 ```الناتج
-{ب: 2} [10, 30]
+{b: 2} [10, 30]
 ```
 
 ## `replace`
@@ -839,11 +839,11 @@ replaces every occurrence of the old text with the new one
 - the text to replace in 'replace' cannot be empty
 
 ```ميم
-print(replace("قطة وقطة", "قطة", "كلب"))
+print(replace("a cat and a cat", "cat", "dog"))
 ```
 
 ```الناتج
-كلب وكلب
+a dog and a dog
 ```
 
 ## `reset`
@@ -937,13 +937,13 @@ sorts a list of integers, fractions or strings in place, ascending. A not-a-numb
 ```ميم
 q = [3, 1, 2]
 sort(q)
-n = ["ب", "ا"]
+n = ["b", "a"]
 sort(n)
 print(q, " ", n)
 ```
 
 ```الناتج
-[1, 2, 3] [ا, ب]
+[1, 2, 3] [a, b]
 ```
 
 ## `sort_by`
@@ -962,16 +962,16 @@ struct person:
     age i64
 func min(a person, b person) bool:
     return a.age < b.age
-n = [person("علي", 30), person("منى", 25), person("سارة", 30)]
+n = [person("Alice", 30), person("Mona", 25), person("Sarah", 30)]
 sort_by(n, min)
 for sh in n:
     print(sh.name, " ", sh.age)
 ```
 
 ```الناتج
-منى 25
-علي 30
-سارة 30
+Mona 25
+Alice 30
+Sarah 30
 ```
 
 ## `split`
@@ -987,11 +987,11 @@ splits the text at every occurrence of the separator into a list of strings
 - the separator of 'split' cannot be an empty string
 
 ```ميم
-print(split("ا,ب,,ج", ","))
+print(split("a,b,,c", ","))
 ```
 
 ```الناتج
-[ا, ب, , ج]
+[a, b, , c]
 ```
 
 ## `starts_with`
@@ -1001,7 +1001,7 @@ print(split("ا,ب,,ج", ","))
 does the text start with the prefix? (an empty prefix: true)
 
 ```ميم
-print(starts_with("مرحبا", "مر"), " ", starts_with("مرحبا", "حبا"))
+print(starts_with("hello", "hel"), " ", starts_with("hello", "lo"))
 ```
 
 ```الناتج
@@ -1041,16 +1041,16 @@ an independent str from the bytes of a slice[byte] after a UTF-8 check; NotText 
 - 'str_from_bytes' takes a slice[byte], not '…'
 
 ```ميم
-sh = bytes("ميم")
+sh = bytes("meem")
 value, err = str_from_bytes(sh)
 if err != nil:
-    value = "؟"
+    value = "?"
 print(value)
 free(sh)
 ```
 
 ```الناتج
-ميم
+meem
 ```
 
 ## `sub`
@@ -1060,12 +1060,12 @@ free(sh)
 a part of the text (counted in characters) as a view over its own bytes, with no allocation and no copy (0.7.0); it lives as long as the original text does, and is never freed
 
 ```ميم
-n = "مرحبا بالعالم"
+n = "hello world"
 print(sub(n, 6), "|", sub(n, 0, 5))
 ```
 
 ```الناتج
-بالعالم|مرحبا
+world|hello
 ```
 
 ## `substr`
@@ -1077,11 +1077,11 @@ a part of the text from start up to but not including end (counted in characters
 المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
 
 ```ميم
-print(substr("مرحبا بالعالم", 0, 5), "|", substr("مرحبا", 2))
+print(substr("hello world", 0, 5), "|", substr("hello", 2))
 ```
 
 ```الناتج
-مرحبا|حبا
+hello|llo
 ```
 
 ## `tracker`
@@ -1095,11 +1095,11 @@ k = tracker(default)
 m = new(1, k)
 free(m, k)
 reset(k)
-print("لا تسريب")
+print("no leak")
 ```
 
 ```الناتج
-لا تسريب
+no leak
 ```
 
 ## `trim`
@@ -1109,11 +1109,11 @@ print("لا تسريب")
 the text without the spaces at its start and end (space, \t, \n, \r, \v, \f), as a view over its own bytes with no allocation (like sub)
 
 ```ميم
-print("[", trim("  نص  \n"), "]")
+print("[", trim("  text  \n"), "]")
 ```
 
 ```الناتج
-[نص]
+[text]
 ```
 
 ## `try_alloc`
@@ -1125,7 +1125,7 @@ like alloc, but it returns !slice: error.OutOfMemory when the allocation fails, 
 ```ميم
 sh, e = try_alloc(i64, 4)
 if e != nil:
-    panic("لا ذاكرة")
+    panic("out of memory")
 print(len(sh))
 free(sh)
 ```
@@ -1202,11 +1202,11 @@ turns Latin letters into upper case
 المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
 
 ```ميم
-print(upper("Meem ميم"))
+print(upper("Meem meem"))
 ```
 
 ```الناتج
-MEEM ميم
+MEEM MEEM
 ```
 
 ## `values`
@@ -1218,7 +1218,7 @@ a new list of the map's values in insertion order, from the allocator (if left o
 المخصص الأخير اختياري (يُعرف بنوعه): ما تبنيه يُحجز منه، وإلا من الافتراضي.
 
 ```ميم
-q = {"ا": 1, "ب": 2}
+q = {"a": 1, "b": 2}
 print(values(q))
 ```
 

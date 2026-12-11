@@ -1,8 +1,8 @@
-21780 1000 محفوظ999
+19780 1000 kept999
 --- stderr ---
-[memory] note: blocks not freed from default: 2002 (75490 bytes), returned to the system at exit
-  summary_functions.me, line 18: 1000 blocks, 29890 bytes
+[memory] note: blocks not freed from default: 2002 (69490 bytes), returned to the system at exit
   summary_functions.me, line 11 (called from line 18): 1 block, 24576 bytes
+  summary_functions.me, line 18: 1000 blocks, 23890 bytes
   summary_functions.me, line 17: 1000 blocks, 21000 bytes
   summary_functions.me, line 12: 1 block, 24 bytes
   hint: a repeated allocation on one line (a loop, most likely) is returned with  closure free(...)  right after it is made, or with an arena for the stage

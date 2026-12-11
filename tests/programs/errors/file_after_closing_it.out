@@ -1,4 +1,4 @@
-أُغلق
+closed
 --- stderr ---
 [runtime error E0494] <stdlib>/fs.me:204:9 - fs: the file was used after it was closed
           panic("fs: the file was used after it was closed")

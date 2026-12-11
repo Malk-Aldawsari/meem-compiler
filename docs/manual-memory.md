@@ -218,23 +218,23 @@
 **1. مرحباً بالعالم** — لا يتغير. لا حجز.
 
 ```ميم
-print("مرحبا بالعالم")
+print("hello world")
 ```
 
 ```الناتج
-مرحبا بالعالم
+hello world
 ```
 
 **2. دمج نصين**
 
 ```ميم
-name = "ميم"
-greeting = "مرحبا " + name
+name = "meem"
+greeting = "hello " + name
 print(greeting, "!")
 ```
 
 ```الناتج
-مرحبا ميم!
+hello meem!
 ```
 
 ```ميم-مقترح
@@ -270,14 +270,14 @@ print(numbers, " ", len(numbers))
 
 ```ميم
 ages map[str, i64] = {}
-ages["زيد"] = 30
-ages["هند"] = 25
-ages["زيد"] += 1
-print(ages, " ", has(ages, "هند"))
+ages["Zack"] = 30
+ages["Hind"] = 25
+ages["Zack"] += 1
+print(ages, " ", has(ages, "Hind"))
 ```
 
 ```الناتج
-{زيد: 31, هند: 25} true
+{Zack: 31, Hind: 25} true
 ```
 
 ```ميم-مقترح
@@ -297,10 +297,10 @@ print(ages, " ", has(ages, "هند"))
 
 ```ميم
 import fs
-err = fs.write_file("ملاحظة.txt", "سطر اول\nسطر ثان\n")
+err = fs.write_file("note.txt", "first line\nsecond line\n")
 if err != nil:
     return err
-text_file, err = fs.read_file("ملاحظة.txt")
+text_file, err = fs.read_file("note.txt")
 if err != nil:
     return err
 lines = split(text_file, "\n")
@@ -308,7 +308,7 @@ print(len(lines) - 1, " ", lines[1])
 ```
 
 ```الناتج
-2 سطر ثان
+2 second line
 ```
 
 ```ميم-مقترح
@@ -325,13 +325,13 @@ print(len(lines) - 1, " ", lines[1])
 
 ```ميم
 func greeting(name str) str:
-    return "مرحبا " + name
-message = greeting("هند")
+    return "hello " + name
+message = greeting("Hind")
 print(message)
 ```
 
 ```الناتج
-مرحبا هند
+hello Hind
 ```
 
 ```ميم-مقترح
@@ -348,13 +348,13 @@ print(message)
 struct person:
     name str
     age i64
-sh = person("زيد", 30)
-sh.name = sh.name + " بن عمرو"
+sh = person("Zack", 30)
+sh.name = sh.name + " son of Aaron"
 print(sh.name, " ", sh.age)
 ```
 
 ```الناتج
-زيد بن عمرو 30
+Zack son of Aaron 30
 ```
 
 ```ميم-مقترح
@@ -374,17 +374,17 @@ print(sh.name, " ", sh.age)
 
 ```ميم
 seasons map[str, list[str]] = {}
-seasons["الاول"] = ["زيد", "هند"]
-seasons["الثاني"] = []
-append(seasons["الثاني"], "عمرو")
-append(seasons["الاول"], "سلمى")
+seasons["the first"] = ["Zack", "Hind"]
+seasons["the second"] = []
+append(seasons["the second"], "Aaron")
+append(seasons["the first"], "Stella")
 for season in seasons:
     print(season, ": ", seasons[season])
 ```
 
 ```الناتج
-الاول: [زيد, هند, سلمى]
-الثاني: [عمرو]
+the first: [Zack, Hind, Stella]
+the second: [Aaron]
 ```
 
 ```ميم-مقترح
@@ -509,14 +509,14 @@ for season in seasons:
 **أول درس عن النصوص** (يقرأ اسماً ويحيّي):
 
 ```ميم
-name = read_line("اسمك: ")
+name = read_line("your name: ")
 if name == nil:
-    name = "صديقي"
-print("مرحبا ", name)
+    name = "my friend"
+print("hello ", name)
 ```
 
 ```الناتج
-اسمك: مرحبا صديقي
+your name: hello my friend
 ```
 
 (`read_line` ناتجها `str?` منذ 0.11.0: بلا إدخال تعطي لاشيء، فتُفحص بـ`if name == nil:`؛ المثال يُشغَّل في الاختبارات بلا إدخال.)

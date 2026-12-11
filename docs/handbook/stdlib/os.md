@@ -53,15 +53,15 @@ usage: exit(2)
 
 ```ميم
 import os
-print("قبل الإنهاء")
+print("before exiting")
 os.exit(4)
-print("لا يُطبع")
+print("not printed")
 ```
 
 ```خطأ
 رمز الخروج: 4
 --- stdout ---
-قبل الإنهاء
+before exiting
 --- stderr ---
 ```
 

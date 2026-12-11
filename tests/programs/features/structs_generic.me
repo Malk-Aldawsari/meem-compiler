@@ -13,7 +13,7 @@ struct node[n]:
     next pointer[node[n]]
 
 // الاستنتاج من قيم البناء
-zz = pair("عمر", 31)
+zz = pair("Oscar", 31)
 print(zz.first, " ", zz.second)
 
 // النوع نفسه بتركيبة أنواع أخرى: نسخة أخرى مستقلة
@@ -26,15 +26,15 @@ append(y.items, 7)
 print(len(y.items), " ", y.items[0])
 
 // صريحة بأكثر من معامل (الفاصلة داخل '[' ليست فهرسة)
-m = pair[str, f64]("طول", 2.5)
+m = pair[str, f64]("length", 2.5)
 print(m.first, " ", m.second)
 
 // الاستنتاج مع حاوية
-n = box(["ا", "ب", "ج"])
+n = box(["a", "b", "c"])
 print(len(n.items), " ", n.items[2])
 
 // القيم المسمّاة تستنتج أيضاً
-x = pair(first = 3, second = "ثلاثة")
+x = pair(first = 3, second = "three")
 print(x.first, " ", x.second)
 
 // العودية عبر المؤشر بالمعاملات نفسها
@@ -54,15 +54,15 @@ struct bag[n]:
     value n?
     tag str
 
-hh = bag[i64](5, "خمسة")
+hh = bag[i64](5, "five")
 value = hh.value
 if value == nil:
     value = -1
 print(value, " ", hh.tag)
-e = bag[str](nil, "فارغ")
+e = bag[str](nil, "empty")
 value2 = e.value
 if value2 == nil:
-    value2 = "بلا"
+    value2 = "none"
 print(value2, " ", e.tag)
 
 // ن؟ و!ن نوعَي إرجاع لدالة معمَّمة: يُحسبان لكل نسخة
@@ -90,8 +90,8 @@ func first_aw_khta[n](q list[n]) (n, error?):
 fragha list[str] = []
 value5, err = first_aw_khta(fragha)
 if err != nil:
-    value5 = "بلا"
-value6, err = first_aw_khta(["ا", "ب"])
+    value5 = "none"
+value6, err = first_aw_khta(["a", "b"])
 if err != nil:
-    value6 = "بلا"
+    value6 = "none"
 print(value6, " ", value5)

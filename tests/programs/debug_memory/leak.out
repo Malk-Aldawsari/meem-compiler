@@ -1,4 +1,4 @@
-انتهى: 3 1
+ended: 3 1
 --- stderr ---
 [memory] slots not freed: 7 of 9 (104 bytes)
   line 6: pointer[i64] × 1

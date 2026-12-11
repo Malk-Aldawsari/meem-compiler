@@ -7,11 +7,11 @@ struct box[n]:
     items list[n]
 
 // عدد معاملات النوع لا يطابق التعريف
-m = pair[str]("س", 1)
+m = pair[str]("s", 1)
 
 // القائمة الفارغة لا تحدد ن: يلزم الصريح
 y = box([])
 
 // معامل نوع غير موجود في الهيكل
-k = pair[str, i64, bool]("س", 1)
+k = pair[str, i64, bool]("s", 1)
 print(m.first, y.items, k.first)

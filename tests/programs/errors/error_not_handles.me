@@ -4,16 +4,16 @@ errors:
 
 func start(n i64) error?:
     if n > 1:
-        print("تنظيف في الدالة")      // ما كانت err_closure تفعله: صريحاً في مسار الخطأ
+        print("cleanup inside the function")      // ما كانت err_closure تفعله: صريحاً في مسار الخطأ
         return error.disabled
-    print("شُغّل ", n)
+    print("ran ", n)
     return nil
 
-closure print("خاتمة المستوى الأعلى")
+closure print("top-level closure")
 err = start(1)
 if err != nil:
     return err
 err = start(2)
 if err != nil:
     return err
-print("لا يُطبع")
+print("not printed")

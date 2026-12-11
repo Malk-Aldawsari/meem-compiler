@@ -6,7 +6,7 @@ func count(q list) str:
     z = counter()
     append(z.record, len(q))
     return "" + str(z.limit + len(q)) + ":" + str(len(z.record)) + str(z.record[0])
-print(count([1]), " ", count(["ن", "م"]), " ", count([1.5, 2.5, 3.5]))
+print(count([1]), " ", count(["n", "m"]), " ", count([1.5, 2.5, 3.5]))
 
 // بمعاملين من أصناف حاويات، وإنشاء بالأسماء، وقيمة افتراضية هيكل آخر
 struct point:
@@ -20,19 +20,19 @@ func summary(q list, d map) str:
     tt = report(keys = len(d), items = len(q))
     tt.parent.x += tt.items
     return "" + str(tt.items) + "/" + str(tt.keys) + "/" + str(tt.parent.x)
-print(summary([1, 2], {"ا": 1}))
-print(summary(["ا"], {1: 2.5, 2: 3.5}))
-print(summary([point()], {"ا": "ب"}))
+print(summary([1, 2], {"a": 1}))
+print(summary(["a"], {1: 2.5, 2: 3.5}))
+print(summary([point()], {"a": "b"}))
 
 // الهيكل المعرَّف داخل دالة يُستعمل بعدها في البرنامج كله (أسماء الهياكل عامة)
 func make(q list) i64:
     struct mark:
         number i64
-        tag str = "بلا"
+        tag str = "none"
     z = mark(len(q))
     return z.number
-print(make([1, 2, 3]), " ", make(["ا"]))
-kharjya = mark(7, "خارج")
+print(make([1, 2, 3]), " ", make(["a"]))
+kharjya = mark(7, "outside")
 print(kharjya)
 marks list[mark] = []
 append(marks, mark(1))
@@ -47,4 +47,4 @@ func sum(q list, mn i64) i64:
     if hh.pos >= len(q):
         return 0
     return 1 + sum(q, hh.pos + 1)
-print(sum([5, 6, 7], 0), " ", sum(["ا", "ب"], 0))
+print(sum([5, 6, 7], 0), " ", sum(["a", "b"], 0))

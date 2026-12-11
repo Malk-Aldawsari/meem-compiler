@@ -1,7 +1,7 @@
 --- stderr ---
 
 [semantic error E0073] line 2:12 - 'find' takes a str or a list but the type 'i64' was found
-   2 | print(find(5, "ا"))
+   2 | print(find(5, "a"))
      |            ^
 
 [semantic error E0081] line 3:16 - 'contains' on a list whose items are 'list[i64]' is not supported
@@ -15,11 +15,11 @@
   hint: sorting is for lists of integers, fractions and strings.
 
 [semantic error E0150] line 5:13 - the position in 'insert' is an integer, not 'str'
-   5 | insert([1], "ا", 2)
+   5 | insert([1], "a", 2)
      |             ^
 
 [semantic error E0411] line 6:16 - the value's type 'str' does not match the list's item type 'i64'
-   6 | insert([1], 0, "ا")
+   6 | insert([1], 0, "a")
      |                ^
   hint: strings are not turned into numbers on their own.
 

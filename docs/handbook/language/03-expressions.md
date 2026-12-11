@@ -14,14 +14,14 @@
 
 ```ميم
 print(2 + 3 * 4, " ", -7 / 2, " ", -7 % 2, " ", 1 / 2.0)
-print("ا" + "ب", " ", "ب" > "ا", " ", 6 & 3, " ", 1 << 4)
-q = {"ا": 1}
-print(contains(q, "ب") or q["ا"] == 1)
+print("a" + "b", " ", "b" > "a", " ", 6 & 3, " ", 1 << 4)
+q = {"a": 1}
+print(contains(q, "b") or q["a"] == 1)
 ```
 
 ```الناتج
 14 -3 -1 0.5
-اب true 2 16
+ab true 2 16
 true
 ```
 
@@ -34,15 +34,15 @@ true
 
 ```ميم
 prices = {
-    "خبز": 2,      // بالريال
-    "تمر": 30,
+    "bread": 2,      // بالريال
+    "dates": 30,
 }
-print(prices["خبز"] + prices["تمر"],
-     " ريالاً")
+print(prices["bread"] + prices["dates"],
+     " riyals")
 ```
 
 ```الناتج
-32 ريالاً
+32 riyals
 ```
 
 **القيود المعروفة.** لا معامل أُسّ (`math.pow`). لا شرطي ثلاثي. المقارنة `1 < x < 3` خطأ ترجمة. ولا مقارنة
@@ -54,7 +54,7 @@ print(prices["خبز"] + prices["تمر"],
 **أخطاء محتملة.**
 
 ```ميم
-print("العمر " + 30)
+print("age " + 30)
 ```
 
 ```خطأ
@@ -62,9 +62,9 @@ print("العمر " + 30)
 --- stdout ---
 --- stderr ---
 
-[semantic error E0226] line 1:16 - cannot add 'str' and 'i64' with '+': the two types differ and there is no automatic conversion
-   1 | print("العمر " + 30)
-     |                ^
+[semantic error E0226] line 1:14 - cannot add 'str' and 'i64' with '+': the two types differ and there is no automatic conversion
+   1 | print("age " + 30)
+     |              ^
   hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
 ```
 

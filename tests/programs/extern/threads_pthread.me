@@ -32,7 +32,7 @@ danger:
     b = anshy_khyt(convert(m2, raw_pointer), nil, worker, convert(sh, raw_pointer))
     c = antzr_khyt(m1[0], nil)
     d = antzr_khyt(m2[0], nil)
-    print("بقفل: ", counter[0], " (", a + b + c + d, ")")
+    print("with a lock: ", counter[0], " (", a + b + c + d, ")")
     free(counter)
     free(lock2)
     free(sh)

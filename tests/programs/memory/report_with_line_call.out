@@ -1,10 +1,10 @@
-[قيمة0, قيمة1, قيمة2, قيمة9, قيمة7]
+[value0, value1, value2, value9, value7]
 --- stderr ---
-[memory] note: blocks not freed from default: 7 (346 bytes), returned to the system at exit
+[memory] note: blocks not freed from default: 7 (331 bytes), returned to the system at exit
   line 10: 1 block, 192 bytes
-  line 3 (called from line 8): 3 blocks, 78 bytes
-  line 3 (called from line 10): 1 block, 26 bytes
-  line 3 (called from line 5): 1 block, 26 bytes
+  line 3 (called from line 8): 3 blocks, 69 bytes
   line 6: 1 block, 24 bytes
+  line 3 (called from line 10): 1 block, 23 bytes
+  line 3 (called from line 5): 1 block, 23 bytes
   hint: a repeated allocation on one line (a loop, most likely) is returned with  closure free(...)  right after it is made, or with an arena for the stage
 --- exit: 0 ---

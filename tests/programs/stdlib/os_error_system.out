@@ -1,4 +1,4 @@
-NotFound: fopen /لا/يوجد (system number 2: no file or directory by this name)
+NotFound: fopen /no/such (system number 2: no file or directory by this name)
 AlreadyExists (system number 17: it already exists) 17
 NotFound (system number 2: no file or directory by this name)
 --- exit: 0 ---

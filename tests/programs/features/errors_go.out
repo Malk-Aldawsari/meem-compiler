@@ -1,23 +1,23 @@
-نجاح
-خاتمه ب
-خاتمه ا
-خاتمه ب
-خاتمه ا
-التقط: empty true empty!
+success
+closure b
+closure a
+closure b
+closure a
+caught: empty true empty!
 point { x: 4, y: 8 } point { x: -1, y: -1 }
 [0, 1] [9]
-بعد الحلقة
+after the loop
 12 ← 12 1
-س ← 0 -1
+s ← 0 -1
 99999999999999999999 ← 0 -2
 SystemFailure | while reading
-سببه: NotFound | the file7
-صفرية: 0
-نجاح
-خاتمه ب
-خاتمه ا
+its cause: NotFound | the file7
+zeroed: 0
+success
+closure b
+closure a
 2
 [] 0 true
-سين ؟
-مُخزَّن: empty
+seen ?
+stored: empty
 --- exit: 0 ---

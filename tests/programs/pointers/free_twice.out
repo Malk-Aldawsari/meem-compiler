@@ -1,4 +1,4 @@
-حُرّرت
+freed
 --- stderr ---
 [runtime error E0349] line 7:1 - freeing a pointer whose value is nil (was it freed before?)
   free(n)

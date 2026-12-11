@@ -1,4 +1,4 @@
-قبل -9223372036854775808
+before -9223372036854775808
 --- stderr ---
 [runtime error E0341] line 4:3 - the type 'i64' overflowed in the operation '-'
   x -= 1

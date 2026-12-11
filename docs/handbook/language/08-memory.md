@@ -36,15 +36,15 @@ total = 0
 for round in range(0, 3):
     arena = arena(default)
     closure reset(arena)
-    words = split(concat("ا ب ج ", round, arena), " ", arena)
+    words = split(concat("a b c ", round, arena), " ", arena)
     total += len(words)
-n = "مرحبا " + str(1)
+n = "hello " + str(1)
 closure free(n)
 print(total, " ", n)
 ```
 
 ```الناتج
-12 مرحبا 1
+12 hello 1
 ```
 
 

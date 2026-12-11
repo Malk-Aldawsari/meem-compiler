@@ -167,7 +167,7 @@ print(math.round(2.4))
 **التوقيع:** `trunc(x f64)` ← `i64`
 
 The integer part of the fraction, dropping what is after the point (towards zero): it was
-`عدد(x)` before 0.12.0. Outside the i64 range, or not a number: runtime error.
+`count(x)` before 0.12.0. Outside the i64 range, or not a number: runtime error.
 
 ```ميم
 import math

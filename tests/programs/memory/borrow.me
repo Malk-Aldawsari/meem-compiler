@@ -4,26 +4,26 @@ struct record:
     name str
     tags list[str] = []
 
-shared_name_text = "اصل" + str(1)
-shared_name_list = ["ا" + str(1), "ب" + str(2)]
-shared_name_record = record("سجل" + str(1), ["و" + str(1)])
-const_name_text = "لا يُسند إليه" + str(0)
-buffer = [record("في القائمة" + str(1), ["ع" + str(1)])]
+shared_name_text = "original" + str(1)
+shared_name_list = ["a" + str(1), "b" + str(2)]
+shared_name_record = record("log" + str(1), ["w" + str(1)])
+const_name_text = "never assigned to" + str(0)
+buffer = [record("in the list" + str(1), ["e" + str(1)])]
 
 func ybdl_alns(x str) str:
     global shared_name_text
-    shared_name_text = "جديد" + str(2)
+    shared_name_text = "new" + str(2)
     return x + "|" + shared_name_text
 func ybdl_alqayma(q list[str]) str:
     global shared_name_list
-    shared_name_list = ["بديل" + str(3)]
+    shared_name_list = ["fallback" + str(3)]
     return join(q, ",") + "|" + join(shared_name_list, ",")
 func ybdl_alsjl(x record) str:
     global shared_name_record
-    shared_name_record = record("آخر" + str(4))
+    shared_name_record = record("last" + str(4))
     return x.name + "/" + join(x.tags, ",") + "|" + shared_name_record.name
 func yfrgh_almkhzn(x record) str:
-    buffer[0] = record("حلّ محله" + str(5))
+    buffer[0] = record("took its place" + str(5))
     return x.name + "/" + join(x.tags, ",") + "|" + buffer[0].name
 func abr_mstwyyn(x str) str:
     return ybdl_alns(x) + "!"
@@ -33,7 +33,7 @@ func tsnd_lmaamlha(x str, q list[str]) str:
     return join(q, "")
 func tadl_hql_maamlha(x record) str:
     x.name = x.name + "*"
-    append(x.tags, "مضاف")
+    append(x.tags, "added")
     return x.name
 func tayd_maamlha(x str) str:
     return x
@@ -52,9 +52,9 @@ print(ybdl_alqayma(shared_name_list))
 print(ybdl_alsjl(shared_name_record))
 print(yfrgh_almkhzn(buffer[0]))
 print(abr_mstwyyn(shared_name_text), " ", shared_name_text)
-local = "محلي" + str(6)
+local = "local" + str(6)
 print(tsnd_lmaamlha(local, shared_name_list), " ", local, " ", shared_name_list)
 print(tadl_hql_maamlha(shared_name_record), " ", shared_name_record.name, " ", shared_name_record.tags)
-print(tayd_maamlha(local), " ", tayd_maamlha("حرفي"), " ", tayd_maamlha(local + "؟"))
-print(tkhzn_maamlha(local, shared_name_list), " ", tkhzn_maamlha("مؤقت" + str(7), shared_name_list), " ", shared_name_list)
-print(awdy("ع", 4), " ", length_const_name(const_name_text), " ", length_const_name(buffer[0].name))
+print(tayd_maamlha(local), " ", tayd_maamlha("literal"), " ", tayd_maamlha(local + "?"))
+print(tkhzn_maamlha(local, shared_name_list), " ", tkhzn_maamlha("temporary" + str(7), shared_name_list), " ", shared_name_list)
+print(awdy("e", 4), " ", length_const_name(const_name_text), " ", length_const_name(buffer[0].name))

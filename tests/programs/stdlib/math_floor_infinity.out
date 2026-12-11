@@ -1,4 +1,4 @@
-قبل الخطأ
+before the error
 --- stderr ---
 [runtime error E0370] <stdlib>/math.me:68:25 - cannot convert the fraction inf to an integer: outside the integer range, or not a number
       return _trunc_float(floor_c(x))

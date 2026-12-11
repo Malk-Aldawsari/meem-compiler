@@ -1,4 +1,4 @@
-قبل الخطأ
+before the error
 --- stderr ---
 [runtime error E0370] <stdlib>/math.me:81:25 - cannot convert the fraction 1e+300 to an integer: outside the integer range, or not a number
       return _trunc_float(round_c(x))

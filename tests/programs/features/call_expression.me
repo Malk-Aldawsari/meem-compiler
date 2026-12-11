@@ -4,13 +4,13 @@ func twice(x i64) i64:
 func square(x i64) i64:
     return x * x
 func say(n str) void:
-    print("قل: ", n)
+    print("say: ", n)
 struct op:
     name str
     f func(i64) i64
 q list[func(i64) i64] = [twice, square]
 print(q[0](5), " ", q[1](5))
-z = op("ضعف", twice)
+z = op("double", twice)
 print(z.name, " ", z.f(7))
 for d in q:
     print(d(3))
@@ -20,6 +20,6 @@ func pick(i i64) func(i64) i64:
     return square
 print(pick(1)(9))
 hh list[func(str) void] = [say]
-hh[0]("مرحبا")
-ops = [op("م", square)]
+hh[0]("hello")
+ops = [op("m", square)]
 print(ops[0].f(4))

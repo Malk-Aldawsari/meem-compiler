@@ -1,27 +1,27 @@
-يا هلا
-يا هلا
-الاسم: علي، العمر: 25
-الاسم: علي، العمر: 25
-12.5نصحtruenil
-12.5نصحtruenil
+oh hey
+oh hey
+name: Alice, age: 25
+name: Alice, age: 25
+12.5textxtruenil
+12.5textxtruenil
 12
 26 50
-القائمة: [1, 2, 3] | القاموس: {ا: 1}
-point { x: 3, y: 4 } ثم [7, 8] ثم [[1], [2]]
+the list: [1, 2, 3] | the map: {a: 1}
+point { x: 3, y: 4 } then [7, 8] then [[1], [2]]
 [1, 2, 3][1, 2, 3]
-أبج
-س = 5، ص = 6!
-طول: 3 | 25 سنة
-قبل الفارغ
+Abc
+x = 5, y = 6!
+length: 3 | 25 years
+before the empty
 
-بعد الفارغ
+after the empty
 
 
-  [تقييم 1]
-  [تقييم 2]
-النتيجة: 1 و 2
-1) اهلا يا سارة
-2) اهلا يا سارة
-١+٢
-١٠+٢!
+  [evaluating 1]
+  [evaluating 2]
+result: 1 and 2
+1) hi, Sarah
+2) hi, Sarah
+1+2
+10+2!
 --- exit: 0 ---

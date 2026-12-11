@@ -1,10 +1,10 @@
-اسناد حقل: 5
-وسائط اطبع: n { x: 7, m: [1, 2] } 5
-وسائط دالة: 12
-عناصر قائمة: 7 5
-حقل في قاموس: 6
-قاموس في اطبع: n { x: 7, m: [1, 2] } 6
-قاموس في دالة: 13
-فهرس يستدعي دالة: [10, 99, 30] 99
-مرور على مصفوفة داخل قائمة: 142
+field assign: 5
+print arguments: n { x: 7, m: [1, 2] } 5
+function arguments: 12
+list items: 7 5
+field in a map: 6
+map in print: n { x: 7, m: [1, 2] } 6
+map in a function: 13
+index that calls a function: [10, 99, 30] 99
+walking an array inside a list: 142
 --- exit: 0 ---

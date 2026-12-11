@@ -1,28 +1,28 @@
-خاتمة فرع غير ذلك
-نهاية ف
-خاتمة ف الثانية
-خاتمة ف الأولى 1
+closure of the else branch
+end of f
+second closure of f
+first closure of f 1
 1
-خاتمة فرع اذا
-خاتمة ف الثانية
-خاتمة ف الأولى 2
+closure of the if branch
+second closure of f
+first closure of f 2
 20
-  فُحص 4
-  فُحص 5
+  checked 4
+  checked 5
 5
 42
-جسم 0
-  نهاية الدورة 0
-  نهاية الدورة 1
-جسم 2
-  نهاية الدورة 2
-  نهاية الدورة 3
-طالما 0
-طالما 1
-حاله 2
-خاتمة حاله
-[دورة 0!, دورة 1!, دورة 2!]
-نهاية الجمل
-قبل الأخير
-آخر البرنامج
+body 0
+  end of the round 0
+  end of the round 1
+body 2
+  end of the round 2
+  end of the round 3
+while 0
+while 1
+match 2
+closure of match
+[round 0!, round 1!, round 2!]
+end of the statements
+before the last
+end of the program
 --- exit: 0 ---

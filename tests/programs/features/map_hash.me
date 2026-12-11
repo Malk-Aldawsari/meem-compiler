@@ -27,36 +27,36 @@ print(len(clash), " ", clash[39 * 1024], " ", clash[-39 * 65536 - 1], " ", clash
 // ---- نصوص: المفتاح الفارغ، بادئة مشتركة، نص ونص يزيد عليه حرفاً، وحروف عربية
 texts map[str, i64] = {}
 texts[""] = 0
-prefix = "مفتاح_طويل_مشترك_البادئة_"
+prefix = "long_key_with_shared_prefix_"
 for z in range(0, 30):
     texts[prefix + str(z)] = z
     texts[prefix] = 100 + z
-texts["ا"] = 1
-texts["اا"] = 2
-texts["ااا"] = 3
-print(len(texts), " ", texts[""], " ", texts[prefix], " ", texts[prefix + "29"], " ", texts["اا"], " ", has(texts, "اااا"))
+texts["a"] = 1
+texts["aa"] = 2
+texts["aaa"] = 3
+print(len(texts), " ", texts[""], " ", texts[prefix], " ", texts[prefix + "29"], " ", texts["aa"], " ", has(texts, "aaaa"))
 remove(texts, "")
 print(has(texts, ""), " ", len(texts))
 
 // ---- مفاتيح رموز ومنطقية
 chars map[char, i64] = {}
-for hh in "سلام عليكم ورحمة الله":
+for hh in "peace and mercy be upon you":
     if has(chars, hh):
         chars[hh] += 1
     else:
         chars[hh] = 1
 print(chars)
-flag map[bool, str] = {true: "نعم"}
-flag[false] = "لا"
-flag[true] = "بلى"
+flag map[bool, str] = {true: "yes"}
+flag[false] = "no"
+flag[true] = "yep"
 print(flag, " ", len(flag))
 
 // ---- دورات إدراج وحذف على قاموس صغير العدد: الشواهد تُرصّ ولا يكبر، والترتيب ترتيب الإدراج
 spinner map[str, i64] = {}
 for round in range(0, 2000):
-    spinner["د" + str(round)] = round
+    spinner["d" + str(round)] = round
     if round >= 5:
-        remove(spinner, "د" + str(round - 5))
+        remove(spinner, "d" + str(round - 5))
 print(spinner)
 
 // ---- حذف الكل ثم إعادة الملء (القاموس الفارغ يبدأ من جديد)
@@ -85,7 +85,7 @@ print(order)
 // ---- الحذف أثناء المرور لا يُفسد الذاكرة (أي المفاتيح تُزار غير مضمون، فلا يُطبع إلا العدد بعده)
 pass map[i64, str] = {}
 for z in range(0, 50):
-    pass[z] = "ق" + str(z)
+    pass[z] = "q" + str(z)
 for number in pass:
     if has(pass, number + 1):
         remove(pass, number + 1)
@@ -94,21 +94,21 @@ print(len(pass) < 50, " ", has(pass, 0))
 // ---- قيم مُدارة: القاموس يملك قوائمه ونصوصه؛ النسخة مستقلة ومرصوصة
 orbit map[str, list[str]] = {}
 for z in range(0, 20):
-    orbit["م" + str(z)] = ["ا" + str(z), "ب"]
+    orbit["m" + str(z)] = ["a" + str(z), "b"]
 for z in range(0, 20, 2):
-    remove(orbit, "م" + str(z))
+    remove(orbit, "m" + str(z))
 image = copy(orbit)
-append(orbit["م1"], "ج")
-remove(orbit, "م3")
-print(len(image), " ", image["م1"], " ", image["م3"], " ", orbit["م1"], " ", has(orbit, "م3"))
+append(orbit["m1"], "c")
+remove(orbit, "m3")
+print(len(image), " ", image["m1"], " ", image["m3"], " ", orbit["m1"], " ", has(orbit, "m3"))
 
 // ---- قاموس كبير: خمسون ألف مفتاح نصي إدراجاً وقراءة وحذفاً (خطّياً كان يأخذ ثواني كثيرة)
 big map[str, i64] = {}
 for z in range(0, 50000):
-    big["ك" + str(z)] = z
+    big["k" + str(z)] = z
 total = 0
 for z in range(0, 50000):
-    total += big["ك" + str(z)]
+    total += big["k" + str(z)]
 for z in range(0, 50000, 2):
-    remove(big, "ك" + str(z))
-print(len(big), " ", total, " ", has(big, "ك49999"), " ", has(big, "ك49998"))
+    remove(big, "k" + str(z))
+print(len(big), " ", total, " ", has(big, "k49999"), " ", has(big, "k49998"))

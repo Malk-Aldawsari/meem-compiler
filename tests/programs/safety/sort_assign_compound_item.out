@@ -1,23 +1,23 @@
-قائمة +=: 15
-قائمة -=: 10
-قائمة *=: 30
-قائمة /=: 20
-قائمة %=: 2
-قاموس: 15
-حقل: 15
-مصفوفة: 5
-مصفوفة في هيكل: 100
-قائمة كبرت: 23 100002
-حقل في قائمة كبرت: 13
-مصفوفة في قاموس كبر: 13 0
-قاموس كبر: 13
-مفتاح حُذف: 17 true
-كسر: 3.5
-بلا استدعاء: 21
-مصفوفة في نتيجة دالة: [10, 25] 100001
-حقل في نتيجة دالة: 5
-مصفوفة في قاموس من دالة: [50, 20]
-فهرس وطرف أيمن مركّبان: [10, 25]
+list +=: 15
+list -=: 10
+list *=: 30
+list /=: 20
+list %=: 2
+map: 15
+field: 15
+array: 5
+array in a struct: 100
+list that grew: 23 100002
+field in a list that grew: 13
+array in a map that grew: 13 0
+map that grew: 13
+key removed: 17 true
+fraction: 3.5
+with no call: 21
+array in a function's result: [10, 25] 100001
+field in a function's result: 5
+array in a map from a function: [50, 20]
+compound index and right-hand side: [10, 25]
 --- stderr ---
 [runtime error E0321] line 121:2 - the index 400002 is out of bounds (the size is 400002)
   q[len(q)] += prints()

@@ -1,7 +1,7 @@
 --- stderr ---
 
 [semantic error E0226] 14_error_in_stdlib.me:4:7 - cannot add 'str' and 'i64' with '+': the two types differ and there is no automatic conversion
-   4 | print(first_plus_one(["نص"]))
+   4 | print(first_plus_one(["text"]))
      |       ^~~~~~~~~~~~~~
   note: in generic.me, line 3: return q[0] + 1
   hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)

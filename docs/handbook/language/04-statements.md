@@ -23,25 +23,25 @@ for z in range(1, 6):
     total += z
 match total:
     case 0:
-        print("صفر")
+        print("zero")
     case 12 or 13:
-        print("مج = ", total)
+        print("sum = ", total)
     case _:
-        print("غير ذلك")
-for key in {"ب": 2, "ا": 1}:
+        print("else")
+for key in {"b": 2, "a": 1}:
     print(key)
 func count() void:
-    closure print("ثانياً")
-    print("أولاً")
+    closure print("second")
+    print("first")
 count()
 ```
 
 ```الناتج
-مج = 12
-ب
-ا
-أولاً
-ثانياً
+sum = 12
+b
+a
+first
+second
 ```
 
 

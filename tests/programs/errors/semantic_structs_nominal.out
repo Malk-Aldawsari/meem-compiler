@@ -26,7 +26,7 @@
   hint: 'point' and 'vector' are two different structs even when their fields match: a struct's type is its name, not the shape of its fields. Build the value with point(...).
 
 [semantic error E0252] line 24:12 - the type of the assigned value 'struct player2' does not match the declared type 'struct player'
-  24 | l player = player2("علي")
+  24 | l player = player2("Alice")
      |            ^
   hint: 'player' and 'player2' are two different structs and one does not stand in for the other.
 
@@ -50,28 +50,28 @@
      |     ^~~~~~
   hint: pass its value in order or by name (player(name = ...)), or give it a default value in the definition: name str = ...
 
-[semantic error E0162] line 35:19 - the struct 'player' has no field named 'age'
-  35 | c = player("علي", age = 3)
-     |                   ^~~
+[semantic error E0162] line 35:21 - the struct 'player' has no field named 'age'
+  35 | c = player("Alice", age = 3)
+     |                     ^~~
   hint: the fields: name, health
 
-[semantic error E0423] line 36:19 - the field 'name' was given a value more than once when building the struct 'player'
-  36 | d = player("علي", name = "سعد")
-     |                   ^~~~
+[semantic error E0423] line 36:21 - the field 'name' was given a value more than once when building the struct 'player'
+  36 | d = player("Alice", name = "Sam")
+     |                     ^~~~
   hint: drop one of the two values: the field takes one value, in order or by name.
 
-[semantic error E0426] line 37:26 - a value with no name after named values when building the struct 'player'
-  37 | h = player(name = "علي", 50)
-     |                          ^
+[semantic error E0426] line 37:28 - a value with no name after named values when building the struct 'player'
+  37 | h = player(name = "Alice", 50)
+     |                            ^
   hint: the values in order come first and the named ones after, like: player(value, field = value)
 
-[semantic error E0463] line 38:20 - the fraction literal 1.5 where an integer 'i64' is expected
-  38 | l2 = player("علي", 1.5)
-     |                    ^
+[semantic error E0463] line 38:22 - the fraction literal 1.5 where an integer 'i64' is expected
+  38 | l2 = player("Alice", 1.5)
+     |                      ^
   hint: write an integer, or convert with a rounding: math.round(...)
 
 [semantic error E0425] line 39:6 - the struct 'player' has only 2 fields, got 3 values
-  39 | zz = player("علي", 1, 2)
+  39 | zz = player("Alice", 1, 2)
      |      ^~~~~~
   hint: the fields: name, health
 
@@ -81,7 +81,7 @@
   hint: pass the arguments in order, or use '==' if you meant a comparison.
 
 [semantic error E0135] line 41:11 - named values (name = value) are only for building structs, and 'len' is not a struct
-  41 | print(len(str = "ا"))
+  41 | print(len(str = "a"))
      |           ^~~
   hint: pass the arguments in order, or use '==' if you meant a comparison.
 
@@ -95,7 +95,7 @@
      |                ^~~~
 
 [semantic error E0406] line 45:17 - the default value of the field 'count' is of type 'str' but the field is of type 'i64'
-  45 |     count i64 = "نص"
+  45 |     count i64 = "text"
      |                 ^
   hint: strings are not turned into numbers on their own.
 
@@ -115,7 +115,7 @@
   hint: write the field's type, like: value i64 (or run --fix and it writes them for you)
 
 [semantic error E0202] line 50:10 - the value of the field 'value' is of type 'str' but the field in the struct 'old' is of type 'i64'
-  50 | q2 = old("نص")
+  50 | q2 = old("text")
      |          ^
   hint: the field's type was inferred from the first time the struct was built (line 49). Write the type in the struct's definition to settle it yourself.
 

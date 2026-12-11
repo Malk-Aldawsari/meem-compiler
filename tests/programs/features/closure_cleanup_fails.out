@@ -1,12 +1,12 @@
-كُتب
-  خاتمه أولى
+written
+  first closure
 7
-  خاتمه أولى
+  first closure
 7
-  مسار الفشل
-  خاتمه أولى
-  الخطأ: fail_work
+  the failure path
+  first closure
+  the error: fail_work
 -2
-  الإغلاق فشل: fail_close
+  closing failed: fail_close
 -3
 --- exit: 0 ---

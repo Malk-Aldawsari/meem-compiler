@@ -1,9 +1,9 @@
-عدد: 5
-فشل في السطر 12
-نص: مرحبا
-فشل في السطر 3
-مستنتج: 2.5
-يسار: يسار
-يمين: 9
-طول: 3
+number: 5
+failed on line 12
+text: hello
+failed on line 3
+inferred: 2.5
+left: left
+right: 9
+length: 3
 --- exit: 0 ---

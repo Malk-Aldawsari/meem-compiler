@@ -7,7 +7,7 @@ func div(b i64) (i64, error?):
 func positive(n i64) i64:
     if n > 0:
         return n
-    panic("سالب")
+    panic("negative")
 print(positive(3))
 x, err = div(2)
 if err != nil:
@@ -15,6 +15,6 @@ if err != nil:
 print(x)
 y, err = div(0)
 if err != nil:
-    print("لا قسمة على صفر")
+    print("no division by zero")
     os.exit(4)
-print("لا يُطبع", y)
+print("not printed", y)

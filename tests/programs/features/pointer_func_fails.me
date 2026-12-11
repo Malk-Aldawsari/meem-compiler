@@ -24,8 +24,8 @@ value4, err = apply(safe_root, 10)
 if err != nil:
     value4 = -1
 print(value4)
-table map[str, func(i64) (i64, error?)] = {"جذر": safe_root}
-value5, err = table["جذر"](7)
+table map[str, func(i64) (i64, error?)] = {"root": safe_root}
+value5, err = table["root"](7)
 if err != nil:
     value5 = -1
 print(value5)

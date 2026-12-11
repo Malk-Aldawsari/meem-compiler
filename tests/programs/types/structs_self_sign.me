@@ -27,7 +27,7 @@ append(sqrt.children, leaf(2))
 append(sqrt.children, tree(3, [leaf(4), leaf(5)]))
 append(sqrt.children[1].children[0].children, leaf(6))
 print(sqrt)
-print("عدد: ", count(sqrt), "  عمق: ", depth(sqrt), "  مجموع: ", total_values(sqrt))
+print("number: ", count(sqrt), "  depth: ", depth(sqrt), "  sum: ", total_values(sqrt))
 
 // الإدخال في القائمة نسخة بالقيمة للهيكل، وقائمة أبنائه مشتركة؛ نسخ() يفصلهما
 branch = sqrt.children[1]
@@ -43,11 +43,11 @@ print(count(sqrt), " ", count(standalone), " ", sqrt.children[1].children[0].val
 struct folder:
     name str
     contents map[str, folder] = {}
-house = folder("بيت")
-house.contents["صور"] = folder("صور")
-house.contents["صور"].contents["رحلة"] = folder("رحلة")
+house = folder("home")
+house.contents["images"] = folder("images")
+house.contents["images"].contents["trip"] = folder("trip")
 print(house)
-print(has(house.contents["صور"].contents, "رحلة"), " ", len(house.contents))
+print(has(house.contents["images"].contents, "trip"), " ", len(house.contents))
 
 // إشارة متبادلة: كل هيكل يذكر الآخر، والثاني معرَّف بعد الأول
 struct section:
@@ -56,9 +56,9 @@ struct section:
 struct employee:
     name str
     sections list[section] = []
-q = section("هندسة")
-append(q.employees, employee("علي"))
-append(q.employees[0].sections, section("بحث"))
+q = section("geometry")
+append(q.employees, employee("Alice"))
+append(q.employees[0].sections, section("search"))
 print(q)
 
 // إشارة متبادلة بين ثلاثة هياكل: كل واحد يذكر التالي والأخير يذكر الأول
@@ -71,12 +71,12 @@ struct city:
 struct district:
     name str
     twins list[country] = []
-d = country("مصر", [city("القاهرة")])
-d.cities[0].districts["م"] = district("المعادي", [country("توأم")])
+d = country("Egypt", [city("Cairo")])
+d.cities[0].districts["m"] = district("Maadi", [country("twin")])
 print(d)
 d2 = copy(d)
-append(d2.cities[0].districts["م"].twins, country("آخر"))
-print(len(d.cities[0].districts["م"].twins), " ", len(d2.cities[0].districts["م"].twins))
+append(d2.cities[0].districts["m"].twins, country("last"))
+print(len(d.cities[0].districts["m"].twins), " ", len(d2.cities[0].districts["m"].twins))
 
 // شجرة عميقة غير دائرية (40 مستوى): تُطبع كاملة
 deep = leaf(0)
@@ -108,10 +108,10 @@ for z in range(2):
     append(left.children, right)
 print(right)
 // عبر قاموس
-loop = folder("حلقة")
-loop.contents["نفسي"] = loop
+loop = folder("loop")
+loop.contents["myself"] = loop
 print(loop)
 
 // النسخ العميق لبنية دائرية خطأ تشغيل
 copy = copy(circle)
-print("لا يُطبع هذا")
+print("this is not printed")

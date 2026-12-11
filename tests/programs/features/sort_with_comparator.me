@@ -8,13 +8,13 @@ func tnazly(a i64, b i64) bool:
     return a > b
 func by_length(a str, b str) bool:
     return len(a) < len(b)
-n list[person] = [person("علي", 30), person("منى", 25), person("سارة", 30), person("زيد", 18)]
+n list[person] = [person("Alice", 30), person("Mona", 25), person("Sarah", 30), person("Zack", 18)]
 sort_by(n, min)
 print(n)
 z = [5, 1, 9, 3, 7]
 sort_by(z, tnazly)
 print(z)
-k = ["ببب", "ا", "دد", "ججج", "ه"]
+k = ["bbb", "a", "dd", "ccc", "h"]
 sort_by(k, by_length)
 print(k)
 f list[i64] = []

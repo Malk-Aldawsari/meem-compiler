@@ -1,12 +1,12 @@
 --- stderr ---
 
 [semantic error E0173] line 5:12 - argument number 2 to 'print' cannot be printed: the function 'bla_value' is of type 'void' and returns no value
-   5 | print("ا", bla_value())
+   5 | print("a", bla_value())
      |            ^~~~~~~~~
   hint: call it on a line of its own before this line, or change its return type if you want to print its result.
 
 [semantic error E0173] line 6:17 - argument number 3 to 'print' cannot be printed: the function 'bla_value' is of type 'void' and returns no value
-   6 | print("ا", "ب", bla_value(), "د")
+   6 | print("a", "b", bla_value(), "d")
      |                 ^~~~~~~~~
   hint: call it on a line of its own before this line, or change its return type if you want to print its result.
 
@@ -16,32 +16,32 @@
   hint: call it on a line of its own before this line, or change its return type if you want to print its result.
 
 [semantic error E0138] line 8:12 - the variable 'not_defined' is not defined in this scope
-   8 | print("ا", not_defined)
+   8 | print("a", not_defined)
      |            ^~~~~~~~~~~
   hint: make sure the variable is defined (by assigning a value to it) before it is used, and that its name is spelled right.
 
 [semantic error E0226] line 9:14 - cannot add 'i64' and 'str' with '+': the two types differ and there is no automatic conversion
-   9 | print("ا", 5 + "ب", "ج")
+   9 | print("a", 5 + "b", "c")
      |              ^
   hint: convert the value explicitly so both sides are strings: "the number " + str(5)   or separate the values with a comma inside print: print("the number ", 5)
 
 [semantic error E0226] line 10:14 - cannot add 'list[i64]' and 'str' with '+': the two types differ and there is no automatic conversion
-  10 | print("ا", q + "ب")
+  10 | print("a", q + "b")
      |              ^
   hint: '+' joins a str with a str only. Inside print separate the values with a comma: print("the value ", x)   or join an item or a field of it after converting it: "..." + str(a[0])
 
 [semantic error E0068] line 11:5 - 'print' is a command, not a function that returns a value
-  11 | x = print("ا", "ب")
+  11 | x = print("a", "b")
      |     ^~~~~
   hint: use it as a statement of its own only.
 
-[semantic error E0174] line 12:31 - argument number 2 to 'read_line' is of type 'list[i64]' and cannot be put in a message
-  12 | name = read_line("القائمة: ", q)
-     |                               ^
+[semantic error E0174] line 12:32 - argument number 2 to 'read_line' is of type 'list[i64]' and cannot be put in a message
+  12 | name = read_line("the list: ", q)
+     |                                ^
   hint: a message is built from strings, numbers and single values; take out an item by index or field first.
 
 [semantic error E0173] line 13:24 - argument number 2 to 'read_line' cannot be printed: the function 'bla_value' is of type 'void' and returns no value
-  13 | name2 = read_line("ا", bla_value())
+  13 | name2 = read_line("a", bla_value())
      |                        ^~~~~~~~~
   hint: call it on a line of its own before this line, or change its return type if you want to print its result.
 

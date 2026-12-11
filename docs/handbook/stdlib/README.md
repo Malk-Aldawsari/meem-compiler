@@ -26,10 +26,10 @@ func write_then_read(path str) (i64, error?):
     k, err = fs.open_write(path)
     if err != nil:
         return err
-    err = fs.write_line(k, "سطر ", 1)
+    err = fs.write_line(k, "line ", 1)
     if err != nil:
         return err
-    err = fs.write_line(k, "سطر ", 2)
+    err = fs.write_line(k, "line ", 2)
     if err != nil:
         return err
     err = fs.close(k)
@@ -52,7 +52,7 @@ func write_then_read(path str) (i64, error?):
     if err != nil:
         return err
     return count_, nil
-value, err = write_then_read("مثال_الكتاب.txt")
+value, err = write_then_read("handbook_example.txt")
 if err != nil:
     value = -1
 print(value)
@@ -77,8 +77,8 @@ if value == nil:
 print(value, " ", collections.stack_len(k))
 collections.free_stack(k)
 
-c = collections.set_of(["الف", "باء", "الف"])
-print(collections.set_len(c), " ", collections.set_has(c, "باء"))
+c = collections.set_of(["alef", "bah", "alef"])
+print(collections.set_len(c), " ", collections.set_has(c, "bah"))
 collections.free_set(c)
 ```
 
