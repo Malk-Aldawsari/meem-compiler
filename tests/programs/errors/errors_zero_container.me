@@ -1,4 +1,4 @@
-// حاوية من نداء فشل: قراءتها قبل فحص الخطأ خطأ تشغيل E0559 (بتات صفرية لا تُقرأ) لا انهيار
+// حاوية من نداء فشل والفحص في فرع: لا يُثبت المحلل الترتيب، فالحرس وقت التشغيل (E0559) لا انهيار
 func numbers(n i64) (list[i64], error?):
     if n < 0:
         return error.OutOfRange
@@ -6,7 +6,9 @@ func numbers(n i64) (list[i64], error?):
     append(q, n)
     return q, nil
 
+want = false
 q, err = numbers(-1)
+if want:
+    if err != nil:              // فحصٌ في فرع لا يُنفَّذ: المحلل يراه قراءةً للخطأ ولا يثبت الترتيب
+        print("checked")
 print(len(q))
-if err != nil:
-    print("لا يصل")

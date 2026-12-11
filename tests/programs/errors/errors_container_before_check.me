@@ -1,0 +1,30 @@
+// قراءة حاوية من نداء قد يفشل قبل فحص خطئها: خطأ ترجمة حين يُثبته المحلل (E0560، قرار المالك 0.19.1)
+func numbers(n i64) (list[i64], error?):
+    if n < 0:
+        return error.OutOfRange
+    q list[i64] = []
+    append(q, n)
+    return q, nil
+
+func pairs(n i64) (map[str, i64], error?):
+    if n < 0:
+        return error.OutOfRange
+    d map[str, i64] = {}
+    d["n"] = n
+    return d, nil
+
+q, err = numbers(-1)
+print(len(q))                   // الخطأ معلَّق هنا: القراءة مُثبَتة قبل الفحص
+if err != nil:
+    print("late")
+
+d, e = pairs(-1)
+for key in keys(d):             // وكذلك القاموس
+    print(key)
+if e != nil:
+    print("late")
+
+third, err3 = numbers(1)
+free(third)                     // التحرير قراءةٌ كذلك
+if err3 != nil:
+    print("late")

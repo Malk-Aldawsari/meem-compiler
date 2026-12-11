@@ -556,6 +556,7 @@ MESSAGES = (
     ('E0557', 'semantic', "the function '…' returns a value and an error"),
     ('E0558', 'semantic', "the function '…' may fail, so 'return' names the error too"),
     ('E0559', 'runtime', "the container '…' came from a call that failed: check its error first"),
+    ('E0560', 'semantic', "the container '…' is read before the error in '…' is checked"),
 )
 
 # رسائل حُذفت من المجمّع: معرّفاتها محجوزة لا تُعاد

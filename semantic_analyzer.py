@@ -171,7 +171,7 @@ class SemanticAnalyzer:
         self.error_pendings = {}
         # حاويات جاءت من نداء قد يفشل (0.19.0): قيمتها عند الفشل بتات صفرية، فقراءتها قبل فحص
         # الخطأ تُحرَس وقت التشغيل برسالة بدل الانهيار
-        self.failure_zero_vars = set()
+        self.failure_zero_vars = {}
 
         self.in_loop = False
         self.loop_depth = 0
@@ -1216,7 +1216,7 @@ class SemanticAnalyzer:
             self.assigned.add(value_holder)
             for name, *_rest in value_targets:  # حاوية من نداء قد يفشل: قراءتها محروسة
                 if name != "_" and isinstance(inner, tuple) and inner and inner[0] in ("list", "dict"):
-                    self.failure_zero_vars.add(name)
+                    self.failure_zero_vars[name] = err_target
             expanded.append(value_assign)
             if wanted == 1:
                 target, line, column = value_targets[0]
@@ -1738,6 +1738,15 @@ class SemanticAnalyzer:
 
     def visit_VarNode(self, node):
         if node.name in self.failure_zero_vars:
+            # 0.19.1 (قرار المالك): الخطأ ما زال معلَّقاً هنا — فالقراءة قبل الفحص **مُثبَتة**،
+            # وهي خطأ ترجمة. وما لا يُثبت (الفحص في فرع، أو إهمال بـ_) يبقى حرساً وقت التشغيل
+            pending_err = self.failure_zero_vars[node.name]
+            if pending_err in self.error_pendings:
+                self.raise_error(
+                    f"the container '{node.name}' is read before the error in '{pending_err}' is checked",
+                    node, length=len(node.name),
+                    hint=f"check it first:  if {pending_err} != nil:  (or  match {pending_err}:  ) and give "
+                         f"'{node.name}' a value in that branch; its value on failure is not readable.")
             node.sem_failure_zero = True        # مولّد الكود يحرس القراءة (حاوية من نداء فاشل)
         key = getattr(node, "module_key", None)
         if key is not None:             # وحدة.ثابت (حلّه محمِّل الوحدات إلى ثابت علني في تلك الوحدة)

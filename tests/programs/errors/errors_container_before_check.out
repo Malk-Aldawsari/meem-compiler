@@ -1,0 +1,19 @@
+--- stderr ---
+
+[semantic error E0560] line 17:11 - the container 'q' is read before the error in 'err' is checked
+  17 | print(len(q))                   // الخطأ معلَّق هنا: القراءة مُثبَتة قبل الفحص
+     |           ^
+  hint: check it first:  if err != nil:  (or  match err:  ) and give 'q' a value in that branch; its value on failure is not readable.
+
+[semantic error E0560] line 22:17 - the container 'd' is read before the error in 'e' is checked
+  22 | for key in keys(d):             // وكذلك القاموس
+     |                 ^
+  hint: check it first:  if e != nil:  (or  match e:  ) and give 'd' a value in that branch; its value on failure is not readable.
+
+[semantic error E0560] line 28:6 - the container 'third' is read before the error in 'err3' is checked
+  28 | free(third)                     // التحرير قراءةٌ كذلك
+     |      ^~~~~
+  hint: check it first:  if err3 != nil:  (or  match err3:  ) and give 'third' a value in that branch; its value on failure is not readable.
+
+could not finish: 3 errors found.
+--- exit: 2 ---

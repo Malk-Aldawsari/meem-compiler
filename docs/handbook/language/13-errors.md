@@ -9,7 +9,7 @@
 ```ميم
 value, err = parse("42", i64)
 if err != nil:
-    print("ليس عدداً")
+    print("not a number")
     value = 0
 print(value)
 ```
@@ -43,7 +43,7 @@ func withdraw(balance i64, amount i64) (i64, error?):
 
 rest, err = withdraw(100, 30)
 if err != nil:
-    print("لم تنجح")
+    print("did not succeed")
     rest = -1
 print(rest)
 ```
@@ -61,7 +61,7 @@ print(rest)
 **١ — افحصه هنا:**
 
 ```ميم
-value, err = parse("س", i64)
+value, err = parse("s", i64)
 if err != nil:
     value = -1
 print(value)
@@ -93,7 +93,7 @@ print(n)
 **٣ — أهمِله صراحةً بـ`_`:**
 
 ```ميم
-value, _ = parse("س", i64)
+value, _ = parse("s", i64)
 print(value)
 ```
 
@@ -112,7 +112,7 @@ func store(n i64) error?:
     return nil
 
 err = store(5)
-print("تمّ")
+print("done")
 ```
 
 ```خطأ
@@ -134,9 +134,13 @@ print("تمّ")
 عند الفشل تكون القيمة المرجَعة مع الخطأ **صفر نوعها**: `0` للأعداد، و`0.0` للكسور، و`false`،
 و`""` للنصوص، وبنية بحقول صفرية. لا حجز، ولا قيمة مهملة تُقرأ سهواً.
 
-والقائمة والقاموس وحدهما لا يُقرآن عند الفشل: لا شيء يُحجز لهما، فقراءتهما قبل فحص الخطأ **خطأ
-تشغيل** `E0559` يقول «جاءت من نداء فشل: افحص خطأه» — لا انهيار ولا قيمة عشوائية. وفحصُك الخطأ
-أولاً يجعل الأمر كله طبيعياً:
+والقائمة والقاموس وحدهما لا يُقرآن عند الفشل: لا شيء يُحجز لهما. فإن قرأتهما قبل فحص الخطأ:
+
+- **والترتيب ظاهر للمترجم** (الخطأ لم يُقرأ بعد في هذا المسار) فهو **خطأ ترجمة** `E0560`.
+- **وإن لم يظهر** (فحصتَ الخطأ داخل فرع قد لا يُنفَّذ، أو أهملته بـ`_`) فهو **خطأ تشغيل** `E0559`
+  يقول «جاءت من نداء فشل: افحص خطأه» — لا انهيار ولا قيمة عشوائية.
+
+وفحصُك الخطأ أولاً يجعل الأمر كله طبيعياً:
 
 ```ميم
 func numbers(n i64) (list[i64], error?):
@@ -166,23 +170,23 @@ func to_number(text str) (i64, error?):
         return err
     return value, nil
 
-for text in ["12", "س", "99999999999999999999"]:
+for text in ["12", "s", "99999999999999999999"]:
     number, err = to_number(text)
     match err:
         case nil:
             print(text, " ← ", number)
         case error.InvalidFormat:
-            print(text, " ← ليس عدداً")
+            print(text, " <- not a number")
         case error.OutOfRange:
-            print(text, " ← أكبر من أن يُخزَّن")
+            print(text, " <- too big to store")
         case _:
-            print(text, " ← خطأ آخر")
+            print(text, " <- another error")
 ```
 
 ```الناتج
 12 ← 12
-س ← ليس عدداً
-99999999999999999999 ← أكبر من أن يُخزَّن
+s <- not a number
+99999999999999999999 <- too big to store
 ```
 
 `case nil` فرع النجاح، و`case _` لكل ما بقي. و`match err` فحصٌ كامل للخطأ كـ`if err != nil`.
@@ -207,7 +211,7 @@ errors:
 func load_settings() (str, error?):
     text, err = fs.read_file("/no/such/settings.txt")
     if err != nil:
-        return error.SettingsUnavailable from err with "تعذّر التحميل"
+        return error.SettingsUnavailable from err with "could not load"
     return text, nil
 
 text, err = load_settings()
@@ -215,12 +219,12 @@ if err != nil:
     print(err)
     reason = cause(err)
     if reason != nil:
-        print(error_name(reason), " | رقم النظام: ", errno(reason))
+        print(error_name(reason), " | system number: ", errno(reason))
 ```
 
 ```الناتج
-SettingsUnavailable: تعذّر التحميل ← NotFound: /no/such/settings.txt (system number 2: no file or directory by this name)
-NotFound | رقم النظام: 2
+SettingsUnavailable: could not load ← NotFound: /no/such/settings.txt (system number 2: no file or directory by this name)
+NotFound | system number: 2
 ```
 
 والسياق في مخزن ثابت من 64 خطأً: لا يحجز ولا يُحرَّر. فخطأٌ قديم بعد 64 خطأً أحدث يبقى **اسمه**
@@ -233,20 +237,20 @@ NotFound | رقم النظام: 2
 
 ```ميم
 func work(fail_now bool) error?:
-    closure print("نظّفت")
+    closure print("cleaned up")
     if fail_now:
         return error.NotFound
-    print("عملت")
+    print("worked")
     return nil
 
 err = work(true)
 if err != nil:
-    print("فشلت: ", error_name(err))
+    print("failed: ", error_name(err))
 ```
 
 ```الناتج
-نظّفت
-فشلت: NotFound
+cleaned up
+failed: NotFound
 ```
 
 وتنظيفٌ قد يفشل هو نداء كغيره: إمّا `closure _ = close(k)` فيُهمل خطؤه صراحةً، وإمّا تنقله إلى
