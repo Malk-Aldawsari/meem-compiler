@@ -2,7 +2,8 @@
 # يقرأ الشجرة بعد التحليل الدلالي (الأنواع في sem_type) ولا يغيّر شيئاً في المجمّع.
 #   python -I proto.py program.me [--json]
 import sys, os, json
-sys.path.insert(0, "/home/geef/Desktop/lang")
+sys.path.insert(0, os.environ.get("MEEM_LANG_ROOT") or os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..")))
 from my_compiler.modules import load_program
 from my_compiler.semantic_analyzer import SemanticAnalyzer
 from my_compiler.ast_nodes import *          # noqa

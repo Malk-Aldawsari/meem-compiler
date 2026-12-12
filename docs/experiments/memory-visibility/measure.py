@@ -1,5 +1,7 @@
 import os, sys, time, subprocess, statistics, re
-LANG = "/home/geef/Desktop/lang"; PY = LANG + "/.env/bin/python"
+LANG = os.environ.get("MEEM_LANG_ROOT") or os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+PY = os.environ.get("MEEM_PYTHON") or LANG + "/.env/bin/python"
 def once(args):
     t = time.perf_counter()
     p = subprocess.Popen(args, cwd=LANG, stdout=subprocess.PIPE, stderr=subprocess.PIPE)

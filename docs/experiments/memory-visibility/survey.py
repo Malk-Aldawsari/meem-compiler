@@ -1,5 +1,7 @@
 import subprocess, re, os, glob, json
-LANG="/home/geef/Desktop/lang"; P=LANG+"/my_compiler/tests/programs"
+LANG=os.environ.get("MEEM_LANG_ROOT") or os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+P=LANG+"/my_compiler/tests/programs"
 rows=[]
 for src in sorted(glob.glob(P+"/**/*.me", recursive=True)):
     rel=os.path.relpath(src,P); st=src[:-2]

@@ -1,7 +1,10 @@
 # my_compiler/bench/tree.py — قياس الملفات المبنية بشجرة المجمّع (0.13.0، docs/performance.md): لكل برنامج في bench/ يُبنى بـ meem build ثم يُشغَّل جولات؛ الوسيط والانحراف وذروة
 # الذاكرة وتجزئة المخرجات، والحمل قبل كل برنامج.   .env/bin/python my_compiler/bench/tree.py الوسم الجولات ملف.json [خيارات البناء...]
 import os, sys, json, time, hashlib, statistics, subprocess
-LANG = "/home/geef/Desktop/lang"; PY = LANG + "/.env/bin/python"; BENCH = LANG + "/my_compiler/bench"
+# جذر الشجرة من موضع هذا الملف (<الجذر>/my_compiler/bench/tree.py)، أو MEEM_LANG_ROOT
+LANG = os.environ.get("MEEM_LANG_ROOT") or os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__))))
+PY = os.environ.get("MEEM_PYTHON") or LANG + "/.env/bin/python"; BENCH = LANG + "/my_compiler/bench"
 sys.path.insert(0, BENCH)
 import run as bench                      # noqa: E402  (قائمة البرامج)
 tag, rounds, out = sys.argv[1], int(sys.argv[2]), sys.argv[3]

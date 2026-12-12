@@ -6,8 +6,11 @@
     python msg2.py apply map.json      {"قالب عربي": "English template"} يطبّق على الشيفرة والسجلّ
 """
 import ast, glob, json, os, re, sys
-sys.path.insert(0, "/home/geef/Desktop/lang")
-os.chdir("/home/geef/Desktop/lang/my_compiler")
+# جذر الشجرة من موضع هذا الملف (<الجذر>/my_compiler/scripts/)، أو MEEM_LANG_ROOT
+LANG = os.environ.get("MEEM_LANG_ROOT") or os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, LANG)
+os.chdir(os.path.join(LANG, "my_compiler"))
 from my_compiler.message_ids import MESSAGES
 
 ARABIC = re.compile(r"[؀-ۿ]")

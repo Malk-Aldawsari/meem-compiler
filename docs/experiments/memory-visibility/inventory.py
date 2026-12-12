@@ -1,7 +1,7 @@
 # جرد الحجز الضمني: لكل بنية برنامج يكررها 1000 مرة في سطر واحد، ويُقرأ تقرير --debug-mem
 import subprocess, re, os, sys, json
 HERE = os.path.dirname(os.path.abspath(__file__))
-LANG = "/home/geef/Desktop/lang"
+LANG = os.environ.get("MEEM_LANG_ROOT") or os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 SETUP = '''import path
 import os
 import math
