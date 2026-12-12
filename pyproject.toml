@@ -7,10 +7,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "meem"
 dynamic = ["version"]
-description = "مجمّع لغة ميم: لغة برمجة بكلمات عربية (LLVM)"
+description = "The Meem programming language compiler: statically typed, AOT compiled through LLVM"
 requires-python = ">=3.10"
-license-files = ["LICENSE", "LICENSE.en"]   # رخصة ميم: النص العربي هو المرجع
-dependencies = ["llvmlite>=0.43"]
+license-files = ["LICENSE", "LICENSE.en", "NOTICE"]   # Apache-2.0 منذ 2026-12-12
+dependencies = ["llvmlite>=0.49"]   # 0.44 تفشل (add_sroa_pass)؛ المجرَّب 0.49.0 و0.50.0
 
 [project.scripts]
 meem = "my_compiler.main:run"

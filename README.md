@@ -25,16 +25,59 @@ Errors are return values that the compiler makes you check: a function that may
 fail returns `(T, error?)` (or `error?` alone), and an error that is neither
 checked nor dropped with `_` is a compile error.
 
-## Run it
+## Install
+
+You need **Python 3.10 or newer** and **llvmlite 0.49 or newer** (tested with
+0.49.0 and 0.50.0; 0.44.0 does *not* work — it fails with
+`'ModulePassManager' object has no attribute 'add_sroa_pass'`). Linux x86-64 is
+the supported platform.
+
+The repository *is* the `my_compiler` package, so pick one of these two ways.
+
+### 1. Install it (recommended)
 
 ```sh
-python -m my_compiler program.me            # compile and run
-python -m my_compiler build program.me      # a static executable
-python -m my_compiler --help
+git clone https://github.com/Malk-Aldawsari/meem-compiler.git
+cd meem-compiler
+python3 -m venv .venv
+. .venv/bin/activate
+pip install .                 # pulls llvmlite, installs the `meem` command
+meem --self-test              # should print: the self-check passed
 ```
 
-A release archive (`meem-<version>-linux-x86_64.tar.xz`) is self-contained: it
-needs no Python on the machine, only glibc 2.35 or newer.
+Then:
+
+```sh
+meem program.me               # compile and run
+meem build program.me -o prog # build an executable
+meem --help
+```
+
+### 2. Run from the source tree without installing
+
+`python -m my_compiler` needs the package to be *named* `my_compiler`, so clone
+it under that name and run from the directory **above** it:
+
+```sh
+git clone https://github.com/Malk-Aldawsari/meem-compiler.git my_compiler
+python3 -m venv .venv
+. .venv/bin/activate
+pip install "llvmlite>=0.49"
+python -m my_compiler my_compiler/examples/memory/2_append.me
+```
+
+Cloning under the default name `meem-compiler` and running
+`python -m my_compiler` gives `No module named my_compiler`; that is the reason
+for the rename.
+
+### Notes
+
+- `meem build` works out of the box and produces a dynamically linked
+  executable. For a **static** build with musl and the mold linker, fetch the
+  toolchain first: `scripts/fetch-toolchain.sh` (see
+  [docs/build.md](docs/build.md)).
+- A release archive (`meem-<version>-linux-x86_64.tar.xz`) is self-contained:
+  no Python and no llvmlite needed on the machine, only glibc 2.35 or newer.
 
 ## Documentation
 
@@ -46,6 +89,8 @@ needs no Python on the machine, only glibc 2.35 or newer.
   and other tools.
 
 ## Tests
+
+From the directory above a clone named `my_compiler` (see install option 2):
 
 ```sh
 python -m my_compiler.tests                 # the whole suite

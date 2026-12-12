@@ -16,7 +16,7 @@
   5. meem build: ملف ساكن مستقل يطابق التشغيل المباشر؛ كل البرامج المرجعية مبنيةً؛ والبناء داخل حاوية بلا gcc
      والتشغيل في حاوية فارغة تماماً. (يُتجاوز بـ --no-build.)
   5ب. الرخص: لكل مكتبة مضمَّنة فعلاً سطر في NOTICE يشير إلى ملف رخصة، وكل ملف يشير إليه NOTICE موجود وغير
-     فارغ، ورخص بايثون و llvmlite و LLVM و PyInstaller حاضرة؛ ورخصة ميم Apache-2.0 (LICENSE وLICENSE.en) في جذر الحزمة
+     فارغ، ورخص بايثون و llvmlite و LLVM و PyInstaller حاضرة؛ ورخصة ميم Apache-2.0 (LICENSE وLICENSE.en) مع TRADEMARKS.md وTHIRD_PARTY.md في جذر الحزمة
      مطابقة لما في جذر المستودع، وNOTICE يشير إليها.
   5ج. أدنى إصدار glibc تطلبه ملفات الحزمة يطابق المعلَن في bundle-info.json.
   5د. لكل --image=صورة (مثل docker.io/library/debian:12-slim): الفحص الذاتي وكل البرامج المرجعية، تشغيلاً وبناءً،
@@ -280,7 +280,7 @@ def license_checks(bundle):
 
     # رخصة ميم نفسها (Apache-2.0): في جذر الحزمة، بالبايتات نفسها التي في جذر المستودع
     differing = []
-    for name in ("LICENSE", "LICENSE.en"):
+    for name in ("LICENSE", "LICENSE.en", "TRADEMARKS.md", "THIRD_PARTY.md"):
         path = os.path.join(bundle, name)
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
             differing.append(f"{name} غائب")
@@ -290,8 +290,8 @@ def license_checks(bundle):
             with open(path, "rb") as a, open(source, "rb") as b:
                 if a.read() != b.read():
                     differing.append(f"{name} يخالف المستودع")
-    report(not differing, "رخصة ميم Apache-2.0 (LICENSE وLICENSE.en) في جذر الحزمة مطابقة للمستودع", "، ".join(differing))
-    report("LICENSE" in notice and "LICENSE.en" in notice, "NOTICE يشير إلى رخصة ميم")
+    report(not differing, "رخصة ميم Apache-2.0 وTRADEMARKS وTHIRD_PARTY في جذر الحزمة مطابقة للمستودع", "، ".join(differing))
+    report("LICENSE" in notice and "Apache" in notice, "NOTICE يشير إلى رخصة Apache-2.0")
 
 
 def build_checks(exe, bundle, work, sandbox_wanted):

@@ -142,8 +142,9 @@ def toolchain_components(bundle, licenses):
     return found
 
 
-# رخصة ميم (Apache-2.0): من جذر المستودع إلى جذر الحزمة
-OWN_LICENSE_FILES = ("LICENSE", "LICENSE.en")
+# رخصة ميم (Apache-2.0) وما معها: من جذر المستودع إلى جذر الحزمة (0.19.2: العلامات التجارية
+# وجرد الأطراف الأخرى معها). وNOTICE في الحزمة يكتبه هذا السكربت نفسه أدناه، فلا يُنسخ.
+OWN_LICENSE_FILES = ("LICENSE", "LICENSE.en", "TRADEMARKS.md", "THIRD_PARTY.md")
 
 
 def main():
@@ -156,7 +157,7 @@ def main():
     pyinstaller_version, pyinstaller_files = distribution_licenses("pyinstaller", licenses)
     own_missing = [name for name in OWN_LICENSE_FILES if not os.path.isfile(os.path.join(repo, name))]
     if own_missing:
-        sys.exit("خطأ: رخصة ميم غائبة من جذر المستودع: " + "، ".join(own_missing))
+        sys.exit("خطأ: ملفات الرخصة غائبة من جذر المستودع: " + "، ".join(own_missing))
     for name in OWN_LICENSE_FILES:
         copy_text(os.path.join(repo, name), os.path.join(bundle, name))
     libraries = shared_libraries(bundle, licenses)
